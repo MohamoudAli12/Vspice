@@ -257,7 +257,7 @@ vacask_directives :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, vb: 
 			append(&nl.warnings, fmt.tprintf("VACASK: \"%s\" is ignored (put VACASK lines in a directive starting with #vacask)", t))
 		}
 	}
-	if n_op + n_tran + n_ac + n_dc + n_noise == 0 && !strings.contains(strings.join(vb.verbatim[:], "\n", context.temp_allocator), "analysis") {
+	if n_op + n_tran + n_ac + n_dc + n_noise == 0 && !nl.has_fra && !strings.contains(strings.join(vb.verbatim[:], "\n", context.temp_allocator), "analysis") {
 		append(&nl.errors, "no analysis: add a .tran, .ac, .dc or .op directive (Simulate › Edit simulation command)")
 	}
 }

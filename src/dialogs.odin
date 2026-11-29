@@ -38,9 +38,11 @@ Dialog_State :: struct {
 	pick:            int,
 	// sim command
 	sim_tab:         int,
-	f:               [8]string,
+	f:               [12]string, // the simulation command's fields (8 … 11: the .fra's amp=, settle=, cycles= and other words)
 	// trace
 	pane, trace:     int,
+	// axes of a waveform pane (fields in f[0 … 5])
+	ax_logx, ax_logy, ax_logx0: bool,
 	first_frame:     bool,
 }
 
@@ -98,7 +100,7 @@ dialog_open :: proc(k: Dialog_Kind) {
 		for s, i in S.simulators do if i < len(dl.f) && len(s.command) > 0 do set_str(&dl.f[i], s.command[0])
 	case .Appearance:
 		appearance_open()
-	case .None, .Part_Edit, .Text_Edit, .Text_View, .Shortcuts, .Confirm_Close, .Message, .About, .Diagnostics, .Trace_Edit, .Import_Repair, .Model_Table:
+	case .None, .Axes, .Part_Edit, .Text_Edit, .Text_View, .Shortcuts, .Confirm_Close, .Message, .About, .Diagnostics, .Trace_Edit, .Import_Repair, .Model_Table:
 	}
 }
 
@@ -272,7 +274,7 @@ source_build :: proc() -> string {
 // ---------------------------------------------------------------------------
 // Simulation command
 
-ANALYSES := [?]string{"Transient", "AC sweep", "DC sweep", "Operating point"}
+ANALYSES := [?]string{"Transient", "AC sweep", "DC sweep", "Operating point", "FRA (loop gain)"}
 
 is_analysis_line :: proc(l: string) -> bool {
 	return is_analysis_cmd(directive_cmd(l), {".tran", ".ac", ".dc", ".op"})
@@ -296,6 +298,7 @@ sim_cmd_load :: proc(d: ^Doc) {
 	set_str(&dl.f[4], "100")
 	set_str(&dl.f[5], "1")
 	set_str(&dl.f[6], "1Meg")
+	defer sim_cmd_load_fra(d)
 	ti, li := find_analysis(&d.sch)
 	if ti < 0 do return
 	l := strings.trim_space(split_lines(d.sch.texts[ti].text)[li])
@@ -325,6 +328,44 @@ sim_cmd_load :: proc(d: ^Doc) {
 	}
 }
 
+// The .fra line of the schematic: its text and line, or -1.
+find_fra :: proc(s: ^Schematic) -> (ti, li: int) {
+	for t, i in s.texts {
+		if !t.directive do continue
+		for l, k in split_lines(t.text) do if _, ok := card_args(l, ".fra"); ok do return i, k
+	}
+	return -1, -1
+}
+
+// A .fra in the schematic: the FRA tab, with its sweep and options.
+@(private = "file")
+sim_cmd_load_fra :: proc(d: ^Doc) {
+	dl := &app.dlg
+	ti, li := find_fra(&d.sch)
+	if ti < 0 do return
+	args, _ := card_args(split_lines(d.sch.texts[ti].text)[li], ".fra")
+	dl.sim_tab = 4
+	nums := make([dynamic]string, context.temp_allocator)
+	rest := make([dynamic]string, context.temp_allocator)
+	set_str(&dl.f[3], "dec")
+	for w in strings.fields(args, context.temp_allocator) {
+		lw := lower(w)
+		switch {
+		case lw == "dec" || lw == "oct" || lw == "lin": set_str(&dl.f[3], lw)
+		case strings.has_prefix(lw, "amp="): set_str(&dl.f[8], w[4:])
+		case strings.has_prefix(lw, "settle="): set_str(&dl.f[9], w[7:])
+		case strings.has_prefix(lw, "cycles="): set_str(&dl.f[10], w[7:])
+		case strings.contains_rune(w, '=') || lw == "uic" || lw == "startup": append(&rest, w)
+		case: append(&nums, w)
+		}
+	}
+	if len(nums) == 2 do inject_at(&nums, 0, "10")
+	if len(nums) >= 3 {
+		set_str(&dl.f[4], nums[0]); set_str(&dl.f[5], nums[1]); set_str(&dl.f[6], nums[2])
+	}
+	set_str(&dl.f[11], strings.join(rest[:], " ", context.temp_allocator))
+}
+
 sim_cmd_build :: proc() -> string {
 	dl := &app.dlg
 	T :: proc(s: string) -> string {return strings.trim_space(s)}
@@ -339,6 +380,13 @@ sim_cmd_build :: proc() -> string {
 		return tcat(".ac ", T(dl.f[3]), " ", T(dl.f[4]), " ", T(dl.f[5]), " ", T(dl.f[6]))
 	case 2:
 		return tcat(".dc ", T(dl.f[0]), " ", T(dl.f[1]), " ", T(dl.f[2]), " ", T(dl.f[3]))
+	case 4:
+		s := tcat(".fra ", T(dl.f[3]), " ", T(dl.f[4]), " ", T(dl.f[5]), " ", T(dl.f[6]))
+		if len(T(dl.f[8])) > 0 do s = tcat(s, " amp=", T(dl.f[8]))
+		if len(T(dl.f[9])) > 0 do s = tcat(s, " settle=", T(dl.f[9]))
+		if len(T(dl.f[10])) > 0 do s = tcat(s, " cycles=", T(dl.f[10]))
+		if len(T(dl.f[11])) > 0 do s = tcat(s, " ", T(dl.f[11]))
+		return s
 	}
 	return ".op"
 }
@@ -346,7 +394,9 @@ sim_cmd_build :: proc() -> string {
 sim_cmd_apply :: proc(d: ^Doc) {
 	cmd := sim_cmd_build()
 	s := &d.sch
+	// the .fra is a line of its own: the .tran stays (its stop time is the settling time)
 	ti, li := find_analysis(s)
+	if app.dlg.sim_tab == 4 do ti, li = find_fra(s)
 	if ti >= 0 {
 		doc_push_undo(d)
 		lines := split_lines(s.texts[ti].text)
@@ -445,6 +495,7 @@ draw_dialog :: proc() {
 	case .Label_Name: draw_label_dialog(d)
 	case .Text_Edit: draw_text_dialog(d)
 	case .Sim_Command: draw_sim_dialog(d)
+	case .Axes: draw_axes_dialog(d)
 	case .Simulator_Pick: draw_sim_pick(d)
 	case .Text_View: draw_text_view()
 	case .Shortcuts: draw_shortcuts()
@@ -928,7 +979,7 @@ draw_text_dialog :: proc(d: ^Doc) {
 @(private = "file")
 draw_sim_dialog :: proc(d: ^Doc) {
 	dl := &app.dlg
-	b := dialog_frame(600, 420)
+	b := dialog_frame(600, 500 if dl.sim_tab == 4 else 420)
 	title(&b, "Simulation command")
 	segmented("dlg.simtab", row(&b), ANALYSES[:], &dl.sim_tab)
 	cut_top(&b, 8)
@@ -960,6 +1011,21 @@ draw_sim_dialog :: proc(d: ^Doc) {
 		F(&b, "Step", 3)
 	case 3:
 		draw_wrapped("The DC operating point: node voltages appear on the schematic after the run (hover a wire).", row(&b), th.muted)
+	case 4:
+		r := row(&b)
+		label_col(&r, "Sweep", 200)
+		types := [?]string{"dec", "oct", "lin"}
+		k := 0
+		for t, i in types do if t == lower(dl.f[3]) do k = i
+		if segmented("dlg.fratype", r, {"Decade", "Octave", "Linear"}, &k) do set_str(&dl.f[3], types[k])
+		F(&b, "Points (per decade / octave / total)", 4)
+		F(&b, "Start frequency", 5)
+		F(&b, "Stop frequency", 6)
+		F(&b, "Injection amplitude (optional)", 8, "10m")
+		F(&b, "Start injecting at (optional)", 9, "the .tran's stop time, else 0")
+		F(&b, "Cycles measured (optional)", 10, "5")
+		cut_top(&b, 4)
+		draw_wrapped("Place an FRA injection part (Sources) in series in the loop: OUT to the output, FB to the feedback divider. The loop gain, crossover and phase and gain margins appear after the run.", cut_top(&b, fs() * 2.6), th.muted)
 	}
 	bot := cut_bottom(&b, fs() + 16)
 	cut_bottom(&b, 6)
@@ -1295,6 +1361,46 @@ draw_trace_dialog :: proc(d: ^Doc) {
 			wave_add_trace(w, e, false)
 		}
 		dialog_close()
+	}
+}
+
+// Right-click › Axes… on a waveform pane: its x and y range, tick spacing and log scale. An empty
+// field is automatic.
+@(private = "file")
+draw_axes_dialog :: proc(d: ^Doc) {
+	dl := &app.dlg
+	b := dialog_frame(560, 420)
+	title(&b, "Axes")
+	F :: proc(b: ^Rect, lab: string, i: int, ph: string) {
+		r := row(b)
+		label_col(&r, lab, 220)
+		text_field(tcat("dlg.ax", itoa(i)), r, &app.dlg.f[i], ph)
+	}
+	draw_text("Horizontal (x)", b.x, b.y, th.fg, fs())
+	cut_top(&b, fs() + 6)
+	F(&b, "From", 0, "automatic")
+	F(&b, "To", 1, "automatic")
+	F(&b, "Tick spacing", 2, "automatic (a log axis: decades)")
+	checkbox("dlg.axlogx", row(&b), "Logarithmic", &dl.ax_logx)
+	cut_top(&b, 8)
+	draw_text("Vertical (y, the left axis)", b.x, b.y, th.fg, fs())
+	cut_top(&b, fs() + 6)
+	F(&b, "From", 3, "automatic")
+	F(&b, "To", 4, "automatic")
+	F(&b, "Tick spacing", 5, "automatic (a log axis: decades)")
+	checkbox("dlg.axlogy", row(&b), "Logarithmic", &dl.ax_logy)
+	bot := cut_bottom(&b, fs() + 16)
+	cut_bottom(&b, 6)
+	if len(dl.text) > 0 do draw_wrapped(dl.text, cut_bottom(&b, fs() * 2.4), th.err)
+	res := buttons(&bot)
+	if res < 0 {
+		set_str(&dl.text, "")
+		dialog_close()
+	}
+	if res > 0 {
+		err := wave_axes_apply(d)
+		set_str(&dl.text, err)
+		if len(err) == 0 do dialog_close()
 	}
 }
 

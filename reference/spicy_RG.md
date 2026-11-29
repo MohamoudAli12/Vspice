@@ -12,6 +12,7 @@ Contents
    - 2.2 `.meas`
    - 2.3 `.step`
    - 2.4 `.noise`
+   - 2.5 `.fra` and the FRA part
 3. Trace expressions
    - 3.1 Vectors and probes
    - 3.2 Arithmetic and comparison operators
@@ -20,6 +21,7 @@ Contents
 4. Results
    - 4.1 Noise results
    - 4.2 Integrated noise
+   - 4.3 FRA results
 5. Command line
 6. Simulator support
    - 6.1 PSpice and LTspice models
@@ -30,7 +32,7 @@ Contents
 ## 1 Overview
 
 spicy reads the SPICE directives of a schematic (the text items whose *directive* flag is set).
-Most directives are passed to the simulator unchanged. Three are handled by spicy itself and are
+Most directives are passed to the simulator unchanged. Four are handled by spicy itself and are
 kept out of the simulator's netlist:
 
 | Directive | Purpose | Handled by |
@@ -38,11 +40,12 @@ kept out of the simulator's netlist:
 | `.plot` | Show traces after every run | spicy, in the waveform viewer |
 | `.meas` | Measure results | spicy, from the saved data |
 | `.step` | Sweep a parameter | spicy, one simulator run per value |
+| `.fra` | Loop gain of a feedback loop | spicy, one transient run per frequency |
 
 `.noise` is a simulator analysis. spicy translates it for each simulator and gives the same result
 names on all three (section 4.1).
 
-spicy checks `.plot`, `.meas` and `.step` before the simulation starts, and for VACASK it also
+spicy checks `.plot`, `.meas`, `.step` and `.fra` before the simulation starts, and for VACASK it also
 checks the analyses it translates. A line with an error is reported with the correct form, and
 the simulation does not run. Other directives are passed to the simulator, which reports its own
 errors.
@@ -235,6 +238,91 @@ Show them with `.plot onoise_spectrum` or `.plot inoise_spectrum`.
 
 ---
 
+### 2.5 `.fra` and the FRA part
+
+**Syntax**
+
+```
+.fra FSTART FSTOP [options]
+.fra dec|oct|lin POINTS FSTART FSTOP [options]
+
+options: amp=VALUE settle=TIME cycles=N dtmax=TIME uic startup
+```
+
+**Description**
+
+`.fra` measures the loop gain of a feedback loop in the time domain, as a frequency response
+analyser does on the bench. It is meant for switching power supplies, which an `.ac` analysis
+cannot linearise, but it works on any loop.
+
+Place an **FRA injection** part (*Sources*) in series in the loop. Connect its **OUT** pin to the
+side the loop drives (a converter's output) and its **FB** pin to the side that feeds back (the
+top of the feedback divider). Without `.fra`, the part is a 0 V source, so it acts as a wire.
+
+spicy runs one transient for each frequency. All other analyses in the schematic are left out,
+with a warning, and the runs go in parallel, one per processor core. In each run, the FRA part
+injects a sine of amplitude `amp`, starting at `settle`. spicy skips the first 2 periods, then
+fits the sine over the next `cycles` periods on both sides of the part. The fit is a Hann-weighted
+least-squares fit of the sine plus a slow quadratic drift, so it rejects switching ripple and an
+operating point that is still creeping. Writing `x = V(OUT)` and `y = V(FB)` (so that
+`y − x` is the injection), the loop gain is
+
+```
+loop_gain = −x / y
+```
+
+`FSTART FSTOP` alone gives 10 points per decade. `dec`, `oct` and `lin` work as in `.ac`.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `amp=` | 10m | Amplitude of the injected sine, in V |
+| `settle=` | The stop time of the schematic's `.tran`, else 0 | When the injection starts: the time the circuit needs to reach steady state |
+| `cycles=` | 5 | Periods measured at each frequency |
+| `dtmax=` | None | Longest time step. spicy always limits the step to 1/50 of the injected period |
+| `uic`, `startup` | Off | As for `.tran` (`startup` ramps the sources up over 20 µs, as in LTspice) |
+
+Results are described in section 4.3.
+
+**Examples**
+
+```
+.fra 100 100k
+.fra dec 20 100 100k amp=20m settle=3m
+.tran 3m                      ; settle= defaults to this stop time
+```
+
+**Differences from LTspice**
+
+- LTspice keeps the frequencies, amplitude and delay on its FRA device and runs a single long
+  transient. In spicy everything is on the one `.fra` line, and the FRA part has no settings.
+  Each frequency is a separate run, so the runs go in parallel.
+- `settle=` defaults to the stop time of the `.tran` the schematic already has. A schematic that
+  shows the start-up with `.tran 3m` only needs a `.fra` line added.
+- spicy computes the crossover and the margins itself. It also warns when the circuit is not in
+  steady state while it is measured.
+
+**Notes**
+
+- Choose an injection that is small next to the signals of the loop but large next to the
+  simulator's resolution. The simulator places a comparator's switching edge only to within a
+  time step, so the duty-cycle modulation of a small injection can be lost. If the curve of a
+  switching converter is ragged, or flat where it should fall, raise `amp=` (to 50m–200m, say) or
+  lower `dtmax=`. In a test buck at 100 kHz with an ideal comparator, `amp=10m` gave a flat loop
+  gain, while `amp=200m` matched the averaged model to within about 1 dB.
+- If a frequency is not in steady state (the circuit drifts, or the loop still rings, by more
+  than 20% of the injection while it is measured), spicy names it in a warning. Raise `settle=`
+  if the circuit has not finished starting up, or raise `cycles=` if the phase margin is low and
+  the loop rings for a long time.
+- A schematic has at most one `.fra` line and one FRA part. `.fra` cannot run together with
+  `.step`.
+- The netlists, raw files and logs of each frequency go in a `<name>.fra` folder beside the
+  schematic (for VACASK, in its `<name>.vacask` folder). `--netlist` prints the first frequency's
+  netlist.
+- On a linear loop, `.fra` gives the same result as an `.ac` loop gain within about 0.1 dB and
+  0.1° (`examples/fra_loop.edn`, with ngspice, Xyce and VACASK).
+
+---
+
 ## 3 Trace expressions
 
 Trace expressions are used in `.plot`, in `.meas`, in the waveform viewer and with `--trace`.
@@ -393,6 +481,31 @@ Integrated values are listed in the viewer's **Values** table, with one row per 
 
 ---
 
+### 4.3 FRA results
+
+A `.fra` run has one plot, *Frequency Response Analysis*. It shows like an AC result, as a Bode
+plot. Its vectors are:
+
+| Vector | Meaning |
+|---|---|
+| `frequency` | The injected frequencies |
+| `loop_gain` | The loop gain `−V(OUT)/V(FB)`, complex |
+| `v(<OUT net>)`, `v(<FB net>)` | The phasors of the two sides |
+
+The viewer shows `loop_gain` after the run. spicy also measures three values and shows them in
+the measurement table, the status bar, the log and the command-line output:
+
+| Name | Value |
+|---|---|
+| `fc` | Crossover: where \|loop_gain\| falls through 0 dB, interpolated in log frequency |
+| `pm` | Phase margin: 180° + ∠loop_gain at `fc`. The phase is unwrapped along the frequencies |
+| `gm` | Gain margin: −\|loop_gain\| in dB where the phase passes −180°, at the first such frequency above `fc` ("unlimited" if it never does) |
+
+The transients of each frequency are not kept in the viewer. Their raw files stay in the
+`<name>.fra` folder.
+
+---
+
 ## 5 Command line
 
 ```
@@ -425,6 +538,8 @@ spicy --run <file> --trace 'EXPR' [--trace 'EXPR' …]
 | `.noise` alongside other analyses | Yes | No: Xyce runs only `.noise` | Yes |
 | `.noise` output node | `V(out)` or `V(out,ref)` | `V(out)` only (Xyce 7.10 rejects `V(out,ref)`) | `V(out)` only (spicy's translation) |
 | `.noise` `lin` sweep | Yes | Yes | Yes (spicy converts the count) |
+| `.fra` (loop gain, margins) | Yes | Yes | Yes |
+| Runs of `.step` / `.fra` in parallel | Yes | Yes | No: one after the other (VACASK writes each analysis's raw file under the same name) |
 
 Parameters and numbers. LTspice's `.param Duty 0.46` (no `=`; ngspice, Xyce and VACASK stop at
 it) is written `.param Duty=0.46`, and `.param Tsw 1/Fsw` as `.param Tsw={1/Fsw}`. `1µ` (as
@@ -508,7 +623,7 @@ capacitance alone, a difference of `Rser`/`Rpar`. A parameter set to 0 is left o
 ## 7 Examples
 
 `examples/` has one example per feature, each showing every form the feature takes. Comments in
-the schematics explain each line. All five run on ngspice, Xyce and VACASK.
+the schematics explain each line. All of them run on ngspice, Xyce and VACASK.
 
 | Example | Shows |
 |---|---|
@@ -517,6 +632,7 @@ the schematics explain each line. All five run on ngspice, Xyce and VACASK.
 | `meas.edn` | Every `.meas` form: `MAX`, `MIN`, `AVG`, `RMS`, `PP`, `INTEG` with and without `FROM`/`TO`, `FIND`, and `TRIG`/`TARG` with `RISE`, `FALL` and `CROSS` |
 | `step.edn` | `.step param` with a list; the start/stop/increment form is in a comment |
 | `noise.edn` | `.noise` with both spectra; `oct`, `lin` and `V(out,ref)` are in comments |
+| `fra_loop.edn` | `.fra` on an op-amp regulator with a second pole: crossover 1.7 MHz, 43° of phase margin |
 
 The transient examples use an RC low-pass of 1 kΩ and 1 nF (time constant 1 µs) driven by a 1 V
 pulse, so the measurements can be checked by hand: the 10–90% rise time is ln 9 × 1 µs = 2.197 µs,

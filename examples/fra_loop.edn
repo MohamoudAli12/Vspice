@@ -1,0 +1,21 @@
+;; spicy schematic (EDN)
+{:spicy-schematic 1
+ :components [{:symbol "voltage" :ref "V1" :value "1" :at [96 96]}
+              {:symbol "opamp" :ref "U1" :value "spicy_opamp" :at [192 0]}
+              {:symbol "res" :ref "Rs" :value "100" :at [352 48] :rot 90}
+              {:symbol "cap" :ref "CL" :value "1n" :at [384 64]}
+              {:symbol "fra" :ref "FRA1" :value "" :at [496 64]}
+              {:symbol "res" :ref "R1" :value "30k" :at [544 48]}
+              {:symbol "res" :ref "R2" :value "10k" :at [544 128]}]
+ :wires [[96 112 96 80] [96 80 160 80] [224 64 256 64] [336 64 400 64]
+         [400 64 448 64] [544 64 560 64] [112 48 160 48]]
+ :flags [{:name "0" :at [96 192]}
+         {:name "0" :at [400 128]}
+         {:name "0" :at [560 224]}
+         {:name "ref" :at [96 80]}
+         {:name "out" :at [400 64] :rot 270}
+         {:name "div" :at [560 64]}
+         {:name "fb" :at [560 144]}
+         {:name "fb" :at [112 48] :rot 180}]
+ :texts [{:at [96 272] :text ".fra dec 10 10k 10Meg" :directive true}]
+ :waves {:plot "" :panes []}}

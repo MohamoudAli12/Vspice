@@ -22,10 +22,13 @@ Netlist :: struct {
 	plot_traces: []string, // the expressions of the .plot directives: shown after the run
 	meas_lines:  []string, // the arguments of the .meas directives: measured after the run
 	steps:       []Step_Value, // the .step values: one simulator run each
+	has_fra:     bool, // a .fra line, right or wrong (its own errors say what is wrong)
+	fra:         Fra_Run, // a .fra: one simulator run per frequency (its slices temporary)
 }
 
 // Builds the netlist of a schematic for a simulator.
-netlist_build :: proc(s: ^Schematic, sim: ^Simulator_Def, title: string, base_dir := "") -> Netlist {
+// With a .fra, the netlist of its fra_point-th frequency.
+netlist_build :: proc(s: ^Schematic, sim: ^Simulator_Def, title: string, base_dir := "", fra_point := 0) -> Netlist {
 	nl: Netlist
 	nl.base_dir = base_dir
 	nl.local = sch_models(s, sim, base_dir)
@@ -38,8 +41,10 @@ netlist_build :: proc(s: ^Schematic, sim: ^Simulator_Def, title: string, base_di
 	nl.meas_lines = card_lines(s, sim, ".meas")
 	meas_check(&nl, s)
 	step_check(&nl, sim, card_lines(s, sim, ".step"))
+	// the FRA part a 0 V source; with a .fra the transient of one frequency
+	sf := fra_schematic(&nl, s, sim, fra_point)
 	// LTspice's .tran … startup: the sources ramped up in a copy of the schematic
-	sw := startup_schematic(&nl, s) if tran_startup(s, sim) else s
+	sw := startup_schematic(&nl, sf) if tran_startup(sf, sim) else sf
 	if sim.dialect == .Vacask {
 		nl.text = netlist_vacask(&nl, sw, sim, title)
 	} else {
@@ -228,6 +233,11 @@ check_pins :: proc(nl: ^Netlist, s: ^Schematic) {
 	for &c in s.comps {
 		sym := symbol_find(c.sym)
 		if sym == nil || sym.kind != .Part do continue
+		// a pin off the grid: a wire, which snaps to the grid, cannot end on it
+		if g := i32(S.grid); g > 1 && len(sym.pins) > 0 {
+			p := comp_pin(&c, sym, 0)
+			if p.x % g != 0 || p.y % g != 0 do append(&nl.warnings, fmt.tprintf("%s is off the %d-unit grid, so wires cannot reach its pins. Correct: drag it a little, and it lands on the grid", c.ref, g))
+		}
 		for k in 0 ..< len(sym.pins) {
 			p := comp_pin(&c, sym, k)
 			for op in nl.nets.open_pins do if op == p {

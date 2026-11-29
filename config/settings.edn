@@ -69,7 +69,7 @@
   :hover-readout     true      ; vertical line and value of the nearest trace under the mouse
   :snap-to-trace     true      ; cursors and markers sit on the trace (else at the mouse height)
   :cursor-readout    :box      ; :box (floating box in the pane corner) or :statusbar
-  :ac-display        :bode     ; :bode (magnitude in dB + phase), :magnitude, :db, :phase, :real-imag
+  :ac-display        :bode     ; :bode (magnitude in dB + phase), :bode-split (phase in a plot below), :magnitude, :db, :phase, :real-imag
   :phase-dashed      true      ; phase traces dashed (Bode plots)
   :phase-unwrap      true
   :decimate          true      ; draw min/max per pixel column (very long traces stay fast)

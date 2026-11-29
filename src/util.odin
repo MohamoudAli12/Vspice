@@ -69,7 +69,7 @@ ENG_PREFIX := [?]string{"a", "f", "p", "n", "µ", "m", "", "k", "M", "G", "T"}
 // Formats with an SI prefix: 4.7 µH
 fmt_eng :: proc(v: f64, unit := "", digits := 4, allocator := context.temp_allocator) -> string {
 	if math.is_nan(v) do return "NaN"
-	if math.is_inf(v) do return "∞" if v > 0 else "-∞"
+	if math.is_inf(v) do return "inf" if v > 0 else "-inf" // (∞ is not in every font)
 	if v == 0 do return fmt.aprintf("0 %s", unit, allocator = allocator) if len(unit) > 0 else strings.clone("0", allocator)
 	a := abs(v)
 	e := int(math.floor(math.log10(a) / 3))

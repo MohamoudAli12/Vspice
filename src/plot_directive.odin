@@ -26,9 +26,9 @@ card_args :: proc(l, card: string) -> (args: string, ok: bool) {
 // The arguments of a .plot line, or ok = false when the line is not one.
 plot_line_args :: proc(l: string) -> (args: string, ok: bool) {return card_args(l, ".plot")}
 
-// A line of a card this file handles (.plot, .meas, .step): kept out of the simulator's netlist.
+// A line of a card spicy handles itself (.plot, .meas, .step, .fra): kept out of the simulator's netlist.
 spicy_card_line :: proc(l: string) -> bool {
-	for c in ([?]string{".plot", ".meas", ".step"}) {
+	for c in ([?]string{".plot", ".meas", ".step", ".fra"}) {
 		if _, ok := card_args(l, c); ok do return true
 	}
 	return false

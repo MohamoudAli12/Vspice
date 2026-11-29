@@ -66,7 +66,7 @@ Drag :: struct {
 
 Dialog_Kind :: enum u8 {
 	None, Open, Save_As, Export_Netlist, Export_CSV, Part_Picker, Part_Edit, Label_Name, Text_Edit,
-	Sim_Command, Simulator_Pick, Text_View, Shortcuts, Confirm_Close, Message, About, Trace_Edit, Import_Model, Pick_Program, Appearance, Diagnostics, Import_Repair, Model_Table, Pick_Datasheet,
+	Sim_Command, Axes, Simulator_Pick, Text_View, Shortcuts, Confirm_Close, Message, About, Trace_Edit, Import_Model, Pick_Program, Appearance, Diagnostics, Import_Repair, Model_Table, Pick_Datasheet,
 }
 
 App :: struct {
@@ -527,6 +527,12 @@ run_action :: proc(name: string) {
 		wave_zoom_back(&d.wave)
 	case "wave/delete-trace":
 		wave_delete_selected(&d.wave)
+	case "wave/log-x":
+		wave_toggle_log_x(&d.wave, wave_menu_pane(&d.wave))
+	case "wave/log-y":
+		wave_toggle_log_y(&d.wave, wave_menu_pane(&d.wave))
+	case "wave/axes":
+		wave_axes_dialog(d, wave_menu_pane(&d.wave))
 	case "wave/cursor1":
 		wave_toggle_cursor(&d.wave, 0)
 	case "wave/cursor2":
@@ -742,6 +748,11 @@ menu_entries :: proc(name: string) -> []Menu_Entry {
 		other(&items, fit, proc(_: string) {wave_fit(&doc().wave)})
 		act(&items, "Previous zoom", "wave/zoom-back"); act(&items, "Add plot pane", "wave/add-pane"); act(&items, "Cursor 1", "wave/cursor1"); act(&items, "Cursor 2", "wave/cursor2")
 		act(&items, "Marker at the mouse", "wave/marker"); act(&items, "Next analysis", "wave/next-plot")
+		sep(&items)
+		wp := wave_menu_pane(&d.wave)
+		act(&items, "Logarithmic x axis", "wave/log-x", checked = d.wave.log_x)
+		act(&items, "Logarithmic y axis", "wave/log-y", checked = wp < len(d.wave.panes) && d.wave.panes[wp].log_y)
+		act(&items, "Axes…", "wave/axes")
 		sep(&items)
 		act(&items, "In their own window", "wave/pop-out", checked = waves_popped_out(d))
 		sep(&items)

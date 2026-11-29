@@ -42,6 +42,15 @@ check "xyce netlist"         "$bin" --netlist "$work/rc_lowpass.edn" --sim xyce 
 # the netlist shown and exported is the one that runs: its .print line, for the device currents
 check "xyce netlist .print"  "$bin" --netlist "$work/rc_lowpass.edn" --sim xyce ".print tran format=raw V(*) I(*)"
 check "vacask netlist"       "$bin" --netlist "$work/rc_lowpass.edn" --sim vacask "analysis tran1 tran"
+check "fra netlist: injection" "$bin" --netlist "$work/fra_loop.edn" "VFRA1 div out SIN(0 0.01 10000 0)"
+check "fra netlist: transient" "$bin" --netlist "$work/fra_loop.edn" ".tran 2e-06 0.0007 0 2e-06"
+check "fra vacask injection"   "$bin" --netlist "$work/fra_loop.edn" --sim vacask 'vfra1 (div out) vsource type="sine"'
+sed 's/:text ".fra dec 10 10k 10Meg"/:text ".tran 1m"/' "$work/fra_loop.edn" >"$work/fra_off.edn"
+check "fra part a wire without .fra" "$bin" --netlist "$work/fra_off.edn" "VFRA1 div out 0"
+sed 's/:text ".fra dec 10 10k 10Meg"/:text ".fra 10k"/' "$work/fra_loop.edn" >"$work/fra_bad.edn"
+check "fra syntax"             "$bin" --netlist "$work/fra_bad.edn" "needs a start and a stop frequency. Correct: .fra 100 100k"
+sed 's/{:symbol "fra"[^}]*}//' "$work/fra_loop.edn" >"$work/fra_nopart.edn"
+check "fra needs its part"     "$bin" --netlist "$work/fra_nopart.edn" ".fra needs an FRA part in the loop"
 check "vacask diode name"    "$bin" --netlist "$work/rc_lowpass.edn" --sim vacask "m_1n4148"
 check "opamp subcircuit"     "$bin" --netlist "$work/opamp_inverting.edn" ".subckt spicy_opamp"
 check "switch netlist"       "$bin" --netlist "$work/switch.edn" "S1 out 0 ctl 0 SW"
@@ -814,6 +823,12 @@ if command -v ngspice >/dev/null 2>&1; then
 	check "step without results" "$bin" --text --run "$work/badstep.edn" "[rv=1k*]: no results"
 	check "ngspice netlist run" "$bin" --text --run "$work/buck.cir" "v(out)"
 	check "ngspice ac"         "$bin" --text --run "$work/rc_ac.edn" "AC Analysis"
+	# .fra: one transient per frequency, the loop gain and its margins (an .ac of the loop:
+	# crossover 1.7 MHz, 43°)
+	check "fra run"            "$bin" --text --run "$work/fra_loop.edn" "measure FRA: crossover 1.7"
+	check "fra phase margin"   "$bin" --text --run "$work/fra_loop.edn" "phase margin 43."
+	check "fra plot"           "$bin" --text --run "$work/fra_loop.edn" "loop_gain"
+	if [ -d "$work/fra_loop.fra" ] && ! ls "$work"/fra_loop.fra1.* >/dev/null 2>&1; then pass "fra files in their folder"; else fail "fra files in their folder"; fi
 	check "ngspice opamp"      "$bin" --text --run "$work/opamp_inverting.edn" "v(out)"
 	check "ngspice switch"     "$bin" --text --run "$work/switch.edn" "i(@s1[i])"
 	# PSpice models (VSWITCH, TEMP): ngspice runs in its PSpice compatibility mode. 1 V through

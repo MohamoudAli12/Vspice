@@ -36,6 +36,7 @@ Symbols, models and default settings are built into the binary, so nothing else 
 - Simulations run as a separate process, so a simulator crash can't take spicy down.
 - **`.step param R list 1k 2k 4.7k`** or **`.step param R 1k 10k 1k`** (start, stop, increment): one run per value, with the plots labelled by value, on all three simulators. The start, stop and increment form gives at most 500 values.
 - **`.noise V(out) V1 dec 10 10 1Meg`** works with all three simulators and gives the output and input noise spectral density in V/√Hz (`onoise_spectrum`, `inoise_spectrum`). Show it with `.plot onoise_spectrum`: each analysis shows the `.plot` traces it can evaluate, and **Tab** switches to the others. Xyce runs only its `.noise` analysis per netlist, so spicy warns when other analyses are in the same schematic.
+- **`.fra 100 100k`** measures the **loop gain** of a feedback loop, such as a switching power supply's, in the time domain, as a bench frequency response analyser does. Put an **FRA injection** part (*Sources*) in series in the loop, with OUT to the output and FB to the feedback divider. spicy runs one transient per frequency in parallel and shows `loop_gain` as a Bode plot, with the **crossover, phase margin and gain margin**. The injection starts at the stop time of your `.tran` (the start-up), or at `settle=`. *Simulate › Edit simulation command › FRA* fills in the line. This works with all three simulators.
 - Optionally re-run on every save, set a run timeout, add extra libraries or SPICE lines to every netlist.
 - View the generated netlist (**Ctrl+Shift+N**) and the simulator log (**Ctrl+L**). A run that fails in the simulator shows its log straight away, with spicy's summary of the error above it.
 - You can add any SPICE-compatible simulator by editing `settings.edn`.
@@ -43,9 +44,10 @@ Symbols, models and default settings are built into the binary, so nothing else 
 ### Waveform viewer
 - Click a wire to plot its voltage, or click a part to plot its current (probe mode).
 - **Trace expressions:** `V(out)`, `V(a,b)`, `I(R1)`, `Ic(Q1)`, arithmetic, comparisons (`<`, `>`, `<=`, `>=`, `==`, `!=`, giving 1 or 0 per point, e.g. `V(out) > 0.5`), and functions such as `db`, `mag`, `ph`, `abs`, `sqrt`, `ln`, `log10`, `d` (derivative), `int` (integral), `min`, `max`, and `if(cond, a, b)`, which gives `a` where `cond` is nonzero and `b` elsewhere, e.g. `if(V(out) > 0.5, V(out), 0)`. Results carry the unit the expression gives (`V(out) * I(R1)` is in W, `int(I(C1))` in C), and a number can carry one after its scale factor: `I(R1) * 1kohm` is in V.
-- Multiple panes, two cursors with readout, markers, box zoom and zoom-back.
+- **Axes:** right-click a plot (or the *Waveforms* menu) for a **logarithmic x or y axis**, or *Axes…* to set the range and the **tick spacing** of each axis (empty fields stay automatic). The settings are saved with the schematic.
+- Multiple panes, two cursors with readout (drag the readout box to move it, its lower-right corner to resize it, and the text wraps to fit; a double-click puts it back), markers, box zoom and zoom-back.
 - **FFT:** right-click a transient trace and choose **FFT** to see its spectrum in a new pane. The pane has its own frequency axis and a choice of Hann, Hamming, Blackman, flat-top or rectangular window. Amplitude can be in dB or linear, and the FFT covers the time range you're zoomed into. The defaults are set in `settings.edn` (`:waveform :fft-…`).
-- AC results as Bode plots (magnitude in dB + phase), magnitude, phase or real/imaginary.
+- AC results as Bode plots (magnitude in dB + phase), magnitude, phase or real/imaginary. **Bode, phase below** (in the display menu above the plot, or `:ac-display :bode-split` in `settings.edn`) puts the phase in a plot of its own under the gain, on the same frequency axis.
 - Fast with very long traces (min/max decimation).
 - Switch between analyses of a run (op, tran, ac, …) with **Tab**.
 - **`.plot` directive:** `.plot V(out), I(R1)` in a SPICE directive shows those traces after every run, in the analysis they belong to. The line is checked before the run: syntax, and that the nets and parts it names exist in the schematic.
@@ -161,4 +163,5 @@ One example per feature shows every form it takes, with comments in the schemati
 | `examples/meas.edn` | `.meas`: `MAX`, `MIN`, `AVG`, `RMS`, `PP`, `INTEG`, `FIND`, and `TRIG`/`TARG` with `RISE`, `FALL` and `CROSS` |
 | `examples/step.edn` | `.step param` with a list, and the start/stop/increment form in a comment |
 | `examples/noise.edn` | `.noise` with both spectra; other sweeps and the reference node in comments |
+| `examples/fra_loop.edn` | `.fra`: the loop gain of an op-amp regulator with the FRA part in its loop, crossover and margins |
 

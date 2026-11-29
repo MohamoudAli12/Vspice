@@ -2,13 +2,16 @@ package spicy
 
 import "core:fmt"
 import "core:log"
+import "core:slice"
 import os "core:os"
 import "core:strings"
 import "core:time"
 
 // Runs a simulator as a separate process (a crash cannot take spicy down), then reads
 // the raw file(s) it wrote. A run with a .step directive runs the simulator once per step
-// value, one after the other; the plots of each step are labelled with its value.
+// value, a .fra once per frequency: several at a time, one per processor core (a simulator
+// that writes a raw file per analysis into the run folder: one after the other); the plots of
+// each step are labelled with its value, in the order of the values.
 
 Run_State :: enum u8 {Idle, Running, Done, Failed}
 
@@ -20,6 +23,14 @@ Run_Step :: struct {
 	log_path: string,
 	out_path: string, // the simulator's output (stdout and stderr)
 	cmd:      [dynamic]string,
+	// while it runs, and what it gave
+	proc_:     os.Process,
+	out_file:  ^os.File,
+	running:   bool,
+	done:      bool,
+	exit_code: int,
+	log_text:  string,
+	plots:     [dynamic]Plot,
 }
 
 Run :: struct {
@@ -29,8 +40,6 @@ Run :: struct {
 	dialect:    Dialect,
 	raw_files:  Raw_Files,
 	dir:        string,
-	proc_:      os.Process,
-	out_file:   ^os.File,
 	started:    time.Tick,
 	elapsed:    f64,
 	plots:      [dynamic]Plot,
@@ -44,7 +53,9 @@ Run :: struct {
 	measures:   [dynamic]string, // their results, one line each
 	meas_rows:  [dynamic]Meas_Row, // the same results, for the measurement table
 	steps:      [dynamic]Run_Step, // one per simulator process
-	cur:        int, // the step that runs
+	jobs:       int, // how many steps run at a time
+	errs:       [dynamic]string, // raw files that could not be read
+	fra:        Fra_Run, // a .fra run: the loop gain from the steps' transients
 }
 
 run_free :: proc(r: ^Run) {
@@ -66,6 +77,9 @@ run_free :: proc(r: ^Run) {
 	delete(r.meas_rows)
 	for &st in r.steps do run_step_free(&st)
 	delete(r.steps)
+	for e in r.errs do delete(e)
+	delete(r.errs)
+	fra_run_free(&r.fra)
 	r^ = {}
 }
 
@@ -111,8 +125,23 @@ run_start :: proc(r: ^Run, sch: ^Schematic, doc_path: string, doc_id: int, sim: 
 		r.message = strings.clone(strings.join(nl.errors[:], "\n", context.temp_allocator))
 		return
 	}
-	// one step: the schematic's own files; a .step run: a netlist, raw and log per value
-	n := max(1, len(nl.steps))
+	if nl.fra.on {
+		r.fra = {on = true, x = strings.clone(nl.fra.x), y = strings.clone(nl.fra.y), freqs = slice.clone(nl.fra.freqs), settle = nl.fra.settle, amp = nl.fra.amp, cycles = nl.fra.cycles}
+		// the loop gain is what an FRA shows: the .plot and .meas of the transient have no run
+		for e in r.plot_traces do delete(e)
+		clear(&r.plot_traces)
+		append(&r.plot_traces, strings.clone("loop_gain"))
+	}
+	// one step: the schematic's own files; a .step run: a netlist, raw and log per value; a
+	// .fra run: per frequency
+	n := max(1, len(nl.steps), len(nl.fra.freqs))
+	// a .fra's files (four per frequency) in a folder of their own, not beside the schematic;
+	// VACASK's run folder is one already
+	step_dir := dir
+	if nl.fra.on && sim.dialect != .Vacask {
+		step_dir = path_join(dir, tcat(stem, ".fra"))
+		os.make_directory_all(step_dir)
+	}
 	for k in 0 ..< n {
 		text := nl.text
 		label := ""
@@ -121,14 +150,21 @@ run_start :: proc(r: ^Run, sch: ^Schematic, doc_path: string, doc_id: int, sim: 
 			label = nl.steps[k].label
 			text = step_netlist(nl.text, nl.steps[k].assign, sim.dialect == .Vacask)
 			step_stem = tcat(stem, ".step", itoa(k + 1))
+		} else if nl.fra.on {
+			label = fra_label(nl.fra.freqs[k])
+			if k > 0 {
+				nk := netlist_build(sch, sim, tcat("spicy: ", base_name(title), " ", label), dir_of(abs_path(doc_path)) if len(doc_path) > 0 else "", fra_point = k)
+				text = nk.text
+			}
+			step_stem = tcat(stem, ".fra", itoa(k + 1))
 		}
-		netlist := path_join(dir, tcat(step_stem, ".", ext))
+		netlist := path_join(step_dir, tcat(step_stem, ".", ext))
 		st := Run_Step{
 			label    = strings.clone(label),
 			netlist  = strings.clone(netlist),
-			raw      = strings.clone(tcat(netlist, ".raw") if nl.xyce_print_raw else path_join(dir, tcat(step_stem, ".raw"))),
-			log_path = strings.clone(path_join(dir, tcat(step_stem, ".log"))),
-			out_path = strings.clone(path_join(dir, tcat(step_stem, ".out"))),
+			raw      = strings.clone(tcat(netlist, ".raw") if nl.xyce_print_raw else path_join(step_dir, tcat(step_stem, ".raw"))),
+			log_path = strings.clone(path_join(step_dir, tcat(step_stem, ".log"))),
+			out_path = strings.clone(path_join(step_dir, tcat(step_stem, ".out"))),
 		}
 		if !write_text(st.netlist, text) {
 			r.state = .Failed
@@ -139,8 +175,26 @@ run_start :: proc(r: ^Run, sch: ^Schematic, doc_path: string, doc_id: int, sim: 
 		for c in run_command(sim, &nl, &st, dir) do append(&st.cmd, strings.clone(c))
 		append(&r.steps, st)
 	}
-	r.cur = 0
-	run_launch(r)
+	// several at a time, unless the simulator writes its raw files by analysis name into the
+	// run folder (VACASK: tran1.raw …), where two runs would overwrite each other's
+	r.jobs = 1 if r.raw_files == .Per_Analysis else clamp(os.get_processor_core_count(), 1, 16)
+	r.state = .Running
+	r.started = time.tick_now()
+	run_launch_next(r)
+}
+
+// Starts the steps that wait, up to r.jobs running.
+@(private = "file")
+run_launch_next :: proc(r: ^Run) {
+	running := 0
+	for &st in r.steps do if st.running do running += 1
+	for &st, k in r.steps {
+		if running >= r.jobs || r.state == .Failed do return
+		if st.running || st.done do continue
+		run_launch(r, k)
+		if r.state == .Failed do return
+		running += 1
+	}
 }
 
 // The command line of a step: the simulator's :command with the step's files.
@@ -176,11 +230,15 @@ run_step_free :: proc(st: ^Run_Step) {
 	delete(st.label); delete(st.netlist); delete(st.raw); delete(st.log_path); delete(st.out_path)
 	for c in st.cmd do delete(c)
 	delete(st.cmd)
+	delete(st.log_text)
+	for &p in st.plots do plot_free(&p)
+	delete(st.plots)
 }
 
-// Starts the simulator for the current step.
-run_launch :: proc(r: ^Run) {
-	st := &r.steps[r.cur]
+// Starts the simulator for step k.
+@(private = "file")
+run_launch :: proc(r: ^Run, k: int) {
+	st := &r.steps[k]
 	// results of an earlier run or step must not be read as this one's (a simulator that
 	// fails writes none): a per-analysis simulator writes the same names every step
 	if r.raw_files == .Per_Analysis {
@@ -191,25 +249,33 @@ run_launch :: proc(r: ^Run) {
 	os.remove(tcat(st.netlist, "_noise.dat"))
 	os.remove(st.log_path)
 	out, oerr := os.create(st.out_path)
-	if oerr == nil do r.out_file = out
+	if oerr == nil do st.out_file = out
 	log.infof("run: %s", strings.join(st.cmd[:], " ", context.temp_allocator))
-	p, err := os.process_start({command = st.cmd[:], working_dir = r.dir, stdout = r.out_file, stderr = r.out_file})
+	p, err := os.process_start({command = st.cmd[:], working_dir = r.dir, stdout = st.out_file, stderr = st.out_file})
 	if err != nil {
+		run_kill_all(r)
 		r.state = .Failed
-		r.message = fmt.aprintf("Could not start %s (\"%s\"): %v.\nIs it installed? Set its path under :simulators :%s :command in settings.edn.", r.sim_name, st.cmd[0], err, r.sim_id)
-		if r.out_file != nil {os.close(r.out_file); r.out_file = nil}
+		set_str(&r.message, fmt.tprintf("Could not start %s (\"%s\"): %v.\nIs it installed? Set its path under :simulators :%s :command in settings.edn.", r.sim_name, st.cmd[0], err, r.sim_id))
+		if st.out_file != nil {os.close(st.out_file); st.out_file = nil}
 		return
 	}
-	r.proc_ = p
-	r.state = .Running
-	r.started = time.tick_now()
+	st.proc_ = p
+	st.running = true
+}
+
+@(private = "file")
+run_kill_all :: proc(r: ^Run) {
+	for &st in r.steps do if st.running {
+		_ = os.process_kill(st.proc_)
+		_, _ = os.process_wait(st.proc_)
+		if st.out_file != nil {os.close(st.out_file); st.out_file = nil}
+		st.running = false
+	}
 }
 
 run_stop :: proc(r: ^Run) {
 	if r.state != .Running do return
-	_ = os.process_kill(r.proc_)
-	_, _ = os.process_wait(r.proc_)
-	if r.out_file != nil {os.close(r.out_file); r.out_file = nil}
+	run_kill_all(r)
 	r.state = .Failed
 	set_str(&r.message, "stopped")
 }
@@ -230,26 +296,82 @@ run_log_add :: proc(r: ^Run, header, text: string) {
 run_poll :: proc(r: ^Run) -> bool {
 	if r.state != .Running do return false
 	r.elapsed = time.duration_seconds(time.tick_since(r.started))
-	st, err := os.process_wait(r.proc_, 0)
-	if err != nil || !st.exited {
+	for &st, k in r.steps {
+		if !st.running do continue
+		ps, err := os.process_wait(st.proc_, 0)
+		if err != nil || !ps.exited do continue
+		st.running = false
+		st.done = true
+		st.exit_code = ps.exit_code
+		if st.out_file != nil {os.close(st.out_file); st.out_file = nil}
+		run_collect(r, k)
+	}
+	pending := false
+	for &st in r.steps do if !st.done do pending = true
+	if pending {
 		if S.timeout > 0 && r.elapsed > S.timeout {
 			run_stop(r)
 			set_str(&r.message, fmt.tprintf("stopped after the %.0f s timeout (:simulation :timeout in settings.edn)", S.timeout))
 			return true
 		}
-		return false
+		run_launch_next(r)
+		return r.state == .Failed
 	}
-	if r.out_file != nil {os.close(r.out_file); r.out_file = nil}
-	step := &r.steps[r.cur]
+	// every step has finished: the logs and plots in the order of the steps
+	for &st in r.steps {
+		if len(r.steps) == 1 do run_log_add(r, "", st.log_text)
+		else do run_log_add(r, tcat("== ", st.label, " =="), st.log_text)
+	}
+	if r.fra.on {
+		fra_finish(r)
+	} else {
+		for &st in r.steps {
+			if len(r.steps) > 1 && len(st.plots) == 0 do append(&r.warnings, strings.clone(fmt.tprintf("[%s]: no results", st.label)))
+			append(&r.plots, ..st.plots[:])
+			clear(&st.plots)
+		}
+	}
+	// operating point values for the schematic
+	for &p in r.plots {
+		if plot_kind(&p) != "op" || p.npoints < 1 do continue
+		for v in p.vecs {
+			n := lower(v.name)
+			if strings.has_prefix(n, "v(") && strings.has_suffix(n, ")") do n = n[2:len(n) - 1]
+			if n in r.op do r.op[n] = v.re[0] // a .step run: the last value's
+			else do r.op[strings.clone(n)] = v.re[0]
+		}
+	}
+	last := &r.steps[len(r.steps) - 1]
+	if len(r.plots) == 0 {
+		r.state = .Failed
+		msg := fmt.tprintf("%s finished (exit code %d) without results.", r.sim_name, last.exit_code)
+		if r.fra.on do msg = fmt.tprintf("%s: the FRA has no results at any frequency.", r.sim_name)
+		if len(r.errs) > 0 do msg = tcat(msg, "\n", strings.join(r.errs[:], "\n", context.temp_allocator))
+		tail := log_errors(r.log_text)
+		if len(tail) > 0 do msg = tcat(msg, "\n\n", tail)
+		set_str(&r.message, msg)
+		return true
+	}
+	r.state = .Done
+	steps_note := ""
+	if r.fra.on do steps_note = fmt.tprintf(" (FRA: %d frequencies)", len(r.steps))
+	else if len(r.steps) > 1 do steps_note = fmt.tprintf(" (%d steps)", len(r.steps))
+	set_str(&r.message, fmt.tprintf("%s: %d plot%s%s, %.2f s", r.sim_name, len(r.plots), "" if len(r.plots) == 1 else "s", steps_note, r.elapsed))
+	failed := 0
+	for &st in r.steps do if st.exit_code != 0 do failed += 1
+	if failed > 0 && len(r.steps) == 1 do set_str(&r.message, fmt.tprintf("%s (exit code %d – see the log)", r.message, last.exit_code))
+	else if failed > 0 do set_str(&r.message, fmt.tprintf("%s (%d of the runs failed – see the log)", r.message, failed))
+	return true
+}
+
+// Reads what step k wrote: its log, and its plots into st.plots (labelled with its value).
+@(private = "file")
+run_collect :: proc(r: ^Run, k: int) {
+	step := &r.steps[k]
 	label := step.label
 	lt, _ := read_text(step.log_path, context.temp_allocator)
 	ot, _ := read_text(step.out_path, context.temp_allocator)
-	text := strings.trim_space(tcat(ot, "\n", lt))
-	if len(r.steps) == 1 {
-		run_log_add(r, "", text)
-	} else {
-		run_log_add(r, tcat("== ", label, " =="), text)
-	}
+	step.log_text = strings.clone(strings.trim_space(tcat(ot, "\n", lt)))
 	// raw files
 	files := make([dynamic]string, context.temp_allocator)
 	// only this run's files: a single-raw simulator runs in the schematic's folder, where the
@@ -260,18 +382,17 @@ run_poll :: proc(r: ^Run) -> bool {
 	} else if file_exists(step.raw) {
 		append(&files, step.raw)
 	}
-	errs := make([dynamic]string, context.temp_allocator)
-	before := len(r.plots)
+	out := &step.plots
 	for f in files {
 		plots, perr := raw_read(f)
-		if len(perr) > 0 do append(&errs, perr)
+		if len(perr) > 0 do append(&r.errs, strings.clone(perr))
 		for &p in plots {
 			// VACASK's DC sweep (spicy's "analysis dcN op" in a sweep) is named "Operating Point"
 			if r.dialect == .Vacask && strings.has_prefix(base_name(f), "dc") && p.npoints > 1 && strings.contains(lower(p.name), "operating") {
 				delete(p.name)
 				p.name = strings.clone("DC transfer characteristic")
 			}
-			append(&r.plots, p)
+			append(out, p)
 		}
 		delete(plots)
 	}
@@ -279,62 +400,31 @@ run_poll :: proc(r: ^Run) -> bool {
 	noise_file := tcat(step.netlist, "_noise.dat")
 	if file_exists(noise_file) {
 		np, nerr := xyce_noise_read(noise_file)
-		if len(nerr) > 0 do append(&errs, nerr)
-		else do append(&r.plots, np)
+		if len(nerr) > 0 do append(&r.errs, strings.clone(nerr))
+		else do append(out, np)
 	}
 	if r.dialect == .Vacask {
-		for &p in r.plots[before:] do vacask_noise_density(&p)
+		for &p in out do vacask_noise_density(&p)
 	}
-	for &p in r.plots[before:] do noise_units(&p)
+	for &p in out do noise_units(&p)
 	// the integrated noise, where the simulator gives none (ngspice has its own, which is used)
 	has_totals := false
-	for &p in r.plots[before:] do if strings.has_prefix(p.name, "Integrated Noise") do has_totals = true
+	for &p in out do if strings.has_prefix(p.name, "Integrated Noise") do has_totals = true
 	if !has_totals {
-		n := len(r.plots)
-		for i in before ..< n {
-			if plot_kind(&r.plots[i]) != "noise" do continue
-			if t, ok := noise_totals(&r.plots[i]); ok do append(&r.plots, t)
+		n := len(out)
+		for i in 0 ..< n {
+			if plot_kind(&out[i]) != "noise" do continue
+			if t, ok := noise_totals(&out[i]); ok do append(out, t)
 		}
 	}
 	// the plots of a .step run say which value they are for
 	if len(label) > 0 {
-		for i in before ..< len(r.plots) {
-			old := r.plots[i].name
-			r.plots[i].name = strings.concatenate({old, " [", label, "]"})
+		for &p in out {
+			old := p.name
+			p.name = strings.concatenate({old, " [", label, "]"})
 			delete(old)
 		}
 	}
-	// operating point values for the schematic
-	for &p in r.plots[before:] {
-		if plot_kind(&p) != "op" || p.npoints < 1 do continue
-		for v in p.vecs {
-			n := lower(v.name)
-			if strings.has_prefix(n, "v(") && strings.has_suffix(n, ")") do n = n[2:len(n) - 1]
-			r.op[strings.clone(n)] = v.re[0]
-		}
-	}
-	if len(r.steps) > 1 && len(r.plots) == before do append(&r.warnings, strings.clone(fmt.tprintf("[%s]: no results", label)))
-	// the next value of a .step run
-	if r.cur + 1 < len(r.steps) {
-		r.cur += 1
-		run_launch(r)
-		return r.state == .Failed
-	}
-	if len(r.plots) == 0 {
-		r.state = .Failed
-		msg := fmt.tprintf("%s finished (exit code %d) without results.", r.sim_name, st.exit_code)
-		if len(errs) > 0 do msg = tcat(msg, "\n", strings.join(errs[:], "\n", context.temp_allocator))
-		tail := log_errors(r.log_text)
-		if len(tail) > 0 do msg = tcat(msg, "\n\n", tail)
-		r.message = strings.clone(msg)
-		return true
-	}
-	r.state = .Done
-	steps_note := ""
-	if len(r.steps) > 1 do steps_note = fmt.tprintf(" (%d steps)", len(r.steps))
-	r.message = fmt.aprintf("%s: %d plot%s%s, %.2f s", r.sim_name, len(r.plots), "" if len(r.plots) == 1 else "s", steps_note, r.elapsed)
-	if st.exit_code != 0 do set_str(&r.message, fmt.tprintf("%s (exit code %d – see the log)", r.message, st.exit_code))
-	return true
 }
 
 // Lines of a simulator log that look like errors (or its last lines).

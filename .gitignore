@@ -10,3 +10,4 @@ examples/*.raw
 examples/*.log
 examples/*.out
 examples/*.vacask/
+examples/*.fra/

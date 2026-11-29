@@ -603,3 +603,113 @@ models_fit_their_symbol :: proc(t: ^testing.T) {
 	testing.expect(t, C.kind_fits_symbol("LED", led))
 	testing.expect(t, C.kind_fits_symbol("D", zener)) // a model spicy has not sorted into a kind
 }
+
+// .fra: the frequencies, the options and the errors with the correct syntax
+@(test)
+fra_parse_test :: proc(t: ^testing.T) {
+	c, err := C.fra_parse("100 100k")
+	testing.expect_value(t, err, "")
+	testing.expect_value(t, len(c.freqs), 31) // 10 a decade, both ends
+	testing.expect(t, abs(c.freqs[30] - 100e3) < 1e-6)
+	testing.expect_value(t, c.amp, 10e-3)
+	testing.expect_value(t, c.settle, -1.0) // the .tran's stop time
+	c, err = C.fra_parse("oct 2 1k 4k amp=5m settle=2m cycles=8 dtmax=10n uic startup")
+	testing.expect_value(t, err, "")
+	testing.expect_value(t, len(c.freqs), 5)
+	testing.expect(t, abs(c.freqs[1] - 1414.2135) < 1e-3)
+	testing.expect(t, c.amp == 5e-3 && c.settle == 2e-3 && c.cycles == 8 && c.dtmax == 10e-9 && c.uic && c.startup)
+	c, err = C.fra_parse("lin 3 1k 3k")
+	testing.expect(t, len(err) == 0 && len(c.freqs) == 3 && c.freqs[1] == 2000)
+	for bad in ([?]string{"", "10k", "100k 100", "dec 10 1k", "1k 10k foo=1", "1k 10k amp=0", "1k 10k dec 10"}) {
+		_, e := C.fra_parse(bad)
+		testing.expectf(t, strings.contains(e, "Correct") || strings.contains(e, "amp="), "%q: %s", bad, e)
+	}
+}
+
+// The phasor fit: a sine with a DC level, a drift and ripple at a higher frequency
+@(test)
+fra_phasor_test :: proc(t: ^testing.T) {
+	f, n := 1000.0, 4000
+	w := 2 * math.PI * f
+	ts := make([]f64, n + 1, context.temp_allocator)
+	ys := make([]f64, n + 1, context.temp_allocator)
+	for i in 0 ..= n {
+		x := f64(i) / f64(n) * 8e-3
+		ts[i] = x
+		ys[i] = 5 + 30 * x + 0.02 * math.cos(w * x - 0.5) + 0.05 * math.sin(2 * math.PI * 97e3 * x)
+	}
+	X, _, ok := C.fra_phasor(ts, ys, w, 2e-3, 7e-3)
+	testing.expect(t, ok)
+	testing.expectf(t, abs(abs(X) - 0.02) < 2e-4, "amplitude %v", abs(X))
+	ph := math.atan2(imag(X), real(X))
+	testing.expectf(t, abs(ph + 0.5) < 0.01, "phase %v", ph)
+}
+
+// Crossover, phase and gain margin of an integrator with two poles: T = K / (s (1 + s/p)²)
+@(test)
+fra_margins_test :: proc(t: ^testing.T) {
+	K, p := 2 * math.PI * 1e3, 2 * math.PI * 10e3
+	fs := make([dynamic]f64, context.temp_allocator)
+	ts := make([dynamic]complex128, context.temp_allocator)
+	for k in 0 ..= 300 {
+		f := 10 * math.pow(10, f64(k) / 75)
+		s := complex(0, 2 * math.PI * f)
+		d := complex(1, 0) + s / complex(p, 0)
+		append(&fs, f)
+		append(&ts, complex(K, 0) / (s * d * d))
+	}
+	m := C.fra_margins(fs[:], ts[:])
+	testing.expect(t, m.has_fc && m.has_gm)
+	// |T| = 1 at 990 Hz: 90° + 2·atan(0.099) = 101.3° of lag
+	testing.expectf(t, abs(m.fc - 990) < 3, "fc %v", m.fc)
+	testing.expectf(t, abs(m.pm - 78.7) < 0.3, "pm %v", m.pm)
+	// -180° at p (10 kHz), |T| = 0.1 · 1/2: 26 dB
+	testing.expectf(t, abs(m.f180 - 10e3) < 100, "f180 %v", m.f180)
+	testing.expectf(t, abs(m.gm - 26.0) < 0.2, "gm %v", m.gm)
+}
+
+// Axis ticks: a set spacing, and decades on a logarithmic axis
+@(test)
+axis_ticks_test :: proc(t: ^testing.T) {
+	ts := C.ticks_step(0, 300, 50, 5)
+	testing.expect_value(t, len(ts), 7)
+	testing.expect(t, ts[0] == 0 && ts[6] == 300)
+	testing.expect_value(t, len(C.ticks_step(0, 1, 1e-6, 5)) <= 20, true) // too many: automatic
+	p := C.Pane{log_y = true, y0 = 0.01, y1 = 1000}
+	yt := C.y_ticks(&p, 8)
+	testing.expect_value(t, len(yt), 6) // 10m … 1k
+	testing.expect(t, abs(yt[0] - 0.01) < 1e-12 && abs(yt[5] - 1000) < 1e-9)
+	p2 := C.Pane{log_y = true, y0 = 1, y1 = 100}
+	testing.expect_value(t, len(C.y_ticks(&p2, 8)), 7) // 1 2 5 10 20 50 100
+	// on a log axis, 10 is halfway between 1 and 100
+	plot := C.Rect{0, 0, 100, 100}
+	testing.expect(t, abs(C.y_to_scr(plot, 10, 1, 100, true) - 50) < 1e-3)
+	testing.expect(t, abs(C.scr_to_y(plot, 50, 1, 100, true) - 10) < 1e-6)
+}
+
+// The axis settings are saved with the waveform setup and read back
+@(test)
+wave_axes_setup_test :: proc(t: ^testing.T) {
+	setup()
+	w: C.Wave_View
+	C.wave_init(&w)
+	append(&w.panes[0].traces, C.Trace{expr = "V(out)"})
+	w.panes[0].log_y, w.panes[0].y_step = true, 10
+	w.panes[0].y_fixed, w.panes[0].y0, w.panes[0].y1 = true, 0.1, 100
+	w.x_scale, w.x_step = 1, 2e-3
+	text := C.wave_save_setup(&w)
+	testing.expect(t, strings.contains(text, ":log-y true") && strings.contains(text, ":x-scale :linear"), text)
+	w2: C.Wave_View
+	C.wave_init(&w2)
+	C.wave_load_setup(&w2, text)
+	testing.expect_value(t, len(w2.panes), 1)
+	p := w2.panes[0]
+	testing.expect(t, p.log_y && p.y_step == 10 && p.y_fixed && p.y0 == 0.1 && p.y1 == 100)
+	testing.expect(t, w2.x_scale == 1 && w2.x_step == 2e-3)
+	testing.expect_value(t, len(p.traces), 1)
+	// a setup without axis settings (as older files have) still loads
+	w3: C.Wave_View
+	C.wave_init(&w3)
+	C.wave_load_setup(&w3, `{:plot "tran" :panes [["V(out)" "I(R1)"]]}`)
+	testing.expect(t, len(w3.panes) == 1 && len(w3.panes[0].traces) == 2 && !w3.panes[0].log_y)
+}

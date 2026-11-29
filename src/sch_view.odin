@@ -850,7 +850,11 @@ interact_select :: proc(d: ^Doc, v: View, r: Rect, hit: Hit, msnap: P, mp: [2]f3
 		if !ui.down[0] do d.drag.kind = .None
 	case .Move:
 		ui.cursor = .RESIZE_ALL
-		delta := snap_to(mp - d.drag.start_p, S.grid)
+		// the dragged item lands on the grid: a part placed off it (by hand in the file, or an
+		// import) is brought onto it by a move, so wires can reach its pins
+		anchor := drag_anchor(&move_base)
+		raw := mp - d.drag.start_p
+		delta := snap_to(pf(anchor) + raw, S.grid) - anchor
 		if delta != d.drag.last_d {
 			d.drag.last_d = delta
 			apply_move(d, delta)
@@ -1010,6 +1014,20 @@ anchored_at :: proc(s: ^Schematic, p: P) -> bool {
 	// the middle of a wire, or a wire end that stayed
 	for w in s.wires do if !w.sel && (in_segment(p, w.a, w.b) || w.a == p || w.b == p) do return true
 	return false
+}
+
+// A point of the selection that a move puts on the grid: the first pin of the first selected
+// part, else the first selected wire end, label or text.
+@(private = "file")
+drag_anchor :: proc(s: ^Schematic) -> P {
+	for &c in s.comps do if c.sel {
+		if sym := symbol_find(c.sym); sym != nil && len(sym.pins) > 0 do return comp_pin(&c, sym, 0)
+		return c.pos
+	}
+	for w in s.wires do if w.sel do return w.a
+	for f in s.flags do if f.sel do return f.pos
+	for t in s.texts do if t.sel do return t.pos
+	return {}
 }
 
 // Moves the selection by delta from move_base; connected wire ends follow (rubber band).

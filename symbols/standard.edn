@@ -157,6 +157,15 @@
   :graphics [[:line 0 0 0 8] [:circle 0 40 32] [:line 0 72 0 80]
              [:line 0 22 0 52] [:poly -7 48 7 48 0 60 :fill]]}
 
+ {:name "fra" :desc "FRA injection (loop gain for .fra)" :category "Sources" :prefix "FRA" :key nil
+  :value "" :editor :text :probe :none
+  :vacask {:line "v{ref} ({FB} {OUT}) vsource {source}"}
+  :pins [{:name "OUT" :at [-48 0]} {:name "FB" :at [48 0]}]
+  :spice "V{ref} {FB} {OUT} {value}"
+  :ref-at [-16 -34]
+  :graphics [[:line -48 0 -24 0] [:circle 0 0 24] [:line 24 0 48 0] [:line -14 -0 -11.7 -4 -9.3 -6.9 -7 -8 -4.7 -6.9 -2.3 -4 0 -0 2.3 4 4.7 6.9 7 8 9.3 6.9 11.7 4 14 0]
+             [:text -46 -16 "OUT" :size 9] [:text 30 -16 "FB" :size 9]]}
+
  {:name "bv" :desc "Behavioural voltage source  V=…" :category "Sources" :prefix "B" :key "B"
   :value "V=V(in)*2" :editor :text :probe :device
   :vacask {:line "{ref} ({P} {N}) {expr}"}

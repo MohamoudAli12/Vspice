@@ -84,7 +84,7 @@ netlist_spice :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, title: s
 		fmt.sbprintf(&b, "%s\n", spice_fix_directive(l, nl.base_dir))
 	}
 	if sim_is_xyce(sim) do xyce_analyses(nl, &b, s, sim, dl)
-	if !have_analysis do append(&nl.errors, "no analysis: add a .tran, .ac, .dc or .op directive (Simulate › Edit simulation command)")
+	if !have_analysis && !nl.has_fra do append(&nl.errors, "no analysis: add a .tran, .ac, .dc or .op directive (Simulate › Edit simulation command)")
 	strings.write_string(&b, ".end\n")
 	return strings.to_string(b)
 }

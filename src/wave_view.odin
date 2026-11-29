@@ -24,6 +24,9 @@ Pane :: struct {
 	y0, y1: f64,
 	r0, r1: f64, // the right axis, for a second unit (see pane_axes)
 	p0, p1: f64, // phase axis
+	log_y:  bool, // the left axis logarithmic
+	y_fixed: bool, // the left axis's range set in the Axes dialog: an automatic fit keeps it
+	y_step: f64, // the left axis's tick spacing (0: automatic)
 	rect:   Rect, // plot area of the last frame
 	fft:    ^Fft_Pane, // a spectrum pane: the FFT of its traces, on a frequency axis of its own
 }
@@ -49,6 +52,8 @@ X_Axis :: struct {
 	x_unit:  string,
 	complex: bool,
 	log_x:   bool,
+	x_scale: u8, // the user's choice: 0 automatic (log for a wide AC sweep), 1 linear, 2 log
+	x_step:  f64, // tick spacing of a linear x axis (0: automatic)
 	auto_x:  bool,
 	x0, x1:  f64,
 	history: [dynamic][6]f64, // x0 x1 + y and right-axis range of the active pane
@@ -97,6 +102,12 @@ Wave_View :: struct {
 	drag_pane:  int,
 	drag_y0:    f64,
 	drag_y1:    f64,
+	// the cursor readout box: moved and resized by the user (cbox_set), else in its corner
+	cbox_set:   bool,
+	cbox_pos:   [2]f32, // top-left, from the top-left of the plots
+	cbox_w:     f32,
+	cbox_drag:  u8, // 1 moving, 2 resizing
+	cbox_grab:  [2]f32,
 }
 
 wave_init :: proc(w: ^Wave_View) {
@@ -306,6 +317,7 @@ wave_fit :: proc(w: ^Wave_View) {
 	w.auto_x = true
 	for &p in w.panes {
 		p.auto_y = true
+		p.y_fixed = false // everything, also over a range set in the Axes dialog
 		if p.fft != nil do p.fft.ax.auto_x = true
 	}
 }
@@ -509,6 +521,11 @@ wave_eval :: proc(w: ^Wave_View, d: ^Doc) {
 		ra := w.x[len(w.x) - 1] / w.x[0]
 		if ra > 20 do w.log_x = true
 	}
+	// the user's choice of scale (log needs x values above 0)
+	switch w.x_scale {
+	case 1: w.log_x = false
+	case 2: if len(w.x) > 0 && w.x[len(w.x) - 1] > 0 do w.log_x = true
+	}
 	sim := doc_sim(d)
 	for &p in w.panes {
 		if p.fft != nil do fft_eval(w, &p, plot, d, sim)
@@ -530,7 +547,7 @@ wave_eval :: proc(w: ^Wave_View, d: ^Doc) {
 		n := len(res.re)
 		t.y = make([]f64, n)
 		mode := S.w_ac_display
-		if mode == "bode" || mode == "phase" do t.ph = make([]f64, n)
+		if ac_bode() || mode == "phase" do t.ph = make([]f64, n)
 		prev := 0.0
 		for i in 0 ..< n {
 			re, im := res.re[i], res.im[i]
@@ -691,8 +708,44 @@ interp :: proc(xs, ys: []f64, x: f64) -> f64 {
 	return ys[lo] + (ys[hi] - ys[lo]) * t
 }
 
+// A Bode display: gain and phase together, on one plot or with the phase below.
+ac_bode :: proc() -> bool {return S.w_ac_display == "bode" || S.w_ac_display == "bode-split"}
+
+// The phase of a pane's traces in a plot of its own (r), under the gain, on the same frequency
+// axis: degrees on the left axis, solid lines.
+@(private = "file")
+draw_phase_plot :: proc(w: ^Wave_View, p: ^Pane, r: Rect, fsz: f32, pi: int) {
+	fill(r, th.w_plot)
+	step := 45.0
+	ny := max(2, int(r.h / (fsz * 2.2)))
+	for (p.p1 - p.p0) / step > f64(ny) do step *= 2
+	for v := math.ceil(p.p0 / step) * step; v <= p.p1 + 1e-9; v += step {
+		sy := r.y + r.h - f32((v - p.p0) / (p.p1 - p.p0)) * r.h
+		if S.w_grid do grid_line(r.x, sy, r.x + r.w, sy)
+		lab := fmt.tprintf("%.0f°", v)
+		draw_text(lab, r.x - text_w(lab, fsz) - 6, sy - fsz / 2, th.w_text, fsz)
+	}
+	for xt in x_ticks(w, r, fsz) {
+		sx := x_to_scr(w, r, xt.x)
+		if sx <= r.x + 1 || sx >= r.x + r.w - 1 do continue
+		if xt.major do grid_line(sx, r.y, sx, r.y + r.h)
+		else if S.w_minor_grid do line(sx, r.y, sx, r.y + r.h, alpha(th.w_grid, th.w_grid[3] / 2), 1)
+	}
+	stroke(r, th.w_axis, 1)
+	push_clip(r)
+	for &t, ti in p.traces {
+		if t.hidden || t.ph == nil do continue
+		wid := S.w_line_width
+		if w.sel.pane == pi && w.sel.trace == ti do wid = S.w_line_hover
+		pp := trace_points(w, t.ph, r, p.p0, p.p1)
+		if len(pp) >= 2 do rl.DrawSplineLinear(raw_data(pp), i32(len(pp)), wid, rlc(trace_color(t.color)))
+	}
+	pop_clip()
+	draw_text("phase", r.x + 6, r.y + 3, th.muted, fsz)
+}
+
 trace_label :: proc(t: ^Trace) -> string {
-	if w := S.w_ac_display; t.ph != nil && w == "bode" do return t.expr
+	if t.ph != nil && ac_bode() do return t.expr
 	return t.expr
 }
 
@@ -749,25 +802,47 @@ pane_axes :: proc(w: ^Wave_View, p: ^Pane) -> Pane_Axes {
 		case t.unit != a.right: a.mixed = true
 		}
 	}
-	if len(a.right) > 0 && w.complex && S.w_ac_display == "bode" && phase do a.mixed = true
+	if len(a.right) > 0 && w.complex && S.w_ac_display == "bode" && phase do a.mixed = true // (phase below: the right side is free)
 	a.dual = len(a.right) > 0 && !a.mixed
 	return a
 }
 
-// The y range of the axis a trace is drawn on.
-trace_y_range :: proc(p: ^Pane, a: Pane_Axes, t: Trace) -> (f64, f64) {
-	if a.dual && t.unit == a.right do return p.r0, p.r1
-	return p.y0, p.y1
+// The y range of the axis a trace is drawn on, and whether it is logarithmic (the left axis
+// can be; the right axis, of a second unit, is linear).
+trace_y_range :: proc(p: ^Pane, a: Pane_Axes, t: Trace) -> (f64, f64, bool) {
+	if a.dual && t.unit == a.right do return p.r0, p.r1, false
+	return p.y0, p.y1, p.log_y
+}
+
+// A value on a y axis's drawing scale: log10 on a logarithmic axis (0 and below: far under it).
+yv :: proc(y: f64, lg: bool) -> f64 {
+	if !lg do return y
+	return math.log10(y) if y > 0 else -300
 }
 
 // Screen height of the value y on an axis showing y0 … y1 in plot.
-y_to_scr :: proc(plot: Rect, y, y0, y1: f64) -> f32 {
-	return plot.y + plot.h - f32((y - y0) / (y1 - y0)) * plot.h
+y_to_scr :: proc(plot: Rect, y, y0, y1: f64, lg := false) -> f32 {
+	a, b := yv(y0, lg), yv(y1, lg)
+	return plot.y + plot.h - f32(clamp((yv(y, lg) - a) / (b - a), -1e4, 1e4)) * plot.h
 }
 
 // The value at screen height sy on an axis showing y0 … y1 in plot.
-scr_to_y :: proc(plot: Rect, sy: f32, y0, y1: f64) -> f64 {
-	return y0 + f64((plot.y + plot.h - sy) / plot.h) * (y1 - y0)
+scr_to_y :: proc(plot: Rect, sy: f32, y0, y1: f64, lg := false) -> f64 {
+	a, b := yv(y0, lg), yv(y1, lg)
+	v := a + f64((plot.y + plot.h - sy) / plot.h) * (b - a)
+	return math.pow(10, v) if lg else v
+}
+
+// Zooms the left axis by f about the value my (on its own scale: in decades when logarithmic).
+pane_zoom_y :: proc(p: ^Pane, my, f: f64) {
+	if !p.log_y {
+		pane_set_y(p, my - (my - p.y0) * f, my + (p.y1 - my) * f)
+		return
+	}
+	m, a, b := yv(my, true), yv(p.y0, true), yv(p.y1, true)
+	p.y0, p.y1 = math.pow(10, m - (m - a) * f), math.pow(10, m + (b - m) * f)
+	p.auto_y = false
+	p.y_fixed = false
 }
 
 // Shows y0 … y1 on the left axis; the right axis zooms and pans with it by the same fractions.
@@ -778,12 +853,20 @@ pane_set_y :: proc(p: ^Pane, y0, y1: f64) {
 	}
 	p.y0, p.y1 = y0, y1
 	p.auto_y = false
+	p.y_fixed = false
 }
 
 // Screen points of a trace, min/max per pixel column when there are many.
 @(private = "file")
-trace_points :: proc(w: ^Wave_View, ys: []f64, pr: Rect, y0, y1: f64) -> []rl.Vector2 {
+trace_points :: proc(w: ^Wave_View, ys_in: []f64, pr: Rect, y0_in, y1_in: f64, lg := false) -> []rl.Vector2 {
 	xs := w.x
+	ys, y0, y1 := ys_in, y0_in, y1_in
+	// a logarithmic axis: the values on its scale (0 and below far under the plot, clipped)
+	if lg {
+		t := make([]f64, len(ys_in), context.temp_allocator)
+		for v, i in ys_in do t[i] = yv(v, true) if !math.is_nan(v) else v
+		ys, y0, y1 = t, yv(y0_in, true), yv(y1_in, true)
+	}
 	n := min(len(xs), len(ys))
 	a, b := xv(w, w.x0), xv(w, w.x1)
 	sx := f64(pr.w) / (b - a) if b != a else 1
@@ -842,6 +925,43 @@ trace_points :: proc(w: ^Wave_View, ys: []f64, pr: Rect, y0, y1: f64) -> []rl.Ve
 	return out[:]
 }
 
+// The ticks of a pane's left axis: decades (and 2, 5 within few decades) on a log axis, the
+// user's spacing when set, else about n nice steps.
+y_ticks :: proc(p: ^Pane, n: int) -> []f64 {
+	if p.log_y && p.y0 > 0 && p.y1 > p.y0 {
+		out := make([dynamic]f64, context.temp_allocator)
+		d0, d1 := math.floor(math.log10(p.y0)), math.ceil(math.log10(p.y1))
+		decades := d1 - d0
+		every := max(1.0, math.ceil(decades / f64(max(n, 2))))
+		for e := d0; e <= d1; e += 1 {
+			base := math.pow(10, e)
+			for k in ([]f64{1, 2, 5}) {
+				if k != 1 && decades > 3 do continue
+				if k == 1 && math.mod(e - d0, every) != 0 do continue
+				v := base * k
+				if v >= p.y0 * 0.999 && v <= p.y1 * 1.001 do append(&out, v)
+			}
+		}
+		return out[:]
+	}
+	return ticks_step(p.y0, p.y1, p.y_step, n)
+}
+
+// Ticks every step from lo to hi when step is set (and gives no more than 200), else about n
+// nice steps.
+ticks_step :: proc(lo, hi, step: f64, n: int) -> []f64 {
+	if step > 0 && (hi - lo) / step <= 200 {
+		out := make([dynamic]f64, context.temp_allocator)
+		v := math.ceil(lo / step - 1e-9) * step
+		for v <= hi + step * 1e-9 {
+			append(&out, 0 if abs(v) < step * 1e-9 else v)
+			v += step
+		}
+		return out[:]
+	}
+	return ticks_lin(lo, hi, n)
+}
+
 ticks_lin :: proc(lo, hi: f64, n: int) -> []f64 {
 	out := make([dynamic]f64, context.temp_allocator)
 	st := nice_step(hi - lo, n)
@@ -882,9 +1002,10 @@ draw_waves :: proc(d: ^Doc, r: Rect) {
 		return
 	}
 	wave_auto_x(w)
-	bode := w.complex && S.w_ac_display == "bode"
+	bode := w.complex && ac_bode()
+	split := bode && S.w_ac_display == "bode-split" // the phase in a plot of its own under the gain
 	lm := fsz * 5.2
-	rm := fsz * 4.2 if bode else fsz * 1.2
+	rm := fsz * 4.2 if bode && !split else fsz * 1.2
 	for &p in w.panes do if pane_axes(w, &p).dual do rm = fsz * 4.2
 	bm := fsz * 2.2
 	np := len(w.panes)
@@ -909,9 +1030,19 @@ draw_waves :: proc(d: ^Doc, r: Rect) {
 		p.rect = plot
 		has_phase := false
 		for t in p.traces do if t.ph != nil && !t.hidden do has_phase = true
+		// phase below: the lower part of the pane, on the same frequency axis
+		phr: Rect
+		if split && has_phase {
+			gap := fsz * 0.8
+			hh := (plot.h - gap) * 0.45
+			phr = Rect{plot.x, plot.y + plot.h - hh, plot.w, hh}
+			plot.h -= hh + gap
+			p.rect = plot
+		}
 		// y range
 		axes := pane_axes(w, p)
 		if p.auto_y || p.y1 <= p.y0 || (axes.dual && p.r1 <= p.r0) {
+			fixed0, fixed1 := p.y0, p.y1
 			lo, hi := math.INF_F64, -math.INF_F64
 			rlo, rhi := math.INF_F64, -math.INF_F64
 			plo, phi := math.INF_F64, -math.INF_F64
@@ -929,6 +1060,18 @@ draw_waves :: proc(d: ^Doc, r: Rect) {
 			// spectra in dB: the top 120 dB, not the numerical noise floor far below
 			if p.fft != nil && p.fft.db && S.w_fft_db_range > 0 do lo = max(lo, hi - S.w_fft_db_range)
 			p.y0, p.y1 = pad_range(lo, hi)
+			if p.log_y {
+				// whole decades around the positive values (at most 12 decades below the top)
+				plo2, phi2 := math.INF_F64, -math.INF_F64
+				for t in p.traces {
+					if t.hidden || t.y == nil || (axes.dual && t.unit == axes.right) do continue
+					for v, i in t.y do if v > 0 && !math.is_inf(v) && i < len(w.x) && w.x[i] >= w.x0 && w.x[i] <= w.x1 {plo2 = min(plo2, v); phi2 = max(phi2, v)}
+				}
+				if plo2 > phi2 {plo2, phi2 = 1e-3, 1}
+				p.y1 = math.pow(10, math.ceil(math.log10(phi2) + 1e-9))
+				p.y0 = max(math.pow(10, math.floor(math.log10(plo2) - 1e-9)), p.y1 * 1e-12)
+				if p.y0 >= p.y1 do p.y0 = p.y1 / 10
+			}
 			if rlo > rhi {rlo, rhi = -1, 1}
 			p.r0, p.r1 = pad_range(rlo, rhi)
 			if plo > phi {plo, phi = -180, 180}
@@ -936,11 +1079,13 @@ draw_waves :: proc(d: ^Doc, r: Rect) {
 			p.p0 = math.floor(plo / 45) * 45
 			p.p1 = math.ceil(phi / 45) * 45
 			if p.p1 - p.p0 < 45 do p.p1 = p.p0 + 45
+			// the range set in the Axes dialog stays
+			if p.y_fixed do p.y0, p.y1 = fixed0, fixed1
 		}
 		fill(plot, th.w_plot)
 		// grid + y labels
 		ny := max(2, int(plot.h / (fsz * 3)))
-		yt := ticks_lin(p.y0, p.y1, ny)
+		yt := y_ticks(p, ny)
 		// with two axes each one's labels take the colour of its first trace
 		lcol, rcol := th.w_text, th.w_text
 		if axes.dual {
@@ -948,7 +1093,7 @@ draw_waves :: proc(d: ^Doc, r: Rect) {
 			for t in p.traces do if !t.hidden && t.y != nil && t.unit == axes.right {rcol = trace_color(t.color); break}
 		}
 		for y in yt {
-			sy := y_to_scr(plot, y, p.y0, p.y1)
+			sy := y_to_scr(plot, y, p.y0, p.y1, p.log_y)
 			if S.w_grid do grid_line(plot.x, sy, plot.x + plot.w, sy)
 			lab := fmt_eng(y, "" if axes.mixed else axes.left, 3)
 			draw_text(lab, plot.x - text_w(lab, fsz) - 6, sy - fsz / 2, lcol, fsz)
@@ -960,7 +1105,7 @@ draw_waves :: proc(d: ^Doc, r: Rect) {
 				draw_text(lab, plot.x + plot.w + 6, sy - fsz / 2, rcol, fsz)
 			}
 		}
-		if bode && has_phase {
+		if bode && has_phase && !split {
 			step := 45.0
 			if (p.p1 - p.p0) / step > 8 do step = 90
 			for v := p.p0; v <= p.p1 + 1e-9; v += step {
@@ -978,7 +1123,8 @@ draw_waves :: proc(d: ^Doc, r: Rect) {
 			}
 			if x_labels && xt.major {
 				lab := fmt_eng(xt.x, w.x_unit, 3)
-				draw_text(lab, sx - text_w(lab, fsz) / 2, plot.y + plot.h + 6, th.w_text, fsz)
+				ly := phr.y + phr.h + 6 if phr.h > 0 else plot.y + plot.h + 6
+				draw_text(lab, sx - text_w(lab, fsz) / 2, ly, th.w_text, fsz)
 			}
 		}
 		stroke(plot, th.w_axis, 1)
@@ -990,17 +1136,18 @@ draw_waves :: proc(d: ^Doc, r: Rect) {
 			col := rlc(trace_color(t.color))
 			wid := lw
 			if w.sel.pane == pi && w.sel.trace == ti do wid = S.w_line_hover
-			ty0, ty1 := trace_y_range(p, axes, t)
-			pts := trace_points(w, t.y, plot, ty0, ty1)
+			ty0, ty1, tlg := trace_y_range(p, axes, t)
+			pts := trace_points(w, t.y, plot, ty0, ty1, tlg)
 			if len(pts) >= 2 do rl.DrawSplineLinear(raw_data(pts), i32(len(pts)), wid, col)
 			else if len(pts) == 1 do rl.DrawCircleV(pts[0], wid, col)
-			if t.ph != nil && bode {
+			if t.ph != nil && bode && !split {
 				pp := trace_points(w, t.ph, plot, p.p0, p.p1)
 				if S.w_phase_dashed do dash_line(pp, wid * 0.8, col)
 				else if len(pp) >= 2 do rl.DrawSplineLinear(raw_data(pp), i32(len(pp)), wid * 0.8, col)
 			}
 		}
 		pop_clip()
+		if phr.h > 0 do draw_phase_plot(w, p, phr, fsz, pi)
 		// legend
 		if S.w_legend {
 			lr := Rect{pr.x + lm, pr.y + 2, plot.w, leg_h - 2}
@@ -1021,8 +1168,8 @@ draw_waves :: proc(d: ^Doc, r: Rect) {
 			if t.y == nil do continue
 			y := interp(w.x, t.y, mk.x)
 			sx := x_to_scr(w, plot, mk.x)
-			my0, my1 := trace_y_range(p, axes, t^)
-			sy := y_to_scr(plot, y, my0, my1)
+			my0, my1, mlg := trace_y_range(p, axes, t^)
+			sy := y_to_scr(plot, y, my0, my1, mlg)
 			if sx < plot.x || sx > plot.x + plot.w do continue
 			col := trace_color(t.color)
 			rl.DrawCircleV({sx, sy}, S.w_marker_radius * ui_scale, rlc(th.w_marker))
@@ -1036,6 +1183,8 @@ draw_waves :: proc(d: ^Doc, r: Rect) {
 		}
 		// cursors
 		for k in 0 ..< 2 {
+			// a cursor turned on before the pane had traces: on the first one that comes
+			if w.cursors[k].on && w.cursors[k].pane == pi && w.cursors[k].trace < 0 && len(p.traces) > 0 do w.cursors[k].trace = 0
 			if math.is_nan(w.cursors[k].x) && w.cursors[k].pane == pi && len(w.x) > 0 {
 				a, b := xv(w, w.x0), xv(w, w.x1)
 				w.cursors[k].x = xi(w, a + (b - a) * (0.33 if k == 0 else 0.66))
@@ -1046,17 +1195,18 @@ draw_waves :: proc(d: ^Doc, r: Rect) {
 			if sx < plot.x || sx > plot.x + plot.w do continue
 			col := th.w_cursor1 if k == 0 else th.w_cursor2
 			line(sx, plot.y, sx, plot.y + plot.h, col, 1.5 * ui_scale)
+			if phr.h > 0 do line(sx, phr.y, sx, phr.y + phr.h, col, 1.5 * ui_scale)
 			draw_text(fmt.tprintf("%d", k + 1), sx + 3, plot.y + 2, col, fsz)
 			if c.trace >= 0 && c.trace < len(p.traces) && p.traces[c.trace].y != nil {
 				y := interp(w.x, p.traces[c.trace].y, c.x)
-				cy0, cy1 := trace_y_range(p, axes, p.traces[c.trace])
-				sy := y_to_scr(plot, y, cy0, cy1)
+				cy0, cy1, clg := trace_y_range(p, axes, p.traces[c.trace])
+				sy := y_to_scr(plot, y, cy0, cy1, clg)
 				line(plot.x, sy, plot.x + plot.w, sy, alpha(col, 110), 1)
 				rl.DrawCircleLinesV({sx, sy}, 5 * ui_scale, rlc(col))
 			}
 		}
 		// mouse
-		if over_any && r_contains(plot, m) {
+		if over_any && (r_contains(plot, m) || (phr.h > 0 && r_contains(phr, m))) {
 			wave_mouse_pane = pi
 			wave_mouse_x = scr_to_x(w, plot, m.x)
 		}
@@ -1135,7 +1285,7 @@ x_ticks :: proc(w: ^Wave_View, plot: Rect, fsz: f32) -> []X_Tick {
 		return out[:]
 	}
 	n := max(2, int(plot.w / (fsz * 7)))
-	for x in ticks_lin(w.x0, w.x1, n) do append(&out, X_Tick{x, true})
+	for x in ticks_step(w.x0, w.x1, w.x_step, n) do append(&out, X_Tick{x, true})
 	return out[:]
 }
 
@@ -1203,7 +1353,7 @@ draw_cursor_box :: proc(w: ^Wave_View, body: Rect, fsz: f32) {
 				y = interp(w.x, t.y, c.x)
 				units[k] = t.unit
 				name = t.expr
-				if t.ph != nil && S.w_ac_display == "bode" {
+				if t.ph != nil && ac_bode() {
 					ph := interp(w.x, t.ph, c.x)
 					append(&lines, fmt.tprintf("Cursor %d  %s:  %s   %s,  %.2f°", k + 1, name, fmt_eng(c.x, w.x_unit, 5), fmt_eng(y, t.unit, 5), ph))
 					vals[k] = {c.x, y}
@@ -1232,20 +1382,86 @@ draw_cursor_box :: proc(w: ^Wave_View, body: Rect, fsz: f32) {
 		status(strings.join(lines[:], "   |   ", context.temp_allocator))
 		return
 	}
+	// width: as set by the user, else the widest line (at most 60% of the plots); the text wraps
+	pad: f32 = 8
 	bw: f32 = 0
-	for l in lines do bw = max(bw, text_w(l, fsz))
-	bw += 16
-	bh := f32(len(lines)) * (fsz + 4) + 10
+	if w.cbox_set && w.cbox_w > 0 {
+		bw = w.cbox_w
+	} else {
+		for l in lines do bw = max(bw, text_w(l, fsz))
+		bw = min(bw + 2 * pad, body.w * 0.6)
+	}
+	bw = clamp(bw, min(fsz * 8, body.w), max(body.w, fsz * 8))
+	Piece :: struct {text: string, line: int}
+	pieces := make([dynamic]Piece, context.temp_allocator)
+	for l, i in lines {
+		ln := ""
+		// split at single spaces: the double spaces between the values stay
+		for word in strings.split(l, " ", context.temp_allocator) {
+			t := word if len(ln) == 0 else tcat(ln, " ", word)
+			if text_w(t, fsz) > bw - 2 * pad && len(ln) > 0 {
+				append(&pieces, Piece{ln, i})
+				ln = word
+			} else do ln = t
+		}
+		append(&pieces, Piece{ln, i})
+	}
+	bh := f32(len(pieces)) * (fsz + 4) + 10
 	br := Rect{body.x + body.w - bw - 12, body.y + body.h - bh - fsz * 2.6, bw, bh}
+	if w.cbox_set do br.x, br.y = body.x + w.cbox_pos.x, body.y + w.cbox_pos.y
+	// kept inside the plots
+	br.x = clamp(br.x, body.x, max(body.x, body.x + body.w - br.w))
+	br.y = clamp(br.y, body.y, max(body.y, body.y + body.h - br.h))
+	// drag the box to move it, its lower-right corner to resize it; a double-click puts it back
+	grip := Rect{br.x + br.w - 14 * ui_scale, br.y + br.h - 14 * ui_scale, 14 * ui_scale, 14 * ui_scale}
+	m := ui.mouse
+	wave_box_grab = w.cbox_drag != 0
+	if w.cbox_drag == 0 && hover(br) {
+		wave_box_grab = true
+		on_grip := r_contains(grip, m)
+		ui.cursor = .RESIZE_NWSE if on_grip else .RESIZE_ALL
+		if ui.pressed[0] {
+			if ui.double {
+				w.cbox_set = false
+				w.cbox_w = 0
+			} else {
+				w.cbox_set = true
+				w.cbox_pos = {br.x - body.x, br.y - body.y}
+				w.cbox_w = bw
+				w.cbox_drag = 2 if on_grip else 1
+				w.cbox_grab = m - {br.x, br.y} if !on_grip else m - {br.x + br.w, 0}
+			}
+		}
+	}
+	if w.cbox_drag != 0 {
+		if w.cbox_drag == 1 {
+			ui.cursor = .RESIZE_ALL
+			w.cbox_pos = m - w.cbox_grab - {body.x, body.y}
+		} else {
+			ui.cursor = .RESIZE_NWSE
+			w.cbox_w = max(fsz * 8, m.x - w.cbox_grab.x - br.x)
+		}
+		if !ui.down[0] do w.cbox_drag = 0
+	}
 	fill_round(br, alpha(th.w_readout, 235), 4)
 	stroke_round(br, th.w_readout_border, 4)
-	for l, i in lines {
+	for pc, k in pieces {
+		i := pc.line
 		col := th.w_text
 		if i == 0 && w.cursors[0].on do col = th.w_cursor1
 		else if (i == 1 && w.cursors[0].on || i == 0 && !w.cursors[0].on) && w.cursors[1].on do col = th.w_cursor2
-		draw_text(l, br.x + 8, br.y + 5 + f32(i) * (fsz + 4), col, fsz)
+		draw_text(pc.text, br.x + pad, br.y + 5 + f32(k) * (fsz + 4), col, fsz)
+	}
+	// the resize grip: three short diagonal lines (shapes, not a glyph the font may lack)
+	gc := alpha(th.w_text, 110)
+	for k in 1 ..= 3 {
+		o := f32(k) * 3.5 * ui_scale
+		line(br.x + br.w - 3 * ui_scale - o, br.y + br.h - 3 * ui_scale, br.x + br.w - 3 * ui_scale, br.y + br.h - 3 * ui_scale - o, gc, 1)
 	}
 }
+
+// The mouse is on the cursor box (or drags it): the plots under it take no clicks.
+wave_box_grab: bool
 
 @(private = "file")
 // The rows of a table: the .meas results, or the one-point results of the run.
@@ -1362,11 +1578,11 @@ draw_wave_header :: proc(d: ^Doc, r: Rect) {
 	if tbw(&b, "wave.pane", "+ Pane", "Add a plot pane (new probes go to the selected pane)") do wave_add_pane(w)
 	if tbw(&b, "wave.add", "+ Trace", "Add a trace by expression: V(out), I(R1), V(a,b), db(V(out)), V(out)*I(R1) …") do dialog_trace(d, -1, -1)
 	if w.complex {
-		modes := [?]string{"bode", "db", "magnitude", "phase", "real-imag"}
-		labels := [?]string{"Bode", "dB", "Magnitude", "Phase", "Real"}
+		modes := [?]string{"bode", "bode-split", "db", "magnitude", "phase", "real-imag"}
+		labels := [?]string{"Bode", "Bode, phase below", "dB", "Magnitude", "Phase", "Real"}
 		k := 0
 		for m, i in modes do if m == S.w_ac_display do k = i
-		cr := cut_right(&b, 110 * ui_scale)
+		cr := cut_right(&b, 150 * ui_scale)
 		if combo("wave.acmode", cr, labels[:], &k) {
 			set_str(&S.w_ac_display, modes[k])
 			w.dirty = true
@@ -1379,6 +1595,9 @@ draw_wave_header :: proc(d: ^Doc, r: Rect) {
 wave_interact :: proc(d: ^Doc, w: ^Wave_View) {
 	m := ui.mouse
 	pi := wave_mouse_pane
+	// the mouse on the cursor box: the plots under it take no clicks or wheel
+	if wave_box_grab do pi = -1
+	wave_box_grab = false
 	if idx := menu_result("wave.leg"); idx >= 0 {
 		s := legend_menu_sel
 		if s.pane < len(w.panes) && s.trace < len(w.panes[s.pane].traces) {
@@ -1419,7 +1638,14 @@ wave_interact :: proc(d: ^Doc, w: ^Wave_View) {
 		case 4: wave_fit(w)
 		}
 	}
-	if idx := menu_result("wave.ctx"); idx >= 0 {
+	if idx := menu_result("wave.ctx"); idx >= 0 && idx > wave_ctx_axes && wave_ctx_pane >= 0 && wave_ctx_pane < len(w.panes) {
+		pn := wave_ctx_pane
+		switch idx - wave_ctx_axes {
+		case 1: wave_toggle_log_x(w, pn)
+		case 2: wave_toggle_log_y(w, pn)
+		case 3: wave_axes_dialog(d, pn)
+		}
+	} else if idx >= 0 {
 		switch idx {
 		case 0: wave_fit(w)
 		case 1: wave_zoom_back(w)
@@ -1523,6 +1749,9 @@ wave_interact :: proc(d: ^Doc, w: ^Wave_View) {
 			} else {
 				append(&items, "~FFT")
 			}
+			// the axes: last, after a variable number of FFT items
+			wave_ctx_axes = len(items)
+			append(&items, "-", tcat("✓ " if w.log_x else "", "Logarithmic x axis"), tcat("✓ " if w.panes[pi].log_y else "", "Logarithmic y axis"), "Axes…")
 			open_menu("wave.ctx", m.x, m.y, items[:])
 		}
 		// wheel: zoom x about the mouse (Ctrl: y, Shift: pan)
@@ -1530,8 +1759,7 @@ wave_interact :: proc(d: ^Doc, w: ^Wave_View) {
 			f := math.pow(S.w_zoom_speed, -f64(ui.wheel))
 			p := &w.panes[pi]
 			if ui.ctrl {
-				my := scr_to_y(plot, m.y, p.y0, p.y1)
-				pane_set_y(p, my - (my - p.y0) * f, my + (p.y1 - my) * f)
+				pane_zoom_y(p, scr_to_y(plot, m.y, p.y0, p.y1, p.log_y), f)
 			} else if ui.shift {
 				a, b := xv(w, w.x0), xv(w, w.x1)
 				sh := (b - a) * 0.1 * f64(ui.wheel)
@@ -1575,7 +1803,7 @@ wave_interact :: proc(d: ^Doc, w: ^Wave_View) {
 				w.auto_x = false
 				p := &w.panes[pane]
 				if !only_x {
-					pane_set_y(p, scr_to_y(plot, zr.y + zr.h, p.y0, p.y1), scr_to_y(plot, zr.y, p.y0, p.y1))
+					pane_set_y(p, scr_to_y(plot, zr.y + zr.h, p.y0, p.y1, p.log_y), scr_to_y(plot, zr.y, p.y0, p.y1, p.log_y))
 				} else {
 					for &q in w.panes do q.auto_y = true
 				}
@@ -1595,8 +1823,14 @@ wave_interact :: proc(d: ^Doc, w: ^Wave_View) {
 		w.x0, w.x1 = xi(w, a + sh), xi(w, b + sh)
 		w.auto_x = false
 		p := &w.panes[pane]
-		ys := f64(dd.y / plot.h) * (w.drag_y1 - w.drag_y0)
-		pane_set_y(p, w.drag_y0 + ys, w.drag_y1 + ys)
+		if p.log_y {
+			k := math.pow(10, f64(dd.y / plot.h) * (yv(w.drag_y1, true) - yv(w.drag_y0, true)))
+			p.y0, p.y1 = w.drag_y0 * k, w.drag_y1 * k
+			p.auto_y = false
+		} else {
+			ys := f64(dd.y / plot.h) * (w.drag_y1 - w.drag_y0)
+			pane_set_y(p, w.drag_y0 + ys, w.drag_y1 + ys)
+		}
 		ui.cursor = .RESIZE_ALL
 		if !ui.down[0] && !ui.down[2] do w.drag = .None
 	case .Cursor1, .Cursor2:
@@ -1633,15 +1867,15 @@ wave_interact :: proc(d: ^Doc, w: ^Wave_View) {
 			if t.y == nil || t.hidden do continue
 			if n >= S.w_max_tooltip do break
 			y := interp(w.x, t.y, wave_mouse_x)
-			hy0, hy1 := trace_y_range(p, axes, t)
-			sy := y_to_scr(plot, y, hy0, hy1)
+			hy0, hy1, hlg := trace_y_range(p, axes, t)
+			sy := y_to_scr(plot, y, hy0, hy1, hlg)
 			if sy >= plot.y && sy <= plot.y + plot.h do rl.DrawCircleV({m.x, sy}, 3.5 * ui_scale, rlc(trace_color(t.color)))
 			fmt.sbprintf(&sb, "\n%s = %s", t.expr, fmt_eng(y, t.unit, 5))
-			if t.ph != nil && S.w_ac_display == "bode" do fmt.sbprintf(&sb, ", %.2f°", interp(w.x, t.ph, wave_mouse_x))
+			if t.ph != nil && ac_bode() do fmt.sbprintf(&sb, ", %.2f°", interp(w.x, t.ph, wave_mouse_x))
 			n += 1
 		}
 		// the y value under the mouse
-		my := scr_to_y(plot, m.y, p.y0, p.y1)
+		my := scr_to_y(plot, m.y, p.y0, p.y1, p.log_y)
 		fmt.sbprintf(&sb, "\n(mouse y %s", fmt_eng(my, "" if axes.mixed else axes.left, 4))
 		if axes.dual do fmt.sbprintf(&sb, ", %s", fmt_eng(scr_to_y(plot, m.y, p.r0, p.r1), axes.right, 4))
 		fmt.sbprintf(&sb, ")")
@@ -1654,6 +1888,7 @@ wave_interact :: proc(d: ^Doc, w: ^Wave_View) {
 }
 
 wave_ctx_pane: int
+wave_ctx_axes := 1 << 20 // the right-click menu's index before its axis items
 wave_ctx_x: f64
 wave_ctx_trace := -1
 
@@ -1666,10 +1901,10 @@ wave_trace_near :: proc(w: ^Wave_View, pane: int, y: f32, tol: f32) -> int {
 	axes := pane_axes(w, p)
 	best, bt := tol, -1
 	for t, ti in p.traces {
-		ty0, ty1 := trace_y_range(p, axes, t)
+		ty0, ty1, tlg := trace_y_range(p, axes, t)
 		if t.y == nil || t.hidden || ty1 == ty0 do continue
 		v := interp(w.x, t.y, wave_mouse_x)
-		sy := y_to_scr(plot, v, ty0, ty1)
+		sy := y_to_scr(plot, v, ty0, ty1, tlg)
 		if abs(sy - y) < best {best = abs(sy - y); bt = ti}
 	}
 	return bt
@@ -1708,18 +1943,29 @@ wave_save_setup :: proc(w: ^Wave_View) -> string {
 	for p, i in w.panes {
 		if len(p.traces) == 0 do continue
 		if i > 0 do strings.write_byte(&b, ' ')
+		// a pane with axis settings is a map ({:traces [...] :log-y true …}), else its traces
+		axis := p.log_y || p.y_step > 0 || p.y_fixed
 		if p.fft != nil do strings.write_string(&b, "{:fft ")
+		else if axis do strings.write_string(&b, "{:traces ")
 		strings.write_byte(&b, '[')
 		for t, k in p.traces {
 			if k > 0 do strings.write_byte(&b, ' ')
 			strings.write_string(&b, edn_quoted(t.expr))
 		}
 		strings.write_byte(&b, ']')
+		if axis {
+			if p.log_y do strings.write_string(&b, " :log-y true")
+			if p.y_step > 0 do fmt.sbprintf(&b, " :y-step %.12g", p.y_step)
+			if p.y_fixed do fmt.sbprintf(&b, " :y [%.12g %.12g]", p.y0, p.y1)
+		}
 		if f := p.fft; f != nil {
 			fmt.sbprintf(&b, " :t0 %.12g :t1 %.12g :window :%s :db %v :log %v}", f.t0, f.t1, FFT_WINDOWS[f.window], f.db, f.ax.log_x)
-		}
+		} else if axis do strings.write_byte(&b, '}')
 	}
-	strings.write_string(&b, "]}")
+	strings.write_string(&b, "]")
+	if w.x_scale != 0 do fmt.sbprintf(&b, " :x-scale :%s", "linear" if w.x_scale == 1 else "log")
+	if w.x_step > 0 do fmt.sbprintf(&b, " :x-step %.12g", w.x_step)
+	strings.write_string(&b, "}")
 	return strings.to_string(b)
 }
 
@@ -1735,8 +1981,21 @@ wave_load_setup :: proc(w: ^Wave_View, text: string) {
 			p := Pane{auto_y = true}
 			list := pane
 			if pane.kind == .Map {
-				fl, has_fft := edn_get(pane, "fft")
-				if !has_fft || !edn_is_coll(fl) do continue
+				// axis settings (any pane)
+				p.log_y = edn_bool(pane, "log-y", false)
+				if st, has := edn_get(pane, "y-step"); has && edn_is_num(st) do p.y_step = edn_num(st)
+				if yr, has := edn_get(pane, "y"); has && edn_is_coll(yr) && len(yr.items) == 2 && edn_is_num(yr.items[0]) && edn_is_num(yr.items[1]) {
+					p.y0, p.y1, p.y_fixed = edn_num(yr.items[0]), edn_num(yr.items[1]), true
+				}
+				if !edn_has(pane, "fft") {
+					tl, has_tr := edn_get(pane, "traces")
+					if !has_tr || !edn_is_coll(tl) do continue
+					list = tl
+				}
+			}
+			if pane.kind == .Map && edn_has(pane, "fft") {
+				fl, _ := edn_get(pane, "fft")
+				if !edn_is_coll(fl) do continue
 				list = fl
 				// what the file leaves out comes from settings.edn
 				f := fft_pane_new()
@@ -1746,7 +2005,7 @@ wave_load_setup :: proc(w: ^Wave_View, text: string) {
 				f.db = edn_bool(pane, "db", f.db)
 				f.ax.log_x = edn_bool(pane, "log", f.ax.log_x)
 				p.fft = f
-			} else if !edn_is_coll(pane) do continue
+			} else if pane.kind != .Map && !edn_is_coll(pane) do continue
 			for t in list.items do if t.kind == .String {
 				append(&p.traces, Trace{expr = strings.clone(t.s), color = w.next_color})
 				w.next_color += 1
@@ -1755,6 +2014,13 @@ wave_load_setup :: proc(w: ^Wave_View, text: string) {
 		}
 	}
 	if len(w.panes) == 0 do append(&w.panes, Pane{auto_y = true})
+	switch edn_str(v, "x-scale") {
+	case "linear": w.x_scale = 1
+	case "log": w.x_scale = 2
+	case: w.x_scale = 0
+	}
+	w.x_step = 0
+	if st, has := edn_get(v, "x-step"); has && edn_is_num(st) do w.x_step = edn_num(st)
 	w.dirty = true
 }
 
@@ -1780,4 +2046,106 @@ wave_export_csv :: proc(w: ^Wave_View, path: string) -> bool {
 		strings.write_byte(&b, '\n')
 	}
 	return write_text(path, strings.to_string(b))
+}
+
+// ---------------------------------------------------------------------------
+// The axes of a pane: range, tick spacing and log scale (right-click › Axes…)
+
+// Pane pn's x axis between linear and logarithmic (a spectrum pane has its own; the others share one).
+wave_toggle_log_x :: proc(w: ^Wave_View, pn: int) {
+	if pn < 0 || pn >= len(w.panes) do return
+	wave_axis_swap(w, pn)
+	if pane_is_fft(w, pn) {
+		w.log_x = !w.log_x
+	} else {
+		w.x_scale = 1 if w.log_x else 2
+		w.dirty = true
+	}
+	w.auto_x = true
+	wave_axis_swap(w, pn)
+}
+
+wave_toggle_log_y :: proc(w: ^Wave_View, pn: int) {
+	if pn < 0 || pn >= len(w.panes) do return
+	w.panes[pn].log_y = !w.panes[pn].log_y
+	w.panes[pn].y_fixed = false
+	w.panes[pn].auto_y = true
+}
+
+// The pane the Waveforms menu works on: the active one.
+wave_menu_pane :: proc(w: ^Wave_View) -> int {return clamp(w.active, 0, max(0, len(w.panes) - 1))}
+
+wave_axes_dialog :: proc(d: ^Doc, pn: int) {
+	w := &d.wave
+	if pn < 0 || pn >= len(w.panes) do return
+	dl := &app.dlg
+	dl.pane = pn
+	for &f in dl.f do set_str(&f, "")
+	num :: proc(v: f64) -> string {return fmt.tprintf("%.6g", v)}
+	wave_axis_swap(w, pn)
+	if !w.auto_x {set_str(&dl.f[0], num(w.x0)); set_str(&dl.f[1], num(w.x1))}
+	if w.x_step > 0 do set_str(&dl.f[2], num(w.x_step))
+	dl.ax_logx = w.log_x
+	wave_axis_swap(w, pn)
+	p := &w.panes[pn]
+	if !p.auto_y {set_str(&dl.f[3], num(p.y0)); set_str(&dl.f[4], num(p.y1))}
+	if p.y_step > 0 do set_str(&dl.f[5], num(p.y_step))
+	dl.ax_logy = p.log_y
+	dl.ax_logx0 = dl.ax_logx
+	set_str(&dl.text, "")
+	dialog_open(.Axes)
+}
+
+// Applies the Axes dialog; "" when done, else what is wrong.
+wave_axes_apply :: proc(d: ^Doc) -> string {
+	w := &d.wave
+	dl := &app.dlg
+	pn := dl.pane
+	if pn < 0 || pn >= len(w.panes) do return ""
+	Val :: struct {v: f64, set: bool}
+	get :: proc(s: string, what: string, err: ^string) -> Val {
+		t := strings.trim_space(s)
+		if len(t) == 0 do return {}
+		v, ok := parse_eng(t)
+		if !ok && len(err^) == 0 do err^ = fmt.tprintf("%s: \"%s\" is not a number (e.g. 10k, 2.5m, 1e-3)", what, t)
+		return {v, ok}
+	}
+	err := ""
+	x0, x1, xs := get(dl.f[0], "x from", &err), get(dl.f[1], "x to", &err), get(dl.f[2], "x tick spacing", &err)
+	y0, y1, ys := get(dl.f[3], "y from", &err), get(dl.f[4], "y to", &err), get(dl.f[5], "y tick spacing", &err)
+	if len(err) > 0 do return err
+	if x0.set != x1.set || y0.set != y1.set do return "give both ends of a range, or leave both empty (automatic)"
+	if x0.set && x1.v <= x0.v do return "x: \"to\" must be above \"from\""
+	if y0.set && y1.v <= y0.v do return "y: \"to\" must be above \"from\""
+	if dl.ax_logx && x0.set && x0.v <= 0 do return "a logarithmic x axis starts above 0"
+	if dl.ax_logy && y0.set && y0.v <= 0 do return "a logarithmic y axis starts above 0"
+	if (xs.set && xs.v <= 0) || (ys.set && ys.v <= 0) do return "a tick spacing is above 0 (or empty: automatic)"
+	wave_push_history(w)
+	wave_axis_swap(w, pn)
+	if dl.ax_logx != dl.ax_logx0 {
+		if pane_is_fft(w, pn) do w.log_x = dl.ax_logx
+		else {
+			w.x_scale = 2 if dl.ax_logx else 1
+			w.dirty = true
+		}
+	}
+	w.x_step = xs.v if xs.set else 0
+	if x0.set {
+		w.x0, w.x1 = x0.v, x1.v
+		w.auto_x = false
+	} else do w.auto_x = true
+	wave_axis_swap(w, pn)
+	p := &w.panes[pn]
+	p.log_y = dl.ax_logy
+	p.y_step = ys.v if ys.set else 0
+	if y0.set {
+		p.auto_y = true // the right axis and the phase fitted afresh, then the left axis as given
+		p.y0, p.y1 = y0.v, y1.v
+		p.y_fixed = true
+	} else {
+		p.y_fixed = false
+		p.auto_y = true
+	}
+	for &q in w.panes do if !q.y_fixed do q.auto_y = true
+	return ""
 }
