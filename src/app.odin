@@ -884,17 +884,16 @@ draw_toolbar :: proc(r: Rect) {
 	if tb(&b, "tb.undo", "Undo", ks("Undo", "edit/undo"), len(d.undo) > 0) do run_action("edit/undo")
 	if tb(&b, "tb.redo", "Redo", ks("Redo", "edit/redo"), len(d.redo) > 0) do run_action("edit/redo")
 	sep(&b)
-	if tb(&b, "tb.wire", "Wire", ks("Draw wires", "place/wire"), true, d.tool == .Wire) do run_action("place/wire")
-	if tb(&b, "tb.gnd", "Ground", ks("Ground", "place/ground"), true, d.tool == .Place && d.place_kind == .Ground) do run_action("place/ground")
-	if tb(&b, "tb.label", "Label", ks("Net label", "place/label"), true, d.tool == .Place && d.place_kind == .Label) do run_action("place/label")
+	// the parts as their own symbols, with a short name beside them (as KiPI's toolbar)
+	if tb_part(&b, "tb.wire", nil, "Wire", ks("Draw wires", "place/wire"), d.tool == .Wire) do run_action("place/wire")
+	if tb_part(&b, "tb.gnd", symbol_find("ground"), "GND", ks("Ground", "place/ground"), d.tool == .Place && d.place_kind == .Ground) do run_action("place/ground")
+	if tb_part(&b, "tb.label", nil, "Label", ks("Net label", "place/label"), d.tool == .Place && d.place_kind == .Label) do run_action("place/label")
+	sep(&b)
 	quick := [?]string{"res", "cap", "ind", "diode", "voltage"}
 	for q in quick {
 		sym := symbol_find(q)
 		if sym == nil do continue
-		// the full name ("Resistor", "Voltage source"), as zapped shows its parts
-		name := sym.desc
-		if i := strings.index(name, " ("); i > 0 do name = name[:i]
-		if tb(&b, tcat("tb.", q), name, ks(sym.desc, tcat("place/", q)), true, d.tool == .Place && d.place_kind == .Part && d.place_sym == q) do place_symbol(d, sym)
+		if tb_part(&b, tcat("tb.", q), sym, sym.prefix, ks(sym.desc, tcat("place/", q)), d.tool == .Place && d.place_kind == .Part && d.place_sym == q) do place_symbol(d, sym)
 	}
 	if tb(&b, "tb.parts", "Parts…", ks("Part picker", "place/component")) do run_action("place/component")
 	if tb(&b, "tb.dir", ".op", ks("SPICE directive", "place/directive")) do run_action("place/directive")
@@ -940,6 +939,48 @@ draw_toolbar :: proc(r: Rect) {
 	} else {
 		if tb(&b, "tb.run", "Run", ks("Run the simulation", "sim/run"), true, false, th.ok, .Play) do run_action("sim/run")
 	}
+}
+
+// A toolbar button that shows a part as its symbol (sym nil: a wire or a net label, drawn
+// here), then a short name. The full name and the shortcut are in the tooltip.
+tb_part :: proc(b: ^Rect, id: string, sym: ^Symbol, short, tip: string, selected: bool) -> bool {
+	is := b.h - 6 * ui_scale // the icon's height
+	// a tall part (a resistor) lies on its side, in a wider box, so it reads at this size
+	ext := sym.hi - sym.lo if sym != nil else {}
+	rot: u8 = 3 if sym != nil && sym.kind == .Part && ext.y > ext.x * 1.3 else 0
+	iw := is * 1.4 if rot != 0 else is
+	r := cut_left(b, iw + 5 * ui_scale + text_w(short) + 14 * ui_scale)
+	cut_left(b, 2)
+	clicked := tool_button(id, r, "", true, selected, tip)
+	ir := Rect{r.x + 7 * ui_scale, r.y + (r.h - is) / 2, iw, is}
+	col := th.fg
+	lw := max(1, 1.4 * ui_scale)
+	if sym != nil {
+		e := ext.yx if rot != 0 else ext
+		z := min(ir.w / max(e.x, 0.01), ir.h / max(e.y, 0.01))
+		v := View{r = ir, c = {ir.x + ir.w / 2, ir.y + ir.h / 2}, cam = xform_f({0, 0}, rot, false, (sym.lo + sym.hi) / 2), z = z}
+		draw_symbol_gfx(v, sym, {0, 0}, rot, false, col, lw)
+	} else if short == "Wire" {
+		// a wire with a bend and a junction dot
+		x0, x1, xm := ir.x, ir.x + ir.w, ir.x + ir.w / 2
+		y0, y1 := ir.y + ir.h * 0.8, ir.y + ir.h * 0.2
+		line(x0, y0, xm, y0, col, lw)
+		line(xm, y0, xm, y1, col, lw)
+		line(xm, y1, x1, y1, col, lw)
+		rl.DrawCircleV({xm, y0}, 2.5 * ui_scale, rlc(col))
+	} else {
+		// a net label: a tag pointing right
+		x0, x1 := ir.x, ir.x + ir.w
+		yt, ym, yb := ir.y + ir.h * 0.28, ir.y + ir.h / 2, ir.y + ir.h * 0.72
+		xp := x1 - ir.h * 0.22
+		line(x0, yt, xp, yt, col, lw)
+		line(xp, yt, x1, ym, col, lw)
+		line(x1, ym, xp, yb, col, lw)
+		line(xp, yb, x0, yb, col, lw)
+		line(x0, yb, x0, yt, col, lw)
+	}
+	draw_text(short, ir.x + iw + 5 * ui_scale, r.y + (r.h - fs()) / 2, col)
+	return clicked
 }
 
 draw_tabs :: proc(r: Rect) {
