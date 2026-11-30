@@ -169,6 +169,22 @@ if ! grep -qE ':scale +1\.5 ' "$work/cfg/settings.edn"; then
 	exit 1
 fi
 
+# File › Update models from the library: the library's versions of the copies that differ, saved
+cat >"$work/upd.edn" <<'EOS'
+{:spicy-schematic 1
+ :components [{:symbol "diode" :ref "D1" :value "1N4148" :at [0 0]}]
+ :wires []
+ :flags [{:name "0" :at [0 64]}]
+ :embedded [{:name "1n4148" :from "old.lib" :text ".model 1N4148 D(IS=1e-9)"}]}
+EOS
+run update "menu:File/Update models from the library;file/save" "$work/upd.edn"
+shots="$shots update"
+if grep -q "IS=1e-9" "$work/upd.edn"; then
+	echo "FAIL: File › Update models from the library did not save the library's 1N4148"
+	tail -20 "$work/log.txt"
+	exit 1
+fi
+
 for f in $shots; do
 	if [ ! -s "$work/$f.png" ]; then
 		echo "FAIL: no screenshot $f.png"

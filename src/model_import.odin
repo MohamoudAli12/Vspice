@@ -120,9 +120,11 @@ subckts_called :: proc(entries: []Lib_Entry) -> map[string]bool {
 			if l[0] != 'x' && l[0] != 'X' do continue
 			f := strings.fields(replace_parens(l), context.temp_allocator)
 			// X<name> <nodes…> <subckt> [PARAMS:] [k=v …]: the last word before the parameters
+			// ("k = v": replace_parens spaces the "=" out)
 			last := ""
-			for w in f[1:] {
+			for w, i in f[1:] {
 				if strings.contains_rune(w, '=') || strings.equal_fold(w, "params:") do break
+				if i + 2 < len(f) && f[i + 2] == "=" do break
 				last = w
 			}
 			if len(last) > 0 {

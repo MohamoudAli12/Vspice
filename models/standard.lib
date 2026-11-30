@@ -25,6 +25,9 @@
 *SRC=BSS84;BSS84;MOSFETs P;Enh;  50.0V  0.130A  10.0ohms   Small-signal P-MOSFET
 *SRC=IRF540;IRF540;MOSFETs N;Enh;  100V  28.0A  0.077ohms   Power N-MOSFET
 *SRC=IRF9540;IRF9540;MOSFETs P;Enh;  100V  19.0A  0.200ohms   Power P-MOSFET
+*SRC=uopamp1;uopamp1;Op-amps;Universal;   Universal op-amp, level 1: linear, one pole (Avol GBW Vos Rin en in)
+*SRC=uopamp2;uopamp2;Op-amps;Universal;   Universal op-amp, level 2: slew rate, output swing, current limit
+*SRC=uopamp3;uopamp3;Op-amps;Universal;   Universal op-amp, level 3: level 2 and a second pole (phimargin)
 
 * ---- diodes
 .model 1N4148 D(IS=2.52n RS=0.568 N=1.752 CJO=4p M=0.4 TT=20n BV=100 IBV=100u)
@@ -57,3 +60,141 @@
 .model SW SW(RON=1 ROFF=1Meg VT=0.5 VH=0)
 .model SW_HYST SW(RON=1 ROFF=1Meg VT=0.5 VH=0.1)
 .model SW_5V SW(RON=0.1 ROFF=100Meg VT=2.5 VH=0.5)
+
+* ---- universal op-amps (parts uopamp1, uopamp2, uopamp3): In+ In- V+ V- Out, and the parameters
+*   Avol   open-loop gain (V/V)            GBW   gain-bandwidth product (Hz)
+*   Slew   slew rate (V/s, levels 2, 3)    ilimit  output current limit (A, levels 2, 3)
+*   rail   how close the output gets to V+ and V- (V, levels 2, 3)
+*   phimargin  a follower's phase margin (degrees, level 3)
+*   Rout   output resistance (ohm, levels 2, 3; 22.64 as LTspice's level.2 at its defaults)
+*   Vos    input offset (V)                Rin   input resistance between In+ and In- (ohm)
+*   en, in input noise voltage (V/rtHz) and current (A/rtHz), white
+*   enk, ink  their 1/f corner frequencies (Hz; 0: white only)
+* Level 1: a linear gain block with one pole. Level 2 adds the slew rate limit, the output
+* swing between the supplies and the output current limit; the output current comes from V+
+* and V-. Level 3 adds a second pole, set by phimargin (the phase margin of a follower). Noise is from resistors' thermal noise at 27 C (it scales with the temperature).
+
+* Noise voltage at out, of density white*sqrt(1+corner/f): a 1k resistor's thermal noise, and
+* for 1/f one RC-filtered resistor per decade from 10 mHz to 1 MHz (within 0.3 dB of 1/f)
+.subckt spicy_noise out params: white=0 corner=0
+.param g0={white/4.0709e-9} gk={white/4.0709e-9*sqrt(corner*1.4659)}
+Rw nw 0 1k
+R1 n1 0 1k
+C1 n1 0 15.915494m
+R2 n2 0 1k
+C2 n2 0 1.5915494m
+R3 n3 0 1k
+C3 n3 0 159.15494u
+R4 n4 0 1k
+C4 n4 0 15.915494u
+R5 n5 0 1k
+C5 n5 0 1.5915494u
+R6 n6 0 1k
+C6 n6 0 159.15494n
+R7 n7 0 1k
+C7 n7 0 15.915494n
+R8 n8 0 1k
+C8 n8 0 1.5915494n
+R9 n9 0 1k
+C9 n9 0 159.15494p
+E0 out s1 nw 0 {g0}
+E1 s1 s2 n1 0 {gk*10}
+E2 s2 s3 n2 0 {gk*3.1622777}
+E3 s3 s4 n3 0 {gk}
+E4 s4 s5 n4 0 {gk*0.31622777}
+E5 s5 s6 n5 0 {gk*0.1}
+E6 s6 s7 n6 0 {gk*0.031622777}
+E7 s7 s8 n7 0 {gk*0.01}
+E8 s8 s9 n8 0 {gk*0.0031622777}
+E9 s9 0 n9 0 {gk*0.001}
+.ends spicy_noise
+
+* the input of both levels: offset, Rin, noise; the difference to amplify is V(pe) - V(inn)
+.subckt spicy_uopamp_in inp inn pe params: Vos=0 en=0 enk=0 in=0 ink=0 Rin=500Meg
+Rin inp inn {Rin}
+Vos p1 inp {Vos}
+Xen nen spicy_noise white={en} corner={enk}
+Een pe p1 nen 0 1
+Xinp ninp spicy_noise white={in} corner={ink}
+Ginp 0 inp ninp 0 1
+Xinn ninn spicy_noise white={in} corner={ink}
+Ginn 0 inn ninn 0 1
+.ends spicy_uopamp_in
+
+.subckt uopamp1 inp inn vp vn out params: Avol=1Meg GBW=10Meg Slew=10Meg ilimit=25m rail=0
++ Vos=0 phimargin=45 en=0 enk=0 in=0 ink=0 Rin=500Meg
+* one pole: gm into R parallel C (int = the output)
+Xin inp inn pe spicy_uopamp_in Vos={Vos} en={en} enk={enk} in={in} ink={ink} Rin={Rin}
+G1 0 int pe inn 1m
+Rint int 0 {Avol/1m}
+Cint int 0 {1m/(6.283185307*GBW)}
+Eout out 0 int 0 1
+* the supplies are not used (high-value resistors, so that unconnected ones do not float)
+Rvp vp 0 1G
+Rvn vn 0 1G
+.ends uopamp1
+
+* levels 2 and 3: c2 is the capacitance of the second pole's 1k RC (0: none, level 2)
+.subckt spicy_uopamp_core inp inn vp vn out params: Avol=1Meg GBW=10Meg Slew=10Meg ilimit=25m
++ rail=0 Vos=0 en=0 enk=0 in=0 ink=0 Rin=500Meg Rout=22.64 c2=0
+* sharp clamping diodes (about 1 mV drop)
+.model spicy_dclamp D(IS=1e-14 N=0.002)
+Xin inp inn pe spicy_uopamp_in Vos={Vos} en={en} enk={enk} in={in} ink={ink} Rin={Rin}
+* the input difference scaled so that 10 V is the slew limit, clamped to +-10 V
+E1 e1 0 pe inn {62.83185307*GBW/Slew}
+R1 e1 e 100k
+Vc1 c1 0 10
+D1 e c1 spicy_dclamp
+Vc2 c2 0 -10
+D2 c2 e spicy_dclamp
+* at most 1 mA into 1m/Slew: the slew rate; the pole gives GBW, the resistor Avol
+G1 0 int e 0 0.1m
+Cint int 0 {1m/Slew}
+Rint int 0 {Avol*Slew/(6.283185307*GBW)/1m}
+* the output swing: within rail of the supplies
+Ehi hi1 0 vp 0 1
+Vhi hi1 hi {rail}
+D3 int hi spicy_dclamp
+Elo lo1 0 vn 0 1
+Vlo lo lo1 {rail}
+D4 lo int spicy_dclamp
+* the second pole (level 3): int through a 1k RC, gain 1
+G2 0 p2 int 0 1m
+R2 p2 0 1k
+C2 p2 0 {c2}
+* the output: the current (p2-out)/Rout, limited to +-ilimit (10 V at eo: ilimit)
+Eo eo1 0 p2 out {10/(Rout*ilimit)}
+Ro eo1 eo 1Meg
+Vco1 co1 0 10
+Do1 eo co1 spicy_dclamp
+Vco2 co2 0 -10
+Do2 co2 eo spicy_dclamp
+Gout 0 out eo 0 {ilimit/10}
+* which supply gives it: V+ when sourcing, V- when sinking (eo's positive and negative parts);
+* the current goes back to ground there, so the output's own current is Gout's alone; eo
+* through a buffer, so that the clamps there do not load it
+Eb eb 0 eo 0 1
+Rp eb ep 1Meg
+Dp2 0 ep spicy_dclamp
+Rn eb en 1Meg
+Dn1 en 0 spicy_dclamp
+Gp vp 0 ep 0 {ilimit/10}
+Gn 0 vn en 0 {-ilimit/10}
+Rvp vp 0 1G
+Rvn vn 0 1G
+.ends spicy_uopamp_core
+
+.subckt uopamp2 inp inn vp vn out params: Avol=1Meg GBW=10Meg Slew=10Meg ilimit=25m rail=0
++ Vos=0 phimargin=45 en=0 enk=0 in=0 ink=0 Rin=500Meg Rout=22.64
+Xc inp inn vp vn out spicy_uopamp_core Avol={Avol} GBW={GBW} Slew={Slew} ilimit={ilimit} rail={rail}
++ Vos={Vos} en={en} enk={enk} in={in} ink={ink} Rin={Rin} Rout={Rout} c2=0
+.ends uopamp2
+
+* level 3: a second pole at GBW*sin(phimargin)*tan(phimargin), which gives a voltage follower
+* the phase margin phimargin (degrees, below 90), at its crossover GBW*sin(phimargin)
+.subckt uopamp3 inp inn vp vn out params: Avol=1Meg GBW=10Meg Slew=10Meg ilimit=25m rail=0
++ Vos=0 phimargin=45 en=0 enk=0 in=0 ink=0 Rin=500Meg Rout=22.64
+Xc inp inn vp vn out spicy_uopamp_core Avol={Avol} GBW={GBW} Slew={Slew} ilimit={ilimit} rail={rail}
++ Vos={Vos} en={en} enk={enk} in={in} ink={ink} Rin={Rin} Rout={Rout}
++ c2={1/(6283.185307*GBW*sin(phimargin*0.01745329252)*tan(phimargin*0.01745329252))}
+.ends uopamp3

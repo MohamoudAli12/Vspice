@@ -21,6 +21,7 @@ Expr_Ctx :: struct {
 Expr_Val :: struct {
 	v:    []complex128, // len 1 = constant
 	unit: string,
+	real: bool, // real-valued (a number, db(), ph(), a comparison …), also in an AC analysis
 }
 
 Eval_Result :: struct {
@@ -39,7 +40,9 @@ expr_eval :: proc(src: string, plot: ^Plot, sch: ^Schematic, sim: ^Simulator_Def
 	if len(ctx.err) > 0 do return {err = strings.clone(ctx.err)}
 	res := Eval_Result{unit = strings.clone(v.unit)}
 	res.re = make([]f64, ctx.n)
-	cplx := plot.complex
+	// db(V(out)) of an AC analysis is real: no imaginary part, so that it is not taken as a
+	// magnitude (-3 dB read as 3 dB)
+	cplx := plot.complex && !v.real
 	if cplx do res.im = make([]f64, ctx.n)
 	for i in 0 ..< ctx.n {
 		x := v.v[0] if len(v.v) == 1 else v.v[i]
@@ -75,7 +78,7 @@ fail :: proc(p: ^Parser, msg: string) -> Expr_Val {
 const_val :: proc(x: f64) -> Expr_Val {
 	v := make([]complex128, 1, context.temp_allocator)
 	v[0] = complex(x, 0)
-	return {v = v}
+	return {v = v, real = true}
 }
 
 @(private = "file")
@@ -102,7 +105,7 @@ binop :: proc(p: ^Parser, a, b: Expr_Val, op: u8) -> Expr_Val {
 		// a power of a unit needs a plain-number exponent: V(out)^2 is in V²
 		if len(b.v) == 1 && len(b.unit) == 0 && imag(b.v[0]) == 0 do unit = unit_pow(a.unit, real(b.v[0]))
 	}
-	return {v = out, unit = unit}
+	return {v = out, unit = unit, real = a.real && b.real && all_real(out)}
 }
 
 @(private = "file")
@@ -162,7 +165,7 @@ cmp_val :: proc(a, b: Expr_Val, op: string) -> Expr_Val {
 		}
 		out[i] = complex(1.0 if holds else 0.0, 0)
 	}
-	return {v = out}
+	return {v = out, real = true}
 }
 
 @(private = "file")
@@ -220,7 +223,7 @@ match_paren :: proc(s: string, start: int) -> int {
 vec_val :: proc(p: ^Parser, v: ^Vec) -> Expr_Val {
 	out := make([]complex128, p.ctx.n, context.temp_allocator)
 	for i in 0 ..< p.ctx.n do out[i] = complex(v.re[i], v.im[i] if v.im != nil else 0)
-	return {v = out, unit = v.unit}
+	return {v = out, unit = v.unit, real = v.im == nil}
 }
 
 @(private = "file")
@@ -324,7 +327,7 @@ call_func :: proc(p: ^Parser, name: string, args: []Expr_Val) -> Expr_Val {
 			y := real(b.v[0] if len(b.v) == 1 else b.v[i])
 			o[i] = complex(min(x, y) if name == "min" else max(x, y), 0)
 		}
-		return {v = o, unit = unit_sum(a.unit, b.unit)}
+		return {v = o, unit = unit_sum(a.unit, b.unit), real = true}
 	case "d":
 		// derivative with respect to the x axis
 		if len(a.v) == 1 do return const_val(0)
@@ -334,7 +337,7 @@ call_func :: proc(p: ^Parser, name: string, args: []Expr_Val) -> Expr_Val {
 			dx := x[i1] - x[i0]
 			out[i] = (a.v[i1] - a.v[i0]) / complex(dx, 0) if dx != 0 else 0
 		}
-		return {v = out, unit = unit_div(unit, p.ctx.plot.vecs[0].unit)}
+		return {v = out, unit = unit_div(unit, p.ctx.plot.vecs[0].unit), real = a.real}
 	case "int":
 		if len(a.v) == 1 do return const_val(0)
 		x := p.ctx.plot.vecs[0].re
@@ -343,7 +346,7 @@ call_func :: proc(p: ^Parser, name: string, args: []Expr_Val) -> Expr_Val {
 			if i > 0 do acc += (a.v[i] + a.v[i - 1]) * complex((x[i] - x[i - 1]) / 2, 0)
 			out[i] = acc
 		}
-		return {v = out, unit = unit_mul(unit, p.ctx.plot.vecs[0].unit)}
+		return {v = out, unit = unit_mul(unit, p.ctx.plot.vecs[0].unit), real = a.real}
 	}
 	for x, i in a.v {
 		r: complex128
@@ -371,7 +374,12 @@ call_func :: proc(p: ^Parser, name: string, args: []Expr_Val) -> Expr_Val {
 	case "ph", "phase": unit = "°"
 	case "ln", "log", "log10", "exp", "sin", "cos", "tan", "atan": unit = ""
 	}
-	return {v = out, unit = unit}
+	is_real := false
+	switch name {
+	case "abs", "mag", "db", "ph", "phase", "re", "real", "im", "imag", "atan": is_real = true
+	case: is_real = a.real && all_real(out) // sqrt(-1) is not
+	}
+	return {v = out, unit = unit, real = is_real}
 }
 
 // if(c, a, b): per point, a where c is nonzero, otherwise b. A one-point argument applies to all
@@ -388,7 +396,7 @@ if_func :: proc(p: ^Parser, args: []Expr_Val) -> Expr_Val {
 		bv := b.v[0 if len(b.v) == 1 else i]
 		out[i] = av if cv != 0 else bv
 	}
-	return {v = out, unit = unit_sum(a.unit, b.unit)}
+	return {v = out, unit = unit_sum(a.unit, b.unit), real = a.real && b.real}
 }
 
 // Fills {net} {ref} {cur} {pin} into a probe name template.
@@ -578,4 +586,10 @@ current_vector_names :: proc(sim: ^Simulator_Def, c: ^Comp, sym: ^Symbol, tag: s
 parse_f :: proc(s: string) -> f64 {
 	v, _ := strconv.parse_f64(s)
 	return v
+}
+
+@(private = "file")
+all_real :: proc(v: []complex128) -> bool {
+	for x in v do if imag(x) != 0 do return false
+	return true
 }

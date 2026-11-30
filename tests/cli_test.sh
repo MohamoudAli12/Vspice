@@ -51,6 +51,69 @@ sed 's/:text ".fra dec 10 10k 10Meg"/:text ".fra 10k"/' "$work/fra_loop.edn" >"$
 check "fra syntax"             "$bin" --netlist "$work/fra_bad.edn" "needs a start and a stop frequency. Correct: .fra 100 100k"
 sed 's/{:symbol "fra"[^}]*}//' "$work/fra_loop.edn" >"$work/fra_nopart.edn"
 check "fra needs its part"     "$bin" --netlist "$work/fra_nopart.edn" ".fra needs an FRA part in the loop"
+# universal op-amps: the level and its parameters on the X line; VACASK's names in lower case,
+# numbers plain, an expression with parentheses in a subcircuit kept whole
+check "uopamp netlist"         "$bin" --netlist "$work/uopamp.edn" "XU1 0 N001 vp vn out1 uopamp2 Avol=1Meg GBW=10Meg Slew=500k rail=0.5"
+check "uopamp subckt"          "$bin" --netlist "$work/uopamp.edn" ".subckt spicy_noise out params: white=0 corner=0"
+check "uopamp vacask"          "$bin" --netlist "$work/uopamp.edn" --sim vacask "u1 (0 n001 vp vn out1) uopamp2 avol=1000000.0 gbw=10000000.0 slew=500000.0 rail=0.5"
+check "vacask {expr()} in subckt" "$bin" --netlist "$work/uopamp.edn" --sim vacask "rint (int 0) spicy_r r=avol*slew/(6.283185307*gbw)/0.001"
+# LTspice's universal op-amps import pin for pin (a follower: In- on the output) with their level
+printf 'Version 4\nSHEET 1 880 680\nWIRE -32 -16 -32 -48\nWIRE -32 -48 32 -48\nWIRE 32 -48 32 0\nFLAG -32 16 in\nFLAG 0 -32 vp\nFLAG 0 32 vn\nFLAG 32 0 out\nSYMBOL OpAmps\\\\UniversalOpAmp2 0 0 R0\nSYMATTR InstName U1\nSYMATTR SpiceModel level.1\nSYMATTR Value2 Avol=100k GBW=1Meg\n' >"$work/uop.asc"
+check "asc universal op-amp"   "$bin" --netlist "$work/uop.asc" "XU1 in out vp vn out uopamp1 Avol=100k GBW=1Meg"
+sed 's/level.1/level.3a/' "$work/uop.asc" >"$work/uop3.asc"
+check "asc universal level 3"  "$bin" --netlist "$work/uop3.asc" "XU1 in out vp vn out uopamp3 Avol=100k GBW=1Meg"
+sed 's/level.1/level.3b/' "$work/uop.asc" >"$work/uop3b.asc"
+check "asc universal level 3b" "$bin" --import-asc "$work/uop3b.asc" "$work/uop3b.edn" "U1: LTspice's universal op-amp level.3b imported as level 3 (uopamp3), without its delay"
+sed 's/SYMATTR SpiceModel level.1//' "$work/uop.asc" >"$work/uop2.asc"
+check "asc universal default"  "$bin" --netlist "$work/uop2.asc" "XU1 in out vp vn out uopamp2 Avol=100k GBW=1Meg"
+# open loop, In- grounded: level 3 with phimargin=60 crosses 0 dB at GBW*sin(60) = 8.66 MHz with
+# -120 degrees; level 2 has 117 dB at 10 Hz (VACASK: Avol*Slew = 1e13 must not overflow an integer)
+cat >"$work/uop3.edn" <<'EOS'
+{:spicy-schematic 1
+ :components [{:symbol "voltage" :ref "V1" :value "0 AC 1" :at [0 0]}
+              {:symbol "uopamp3" :ref "U1" :value "uopamp3 phimargin=60" :at [320 64]}
+              {:symbol "voltage" :ref "V2" :value "5" :at [-192 256]}
+              {:symbol "voltage" :ref "V3" :value "5" :at [-192 448]}]
+ :wires [[0 16 160 16] [160 16 160 80] [160 80 288 80] [0 96 0 128] [288 48 256 48] [256 48 256 128] [-192 352 -192 464]]
+ :flags [{:name "0" :at [0 128]} {:name "0" :at [256 128]} {:name "out" :at [352 64]}
+         {:name "vp" :at [320 32]} {:name "vn" :at [320 96]}
+         {:name "vp" :at [-192 272]} {:name "0" :at [-192 352]} {:name "vn" :at [-192 544]}]
+ :texts [{:at [0 448] :text ".ac dec 20 1 100Meg\n.meas ac g FIND db(V(out)) AT=8.66Meg\n.meas ac ph FIND ph(V(out)) AT=8.66Meg" :directive true}]}
+EOS
+sed 's/"uopamp3" :ref "U1" :value "uopamp3 phimargin=60"/"uopamp2" :ref "U1" :value "uopamp2"/; s/AT=8.66Meg/AT=10/g' "$work/uop3.edn" >"$work/uop2ac.edn"
+# a negative dB or phase is measured as it is (not as a magnitude): the RC's corner
+sed 's/:text ".ac dec 50 1k 100Meg"/:text ".ac dec 50 1k 100Meg\\n.meas ac g FIND db(V(out)) AT=159.15k\\n.meas ac ph FIND ph(V(out)) AT=159.15k"/' "$work/rc_ac.edn" >"$work/rc_meas.edn"
+# level 2's output impedance: 1 A AC into the output, the inputs grounded: 22.64 ohm (27.1 dB) as
+# LTspice's level.2; supplies named +v and -v (VACASK: n_pv, n_nv, and back)
+cat >"$work/uozout.edn" <<'EOS'
+{:spicy-schematic 1
+ :components [{:symbol "uopamp2" :ref "U1" :value "uopamp2 Avol=1Meg GBW=10Meg Slew=10Meg" :at [-96 -48]}
+              {:symbol "voltage" :ref "V1" :value "5" :at [320 -112]}
+              {:symbol "voltage" :ref "V2" :value "-5" :at [464 -112]}
+              {:symbol "current" :ref "I1" :value "0 AC 1" :at [16 32]}]
+ :wires [[-208 0 -208 -64] [-208 -64 -128 -64] [-128 -32 -208 -32] [16 32 16 -48] [16 -48 -64 -48]]
+ :flags [{:name "0" :at [-208 0]} {:name "0" :at [320 -16]} {:name "0" :at [464 -16]}
+         {:name "+v" :at [320 -96]} {:name "-v" :at [464 -96]} {:name "+v" :at [-96 -80]} {:name "-v" :at [-96 -16]}
+         {:name "0" :at [16 112]}]
+ :texts [{:at [-272 128] :text ".ac dec 20 1 100Meg\n.meas ac z FIND db(V(N001)) AT=1k" :directive true}]}
+EOS
+check "vacask net +v"          "$bin" --netlist "$work/uozout.edn" --sim vacask "v1 (n_pv 0) vsource dc=5"
+# DC: U1 (level 2, rail=0.5 on +-5 V) clips at -4.5 V less Rout's drop, U2 (level 1) gives -6 V
+sed 's/"SIN(0 0.6 20k)"/"0.6"/; s/:text ".tran 100u"/:text ".op"/' "$work/uopamp.edn" >"$work/uopamp_op.edn"
+# noise of a follower: en=10n with a 100 Hz 1/f corner, 0.1 Hz to 100 kHz: 3.184 uV in all
+cat >"$work/uonoise.edn" <<'EOS'
+{:spicy-schematic 1
+ :components [{:symbol "voltage" :ref "V1" :value "0 AC 1" :at [0 0]}
+              {:symbol "uopamp1" :ref "U1" :value "uopamp1 en=10n enk=100" :at [320 64]}
+              {:symbol "voltage" :ref "V2" :value "5" :at [-192 256]}
+              {:symbol "voltage" :ref "V3" :value "5" :at [-192 448]}]
+ :wires [[0 16 160 16] [160 16 160 80] [160 80 288 80] [0 96 0 128] [288 48 256 48] [256 48 256 -16]
+         [256 -16 400 -16] [400 -16 400 64] [352 64 400 64] [-192 352 -192 464]]
+ :flags [{:name "0" :at [0 128]} {:name "out" :at [400 64]}
+         {:name "vp" :at [320 32]} {:name "vn" :at [320 96]}
+         {:name "vp" :at [-192 272]} {:name "0" :at [-192 352]} {:name "vn" :at [-192 544]}]
+ :texts [{:at [0 448] :text ".noise V(out) V1 dec 10 0.1 100k" :directive true}]}
+EOS
 check "vacask diode name"    "$bin" --netlist "$work/rc_lowpass.edn" --sim vacask "m_1n4148"
 check "opamp subcircuit"     "$bin" --netlist "$work/opamp_inverting.edn" ".subckt spicy_opamp"
 check "switch netlist"       "$bin" --netlist "$work/switch.edn" "S1 out 0 ctl 0 SW"
@@ -716,6 +779,16 @@ check "embed: unknown option" "$bin" --embed "$work/fet.edn" --updat "unknown op
 # spicy's own models are saved too
 cp "$work/rc_lowpass.edn" "$work/rc_shared.edn"
 check "built-in model embedded" "$bin" --embed "$work/rc_shared.edn" "(from spicy built-in)"
+# ... but a copy of one of spicy's own models gives way to this spicy's (a fix to it reaches
+# files saved before), and saving refreshes it
+cp "$work/uozout.edn" "$work/oldbuiltin.edn"
+sed -i '$ s/}$//' "$work/oldbuiltin.edn"
+cat >>"$work/oldbuiltin.edn" <<'EOS'
+ :embedded [{:name "uopamp2" :from "spicy built-in" :text ".subckt uopamp2 inp inn vp vn out params: Avol=1Meg GBW=10Meg Slew=10Meg\nR1 out 0 1m\n.ends uopamp2"}]}
+EOS
+if "$bin" --netlist "$work/oldbuiltin.edn" 2>&1 | grep -q "R1 out 0 1m"; then fail "old built-in copy not used"; else pass "old built-in copy not used"; fi
+"$bin" --embed "$work/oldbuiltin.edn" >/dev/null 2>&1
+if grep -q "R1 out 0 1m" "$work/oldbuiltin.edn"; then fail "old built-in copy refreshed"; else pass "old built-in copy refreshed"; fi
 # the model catalog: kinds and ratings from a vendor's *SRC line, the file's name, the model
 check "models: built-in kind" "$bin" --list models Zener '{:name "1N4733" :kind "Zener" :symbol "zener" :V 5.1 :P 1'
 cat >"$work/Vendor_Schottky.lib" <<'EOF'
@@ -830,6 +903,18 @@ if command -v ngspice >/dev/null 2>&1; then
 	check "fra plot"           "$bin" --text --run "$work/fra_loop.edn" "loop_gain"
 	if [ -d "$work/fra_loop.fra" ] && ! ls "$work"/fra_loop.fra1.* >/dev/null 2>&1; then pass "fra files in their folder"; else fail "fra files in their folder"; fi
 	check "ngspice opamp"      "$bin" --text --run "$work/opamp_inverting.edn" "v(out)"
+	check "uopamp2 clips"      "$bin" --text --run "$work/uopamp_op.edn" "  v(out1)                      -4.491 V"
+	check "uopamp1 linear"     "$bin" --text --run "$work/uopamp_op.edn" "  v(out2)                      -6 V"
+	check "uopamp noise"       "$bin" --text --run "$work/uonoise.edn" "  v(onoise_total)              3.184 µV"
+	check "uopamp2 zout"       "$bin" --text --run "$work/uozout.edn" "measure z = 27.1 dB at 1 kHz"
+	# the same with 5 mA DC out of it (the supply that gives it does not load the output)
+	sed 's/:value "0 AC 1"/:value "-5m AC 1"/' "$work/uozout.edn" >"$work/uozout_dc.edn"
+	check "uopamp2 zout sourcing" "$bin" --text --run "$work/uozout_dc.edn" "measure z = 27.1 dB at 1 kHz"
+	check "uopamp3 crossover"  "$bin" --text --run "$work/uop3.edn" "measure g = 0.01 dB at 8.66 MHz"
+	check "uopamp3 phase margin" "$bin" --text --run "$work/uop3.edn" "measure ph = -120 ° at 8.66 MHz"
+	check "uopamp2 dc gain"    "$bin" --text --run "$work/uop2ac.edn" "measure g = 117 dB at 10 Hz"
+	check "meas negative dB"   "$bin" --text --run "$work/rc_meas.edn" "measure g = -3.028 dB"
+	check "meas negative phase" "$bin" --text --run "$work/rc_meas.edn" "measure ph = -45.11 °"
 	check "ngspice switch"     "$bin" --text --run "$work/switch.edn" "i(@s1[i])"
 	# PSpice models (VSWITCH, TEMP): ngspice runs in its PSpice compatibility mode. 1 V through
 	# the switch (1 ohm on) into 1k: v(b) = 999 mV, from an .include'd file and from an imported model
@@ -885,6 +970,9 @@ if command -v Xyce >/dev/null 2>&1; then
 	check "xyce .param without = run" "$bin" --text --run "$work/pareq.cir" --sim xyce "  A                            2.3 V"
 	check "xyce name run"       "$bin" --text --run "$work/lname.asc" --sim xyce "measure il = 2 mA"
 	check "xyce startup run"    "$bin" --text --run "$work/startup.cir" --sim xyce "measure in10 = 6 V"
+	check "xyce uopamp2 clips"  "$bin" --text --run "$work/uopamp_op.edn" --sim xyce "  OUT1                         -4.491 V"
+	check "xyce uopamp noise"   "$bin" --text --run "$work/uonoise.edn" --sim xyce "  v(onoise_total)              3.184 µV"
+	check "xyce uopamp3 phase margin" "$bin" --text --run "$work/uop3.edn" --sim xyce "measure ph = -120 ° at 8.66 MHz"
 else
 	echo "skip Xyce runs (Xyce is not on the PATH)"
 fi
@@ -909,6 +997,14 @@ if command -v vacask >/dev/null 2>&1; then
 	check "vacask name run (I)"  "$bin" --text --run "$work/lname.asc" --sim vacask "measure il = 2 mA"
 	check "vacask startup run"   "$bin" --text --run "$work/startup.cir" --sim vacask "measure in10 = 6 V"
 	check "vacask startup run (current)" "$bin" --text --run "$work/startup.cir" --sim vacask "measure q10 = 1 V"
+	check "vacask uopamp2 clips" "$bin" --text --run "$work/uopamp_op.edn" --sim vacask "  out1                         -4.491 V"
+	check "vacask uopamp1 linear" "$bin" --text --run "$work/uopamp_op.edn" --sim vacask "  out2                         -6 V"
+	check "vacask uopamp noise" "$bin" --text --run "$work/uonoise.edn" --sim vacask "  v(onoise_total)              3.184 µV"
+	check "vacask uopamp2 zout" "$bin" --text --run "$work/uozout.edn" --sim vacask "measure z = 27.1 dB at 1 kHz"
+	check "vacask +v net results" "$bin" --text --run "$work/uozout.edn" --sim vacask "  +v                           0 V"
+	check "vacask uopamp3 phase margin" "$bin" --text --run "$work/uop3.edn" --sim vacask "measure ph = -120 ° at 8.66 MHz"
+	check "vacask uopamp2 dc gain" "$bin" --text --run "$work/uop2ac.edn" --sim vacask "measure g = 117 dB at 10 Hz"
+	check "vacask real parameters" "$bin" --netlist "$work/uop2ac.edn" --sim vacask "parameters avol=1000000.0 gbw=10000000.0"
 else
 	echo "skip VACASK runs (vacask is not on the PATH)"
 fi

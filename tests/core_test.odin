@@ -713,3 +713,44 @@ wave_axes_setup_test :: proc(t: ^testing.T) {
 	C.wave_load_setup(&w3, `{:plot "tran" :panes [["V(out)" "I(R1)"]]}`)
 	testing.expect(t, len(w3.panes) == 1 && len(w3.panes[0].traces) == 2 && !w3.panes[0].log_y)
 }
+
+// "(" and "=" split SPICE words, but not inside a {} expression
+@(test)
+replace_parens_braces_test :: proc(t: ^testing.T) {
+	f := strings.fields(C.replace_parens("Rint int 0 {Avol/(2*GBW)} k=v"), context.temp_allocator)
+	testing.expect_value(t, len(f), 7)
+	testing.expect_value(t, f[3], "{Avol/(2*GBW)}")
+	testing.expect_value(t, f[5], "=")
+	g := strings.fields(C.replace_parens(".model D D(IS=1n)"), context.temp_allocator)
+	testing.expect_value(t, len(g), 6)
+	// a subcircuit and its parameters, as VACASK reads them
+	testing.expect_value(t, C.vacask_inst_value("uopamp2 Avol=1Meg GBW = 10Meg", nil), "uopamp2 avol=1000000.0 gbw=10000000.0")
+	// subcircuit parameters as reals: VACASK's integers overflow
+	testing.expect_value(t, C.vacask_param_value("1Meg"), "1000000.0")
+	testing.expect_value(t, C.vacask_param_value("-3"), "-3.0")
+	testing.expect_value(t, C.vacask_param_value("2.5"), "2.5")
+	testing.expect_value(t, C.vacask_param_value("{a*b}"), "a*b")
+}
+
+// The part dialog's parameters of a subcircuit: the part's own, else the defaults; a change
+// goes into the value, which keeps the parameters it named
+@(test)
+part_params_test :: proc(t: ^testing.T) {
+	setup()
+	e := C.model_lookup("uopamp2", nil)
+	testing.expect(t, e != nil)
+	ps := C.subckt_params(e)
+	testing.expect_value(t, len(ps), 13)
+	testing.expect(t, ps[3].name == "ilimit" && ps[3].def == "25m")
+	testing.expect(t, ps[11].name == "Rin" && ps[11].def == "500Meg")
+	C.part_params_load(e, "uopamp2 Avol=1Meg GBW=10Meg Slew=500k")
+	dl := &C.app.dlg
+	testing.expect_value(t, dl.sp_vals[2], "500k") // Slew: the part's
+	testing.expect_value(t, dl.sp_vals[3], "25m") // ilimit: the default
+	C.set_str(&dl.sp_vals[3], "50m")
+	C.set_str(&dl.sp_vals[11], "0.5G") // the default, written otherwise: not added
+	testing.expect_value(t, C.part_params_value("uopamp2 Avol=1Meg GBW=10Meg Slew=500k"), "uopamp2 Avol=1Meg GBW=10Meg Slew=500k ilimit=50m")
+	C.set_str(&dl.sp_vals[3], "")
+	testing.expect_value(t, C.part_params_value("uopamp2 Avol=1Meg GBW=10Meg Slew=500k"), "uopamp2 Avol=1Meg GBW=10Meg Slew=500k")
+	C.part_params_load(nil, "")
+}

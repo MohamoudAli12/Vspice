@@ -20,6 +20,7 @@ Symbols, models and default settings are built into the binary, so nothing else 
 ### Built-in parts and models
 - **Passives:** resistor, capacitor, polarised capacitor, inductor, 2- and 3-winding transformers.
 - **Semiconductors:** diode, Zener, Schottky, LED, NPN/PNP BJTs, N/P MOSFETs, op-amp.
+- **Universal op-amps** (as LTspice's, with its parameters): `uopamp1`, a linear gain block with one pole; `uopamp2`, which adds the slew rate, the output swing to the supplies (`rail=`) and the output current limit (`ilimit=`); `uopamp3`, which adds a second pole set by the phase margin (`phimargin=`). All have offset, input resistance and input noise with 1/f corners (`en enk in ink`). The value is the level and the parameters you change: `uopamp3 GBW=10Meg Slew=10Meg phimargin=60`. LTspice's `UniversalOpAmp2` parts import pin for pin with their level. ngspice, Xyce and VACASK.
 - **Sources:** voltage and current sources (DC, pulse, sine, PWL, AC), behavioural sources (`V=…`, `I=…`), E/G controlled sources, voltage-controlled switch.
 - **Model library:** you can type a part number as the value, e.g. `1N4148`, `1N4007`, `1N5819`, `BAT54`, `2N3904`, `2N3906`, `2N2222`, `BC547`, `2N7002`, `IRF540`, and more. Default `.model` cards are added when they're needed.
 
@@ -29,7 +30,7 @@ Symbols, models and default settings are built into the binary, so nothing else 
 - **Datasheets:** every part has a *Datasheet* field in its editor: a PDF (or HTML) file, picked with *Browse…* or typed, or a `https://` link. A file in the schematic's folder or below is saved relative to it, so the folder can move with its datasheets. A model can have one too (the model table's editor): a part without its own opens its model's. *Open* in the editor, *Open datasheet* in a part's right-click menu or *Edit › Datasheet* opens it with your system's PDF viewer or browser. In the model table, *Save*, Enter in one of the editor's fields, or *Place* keeps what you typed.
 - **Show SPICE model:** in a part's right-click menu (or *Edit › SPICE model*): the `.model` or `.subckt` the netlist takes for the part, from wherever it comes (a directive, an `.include` file, the copy saved in the schematic, a library, spicy's built-in models), with the models and subcircuits it uses after it, in a text window you can copy from.
 - **Symbol editor:** draw graphics, place and name pins, map pins to subcircuit ports, and save to your own symbol library. It opens in a tab of its own beside the schematics; **Start from** searches the symbols (name, description, category) to copy one.
-- **Embed models:** a schematic can carry copies of the models and symbols it uses, so it simulates on any machine. When your library has another version of a saved model, opening the file says so, and the part's editor (or `spicy --embed <file.edn> --update`) switches to it.
+- **Embed models:** a schematic can carry copies of the models and symbols it uses, so it simulates on any machine. When your library has another version of a saved model, opening the file says so, and **File › Update models from the library** (all of them), the part's editor (that one) or `spicy --embed <file.edn> --update` switches to it. A saved copy of one of spicy's own models is used only where spicy lacks it, so a fix to them reaches older files.
 
 ### Simulation
 - Supports **ngspice**, **Xyce** and **VACASK**, and you can switch between them with **F7**. spicy translates the netlist to VACASK's own language automatically.
@@ -164,4 +165,5 @@ One example per feature shows every form it takes, with comments in the schemati
 | `examples/step.edn` | `.step param` with a list, and the start/stop/increment form in a comment |
 | `examples/noise.edn` | `.noise` with both spectra; other sweeps and the reference node in comments |
 | `examples/fra_loop.edn` | `.fra`: the loop gain of an op-amp regulator with the FRA part in its loop, crossover and margins |
+| `examples/uopamp.edn` | The universal op-amps: level 2 slew-limited and clipping at its rails beside a linear level 1 |
 

@@ -214,6 +214,8 @@ catalog_row :: proc(e: ^Lib_Entry) -> (row: Catalog_Row, ok: bool) {
 @(private = "file")
 entry_device :: proc(e: ^Lib_Entry) -> string {
 	if e.subckt {
+		// an op-amp's pins: an op-amp, also with clamping diodes in it
+		if _, ok := opamp_symbol(e, e.name, ""); ok do return "OPAMP"
 		switch e.dev {
 		case "D":
 			if !diode_like(e) do return "SUB"

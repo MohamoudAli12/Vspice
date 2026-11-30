@@ -92,6 +92,7 @@ ACTION_INFO := [?]Action_Info {
 	{"wave/export-csv", "Export the waveforms as CSV…", .Global, false},
 	{"wave/next-plot", "Next analysis of the run", .Waves, false},
 	{"file/import-model", "Import a SPICE model file (makes symbols for its subcircuits)", .Global, false},
+	{"file/update-models", "Use your library's versions of the models saved in the schematic that differ (as spicy --embed --update)", .Global, false},
 	{"symbol/new", "New symbol (the symbol editor)", .Global, false},
 	{"symbol/edit", "Edit the selected part's symbol", .Schematic, false},
 	{"wave/pop-out", "Waveforms in their own window / back", .Global, false},

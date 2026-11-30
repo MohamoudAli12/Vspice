@@ -16,6 +16,8 @@ ASC_SYMBOLS := [?][2]string {
 	{"e", "e"}, {"e2", "e"}, {"g", "g"}, {"g2", "g"},
 	{"npn", "npn"}, {"npn2", "npn"}, {"pnp", "pnp"}, {"pnp2", "pnp"},
 	{"nmos", "nmos"}, {"pmos", "pmos"}, {"opamp", "opamp"}, {"sw", "sw"},
+	// the level comes from the SpiceModel attribute (level.1, level.2 …): asc_uopamp
+	{"universalopamp2", "uopamp2"}, {"universalopamp", "uopamp2"},
 }
 
 // LTspice draws pnp and pmos with the same pinout as npn and nmos (collector / drain at the
@@ -113,6 +115,9 @@ asc_import :: proc(data: []u8) -> (s: Schematic, warnings: [dynamic]string, err:
 			switch f[1] {
 			case "InstName": set_str(&c.ref, rest)
 			case "Value": set_str(&c.value, rest)
+			case "SpiceModel":
+				// a universal op-amp's level (the model's name goes before the parameters below)
+				if strings.has_prefix(c.sym, "uopamp") do asc_uopamp_level(c, rest, &warnings)
 			case "Value2", "SpiceLine", "SpiceLine2":
 				if len(rest) > 0 do set_str(&c.value, tcat(c.value, " ", rest) if len(c.value) > 0 else rest)
 			}
@@ -141,6 +146,10 @@ asc_import :: proc(data: []u8) -> (s: Schematic, warnings: [dynamic]string, err:
 			continue
 		}
 		if len(c.ref) == 0 do c.ref = strings.clone(next_ref(&s, sym.prefix))
+		// a universal op-amp: its level, then the parameters LTspice's file gives
+		if strings.has_prefix(c.sym, "uopamp") && !strings.has_prefix(lower(c.value), "uopamp") {
+			set_str(&c.value, strings.trim_space(tcat(c.sym, " ", c.value)) if len(c.value) > 0 else sym.value)
+		}
 		// LTspice's Rser= Lser= … of the SpiceLine: the part's ESR, ESL …
 		lt_instance_params(&c, &warnings)
 		if len(c.value) == 0 do c.value = strings.clone(sym.value)
@@ -152,4 +161,24 @@ asc_import :: proc(data: []u8) -> (s: Schematic, warnings: [dynamic]string, err:
 	for k in names do append(&warnings, fmt.tprintf("%d × LTspice symbol \"%s\" is not in spicy's library: kept as a placeholder, and the circuit does not run until it is replaced", skipped[k], k))
 	wires_cleanup(&s)
 	return s, warnings, ""
+}
+
+// LTspice's universal op-amp levels: level.1, level.2 and level.3a are spicy's uopamp1, uopamp2
+// and uopamp3; level.3b and level.4 are uopamp3 without the delay (3b) or the input
+// capacitance and output resistance (4) they add (a warning).
+@(private = "file")
+asc_uopamp_level :: proc(c: ^Comp, model: string, warnings: ^[dynamic]string) {
+	m := lower(strings.trim_space(model))
+	who := c.ref if len(c.ref) > 0 else "an op-amp"
+	switch {
+	case m == "level.1": set_str(&c.sym, "uopamp1")
+	case m == "level.2" || len(m) == 0: set_str(&c.sym, "uopamp2")
+	case m == "level.3a" || m == "level.3": set_str(&c.sym, "uopamp3")
+	case m == "level.3b":
+		set_str(&c.sym, "uopamp3")
+		append(warnings, fmt.tprintf("%s: LTspice's universal op-amp %s imported as level 3 (uopamp3), without its delay", who, model))
+	case:
+		set_str(&c.sym, "uopamp3")
+		append(warnings, fmt.tprintf("%s: LTspice's universal op-amp %s imported as level 3 (uopamp3), without input capacitance or output resistance", who, model))
+	}
 }

@@ -158,6 +158,9 @@ fill_template :: proc(nl: ^Netlist, tmpl: string, c: ^Comp, sym: ^Symbol, pin_no
 			val, found = vacask_value(c.value) if vacask else c.value, true
 			// a model name ("DI_BC807-16"): as its model line names it
 			if vacask && model_lookup(strings.trim_space(c.value), nl.local) != nil do val = vacask_name(strings.trim_space(c.value))
+			// a subcircuit and its parameters ("uopamp2 Avol=1Meg GBW=10Meg"): VACASK's names are
+			// lower case, as spicy writes the subcircuit's parameters
+			if vacask && strings.contains_rune(c.value, '=') do val = vacask_inst_value(c.value, nl.local)
 		case "source":
 			v, err := vacask_source(c.value)
 			if len(err) > 0 do append(&nl.errors, fmt.tprintf("%s: %s", c.ref, err))
@@ -195,6 +198,31 @@ fill_template :: proc(nl: ^Netlist, tmpl: string, c: ^Comp, sym: ^Symbol, pin_no
 		strings.write_string(&b, val)
 	}
 	return strings.to_string(b)
+}
+
+// A value of a subcircuit and its parameters, "uopamp2 Avol=1Meg", in VACASK's form:
+// "uopamp2 avol=1e+06". The parameters can be written "k = v" too.
+vacask_inst_value :: proc(v: string, local: []Lib_Entry) -> string {
+	f := strings.fields(replace_parens(v), context.temp_allocator)
+	out := make([dynamic]string, context.temp_allocator)
+	// a subcircuit's parameters as reals (vacask_param_value)
+	e := model_lookup(f[0], local) if len(f) > 0 else nil
+	val :: proc(x: string, sub: bool) -> string {return vacask_param_value(x) if sub else vacask_value(x)}
+	sub := e != nil && e.subckt
+	for i := 0; i < len(f); i += 1 {
+		w := f[i]
+		if i + 2 < len(f) && f[i + 1] == "=" {
+			append(&out, fmt.tprintf("%s=%s", lower(w), val(f[i + 2], sub)))
+			i += 2
+		} else if eq := strings.index_byte(w, '='); eq > 0 {
+			append(&out, fmt.tprintf("%s=%s", lower(w[:eq]), val(w[eq + 1:], sub)))
+		} else if model_lookup(w, local) != nil {
+			append(&out, vacask_name(w))
+		} else {
+			append(&out, vacask_value(w))
+		}
+	}
+	return strings.join(out[:], " ", context.temp_allocator)
 }
 
 // The value of a "name=value" field in a part's value ("Lp=1m Ls=100u k=0.99"), any case.

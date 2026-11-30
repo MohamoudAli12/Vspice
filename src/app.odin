@@ -250,7 +250,7 @@ open_file :: proc(path: string) -> bool {
 	// was simulated with), but said, so that the part's editor can switch one
 	differ_note := ""
 	if differing := embedded_differing(&d.sch, sch_models(&d.sch, doc_sim(d), dir_of(p))); len(differing) > 0 {
-		differ_note = fmt.tprintf("%d saved model(s) differ from your library (%s): a part's editor can switch to the library's version", len(differing), strings.join(differing, ", ", context.temp_allocator))
+		differ_note = fmt.tprintf("%d saved model(s) differ from your library (%s): Place › Update models from the library, or a part's editor, switches to the library's version", len(differing), strings.join(differing, ", ", context.temp_allocator))
 		log.info(differ_note)
 	}
 	if len(warnings) > 0 {
@@ -404,6 +404,19 @@ run_action :: proc(name: string) {
 	case "file/import-model":
 		app.import_for = -1
 		dialog_open(.Import_Model)
+	case "file/update-models":
+		// as spicy --embed --update: the library's versions of the copies that differ
+		// (Undo goes back; saving keeps them)
+		differing := embedded_differing(&d.sch, sch_models(&d.sch, doc_sim(d), dir_of(d.path) if len(d.path) > 0 else ""))
+		if len(differing) == 0 {
+			status("the models saved in the schematic are the same as your library's")
+			break
+		}
+		doc_push_undo(d)
+		updated := make([dynamic]string, context.temp_allocator)
+		for n in differing do for u in embedded_use_library(&d.sch, n) do append(&updated, u)
+		d.dirty = true
+		status(tcat("the library's version of ", strings.join(updated[:], ", ", context.temp_allocator), " (saved in the schematic when you save it)"))
 	case "file/save":
 		if len(d.path) == 0 do dialog_open(.Save_As)
 		else do save_doc(d, d.path)
@@ -696,7 +709,7 @@ menu_entries :: proc(name: string) -> []Menu_Entry {
 	case "File":
 		act(&items, "New", "file/new"); act(&items, "Open…", "file/open"); act(&items, "Save", "file/save"); act(&items, "Save as…", "file/save-as")
 		sep(&items)
-		act(&items, "Import SPICE model…", "file/import-model")
+		act(&items, "Import SPICE model…", "file/import-model"); act(&items, "Update models from the library", "file/update-models")
 		sep(&items)
 		recent := pref_list("recent")
 		for r in recent[:min(8, len(recent))] do other(&items, tcat("Recent: ", base_name(r)), proc(path: string) {open_file(path)}, r)
@@ -712,7 +725,7 @@ menu_entries :: proc(name: string) -> []Menu_Entry {
 		act(&items, "Select all", "edit/select-all"); act(&items, "Rotate", "edit/rotate"); act(&items, "Mirror", "edit/mirror"); act(&items, "Properties…", "edit/properties"); act(&items, "Datasheet", "edit/datasheet"); act(&items, "SPICE model", "edit/spice-model")
 	case "Place":
 		act(&items, "Part…", "place/component"); act(&items, "Wire", "place/wire"); act(&items, "Ground", "place/ground"); act(&items, "Net label…", "place/label")
-		act(&items, "SPICE directive…", "place/directive"); act(&items, "Comment…", "place/comment"); act(&items, "Import SPICE model…", "file/import-model"); act(&items, "New symbol…", "symbol/new")
+		act(&items, "SPICE directive…", "place/directive"); act(&items, "Comment…", "place/comment"); act(&items, "Import SPICE model…", "file/import-model"); act(&items, "Update models from the library", "file/update-models"); act(&items, "New symbol…", "symbol/new")
 	case "View":
 		act(&items, "Fit to window", "view/fit"); act(&items, "Zoom in", "view/zoom-in"); act(&items, "Zoom out", "view/zoom-out")
 		sep(&items)

@@ -56,6 +56,7 @@ Run :: struct {
 	jobs:       int, // how many steps run at a time
 	errs:       [dynamic]string, // raw files that could not be read
 	fra:        Fra_Run, // a .fra run: the loop gain from the steps' transients
+	vnames:     [dynamic][2]string, // VACASK: a net's name in the netlist, and its own (vacask_net)
 }
 
 run_free :: proc(r: ^Run) {
@@ -73,6 +74,8 @@ run_free :: proc(r: ^Run) {
 	delete(r.meas_lines)
 	for s in r.measures do delete(s)
 	delete(r.measures)
+	for v in r.vnames {delete(v[0]); delete(v[1])}
+	delete(r.vnames)
 	for row in r.meas_rows do delete_meas_row(row)
 	delete(r.meas_rows)
 	for &st in r.steps do run_step_free(&st)
@@ -117,6 +120,9 @@ run_start :: proc(r: ^Run, sch: ^Schematic, doc_path: string, doc_id: int, sim: 
 	title := doc_path if len(doc_path) > 0 else stem
 	nl := netlist_build(sch, sim, tcat("spicy: ", base_name(title)), dir_of(abs_path(doc_path)) if len(doc_path) > 0 else "")
 	r.net_text = strings.clone(nl.text)
+	if r.dialect == .Vacask {
+		for n in nl.nets.names do if v := vacask_net(n); v != lower(n) do append(&r.vnames, [2]string{strings.clone(v), strings.clone(lower(n))})
+	}
 	for w in nl.warnings do append(&r.warnings, strings.clone(w))
 	for e in nl.plot_traces do append(&r.plot_traces, strings.clone(e))
 	for e in nl.meas_lines do append(&r.meas_lines, strings.clone(e))
@@ -391,6 +397,12 @@ run_collect :: proc(r: ^Run, k: int) {
 			if r.dialect == .Vacask && strings.has_prefix(base_name(f), "dc") && p.npoints > 1 && strings.contains(lower(p.name), "operating") {
 				delete(p.name)
 				p.name = strings.clone("DC transfer characteristic")
+			}
+			// VACASK: the nets written under another name (vacask_net) by their own
+			for &v in p.vecs do for vn in r.vnames do if v.name == vn[0] {
+				delete(v.name)
+				v.name = strings.clone(vn[1])
+				break
 			}
 			append(out, p)
 		}

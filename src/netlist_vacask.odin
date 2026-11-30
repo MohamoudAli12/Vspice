@@ -57,9 +57,14 @@ netlist_vacask :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, title: 
 	return vacask_text(&vb, sim, title)
 }
 
-// A net of the schematic in VACASK: lower case (ground stays 0).
-@(private = "file")
-vacask_net :: proc(n: string) -> string {return n if n == "0" else lower(n)}
+// A net's name in a VACASK netlist: lower case; a name VACASK cannot read ("+v", "v-in") as
+// "n_" and its letters ("n_pv", "n_vnin"). run_collect gives the results their own names back.
+vacask_net :: proc(n: string) -> string {
+	if n == "0" do return n
+	l := lower(n)
+	s := sanitize(l)
+	return l if s == l else tcat("n_", s)
+}
 
 // An initial condition of the transient analysis: V(a) = v, or V(a, b) = v.
 @(private = "file")
@@ -551,6 +556,16 @@ vacask_points :: proc(mode, points: string) -> string {
 	return fmt.tprintf("%d", n - 1)
 }
 
+// A subcircuit parameter's value: as vacask_value, but a whole number as a real ("1000000.0").
+// VACASK keeps an integer an integer, and 32-bit integers overflow: Avol*Slew with Avol=1Meg
+// and Slew=10Meg (1e13) gave 1316134912.
+vacask_param_value :: proc(v: string) -> string {
+	x := vacask_value(v)
+	if len(x) == 0 do return x
+	for ch, i in x do if !(ch >= '0' && ch <= '9') && !(i == 0 && ch == '-') do return x
+	return tcat(x, ".0")
+}
+
 // SPICE numbers ("1Meg", "10m") as plain numbers; anything else as it is, without {} braces.
 vacask_value :: proc(v: string) -> string {
 	t := strings.trim_space(v)
@@ -926,7 +941,7 @@ vacask_subckt :: proc(nl: ^Netlist, o: ^Vacask_Out, e: ^Lib_Entry) {
 			hf := strings.fields(replace_parens(l), context.temp_allocator)
 			ps := make([dynamic]string, context.temp_allocator)
 			for i := 2; i + 2 < len(hf); i += 1 do if hf[i + 1] == "=" {
-				append(&ps, fmt.tprintf("%s=%s", lower(hf[i]), vacask_value(hf[i + 2])))
+				append(&ps, fmt.tprintf("%s=%s", lower(hf[i]), vacask_param_value(hf[i + 2])))
 				i += 2
 			}
 			if len(ps) > 0 do params = strings.join(ps[:], " ", context.temp_allocator)
@@ -1020,7 +1035,9 @@ vacask_element :: proc(nl: ^Netlist, o: ^Vacask_Out, line: string, local_models:
 	kv := make([dynamic]string, context.temp_allocator)
 	for i := 1; i < len(f); i += 1 {
 		if i + 2 < len(f) && f[i + 1] == "=" {
-			append(&kv, fmt.tprintf("%s=%s", lower(f[i]), vacask_value(f[i + 2])))
+			// a subcircuit's parameters as reals (vacask_param_value)
+			val := vacask_param_value(f[i + 2]) if f[0][0] | 0x20 == 'x' else vacask_value(f[i + 2])
+			append(&kv, fmt.tprintf("%s=%s", lower(f[i]), val))
 			i += 2
 		} else {
 			append(&plain, f[i])

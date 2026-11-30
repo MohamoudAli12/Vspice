@@ -60,11 +60,22 @@ card_end :: proc(lines: []$T, k: int, text: proc(l: T) -> string) -> int {
 
 // "(", ")" as spaces and "=" with spaces around it: ".model D D(IS=1n)" → ".model D D  IS = 1n ",
 // so that strings.fields gives the name, the type and each parameter's key, "=" and value.
+// An expression in braces ("{Avol/(2*pi*GBW)}") stays as it is: one word.
 replace_parens :: proc(s: string) -> string {
-	r, _ := strings.replace_all(s, "(", " ", context.temp_allocator)
-	r, _ = strings.replace_all(r, ")", " ", context.temp_allocator)
-	r, _ = strings.replace_all(r, "=", " = ", context.temp_allocator)
-	return r
+	b := strings.builder_make(context.temp_allocator)
+	depth := 0
+	for i in 0 ..< len(s) {
+		ch := s[i]
+		switch {
+		case ch == '{': depth += 1; strings.write_byte(&b, ch)
+		case ch == '}': depth = max(0, depth - 1); strings.write_byte(&b, ch)
+		case depth > 0: strings.write_byte(&b, ch)
+		case ch == '(' || ch == ')': strings.write_byte(&b, ' ')
+		case ch == '=': strings.write_string(&b, " = ")
+		case: strings.write_byte(&b, ch)
+		}
+	}
+	return strings.to_string(b)
 }
 
 // The names (lower case) that .model and .subckt lines define; with vacask, VACASK's "model"

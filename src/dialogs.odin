@@ -30,6 +30,12 @@ Dialog_State :: struct {
 	src_dc:          string,
 	src_ac:          string,
 	ni_vals:         [8]string, // the part's non-ideal values (nonideal_params)
+	// the parameters of the subcircuit the value names (its .subckt line's), as the part has
+	// them: its own value, else the subcircuit's default
+	sp_model:        string,
+	sp_keys:         [dynamic]string,
+	sp_defs:         [dynamic]string,
+	sp_vals:         [dynamic]string,
 	directive:       bool,
 	label_at:        P,
 	label_place_now: bool,
@@ -159,6 +165,7 @@ dialog_part :: proc(d: ^Doc, ci: int) {
 	is_src := sym != nil && sym.editor == .Source
 	if is_src do source_parse(c.value)
 	dl.model_sel = -1
+	part_params_load(nil, "") // loaded by the dialog for the model the value names
 	dialog_open(.Part_Edit)
 	// a source has no value field: its value is made from the source editor's fields
 	focus_field("dlg.src.dc" if is_src else "dlg.value")
@@ -721,7 +728,18 @@ draw_part_edit :: proc(d: ^Doc) {
 	if sym != nil && !is_src && sym.kind == .Part {
 		if f := strings.fields(dl.value, context.temp_allocator); len(f) > 0 do from, differs = model_source(f[0], local)
 	}
+	// the parameters of the subcircuit the value names: loaded again when it names another
+	sp_entry: ^Lib_Entry
+	if sym != nil && !is_src && sym.kind == .Part {
+		if f := strings.fields(dl.value, context.temp_allocator); len(f) > 0 {
+			if e := model_lookup(f[0], local); e != nil && e.subckt && len(subckt_params(e)) > 0 do sp_entry = e
+		}
+	}
+	if sp_entry == nil && len(dl.sp_model) > 0 do part_params_load(nil, "")
+	if sp_entry != nil && dl.sp_model != sp_entry.name do part_params_load(sp_entry, dl.value)
+	sp_rows := (len(dl.sp_keys) + 1) / 2
 	h: f32 = 334 + f32(len(dl.attr_keys)) * 34
+	if sp_rows > 0 do h += f32(sp_rows + 1) * 34 + 6
 	if is_src do h += 330
 	if len(from) > 0 do h += 34
 	if differs do h += 34
@@ -774,7 +792,8 @@ draw_part_edit :: proc(d: ^Doc) {
 		draw_text(v, vr.x + 6, vr.y + (vr.h - fs()) / 2, th.fg)
 		set_str(&dl.value, v)
 	} else {
-		text_field("dlg.value", vr, &dl.value)
+		// the value typed: the parameter fields below follow it
+		if text_field("dlg.value", vr, &dl.value) && sp_entry != nil do part_params_load(sp_entry, dl.value)
 	}
 	if len(from) > 0 {
 		r = row(&b)
@@ -859,6 +878,25 @@ draw_part_edit :: proc(d: ^Doc) {
 		r = row(&b)
 		label_col(&r, "Pin map", 170)
 		text_field("dlg.pinmap", r, &dl.pinmap, tcat("automatic; or the symbol pins in port order, e.g. ", pin_names_of(sym)))
+	}
+	if sp_rows > 0 {
+		// two columns: name, value. A change goes into the value (as the parameters it names)
+		cut_top(&b, 6)
+		text_in(row(&b), fmt.tprintf("Parameters of %s (a value not in the line above is the model's default)", entry_display_name(sp_entry)), th.muted, 0, fs(0.9), 4)
+		changed := false
+		for k in 0 ..< sp_rows {
+			r = row(&b)
+			half := (r.w - 12) / 2
+			for col in 0 ..< 2 {
+				i := k * 2 + col
+				if i >= len(dl.sp_keys) do break
+				cell := cut_left(&r, half)
+				if col == 0 do cut_left(&r, 12)
+				lab := label_col(&cell, dl.sp_keys[i], 110)
+				if text_field(tcat("dlg.sp", itoa(i)), lab, &dl.sp_vals[i], dl.sp_defs[i]) do changed = true
+			}
+		}
+		if changed do set_str(&dl.value, part_params_value(dl.value))
 	}
 	if len(params) > 0 {
 		cut_top(&b, 6)
@@ -1533,4 +1571,57 @@ draw_appearance :: proc() {
 		dialog_close()
 		status(tcat("appearance saved in ", settings_path))
 	}
+}
+
+// The part dialog's parameter fields for subcircuit e: each parameter as value has it
+// ("uopamp2 Avol=2Meg"), else the subcircuit's default. e nil: none.
+part_params_load :: proc(e: ^Lib_Entry, value: string) {
+	dl := &app.dlg
+	for s in dl.sp_keys do delete(s)
+	for s in dl.sp_defs do delete(s)
+	for s in dl.sp_vals do delete(s)
+	clear(&dl.sp_keys)
+	clear(&dl.sp_defs)
+	clear(&dl.sp_vals)
+	set_str(&dl.sp_model, e.name if e != nil else "")
+	if e == nil do return
+	for p in subckt_params(e) {
+		v, has := value_field(value, p.name)
+		append(&dl.sp_keys, strings.clone(p.name))
+		append(&dl.sp_defs, strings.clone(p.def))
+		append(&dl.sp_vals, strings.clone(v if has else p.def))
+	}
+}
+
+// The value with the parameter fields in it: its model name, then each parameter it already
+// names or that differs from the default, in the subcircuit's order; other words as they were.
+part_params_value :: proc(value: string) -> string {
+	dl := &app.dlg
+	f := strings.fields(value, context.temp_allocator)
+	if len(f) == 0 do return value
+	out := make([dynamic]string, context.temp_allocator)
+	append(&out, f[0])
+	for k, i in dl.sp_keys {
+		v := strings.trim_space(dl.sp_vals[i])
+		_, named := value_field(value, k)
+		if len(v) == 0 && !named do continue
+		if len(v) == 0 do v = dl.sp_defs[i] // emptied: back to the default
+		if named || !same_number(v, dl.sp_defs[i]) do append(&out, tcat(k, "=", v))
+	}
+	// words that are no parameter of it ("pinmap", a typo): kept
+	other: for w in f[1:] {
+		eq := strings.index_byte(w, '=')
+		if eq > 0 do for k in dl.sp_keys do if strings.equal_fold(w[:eq], k) do continue other
+		append(&out, w)
+	}
+	return strings.join(out[:], " ", context.temp_allocator)
+}
+
+// Two values the same number ("25m" and "0.025"), or the same text.
+@(private = "file")
+same_number :: proc(a, b: string) -> bool {
+	x, ok1 := parse_eng(a)
+	y, ok2 := parse_eng(b)
+	if ok1 && ok2 do return abs(x - y) <= 1e-12 * max(abs(x), abs(y))
+	return strings.equal_fold(a, b)
 }

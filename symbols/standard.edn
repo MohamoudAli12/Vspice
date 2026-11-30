@@ -261,6 +261,27 @@
   :defs ".subckt spicy_opamp inp inn out\nRin inp inn 10Meg\nG1 0 int inp inn 1m\nR1 int 0 100Meg\nC1 int 0 15.9p\nE1 out 0 int 0 1\n.ends spicy_opamp"
   :graphics [[:poly -32 32 32 64 -32 96 :body] [:line -26 48 -18 48] [:line -26 80 -18 80] [:line -22 76 -22 84]]}
 
+ ;; universal op-amps (models/standard.lib): the value is the level (uopamp1, uopamp2, uopamp3)
+ ;; and the parameters that differ from the defaults: Avol GBW Slew ilimit rail Vos phimargin en
+ ;; enk in ink Rin
+ {:name "uopamp2" :desc "Universal op-amp, level 2 (slew rate, output swing to the supplies, current limit)"
+  :category "Amplifiers" :prefix "U" :key nil
+  :value "uopamp2 Avol=1Meg GBW=10Meg Slew=10Meg" :editor :text :probe :none
+  :vacask {:line "{ref} ({In+} {In-} {V+} {V-} {Out}) {value}"}
+  ;; LTspice's UniversalOpAmp2 pinout (its .asc files import pin for pin)
+  :pins [{:name "In-" :at [-32 -16]} {:name "In+" :at [-32 16]} {:name "V+" :at [0 -32]} {:name "V-" :at [0 32]}
+         {:name "Out" :at [32 0]}]
+  :spice "X{ref} {In+} {In-} {V+} {V-} {Out} {value}"
+  :ref-at [-40 -44] :value-at [8 48]
+  :graphics [[:poly -32 -32 32 0 -32 32 :body] [:line -26 -16 -18 -16] [:line -26 16 -18 16] [:line -22 12 -22 20]
+             [:line 0 -32 0 -16] [:line 0 16 0 32]]}
+
+ {:name "uopamp1" :like "uopamp2" :desc "Universal op-amp, level 1 (linear, one pole)"
+  :value "uopamp1 Avol=1Meg GBW=10Meg"}
+
+ {:name "uopamp3" :like "uopamp2" :desc "Universal op-amp, level 3 (level 2 and a second pole: phimargin)"
+  :value "uopamp3 Avol=1Meg GBW=10Meg Slew=10Meg phimargin=45"}
+
  ;; ------------------------------------------------------------------ net flags (drawn by spicy)
  {:name "ground" :desc "Ground (net 0)" :category "Nets" :kind :ground :key "G"
   :pins [{:name "0" :at [0 0]}]

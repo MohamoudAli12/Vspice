@@ -470,3 +470,25 @@ sym_dev_matches :: proc(sym: ^Symbol, dev: string) -> bool {
 	for k in sym.models do if k == dev do return true
 	return false
 }
+
+Subckt_Param :: struct {
+	name, def: string,
+}
+
+// The parameters of a subcircuit's .subckt line with their defaults ("params: a=1 b=2", or
+// "a=1" without "params:"), in their order.
+subckt_params :: proc(e: ^Lib_Entry) -> []Subckt_Param {
+	out := make([dynamic]Subckt_Param, context.temp_allocator)
+	if e == nil || !e.subckt do return out[:]
+	lines := spice_lines(e.text)
+	for l in lines {
+		if !strings.has_prefix(lower(l), ".subckt") do continue
+		f := strings.fields(replace_parens(l), context.temp_allocator)
+		for i := 2; i + 2 < len(f); i += 1 do if f[i + 1] == "=" {
+			append(&out, Subckt_Param{f[i], strings.trim(f[i + 2], "{}")})
+			i += 2
+		}
+		break
+	}
+	return out[:]
+}

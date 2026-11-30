@@ -45,7 +45,7 @@ sch_embed :: proc(s: ^Schematic, base_dir: string) {
 	// now); else the library, spicy's built-in models and default cards included
 	find :: proc(name: string, includes: []Lib_Entry, old: []Embedded_Model) -> (text, from: string, ok: bool) {
 		for &e in includes do if e.name == name do return e.text, base_name(e.file), true
-		for e in old do if e.name == name do return e.text, e.from, true
+		for e in old do if e.name == name && !builtin_here(e.name, e.from) do return e.text, e.from, true
 		if e := lib_find(name); e != nil {
 			if e.origin == .Builtin do return e.text, "spicy built-in", true
 			return e.text, base_name(e.file), true
@@ -118,11 +118,20 @@ sch_embed :: proc(s: ^Schematic, base_dir: string) {
 }
 
 // The embedded cards that this schematic falls back on (a model nothing else here defines).
+// A copy of one of spicy's own models is not used where this spicy has the model: a fix to
+// spicy's models reaches the schematics saved before it (sch_embed refreshes the copy).
 embedded_entries :: proc(s: ^Schematic, out: ^[dynamic]Lib_Entry) {
 	context.allocator = context.temp_allocator
 	for e in s.embedded {
+		if builtin_here(e.name, e.from) do continue
 		parse_lib_into(out, e.text, .Embedded, e.from)
 	}
+}
+
+builtin_here :: proc(name, from: string) -> bool {
+	if from != "spicy built-in" do return false
+	b := lib_find(name)
+	return b != nil && b.origin == .Builtin
 }
 
 

@@ -25,6 +25,7 @@ Contents
 5. Command line
 6. Simulator support
    - 6.1 PSpice and LTspice models
+   - 6.2 Universal op-amps
 7. Examples
 
 ---
@@ -618,6 +619,45 @@ values (in the part's dialog), which spicy writes as elements around the part:
 LTspice puts a capacitor's `Rpar` across the whole part; spicy's leakage resistance is across the
 capacitance alone, a difference of `Rser`/`Rpar`. A parameter set to 0 is left out (ideal).
 
+### 6.2 Universal op-amps
+
+The parts `uopamp1`, `uopamp2` and `uopamp3` (Amplifiers) are op-amp models with LTspice's universal
+op-amp parameters, as subcircuits of `models/standard.lib`. They use resistors, capacitors,
+diodes and linear controlled sources only, so they run on ngspice, Xyce and VACASK alike. The
+pins are In+, In−, V+, V− and Out, placed as on LTspice's `UniversalOpAmp2`. A part's value is
+its level and the parameters that differ from the defaults: `uopamp2 GBW=1Meg Slew=1Meg rail=0.05`.
+
+| Parameter | Default | Meaning | Level |
+|---|---|---|---|
+| `Avol` | 1Meg | Open-loop gain (V/V) | 1, 2 |
+| `GBW` | 10Meg | Gain-bandwidth product (Hz): one pole at `GBW/Avol` | 1, 2 |
+| `Slew` | 10Meg | Slew rate (V/s; 10Meg = 10 V/µs) | 2, 3 |
+| `ilimit` | 25m | Output current limit (A), drawn from V+ (sourcing) or V− (sinking) | 2, 3 |
+| `rail` | 0 | How close the output gets to V+ and V− (V) | 2, 3 |
+| `phimargin` | 45 | Phase margin of a voltage follower (degrees, 0 to 90): sets the second pole | 3 |
+| `Rout` | 22.64 | Output resistance (Ω), as LTspice's level.2 has with its defaults (27.1 dB in a 1 A AC test) | 2, 3 |
+| `Vos` | 0 | Input offset voltage (V), in series with In+ | 1, 2, 3 |
+| `Rin` | 500Meg | Resistance between In+ and In− (Ω) | 1, 2, 3 |
+| `en`, `in` | 0 | Input noise voltage (V/√Hz) and current at each input (A/√Hz), white | 1, 2, 3 |
+| `enk`, `ink` | 0 | Their 1/f corner frequencies (Hz): `en·√(1+enk/f)` | 1, 2, 3 |
+
+Level 1 is linear: its supply pins only have 1 GΩ to ground (unconnected pins do not float), and
+its output is ideal. Level 2 clamps the output between `V− + rail` and `V+ − rail` (to about
+1 mV), limits its input stage's current to give the slew rate, and limits the output current to
+±`ilimit`, with `Rout` below the limit. Level 3 is level 2 with a second pole after the output
+swing's clamp, at `GBW·sin(phimargin)·tan(phimargin)`. `GBW` stays the gain-bandwidth product of
+the first pole (its asymptote), and a voltage follower crosses 0 dB at `GBW·sin(phimargin)` with
+exactly `phimargin` of phase margin: 45 gives 7.07 MHz at 10 MHz `GBW`, 60 gives 8.66 MHz.
+
+The noise is the thermal noise of resistors, scaled: it is exact at 27 °C and grows with the
+square root of the temperature. The 1/f part is nine RC-filtered sources, one per decade from
+10 mHz to 1 MHz: within 0.3 dB of 1/f from 0.05 Hz to 200 kHz.
+
+An imported LTspice `UniversalOpAmp2` or `UniversalOpAmp` becomes `uopamp1`, `uopamp2` or
+`uopamp3` for `SpiceModel level.1`, `level.2` (and none) or `level.3a`, with the parameters of
+its `Value2`, `SpiceLine` and `SpiceLine2`. LTspice's `level.3b` (a delay) and `level.4` (input
+capacitance, output resistance) import as level 3 without what they add, with a warning.
+
 ---
 
 ## 7 Examples
@@ -633,6 +673,7 @@ the schematics explain each line. All of them run on ngspice, Xyce and VACASK.
 | `step.edn` | `.step param` with a list; the start/stop/increment form is in a comment |
 | `noise.edn` | `.noise` with both spectra; `oct`, `lin` and `V(out,ref)` are in comments |
 | `fra_loop.edn` | `.fra` on an op-amp regulator with a second pole: crossover 1.7 MHz, 43° of phase margin |
+| `uopamp.edn` | The universal op-amps on ±5 V: level 2 (0.5 V/µs, `rail=0.5`) slew-limited and clipping at ±4.5 V, level 1 linear |
 
 The transient examples use an RC low-pass of 1 kΩ and 1 nF (time constant 1 µs) driven by a 1 V
 pulse, so the measurements can be checked by hand: the 10–90% rise time is ln 9 × 1 µs = 2.197 µs,
