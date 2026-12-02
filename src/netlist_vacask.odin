@@ -50,6 +50,7 @@ netlist_vacask :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, title: 
 	vb.spice_elems = make([dynamic]string, context.temp_allocator)
 	vb.elem_lines = make([dynamic]string, context.temp_allocator)
 	vb.param_lines = make([dynamic]string, context.temp_allocator)
+	vb.out = Vacask_Out{defs = strings.builder_make(context.temp_allocator), va = strings.builder_make(context.temp_allocator), loads = &vb.loads, models = &vb.models, done = make(map[string]bool, 8, context.temp_allocator), local = nl.local}
 	vacask_parts(nl, s, sim, &vb)
 	vacask_directives(nl, s, sim, &vb)
 	vacask_models(nl, s, &vb)
@@ -63,7 +64,16 @@ vacask_net :: proc(n: string) -> string {
 	if n == "0" do return n
 	l := lower(n)
 	s := sanitize(l)
-	return l if s == l else tcat("n_", s)
+	return l if s == l && !digit_led(l) else tcat("n_", s)
+}
+
+// "1P125VREF" (TI's TPS51315): to VACASK a number ("1p125") and a name after it; an integer
+// ("12") is a node name it reads.
+@(private = "file")
+digit_led :: proc(s: string) -> bool {
+	if len(s) == 0 || s[0] < '0' || s[0] > '9' do return false
+	for c in transmute([]u8)s do if c < '0' || c > '9' do return true
+	return false
 }
 
 // An initial condition of the transient analysis: V(a) = v, or V(a, b) = v.
@@ -101,14 +111,22 @@ vacask_parts :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, vb: ^Vaca
 		}
 		if ns > 0 do add_unique(&vb.models, "model vsource vsource")
 		line: string
-		if sub != nil {
+		if strings.contains(sym.vacask.line, "{expr}") {
+			// a behavioural source (V=… / I=…): a Verilog-A module of its own
+			l, err := vacask_behavioural(&vb.out, fmt.tprintf("%s %s %s %s", c.ref, nodes[0], nodes[1], c.value))
+			if len(err) > 0 {
+				append(&nl.errors, fmt.tprintf("%s: %s", c.ref, err))
+				continue
+			}
+			line = l
+		} else if sub != nil {
 			order, err := subckt_pin_map(sub, sym, &c)
 			if len(err) > 0 {
 				append(&nl.errors, fmt.tprintf("%s: %s", c.ref, err))
 				continue
 			}
 			ln := strings.builder_make(context.temp_allocator)
-			fmt.sbprintf(&ln, "%s (", lower(c.ref))
+			fmt.sbprintf(&ln, "%s (", element_name(c.ref, sym, true))
 			for k, i in order {
 				if i > 0 do strings.write_byte(&ln, ' ')
 				strings.write_string(&ln, nodes[k])
@@ -388,7 +406,6 @@ vacask_models :: proc(nl: ^Netlist, s: ^Schematic, vb: ^Vacask_Build) {
 	cards, defaults := needed_models(s, defined, nl.local)
 	all_cards := make([dynamic]string, context.temp_allocator)
 	append(&all_cards, ..vb.model_cards[:])
-	vb.out = Vacask_Out{defs = strings.builder_make(context.temp_allocator), loads = &vb.loads, models = &vb.models, done = make(map[string]bool, 8, context.temp_allocator), local = nl.local}
 	for e in cards {
 		if e.subckt {
 			vacask_subckt(nl, &vb.out, e)
@@ -456,7 +473,7 @@ vacask_text :: proc(vb: ^Vacask_Build, sim: ^Simulator_Def, title: string) -> st
 }
 
 // The control block: options (spicy's for subcircuits and switches, then the schematic's),
-// the analyses; and the switch model's Verilog-A after it.
+// the analyses; and the Verilog-A of the switch model and the behavioural sources after it.
 @(private = "file")
 vacask_control :: proc(b: ^strings.Builder, vb: ^Vacask_Build, ctrl_opts, ctrl_extra: []string) {
 	strings.write_string(b, "\ncontrol\n  save default\n")
@@ -498,6 +515,7 @@ vacask_control :: proc(b: ^strings.Builder, vb: ^Vacask_Build, ctrl_opts, ctrl_e
 	for c in ctrl_extra do fmt.sbprintf(b, "  %s\n", c)
 	strings.write_string(b, "endc\n")
 	for l in vb.loads do if l == SPICY_VSW_FILE do fmt.sbprintf(b, "\nembed \"%s\" <<<FILE\n%s>>>FILE\n", SPICY_VSW_FILE, SPICY_VSW_VA)
+	if va := strings.to_string(vb.out.va); len(va) > 0 do fmt.sbprintf(b, "\nembed \"%s\" <<<FILE\n%s%s>>>FILE\n", SPICY_BS_FILE, SPICY_BS_HEAD, va)
 }
 
 // The pins of a part that get a VACASK sense source (two-pin parts: the first pin).
@@ -573,7 +591,14 @@ vacask_value :: proc(v: string) -> string {
 	if is_identifier(t) do return vacask_name(t)
 	// an expression: lower case, as the parameters' names (SPICE's names are case-insensitive,
 	// VACASK's are not: "{D/FS}" uses ".param Fs=500k")
-	if strings.has_prefix(t, "{") && strings.has_suffix(t, "}") do return vacask_numbers(lower(t[1:len(t) - 1]))
+	if strings.has_prefix(t, "{") && strings.has_suffix(t, "}") && strings.count(t, "{") == 1 do return vacask_numbers(lower(t[1:len(t) - 1]))
+	// braces inside the expression, which PSpice allows ("{{T}*1e9}", "19*{MIN_ON_TIME}/1n",
+	// Diodes' AL8860): VACASK reads a brace as a vector, so without them
+	if strings.index_byte(t, '{') >= 0 {
+		r, _ := strings.replace_all(t, "{", "(", context.temp_allocator)
+		r, _ = strings.replace_all(r, "}", ")", context.temp_allocator)
+		return vacask_numbers(lower(r))
+	}
 	return t
 }
 
@@ -581,7 +606,8 @@ vacask_value :: proc(v: string) -> string {
 // VACASK's integer division gives 0: "1.0/2.0"), and without scale factors and units ("5V",
 // "100KHz": VACASK reads "100k" but stops at "5v", SPICE ignores the letters after the scale
 // factor). Names with digits ("r2", "v_1") are left as they are.
-vacask_numbers :: proc(e: string) -> string {
+vacask_numbers :: proc(e_in: string) -> string {
+	e := if_as_ternary(pspice_pwr(e_in))
 	b := strings.builder_make(context.temp_allocator)
 	i := 0
 	for i < len(e) {
@@ -615,7 +641,9 @@ vacask_name :: proc(n: string) -> string {
 	// VACASK names are identifiers: "di_bc807-16" and "s1g-13-f" with '_' for the rest
 	if !is_identifier(l) {
 		b := transmute([]u8)strings.clone(l, context.temp_allocator)
-		for &ch in b do if !is_ident_char(ch) do ch = '_'
+		// '+' as p: TI's VCCS_LIM_CLAW+_0 and VCCS_LIM_CLAW-_0 are two subcircuits
+		for &ch in b do if ch == '+' do ch = 'p'
+		else if !is_ident_char(ch) do ch = '_'
 		l = string(b)
 	}
 	if len(l) > 0 && l[0] >= '0' && l[0] <= '9' do return tcat("m_", l)
@@ -680,6 +708,39 @@ group_end :: proc(t: string, i: int) -> int {
 vacask_source :: proc(v: string) -> (string, string) {
 	b := strings.builder_make(context.temp_allocator)
 	toks := source_tokens(v)
+	// "PULSE 0 0 0 100n 100n 500n 1u" without brackets (SPICE reads it, Diodes' AL8803): the
+	// numbers after it as its arguments
+	{
+		out := make([dynamic]string, context.temp_allocator)
+		for k := 0; k < len(toks); k += 1 {
+			w := lower(toks[k])
+			// "DC=11.452V", "DC = 5" (TI's LM5069): DC and its value
+			if (strings.has_prefix(w, "dc=") || strings.has_prefix(w, "ac=")) && len(w) > 3 {
+				append(&out, w[:2], toks[k][3:])
+				continue
+			}
+			if (w == "dc" || w == "ac" || w == "dc=" || w == "ac=") && k + 1 < len(toks) && toks[k + 1] == "=" {
+				append(&out, w[:2])
+				k += 1
+				continue
+			}
+			if w == "dc=" || w == "ac=" {
+				append(&out, w[:2])
+				continue
+			}
+			if w == "pulse" || w == "sin" || w == "sine" || w == "exp" || w == "pwl" {
+				j := k + 1
+				for j < len(toks) && (is_number_token(toks[j]) || strings.has_prefix(toks[j], "{")) do j += 1
+				if j > k + 1 {
+					append(&out, tcat(w, "(", strings.join(toks[k + 1:j], " ", context.temp_allocator), ")"))
+					k = j - 1
+					continue
+				}
+			}
+			append(&out, toks[k])
+		}
+		toks = out
+	}
 	args :: proc(t: string) -> []string {
 		o := strings.index_byte(t, '(')
 		c := strings.last_index_byte(t, ')')
@@ -799,7 +860,7 @@ vacask_model :: proc(card: string) -> (load: string, line: string, err: string) 
 		case 3: osdi, module = "spice/mos3.osdi", "sp_mos3"
 		case 6: osdi, module = "spice/mos6.osdi", "sp_mos6"
 		case 9: osdi, module = "spice/mos9.osdi", "sp_mos9"
-		case 8, 49: osdi, module = "spice/bsim3v3.osdi", "sp_bsim3v3"
+		case 7, 8, 49: osdi, module = "spice/bsim3v3.osdi", "sp_bsim3v3" // 7: PSpice's BSIM3v3 (TI's CSD MOSFETs)
 		case 14, 54: osdi, module = "spice/bsim4v8.osdi", "sp_bsim4v8"
 		case: return "", "", fmt.tprintf("model %s: MOSFET level %d is not available in VACASK", name, level)
 		}
@@ -921,12 +982,17 @@ Vacask_Out :: struct {
 	models: ^[dynamic]string, // toplevel model lines
 	done:   map[string]bool,
 	local:  []Lib_Entry,
+	va:     strings.Builder, // the modules of the behavioural sources (SPICY_BS_FILE)
+	sub:    string, // the subcircuit being translated ("" at the top)
 }
 
 // Writes the VACASK form of a SPICE subcircuit (and of the subcircuits it uses) to o.defs.
 vacask_subckt :: proc(nl: ^Netlist, o: ^Vacask_Out, e: ^Lib_Entry) {
 	if o.done[e.name] do return
 	o.done[e.name] = true
+	outer := o.sub
+	o.sub = e.name
+	defer o.sub = outer
 	lines := spice_lines(e.text)
 	local_models := make(map[string]bool, 8, context.temp_allocator)
 	for l in lines do if strings.has_prefix(lower(l), ".model") {
@@ -937,19 +1003,35 @@ vacask_subckt :: proc(nl: ^Netlist, o: ^Vacask_Out, e: ^Lib_Entry) {
 	params := ""
 	for l, n in lines {
 		if n == 0 {
-			// parameters on the .subckt line: "params: a=1 b=2" or "a=1"
-			hf := strings.fields(replace_parens(l), context.temp_allocator)
+			// parameters on the .subckt line: "params: a=1 b=2", "PARAMS:a=1" or "a=1"
+			hf := strings.fields(replace_parens(params_spaced(l)), context.temp_allocator)
 			ps := make([dynamic]string, context.temp_allocator)
 			for i := 2; i + 2 < len(hf); i += 1 do if hf[i + 1] == "=" {
-				append(&ps, fmt.tprintf("%s=%s", lower(hf[i]), vacask_param_value(hf[i + 2])))
+				v := vacask_param_value(hf[i + 2])
+				// "TAMB={TAMB}" (Diodes' IC_TEMP_0): the caller's value in PSpice; the X lines
+				// pass it (subckt_self_params), the default is a number
+				if lower(strings.trim(v, "{} ")) == lower(hf[i]) do v = "0"
+				append(&ps, fmt.tprintf("%s=%s", lower(hf[i]), v))
 				i += 2
 			}
 			if len(ps) > 0 do params = strings.join(ps[:], " ", context.temp_allocator)
 			continue
 		}
 		t := l
-		if t[0] == '*' do continue
-		if c := strings.index_any(t, ";$"); c > 0 do t = strings.trim_space(t[:c]) // trailing comments
+		if t[0] == '*' {
+			if strings.contains(lower(t), "cdnenc") && !o.done[tcat("#enc ", e.name)] {
+				o.done[tcat("#enc ", e.name)] = true
+				append(&nl.errors, fmt.tprintf("subcircuit %s is encrypted for PSpice ($CDNENCSTART): no simulator here can read it, and it would run as an empty part", e.name))
+			}
+			continue
+		}
+		// trailing comments: ";", and "$" with a space after it ("$N_0002" is OrCAD's node name)
+		for c := 1; c < len(t); c += 1 {
+			if t[c] == ';' || (t[c] == '$' && (c + 1 == len(t) || t[c + 1] == ' ' || t[c + 1] == '\t')) {
+				t = strings.trim_space(t[:c])
+				break
+			}
+		}
 		low := lower(t)
 		switch {
 		case strings.has_prefix(low, ".ends"):
@@ -967,6 +1049,16 @@ vacask_subckt :: proc(nl: ^Netlist, o: ^Vacask_Out, e: ^Lib_Entry) {
 			r, _ := strings.replace_all(rest, "{", "", context.temp_allocator)
 			r, _ = strings.replace_all(r, "}", "", context.temp_allocator)
 			fmt.sbprintf(&body, "  parameters %s\n", vacask_numbers(lower(r)))
+		case strings.has_prefix(low, ".nodeset"):
+			// a starting guess for the operating point (Diodes' AS431): VACASK has none in a
+			// subcircuit; left out
+			fmt.sbprintf(&body, "  // %s: left out (VACASK has no .nodeset in a subcircuit)\n", t)
+		case strings.has_prefix(low, ".ic ") || strings.has_prefix(low, ".ic\t"):
+			// a latch's starting state (TI's SRLATCHRHP_BASIC_GEN: ".IC V(Qint) {VSS}"): VACASK
+			// has no initial condition in a subcircuit; left out, the latch starts where the
+			// operating point puts it
+			fmt.sbprintf(&body, "  // %s: left out (VACASK has no .ic in a subcircuit)\n", t)
+			add_unique(&nl.warnings, fmt.tprintf("VACASK: .ic in subcircuit %s left out (VACASK has none in a subcircuit)", e.name))
 		case t[0] == '.':
 			append(&nl.errors, fmt.tprintf("VACASK, subcircuit %s: \"%s\" cannot be translated", e.name, t))
 		case:
@@ -979,15 +1071,32 @@ vacask_subckt :: proc(nl: ^Netlist, o: ^Vacask_Out, e: ^Lib_Entry) {
 		}
 	}
 	ports := make([dynamic]string, context.temp_allocator)
-	for p in e.ports do append(&ports, vnode_name(p))
+	// a port named twice ("… COM NC NC VS …", Diodes' DGD2117): VACASK wants each once, so the
+	// second is its own node, joined to the first by a 0 V source
+	joins := make([dynamic]string, context.temp_allocator)
+	for p in e.ports {
+		n := vnode_name(p)
+		if slice.contains(ports[:], n) {
+			d := fmt.tprintf("%s__%d", n, len(ports) + 1)
+			add_unique(o.models, "model vsource vsource")
+			append(&joins, fmt.tprintf("  vjoin_%s (%s %s) vsource dc=0\n", d, d, n))
+			n = d
+		}
+		append(&ports, n)
+	}
 	fmt.sbprintf(&o.defs, "\n// %s (from %s)\nsubckt %s (%s)\n", entry_display_name(e), entry_from(e), vacask_name(e.name), strings.join(ports[:], " ", context.temp_allocator))
+	for j in joins do strings.write_string(&o.defs, j)
 	if len(params) > 0 do fmt.sbprintf(&o.defs, "  parameters %s\n", params)
 	strings.write_string(&o.defs, strings.to_string(body))
 	strings.write_string(&o.defs, "ends\n")
 }
 
 @(private = "file")
-vnode_name :: proc(n: string) -> string {return n if n == "0" else sanitize(lower(n))}
+vnode_name :: proc(n: string) -> string {
+	if n == "0" do return n
+	s := sanitize(lower(n))
+	return tcat("n_", s) if digit_led(s) else s
+}
 
 // A SPICE element line written in a directive ("V1 in 0 PULSE(0 1 0 1n)"), as opposed to a
 // line of VACASK's own syntax ("r1 (a b) res r=1k", "model …", "analysis …").
@@ -1026,7 +1135,9 @@ vacask_directive_element :: proc(nl: ^Netlist, o: ^Vacask_Out, line: string, def
 
 // One SPICE element line in VACASK form.
 @(private = "file")
-vacask_element :: proc(nl: ^Netlist, o: ^Vacask_Out, line: string, local_models: map[string]bool) -> (string, string) {
+vacask_element :: proc(nl: ^Netlist, o: ^Vacask_Out, line_in: string, local_models: map[string]bool) -> (string, string) {
+	// PSpice's bracketed control pairs ("ECMR 84 99 (2,99) 1", "POLY (2) (3,0) (4,0)") plain
+	line := brace_spaces_removed(drop_ratings(pspice_paren_nodes(line_in)))
 	f := strings.fields(replace_parens(line), context.temp_allocator)
 	if len(f) < 3 do return "", fmt.tprintf("\"%s\" is too short", line)
 	name := sanitize(lower(f[0]))
@@ -1077,6 +1188,28 @@ vacask_element :: proc(nl: ^Netlist, o: ^Vacask_Out, line: string, local_models:
 		if kind == 'c' do dev, par, osdi = "spicy_c", "c", "spice/capacitor.osdi"
 		if kind == 'l' do dev, par, osdi = "spicy_l", "l", "spice/inductor.osdi"
 		add_unique(o.loads, osdi)
+		{
+			// temperature coefficients (resistors, and capacitors and inductors: Diodes' AL8863
+			// "C_C1 … 1n IC=0 TC=0,0"): "TC=a,b" and PSpice's "TC a b" as tc1= tc2=
+			tcs := make([dynamic]string, context.temp_allocator)
+			// "IC=0": VACASK's capacitor and inductor have no ic (it is .ic, or the operating
+			// point), left out
+			if kind != 'r' do for i := len(kv) - 1; i >= 0; i -= 1 do if strings.has_prefix(kv[i], "ic=") do ordered_remove(&kv, i)
+			for x, i in kv do if strings.has_prefix(x, "tc=") {
+				for v, j in strings.split(x[3:], ",", context.temp_allocator) do if j < 2 do append(&tcs, fmt.tprintf("tc%d=%s", j + 1, vacask_value(v)))
+				ordered_remove(&kv, i)
+				break
+			}
+			for x, i in plain do if i >= 3 && lower(x) == "tc" {
+				for v, j in plain[i + 1:] do if j < 2 {
+					if _, ok := parse_eng(v); ok do append(&tcs, fmt.tprintf("tc%d=%s", j + 1, vacask_value(v)))
+				}
+				resize(&plain, i)
+				break
+			}
+			append(&kv, ..tcs[:])
+			extra = tcat(" ", strings.join(kv[:], " ", context.temp_allocator)) if len(kv) > 0 else ""
+		}
 		// "RD 10 1 Rmod1 1.02": a resistor with a .model RES (TC1, TC2): that model, then the value
 		if kind == 'r' && len(plain) > 3 && is_model(plain[2], local_models) {
 			need_model(nl, o, plain[2], local_models)
@@ -1094,14 +1227,24 @@ vacask_element :: proc(nl: ^Netlist, o: ^Vacask_Out, line: string, local_models:
 		need_model(nl, o, plain[mi], local_models)
 		s := fmt.tprintf("%s (%s) %s", name, nodes(plain[:mi]), vacask_name(plain[mi]))
 		if mi + 1 < len(plain) do s = fmt.tprintf("%s area=%s", s, vacask_value(plain[mi + 1]))
+		// the multiplier "M=25" (Diodes' BSP75): VACASK's devices have it as $mfactor
+		if strings.contains(extra, " m=") {
+			ws := strings.fields(extra, context.temp_allocator)
+			for &w in ws do if strings.has_prefix(w, "m=") do w = tcat("$mfactor=", w[2:])
+			extra = tcat(" ", strings.join(ws, " ", context.temp_allocator))
+		}
 		return tcat(s, extra), ""
 	case 'e', 'g':
-		if len(plain) < 5 do return "", fmt.tprintf("\"%s\": only linear E/G sources (4 nodes and a gain) can be translated", line)
-		for x in plain do if lower(x) == "poly" || lower(x) == "value" || lower(x) == "table" do return "", fmt.tprintf("\"%s\": POLY / VALUE / TABLE sources cannot be translated", line)
+		// POLY, TABLE and VALUE: a Verilog-A module of its own
+		if len(f) > 3 do switch lower(f[3]) {
+		case "poly", "table", "value": return vacask_behavioural(o, line)
+		}
+		if len(plain) < 5 do return "", fmt.tprintf("\"%s\": only linear E/G sources (4 nodes and a gain) and POLY / TABLE / VALUE ones can be translated", line)
 		dev := "vcvs" if kind == 'e' else "vccs"
 		add_unique(o.models, fmt.tprintf("model %s %s", dev, dev))
 		return fmt.tprintf("%s (%s) %s gain=%s", name, nodes(plain[:4]), dev, vacask_value(plain[4])), ""
 	case 'f', 'h':
+		if len(f) > 4 && lower(f[3]) == "poly" do return vacask_cc_poly(o, name, f)
 		if len(plain) < 4 do return "", fmt.tprintf("\"%s\": 2 nodes, a voltage source and a gain needed", line)
 		dev := "cccs" if kind == 'f' else "ccvs"
 		add_unique(o.models, fmt.tprintf("model %s %s", dev, dev))
@@ -1127,14 +1270,482 @@ vacask_element :: proc(nl: ^Netlist, o: ^Vacask_Out, line: string, local_models:
 		need_model(nl, o, plain[4], local_models)
 		return fmt.tprintf("%s (%s) %s", name, nodes(plain[:4]), vacask_name(plain[4])), ""
 	case 'b':
-		return "", fmt.tprintf("\"%s\": spicy cannot translate behavioural (B) sources for VACASK. Correct: run it on ngspice or Xyce", line)
+		return vacask_behavioural(o, line)
 	case 'x':
+		// PSpice's "… AND2_SAN_0 PARAMS: VDD=1": the keyword is not a node or the subcircuit
+		for len(plain) > 0 && (lower(plain[len(plain) - 1]) == "params:" || lower(plain[len(plain) - 1]) == "param:") do resize(&plain, len(plain) - 1)
+		if strings.contains(lower(extra), "params:") {
+			ws := strings.fields(extra, context.temp_allocator)
+			for &w in ws do if strings.has_prefix(lower(w), "params:") do w = w[7:]
+			extra = tcat(" ", strings.join(ws, " ", context.temp_allocator))
+		}
 		if len(plain) < 2 do return "", fmt.tprintf("\"%s\": nodes and a subcircuit needed", line)
 		sub := plain[len(plain) - 1]
 		e := model_lookup(sub, o.local)
 		if e == nil || !e.subckt do return "", fmt.tprintf("\"%s\": subcircuit %s not found", line, sub)
 		vacask_subckt(nl, o, e)
+		for p in subckt_self_params(e) do if !strings.contains(lower(extra), tcat(" ", p, "=")) do extra = tcat(extra, " ", p, "=", p)
 		return fmt.tprintf("%s (%s) %s%s", name, nodes(plain[:len(plain) - 1]), vacask_name(sub), extra), ""
 	}
 	return "", fmt.tprintf("\"%s\": this kind of element cannot be translated", line)
+}
+
+// PSpice and ngspice behavioural sources as Verilog-A: VACASK has none of its own. Each
+// E/G POLY, TABLE or VALUE source and each B source becomes a module of its own (its
+// expression written into it), compiled by VACASK (OpenVAF) from the netlist's embedded
+// spicy_bs.va and kept by it as spicy_bs.osdi until the file changes. The module's terminals
+// are the output pair and the nodes the expression reads; the parameters it reads (the
+// subcircuit's, .param) are module parameters, given on the instance.
+SPICY_BS_FILE :: "spicy_bs.va"
+
+SPICY_BS_HEAD :: "// spicy: behavioural sources (SPICE POLY / TABLE / VALUE / B) for VACASK\n`include \"disciplines.vams\"\n"
+
+// Helpers every module has: SPICE's functions VA lacks, and the rounded ramp of the tables
+// (table_corners).
+@(private = "file")
+SPICY_BS_FUNCS :: `  analog function real spicy_ramp; input u, e; real u, e;
+    spicy_ramp = u < -e ? 0.0 : (u > e ? u : (u + e) * (u + e) / (4.0 * e));
+  endfunction
+  analog function real spicy_if; input c, a, b; real c, a, b;
+    spicy_if = c != 0.0 ? a : b;
+  endfunction
+  analog function real spicy_limit; input x, a, b; real x, a, b;
+    spicy_limit = x < min(a, b) ? min(a, b) : (x > max(a, b) ? max(a, b) : x);
+  endfunction
+  analog function real spicy_sgn; input x; real x;
+    spicy_sgn = x > 0.0 ? 1.0 : (x < 0.0 ? -1.0 : 0.0);
+  endfunction
+  analog function real spicy_stp; input x; real x;
+    spicy_stp = x > 0.0 ? 1.0 : 0.0;
+  endfunction
+  analog function real spicy_uramp; input x; real x;
+    spicy_uramp = x > 0.0 ? x : 0.0;
+  endfunction
+  analog function real spicy_hypot; input x, y; real x, y;
+    spicy_hypot = sqrt(x * x + y * y + 1e-30); // finite derivatives at 0 (where the operating point starts)
+  endfunction
+`
+
+// A behavioural source's module being written: its terminals (node names, in order) and the
+// parameters its expression reads.
+@(private = "file")
+Bs_Module :: struct {
+	nodes:    [dynamic]string,
+	params:   [dynamic]string,
+	currents: [dynamic]string, // the voltage sources whose current I(…) reads
+	elem:     string,          // the element's name, for the nodes of those currents
+}
+
+@(private = "file")
+bs_port :: proc(m: ^Bs_Module, node: string) -> string {
+	n := lower(strings.trim_space(node))
+	for x, i in m.nodes do if x == n do return fmt.tprintf("n%d", i)
+	append(&m.nodes, n)
+	return fmt.tprintf("n%d", len(m.nodes) - 1)
+}
+
+// A SPICE expression in Verilog-A: V(a,b) on the module's terminals, SPICE's functions as
+// VA's (log is ln, log10 is log; ^ is **), time and temp as $abstime and the temperature in °C,
+// other names as parameters. "" and why not for what has no VA form (a current I(…), an
+// unknown function).
+@(private = "file")
+bs_expr :: proc(m: ^Bs_Module, e: string) -> (string, string) {
+	t := pspice_pwr(lower(strings.trim_space(e))) // "{PWR(V(N1),1.035)}" (TI's TPS40195)
+	if strings.has_prefix(t, "{") && strings.has_suffix(t, "}") do t = t[1:len(t) - 1]
+	b := strings.builder_make(context.temp_allocator)
+	i := 0
+	for i < len(t) {
+		ch := t[i]
+		switch {
+		case ch == '{' || ch == '}':
+			i += 1
+		case ch == '^':
+			strings.write_string(&b, "**")
+			i += 1
+		case (ch == '|' || ch == '&') && (i + 1 >= len(t) || t[i + 1] != ch) && (i == 0 || t[i - 1] != ch):
+			// PSpice's | and & are logical (bitwise in Verilog-A)
+			strings.write_string(&b, "||" if ch == '|' else "&&")
+			i += 1
+		case (ch >= 'a' && ch <= 'z') || ch == '_':
+			j := i
+			for j < len(t) && (is_ident_char(t[j]) || t[j] == '.') do j += 1
+			word := t[i:j]
+			// the scale factor or exponent of a number ("359m", "1e-3"): vacask_numbers' part
+			if i > 0 && ((t[i - 1] >= '0' && t[i - 1] <= '9') || t[i - 1] == '.') {
+				strings.write_string(&b, word)
+				i = j
+				continue
+			}
+			k := j
+			for k < len(t) && (t[k] == ' ' || t[k] == '\t') do k += 1
+			call := k < len(t) && t[k] == '('
+			if !call {
+				switch word {
+				case "time": strings.write_string(&b, "$abstime")
+				case "temp": strings.write_string(&b, "($temperature - 273.15)")
+				case "pi": strings.write_string(&b, "3.141592653589793")
+				case:
+					p := vacask_name(word)
+					add_unique(&m.params, p)
+					strings.write_string(&b, p)
+				}
+				i = j
+				continue
+			}
+			if word == "v" {
+				close := strings.index_byte(t[k:], ')')
+				if close < 0 do return "", "a V( without its )"
+				args := strings.split(t[k + 1:k + close], ",", context.temp_allocator)
+				switch len(args) {
+				case 1: fmt.sbprintf(&b, "V(%s)", bs_port(m, args[0]))
+				case 2: fmt.sbprintf(&b, "V(%s,%s)", bs_port(m, args[0]), bs_port(m, args[1]))
+				case: return "", fmt.tprintf("V(%s) has more than two nodes", t[k + 1:k + close])
+				}
+				i = k + close + 1
+				continue
+			}
+			name := ""
+			switch word {
+			case "abs", "sqrt", "exp", "ln", "pow", "sin", "cos", "tan", "asin", "acos", "atan", "atan2",
+			     "sinh", "cosh", "tanh", "asinh", "acosh", "atanh", "min", "max", "floor", "ceil":
+				name = word
+			case "log": name = "ln" // SPICE's log is the natural one
+			case "log10": name = "log"
+			case "if": name = "spicy_if"
+			case "limit": name = "spicy_limit"
+			case "sgn", "sign": name = "spicy_sgn"
+			case "u", "stp": name = "spicy_stp"
+			case "uramp": name = "spicy_uramp"
+			case "hypot": name = "spicy_hypot" // as VA's, but with finite derivatives at 0 0
+			case "table":
+				// TABLE(x, x1, y1, x2, y2, …) in an expression (TI's REF7040: TABLE(TEMP, …)):
+				// the curve of an E TABLE, its points numbers
+				depth, close := 0, -1
+				commas := make([dynamic]int, context.temp_allocator)
+				for q in k ..< len(t) {
+					switch t[q] {
+					case '(': depth += 1
+					case ')':
+						depth -= 1
+						if depth == 0 do close = q
+					case ',': if depth == 1 do append(&commas, q)
+					}
+					if close >= 0 do break
+				}
+				if close < 0 || len(commas) < 2 || len(commas) % 2 != 0 do return "", "a TABLE() spicy cannot read"
+				u, err := bs_expr(m, t[k + 1:commas[0]])
+				if len(err) > 0 do return "", err
+				xs := make([dynamic]f64, context.temp_allocator)
+				ys := make([dynamic]f64, context.temp_allocator)
+				for c, ci in commas {
+					end := commas[ci + 1] if ci + 1 < len(commas) else close
+					v, ok := parse_eng(strings.trim_space(t[c + 1:end]))
+					if !ok do return "", "a TABLE() whose points are not numbers"
+					if ci % 2 == 0 do append(&xs, v)
+					else do append(&ys, v)
+				}
+				for q in 1 ..< len(xs) do if xs[q] <= xs[q - 1] do return "", "a TABLE() whose x values do not rise"
+				fmt.sbprintf(&b, "(%.12g", ys[0])
+				for c in table_corners(xs[:], ys[:]) do fmt.sbprintf(&b, " + %.12g*spicy_ramp((%s) - (%.12g), %.12g)", c.dslope, u, c.x, c.e)
+				strings.write_string(&b, ")")
+				i = close + 1
+				continue
+			case "i":
+				// I(VSENSE): a module reads no other device's current, but a CCVS of gain 1
+				// makes it the voltage of a node of its own (vacask_behavioural adds it)
+				close := strings.index_byte(t[k:], ')')
+				src := strings.trim_space(t[k + 1:k + close]) if close > 0 else ""
+				if len(src) == 0 || strings.contains_rune(src, ',') || (src[0] != 'v' && src[0] != 'l') {
+					return "", "it reads a current (I(…)) of a part that is no voltage source or inductor, which a Verilog-A module cannot"
+				}
+				add_unique(&m.currents, src)
+				fmt.sbprintf(&b, "V(%s)", bs_port(m, fmt.tprintf("%s_i_%s", m.elem, sanitize(src))))
+				i = k + close + 1
+				continue
+			case: return "", fmt.tprintf("the function %s() has no Verilog-A form", word)
+			}
+			strings.write_string(&b, name)
+			i = k
+		case:
+			strings.write_byte(&b, ch)
+			i += 1
+		}
+	}
+	return vacask_numbers(strings.to_string(b)), ""
+}
+
+// SPICE's order of a POLY's terms after the constant: x1 … xn, then the products of two
+// (x1x1, x1x2, … x2x2 …), of three …; the first count of them.
+@(private = "file")
+poly_terms :: proc(dims, count: int) -> [][]int {
+	out := make([dynamic][]int, context.temp_allocator)
+	for d := 1; len(out) < count; d += 1 {
+		idx := make([]int, d, context.temp_allocator)
+		for {
+			append(&out, slice.clone(idx, context.temp_allocator))
+			if len(out) == count do break
+			k := d - 1
+			for k >= 0 && idx[k] == dims - 1 do k -= 1
+			if k < 0 do break
+			idx[k] += 1
+			for j in k + 1 ..< d do idx[j] = idx[k]
+		}
+	}
+	return out[:]
+}
+
+// An E/G POLY, TABLE or VALUE source or a B source in VACASK form (its module into o.va).
+// sub: the subcircuit it is in ("" at the top).
+@(private = "file")
+vacask_behavioural :: proc(o: ^Vacask_Out, line: string) -> (string, string) {
+	f := strings.fields(line, context.temp_allocator)
+	if len(f) < 4 do return "", fmt.tprintf("\"%s\" is too short", line)
+	kind := f[0][0] | 0x20
+	m: Bs_Module
+	m.nodes = make([dynamic]string, context.temp_allocator)
+	m.params = make([dynamic]string, context.temp_allocator)
+	m.currents = make([dynamic]string, context.temp_allocator)
+	m.elem = sanitize(lower(f[0]))
+	p, n := bs_port(&m, f[1]), bs_port(&m, f[2])
+	// what follows the two nodes
+	at := strings.index(line, f[0]) + len(f[0])
+	at += strings.index(line[at:], f[1]) + len(f[1])
+	at += strings.index(line[at:], f[2]) + len(f[2])
+	rest := strings.trim_space(line[at:])
+	up := upper(rest)
+	voltage := kind == 'e'
+	body := ""
+	switch {
+	case kind == 'b':
+		// V={expr} or I={expr} (braces or not)
+		eq := strings.index_byte(rest, '=')
+		if eq < 0 do return "", fmt.tprintf("\"%s\": no V= or I=", line)
+		w := strings.trim_space(up[:eq])
+		if w != "V" && w != "I" do return "", fmt.tprintf("\"%s\": only V= and I= B sources can be translated", line)
+		voltage = w == "V"
+		e, err := bs_expr(&m, rest[eq + 1:])
+		if len(err) > 0 do return "", fmt.tprintf("\"%s\": %s", line, err)
+		body = e
+	case strings.has_prefix(up, "POLY"):
+		op := strings.index_byte(rest, '(')
+		cp := strings.index_byte(rest, ')')
+		if op < 0 || cp < op do return "", fmt.tprintf("\"%s\": POLY without (n)", line)
+		dims, ok := strconv.parse_int(strings.trim_space(rest[op + 1:cp]))
+		if !ok || dims < 1 do return "", fmt.tprintf("\"%s\": POLY(%s)", line, rest[op + 1:cp])
+		r, _ := strings.replace_all(rest[cp + 1:], ",", " ", context.temp_allocator)
+		r, _ = strings.replace_all(r, "(", " ", context.temp_allocator)
+		r, _ = strings.replace_all(r, ")", " ", context.temp_allocator)
+		toks := strings.fields(r, context.temp_allocator)
+		if len(toks) < 2 * dims + 1 do return "", fmt.tprintf("\"%s\": POLY(%d) needs %d control nodes and coefficients", line, dims, 2 * dims)
+		xs := make([]string, dims, context.temp_allocator)
+		for d in 0 ..< dims do xs[d] = fmt.tprintf("V(%s,%s)", bs_port(&m, toks[2 * d]), bs_port(&m, toks[2 * d + 1]))
+		coef := toks[2 * dims:]
+		terms := make([dynamic]string, context.temp_allocator)
+		c0, ok0 := parse_eng(coef[0])
+		if !ok0 do return "", fmt.tprintf("\"%s\": coefficient %s", line, coef[0])
+		if c0 != 0 do append(&terms, fmt.tprintf("%.12g", c0))
+		for term, k in poly_terms(dims, len(coef) - 1) {
+			c, okc := parse_eng(coef[k + 1])
+			if !okc do return "", fmt.tprintf("\"%s\": coefficient %s", line, coef[k + 1])
+			if c == 0 do continue
+			s := fmt.tprintf("%.12g", c)
+			for d in term do s = tcat(s, "*", xs[d])
+			append(&terms, s)
+		}
+		body = strings.join(terms[:], " + ", context.temp_allocator) if len(terms) > 0 else "0.0"
+	case strings.has_prefix(up, "TABLE"):
+		expr, xs, ys, ok := table_parse(rest[5:])
+		if !ok do return "", fmt.tprintf("\"%s\": a TABLE spicy cannot read", line)
+		u, err := bs_expr(&m, expr)
+		if len(err) > 0 do return "", fmt.tprintf("\"%s\": %s", line, err)
+		b := strings.builder_make(context.temp_allocator)
+		fmt.sbprintf(&b, "%.12g", ys[0])
+		for c in table_corners(xs, ys) do fmt.sbprintf(&b, " + %.12g*spicy_ramp(u - (%.12g), %.12g)", c.dslope, c.x, c.e)
+		body = strings.to_string(b)
+		body = tcat("@", u, "@", body) // the control expression, set apart (see below)
+	case strings.has_prefix(up, "VALUE"):
+		ob := strings.index_byte(rest, '{')
+		cb := strings.last_index_byte(rest, '}')
+		if ob < 0 || cb < ob do return "", fmt.tprintf("\"%s\": VALUE without {expression}", line)
+		e, err := bs_expr(&m, rest[ob:cb + 1])
+		if len(err) > 0 do return "", fmt.tprintf("\"%s\": %s", line, err)
+		body = e
+	case:
+		return "", fmt.tprintf("\"%s\": this kind of source cannot be translated", line)
+	}
+	pre := ""
+	if strings.has_prefix(body, "@") {
+		k := strings.index_byte(body[1:], '@') + 1
+		pre = fmt.tprintf("    u = %s;\n", body[1:k])
+		body = body[k + 1:]
+	}
+	name := sanitize(lower(f[0]))
+	module := tcat("spicy_bs_", vacask_name(o.sub if len(o.sub) > 0 else "top"), "_", name)
+	ports := make([]string, len(m.nodes), context.temp_allocator)
+	for _, i in m.nodes do ports[i] = fmt.tprintf("n%d", i)
+	pl := strings.join(ports, ", ", context.temp_allocator)
+	fmt.sbprintf(&o.va, "\nmodule %s(%s);\n  inout %s;\n  electrical %s;\n", module, pl, pl, pl)
+	// instance parameters: given on the instance line (a model parameter would go on the model line)
+	for q in m.params do fmt.sbprintf(&o.va, "  (* type=\"instance\" *) parameter real %s = 0.0;\n", q)
+	fmt.sbprintf(&o.va, "  real u;\n%s  analog begin\n%s    %s(%s,%s) <+ %s;\n  end\nendmodule\n", SPICY_BS_FUNCS, pre, "V" if voltage else "I", p, n, body)
+	add_unique(o.loads, SPICY_BS_FILE)
+	add_unique(o.models, fmt.tprintf("model %s %s", module, module))
+	nodes := make([]string, len(m.nodes), context.temp_allocator)
+	for x, i in m.nodes do nodes[i] = vnode_name(x)
+	inst := fmt.tprintf("%s (%s) %s", name, strings.join(nodes, " ", context.temp_allocator), module)
+	for q in m.params do inst = fmt.tprintf("%s %s=%s", inst, q, q)
+	// the currents it reads, as the voltages of nodes of their own
+	for c in m.currents {
+		add_unique(o.models, "model ccvs ccvs")
+		inst = fmt.tprintf("%s\n  %s_i_%s (%s_i_%s 0) ccvs ctlinst=\"%s\" gain=1.0", inst, name, sanitize(c), name, sanitize(c), sanitize(c))
+	}
+	return inst, ""
+}
+
+// An F or H source with a POLY of the currents of voltage sources ("FB 7 99 POLY(5) VB VC VE
+// VLP VLN 0 21.04E6 -30E6 30E6 30E6 -30E6", TI's macromodels): VACASK has only linear
+// current-controlled sources, so a linear POLY (no products) is one of them per current, in
+// parallel (F) or in series (H, through nodes <name>_1 …), and the constant a current or
+// voltage source. f: the fields of replace_parens(line).
+@(private = "file")
+vacask_cc_poly :: proc(o: ^Vacask_Out, name: string, f: []string) -> (string, string) {
+	line := strings.join(f, " ", context.temp_allocator)
+	dims, ok := strconv.parse_int(f[4])
+	if !ok || dims < 1 || len(f) < 5 + dims + 1 do return "", fmt.tprintf("\"%s\": POLY(%s) needs %s controlling sources and coefficients", line, f[4], f[4])
+	srcs := f[5:5 + dims]
+	coef := make([dynamic]f64, context.temp_allocator)
+	for x in f[5 + dims:] {
+		c, okc := parse_eng(x)
+		if !okc do return "", fmt.tprintf("\"%s\": coefficient %s", line, x)
+		append(&coef, c)
+	}
+	for c, k in coef do if k > dims && c != 0 do return "", fmt.tprintf("\"%s\": a POLY with products of currents cannot be translated (VACASK's current-controlled sources are linear)", line)
+	current := (f[0][0] | 0x20) == 'f'
+	out := make([dynamic]string, context.temp_allocator)
+	c0 := coef[0]
+	dev := "cccs" if current else "ccvs"
+	add_unique(o.models, fmt.tprintf("model %s %s", dev, dev))
+	if current {
+		if c0 != 0 {
+			add_unique(o.models, "model isource isource")
+			append(&out, fmt.tprintf("%s_0 (%s %s) isource dc=%.12g", name, vnode_name(f[1]), vnode_name(f[2]), c0))
+		}
+		for k in 0 ..< dims do if k + 1 < len(coef) && coef[k + 1] != 0 {
+			append(&out, fmt.tprintf("%s_%d (%s %s) cccs ctlinst=\"%s\" gain=%.12g", name, k + 1, vnode_name(f[1]), vnode_name(f[2]), sanitize(lower(srcs[k])), coef[k + 1]))
+		}
+	} else {
+		// in series from n+ to n-
+		parts := make([dynamic]string, context.temp_allocator)
+		if c0 != 0 {
+			add_unique(o.models, "model vsource vsource")
+			append(&parts, fmt.tprintf("vsource dc=%.12g", c0))
+		}
+		for k in 0 ..< dims do if k + 1 < len(coef) && coef[k + 1] != 0 {
+			append(&parts, fmt.tprintf("ccvs ctlinst=\"%s\" gain=%.12g", sanitize(lower(srcs[k])), coef[k + 1]))
+		}
+		a := vnode_name(f[1])
+		for p, i in parts {
+			b := vnode_name(f[2]) if i == len(parts) - 1 else fmt.tprintf("%s_%d", name, i + 1)
+			append(&out, fmt.tprintf("%s_%d (%s %s) %s", name, i, a, b, p))
+			a = b
+		}
+	}
+	if len(out) == 0 do return fmt.tprintf("// %s: POLY of no current (all coefficients 0)", name), ""
+	return strings.join(out[:], "\n  ", context.temp_allocator), ""
+}
+
+// PSpice's pwr(x, y), |x| to the power y (TI's macromodels: ".PARAM GLF={PWR(FLW,0.25)*NLF/1164}"),
+// as pow(abs(x), y), which VACASK and Verilog-A have, and Xyce (whose own PWR is x to the y: a
+// negative x gave no number); pwr inside its arguments too.
+pspice_pwr :: proc(e: string) -> string {
+	low := lower(e)
+	k := -1
+	for i := strings.index(low, "pwr"); i >= 0; {
+		j := i + 3
+		for j < len(low) && low[j] == ' ' do j += 1
+		if (i == 0 || !is_ident_char(low[i - 1])) && j < len(low) && low[j] == '(' {k = i; break}
+		n := strings.index(low[i + 3:], "pwr")
+		i = i + 3 + n if n >= 0 else -1
+	}
+	if k < 0 do return e
+	open := strings.index_byte(e[k:], '(') + k
+	depth, comma, close := 0, -1, -1
+	for i in open ..< len(e) {
+		switch e[i] {
+		case '(': depth += 1
+		case ')':
+			depth -= 1
+			if depth == 0 do close = i
+		case ',': if depth == 1 && comma < 0 do comma = i
+		}
+		if close >= 0 do break
+	}
+	if close < 0 || comma < 0 do return e
+	return tcat(e[:k], "pow(abs(", pspice_pwr(e[open + 1:comma]), "),", pspice_pwr(e[comma + 1:close]), ")", pspice_pwr(e[close + 1:]))
+}
+
+// The parameters of a subcircuit whose default is themselves, "PARAMS: TAMB={TAMB}": PSpice
+// takes the value of the caller's TAMB.
+@(private = "file")
+subckt_self_params :: proc(e: ^Lib_Entry) -> []string {
+	out := make([dynamic]string, context.temp_allocator)
+	head := e.text
+	if k := strings.index_byte(head, '\n'); k >= 0 do head = head[:k]
+	hf := strings.fields(replace_parens(params_spaced(head)), context.temp_allocator)
+	for i := 2; i + 2 < len(hf); i += 1 do if hf[i + 1] == "=" {
+		if lower(strings.trim(hf[i + 2], "{} ")) == lower(hf[i]) do append(&out, lower(hf[i]))
+		i += 2
+	}
+	return out[:]
+}
+
+// ".PARAM DEL = {IF(DELAY < 1E-9, 1E-9, DELAY)}" (TI's TPS61032): VACASK's expressions have no
+// if(), but C's "?:": "((delay < 1e-9) ? (1e-9) : (delay))". Nested ones too.
+if_as_ternary :: proc(e: string) -> string {
+	low := lower(e)
+	at := -1
+	for k := 0; k + 2 <= len(low); k += 1 {
+		if low[k:k + 2] != "if" || (k > 0 && (is_ident_char(low[k - 1]) || low[k - 1] == '.')) do continue
+		j := k + 2
+		for j < len(low) && (low[j] == ' ' || low[j] == '\t') do j += 1
+		if j < len(low) && low[j] == '(' {at = k; break}
+	}
+	if at < 0 do return e
+	open := strings.index_byte(e[at:], '(') + at
+	// the arguments: commas at depth 1, up to the matching ")"
+	depth := 0
+	commas := make([dynamic]int, context.temp_allocator)
+	close := -1
+	for k in open ..< len(e) {
+		switch e[k] {
+		case '(': depth += 1
+		case ')':
+			depth -= 1
+			if depth == 0 do close = k
+		case ',': if depth == 1 do append(&commas, k)
+		}
+		if close >= 0 do break
+	}
+	if close < 0 || len(commas) != 2 do return e
+	a := if_as_ternary(e[open + 1:commas[0]])
+	t := if_as_ternary(e[commas[0] + 1:commas[1]])
+	f := if_as_ternary(e[commas[1] + 1:close])
+	return tcat(e[:at], "((", strings.trim_space(a), ") ? (", strings.trim_space(t), ") : (", strings.trim_space(f), "))", if_as_ternary(e[close + 1:]))
+}
+
+// "r_r1 in int {delay/(0.693 * 1e-9)}" (TI's UCC27301A): the words of an element line split at
+// spaces, so the spaces inside braces removed: "{delay/(0.693*1e-9)}".
+@(private = "file")
+brace_spaces_removed :: proc(l: string) -> string {
+	if strings.index_byte(l, '{') < 0 do return l
+	b := strings.builder_make(context.temp_allocator)
+	depth := 0
+	for i in 0 ..< len(l) {
+		c := l[i]
+		if c == '{' do depth += 1
+		if c == '}' && depth > 0 do depth -= 1
+		if depth > 0 && (c == ' ' || c == '\t') do continue
+		strings.write_byte(&b, c)
+	}
+	return strings.to_string(b)
 }

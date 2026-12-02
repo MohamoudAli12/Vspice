@@ -127,6 +127,9 @@ subckt_finish :: proc(e: ^Lib_Entry, file_models: map[string]string) {
 		}
 		if r := bjt_port_names(e); r != nil do e.pins = r
 	}
+	if (e.dev == "NJF" || e.dev == "PJF") && len(e.ports) == 3 && pins_are_ports(e) {
+		if r := bjt_port_roles(e, 'j', {"D", "G", "S"}); r != nil {e.pins = r; return}
+	}
 	if e.dev == "D" && len(e.ports) == 2 && pins_are_ports(e) {
 		if r := diode_port_roles(e); r != nil do e.pins = r
 	}
@@ -177,16 +180,17 @@ diode_port_roles :: proc(e: ^Lib_Entry) -> []string {
 // The terminal names of a transistor subcircuit's three ports, from the transistor terminals
 // each one reaches (directly or through a resistor or inductor in series): in a Darlington
 // the collector port meets only collectors, the base port the first base, the emitter port
-// an emitter. nil when that does not give one of C, B, E to each port.
+// an emitter. nil when that does not give one of C, B, E to each port. letter and names: a
+// JFET's J lines and D, G, S (INA826's "JPF 1 2 3").
 @(private = "file")
-bjt_port_roles :: proc(e: ^Lib_Entry) -> []string {
+bjt_port_roles :: proc(e: ^Lib_Entry, letter: u8 = 'q', names_of: [3]string = {"C", "B", "E"}) -> []string {
 	lines := spice_lines(e.text)
 	for joined in ([]bool{false, true}) {
 		g := node_groups_make()
 		if joined do node_groups_join_series(&g, lines, "rl")
 		seen := make([]u8, 3, context.temp_allocator) // bit 1 c, 2 b, 4 e
 		for l, n in lines {
-			if n == 0 || (l[0] | 0x20) != 'q' do continue
+			if n == 0 || (l[0] | 0x20) != letter do continue
 			f := strings.fields(l, context.temp_allocator)
 			if len(f) < 4 do continue
 			for t, k in ([]u8{1, 2, 4}) {
@@ -199,9 +203,9 @@ bjt_port_roles :: proc(e: ^Lib_Entry) -> []string {
 		ok := true
 		for x, j in seen {
 			switch x {
-			case 1: names[j] = "C"
-			case 2: names[j] = "B"
-			case 4: names[j] = "E"
+			case 1: names[j] = names_of[0]
+			case 2: names[j] = names_of[1]
+			case 4: names[j] = names_of[2]
 			case: ok = false
 			}
 			if !ok do break
@@ -312,10 +316,14 @@ subckt_device :: proc(text: string, file_models: map[string]string) -> string {
 		switch l[0] {
 		case 'M', 'm', 'Q', 'q', 'J', 'j':
 			f := strings.fields(replace_parens(l), context.temp_allocator)
-			for x in f[1:] {
+			// the model after the nodes (J d g s, Q c b e [sub], M d g s b): a node named D is no
+			// model D of the library (JFE2325's "J_J1 D G S NJFE2325")
+			first := 5 if l[0] | 0x20 == 'm' else 4
+			if len(f) <= first do continue
+			for x in f[first:] {
 				if t, ok := types[lower(x)]; ok do return t
 				if t, ok := file_models[lower(x)]; ok do return t
-				if e := lib_find(x); e != nil && !e.subckt do return e.model_type
+				if e := lib_find_index(x); e != nil && !e.subckt do return e.model_type
 			}
 		case 'D', 'd':
 			diode = true
@@ -389,10 +397,15 @@ subckt_pin_map :: proc(e: ^Lib_Entry, sym: ^Symbol, c: ^Comp) -> (order: []int, 
 		return false
 	}
 	ok := true
+	used := make([]bool, len(sym.pins), context.temp_allocator)
 	for t, i in names {
 		r := pin_role(t)
 		k := -1
-		for p, j in sym.pins do if pin_role(p.name) == r {k = j; break}
+		// a pin not taken yet: a name given to two ports ("* 5=C1  6=C1" on a dual transistor)
+		// has a pin each, the second named c1_6 (its place in the port list) by auto_symbol
+		for p, j in sym.pins do if !used[j] && pin_role(p.name) == r {k = j; break}
+		if k < 0 do for p, j in sym.pins do if !used[j] && strings.equal_fold(p.name, fmt.tprintf("%s_%d", t, i + 1)) {k = j; break}
+		if k < 0 do for p, j in sym.pins do if pin_role(p.name) == r {k = j; break}
 		// a MOSFET's bulk terminal goes to the source when the symbol has no bulk pin
 		if k < 0 && (r == "bulk" || r == "b") && !has_role(sym, "b") && !has_role(sym, "bulk") {
 			for p, j in sym.pins do if pin_role(p.name) == "s" do k = j
@@ -403,6 +416,7 @@ subckt_pin_map :: proc(e: ^Lib_Entry, sym: ^Symbol, c: ^Comp) -> (order: []int, 
 			break
 		}
 		order[i] = k
+		used[k] = true
 	}
 	if ok do return order, ""
 	tp := template_pins(sym)
@@ -440,6 +454,7 @@ entry_fits_symbol :: proc(e: ^Lib_Entry, sym: ^Symbol) -> bool {
 		// a VDMOS card is either channel ("pchan" in it, else N): only on the symbol of its
 		// channel (the nmos and pmos symbols both take VDMOS)
 		if upper(e.model_type) == "VDMOS" {
+			entry_load(e)
 			dev := "PMOS" if strings.contains(lower(e.text), "pchan") else "NMOS"
 			if !sym_dev_matches(sym, dev) do return false
 		}
@@ -447,7 +462,7 @@ entry_fits_symbol :: proc(e: ^Lib_Entry, sym: ^Symbol) -> bool {
 		return false
 	}
 	for k in sym.models do if e.dev == k || (k == "VDMOS" && (e.dev == "NMOS" || e.dev == "PMOS") && sym_dev_matches(sym, e.dev)) do return true
-	return len(sym.models) == 0 && len(e.ports) == len(sym.pins)
+	return len(sym.models) == 0 && len(e.ports) == (sym.pin_count if sym.stub else len(sym.pins))
 }
 
 // Model names a part can use (part editor): library and schematic models of the symbol's

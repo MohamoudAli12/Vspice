@@ -42,11 +42,11 @@ check "xyce netlist"         "$bin" --netlist "$work/rc_lowpass.edn" --sim xyce 
 # the netlist shown and exported is the one that runs: its .print line, for the device currents
 check "xyce netlist .print"  "$bin" --netlist "$work/rc_lowpass.edn" --sim xyce ".print tran format=raw V(*) I(*)"
 check "vacask netlist"       "$bin" --netlist "$work/rc_lowpass.edn" --sim vacask "analysis tran1 tran"
-check "fra netlist: injection" "$bin" --netlist "$work/fra_loop.edn" "VFRA1 div out SIN(0 0.01 10000 0)"
+check "fra netlist: injection" "$bin" --netlist "$work/fra_loop.edn" "VFRA1 N002 N003 SIN(0 0.01 10000 0)"
 check "fra netlist: transient" "$bin" --netlist "$work/fra_loop.edn" ".tran 2e-06 0.0007 0 2e-06"
-check "fra vacask injection"   "$bin" --netlist "$work/fra_loop.edn" --sim vacask 'vfra1 (div out) vsource type="sine"'
+check "fra vacask injection"   "$bin" --netlist "$work/fra_loop.edn" --sim vacask 'vfra1 (n002 n003) vsource type="sine"'
 sed 's/:text ".fra dec 10 10k 10Meg"/:text ".tran 1m"/' "$work/fra_loop.edn" >"$work/fra_off.edn"
-check "fra part a wire without .fra" "$bin" --netlist "$work/fra_off.edn" "VFRA1 div out 0"
+check "fra part a wire without .fra" "$bin" --netlist "$work/fra_off.edn" "VFRA1 N002 N003 0"
 sed 's/:text ".fra dec 10 10k 10Meg"/:text ".fra 10k"/' "$work/fra_loop.edn" >"$work/fra_bad.edn"
 check "fra syntax"             "$bin" --netlist "$work/fra_bad.edn" "needs a start and a stop frequency. Correct: .fra 100 100k"
 sed 's/{:symbol "fra"[^}]*}//' "$work/fra_loop.edn" >"$work/fra_nopart.edn"
@@ -292,6 +292,101 @@ C2 b 0 {Cx}
 .meas tran vb FIND V(b) AT=1m
 .end
 EOF
+# PSpice forms of vendor macromodels for Xyce: E/G TABLE without "=" and with a stray bracket
+# (Microchip MCP6021), a resistor's "TC a b"; 0.5 V in, 0.5 mA into 1k (the clamp at 2 V is off)
+cat >"$work/pstable.cir" <<'EOF'
+* pspice tables
+V1 a 0 0.5
+X1 a b PST
+.subckt PST in out
+G1 0 out TABLE {V(in)} ((0,0)(1,1m)))
+R2 out 0 1k TC 1m 1u
+E1 cl 0 TABLE {V(in)}
++ ((-1,-1)(1,1)(2,2))
+* a clamp, off: 1.5 V below its knee
+GD1 out 0 TABLE {V(cl)-2} ((-1,-1n)(0,0)(1m,1000))
+.ends
+.tran 1u 10u
+.meas tran vb FIND V(b) AT=10u
+.end
+EOF
+check "xyce: PSpice TABLE"     "$bin" --netlist "$work/pstable.cir" --sim xyce "BG1 0 out I={0 + 0.001*spicy_ramp((V(in))-(0),0.1) + -0.001*spicy_ramp((V(in))-(1),0.1)}"
+check "xyce: TABLE on 2 lines" "$bin" --netlist "$work/pstable.cir" --sim xyce "BE1 cl 0 V={-1 + 1*spicy_ramp((V(in))-(-1),0.2) + -1*spicy_ramp((V(in))-(2),0.1)}"
+check "xyce: TABLE function"   "$bin" --netlist "$work/pstable.cir" --sim xyce ".func spicy_ramp(u,e)"
+check "xyce: TABLE line search" "$bin" --netlist "$work/pstable.cir" --sim xyce ".options nonlin searchmethod=1"
+check "xyce: resistor TC"      "$bin" --netlist "$work/pstable.cir" --sim xyce "R2 out 0 1k TC=1m,1u"
+# the same on VACASK: each table a Verilog-A module (spicy_bs.va, embedded) of the same curve;
+# the resistor's tc1 and tc2
+check "vacask: PSpice TABLE"   "$bin" --netlist "$work/pstable.cir" --sim vacask "I(n0,n1) <+ 0 + 0.001*spicy_ramp(u - (0), 0.1) + -0.001*spicy_ramp(u - (1), 0.1);"
+check "vacask: TABLE instance" "$bin" --netlist "$work/pstable.cir" --sim vacask "g1 (0 out in) spicy_bs_pst_g1"
+check "vacask: TABLE embedded" "$bin" --netlist "$work/pstable.cir" --sim vacask 'embed "spicy_bs.va" <<<FILE'
+check "vacask: resistor TC a b" "$bin" --netlist "$work/pstable.cir" --sim vacask "r2 (out 0) spicy_r r=1000 tc1=0.001 tc2=1e-06"
+# POLY in SPICE's term order (1, x, y, x², xy, y²) and VALUE with a subcircuit parameter;
+# X1 of an imported netlist (ref "1") as x1, its nodes n1_…
+cat >"$work/polyval.cir" <<'EOF'
+* POLY and VALUE
+V1 a 0 0.5
+V2 c 0 2
+X1 a c o1 o2 PV k=3
+.subckt PV x y o1 o2 params: k=1
+* 1 + 2x + 0y + 0x^2 + 1xy + 0y^2 = 3 (a y^2 in place of xy would give 6)
+E1 o1 0 POLY(2) x 0 y 0 1 2 0 0 1 0
+R0 o1 0 1k
+* k x y / 1k = 3 mA into 1k
+G1 0 o2 VALUE={k*V(x)*V(y)/1k}
+R1 o2 0 1k
+.ends
+.op
+.end
+EOF
+# SPICE functions in Verilog-A: hypot (finite at 0, where the operating point starts), atan2,
+# u, limit, log (natural), log10, ^ and pi: 5 V, 927.3 mV and 1+2+1+2+9 = 15 V
+cat >"$work/vafn.cir" <<'EOF'
+* functions
+V1 a 0 3
+V2 c 0 4
+B1 h 0 V=hypot(V(a),V(c))
+B2 t 0 V=atan2(V(c),V(a))
+B3 s 0 V=u(V(a)-1)+limit(V(c),0,2)+log(exp(1))+log10(100)+V(a)^2+pi*0
+R1 h 0 1k
+R2 t 0 1k
+R3 s 0 1k
+.op
+.end
+EOF
+check "vacask: POLY"           "$bin" --netlist "$work/polyval.cir" --sim vacask "V(n0,n1) <+ 1 + 2*V(n2,n1) + 1*V(n2,n1)*V(n3,n1);"
+check "vacask: VALUE"          "$bin" --netlist "$work/polyval.cir" --sim vacask "I(n0,n1) <+ k*V(n2)*V(n3)/1000.0;"
+check "vacask: VALUE parameter" "$bin" --netlist "$work/polyval.cir" --sim vacask "g1 (0 o2 x y) spicy_bs_pv_g1 k=k"
+check "vacask: instance parameter" "$bin" --netlist "$work/polyval.cir" --sim vacask '(* type="instance" *) parameter real k = 0.0;'
+check "vacask: X1 named x1"    "$bin" --netlist "$work/polyval.cir" --sim vacask "x1 (n1_x n1_y n1_o1 n1_o2) pv k=3.0"
+# a TI-style macromodel (Windows line ends): indented elements (Xyce skips such lines), bracketed
+# POLY control pairs, F and H POLY of source currents, PWR(), subcircuits named …+ and …-, .ALIAS
+printf '%s\r\n' '* TI-style macromodel' '.SUBCKT TIP 1 2 5 6 7' '  VS 1 3 DC 0' '  R1 3 0 1k' '  VT 4 0 DC 0' '  R2 4 0 1' \
+	'* 2 mA (twice I(VS)) into node 2: 2 V' '  FB 0 2 POLY (2) VS VT 0 2 0' '  R3 2 0 1k' \
+	'* 0.5 V(1) + 0.5 V(2) = 1.5 V' '  EGND 5 0 POLY (2) (1,0) (2,0) 0 .5 .5' '  R4 5 0 1k' \
+	'* 0.2 V + 1k I(VS) = 1.2 V' '  HX 6 0 POLY (1) VS 0.2 1k' '  R5 6 0 1k' \
+	'* |-9|^0.5 = 3 times V(1), through BUF+ and BUF-: 3 V' '.PARAM G={PWR(-9,0.5)}' '  EG 8 0 1 0 {G}' '  XP 8 9 BUF+' '  XN 9 7 BUF-' '  R7 7 0 1k' '.ENDS' \
+	'.SUBCKT BUF+ 1 2' 'E1 2 0 1 0 1' '.ENDS' '.SUBCKT BUF- 1 2' 'E1 2 0 1 0 1' '.ENDS' '' '.ALIAS TIPA TIP SUBCKT' >"$work/tip.mod"
+cat >"$work/tip.cir" <<'EOF'
+* TI-style model
+.include tip.mod
+V1 a 0 1
+XU1 a b c d e TIPA
+.op
+.end
+EOF
+check "xyce: include inlined"  "$bin" --netlist "$work/tip.cir" --sim xyce "* from $work/tip.mod"
+check "xyce: indented lines"   "$bin" --netlist "$work/tip.cir" --sim xyce "R1 3 0 1k"
+check "xyce: POLY pairs"       "$bin" --netlist "$work/tip.cir" --sim xyce "EGND 5 0 POLY(2) 1 0 2 0 0 .5 .5"
+check "xyce: PWR()"           "$bin" --netlist "$work/tip.cir" --sim xyce ".PARAM G={pow(abs(-9),0.5)}"
+check "xyce: .ALIAS"           "$bin" --netlist "$work/tip.cir" --sim xyce "XTIPA 1 2 5 6 7 TIP"
+check "ngspice: .ALIAS"        "$bin" --netlist "$work/tip.cir" ".subckt TIPA 1 2 5 6 7"
+check "vacask: .ALIAS"         "$bin" --netlist "$work/tip.cir" --sim vacask "subckt tipa (1 2 5 6 7)"
+check "vacask: F POLY"         "$bin" --netlist "$work/tip.cir" --sim vacask 'fb_1 (0 2) cccs ctlinst="vs" gain=2'
+check "vacask: H POLY"         "$bin" --netlist "$work/tip.cir" --sim vacask 'hx_1 (hx_1 0) ccvs ctlinst="vs" gain=1000'
+check "vacask: PWR()"          "$bin" --netlist "$work/tip.cir" --sim vacask "parameters g=pow(abs(-9.0),0.5)"
+check "vacask: names with +"   "$bin" --netlist "$work/tip.cir" --sim vacask "subckt bufp (1 2)"
+check "vacask: names with -"   "$bin" --netlist "$work/tip.cir" --sim vacask "subckt buf_ (1 2)"
 check "µ value: xyce"          "$bin" --netlist "$work/micro.cir" --sim xyce "C1 b 0 0.5u"
 check "µ .param: xyce"         "$bin" --netlist "$work/micro.cir" --sim xyce ".param Vin=5 Cx=0.5u"
 check "µ .param: vacask"       "$bin" --netlist "$work/micro.cir" --sim vacask "parameters vin=5.0 cx=5e-07"
@@ -433,6 +528,24 @@ R1 40 0 1
 EOF
 check "import 4-pin MOSFET"  "$bin" --import-model "$work/fet4.lib" "symbol   TFET4"
 check "4-pin MOSFET symbol"  cat "$imported" '{:name "tj"'
+# an op-amp of MOSFETs with numbered pins: a subcircuit, not a MOSFET; the user may make it an op-amp
+cat >"$work/mosamp.lib" <<'EOF'
+.SUBCKT MOSAMP 1 2 3 4 5
+M1 6 1 7 4 NMA
+M2 8 2 7 4 NMA
+M3 6 6 3 3 PMA
+M4 8 6 3 3 PMA
+M5 5 8 3 3 PMA
+I1 7 4 10u
+I2 5 4 50u
+.MODEL NMA NMOS(LEVEL=1 VTO=0.7 KP=50u)
+.MODEL PMA PMOS(LEVEL=1 VTO=-0.7 KP=20u)
+.ENDS
+EOF
+check "import MOSFET op-amp" "$bin" --import-model "$work/mosamp.lib" "symbol   MOSAMP"
+check "MOSFET op-amp: kind"  "$bin" --model-info MOSAMP ':kind "Subcircuit"'
+check "MOSFET op-amp: set"   "$bin" --model-info MOSAMP kind=Op-amp ':kind "Op-amp"'
+check "MOSFET op-amp: back"  "$bin" --model-info MOSAMP --forget ':kind "Subcircuit"'
 if grep -q '"TFET4" :like' "$imported"; then fail "no 3-pin symbol for 4 ports"; else pass "no 3-pin symbol for 4 ports"; fi
 # vendor pin comments: "Pin order: Drain=10, Gate=50, Source=30" and "TERMINALS D G S" without a colon
 cat >"$work/pinord.lib" <<'EOF'
@@ -580,7 +693,9 @@ check "ngspice: unused parts of a library" "$bin" --check "$work/ltmfg.edn" ':ok
 check "xyce: VDMOS"           "$bin" --check "$work/ltvd.edn" --sim xyce 'model IRF530X: VDMOS (an LTspice power MOSFET) is not a Xyce model. Correct: run it on ngspice or VACASK'
 check "xyce: ideal diode"     "$bin" --check "$work/ltideal.edn" --sim xyce 'model IDEALX: an LTspice ideal diode (Ron, Roff, Vfwd): Xyce has no ideal diode and simulates a plain diode'
 check "vacask: ideal diode"   "$bin" --check "$work/ltideal.edn" --sim vacask 'model IDEALX: an LTspice ideal diode (Ron, Roff, Vfwd): VACASK has no ideal diode and simulates a plain diode'
-check "vacask: B source"      "$bin" --check "$work/ltup.edn" --sim vacask 'spicy cannot translate behavioural (B) sources for VACASK'
+check "vacask: B source, LTspice function" "$bin" --check "$work/ltup.edn" --sim vacask 'the function uplim() has no Verilog-A form'
+check "vacask: B source"      "$bin" --netlist "$work/ltif.edn" --sim vacask "V(n0,n1) <+ spicy_if(V(n2)>0.5,0.25,0.0);"
+check "vacask: B source line" "$bin" --netlist "$work/ltif.edn" --sim vacask "b1 (b 0 a) spicy_bs_top_b1"
 if "$bin" --check "$work/ltideal.edn" 2>&1 | grep -q "ideal diode"; then fail "ngspice: no ideal-diode warning"; else pass "ngspice: no ideal-diode warning"; fi
 # VACASK: what a device does not have is left out (mfg=, LTspice's ratings), as ngspice leaves
 # it out; VACASK stopped at it ("Parameter 'vds' not found")
@@ -628,7 +743,7 @@ models_dir=$(dirname "$(dirname "$imported")")/models
 check "repaired copy header" cat "$models_dir/faulty.lib" "* Repaired by spicy when imported from faulty.lib"
 check "repaired: = added"    cat "$models_dir/faulty.lib" "NE=1.5"
 check "repaired: last TR"    grep -c "TR=1u" "$models_dir/faulty.lib" "0"
-check "repaired: renamed"    cat "$models_dir/faulty.lib" "Q1 1 2 3 M5401"
+check "repaired: renamed"    cat "$models_dir/faulty.lib" "Q1 1 2 3 faulty__M5401"
 check "repaired: NBV"        cat "$models_dir/faulty.lib" "NBV=1"
 check "repaired: .ENDS"      grep -A1 "^D1 3 1 DMISSING" "$models_dir/faulty.lib" ".ENDS"
 if cmp -s "$work/faulty.lib" "$work/faulty.orig"; then pass "original unchanged"; else fail "original unchanged"; fi
@@ -641,6 +756,373 @@ printf '%s\n' '.MODEL QBL NPN' '+ IS=1e-14' '' '* note' '+ BF=321' >"$work/blank
 printf '%s\n' '{:spicy-schematic 1 :components [{:symbol "npn" :ref "Q1" :value "QBL" :at [0 0]}]' \
 	' :texts [{:at [0 200] :text ".op" :directive true}]}' >"$work/qbl.edn"
 check "card read past blank lines" "$bin" --netlist "$work/qbl.edn" "BF=321"
+# Diodes' catalogue faults: a complementary pair under one name, "TERMINALS" without "*",
+# ".nodeset node value", BOLTZ/ECHARGE, an encrypted subcircuit
+cat >"$work/dio2.lib" <<'EOF'
+*NMOS
+.SUBCKT PAIR1 10 20 30
+M1 10 20 30 30 NMOS
+.MODEL NMOS NMOS VTO=1 KP=0.1
+.ENDS
+*PMOS
+.SUBCKT PAIR1 10 20 30
+M1 10 20 30 30 PMOS
+.MODEL PMOS PMOS VTO=-1 KP=0.1
+.ENDS
+.SUBCKT TERMX 10 20 30
+     TERMINALS  D  G  S
+M1 10 20 30 30 NM2
+.MODEL NM2 NMOS VTO=1 KP=0.1
+.ENDS
+.SUBCKT NSET A K
+.nodeset R3_N 1
+R1 A R3_N 1k
+R2 R3_N K 1k
+.ENDS
+.SUBCKT VTP A K
+.PARAM Vt={BOLTZ*300.15/ECHARGE}
+R1 A K {1/Vt}
+.ENDS
+.SUBCKT ENC1 A K
+* $CDNENCSTART
+* 17f62b1fb318c25603aeb85644ae98a5d179ef807807791f6459efacb9d7ffc35a73a3724
+* $CDNENCEND
+.ENDS
+EOF
+out=$("$bin" --check-model "$work/dio2.lib" 2>&1)
+for want in "now PAIR1_N" "now PAIR1_P" "TERMINALS  D  G  S" "made V(node)=value" "BOLTZ and ECHARGE" "encrypted for PSpice" "ENC1               subcircuits encrypted"; do
+	if grep -qF -- "$want" <<<"$out"; then pass "check-model dio2: $want"; else fail "check-model dio2: $want"; sed 's/^/     /' <<<"$out"; fi
+done
+"$bin" --import-model "$work/dio2.lib" --repair >/dev/null 2>&1
+check "repaired: pair N"     cat "$models_dir/dio2.lib" ".SUBCKT PAIR1_N 10 20 30"
+check "repaired: pair P"     cat "$models_dir/dio2.lib" ".SUBCKT PAIR1_P 10 20 30"
+check "repaired: TERMINALS"  cat "$models_dir/dio2.lib" "* TERMINALS  D  G  S"
+check "repaired: .nodeset"   cat "$models_dir/dio2.lib" ".nodeset V(R3_N)=1"
+check "repaired: BOLTZ"      cat "$models_dir/dio2.lib" ".PARAM Vt={1.380649e-23*300.15/1.602176634e-19}"
+printf '%s\n' '* enc' 'V1 a 0 1' 'X1 a 0 ENC1' '.op' '.end' >"$work/enc.cir"
+check "encrypted: stops"     "$bin" --netlist "$work/enc.cir" "subcircuit ENC1 is encrypted for PSpice"
+check "encrypted: vacask"    "$bin" --netlist "$work/enc.cir" --sim vacask "subcircuit enc1 is encrypted for PSpice"
+# netlist fixes for vendor subcircuits: tol= on a resistor (LTspice's), a node named TEMP, OrCAD's
+# $N_ nodes (ngspice), pi in a .param (ngspice), a pin named SOURCE
+cat >"$work/gd.cir" <<'EOF'
+* gate driver
+.subckt GD VCC IN SOURCE
+R6 IN $N_0002 22.2 tol=1
+R7 $N_0002 TEMP 1k pwr=0.25
+.param w={2*pi}
+E1 SOURCE 0 VALUE { V(TEMP)*w/(2*pi) }
+R8 SOURCE 0 1k
+R9 TEMP 0 1k
+.ends
+V1 vcc 0 5
+V2 in 0 1
+X1 vcc in src GD
+.op
+.end
+EOF
+for sim in ngspice xyce vacask; do
+	if "$bin" --netlist "$work/gd.cir" --sim $sim 2>&1 | grep -qiE "tol=|pwr="; then fail "tol= pwr= left out: $sim"; else pass "tol= pwr= left out: $sim"; fi
+done
+check "TEMP node renamed"    "$bin" --netlist "$work/gd.cir" "E1 SOURCE 0 VALUE { V(TEMP_n)*w/(2*pi) }"
+check "pi for ngspice"       "$bin" --netlist "$work/gd.cir" ".param pi=3.141592653589793"
+check "\$ nodes for ngspice"  "$bin" --netlist "$work/gd.cir" "R6 IN _N_0002 22.2"
+check "\$ nodes kept for xyce" "$bin" --netlist "$work/gd.cir" --sim xyce "R6 IN \$N_0002 22.2"
+# more of Diodes' forms: a port named twice, PARAMS: without a space, a default that is the
+# parameter itself, braces inside an expression, M= on a MOSFET, IC= and TC= on a capacitor,
+# LTspice's ilimit on a switch, .nodeset in a subcircuit
+cat >"$work/drv.cir" <<'EOF'
+* driver
+.subckt INNER A B PARAMS:TAMB={TAMB}
+R1 A B {{TAMB}*1k}
+.ends
+.subckt DRV VCC NC NC OUT PARAMS: TAMB=27
+.nodeset V(OUT)=1
+X1 VCC OUT INNER PARAMS:
+C1 OUT 0 1n IC=0 TC=0,0
+M1 OUT VCC 0 0 NM M=2
+S1 OUT 0 VCC 0 SWX
+.model NM NMOS VTO=10 KP=1u
+.model SWX SW(Ron=1 Roff=1G Vt=10 Vh=0.1 ilimit=1)
+.ends
+V1 vcc 0 1
+X1 vcc a b out DRV
+Ra a 0 1k
+Rb b 0 1k
+R9 out 0 27k
+.op
+.end
+EOF
+check "xyce: port named twice" "$bin" --netlist "$work/drv.cir" --sim xyce "VJOIN_NC__4 NC__4 NC 0"
+check "xyce: self default"    "$bin" --netlist "$work/drv.cir" --sim xyce ".subckt INNER A B PARAMS: TAMB=0"
+check "xyce: caller's value"  "$bin" --netlist "$work/drv.cir" --sim xyce "X1 VCC OUT INNER PARAMS: TAMB={TAMB}"
+check "vacask: port named twice" "$bin" --netlist "$work/drv.cir" --sim vacask "vjoin_nc__3 (nc__3 nc) vsource dc=0"
+check "vacask: self default"  "$bin" --netlist "$work/drv.cir" --sim vacask "parameters tamb=0"
+check "vacask: caller's value" "$bin" --netlist "$work/drv.cir" --sim vacask "inner tamb=tamb"
+check "vacask: inner braces"  "$bin" --netlist "$work/drv.cir" --sim vacask "r=((tamb)*1000.0)"
+check "vacask: M= as \$mfactor" "$bin" --netlist "$work/drv.cir" --sim vacask "nm \$mfactor=2"
+check "vacask: C TC, no IC"   "$bin" --netlist "$work/drv.cir" --sim vacask "c=1e-09 tc1=0 tc2=0"
+check "vacask: ilimit left out" "$bin" --netlist "$work/drv.cir" --sim vacask "ilimit left out"
+check "vacask: .nodeset left out" "$bin" --netlist "$work/drv.cir" --sim vacask "left out (VACASK has no .nodeset in a subcircuit)"
+# ".MODEL D ( IS=…" under its *SRC= line: named as the part; "MODEL FORMAT" without "*"
+printf '%s\n' '*SRC=SBRX;;Diodes;Si;' '.MODEL  D  ( IS=75.3u RS=20.1m )' '.SUBCKT MFX 10 20 30' 'MODEL FORMAT  SPICE3' 'M1 10 20 30 30 NMX' '.MODEL NMX NMOS VTO=1' '.ENDS' >"$work/noname.lib"
+check "check-model: no name"  "$bin" --check-model "$work/noname.lib" "SBRX               was .MODEL D"
+check "check-model: MODEL FORMAT" "$bin" --check-model "$work/noname.lib" "MODEL FORMAT  SPICE3"
+# a number with two exponents (repaired), VJ of a fitting tool's zero, a PSpice digital model,
+# SIMetrix's lncosh, a second complementary pair under a used name (checked or renamed)
+cat >"$work/dio3.lib" <<'EOF'
+.SUBCKT RTC A B
+R1 A B Rm 1k
+.MODEL Rm RES (TC1=1.42E-3e-3 TC2=-1.5E-6)
+.ENDS
+.MODEL DZERO D (IS=1n VJ=4.441E-016)
+.MODEL UG UGATE (TPLHTY=1n)
+.SUBCKT SXOP A B
+B1 A B V=lncosh(V(A))
+.ENDS
+*NMOS
+.SUBCKT PR2 10 20 30
+M1 10 20 30 30 NA
+.MODEL NA NMOS VTO=1
+.ENDS
+*PMOS
+.SUBCKT PR2 10 20 30
+M1 10 20 30 30 PA
+.MODEL PA PMOS VTO=-1
+.ENDS
+*NMOS
+.SUBCKT PR2 10 20 30
+M1 10 20 30 30 NA
+.MODEL NA NMOS VTO=1.1
+.ENDS
+*PMOS
+.SUBCKT PR2 10 20 30
+M1 10 20 30 30 PA
+.MODEL PA PMOS VTO=-1.1
+.ENDS
+EOF
+out=$("$bin" --check-model "$work/dio3.lib" 2>&1)
+for want in "TC1=1.42E-3e-3" "DZERO              VJ=4.441E-016" "UG                 UGATE" "SXOP               lncosh()" "now PR2_2_N" "now PR2_2_P"; do
+	if grep -qF -- "$want" <<<"$out"; then pass "check-model dio3: $want"; else fail "check-model dio3: $want"; sed 's/^/     /' <<<"$out"; fi
+done
+"$bin" --import-model "$work/dio3.lib" --repair >/dev/null 2>&1
+check "repaired: one exponent" cat "$models_dir/dio3.lib" "(TC1=1.42E-3 TC2=-1.5E-6)"
+if "$bin" --import-model "$work/dio2.lib" --repair 2>&1 | grep -q "^symbol *ENC1"; then fail "no tile for an encrypted part"; else pass "no tile for an encrypted part"; fi
+check "ngspice: C TC split"  "$bin" --netlist "$work/drv.cir" "C1 OUT 0 1n IC=0 tc1=0 tc2=0"
+printf '%s\n' '* p' 'V1 a 0 DC 0 PULSE 0 1 0 1n 1n 5n 10n' 'R1 a 0 1k' '.tran 20n' '.end' >"$work/pulse.cir"
+check "vacask: PULSE without brackets" "$bin" --netlist "$work/pulse.cir" --sim vacask 'type="pulse" val0=0 val1=1'
+# TI's library forms: a byte-order mark; ";" after an X line's subcircuit; an X line split
+# over "+" lines; "PARAMS: PARAMS:"; "PARAMS: T = 20N"; .PARAM without "="; a .PARAM outside
+# the subcircuits; ports "+" and "-"; "$" in a name; a blank line inside a card; an encrypted
+# block; DELAY() of a digital U device; a Latin-1 non-breaking space; ".IC V(n) v"
+printf '\xef\xbb\xbf* TI-style test library\n' >"$work/ti3.lib"
+cat >>"$work/ti3.lib" <<'EOF'
+.SUBCKT TIA IN OUT
+X1 IN OUT
++ TDEL PARAMS: PARAMS:  T=5
+XB IN OUT TDEL ; one of the delays
+XC IN OUT TDEL PARAMS: T = 20N
+R1 IN OUT {RG1}
+.ENDS
+.PARAM RG1={1k*K1} K1=2
+.SUBCKT TDEL A B PARAMS: T=1
+.PARAM  pw   {T*2}
+.PARAM tt={IF(T<1,1,T)}
+R_R1 A B {pw} TC=60U,0
+R_R2 A B {tt * 2}
+.ENDS
+.SUBCKT T-DASH A B
+.PARAM r=1k
+R1 A B {r}
+.ENDS
+.SUBCKT SWT A B C
+S1 A B C 0 SMOD
+.MODEL SMOD VSWITCH (RON=0.2)
+E_TAB_TABLE2 N1 0 TABLE {V(C)} 0 0 1 {RG1}
+R2 N1 0 1k
+E2 N2 0 VALUE = {TABLE (V(C), 0,0, 1,1)}
+R3 N2 0 1k
+R4 1P5 0 1k
+R4B 1P5 C 1k
+C4 1P5 0 1n
+.IC V(1P5) 0
+M1 A B 0 0 MN L=1u W=10u
+.MODEL MN NMOS LEVEL=7 VERSION=3.3 VTH0=1
+.ENDS
+.SUBCKT OPP + - OUT
+d6 + OUT DX
+VH4$TP_CCVS OUT 64 0
+R64 64 0 1
+E5 N5 0 VALUE {I(VH4$TP_CCVS)*2}
+R5 N5 0 1k
+.MODEL DX D (IS=1e-14)
+.MODEL PNP8 PNP
+
++ BF=100
+.ENDS
+.SUBCKT ENC1 A B
+$CDNENCSTART_ADV2
+17f62b1fb318c25603aeb85644ae98a5
+$CDNENCFINISH_ADV2
+.ENDS
+.SUBCKT DIG A B
+U1 PINDLY(1,0,0) $G_DPWR $G_DGND
++ A B
++ IO_STD
++ BOOLEAN:
++   Q0 = { CASE(A, DELAY(1NS,1NS,1NS), DELAY(1NS,1NS,1NS)) }
+.ENDS
+EOF
+printf '.SUBCKT LAT A B\nR_LAT1\xa0A B 1k\n.ENDS\n' >>"$work/ti3.lib"
+out=$("$bin" --check-model "$work/ti3.lib" 2>&1)
+for want in '"PARAMS:" twice' '.PARAM lines without "="' 'blank lines between' 'non-ASCII characters' '.IC V(1P5) 0' 'ENC1               subcircuits encrypted'; do
+	if grep -qF -- "$want" <<<"$out"; then pass "check-model ti3: $want"; else fail "check-model ti3: $want"; sed 's/^/     /' <<<"$out"; fi
+done
+for not in 'defined nowhere' 'text outside' 'delay()' '17f62b1f'; do
+	if grep -qF -- "$not" <<<"$out"; then fail "check-model ti3: no $not"; sed 's/^/     /' <<<"$out"; else pass "check-model ti3: no $not"; fi
+done
+printf '<Encrypted Library>\x01\x02\x03' >"$work/enc.lib"
+check "encrypted library" "$bin" --check-model "$work/enc.lib" 'is an encrypted library ("<Encrypted Library>")'
+printf '<Encrypted Library>\n\r\xc1\x8f\x91 x\x99 R1 a b\n\x05\xd6 X2 c d e\n' >"$work/enc2.lib"
+check "encrypted library as a netlist" "$bin" --netlist "$work/enc2.lib" 'is an encrypted library'
+if "$bin" --netlist "$work/enc2.lib" 2>&1 | grep -q "kept as a netlist line"; then fail "encrypted library not read as lines"; else pass "encrypted library not read as lines"; fi
+printf '* a\r\r.MODEL DCR D (IS=1n)\r\r' >"$work/crlf.lib"
+check "lines ended by CR alone" "$bin" --import-model "$work/crlf.lib" "model    DCR"
+"$bin" --import-model "$work/ti3.lib" --repair >/dev/null 2>&1
+printf '%s\n' '* t' 'V1 a 0 DC=1' 'X1 a b TIA' 'X2 a 0 T-DASH' 'X3 a b c SWT' 'X4 a b c OPP' 'Rc c 0 1k' 'Rb b 0 1k' '.op' '.end' >"$work/ti3.cir"
+check "ngspice: R TC split"          "$bin" --netlist "$work/ti3.cir" "R_R1 A B {pw} tc1=60U tc2=0"
+check "ngspice: subckt name with -"  "$bin" --netlist "$work/ti3.cir" "X2 a 0 T_DASH"
+check "ngspice: VSWITCH VON VOFF"    "$bin" --netlist "$work/ti3.cir" "(RON=0.2 von=1 voff=0)"
+check "ngspice: TABLE of a param"    "$bin" --netlist "$work/ti3.cir" "BE_TAB_TABLE2 N1 0 V = pwl(V(C), 0, 0, 1, {RG1})"
+check "ngspice: TABLE ( closed"      "$bin" --netlist "$work/ti3.cir" "{TABLE(V(C), 0,0, 1,1)}"
+check "global .PARAM in subckt"      "$bin" --netlist "$work/ti3.cir" ".PARAM RG1={1k*K1}"
+check "\$ in a name kept"            "$bin" --netlist "$work/ti3.cir" 'VH4$TP_CCVS OUT 64 0'
+check ".IC V(n)=v"                   "$bin" --netlist "$work/ti3.cir" ".IC V(1P5)=0"
+check "xyce: DC= split"              "$bin" --netlist "$work/ti3.cir" --sim xyce "V1 a 0 DC 1"
+check "xyce: TABLE of a param"       "$bin" --netlist "$work/ti3.cir" --sim xyce "TABLE {V(C)} = (0,0) (1,{RG1})"
+check "ngspice: BSIM3 level 7 as 8"  "$bin" --netlist "$work/ti3.cir" ".MODEL MN NMOS LEVEL=8"
+check "xyce: BSIM3 level 7 as 9"     "$bin" --netlist "$work/ti3.cir" --sim xyce ".MODEL MN NMOS LEVEL=9"
+check "vacask: DC= split"            "$bin" --netlist "$work/ti3.cir" --sim vacask "v1 (a 0) vsource dc=1"
+check "vacask: if() as ?:"           "$bin" --netlist "$work/ti3.cir" --sim vacask "parameters tt=((t<1.0) ? (1.0) : (t))"
+check "vacask: spaces in braces"     "$bin" --netlist "$work/ti3.cir" --sim vacask "r=tt*2.0"
+check "vacask: node led by a digit"  "$bin" --netlist "$work/ti3.cir" --sim vacask "r4 (n_1p5 0)"
+check "vacask: .ic in a subckt"      "$bin" --netlist "$work/ti3.cir" --sim vacask "left out (VACASK has no .ic in a subcircuit)"
+check "vacask: BSIM3 level 7"        "$bin" --netlist "$work/ti3.cir" --sim vacask "model mn sp_bsim3v3 type=1 vth0=1"
+check "vacask: I(V) through a CCVS"  "$bin" --netlist "$work/ti3.cir" --sim vacask 'ccvs ctlinst="vh4_tp_ccvs" gain=1.0'
+check "vacask: TABLE() in VALUE"     "$bin" --netlist "$work/ti3.cir" --sim vacask "spicy_ramp((V(n2)) - (0.0), 0.1)"
+# a transistor's area in braces (TI's VCA824: "NPN8 {x1}"), ngspice reads only "area={x1}";
+# ".PARAM ptrc1 7e-3 ; comment" (CSD87381P); a Latin-1 byte in a comment, in a netlist for Xyce
+printf '%s\n' '.SUBCKT QAREA C E' '.PARAM  ptrc1  7e-3    ; temp coef' 'Q1 C C E NPN8 {x1}' 'D1 C E DM {x1}' 'D2 C E DM 2' 'R1 C E {1k*ptrc1}' '.PARAM x1=0.5' '.model NPN8 npn is=1e-15' '.model DM D is=1e-15' '.ENDS' >"$work/qarea.lib"
+printf '* \xb0C\n' >>"$work/qarea.lib"
+"$bin" --import-model "$work/qarea.lib" --repair >/dev/null 2>&1
+printf '%s\n' '* q' 'V1 a 0 1' 'X1 a 0 QAREA' 'E1 b 0 TABLE {V(a)} = (0,0) (1,1)' 'R1 b 0 1k' '.op' '.end' >"$work/qarea.cir"
+check "ngspice: braced BJT area"     "$bin" --netlist "$work/qarea.cir" "Q1 C C E NPN8 area={x1}"
+check "ngspice: braced diode area"   "$bin" --netlist "$work/qarea.cir" "D1 C E DM area={x1}"
+check "ngspice: diode area number"   "$bin" --netlist "$work/qarea.cir" "D2 C E DM area=2"
+check ".PARAM without = and a ;"     "$bin" --netlist "$work/qarea.cir" ".PARAM ptrc1=7e-3 ; temp coef"
+check "xyce: netlist with Latin-1"   "$bin" --netlist "$work/qarea.cir" --sim xyce ".options nonlin searchmethod=1"
+# the building blocks of a file's parts named after the file: TI's files use D_D1,
+# AND2_BASIC_GEN … for other circuits each. The part keeps its name; a model a subcircuit
+# defines itself stays; a .model and a .subckt of one name (LMG3410R070) get two names; a
+# subcircuit called over a "+" line and with PARAMS:
+cat >"$work/blk-1.lib" <<'EOF'
+.SUBCKT PARTA IN OUT
+X1 IN OUT
++ HELP PARAMS: K=2
+XD IN 0 D_D1
+D2 OUT 0 D_D1
+D3 IN 0 DOWN
+.MODEL DOWN D IS=1e-14
+.ENDS PARTA
+.SUBCKT HELP A B PARAMS: K=1
+R1 A B {K*1k}
+D1 A B D_D1 2
+.ENDS HELP
+.SUBCKT D_D1 A K
+D1 A K DLOCAL
+.MODEL DLOCAL D IS=1e-15
+.ENDS
+.MODEL D_D1 D IS=1e-16
+.MODEL DOWN D IS=1e-12
+.MODEL DFREE D IS=1e-13
+EOF
+out=$("$bin" --import-model "$work/blk-1.lib" 2>&1)
+check_text() { if grep -qF -- "$2" <<<"$3"; then pass "$1"; else fail "$1"; sed 's/^/     /' <<<"$3"; fi; }
+check_text "building blocks: count" 'named 3 subcircuit(s) and model(s) used inside its parts after the file ("blk_1__<name>")' "$out"
+check_text "building blocks: the part a symbol" "symbol   PARTA" "$out"
+check_text "building blocks: a free model kept" "model    DFREE" "$out"
+blk=$(cat "$SPICY_CONFIG_DIR/data/models/blk-1.lib" 2>/dev/null)
+check_text "building blocks: subckt renamed" ".SUBCKT blk_1__HELP A B PARAMS: K=1" "$blk"
+check_text "building blocks: .ENDS renamed" ".ENDS PARTA" "$blk"
+check_text "building blocks: call over +" "+ blk_1__HELP PARAMS: K=2" "$blk"
+check_text "building blocks: subckt of a model's name" "XD IN 0 blk_1__D_D1" "$blk"
+check_text "building blocks: model of a subckt's name" "D2 OUT 0 blk_1__m_D_D1" "$blk"
+check_text "building blocks: model card" ".MODEL blk_1__m_D_D1 D IS=1e-16" "$blk"
+check_text "building blocks: the part's own model" "D3 IN 0 DOWN" "$blk"
+check_text "building blocks: unused model kept" ".MODEL DFREE D IS=1e-13" "$blk"
+check_text "building blocks: model in a subckt kept" "D1 A K DLOCAL" "$blk"
+# JFETs: their own symbols, for pins named G S D and for numbered pins (from the J line)
+printf '.SUBCKT TJF1 G S D\nJ1 D G S TJM\n.ENDS\n.SUBCKT TJP2 1 2 3\nJ1 1 2 3 TJP\n.ENDS\n.model TJM NJF(VTO=-2 BETA=1m)\n.model TJP PJF(VTO=-2 BETA=1m)\n' >"$work/tjf.lib"
+"$bin" --import-model "$work/tjf.lib" >/dev/null 2>&1
+check "JFET subcircuit: the N-JFET symbol" "$bin" --list symbols ':name "TJF1" :description "TJF1 – JFET subcircuit (tjf)" :category "Imported" :prefix "J"'
+check "JFET numbered pins: the P-JFET symbol" "$bin" --list symbols ':name "TJP2" :description "TJP2 – JFET subcircuit (tjf)" :category "Imported" :prefix "J"'
+# a box an earlier import made for a JFET (before spicy had the symbol) gives way to it
+printf '.SUBCKT TJBOX G S D\nJ1 D G S TJBM\n.ENDS\n.model TJBM NJF(VTO=-2 BETA=1m)\n' >"$work/tjbox.lib"
+box=' {:name "TJBOX" :desc "TJBOX – JFET subcircuit (tjbox)" :category "Imported" :prefix "X" :editor :text :value "TJBOX"\n  :pins [{:name "g" :at [-32 32]} {:name "s" :at [-32 64]} {:name "d" :at [128 32]} ]\n  :spice "X{ref} {g} {s} {d} {value}"\n  :vacask {:line "{ref} ({g} {s} {d}) {value}"}\n  :ref-at [104 116] :value-at [104 136]\n  :graphics [[:rect 0 0 96 96 :body] [:line -32 32 0 32] [:text 4 26 "G" :size 9] [:line -32 64 0 64] [:text 4 58 "S" :size 9] [:line 96 32 128 32] [:text 83 26 "D" :size 9]]}\n'
+imp="$SPICY_CONFIG_DIR/data/symbols/imported.edn"
+awk -v box="$box" 'BEGIN{gsub(/\\n/, "\n", box)} !done && /^\[/ {print; printf "%s", box; done=1; next} {print}' "$imp" >"$imp.new" && mv "$imp.new" "$imp"
+"$bin" --import-model "$work/tjbox.lib" >/dev/null 2>&1
+check "JFET: an old box gives way" "$bin" --list symbols ':name "TJBOX" :description "TJBOX – JFET subcircuit (tjbox)" :category "Imported" :prefix "J"'
+# :ui :toolbar items that do not exist: named by the config check
+mkdir -p "$work/tbcfg"
+printf '{:ui {:toolbar [:open :bogus "nosuchpart" {:action "no/such" :label "X"} "res"]}}\n' >"$work/tbcfg/settings.edn"
+out=$(SPICY_CONFIG_DIR="$work/tbcfg" "$bin" --check-config 2>&1)
+check_text "toolbar: unknown button" "no button :bogus" "$out"
+check_text "toolbar: unknown symbol" 'no symbol "nosuchpart"' "$out"
+check_text "toolbar: unknown action" 'no action "no/such"' "$out"
+if grep -q '"res"' <<<"$out"; then fail "toolbar: a known symbol is fine"; else pass "toolbar: a known symbol is fine"; fi
+# several files in one import: each checked on its own, the symbols written once; a file
+# that cannot be imported named and left out
+printf '.SUBCKT MFA1 A B\nR1 A B 1k\n.ENDS\n' >"$work/mf-a.lib"
+printf '.SUBCKT MFB1 A B PARAMS: CDS=1p\nC1 A B {CDS}\n.ENDS\n.SUBCKT MFB2 A B\nX1 A B MFB1 PARAMS: CDS=2p\n.ENDS\n' >"$work/mf-b.lib"
+printf 'circuit\nV1 1 0 1\nR1 1 0 1k\n.op\n.end\n' >"$work/mf-c.cir"
+out=$("$bin" --import-model "$work/mf-a.lib" "$work/mf-b.lib" "$work/mf-c.cir" 2>&1); rc=$?
+check_text "import many: count" "2 file(s) imported (2 symbol(s)), 1 not" "$out"
+check_text "import many: a file left out" "mf-c.cir: a circuit, not a model library" "$out"
+[ $rc = 1 ] && pass "import many: exit 1 when one is not" || fail "import many: exit 1 when one is not"
+check "import many: symbols written" "$bin" --list symbols ':name "MFB2"'
+# a parameter named like a subcircuit (REF35's CDS={CDS}): not taken for a call of it
+printf '.SUBCKT CDS A B\n* $CDNENCSTART\n.ENDS\n' >"$work/mf-cds.lib"
+"$bin" --import-model "$work/mf-cds.lib" --as-is >/dev/null 2>&1
+printf 'pcall\nV1 1 0 1\nX1 1 0 MFB2\n.op\n.end\n' >"$work/mf-use.cir"
+out=$("$bin" --netlist "$work/mf-use.cir" 2>&1)
+check_text "import many: building block renamed" "X1 A B mf_b__MFB1 PARAMS: CDS=2p" "$out"
+if grep -qi "subckt cds" <<<"$out"; then fail "parameter name not a subcircuit"; sed 's/^/     /' <<<"$out"; else pass "parameter name not a subcircuit"; fi
+# the indexes: written, read the next time, and read anew when a file changes
+[ -f "$SPICY_CONFIG_DIR/state/model-index.txt" ] && pass "model index written" || fail "model index written"
+[ -f "$SPICY_CONFIG_DIR/state/symbol-index.txt" ] && pass "symbol index written" || fail "symbol index written"
+check "symbol from the index: its pins" "$bin" --list symbols ':name "MFA1"'
+printf '.SUBCKT MFA2 A B\nR1 A B 2k\n.ENDS\n' >"$work/mf-a.lib"
+"$bin" --import-model "$work/mf-a.lib" >/dev/null 2>&1
+check "model index: a changed file read again" "$bin" --list models 'MFA2'
+# a dual transistor whose PIN_ORDER names two pins C1 and two C2: a pin each
+cat >"$work/dual.lib" <<'EOF'
+*PIN_ORDER
+* 1=E2    8=C2
+* 2=B2    7=C2
+* 3=E1    6=C1
+* 4=B1    5=C1
+.SUBCKT DUAL8 1 2 3 4 5 6 7 8
+Q1 11 4 3 NM
+Q2 12 2 1 NM
+RP1 11 5 0.001
+RP2 11 6 0.001
+RP3 12 7 0.001
+RP4 12 8 0.001
+.MODEL NM NPN BF=100
+.ENDS
+EOF
+"$bin" --import-model "$work/dual.lib" >/dev/null 2>&1
+printf '%s\n' '* dual' 'V1 a 0 1' 'R1 a b 10k' 'X1 0 b 0 b c1 c1b c2 c2b DUAL8' 'R2 c1 0 1k' 'R3 c1b 0 1k' 'R4 c2 0 1k' 'R5 c2b 0 1k' '.op' '.end' >"$work/dual.cir"
 # a diode parameter VACASK's diode does not have (ngspice's IBVL, a vendor's typo): left out
 printf '%s\n' '.MODEL DPX D(IS=1n N=1.02 BV=63 IBV=0.2m IBVL=1u NBVL=3 VCJO=3p TRS1=4m)' >"$work/dpx.lib"
 "$bin" --import-model "$work/dpx.lib" --as-is >/dev/null 2>&1
@@ -680,7 +1162,7 @@ check "import: ; comment line" "$bin" --import-model "$work/semi.lib" --as-is "s
 # its bulk node, which has the same number here
 printf '.SUBCKT NF 1 2 3\nM1 1 2 3 5 5\nR1 5 3 1\n.ENDS\n.MODEL 5 NMOS(VTO=1)\n' > "$work/numfet.lib"
 "$bin" --import-model "$work/numfet.lib" --repair >/dev/null 2>&1
-check "repaired: M line model" grep "^M1" "$models_dir/numfet.lib" "M1 1 2 3 5 M5"
+check "repaired: M line model" grep "^M1" "$models_dir/numfet.lib" "M1 1 2 3 5 numfet__M5"
 # ports written as parameters ("D=10 G=20 S=30", Diodes' MOSFET table): the numbers are the
 # ports, the names the terminals; a real parameter (used in the body) is left as it is
 printf '.SUBCKT PAF D=10 G=20 S=30\nM1 10 20 30 30 NM\n.MODEL NM NMOS(VTO=1)\n.ENDS\n' > "$work/paf.lib"
@@ -751,7 +1233,7 @@ check "op-amp symbol"        cat "$imported" ':spice "X{ref} {In+} {In-} {V+} {V
 if grep -q '"GAINX"' "$imported"; then fail "no symbol for a building block"; else pass "no symbol for a building block"; fi
 printf '%s\n' '{:spicy-schematic 1 :components [{:symbol "AMPX" :ref "U1" :value "AMPX" :at [0 0]}]' \
 	' :texts [{:at [0 200] :text ".op" :directive true}]}' >"$work/ampx.edn"
-check "building block in netlist" "$bin" --netlist "$work/ampx.edn" ".subckt GAINX"
+check "building block in netlist" "$bin" --netlist "$work/ampx.edn" ".subckt amp__GAINX"
 check "subckt instance"      "$bin" --netlist "$work/fet.edn" "XM1 m1_d m1_g m1_s TFET"
 check "subckt card"          "$bin" --netlist "$work/fet.edn" ".SUBCKT TFET"
 check ".model directive"     "$bin" --netlist "$work/fet.edn" ".model MYD D(IS=1n N=2)"
@@ -806,6 +1288,7 @@ check "model-info: listed"   "$bin" --list models Schottky ':name "PLAIN1" :kind
 if grep -rq "My Schottky" "$models_dir"; then fail "model-info: model file unchanged"; else pass "model-info: model file unchanged"; fi
 check "model-info: same as file" "$bin" --model-info DI_B5819W "V=40 V" ':V 40 :I 1 :T 1e-08 :description "Vendor Schottky rectifier" :file "Vendor_Schottky.lib"}'
 check "model-info: another device" "$bin" --model-info plain1 kind=NPN "can be Rectifier, Switching, Schottky"
+check "a .model stays a diode" "$bin" --model-info plain1 kind=Op-amp "can be Rectifier"
 check "model-info: no such rating" "$bin" --model-info plain1 R=1 "has no R rating"
 check "model-info: forget"   "$bin" --model-info plain1 --forget '{:name "PLAIN1" :kind "Schottky" :symbol "schottky" :V 30 :file "Vendor_Schottky.lib"}'
 
@@ -877,6 +1360,13 @@ check "options, no analysis" "$bin" --netlist "$work/opts.edn" "no analysis"
 sed 's/:value "1k" :at \[288 0\]/:value "{rv}" :at [288 0]/; s/:text ".tran 20u"/:text ".tran 20u\\n.param rv=1k\\n.step param rv list 1k 1k*"/' "$work/rc_lowpass.edn" >"$work/badstep.edn"
 
 if command -v ngspice >/dev/null 2>&1; then
+	check "ngspice dual transistor run" "$bin" --text --run "$work/dual.cir" "  v(c1b)"
+	check "ngspice driver run"   "$bin" --text --run "$work/drv.cir" "  v(out)"
+	check "ngspice braced area run" "$bin" --text --run "$work/qarea.cir" "  v(b)"
+	check "ngspice TI forms run" "$bin" --text --run "$work/ti3.cir" "  v(c)                         206.9 mV"
+	check "ngspice gate driver run" "$bin" --text --run "$work/gd.cir" "  v(src)                       494.5 mV"
+	check "ngspice TI-style F POLY run" "$bin" --text --run "$work/tip.cir" "  v(b)                         2 V"
+	check "ngspice TI-style .ALIAS run" "$bin" --text --run "$work/tip.cir" "  v(e)                         3 V"
 	# V(dd) = 2 V by hand: 5 V through 1k into an NMOS in triode (kp·W/L = 0.5 mA/V², vgs = 5 V)
 	check "ngspice subckt"     "$bin" --text --run "$work/fet.edn" "v(dd)                        2 V"
 	check "ngspice subckt I"   "$bin" --text --run "$work/fet.edn" "i(vsns_m1_d)"
@@ -896,10 +1386,10 @@ if command -v ngspice >/dev/null 2>&1; then
 	check "step without results" "$bin" --text --run "$work/badstep.edn" "[rv=1k*]: no results"
 	check "ngspice netlist run" "$bin" --text --run "$work/buck.cir" "v(out)"
 	check "ngspice ac"         "$bin" --text --run "$work/rc_ac.edn" "AC Analysis"
-	# .fra: one transient per frequency, the loop gain and its margins (an .ac of the loop:
-	# crossover 1.7 MHz, 43°)
-	check "fra run"            "$bin" --text --run "$work/fra_loop.edn" "measure FRA: crossover 1.7"
-	check "fra phase margin"   "$bin" --text --run "$work/fra_loop.edn" "phase margin 43."
+	# .fra: one transient per frequency, the loop gain and its margins (an .ac of the loop,
+	# uopamp2 in examples/fra_loop.edn: crossover 340.4 kHz, 11.5°; FRA 339.5 kHz, 11.2°)
+	check "fra run"            "$bin" --text --run "$work/fra_loop.edn" "measure FRA: crossover 339"
+	check "fra phase margin"   "$bin" --text --run "$work/fra_loop.edn" "phase margin 11."
 	check "fra plot"           "$bin" --text --run "$work/fra_loop.edn" "loop_gain"
 	if [ -d "$work/fra_loop.fra" ] && ! ls "$work"/fra_loop.fra1.* >/dev/null 2>&1; then pass "fra files in their folder"; else fail "fra files in their folder"; fi
 	check "ngspice opamp"      "$bin" --text --run "$work/opamp_inverting.edn" "v(out)"
@@ -967,6 +1457,14 @@ if command -v Xyce >/dev/null 2>&1; then
 	check "xyce step currents" "$bin" --text --run "$work/step.edn" --sim xyce "I(R1)"
 	check "xyce asc Rser run"   "$bin" --text --run "$work/rser.asc" --sim xyce "  OUT                          3.267 V"
 	check "xyce µ run"          "$bin" --text --run "$work/micro.cir" --sim xyce "measure vb = 3.161 V"
+	check "xyce driver run"      "$bin" --text --run "$work/drv.cir" --sim xyce "  OUT"
+	check "xyce TI forms run"    "$bin" --text --run "$work/ti3.cir" --sim xyce "  C                            206.9 mV"
+	check "xyce TI-style F POLY run" "$bin" --text --run "$work/tip.cir" --sim xyce "  B                            2 V"
+	check "xyce TI-style E POLY run" "$bin" --text --run "$work/tip.cir" --sim xyce "  C                            1.5 V"
+	check "xyce TI-style H POLY run" "$bin" --text --run "$work/tip.cir" --sim xyce "  D                            1.2 V"
+	check "xyce TI-style PWR run" "$bin" --text --run "$work/tip.cir" --sim xyce "  E                            3 V"
+	check "xyce PSpice TABLE run" "$bin" --text --run "$work/pstable.cir" --sim xyce "measure vb = 500 mV"
+	check "xyce PSpice TABLE, 2 lines" "$bin" --text --run "$work/pstable.cir" --sim xyce "  V(X1:CL)                     500 mV"
 	check "xyce .param without = run" "$bin" --text --run "$work/pareq.cir" --sim xyce "  A                            2.3 V"
 	check "xyce name run"       "$bin" --text --run "$work/lname.asc" --sim xyce "measure il = 2 mA"
 	check "xyce startup run"    "$bin" --text --run "$work/startup.cir" --sim xyce "measure in10 = 6 V"
@@ -987,6 +1485,19 @@ if command -v vacask >/dev/null 2>&1; then
 	check "vacask BJT run"       "$bin" --text --run "$work/ltvk.edn" --sim vacask "  e                            7.294 V"
 	check "vacask asc Rser run"  "$bin" --text --run "$work/rser.asc" --sim vacask "  out                          3.267 V"
 	check "vacask µ run"         "$bin" --text --run "$work/micro.cir" --sim vacask "measure vb = 3.161 V"
+	check "vacask PSpice TABLE run" "$bin" --text --run "$work/pstable.cir" --sim vacask "measure vb = 500 mV"
+	check "vacask TABLE, 2 lines run" "$bin" --text --run "$work/pstable.cir" --sim vacask "  x1:cl                        500 mV"
+	check "vacask POLY run"      "$bin" --text --run "$work/polyval.cir" --sim vacask "  o1                           3 V"
+	check "vacask VALUE run"     "$bin" --text --run "$work/polyval.cir" --sim vacask "  o2                           3 V"
+	check "vacask B source run"  "$bin" --text --run "$work/ltif.edn" --sim vacask "  b                            250 mV"
+	check "vacask driver run"    "$bin" --text --run "$work/drv.cir" --sim vacask "  out"
+	check "vacask TI-style F POLY run" "$bin" --text --run "$work/tip.cir" --sim vacask "  b                            2 V"
+	check "vacask TI-style E POLY run" "$bin" --text --run "$work/tip.cir" --sim vacask "  c                            1.5 V"
+	check "vacask TI-style H POLY run" "$bin" --text --run "$work/tip.cir" --sim vacask "  d                            1.2 V"
+	check "vacask TI-style PWR run" "$bin" --text --run "$work/tip.cir" --sim vacask "  e                            3 V"
+	check "vacask hypot run"     "$bin" --text --run "$work/vafn.cir" --sim vacask "  h                            5 V"
+	check "vacask atan2 run"     "$bin" --text --run "$work/vafn.cir" --sim vacask "  t                            927.3 mV"
+	check "vacask functions run" "$bin" --text --run "$work/vafn.cir" --sim vacask "  s                            15 V"
 	check "vacask {Vin} run"     "$bin" --text --run "$work/vin.cir" --sim vacask "  a                            12 V"
 	check "vacask {expr} run"    "$bin" --text --run "$work/vin.cir" --sim vacask "  e                            20 V"
 	check "vacask PULSE expr on"  "$bin" --text --run "$work/pw.cir" --sim vacask "measure on = 5 V"

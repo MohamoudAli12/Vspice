@@ -5,7 +5,7 @@
 #   python3 tools/vacask_params.py <vacask>/src/vacask/devices/spice > src/vacask_params.odin
 import re,sys
 D=sys.argv[1]
-mods=["bjt","jfet1","jfet2","vdmos","mos1","mos2","mos3","mos6","mos9"]
+mods=["bjt","jfet1","jfet2","vdmos","mos1","mos2","mos3","mos6","mos9","bsim3v3","bsim4v8"]
 out=[]
 for m in mods:
     t=open(f"{D}/{m}.va").read()
@@ -30,6 +30,10 @@ print("vacask_model_params :: proc(module: string) -> []string {")
 print("\tswitch module {")
 for mn,ps in out:
     print(f'\tcase "{mn}": return {mn.upper()}_PARAMS')
+print("\t// spicy's own switch: LTspice's ilimit, level, vser … are left out (Diodes' gate drivers)")
+print('\tcase "spicy_vsw": return SPICY_VSW_PARAMS')
 print("\t}")
 print("\treturn nil")
 print("}")
+print()
+print('SPICY_VSW_PARAMS := []string{"ron", "roff", "vt", "vh", "sense"}')

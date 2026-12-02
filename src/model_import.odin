@@ -15,6 +15,8 @@ Import_Result :: struct {
 	models:   [dynamic]string, // .model names
 	message:  string,
 	repaired: int, // repairs made to the copy (model_repair)
+	renamed:  int, // building blocks named after the file (blocks_renamed)
+	prefix:   string, // their names' start, "<stem>__"
 }
 
 // Where an import puts its copy: models/<name>.lib ("DMT10H003SPSWQ.spice.txt" → DMT10H003SPSWQ.lib).
@@ -33,10 +35,73 @@ import_dest :: proc(src: string) -> string {
 	return path_join(user_models_dir(), tcat(stem, ".lib"))
 }
 
+// Why a model file is no SPICE text at all ("" when it is): an encrypted library
+// ("<Encrypted Library>" and binary after it), or any other binary file.
+unreadable_library :: proc(text: string) -> string {
+	if strings.has_prefix(text, "<Encrypted Library>") do return " is an encrypted library (\"<Encrypted Library>\"): no simulator here can read it"
+	// a text file has no NUL and few control bytes in its first few kB
+	odd := 0
+	n := min(len(text), 4096)
+	for i in 0 ..< n {
+		c := text[i]
+		if c == 0 do return " is a binary file, not SPICE text"
+		if c < 32 && c != '\n' && c != '\r' && c != '\t' && c != 0x0c && c != 0x1a do odd += 1
+	}
+	if n > 0 && odd * 20 > n do return " is a binary file, not SPICE text"
+	return ""
+}
+
+// A file whose lines end in CR alone (classic Mac, TI's CSD17308Q3.lib: "\r\r"), with LF ends:
+// no simulator reads it as more than one line.
+cr_only_lines :: proc(text: string) -> string {
+	if strings.index_byte(text, '\n') >= 0 || strings.index_byte(text, '\r') < 0 do return text
+	out, _ := strings.replace_all(text, "\r", "\n", context.temp_allocator)
+	return out
+}
+
 // Copies a SPICE model file into the models folder and makes a symbol for every
 // subcircuit in it. The symbols go into symbols/imported.edn.
 // repair: the copy gets model_repair's repairs (the file itself is not changed).
-import_model_file :: proc(src: string, repair := false) -> (res: Import_Result, ok: bool) {
+// batch: the symbols are collected there instead of written (several imports, one write:
+// import_batch_write).
+Import_Batch :: struct {
+	names, texts: [dynamic]string, // heap
+}
+
+// What an import of many files does with a file that has faults spicy can repair.
+Faults_Choice :: enum u8 {Leave_Out, Repair, As_Is}
+
+// One file of many: checked as an import of it alone is, then imported into the batch. why:
+// the reason it was left out ("" when imported).
+import_one_of_many :: proc(file: string, faults: Faults_Choice, batch: ^Import_Batch) -> (res: Import_Result, why: string) {
+	text, ok := read_text(file, context.temp_allocator)
+	switch {
+	case !ok: return res, "cannot read it"
+	case len(unreadable_library(text)) > 0: return res, strings.trim_left(unreadable_library(text), " ")
+	case is_circuit_netlist(cr_only_lines(text)): return res, "a circuit, not a model library"
+	}
+	if faults == .Leave_Out {
+		if _, rep := model_repair(cr_only_lines(text), import_dest(file)); len(rep.fixes) > 0 {
+			return res, fmt.tprintf("%d fault(s) spicy can repair", len(rep.fixes))
+		}
+	}
+	imported: bool
+	res, imported = import_model_file(file, faults == .Repair, batch)
+	if !imported do return res, res.message
+	return res, ""
+}
+
+import_batch_write :: proc(b: ^Import_Batch) -> bool {
+	if len(b.names) == 0 do return true
+	// a name imported twice: the last one
+	last := make(map[string]int, len(b.names), context.temp_allocator)
+	for n, i in b.names do last[n] = i
+	texts := make([dynamic]string, context.temp_allocator)
+	for n, i in b.names do if last[n] == i && len(b.texts[i]) > 0 do append(&texts, b.texts[i])
+	return imported_symbols_put(b.names[:], texts[:])
+}
+
+import_model_file :: proc(src: string, repair := false, batch: ^Import_Batch = nil) -> (res: Import_Result, ok: bool) {
 	res.symbols = make([dynamic]string, context.temp_allocator)
 	res.models = make([dynamic]string, context.temp_allocator)
 	text, rok := read_text(src, context.temp_allocator)
@@ -44,6 +109,11 @@ import_model_file :: proc(src: string, repair := false) -> (res: Import_Result, 
 		res.message = tcat("cannot read ", src)
 		return res, false
 	}
+	if why := unreadable_library(text); len(why) > 0 {
+		res.message = tcat(base_name(src), why)
+		return res, false
+	}
+	text = cr_only_lines(text)
 	if repair {
 		fixed, rep := model_repair(text, import_dest(src))
 		if len(rep.fixes) > 0 {
@@ -51,6 +121,10 @@ import_model_file :: proc(src: string, repair := false) -> (res: Import_Result, 
 			res.repaired = len(rep.fixes)
 		}
 	}
+	// the building blocks of its parts under names of the file's own (block_names.odin)
+	renamed, prefix := 0, ""
+	text, renamed, prefix = blocks_renamed_as(text, strings.trim_suffix(base_name(import_dest(src)), ".lib"))
+	res.renamed, res.prefix = renamed, prefix
 	entries := make([dynamic]Lib_Entry, context.temp_allocator)
 	{
 		context.allocator = context.temp_allocator
@@ -69,19 +143,25 @@ import_model_file :: proc(src: string, repair := false) -> (res: Import_Result, 
 	}
 	res.file = dst
 	// symbols for the subcircuits, except the ones only used inside others (the parts of a
-	// vendor op-amp model …); symbols an earlier import made for those are removed
+	// vendor op-amp model …), helpers named "$…" and encrypted ones; symbols an earlier import
+	// made for those are removed
 	called := subckts_called(entries[:])
 	sym_texts := make([dynamic]string, context.temp_allocator)
 	helpers := make([dynamic]string, context.temp_allocator)
 	made := make([dynamic]string, context.temp_allocator)
 	for &e in entries {
 		if !e.subckt {
-			append(&res.models, entry_display_name(&e))
+			// a building block's model ("<stem>__dx") is no model to choose
+			if !strings.has_prefix(e.name, lower(prefix)) do append(&res.models, entry_display_name(&e))
 			continue
 		}
 		name := entry_display_name(&e)
-		if called[e.name] {
-			append(&helpers, name)
+		// no tile either for a helper named "$$arbsourceARB1" (LTspice's, its calls commented
+		// out) or an encrypted subcircuit (only PSpice reads it: Diodes' AL5814, BEHAV_* …)
+		if called[e.name] || strings.has_prefix(e.name, "$") || strings.contains(lower(e.text), "cdnenc") {
+			// a symbol of its name taken out only when an import of this file made it: another
+			// library's part may have the name (CSD17559Q5's part CGS, a building block elsewhere)
+			if old := symbol_find_index(name); old != nil && strings.has_suffix(old.desc, tcat("(", stem, ")")) do append(&helpers, name)
 			continue
 		}
 		append(&res.symbols, name)
@@ -94,7 +174,14 @@ import_model_file :: proc(src: string, repair := false) -> (res: Import_Result, 
 		append(&sym_texts, auto_symbol(&e, name, stem))
 		append(&made, name)
 	}
-	if len(sym_texts) > 0 || len(helpers) > 0 {
+	if batch != nil {
+		for n in made do append(&batch.names, strings.clone(n))
+		for t in sym_texts do append(&batch.texts, strings.clone(t))
+		for h in helpers {
+			append(&batch.names, strings.clone(h))
+			append(&batch.texts, "") // named without a text: taken out of the file
+		}
+	} else if len(sym_texts) > 0 || len(helpers) > 0 {
 		names := make([dynamic]string, context.temp_allocator)
 		append(&names, ..made[:])
 		append(&names, ..helpers[:]) // named without a text: taken out of the file
@@ -149,8 +236,8 @@ untouched_box :: proc(e: ^Lib_Entry, old: ^Symbol, name, stem: string) -> bool {
 	pins := make([]string, len(old.pins), context.temp_allocator)
 	for p, k in old.pins do pins[k] = p.name
 	tmp.pins = pins
-	box := auto_symbol(&tmp, name, stem)
-	if strings.contains(box, ":like") do return false
+	// the box as an import made it then (a device symbol spicy has now, the JFET's, aside)
+	box := auto_symbol(&tmp, name, stem, box_only = true)
 	v, err := edn_parse(box)
 	if len(err) > 0 do return false
 	same := lower(edn_to_string(v, context.temp_allocator)) == lower(old.edn) // pin labels keep their case
@@ -160,7 +247,8 @@ untouched_box :: proc(e: ^Lib_Entry, old: ^Symbol, name, stem: string) -> bool {
 }
 
 // The EDN of a symbol for a subcircuit.
-auto_symbol :: proc(e: ^Lib_Entry, name, file: string) -> string {
+// box_only: the box, whatever device the subcircuit is (untouched_box).
+auto_symbol :: proc(e: ^Lib_Entry, name, file: string, box_only := false) -> string {
 	// a known device with matching terminal names: that device's symbol
 	roles := make([dynamic]string, context.temp_allocator)
 	for p in e.pins do append(&roles, pin_role(p))
@@ -188,7 +276,9 @@ auto_symbol :: proc(e: ^Lib_Entry, name, file: string) -> string {
 		what = "diode"
 	}
 	if len(like) > 0 && symbol_find(like) == nil do like = ""
-	if len(like) == 0 && len(e.dev) == 0 {
+	if box_only do like = ""
+	// an op-amp's terminals: an op-amp, also when it is made of transistors
+	if len(like) == 0 && !box_only {
 		if t, ok := opamp_symbol(e, name, file); ok do return t
 	}
 	desc := fmt.tprintf("%s – %s subcircuit (%s)", name, what if len(what) > 0 else fmt.tprintf("%d-pin", len(e.ports)), file)

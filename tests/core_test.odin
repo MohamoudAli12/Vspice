@@ -2,6 +2,7 @@ package spicy_tests
 
 import "core:fmt"
 import "core:math"
+import "core:mem"
 import os "core:os"
 import "core:strings"
 import "core:testing"
@@ -14,7 +15,9 @@ setup :: proc() {
 	}
 	// every test has its own allocator: start the globals afresh (never reuse a freed array)
 	C.symbols = {}
+	C.symbol_at = {}
 	C.model_lib = {}
+	C.lib_names = {}
 	C.config_errors = {}
 	C.watched = {}
 	C.S = {}
@@ -444,7 +447,7 @@ symbol_defs_order :: proc(t: ^testing.T) {
 		testing.expectf(t, perr == "", "%s: %s", text, perr)
 		sym, ok := C.symbol_from_edn(m, "test", "test")
 		testing.expectf(t, ok, "symbol %s: %v", n, C.config_errors)
-		append(&C.symbols, sym)
+		C.symbol_add(sym)
 	}
 	// placed in the order d8, d7 … d1
 	b := strings.builder_make(context.temp_allocator)
@@ -475,7 +478,7 @@ symbol_defs_order :: proc(t: ^testing.T) {
 embedded_vs_library :: proc(t: ^testing.T) {
 	setup()
 	lib := ".SUBCKT TSW a b\nD1 a b DX\nR1 a b RY\n.ENDS\n.MODEL DX D(IS=2n)\n.MODEL DOTHER D(IS=5n)\n"
-	C.parse_lib_into(&C.model_lib, lib, .Library, "new.lib")
+	C.parse_lib(lib, .Library, "new.lib")
 	s: C.Schematic
 	append(&s.embedded, C.Embedded_Model{strings.clone("tsw"), strings.clone("new.lib"), strings.clone(".SUBCKT TSW a b\nD1 a b DX\n.ENDS")})
 	append(&s.embedded, C.Embedded_Model{strings.clone("dx"), strings.clone("new.lib"), strings.clone(".MODEL DX D(IS=1n)")})
@@ -527,7 +530,7 @@ D1 A1 K DINNER
 D2 A2 K DINNER
 .ENDS
 `
-	C.parse_lib_into(&C.model_lib, lib, .Library, "/x/Diodes_Zeners.lib")
+	C.parse_lib(lib, .Library, "/x/Diodes_Zeners.lib")
 	C.models_gen += 1
 	row :: proc(name: string) -> ^C.Catalog_Row {
 		for &r in C.catalog_rows() do if r.key == name do return &r
@@ -753,4 +756,23 @@ part_params_test :: proc(t: ^testing.T) {
 	C.set_str(&dl.sp_vals[3], "")
 	testing.expect_value(t, C.part_params_value("uopamp2 Avol=1Meg GBW=10Meg Slew=500k"), "uopamp2 Avol=1Meg GBW=10Meg Slew=500k")
 	C.part_params_load(nil, "")
+}
+
+// A library with a .PARAM outside its subcircuits: the subcircuit gets it, in text the entry
+// owns. Freeing the entries (as Import SPICE model's reload does) freed a temporary string
+// ("free(): invalid pointer"); a tracking allocator sees every bad free.
+@(test)
+test_lib_globals_freed :: proc(t: ^testing.T) {
+	track: mem.Tracking_Allocator
+	mem.tracking_allocator_init(&track, context.allocator)
+	defer mem.tracking_allocator_destroy(&track)
+	context.allocator = mem.tracking_allocator(&track)
+	list := make([dynamic]C.Lib_Entry)
+	C.parse_lib_into(&list, ".SUBCKT G1 A B\nR1 A B {GAIN*1k}\n.ENDS\n.PARAM GAIN = 2\n", .Library, "g.lib")
+	testing.expect(t, len(list) == 1)
+	if len(list) == 1 do testing.expect(t, strings.contains(list[0].text, ".PARAM GAIN=2"))
+	for &e in list do C.lib_entry_free(&e)
+	delete(list)
+	testing.expectf(t, len(track.bad_free_array) == 0, "%d bad free(s)", len(track.bad_free_array))
+	testing.expectf(t, len(track.allocation_map) == 0, "%d leak(s)", len(track.allocation_map))
 }

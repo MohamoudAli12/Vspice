@@ -1,5 +1,6 @@
 package spicy
 
+import "core:fmt"
 import "core:strings"
 
 // Reading SPICE text: lines with their "+" continuations, the names cards define, the words
@@ -162,4 +163,568 @@ param_with_equals :: proc(rest: string) -> string {
 	name, val := r[:sp], strings.trim_space(r[sp:])
 	if is_number_token(val) || (strings.has_prefix(val, "{") && strings.has_suffix(val, "}")) do return tcat(name, "=", val)
 	return tcat(name, "={", val, "}")
+}
+
+// The text of the .include'd files (.include / .inc; a ".lib file section" stays) in place of
+// their lines, recursively (to depth 4), each between "* from <file>" comments; a file that
+// cannot be read stays an .include (the simulator says so). For a simulator that must see the
+// cards spicy fixes for it (Xyce: indented lines, PSpice POLY and TABLE forms) or that stops at
+// a card of the file (.ALIAS).
+inline_includes :: proc(text, base_dir: string, depth := 0) -> string {
+	b := strings.builder_make(context.temp_allocator)
+	lines := split_lines(text)
+	for l, i in lines {
+		t := strings.trim_space(l)
+		f := strings.fields(t, context.temp_allocator)
+		if len(f) >= 2 && (lower(f[0]) == ".include" || lower(f[0]) == ".inc") && depth < 4 {
+			if p, ok := include_path(t, base_dir); ok {
+				if body, rok := read_text(p, context.temp_allocator); rok {
+					fmt.sbprintf(&b, "* from %s\n%s\n* end of %s", p, inline_includes(body, dir_of(p), depth + 1), base_name(p))
+					if i < len(lines) - 1 do strings.write_byte(&b, '\n')
+					continue
+				}
+			}
+		}
+		strings.write_string(&b, strings.trim_right(l, "\r"))
+		if i < len(lines) - 1 do strings.write_byte(&b, '\n')
+	}
+	return strings.to_string(b)
+}
+
+// Whether the text or a file it .include's has a card only PSpice reads (.ALIAS).
+has_pspice_only_cards :: proc(text, base_dir: string, depth := 0) -> bool {
+	for l in split_lines(text) {
+		t := strings.trim_space(l)
+		if len(t) > 6 && strings.equal_fold(t[:6], ".alias") do return true
+		f := strings.fields(t, context.temp_allocator)
+		if len(f) >= 2 && (lower(f[0]) == ".include" || lower(f[0]) == ".inc") && depth < 4 {
+			if p, ok := include_path(t, base_dir); ok {
+				if body, rok := read_text(p, context.temp_allocator); rok && has_pspice_only_cards(body, dir_of(p), depth + 1) do return true
+			}
+		}
+	}
+	return false
+}
+
+// PSpice's ".ALIAS TLV2432A TLV2432 SUBCKT" (another name for a subcircuit, which no other
+// simulator reads) as a subcircuit of that name calling the other one; an alias of a model, or
+// of a subcircuit the text does not define, is left out as a comment.
+pspice_aliases :: proc(text: string) -> string {
+	if !strings.contains(lower(text), ".alias") do return text
+	ports := make(map[string]string, 8, context.temp_allocator)
+	for l in split_lines(text) {
+		f := strings.fields(replace_parens(strings.trim_space(l)), context.temp_allocator)
+		if len(f) < 2 || lower(f[0]) != ".subckt" do continue
+		ps := make([dynamic]string, context.temp_allocator)
+		for x in f[2:] {
+			lx := lower(x)
+			if lx == "params:" || lx == "param:" || x == "=" || strings.contains(x, "=") do break
+			append(&ps, x)
+		}
+		ports[lower(f[1])] = strings.join(ps[:], " ", context.temp_allocator)
+	}
+	b := strings.builder_make(context.temp_allocator)
+	lines := split_lines(text)
+	for l, i in lines {
+		t := strings.trim_space(l)
+		f := strings.fields(t, context.temp_allocator)
+		if len(f) >= 3 && lower(f[0]) == ".alias" {
+			p, has := ports[lower(f[2])]
+			if has && (len(f) < 4 || lower(f[3]) == "subckt") {
+				fmt.sbprintf(&b, "* %s\n.subckt %s %s\nX%s %s %s\n.ends %s", t, f[1], p, f[1], p, f[2], f[1])
+			} else {
+				fmt.sbprintf(&b, "* %s (left out: PSpice's alias of what is not a subcircuit here)", t)
+			}
+		} else {
+			strings.write_string(&b, l)
+		}
+		if i < len(lines) - 1 do strings.write_byte(&b, '\n')
+	}
+	return strings.to_string(b)
+}
+
+// An E/G/F/H line with PSpice's bracketed control pairs, "ECMR 84 99 (2,99) 1" or
+// "EGND 99 0 POLY (2) (3,0) (4,0) 0 .5 .5", in the plain form every simulator reads:
+// "ECMR 84 99 2 99 1", "EGND 99 0 POLY(2) 3 0 4 0 0 .5 .5". Lines with an expression
+// ({…}, VALUE, TABLE) and other elements stay as they are.
+pspice_paren_nodes :: proc(l: string) -> string {
+	t := strings.trim_space(l)
+	if len(t) == 0 || strings.index_byte("eEgGfFhH", t[0]) < 0 do return l
+	if strings.index_any(t, "{=") >= 0 || strings.index_byte(t, '(') < 0 do return l
+	up := upper(t)
+	if strings.contains(up, "TABLE") || strings.contains(up, "VALUE") || strings.contains(up, "LAPLACE") || strings.contains(up, "FREQ") do return l
+	r, _ := strings.replace_all(t, ",", " ", context.temp_allocator)
+	r, _ = strings.replace_all(r, "(", " ", context.temp_allocator)
+	r, _ = strings.replace_all(r, ")", " ", context.temp_allocator)
+	f := strings.fields(r, context.temp_allocator)
+	out := make([dynamic]string, context.temp_allocator)
+	for i := 0; i < len(f); i += 1 {
+		if strings.equal_fold(f[i], "poly") && i + 1 < len(f) {
+			append(&out, tcat("POLY(", f[i + 1], ")"))
+			i += 1
+			continue
+		}
+		append(&out, f[i])
+	}
+	return strings.join(out[:], " ", context.temp_allocator)
+}
+
+// A node named TEMP in a subcircuit (Diodes' AL8860: "E_ABM15 N148964 0 VALUE { if(V(TEMP) >
+// 150 …"): in PSpice's mode ngspice reads TEMP as the temperature, also in V(TEMP) ("no such
+// function 'x1.'"). Inside .subckt … .ends, as temp_n: on the element lines outside {…}, and in
+// V(…) inside them; TEMP the temperature stays. The nets of the schematic keep their names.
+temp_node_renamed :: proc(text: string) -> string {
+	if !strings.contains(lower(text), "temp") do return text
+	is_word :: proc(s: string, i: int) -> bool {
+		if i + 4 > len(s) || lower(s[i:i + 4]) != "temp" do return false
+		if i > 0 && (is_ident_char(s[i - 1]) || s[i - 1] == '.' || s[i - 1] == '$') do return false
+		return i + 4 >= len(s) || !(is_ident_char(s[i + 4]) || s[i + 4] == '(' || s[i + 4] == '.' || s[i + 4] == '=')
+	}
+	b := strings.builder_make(context.temp_allocator)
+	lines := split_lines(text)
+	depth := 0
+	changed := false
+	for l, li in lines {
+		t := strings.trim_left_space(l)
+		low := lower(t)
+		if strings.has_prefix(low, ".subckt") do depth += 1
+		else if strings.has_prefix(low, ".ends") do depth = max(0, depth - 1)
+		out := l
+		if depth > 0 && len(t) > 0 && t[0] != '*' && t[0] != '.' && strings.contains(low, "temp") {
+			lb := strings.builder_make(context.temp_allocator)
+			brace, vparen := 0, -1 // the depth of {…}; the ( depth of a V(…) inside them
+			paren := 0
+			i := 0
+			for i < len(l) {
+				ch := l[i]
+				switch ch {
+				case '{': brace += 1
+				case '}': brace = max(0, brace - 1)
+				case '(':
+					paren += 1
+					if i > 0 && (l[i - 1] == 'v' || l[i - 1] == 'V') && (i < 2 || !is_ident_char(l[i - 2])) do vparen = paren
+				case ')':
+					if paren == vparen do vparen = -1
+					paren = max(0, paren - 1)
+				}
+				if is_word(l, i) && (brace == 0 || vparen > 0) {
+					strings.write_string(&lb, l[i:i + 4])
+					strings.write_string(&lb, "_n")
+					changed = true
+					i += 4
+					continue
+				}
+				strings.write_byte(&lb, ch)
+				i += 1
+			}
+			out = strings.to_string(lb)
+		}
+		strings.write_string(&b, out)
+		if li < len(lines) - 1 do strings.write_byte(&b, '\n')
+	}
+	return strings.to_string(b) if changed else text
+}
+
+// OrCAD's net names "$N_0002" in a subcircuit (Diodes' AP431i): ngspice loses a node that
+// starts with "$" there ("too few nodes"), so inside .subckt … .ends it is "_N_0002"; a "$"
+// comment (a "$" and a space) stays.
+dollar_nodes_renamed :: proc(text: string) -> string {
+	if !strings.contains(text, "$") do return text
+	b := strings.builder_make(context.temp_allocator)
+	lines := split_lines(text)
+	depth := 0
+	for l, li in lines {
+		t := strings.trim_left_space(l)
+		low := lower(t)
+		if strings.has_prefix(low, ".subckt") do depth += 1
+		else if strings.has_prefix(low, ".ends") do depth = max(0, depth - 1)
+		if depth > 0 && len(t) > 0 && t[0] != '*' && t[0] != '.' && strings.contains(l, "$") {
+			for i in 0 ..< len(l) {
+				ch := l[i]
+				if ch == '$' && (i == 0 || l[i - 1] == ' ' || l[i - 1] == '\t' || l[i - 1] == '(' || l[i - 1] == ',') && i + 1 < len(l) && is_ident_char(l[i + 1]) do ch = '_'
+				strings.write_byte(&b, ch)
+			}
+		} else {
+			strings.write_string(&b, l)
+		}
+		if li < len(lines) - 1 do strings.write_byte(&b, '\n')
+	}
+	return strings.to_string(b)
+}
+
+// ngspice's .param expressions have no pi (its B sources do): "Undefined parameter [pi]" on a
+// vendor's ".PARAM Gin = {2*PI*GBW*C}" (Diodes' BCR430UW6). A ".param pi=…" after the title
+// when the netlist uses pi in {…} and defines none.
+pi_param_added :: proc(text: string) -> string {
+	low := lower(text)
+	if !strings.contains(low, "pi") do return text
+	used := false
+	for l in split_lines(low) {
+		t := strings.trim_left_space(l)
+		if len(t) == 0 || t[0] == '*' do continue
+		if strings.has_prefix(t, ".param") || strings.has_prefix(t, ".params") {
+			// defined already: ".param pi=…"
+			r := strings.trim_left_space(t[strings.index_byte(t, ' ') + 1:]) if strings.index_byte(t, ' ') > 0 else ""
+			if strings.has_prefix(r, "pi=") || strings.has_prefix(r, "pi =") do return text
+		}
+		if strings.index_byte(t, '{') < 0 do continue
+		for i := strings.index(t, "pi"); i >= 0; {
+			if (i == 0 || !is_ident_char(t[i - 1])) && (i + 2 >= len(t) || !(is_ident_char(t[i + 2]) || t[i + 2] == '(')) {used = true; break}
+			n := strings.index(t[i + 2:], "pi")
+			i = i + 2 + n if n >= 0 else -1
+		}
+		if used do break
+	}
+	if !used do return text
+	nl := strings.index_byte(text, '\n')
+	if nl < 0 do return text
+	return tcat(text[:nl + 1], ".param pi=3.141592653589793\n", text[nl + 1:])
+}
+
+// "C_C1 GND D 1u IC=0 TC=0,0" (Diodes' AL8863), "R_R1 RIN N1 20 TC=60U,0" (TI's RES21A):
+// ngspice's resistors, capacitors and inductors have tc1 and tc2, not PSpice's TC=a,b (in either
+// mode): "tc1=0 tc2=0".
+rcl_tc_split :: proc(text: string) -> string {
+	if !strings.contains(lower(text), "tc=") do return text
+	b := strings.builder_make(context.temp_allocator)
+	lines := split_lines(text)
+	for l, li in lines {
+		t := strings.trim_left_space(l)
+		out := l
+		if len(t) > 0 && strings.index_byte("rRcClL", t[0]) >= 0 && strings.contains(lower(t), "tc=") {
+			f := strings.fields(t, context.temp_allocator)
+			for &w in f {
+				if !strings.has_prefix(lower(w), "tc=") do continue
+				v := strings.split(w[3:], ",", context.temp_allocator)
+				w = tcat("tc1=", v[0])
+				if len(v) > 1 && len(v[1]) > 0 do w = tcat(w, " tc2=", v[1])
+			}
+			out = strings.join(f, " ", context.temp_allocator)
+		}
+		strings.write_string(&b, out)
+		if li < len(lines) - 1 do strings.write_byte(&b, '\n')
+	}
+	return strings.to_string(b)
+}
+
+// ".SUBCKT RIN-RMID_SINGLE_RES21A00 …" with a .PARAM inside (TI's RES21A, "XFRM_NONLIN/CT-PRI"
+// in TPS16860): ngspice moves the .PARAM onto the X line and then cannot find a subcircuit whose
+// name has a "-", "/", "." or "+" ("unknown subckt"). The name with "_" for each (on .SUBCKT,
+// .ENDS and X lines), one not used yet.
+odd_subckt_names_renamed :: proc(text: string) -> string {
+	lines := split_lines(text)
+	names := make(map[string]string, 8, context.temp_allocator)
+	taken := make(map[string]bool, 64, context.temp_allocator)
+	for l in lines {
+		t := strings.trim_left_space(l)
+		if len(t) < 7 || !strings.equal_fold(t[:7], ".subckt") do continue
+		f := strings.fields(t, context.temp_allocator)
+		if len(f) > 1 do taken[lower(f[1])] = true
+	}
+	for l in lines {
+		t := strings.trim_left_space(l)
+		if len(t) < 7 || !strings.equal_fold(t[:7], ".subckt") do continue
+		f := strings.fields(t, context.temp_allocator)
+		if len(f) < 2 do continue
+		odd := false
+		for c in transmute([]u8)f[1] do if !is_ident_char(c) do odd = true
+		if !odd do continue
+		nb := transmute([]u8)strings.clone(f[1], context.temp_allocator)
+		for &c in nb do if !is_ident_char(c) do c = '_'
+		nn := string(nb)
+		for k := 2; taken[lower(nn)]; k += 1 {
+			nn = fmt.tprintf("%s_%d", strings.trim_right(nn, "0123456789_"), k)
+		}
+		taken[lower(nn)] = true
+		names[lower(f[1])] = nn
+	}
+	if len(names) == 0 do return text
+	b := strings.builder_make(context.temp_allocator)
+	// X lines and their "+" lines: a word that is a renamed subcircuit's name
+	in_x := false
+	for l, li in lines {
+		t := strings.trim_left_space(l)
+		out := l
+		low := lower(t)
+		if len(t) > 0 && t[0] != '+' do in_x = t[0] == 'x' || t[0] == 'X'
+		if strings.has_prefix(low, ".subckt") || strings.has_prefix(low, ".ends") || (in_x && len(t) > 0) {
+			f := strings.fields(t, context.temp_allocator)
+			changed := false
+			for &w, k in f {
+				if k == 0 && w != "+" && !strings.has_prefix(low, ".") do continue
+				if nn, ok := names[lower(w)]; ok {w = nn; changed = true}
+			}
+			if changed do out = strings.join(f, " ", context.temp_allocator)
+		}
+		strings.write_string(&b, out)
+		if li < len(lines) - 1 do strings.write_byte(&b, '\n')
+	}
+	return strings.to_string(b)
+}
+
+// ".model MOD_U7 VSWITCH (RON=0.2)" (TI's TPS62562): PSpice's defaults VON=1 VOFF=0 (ISWITCH:
+// ION=1m IOFF=0) written out, as ngspice stops at a switch model without them ("Bad switch
+// model").
+switch_defaults_added :: proc(text: string) -> string {
+	low_all := lower(text)
+	if !strings.contains(low_all, "vswitch") && !strings.contains(low_all, "iswitch") do return text
+	lines := split_lines(text)
+	out := make([dynamic]string, 0, len(lines), context.temp_allocator)
+	i := 0
+	for i < len(lines) {
+		t := strings.trim_left_space(lines[i])
+		j := i + 1
+		for j < len(lines) && strings.has_prefix(strings.trim_left_space(lines[j]), "+") do j += 1
+		f := strings.fields(replace_parens(lower(t)), context.temp_allocator)
+		if len(f) < 3 || f[0] != ".model" || (f[2] != "vswitch" && f[2] != "iswitch") {
+			for k in i ..< j do append(&out, lines[k])
+			i = j
+			continue
+		}
+		card := strings.join(lines[i:j], " ", context.temp_allocator)
+		lc := lower(card)
+		on, off := "von", "voff"
+		if f[2] == "iswitch" do on, off = "ion", "ioff"
+		has :: proc(lc, p: string) -> bool {
+			for k := 0; k < len(lc); {
+				x := strings.index(lc[k:], p)
+				if x < 0 do return false
+				x += k
+				before := x == 0 || !is_ident_char(lc[x - 1])
+				rest := strings.trim_left_space(lc[x + len(p):])
+				if before && strings.has_prefix(rest, "=") do return true
+				k = x + 1
+			}
+			return false
+		}
+		add := ""
+		if !has(lc, on) do add = tcat(add, " ", on, "=1" if on == "von" else "=1m")
+		if !has(lc, off) do add = tcat(add, " ", off, "=0")
+		for k in i ..< j - 1 do append(&out, lines[k])
+		last := lines[j - 1]
+		if len(add) > 0 {
+			if p := strings.last_index_byte(last, ')'); p >= 0 do last = tcat(last[:p], add, last[p:])
+			else do last = tcat(last, add)
+		}
+		append(&out, last)
+		i = j
+	}
+	return strings.join(out[:], "\n", context.temp_allocator)
+}
+
+// "E_TAB n 0 TABLE {V(VLDO)} 200mV 1mV 1.4V {VREFCAP} 15.6V {VREFCAP+6mV}" (TI's TPS7H5020): a
+// TABLE with a parameter among its values, which ngspice's table model cannot read ("Bad real
+// value"), as a B source: "BE_TAB n 0 V = pwl(V(VLDO), 200mV, 1mV, 1.4V, {VREFCAP}, …)". pwl()
+// holds the end values beyond the table, as TABLE does.
+param_tables_as_pwl :: proc(text: string) -> string {
+	if !strings.contains(lower(text), "table") do return text
+	lines := split_lines(text)
+	out := make([dynamic]string, 0, len(lines), context.temp_allocator)
+	i := 0
+	for i < len(lines) {
+		j := i + 1
+		for j < len(lines) && strings.has_prefix(strings.trim_left_space(lines[j]), "+") do j += 1
+		t := strings.trim_left_space(lines[i])
+		card := t
+		for k in i + 1 ..< j do card = tcat(card, " ", strings.trim_left_space(lines[k])[1:])
+		if b, ok := table_pwl(card); ok {
+			append(&out, b)
+		} else {
+			for k in i ..< j do append(&out, lines[k])
+		}
+		i = j
+	}
+	return strings.join(out[:], "\n", context.temp_allocator)
+}
+
+@(private = "file")
+table_pwl :: proc(card: string) -> (string, bool) {
+	f, expr, vals, ok := table_split(card)
+	if !ok do return "", false
+	has_param := false
+	for v in vals do if strings.has_prefix(v, "{") do has_param = true
+	if !has_param do return "", false
+	kind := "V" if card[0] | 0x20 == 'e' else "I"
+	return fmt.tprintf("B%s %s %s %s = pwl(%s, %s)", f[0], f[1], f[2], kind, expr, strings.join(vals, ", ", context.temp_allocator)), true
+}
+
+// An E/G TABLE line ("E1 n+ n- TABLE {expr} (x,y) …", "= ((x,y)…)", "x y x y …"): its words,
+// the controlling expression without its braces, and the values in order (a braced one, a
+// parameter expression, with its braces).
+table_split :: proc(card: string) -> (f: []string, expr: string, vals: []string, ok: bool) {
+	if len(card) == 0 || (card[0] | 0x20 != 'e' && card[0] | 0x20 != 'g') do return
+	f = strings.fields(card, context.temp_allocator)
+	if len(f) < 5 || !strings.equal_fold(f[3], "table") do return
+	at := table_keyword_at(card)
+	if at < 0 do return
+	rest := card[at + 5:]
+	// the controlling expression in braces, then the pairs
+	o := strings.index_byte(rest, '{')
+	if o < 0 || len(strings.trim_space(rest[:o])) > 0 do return
+	depth, e := 0, -1
+	for c, k in rest[o:] {
+		if c == '{' do depth += 1
+		if c == '}' {depth -= 1; if depth == 0 {e = o + k; break}}
+	}
+	if e < 0 do return
+	expr = rest[o + 1:e]
+	pairs := rest[e + 1:]
+	// values: braced expressions or words, "(", ")", "," and "=" between them
+	out := make([dynamic]string, context.temp_allocator)
+	k := 0
+	for k < len(pairs) {
+		c := pairs[k]
+		if c == ' ' || c == '\t' || c == '(' || c == ')' || c == ',' || c == '=' {k += 1; continue}
+		if c == '{' {
+			d, m := 0, k
+			for m < len(pairs) {
+				if pairs[m] == '{' do d += 1
+				if pairs[m] == '}' {d -= 1; if d == 0 do break}
+				m += 1
+			}
+			if m >= len(pairs) do return
+			append(&out, pairs[k:m + 1]) // braced: substituted before pwl() reads its points
+			k = m + 1
+			continue
+		}
+		m := k
+		for m < len(pairs) && strings.index_byte(" \t(),={", pairs[m]) < 0 do m += 1
+		append(&out, pairs[k:m])
+		k = m
+	}
+	if len(out) < 2 || len(out) % 2 != 0 do return
+	return f, expr, out[:], true
+}
+
+// "Value = {TABLE (TEMP, -40.583,2.4998, …)}" (TI's REF7040): ngspice reads a function only
+// when its "(" follows the name ("mal formed E source"); in braces, the spaces between them
+// removed.
+func_spaces_closed :: proc(text: string) -> string {
+	if !strings.contains(text, "{") do return text
+	b := strings.builder_make(context.temp_allocator)
+	depth := 0
+	changed := false
+	i := 0
+	for i < len(text) {
+		c := text[i]
+		if c == '\n' do depth = 0 // a "{" left open on a comment line ends there
+		if c == '{' do depth += 1
+		if c == '}' && depth > 0 do depth -= 1
+		strings.write_byte(&b, c)
+		i += 1
+		if depth > 0 && is_ident_char(c) && (i < len(text) && (text[i] == ' ' || text[i] == '\t')) {
+			j := i
+			for j < len(text) && (text[j] == ' ' || text[j] == '\t') do j += 1
+			// a name, not a number's last digit ("2 (" stays): its first character a letter
+			s := i - 1
+			for s > 0 && is_ident_char(text[s - 1]) do s -= 1
+			if j < len(text) && text[j] == '(' && !(text[s] >= '0' && text[s] <= '9') {
+				i = j
+				changed = true
+			}
+		}
+	}
+	if !changed do return text
+	return strings.to_string(b)
+}
+
+// Where the TABLE keyword of an E/G line starts (-1 for none): a word of its own after the
+// element's name, not "TABLE" in that name ("E_VLDO_RECAP_TABLE2 … TABLE {V(VLDO)} …").
+table_keyword_at :: proc(l: string) -> int {
+	lc := lower(l)
+	f0 := strings.index_any(lc, " \t")
+	if f0 < 0 do return -1
+	for k := f0; k + 5 <= len(lc); k += 1 {
+		if lc[k:k + 5] != "table" || (lc[k - 1] != ' ' && lc[k - 1] != '\t') do continue
+		if k + 5 < len(lc) && is_ident_char(lc[k + 5]) do continue
+		return k
+	}
+	return -1
+}
+
+// "Q_U6_Q24 N06304 U6_N16946 U6_N15431 NPN8 {x1}" (TI's VCA824): ngspice takes a transistor's
+// area in braces for its model ("could not find a valid modelname") and reads it only as
+// "area={x1}"; a diode's area in a subcircuit too as a number ("DX 1", TI's OPA875).
+braced_area_named :: proc(text: string) -> string {
+	lines := split_lines(text)
+	changed := false
+	for &l in lines {
+		t := strings.trim_left_space(l)
+		diode := len(t) > 1 && t[0] | 0x20 == 'd'
+		if len(t) < 2 || (t[0] | 0x20 != 'q' && !diode) || (!diode && !strings.contains(t, "{")) do continue
+		f := strings.fields(t, context.temp_allocator)
+		first := 4 if t[0] | 0x20 == 'q' else 3 // the model's place, or later (Q's substrate)
+		for k in first + 1 ..< len(f) {
+			w := f[k]
+			if strings.contains_rune(w, '=') || f[k - 1] == "=" || (k + 1 < len(f) && strings.has_prefix(f[k + 1], "=")) do break
+			braced := strings.has_prefix(w, "{") && strings.has_suffix(w, "}")
+			if !braced && !(diode && k == first + 1 && is_number_word(w)) do continue
+			if !is_ident_start(f[k - 1][0]) || strings.contains_rune(f[k - 1], '=') do break
+			f[k] = tcat("area=", w)
+			l = strings.join(f, " ", context.temp_allocator)
+			changed = true
+			break
+		}
+	}
+	if !changed do return text
+	return strings.join(lines, "\n", context.temp_allocator)
+}
+
+// A SPICE number: "1", ".25", "2.5e-3", "10u" (digits or a point first, then digits, a point,
+// an exponent or a scale letter).
+@(private = "file")
+is_number_word :: proc(w: string) -> bool {
+	if len(w) == 0 do return false
+	c := w[0]
+	if !(c >= '0' && c <= '9') && !(c == '.' && len(w) > 1 && w[1] >= '0' && w[1] <= '9') do return false
+	for i in 1 ..< len(w) {
+		d := w[i]
+		if !(d >= '0' && d <= '9' || d == '.' || d == '+' || d == '-' || d >= 'a' && d <= 'z' || d >= 'A' && d <= 'Z') do return false
+	}
+	return true
+}
+
+// BSIM3 as PSpice names it (LEVEL=7, TI's CSD MOSFETs) or ngspice (LEVEL=8) as `to`: Xyce's
+// is 9 (it has no 7 or 8: "no valid model card"); ngspice's 8 (in PSpice's mode it reads 7 as
+// "level=8 version=3.2.4", a model it then cannot find: "could not find a valid modelname").
+bsim3_level :: proc(l: string, to: string) -> string {
+	low := lower(l)
+	for k := strings.index(low, "level"); k >= 0; {
+		j := k + 5
+		for j < len(low) && (low[j] == ' ' || low[j] == '\t') do j += 1
+		if (k == 0 || !is_ident_char(low[k - 1])) && j < len(low) && low[j] == '=' {
+			j += 1
+			for j < len(low) && (low[j] == ' ' || low[j] == '\t') do j += 1
+			e := j
+			for e < len(low) && low[e] >= '0' && low[e] <= '9' do e += 1
+			v := low[j:e]
+			if (v == "7" || v == "8") && v != to && (e == len(low) || !is_ident_char(low[e]) && low[e] != '.') do return tcat(l[:j], to, l[e:])
+			return l
+		}
+		n := strings.index(low[k + 5:], "level")
+		k = k + 5 + n if n >= 0 else -1
+	}
+	return l
+}
+
+// The MOSFET cards of a netlist (with their "+" lines) with BSIM3 as ngspice's LEVEL=8.
+bsim3_as_level8 :: proc(text: string) -> string {
+	low_all := lower(text)
+	if !strings.contains(low_all, "level") do return text
+	lines := split_lines(text)
+	in_mos, changed := false, false
+	for &l in lines {
+		low := lower(strings.trim_space(l))
+		if !strings.has_prefix(low, "+") {
+			g := strings.fields(replace_parens(low), context.temp_allocator)
+			in_mos = len(g) > 2 && g[0] == ".model" && (g[2] == "nmos" || g[2] == "pmos")
+		}
+		if !in_mos do continue
+		if n := bsim3_level(l, "8"); n != l {
+			l = n
+			changed = true
+		}
+	}
+	if !changed do return text
+	return strings.join(lines, "\n", context.temp_allocator)
 }

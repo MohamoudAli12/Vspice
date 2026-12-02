@@ -717,6 +717,7 @@ load_schematic_file :: proc(path: string) -> (s: Schematic, warnings: []string, 
 		sch, w, e := asc_import(data)
 		return sch, w[:], e
 	}
+	if why := unreadable_library(string(data)); len(why) > 0 && file_ext_lower(path) != "edn" do return {}, nil, tcat(base_name(path), why)
 	if is_netlist_ext(path) || (file_ext_lower(path) != "edn" && is_circuit_netlist(string(data))) {
 		sch, w, e := netlist_import(string(data))
 		return sch, w[:], e

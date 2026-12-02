@@ -568,6 +568,36 @@ Sources in subcircuits are not ramped, as in LTspice.
 
 ### 6.1 PSpice and LTspice models
 
+An imported library's parts keep their names. The subcircuits and models its parts are built
+from get the file's name in front (`TPS62480_TRANS__AND2_BASIC_GEN`): TI's files use the
+same names for other circuits (`D_D1` in 670 files, in 135 versions), and spicy finds a
+subcircuit by its name in all the libraries. A building block is a subcircuit or `.model` at
+the file's top level that a subcircuit of the file uses. A model a subcircuit defines inside
+itself stays as it is, and a `.model` with a subcircuit of the same name gets `<file>__m_`. The
+copy's first line says how many were renamed.
+
+**File › Import › Multiple SPICE models…** in the window, or `spicy --import-model a.lib b.lib
+… [--repair | --as-is]`, imports many files in one go. In the window you pick the files in the
+list (a click picks or puts back, Shift a range, Select all or Ctrl+A every model file of the
+folder) and say what to do with faults spicy can repair: repair the copies, import as they
+are, or leave those files out (the command line leaves them out unless `--repair` or
+`--as-is` is given). Each file is checked as when it is imported alone; a file that cannot be
+imported (a circuit, an encrypted or binary file) is named and left out with the reason. The
+symbols are written to `symbols/imported.edn` once at the end (1,510 files in about 6 s); the
+window shows the progress, and Stop keeps what was imported so far. The command's exit code
+is 1 when a file was left out.
+
+File › Import also has **SPICE model…** (one file), **LTspice schematic (.asc)…** and **SPICE
+netlist (.cir .net …)…** (opened as a schematic, as File › Open does).
+
+A large library starts as fast as a small one. spicy keeps two indexes in its state folder
+(`model-index.txt`, `symbol-index.txt`; under `SPICY_CONFIG_DIR/state` when that is set): the
+names, ports, pins and catalog values of each library's models, and the name, description,
+category and pins of each symbol, with each file's size and time. Starting, it reads those,
+and a model's cards or a symbol's drawing when one is first used. A file whose size or time
+changed is read in full and the index written again; the first start after an import does
+that (about 1.5 s for 1,500 libraries), later ones take about 0.1 s.
+
 Vendor models are written for PSpice or LTspice. spicy runs ngspice in its compatibility mode
 for the whole netlist when the netlist (or a file it `.include`s) needs one, and says so in the
 netlist's second line (`* LTspice models (…): spicy runs ngspice -D ngbehavior=lta`):
@@ -587,11 +617,13 @@ What each simulator runs (ngspice 47, Xyce 7.10, VACASK 0.3.4):
 | `mfg=`, `type=`, ratings (`Iave`, `Vpk`, `Vds`, `Ron`, `Qg`, `Vceo`, `Icrating` …) | Yes (`lta`) | Yes (ignored) | Yes (left out, as any parameter a VACASK device does not have) |
 | LTspice ideal diode: `D(Ron= Roff= Vfwd= …)` | Yes (`lta`: ngspice's `sidiode`) | No: a plain diode, a wrong result (warning) | No: a plain diode, a wrong result (warning) |
 | `VDMOS` | Yes | No (error before the run) | Yes |
-| `uplim()`, `dnlim()`, `uplim_tanh()`, `dnlim_tanh()` | Yes (`lta`) | No (error) | No B sources (error) |
-| `buf()`, `inv()`, `absdelay()`, `delay()`, `idt()`, `idtmod()`, `hypot()`, `round()`, `rand()`, `random()`, `white()` | No (error) | No (error) | No B sources (error) |
-| `sdt()`, `table()`, `atan2()` | No (error) | Yes | No B sources (error) |
-| `u()` | Yes | No (error) | No B sources (error) |
-| `if()`, `int()` | Yes (`psa`) | Yes | No B sources (error) |
+| PSpice `POLY`, `TABLE`, `VALUE` E/G sources | Yes (`psa`) | Yes (a `TABLE` as a B source with rounded corners, below) | Yes (Verilog-A, below) |
+| B sources (`V=…`, `I=…`) | Yes | Yes | Yes (Verilog-A, below), but not reading a current `I(…)` or a `.func` |
+| `uplim()`, `dnlim()`, `uplim_tanh()`, `dnlim_tanh()` | Yes (`lta`) | No (error) | No (error) |
+| `buf()`, `inv()`, `absdelay()`, `delay()`, `idt()`, `idtmod()`, `hypot()`, `round()`, `rand()`, `random()`, `white()` | No (error) | No (error) | `hypot()` yes, the others no (error) |
+| `sdt()`, `table()`, `atan2()` | No (error) | Yes | `atan2()` yes, the others no (error) |
+| `u()` | Yes | No (error) | Yes |
+| `if()`, `int()` | Yes (`psa`) | Yes | `if()` yes, `int()` no (error) |
 
 The errors and warnings come before the run, and only for what the circuit uses: a library's
 other subcircuits and models are not checked, as no simulator reads them. A function defined by a
@@ -599,8 +631,120 @@ other subcircuits and models are not checked, as no simulator reads them. A func
 equivalent the error gives it: `buf(x)` is `x>0.5 ? 1 : 0`, `inv(x)` is `x>0.5 ? 0 : 1`,
 `hypot(x,y)` is `sqrt(x*x+y*y)`.
 
+Vendor op-amp macromodels (Microchip's MCP6001 and MCP6021, for example) are built from PSpice
+`TABLE` sources used as near-ideal clamps: 1 nS on one side of a corner, 1 MS on the other.
+ngspice rounds the corners of its tables; spicy writes the tables for Xyce and VACASK as the same
+rounded curve (each corner rounded over a tenth of the shorter segment beside it), as Newton does
+not converge on a sharp one. A table written without its `=` (`TABLE {V(1,2)} ((-1,0)(1,1))`),
+with stray brackets, or a resistor's `TC 1m 1u` without its `=` are read as PSpice reads them.
+For Xyce, a netlist with such tables also gets `.options nonlin searchmethod=1` (a line search
+for the operating point), unless it sets `.options nonlin` itself.
+
+TI's macromodels add more PSpice forms, which spicy writes for each simulator:
+
+- Control pairs in brackets, `EGND 99 0 POLY (2) (3,0) (4,0) 0 .5 .5` and `ECMR 84 99 (2,99) 1`:
+  as plain nodes, for Xyce and VACASK.
+- Element lines indented with spaces: Xyce skips such a line without a word (the op-amp is gone
+  and the run "works"), so spicy writes them without the indent.
+- `.ALIAS TLV2432A TLV2432 SUBCKT`: a subcircuit of the new name calling the other one (ngspice
+  stops at `.ALIAS`, Xyce does not read it); VACASK and the parts picker know the name too.
+- `PWR(x,y)`, which is \|x\|^y: as `pow(abs(x),y)` for Xyce (whose `PWR` is x^y, no number for a
+  negative x) and VACASK.
+- F and H sources with a `POLY` of the currents of voltage sources: on VACASK, which has only
+  linear current-controlled sources, one per current, in parallel (F) or in series (H); a POLY
+  with products of currents is an error there.
+
+For Xyce, and for ngspice when a file has `.ALIAS`, spicy writes the `.include`'d files into the
+netlist (between `* from <file>` comments), so that these changes reach them; the files on disk
+stay as they are.
+
+VACASK has no behavioural sources: spicy writes each `POLY`, `TABLE` or `VALUE` source and each
+B source as a Verilog-A module of its own, embedded in the netlist (`spicy_bs.va`), with the
+nodes it reads as its terminals and the parameters it reads as instance parameters. VACASK
+compiles it with OpenVAF on the first run (under a second) and keeps the result
+(`spicy_bs.osdi` in the run folder) until the file changes.
+
 `spicy --check-model <file>` and the import report list the ideal diodes, VDMOS models and
 LTspice functions of a library under "To check yourself".
+
+Diodes Inc.'s catalogue file (all its parts in one file) has faults that `--repair` fixes in the
+copy it imports:
+
+- A complementary MOSFET pair written as two subcircuits of one name (`*NMOS .SUBCKT DMC4040SSD`,
+  then `*PMOS .SUBCKT DMC4040SSD`): `DMC4040SSD_N` and `DMC4040SSD_P`, as Diodes names its
+  other pairs.
+- `TERMINALS  D  G  S` without its `*` (a transmission line to SPICE): a comment.
+- `.nodeset R3_N 1`: `.nodeset V(R3_N)=1`.
+- `BOLTZ` and `ECHARGE`, which no simulator here defines: their values.
+- `MODEL FORMAT  SPICE3` without its `*`: a comment.
+- A card with no name, `.MODEL D ( IS=… )` (a model named `D`, which other parts then pick up):
+  named as the part on its `*SRC=` line.
+- A number with two exponents, `TC1=1.42E-3e-3`: the first, as ngspice reads it (Xyce and VACASK
+  stop at it).
+- A second, different pair under a name already used: `<name>_2_N` and `<name>_2_P`.
+
+and it lists the subcircuits encrypted for PSpice (`$CDNENCSTART`). No other simulator can read
+them: to ngspice, Xyce and VACASK they are empty, so the part would "work" with no current, and
+a netlist with one stops with an error that names it. They get no symbol, nor do helpers named
+`$…`. It also lists, to check yourself, PSpice digital models (`UGATE`, `UIO` …, which no
+simulator here runs), forms only SIMetrix reads (`lncosh()`, `GAUSS()` of one value) and junction
+potentials below 1 mV (`VJ=4.441E-016`, a fitting tool's zero).
+
+For each simulator, spicy also writes subcircuits without LTspice's ratings on resistors,
+capacitors and inductors (`tol=`, `pwr=`), with a node named `TEMP` as `TEMP_n` (in PSpice's
+mode ngspice reads `V(TEMP)` as the temperature) and, for ngspice, OrCAD's `$N_0002` nodes as
+`_N_0002` (ngspice drops a node that starts with `$` in a subcircuit), a `.param pi` when a
+parameter uses `pi` (ngspice's parameters have none) and `TC=a,b` on a capacitor or inductor as
+`tc1=a tc2=b` (ngspice reads no other form). A dual transistor whose pin list names two
+pins `C1` gets a pin for each.
+
+Xyce and VACASK stop at more of PSpice's forms, which spicy writes for them:
+
+- A port named twice on a `.subckt` line (`… COM NC NC VS …`): the second its own node, joined
+  to the first by a 0 V source.
+- A default that is the parameter itself, `PARAMS: TAMB={TAMB}` (PSpice takes the caller's
+  value): the default 0, and the X lines that call it pass the caller's `TAMB`.
+- `PARAMS:VDD=1` without a space: `PARAMS: VDD=1`.
+- For VACASK: `PULSE 0 1 0 1n …` without brackets read as `PULSE(…)`; braces inside an
+  expression (`{{T}*1e9}`) as parentheses; `M=` on a transistor
+  as `$mfactor`; `TC=a,b` on a capacitor or inductor as `tc1`, `tc2`; `IC=` on one, and
+  `.nodeset` in a subcircuit, left out; switch parameters its switch lacks (LTspice's `ilimit`)
+  left out, with a comment.
+
+A capacitor's `IC=` acts at the operating point in Xyce (as in PSpice), not in ngspice or
+VACASK: a vendor model with one can show a different operating point in Xyce.
+
+TI's PSpice library has more forms that `--repair` fixes in the copy:
+
+- `.PARAM ptrc1 5.77e-3` without `=` (ngspice and Xyce stop): `ptrc1=5.77e-3`.
+- `PARAMS: PARAMS:  T=5` on an X line: one.
+- A blank line between a `.model` line and its `+` lines (ngspice ends the card there, without
+  its parameters): removed.
+- `.IC V(Qint) {VSS}` without `=` (Xyce stops): `V(Qint)={VSS}`.
+- A Latin-1 non-breaking space (byte A0) in a line: a space. A byte-order mark: removed.
+- A file whose lines end in CR alone: read as lines (also without `--repair`).
+
+The check reads an X line with its `+` lines and without its `;` comment, `PARAMS: T = 20N`,
+elements on ports named `+` and `-` and names with `$` (`VH4$TP_CCVS`); an encrypted block's
+lines count once, as the encrypted subcircuit, and `DELAY()` in a digital U device is PSpice's
+own. An encrypted library (`<Encrypted Library>`) is refused, as is any other binary file. A `.PARAM` outside the subcircuits (TI's `UCC2893`) goes into each
+subcircuit that uses it.
+
+At netlist time, for ngspice: `TC=a,b` on a resistor as `tc1`, `tc2` too; a subcircuit whose
+name has `-`, `/`, `.` or `+` renamed with `_` (with a `.param` inside, ngspice cannot find it);
+`VON=1 VOFF=0` added to a VSWITCH without them (PSpice's defaults; ngspice stops); a `TABLE` with
+a parameter among its points as a B source `pwl()`; `TABLE (…)` in an expression as `TABLE(…)`;
+a transistor's area in braces, `Q1 C B E NPN8 {x1}`, and a diode's in a subcircuit, `DX 1`, as
+`area=` (ngspice reads it as part of the model's name); BSIM3 as LEVEL=7 (PSpice) as 8 (in
+PSpice's mode ngspice makes 7 a model it cannot find).
+For Xyce: `DC=5` on a source as `DC 5`; a `TABLE` with a parameter as Xyce's own
+`TABLE {x} = (x1,y1) …`; BSIM3 as LEVEL=7 (PSpice) or 8 as 9. For VACASK: `DC=5`; `IF(a,b,c)`
+in a parameter as `((a) ? (b) : (c))`; spaces inside braces on an element line; a node whose
+name starts with a digit (`1P125VREF`) as `n_1p125vref`; `.ic` in a subcircuit left out with a
+warning; LEVEL=7 as BSIM3 (its parameters checked, as for BSIM4); `I(VSENSE)` in an expression
+through a CCVS onto a node of its own; `TABLE()` and `PWR()` in an expression.
+A simulator's errors show with their reasons: Xyce's "Netlist error, line 37: Invalid DC value",
+ngspice's "Error in netlist line no. 77: Undefined parameter [rlineov]".
 
 LTspice's instance parameters of a part (its `SpiceLine`: `10u Rser=5m Lser=1n`) are read by no
 other simulator. An imported `.asc` file or SPICE netlist gives them to the part's non-ideal

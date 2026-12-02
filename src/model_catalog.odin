@@ -36,6 +36,7 @@ Catalog_Row :: struct {
 	desc:   string,
 	sheet:  string, // the datasheet the user gave it (a link or a file), "" for none
 	file:   string,
+	subckt: bool, // a subcircuit: the user may give it any kind (an op-amp of MOSFETs sorted as a MOSFET)
 	mine:   bit_set[Row_Field],
 	// what the file states (before what the user gave): the model table compares with it
 	file_kind:   string,
@@ -98,9 +99,14 @@ kind_def :: proc(name: string) -> ^Kind_Def {
 }
 
 // The kinds a row of this kind may be given in the model table: those of the same device (a
-// diode stays a diode).
-kinds_like :: proc(kind: string) -> []string {
+// diode stays a diode); a subcircuit any kind but a switch, as what it holds does not say what
+// it is (an op-amp made of MOSFETs, a MOSFET with a diode in it).
+kinds_like :: proc(kind: string, subckt := false) -> []string {
 	out := make([dynamic]string, context.temp_allocator)
+	if subckt {
+		for x in KINDS do if x.device != "SW" do append(&out, x.name)
+		return out[:]
+	}
 	k := kind_def(kind)
 	if k == nil do return out[:]
 	for x in KINDS do if x.device == k.device do append(&out, x.name)
@@ -145,46 +151,59 @@ catalog_rows :: proc() -> []Catalog_Row {
 	info := model_info_load()
 	context.allocator = virtual.arena_allocator(&c.arena)
 	seen := make(map[string]bool, 1024, context.temp_allocator)
-	// the libraries file by file (model_lib keeps a file's entries together): what a file's
-	// subcircuits use is part of them, not a part of its own
-	for i := 0; i < len(model_lib); {
-		j := i + 1
-		for j < len(model_lib) && model_lib[j].file == model_lib[i].file && model_lib[j].origin == model_lib[i].origin do j += 1
-		group := model_lib[i:j]
-		called := subckts_called(group)
-		used := make(map[string]bool, 64, context.temp_allocator)
-		for &e in group do if e.subckt {
-			q := make([dynamic]string, context.temp_allocator)
-			card_refs(&q, e.text)
-			for w in q do used[w] = true
-		}
-		for &e in group {
-			if seen[e.name] do continue // the first of a name is the one used (lib_find)
-			seen[e.name] = true
-			if (e.subckt && called[e.name]) || (!e.subckt && used[e.name]) do continue
-			row, ok := catalog_row(&e)
-			if !ok do continue
-			if mi, has := info[e.name]; has do model_info_apply(&row, mi)
-			row.symbol = row_symbol(&e, row.kind)
-			append(&c.rows, row)
-		}
-		i = j
+	// what a file's subcircuits use is part of them, not a part of its own (e.inner)
+	for &e in model_lib {
+		if seen[e.name] do continue // the first of a name is the one used (lib_find)
+		seen[e.name] = true
+		if e.inner do continue
+		row, ok := catalog_row(&e)
+		if !ok do continue
+		if mi, has := info[e.name]; has do model_info_apply(&row, mi)
+		row.symbol = row_symbol(&e, row.kind)
+		append(&c.rows, row)
 	}
 	return c.rows[:]
 }
 
 // A library entry as a row (strings in the context allocator); false: no kind spicy knows.
+// What a catalog row takes from an entry's cards, for the model index: its device
+// (entry_device) and the card's values for the ratings, "dev\x1fkey=value\x1f…".
+CATALOG_KEYS :: [?]string{"vrev", "bv", "iave", "ipk", "vceo", "icrating", "vds", "ron", "mfg", "type"}
+
+catalog_entry_info :: proc(e: ^Lib_Entry) -> string {
+	b := strings.builder_make(context.temp_allocator)
+	strings.write_string(&b, entry_device(e))
+	params := card_values(e)
+	for k in CATALOG_KEYS do if v, has := params[k]; has {
+		strings.write_byte(&b, 0x1f)
+		strings.write_string(&b, tcat(k, "=", v))
+	}
+	return strings.to_string(b)
+}
+
 catalog_row :: proc(e: ^Lib_Entry) -> (row: Catalog_Row, ok: bool) {
-	dev := entry_device(e)
+	// from the model index without its cards, or from the cards
+	dev: string
+	params: map[string]string
+	if e.stub && len(e.cat) > 0 {
+		params = make(map[string]string, 8, context.temp_allocator)
+		parts := strings.split(e.cat, "\x1f", context.temp_allocator)
+		dev = parts[0]
+		for x in parts[1:] do if eq := strings.index_byte(x, '='); eq > 0 do params[x[:eq]] = x[eq + 1:]
+	} else {
+		entry_load(e)
+		dev = entry_device(e)
+		params = card_values(e)
+	}
 	if len(dev) == 0 do return
 	row.name = strings.clone(entry_display_name(e))
 	row.key = strings.clone(e.name)
 	row.file = strings.clone(base_name(e.file) if e.origin != .Builtin else "built-in")
+	row.subckt = e.subckt
 	for &r in row.rating do r = math.nan_f64()
 	desc := ""
 	cat := ""
 	if len(e.src) > 0 do cat, desc = src_ratings(e.src, &row.rating)
-	params := card_values(e)
 	// the model's own values, for what the vendor's line does not state
 	if !e.subckt {
 		set :: proc(row: ^Catalog_Row, r: Rating, params: map[string]string, keys: ..string) {
@@ -220,7 +239,11 @@ entry_device :: proc(e: ^Lib_Entry) -> string {
 		case "D":
 			if !diode_like(e) do return "SUB"
 			return e.dev
-		case "NPN", "PNP", "NMOS", "PMOS", "NJF", "PJF": return e.dev
+		case "NPN", "PNP", "NMOS", "PMOS", "NJF", "PJF":
+			// a transistor: three or four terminals, or a few more (a MOSFET's thermal nodes)
+			// with one or two transistors in it; many transistors behind more terminals are
+			// something else (an op-amp, a driver)
+			if len(e.ports) <= 4 || transistor_count(e) < 3 do return e.dev
 		}
 		if _, ok := opamp_symbol(e, e.name, ""); ok do return "OPAMP"
 		return "SUB"
@@ -230,6 +253,18 @@ entry_device :: proc(e: ^Lib_Entry) -> string {
 	case "VDMOS": return "PMOS" if strings.contains(lower(e.text), "pchan") else "NMOS"
 	}
 	return ""
+}
+
+@(private = "file")
+transistor_count :: proc(e: ^Lib_Entry) -> int {
+	n := 0
+	for l, i in spice_lines(e.text) {
+		if i == 0 || len(l) == 0 do continue
+		switch l[0] {
+		case 'M', 'm', 'Q', 'q', 'J', 'j': n += 1
+		}
+	}
+	return n
 }
 
 // A subcircuit with diodes in it that is a diode: two ports, or more (a dual diode, BAV99) of
@@ -412,11 +447,11 @@ card_values :: proc(e: ^Lib_Entry) -> map[string]string {
 // kind's generic one when the model fits it.
 @(private = "file")
 row_symbol :: proc(e: ^Lib_Entry, kind: string) -> string {
-	if s := symbol_find(entry_display_name(e)); s != nil && entry_fits_symbol(e, s) do return s.name
-	if s := symbol_find(e.name); s != nil && entry_fits_symbol(e, s) do return s.name
+	if s := symbol_find_index(entry_display_name(e)); s != nil && entry_fits_symbol(e, s) do return s.name
+	if s := symbol_find_index(e.name); s != nil && entry_fits_symbol(e, s) do return s.name
 	k := kind_def(kind)
 	if k == nil || len(k.symbol) == 0 do return ""
-	if s := symbol_find(k.symbol); s != nil && entry_fits_symbol(e, s) do return s.name
+	if s := symbol_find_index(k.symbol); s != nil && entry_fits_symbol(e, s) do return s.name
 	return ""
 }
 
@@ -502,7 +537,7 @@ model_info_load :: proc() -> map[string]Model_Info {
 model_info_apply :: proc(row: ^Catalog_Row, mi: Model_Info) {
 	// a kind of another device is not taken (a diode stays a diode)
 	if .Kind in mi.has {
-		for k in kinds_like(row.kind) do if k == mi.kind {
+		for k in kinds_like(row.kind, row.subckt) do if k == mi.kind {
 			row.kind = strings.clone(mi.kind)
 			row.mine += {.Kind}
 		}
@@ -569,8 +604,8 @@ model_info_set :: proc(key: string, fields: map[string]string) -> string {
 			mi.has -= {.Kind}
 			if len(t) == 0 || t == row.file_kind do continue
 			ok := false
-			for x in kinds_like(row.file_kind) do if x == t do ok = true
-			if !ok do return tcat("kind ", t, ": ", row.name, " can be ", strings.join(kinds_like(row.file_kind), ", ", context.temp_allocator))
+			for x in kinds_like(row.file_kind, row.subckt) do if x == t do ok = true
+			if !ok do return tcat("kind ", t, ": ", row.name, " can be ", strings.join(kinds_like(row.file_kind, row.subckt), ", ", context.temp_allocator))
 			mi.kind = t
 			mi.has += {.Kind}
 		case k == "datasheet":

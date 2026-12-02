@@ -9,24 +9,31 @@ import "core:strings"
 // Their errors go through cli_fail like every command's (as text unless --edn or --json is
 // given), with the same exit codes.
 
-// --import-model <file> [--repair | --as-is], --check-model <file>
+// --import-model <file> … [--repair | --as-is], --check-model <file>
 cli_import_model :: proc(args: []string) {
 	check := args[0] == "--check-model"
-	USAGE :: "usage: spicy --import-model <file.lib> [--repair | --as-is]  /  spicy --check-model <file.lib>"
+	USAGE :: "usage: spicy --import-model <file.lib> … [--repair | --as-is]  /  spicy --check-model <file.lib>"
 	repair, as_is := false, false
-	file := ""
+	files := make([dynamic]string) // not temporary: cli_import_many frees that after each file
 	for a in args[1:] {
 		switch a {
 		case "--repair": repair = true
 		case "--as-is": as_is = true
 		case:
-			if len(file) > 0 || strings.has_prefix(a, "--") do cli_usage(USAGE)
-			file = a
+			if strings.has_prefix(a, "--") do cli_usage(USAGE)
+			append(&files, a)
 		}
 	}
-	if len(file) == 0 || (repair && as_is) || (check && (repair || as_is)) do cli_usage(USAGE)
+	if len(files) == 0 || (repair && as_is) || (check && (repair || as_is || len(files) > 1)) do cli_usage(USAGE)
+	if len(files) > 1 {
+		cli_import_many(files[:], repair, as_is)
+		return
+	}
+	file := files[0]
 	text, ok := read_text(file, context.temp_allocator)
 	if !ok do cli_fail(EXIT_FILE, "file", tcat("cannot read ", file))
+	if why := unreadable_library(text); len(why) > 0 do cli_fail(EXIT_PROBLEMS, "unreadable", tcat(file, why))
+	text = cr_only_lines(text)
 	if is_circuit_netlist(text) {
 		cli_fail(EXIT_PROBLEMS, "not-a-library", fmt.tprintf("%s is a circuit, not a model library: open it (spicy %s) or run it (spicy --run %s)", file, file, file))
 	}
@@ -47,9 +54,35 @@ cli_import_model :: proc(args: []string) {
 	if !imported do cli_fail(EXIT_PROBLEMS, "import", res.message)
 	fmt.println("copied to", res.file)
 	if res.repaired > 0 do fmt.printfln("repaired %d fault(s) in the copy (spicy --check-model %s lists them)", res.repaired, file)
+	if res.renamed > 0 do fmt.printfln("named %d subcircuit(s) and model(s) used inside its parts after the file (\"%s<name>\"): other libraries use the same names", res.renamed, res.prefix)
 	if len(rep.checks) > 0 do fmt.printfln("%d thing(s) to check yourself, not changed (spicy --check-model %s lists them)", len(rep.checks), file)
 	for n in res.symbols do fmt.println("symbol  ", n)
 	for n in res.models do fmt.println("model   ", n)
+}
+
+// Several model files imported at once: each as one alone, their symbols written once at
+// the end (thousands of files take seconds, not one write of symbols/imported.edn each). A
+// file that cannot be imported is named and left out; the exit code says some were.
+@(private = "file")
+cli_import_many :: proc(files: []string, repair, as_is: bool) {
+	batch: Import_Batch
+	failed, done, symbols_made := 0, 0, 0
+	for file in files {
+		defer free_all(context.temp_allocator)
+		res, why := import_one_of_many(file, .Repair if repair else .As_Is if as_is else .Leave_Out, &batch)
+		if strings.has_suffix(why, "spicy can repair") do why = tcat(why, " (--repair)")
+		if len(why) > 0 {
+			fmt.printfln("not imported  %s: %s", file, why)
+			failed += 1
+			continue
+		}
+		done += 1
+		symbols_made += len(res.symbols)
+		fmt.printfln("imported      %s: %d symbol(s), %d model(s)", file, len(res.symbols), len(res.models))
+	}
+	if !import_batch_write(&batch) do cli_fail(EXIT_FILE, "write", "cannot write symbols/imported.edn")
+	fmt.printfln("%d file(s) imported (%d symbol(s)), %d not", done, symbols_made, failed)
+	if failed > 0 do os.exit(EXIT_PROBLEMS)
 }
 
 // --embed <file.edn> [--update]: refreshes the copies of models and symbols saved in a

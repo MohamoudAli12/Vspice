@@ -58,6 +58,48 @@ fi
 # table with that search, and a double-click on its row places it
 run search "place/component;type:1N4742;click:0.307,0.33;dblclick:0.3,0.254"
 shots="$shots search"
+# Help › Settings (settings.edn): an editor, here a terminal one in a terminal (stand-ins that
+# note how they were started), and SPICY_EDITOR first when it is set
+if [ "$(uname)" = Linux ]; then
+	mkdir -p "$work/bin"
+	for p in wezterm nvim myedit; do printf '#!/bin/sh\necho "%s $*" >>"%s/calls.txt"\n' "$p" "$work" >"$work/bin/$p"; chmod +x "$work/bin/$p"; done
+	PATH="$work/bin:$PATH" run settings "help/settings"
+	SPICY_EDITOR="$work/bin/myedit -w" PATH="$work/bin:$PATH" run settings2 "help/settings"
+	PATH="$work/bin:$PATH" run configdir "help/config-folder"
+	# :ui :editor of settings.edn, and a toolbar of the user's items
+	mkdir -p "$work/cfg2"
+	printf '{:ui {:editor "myedit --cfg" :toolbar [:open :sep "res" "njf" {:action "file/export-netlist" :label "Netlist"} :run]}}\n' >"$work/cfg2/settings.edn"
+	SPICY_CONFIG_DIR="$work/cfg2" PATH="$work/bin:$PATH" run toolbar "help/settings"
+	shots="$shots toolbar"
+	sleep 1
+	if ! grep -q "^myedit --cfg .*/cfg2/settings.edn" "$work/calls.txt"; then
+		echo "FAIL: settings.edn :ui :editor was not used"
+		cat "$work/calls.txt"
+		exit 1
+	fi
+	if ! grep -q "^wezterm start --cwd .* -- .*/nvim .*/settings.edn" "$work/calls.txt" 2>/dev/null ||
+		! grep -q "^myedit -w .*/settings.edn" "$work/calls.txt" ||
+		! grep -q "^wezterm start --cwd .*/cfg$" "$work/calls.txt"; then
+		echo "FAIL: Help › Settings / Config folder did not start an editor or terminal"
+		cat "$work/calls.txt" 2>/dev/null
+		exit 1
+	fi
+fi
+# File › Import › Multiple SPICE models…: Select all, Import, then Import (faults repaired): two
+# libraries in, a circuit left out
+mkdir -p "$work/libs" "$work/cfg"
+printf '.SUBCKT GA1 A B\nR1 A B 1k\n.ENDS\n' >"$work/libs/ga.lib"
+printf '.SUBCKT GF1 A B\n.PARAM ptrc1 7e-3\nR1 A B {1k*(1+ptrc1)}\n.ENDS\n' >"$work/libs/gf.lib"
+printf 'a circuit\nV1 1 0 1\nR1 1 0 1k\n.op\n.end\n' >"$work/libs/gc.cir"
+# (the file dialog starts in the open schematic's folder)
+cp "$root/examples/rc_lowpass.edn" "$work/libs/"
+run importmany "menu:File/Import/Multiple SPICE models…;click:0.281,0.736;click:0.711,0.777;click:0.726,0.754" "$work/libs/rc_lowpass.edn"
+shots="$shots importmany"
+if [ ! -f "$work/cfg/data/models/ga.lib" ] || ! grep -q "Repaired by spicy" "$work/cfg/data/models/gf.lib" 2>/dev/null || [ -f "$work/cfg/data/models/gc.cir" ]; then
+	echo "FAIL: File › Import › Multiple SPICE models… did not import ga.lib and gf.lib (repaired) and leave out gc.cir"
+	ls "$work/cfg/data/models"
+	exit 1
+fi
 if ! grep -q "placing zener with the model 1N4742" "$work/cfg/state/spicy.log"; then
 	echo "FAIL: typing 1N4742 into the parts search did not lead to a 1N4742 to place"
 	grep -i "placing\|error" "$work/cfg/state/spicy.log" | tail -5

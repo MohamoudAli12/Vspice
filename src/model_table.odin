@@ -149,7 +149,7 @@ mt_load :: proc() {
 					if ok do continue
 				}
 				if !ok {
-					row = {name = entry_display_name(&e), key = e.name, kind = e.model_type if !e.subckt else "Subcircuit"}
+					row = {name = entry_display_name(&e), key = e.name, kind = e.model_type if !e.subckt else "Subcircuit", subckt = e.subckt}
 					for &x in row.rating do x = math.nan_f64()
 					row.file_rating = row.rating
 					row.file_kind = row.kind
@@ -524,7 +524,7 @@ mt_editor :: proc(r: Rect, row: ^Catalog_Row) -> (enter: bool) {
 	if mt.ed_key != row.key {
 		// a newly selected model: its values into the fields
 		mt.ed_key = strings.clone(row.key, mt_alloc())
-		mt.ed_kinds = kinds_like(row.file_kind)
+		mt.ed_kinds = kinds_like(row.file_kind, row.subckt)
 		mt.ed_kinds = slice.clone(mt.ed_kinds, mt_alloc())
 		mt.ed_kind = 0
 		for k, i in mt.ed_kinds do if k == row.kind do mt.ed_kind = i
@@ -556,7 +556,12 @@ mt_editor :: proc(r: Rect, row: ^Catalog_Row) -> (enter: bool) {
 	}
 	lab(&l1, "Kind")
 	kr := cut_left(&l1, kw)
-	if len(mt.ed_kinds) > 1 do combo("mt.ed.kind", kr, mt.ed_kinds, &mt.ed_kind)
+	if len(mt.ed_kinds) > 1 {
+		// the kind spicy found, marked: picking it again goes back to it
+		shown := make([]string, len(mt.ed_kinds), context.temp_allocator)
+		for k, i in mt.ed_kinds do shown[i] = tcat(k, " (automatic)") if k == row.file_kind else k
+		combo("mt.ed.kind", kr, shown, &mt.ed_kind)
+	}
 	else do text_in(kr, fit_text(row.kind, kr.w - 8, fs(0.9)), th.fg, 0, fs(0.9), 4)
 	for q in Rating {
 		if q not_in device_ratings(row.file_kind) do continue

@@ -208,6 +208,7 @@ part_cell :: proc(s: ^Symbol, k: string, r: Rect, d: ^Doc) -> bool {
 	// the symbol, fitted into the top of the cell
 	pad := 10 * ui_scale
 	sr := Rect{r.x + pad, r.y + pad, r.w - 2 * pad, 64 * ui_scale - pad}
+	symbol_ready(s) // its graphics (a symbol from the index has its name and kind only)
 	ext := s.hi - s.lo
 	if ext.x > 0 || ext.y > 0 {
 		z := min(sr.w / max(ext.x, 0.01), sr.h / max(ext.y, 0.01))
@@ -247,6 +248,7 @@ kind_cell :: proc(e: ^Part_Entry, r: Rect) {
 	pad := 10 * ui_scale
 	sr := Rect{r.x + pad, r.y + pad, r.w - 2 * pad, 64 * ui_scale - pad}
 	col := th.fg if h else mix(th.panel, th.fg, 0.85)
+	symbol_ready(e.s)
 	if s := e.s; s != nil && (s.hi.x > s.lo.x || s.hi.y > s.lo.y) {
 		ext := s.hi - s.lo
 		z := min(sr.w / max(ext.x, 0.01), sr.h / max(ext.y, 0.01), 12 * ui_scale)

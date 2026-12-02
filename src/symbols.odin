@@ -56,6 +56,9 @@ Symbol :: struct {
 	ref_at:   [2]f32,
 	value_at: [2]f32,
 	has_ref_at, has_value_at: bool,
+	stub:     bool, // from the symbol index: name, desc, category, prefix, key, value and kind only (symbol_ready reads the rest)
+	src_at:   [2]int, // where its map is in source (offset, length)
+	pin_count: int, // a stub's number of pins (its pins are read with the rest)
 	lo, hi:   [2]f32, // bounds (unrotated)
 	source:   string, // file it came from
 	edn:      string, // the symbol's map as written (copied into schematics that use it)
@@ -81,8 +84,30 @@ PROBE_NAMES := [Probe]string{.Device = "device", .Source = "source", .None = "no
 symbols: [dynamic]Symbol
 symbols_gen: int // bumped whenever symbols change (the parts picker rebuilds its list then)
 
+symbol_at: map[string]int // each symbol's place in symbols (its name: the symbol's own string)
+
+// A symbol into the library; one of the same name is replaced.
+symbol_add :: proc(s: Symbol) {
+	if i, has := symbol_at[s.name]; has && i < len(symbols) && symbols[i].name == s.name {
+		symbols[i] = s
+	} else {
+		symbol_at[s.name] = len(symbols)
+		append(&symbols, s)
+	}
+	symbols_gen += 1
+}
+
+// The symbol as it is: from the symbol index, its name, kind, pin count and models only.
+symbol_find_index :: proc(name: string) -> ^Symbol {
+	if i, ok := symbol_at[name]; ok && i < len(symbols) && symbols[i].name == name do return &symbols[i]
+	return nil
+}
+
 symbol_find :: proc(name: string) -> ^Symbol {
-	for &s in symbols do if s.name == name do return &s
+	if i, ok := symbol_at[name]; ok && i < len(symbols) && symbols[i].name == name {
+		symbol_ready(&symbols[i])
+		return &symbols[i]
+	}
 	return nil
 }
 
@@ -90,6 +115,7 @@ user_symbols_dir :: proc() -> string {return path_join(data_dir(), "symbols")}
 
 symbols_load :: proc() {
 	clear(&symbols)
+	clear(&symbol_at)
 	symbols_gen += 1
 	parse_symbols(DEFAULT_SYMBOLS, "built-in symbols")
 	dirs := make([dynamic]string, context.temp_allocator)
@@ -100,13 +126,18 @@ symbols_load :: proc() {
 	}
 	append(&dirs, ud)
 	for f in S.symbol_folders do append(&dirs, f)
+	sx := symbol_index_begin()
+	defer symbol_index_end(&sx)
+	// the toolbar's parts (settings.edn) are symbols
+	defer for it in S.toolbar_items do if it.kind == .Part && symbol_find_index(it.name) == nil {
+		config_error(fmt.tprintf("settings.edn: :ui :toolbar: no symbol \"%s\" (spicy --list symbols)", it.name))
+	}
 	for d in dirs {
 		_, files := list_dir(d, {"edn"})
 		for f in files {
 			p := path_join(d, f)
-			text, ok := read_text(p, context.temp_allocator)
-			if !ok do continue
-			parse_symbols(strings.clone(text), p)
+			// unchanged since the symbol index was written: from the index (symbol_index.odin)
+			if !symbols_add_file(p, &sx) do continue
 			watch_file(p, symbols_reload)
 		}
 	}
@@ -170,14 +201,7 @@ parse_symbols :: proc(text, src: string) {
 		s, ok := symbol_from_edn(m, src, fmt.tprintf("%s, symbol %d", src, idx + 1))
 		if !ok do continue
 		s.edn = strings.clone(edn_to_string(m, context.allocator))
-		// replace an existing symbol with the same name
-		replaced := false
-		for &x in symbols do if x.name == s.name {
-			x = s
-			replaced = true
-		}
-		if !replaced do append(&symbols, s)
-		symbols_gen += 1
+		symbol_add(s)
 	}
 }
 
@@ -488,6 +512,8 @@ symbol_to_edn :: proc(s: ^Symbol) -> string {
 symbol_file_put :: proc(path, head: string, names, texts: []string) -> bool {
 	keep := make([dynamic]string, context.temp_allocator)
 	comments := head
+	replacing := make(map[string]bool, len(names), context.temp_allocator)
+	for x in names do replacing[x] = true
 	if old, ok := read_text(path, context.temp_allocator); ok {
 		lines := split_lines(old)
 		k := 0
@@ -495,10 +521,7 @@ symbol_file_put :: proc(path, head: string, names, texts: []string) -> bool {
 		if k > 0 do comments = tcat(strings.join(lines[:k], "\n", context.temp_allocator), "\n")
 		if v, err := edn_parse(old, context.temp_allocator); len(err) == 0 && edn_is_coll(v) {
 			for m in v.items {
-				nm := edn_str(m, "name")
-				replaced := false
-				for x in names do if x == nm do replaced = true
-				if replaced do continue
+				if replacing[edn_str(m, "name")] do continue
 				// kept as written (its layout and comments inside)
 				if m.end > m.start && m.end <= len(old) {
 					append(&keep, tcat(" ", old[m.start:m.end]))

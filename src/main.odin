@@ -19,10 +19,11 @@ usage:
   spicy --run <file> [--sim <id>] [--csv out.csv]
                                            simulate without the GUI and list (or save) the results
   spicy --import-asc <in.asc> <out.edn>    convert an LTspice schematic
-  spicy --import-model <file> [--repair | --as-is]
-                                           add a SPICE model file (symbols for its subcircuits); a
+  spicy --import-model <file> … [--repair | --as-is]
+                                           add SPICE model files (symbols for their subcircuits); a
                                            file with faults is only imported with --repair (the copy
-                                           repaired, the file unchanged) or --as-is
+                                           repaired, the file unchanged) or --as-is; of several, a
+                                           file that cannot be imported is named and left out
   spicy --check-model <file>               report a model file's faults and what --repair would do
   spicy --embed <file.edn> [--update]      save copies of the models and symbols it uses in it
                                            (--update: the library's versions of those that differ)

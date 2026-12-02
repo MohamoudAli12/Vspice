@@ -2,6 +2,7 @@ package spicy
 
 import "core:fmt"
 import "core:strings"
+import "core:unicode/utf8"
 
 // Repairs of a vendor's SPICE model library at import (File › Import SPICE model…,
 // --import-model, --check-model): faults ngspice lets through, often silently losing a value,
@@ -17,11 +18,15 @@ Repair_Kind :: enum u8 {
 	Run_Together,      // "Inc. … *SYM=HZEN .SUBCKT DI_X 1 2": a header run onto a label line
 	Model_After_Ends,  // ".ENDS X" then ".MODEL ZDiode …", the name used by other parts too
 	Name_From_Src,     // "*SRC=BZT52C20T;DI_BZT52C20T…" over ".SUBCKT DI_BZT52C20" (a copy's name)
+	Complementary,     // "*NMOS .SUBCKT DMC4040SSD …" then "*PMOS .SUBCKT DMC4040SSD …": a pair under one name
 	Local_Model_Name,  // "D1 1 2 SMCJ26A" in a subcircuit whose only model is SMCJ26AQ
 	Misspelt_Subckt,   // ".SUBCKET X 1 2"
 	Port_Assignments,  // ".SUBCKT DMG1012T D=10 G=20 S=30": the ports written as parameters
 	Label_Line,        // "Inc. BJTs": text outside .model / .subckt
 	Comment_In_Card,   // a comment line between the "+" lines of a card
+	Params_Twice,      // "PARAMS: PARAMS: T=5"
+	Param_No_Equals,   // ".PARAM ptrc1 5.77e-3"
+	Blank_In_Card,     // ".model PNP8 pnp", a blank line, "+ is=…" (TI's VCA820)
 	Plus_In_Line,      // "RC=0.015  +CJE=250E-12": two lines run together
 	Missing_Equals,    // "NE 1.33"
 	Duplicate_Param,   // "TR=250u … TR=23.7E-9"
@@ -32,15 +37,23 @@ Repair_Kind :: enum u8 {
 	Numeric_Name,      // ".MODEL 5401 PNP": a number to SPICE
 	Duplicate_Card,    // the same card again, unchanged
 	Nbv,               // a diode with BV and N≠1 but no NBV
+	Nodeset_Form,      // ".nodeset R3_N 1": the form is V(R3_N)=1
+	Missing_Model_Name, // ".MODEL D ( IS=…" under "*SRC=SBR8U60P5;…": a model named D
+	Double_Exponent,    // "TC1=1.42E-3e-3": a number with two exponents
+	Constant_Name,     // "{BOLTZ*300.15/ECHARGE}": names no simulator here defines
 	// to check (not changed)
 	Type_Vs_Description,
 	Differing_Duplicate,
 	Undefined_Model,
 	Capacitance_Unit,
 	Implausible_N,
+	Implausible_Vj,
+	Digital_Model,
+	Simetrix_Form,
 	Lt_Ideal_Diode,
 	Vdmos_Model,
 	Lt_Function,
+	Encrypted,
 }
 
 FIRST_CHECK :: Repair_Kind.Type_Vs_Description
@@ -69,10 +82,14 @@ repair_kind_text :: proc(k: Repair_Kind) -> string {
 	case .Glued_Ends: return ".ENDS on the same line as a card (put on its own line)"
 	case .Model_After_Ends: return "models after their subcircuit's .ENDS, under a name other parts use too (moved inside: SPICE gives every part the first)"
 	case .Name_From_Src: return "parts named as an earlier part (renamed to the name on their *SRC= line)"
+	case .Complementary: return "N- and P-channel halves of a complementary pair under one name (renamed <name>_N and <name>_P, as Diodes names other pairs: SPICE gives every part the first)"
 	case .Local_Model_Name: return "elements naming a model their subcircuit lacks (its only unused model of that kind used)"
 	case .Simulator_Line: return ".SIMULATOR lines (made comments: no simulator here knows them)"
 	case .Label_Line: return "text outside .model and .subckt (made comments: it reads as a circuit element)"
 	case .Comment_In_Card: return "comment lines between a card's \"+\" lines (moved before the card)"
+	case .Param_No_Equals: return ".PARAM lines without \"=\" (\".PARAM ptrc1 5.77e-3\" made \"ptrc1=5.77e-3\": ngspice and Xyce stop at them)"
+	case .Params_Twice: return "\"PARAMS:\" twice on an X line (one kept: ngspice and Xyce read the second as a parameter)"
+	case .Blank_In_Card: return "blank lines between a card's \"+\" lines (removed: ngspice ends the card there, without its parameters)"
 	case .Plus_In_Line: return "\"+\" in the middle of a line (removed: ngspice ignores \"+CJE=…\" and so loses the value)"
 	case .Missing_Equals: return "parameters without \"=\" (\"NE 1.33\" made \"NE=1.33\")"
 	case .Duplicate_Param: return "parameters given twice (the last kept, as PSpice and ngspice do; Xyce stops)"
@@ -82,15 +99,23 @@ repair_kind_text :: proc(k: Repair_Kind) -> string {
 	case .Stray_Ends: return ".ENDS outside a subcircuit (removed)"
 	case .Numeric_Name: return "model names that are numbers (renamed: SPICE reads them as values)"
 	case .Duplicate_Card: return "cards given twice, unchanged (the copies removed)"
+	case .Missing_Model_Name: return "model cards with no name (\".MODEL D (IS=…\": a model named D, which other parts then use): named as the part on their *SRC= line"
+	case .Nodeset_Form: return ".NODESET / .IC as \"node value\" (made V(node)=value: every simulator stops at the other form)"
+	case .Constant_Name: return "BOLTZ and ECHARGE, which no simulator here defines (their values written in: 1.380649e-23, 1.602176634e-19)"
 	case .Nbv: return "diodes with BV but no NBV (NBV=1 added: PSpice's default; ngspice would take N and can stall)"
 	case .Type_Vs_Description: return "NPN/PNP cards whose description says the other type"
 	case .Differing_Duplicate: return "names defined more than once with different values (spicy uses the first)"
 	case .Undefined_Model: return "models or subcircuits used but defined nowhere"
+	case .Double_Exponent: return "numbers with two exponents (\"TC1=1.42E-3e-3\": the first kept, as ngspice reads it; Xyce and VACASK stop)"
+	case .Implausible_Vj: return "junction potentials (VJ, VJE, VJC, VJS, PB) below 1 mV (4.441E-016 is a fitting tool's zero: the model may not converge)"
+	case .Digital_Model: return "PSpice digital models (UGATE, UIO, DINPUT …): no simulator here runs them"
+	case .Simetrix_Form: return "forms only SIMetrix reads (lncosh(), GAUSS() of one value): no simulator here runs them"
 	case .Implausible_N: return "diodes with an emission coefficient N below 0.01 or above 100000 (a unit wrong?)"
 	case .Capacitance_Unit: return "capacitances of a millifarad or more (a unit like \"p\" missing?)"
 	case .Lt_Ideal_Diode: return "LTspice ideal diodes (Ron, Roff, Vfwd …): ngspice runs them; Xyce and VACASK simulate a plain diode instead"
 	case .Vdmos_Model: return "VDMOS power MOSFETs (LTspice's): ngspice and VACASK run them, Xyce does not"
 	case .Lt_Function: return "functions only LTspice has, which a simulator here lacks"
+	case .Encrypted: return "subcircuits encrypted for PSpice ($CDNENCSTART): no simulator here can read them (they would run as empty parts)"
 	}
 	return ""
 }
@@ -114,28 +139,52 @@ element_like :: proc(t: string) -> bool {
 	if len(t) == 0 || !is_ident_start(t[0]) do return false
 	f := strings.fields(t, context.temp_allocator)
 	if len(f) < 3 do return false
-	// a name as SPICE reads it, up to the space; "+" and "-" too ("GVO+" in TI's models)
-	for i in 0 ..< len(f[0]) do if !is_ident_char(f[0][i]) && f[0][i] != '+' && f[0][i] != '-' do return false
+	// a name as SPICE reads it, up to the space; "+", "-" and "$" too ("GVO+" in TI's models,
+	// "VH4$TP_CCVS" in their CCVS from schematics)
+	for i in 0 ..< len(f[0]) do if !is_ident_char(f[0][i]) && f[0][i] != '+' && f[0][i] != '-' && f[0][i] != '$' do return false
+	// "d6 + V+ dx", "E + - VALUE = {…}": ports named "+" and "-" (TI's op-amps)
+	if (f[1] == "+" || f[1] == "-") && len(f) >= 4 do return true
 	alnum := false
 	for i in 0 ..< len(f[1]) do if is_ident_char(f[1][i]) do alnum = true
 	return alnum
 }
 
+// An element line with the "+" lines after it ("X_U1 a b" then "+ c $G_DPWR $G_DGND DFFR", TI's
+// schematic exports), ";" comments cut from each.
+@(private = "file")
+with_cont :: proc(L: []Rline, k: int) -> string {
+	cut :: proc(t: string) -> string {
+		if c := strings.index_byte(t, ';'); c >= 0 do return t[:c]
+		return t
+	}
+	if k + 1 >= len(L) || !strings.has_prefix(L[k + 1].text, "+") do return L[k].text
+	b := strings.builder_make(context.temp_allocator)
+	strings.write_string(&b, cut(L[k].text))
+	for j := k + 1; j < len(L) && strings.has_prefix(L[j].text, "+"); j += 1 {
+		strings.write_byte(&b, ' ')
+		strings.write_string(&b, cut(L[j].text[1:]))
+	}
+	return strings.to_string(b)
+}
+
 // The names an element line may use as its model or subcircuit: Q c b e [s] model, D a k model,
 // M d g s b model, J d g s model, X … subckt.
 @(private = "file")
-model_candidates :: proc(t: string) -> []string {
+model_candidates :: proc(t_in: string) -> []string {
+	// "X1 1 10 11 12 14 MUX1/BB ; One of four muxes" (TI's BB.LIB): the comment is not a name
+	t := t_in
+	if k := strings.index_byte(t, ';'); k > 0 do t = t[:k]
 	f := strings.fields(replace_parens(t), context.temp_allocator)
 	out := make([dynamic]string, context.temp_allocator)
 	if len(f) < 3 do return out[:]
 	if f[0][0] | 0x20 == 'x' {
-		// the last word that is not a parameter
-		for k := len(f) - 1; k >= 2; k -= 1 {
-			if strings.contains_rune(f[k], '=') || f[k] == "=" || (k + 1 < len(f) && f[k + 1] == "=") do continue
-			if lower(f[k]) == "params:" do continue
-			append(&out, lower(f[k]))
-			break
+		// the last word before the parameters ("PARAMS: DELAY = 20N": "20N" is not the name)
+		last := ""
+		for k in 1 ..< len(f) {
+			if strings.contains_rune(f[k], '=') || lower(f[k]) == "params:" || (k + 1 < len(f) && f[k + 1] == "=") do break
+			last = f[k]
 		}
+		if len(last) > 0 do append(&out, lower(last))
 		return out[:]
 	}
 	from := element_model_field(f[0][0])
@@ -220,6 +269,29 @@ model_repair :: proc(text: string, replacing := "") -> (fixed: string, rep: Repa
 	blocks, drop := repair_blocks(L[:], &rep)
 	repair_undefined(L[:], blocks[:], drop, replacing, &rep)
 	repair_lt_functions(L[:], drop, &rep)
+	// encrypted subcircuits: named once each
+	{
+		sub := ""
+		named := make(map[string]bool, 8, context.temp_allocator)
+		for l, k in L {
+			if drop[k] do continue
+			low := lower(l.text)
+			if strings.has_prefix(low, ".subckt") {
+				f := strings.fields(l.text, context.temp_allocator)
+				sub = f[1] if len(f) > 1 else ""
+			}
+			if strings.contains(low, "cdnenc") && len(sub) > 0 && !named[lower(sub)] {
+				named[lower(sub)] = true
+				add_item(&rep, .Encrypted, l.n, sub, "")
+			}
+			if len(low) > 0 && low[0] != '*' {
+				if why := simetrix_form(low); len(why) > 0 && !named[tcat("#sx ", lower(sub))] {
+					named[tcat("#sx ", lower(sub))] = true
+					add_item(&rep, .Simetrix_Form, l.n, sub, why)
+				}
+			}
+		}
+	}
 
 	for len(L) > 0 && len(L[len(L) - 1].text) == 0 do pop(&L)
 	b := strings.builder_make()
@@ -243,18 +315,44 @@ repair_split :: proc(text: string, rep: ^Repair_Report) -> [dynamic]Rline {
 	part := ""
 	for raw, i in split_lines(text) {
 		r := raw
+		if i == 0 do r = strings.trim_prefix(r, "\xef\xbb\xbf") // a UTF-8 byte-order mark
 		tt := strings.trim_space(r)
 		if lt := lower(tt); strings.has_prefix(lt, ".model") || strings.has_prefix(lt, ".subc") {
 			f := strings.fields(replace_parens(tt), context.temp_allocator)
 			part = f[1] if len(f) > 1 else ""
 		}
 		if len(tt) > 0 && tt[0] != '*' && tt[0] != ';' {
-			if strings.contains(r, "\u00a0") || strings.contains(r, "µ") || strings.contains(r, "μ") {
+			latin1 := !utf8.valid_string(r) && (strings.index_byte(r, 0xa0) >= 0 || strings.index_byte(r, 0xb5) >= 0)
+			if latin1 || strings.contains(r, "\u00a0") || strings.contains(r, "µ") || strings.contains(r, "μ") {
+				if latin1 {
+					// Latin-1, not UTF-8: 0xA0 a non-breaking space, 0xB5 "µ" (TI's lmg3410r050)
+					r, _ = strings.replace_all(r, "\xa0", " ")
+					r, _ = strings.replace_all(r, "\xb5", "u")
+				}
 				r, _ = strings.replace_all(r, "\u00a0", " ")
 				r, _ = strings.replace_all(r, "µ", "u")
 				r, _ = strings.replace_all(r, "μ", "u")
 				d := strings.trim_space(r)
 				add_item(rep, .Non_Ascii, i + 1, part, d[:min(40, len(d))])
+			}
+			// ".PARAM  ptrc1   5.77e-3" (TI's CSD MOSFETs): PSpice reads it, ngspice and Xyce stop
+			if strings.has_prefix(lower(tt), ".param") && len(tt) > 6 && (tt[6] == ' ' || tt[6] == '\t') && !strings.contains_rune(tt, '=') {
+				// without its "; temp coef" comment, which goes after it
+				val, cmt := tt[6:], ""
+				if c := strings.index_byte(val, ';'); c >= 0 do val, cmt = val[:c], tcat(" ", val[c:])
+				if eq := param_with_equals(val); strings.contains_rune(eq, '=') {
+					r = tcat(tt[:6], " ", eq, cmt)
+					add_item(rep, .Param_No_Equals, i + 1, part, strings.trim_space(tt[6:]))
+				}
+			}
+			// "+ DELAY PARAMS: PARAMS:  T=5" (TI's schematic exports): ngspice and Xyce take the
+			// second as a parameter
+			if p := strings.index(lower(r), "params:"); p >= 0 {
+				rest := strings.trim_left_space(r[p + 7:])
+				if len(rest) >= 7 && strings.equal_fold(rest[:7], "params:") {
+					r = tcat(r[:p + 7], " ", strings.trim_left_space(rest[7:]))
+					add_item(rep, .Params_Twice, i + 1, part, "")
+				}
 			}
 			lr := lower(r)
 			// ".SUBCKT"/".MODEL" after text on a line that is no card: on its own line
@@ -288,6 +386,14 @@ repair_split :: proc(text: string, rep: ^Repair_Report) -> [dynamic]Rline {
 repair_lines :: proc(pre: []Rline, rep: ^Repair_Report) -> [dynamic]Rline {
 	L := make([dynamic]Rline)
 	in_card := false
+	// BOLTZ and ECHARGE, unless the file defines them itself
+	consts := [2][2]string{{"boltz", "1.380649e-23"}, {"echarge", "1.602176634e-19"}}
+	defines := [2]bool{}
+	for pr in pre {
+		lt := lower(strings.trim_space(pr.text))
+		if !strings.has_prefix(lt, ".param") do continue
+		for c, k in consts do if strings.contains(lt, tcat(c[0], "=")) || strings.contains(lt, tcat(c[0], " =")) do defines[k] = true
+	}
 	part := "" // the card or subcircuit the line belongs to (for the report)
 	for pr in pre {
 		t := strings.trim_space(pr.text)
@@ -311,6 +417,70 @@ repair_lines :: proc(pre: []Rline, rep: ^Repair_Report) -> [dynamic]Rline {
 		if strings.has_prefix(low, ".simulator") {
 			add_item(rep, .Simulator_Line, n, "", t)
 			t = tcat("* ", t)
+		}
+		// ".nodeset R3_N 1" (Diodes' AS431): ".nodeset V(R3_N)=1"
+		if (strings.has_prefix(low, ".nodeset ") || strings.has_prefix(low, ".ic ")) && strings.index_any(t, "(=") < 0 {
+			f := strings.fields(t, context.temp_allocator)
+			if len(f) >= 3 && len(f) % 2 == 1 {
+				nb := strings.builder_make()
+				strings.write_string(&nb, f[0])
+				for k := 1; k + 1 < len(f); k += 2 do fmt.sbprintf(&nb, " V(%s)=%s", f[k], f[k + 1])
+				add_item(rep, .Nodeset_Form, n, part, t)
+				t = strings.to_string(nb)
+				low = lower(t)
+			}
+		}
+		// ".IC V(Qint) {VSS}" (TI's latches): ".IC V(Qint)={VSS}" (Xyce stops at the other)
+		if (strings.has_prefix(low, ".nodeset") || strings.has_prefix(low, ".ic")) && len(low) > 4 && !strings.contains_rune(t, '=') && strings.contains_rune(t, '(') {
+			nb := strings.builder_make()
+			k := 0
+			changed := false
+			for k < len(t) {
+				c := t[k]
+				strings.write_byte(&nb, c)
+				k += 1
+				// after a "V(…)": the spaces before its value as "="
+				if c == ')' {
+					j := k
+					for j < len(t) && (t[j] == ' ' || t[j] == '\t') do j += 1
+					if j > k && j < len(t) && t[j] != ')' {
+						strings.write_byte(&nb, '=')
+						k = j
+						changed = true
+					}
+				}
+			}
+			if changed {
+				add_item(rep, .Nodeset_Form, n, part, t)
+				t = strings.to_string(nb)
+				low = lower(t)
+			}
+		}
+		if len(t) > 0 && t[0] != '*' {
+			for c, k in consts {
+				if defines[k] || !strings.contains(low, c[0]) do continue
+				nb := strings.builder_make()
+				found := false
+				for i := 0; i < len(t); i += 1 {
+					e := i + len(c[0])
+					if e <= len(t) && strings.equal_fold(t[i:e], c[0]) && (i == 0 || !is_ident_char(t[i - 1])) && (e == len(t) || !is_ident_char(t[e])) {
+						// not where it is the name being defined
+						r := strings.trim_left_space(t[e:])
+						if !strings.has_prefix(r, "=") || strings.has_prefix(r, "==") {
+							strings.write_string(&nb, c[1])
+							i = e - 1
+							found = true
+							continue
+						}
+					}
+					strings.write_byte(&nb, t[i])
+				}
+				if found {
+					add_item(rep, .Constant_Name, n, part, strings.to_upper(c[0], context.temp_allocator))
+					t = strings.to_string(nb)
+					low = lower(t)
+				}
+			}
 		}
 		if strings.has_prefix(low, ".model") do in_card = true
 		else if len(t) > 0 && t[0] != '+' && t[0] != '*' do in_card = false
@@ -352,18 +522,39 @@ repair_lines :: proc(pre: []Rline, rep: ^Repair_Report) -> [dynamic]Rline {
 	return L
 }
 
+// "TERMINALS  D  G  S" without its "*" (Diodes' DMP2067LSS): a T element (a transmission line)
+// to SPICE, which has too few nodes; "MODEL FORMAT  SPICE3" (DMC3060LVT_P) likewise.
+@(private = "file")
+pin_label_line :: proc(t: string) -> bool {
+	f := strings.fields(t, context.temp_allocator)
+	if len(f) < 2 do return false
+	w := strings.trim_right(lower(f[0]), ":")
+	if w == "model" && strings.trim_right(lower(f[1]), ":") == "format" do return true // "MODEL FORMAT  SPICE3"
+	return w == "terminals" || w == "terminal" || w == "pin_order" || w == "pins" || w == "nodes"
+}
+
 // Stage 2: where each subcircuit ends (a missing .ENDS, a stray one), and text outside the
 // cards (label lines, made comments).
 @(private = "file")
 repair_subckt_ends :: proc(L: []Rline, rep: ^Repair_Report) -> [dynamic]Rline {
 	out := make([dynamic]Rline)
-	label :: proc(rep: ^Repair_Report, out: ^[dynamic]Rline, l: Rline) {
-		add_item(rep, .Label_Line, l.n, "", l.text[:min(40, len(l.text))])
+	// the lines of a block encrypted for PSpice ($CDNENCSTART … $CDNENCFINISH, hex) are made
+	// comments too, but not listed: the block is listed once as encrypted
+	enc := make([]bool, len(L))
+	in_enc := false
+	for l, k in L {
+		u := strings.has_prefix(l.text, "$CDNENC")
+		if u && strings.has_prefix(l.text, "$CDNENCSTART") do in_enc = true
+		enc[k] = in_enc
+		if u && strings.has_prefix(l.text, "$CDNENCFINISH") do in_enc = false
+	}
+	label :: proc(rep: ^Repair_Report, out: ^[dynamic]Rline, l: Rline, quiet := false) {
+		if !quiet do add_item(rep, .Label_Line, l.n, "", l.text[:min(40, len(l.text))])
 		append(out, Rline{tcat("* ", l.text), l.n})
 	}
 	is_body_text :: proc(t: string) -> bool {return len(t) > 0 && t[0] != '*' && t[0] != '.' && t[0] != '+'}
 	all_refs := make(map[string]bool) // every name an element uses, anywhere
-	for l in L do if element_like(l.text) do for c in model_candidates(l.text) do all_refs[c] = true
+	for _, k in L do if t := with_cont(L, k); element_like(t) do for c in model_candidates(t) do all_refs[c] = true
 	i := 0
 	for i < len(L) {
 		t := L[i].text
@@ -376,11 +567,11 @@ repair_subckt_ends :: proc(L: []Rline, rep: ^Repair_Report) -> [dynamic]Rline {
 				// no .ends: the subcircuit ends after its last element and the last model its
 				// elements use (the vendor's next part follows)
 				refs := make(map[string]bool)
-				for k in i + 1 ..< j do if element_like(L[k].text) do for c in model_candidates(L[k].text) do refs[c] = true
+				for k in i + 1 ..< j do if wc := with_cont(L, k); element_like(wc) do for c in model_candidates(wc) do refs[c] = true
 				last = i
 				for k in i + 1 ..< j {
 					x := L[k].text
-					if element_like(x) do last = k
+					if element_like(with_cont(L, k)) do last = k
 					else if strings.has_prefix(lower(x), ".model") {
 						f := strings.fields(replace_parens(x), context.temp_allocator)
 						if len(f) >= 2 && refs[lower(f[1])] do last = k
@@ -408,7 +599,7 @@ repair_subckt_ends :: proc(L: []Rline, rep: ^Repair_Report) -> [dynamic]Rline {
 				add_item(rep, .Missing_Ends, L[i].n, f[1] if len(f) > 1 else "", "")
 			}
 			for k in i ..= min(last, len(L) - 1) {
-				if is_body_text(L[k].text) && !element_like(L[k].text) do label(rep, &out, L[k])
+				if is_body_text(L[k].text) && (enc[k] || !element_like(with_cont(L, k)) || pin_label_line(L[k].text)) do label(rep, &out, L[k], enc[k])
 				else do append(&out, L[k])
 			}
 			if last != j || j >= len(L) do append(&out, Rline{".ENDS", L[min(last, len(L) - 1)].n})
@@ -420,7 +611,7 @@ repair_subckt_ends :: proc(L: []Rline, rep: ^Repair_Report) -> [dynamic]Rline {
 			i += 1
 			continue
 		}
-		if is_body_text(t) do label(rep, &out, L[i])
+		if is_body_text(t) do label(rep, &out, L[i], enc[i])
 		else do append(&out, L[i])
 		i += 1
 	}
@@ -549,7 +740,7 @@ repair_models_after_ends :: proc(L: []Rline, rep: ^Repair_Report) -> [dynamic]Rl
 				m = e
 			}
 		} else if d >= 1 {
-			if element_like(L[k].text) do for c in model_candidates(L[k].text) do refs[c] = true
+			if t := with_cont(L, k); element_like(t) do for c in model_candidates(t) do refs[c] = true
 			else if strings.has_prefix(lw, ".model") {
 				f := strings.fields(replace_parens(L[k].text), context.temp_allocator)
 				if len(f) > 1 do here[lower(f[1])] = true
@@ -585,7 +776,7 @@ repair_model_cards :: proc(L: []Rline, rep: ^Repair_Report) -> [dynamic]Rline {
 			else if len(x) > 0 {
 				add_item(rep, .Comment_In_Card, L[k].n, "", "")
 				append(&out, L[k])
-			}
+			} else do add_item(rep, .Blank_In_Card, L[k].n, "", "")
 		}
 		fields0 := strings.fields(replace_parens(card[0].text), context.temp_allocator)
 		name := fields0[1] if len(fields0) > 1 else ""
@@ -619,6 +810,27 @@ repair_model_cards :: proc(L: []Rline, rep: ^Repair_Report) -> [dynamic]Rline {
 		}
 		for k in ([]string{"CJO", "CJ0", "CJE", "CJC", "CJS", "CGSO", "CGDO", "CGBO", "CBD", "CBS", "CJ"}) {
 			if v, ok := parse_eng(params[k]); ok && v >= 1e-3 do add_item(rep, .Capacitance_Unit, card[0].n, name, tcat(k, "=", params[k]))
+		}
+		for k in ([]string{"VJ", "VJE", "VJC", "VJS", "PB"}) {
+			if v, ok := parse_eng(params[k]); ok && v < 1e-3 do add_item(rep, .Implausible_Vj, card[0].n, name, tcat(k, "=", params[k]))
+		}
+		switch typ {
+		case "UGATE", "UGFF", "UEFF", "UIO", "DINPUT", "DOUTPUT", "UTGATE", "UADC", "UDAC", "UROM", "URAM", "UPLD", "UWDTH", "UDLY":
+			add_item(rep, .Digital_Model, card[0].n, name, typ)
+		}
+		// "TC1=1.42E-3e-3": up to the second exponent
+		for &c in card {
+			for sp in spans_of(c.text, params_from(c.text)) {
+				tok := c.text[sp[0]:sp[1]]
+				eq := strings.index_byte(tok, '=')
+				if eq <= 0 do continue
+				v := tok[eq + 1:]
+				cut := double_exponent_cut(v)
+				if cut < 0 do continue
+				add_item(rep, .Double_Exponent, c.n, name, tok)
+				c.text = tcat(c.text[:sp[0] + eq + 1 + cut], c.text[sp[0] + eq + 1 + len(v):])
+				break // the spans changed: one a line (the vendors' files have one)
+			}
 		}
 		if depth == 0 && (typ == "NPN" || typ == "PNP") {
 			// the description just above: the comment lines before the card
@@ -763,6 +975,41 @@ repair_blocks :: proc(L: []Rline, rep: ^Repair_Report) -> ([dynamic]Card_Block, 
 	}
 	top := make(map[string]bool)
 	for b in blocks do top[lower(b.name)] = true
+	// ".MODEL D ( IS=…": the part's name from its *SRC= line
+	for &b in blocks {
+		t := L[b.start].text
+		if !strings.has_prefix(lower(t), ".model") do continue
+		f := strings.fields(t, context.temp_allocator)
+		if len(f) < 3 do continue
+		// the type word, then "(" or a parameter: no name before it
+		ty := f[1]
+		if p := strings.index_byte(ty, '('); p > 0 do ty = ty[:p]
+		at := len(f[0]) + strings.index(t[len(f[0]):], ty) // after ".MODEL" (which has a D)
+		after := strings.trim_left_space(t[at + len(ty):])
+		if !strings.has_prefix(after, "(") && !strings.contains(strings.fields(after, context.temp_allocator)[0] if len(after) > 0 else "", "=") do continue
+		f[1] = ty
+		switch upper(f[1]) {
+		case "D", "NPN", "PNP", "NMOS", "PMOS", "NJF", "PJF":
+		case: continue
+		}
+		part := ""
+		for k := b.start - 1; k >= 0 && k >= b.start - 10; k -= 1 {
+			x := L[k].text
+			if len(x) == 0 do continue
+			if x[0] != '*' do break
+			if strings.has_prefix(upper(x), "*SRC=") {
+				g := strings.split(x[5:], ";", context.temp_allocator)
+				if len(g) >= 2 && len(strings.trim_space(g[1])) > 0 do part = strings.trim_space(g[1])
+				else do part = strings.trim_space(g[0])
+				break
+			}
+		}
+		if len(part) == 0 || top[lower(part)] do continue
+		L[b.start].text = tcat(t[:at], part, " ", t[at:])
+		add_item(rep, .Missing_Model_Name, L[b.start].n, part, tcat("was .MODEL ", f[1]))
+		b.name = part
+		top[lower(part)] = true
+	}
 	drop := make(map[int]bool) // line indices
 	first := make(map[string]int) // name -> block index
 	defined := make(map[string]bool)
@@ -772,18 +1019,36 @@ repair_blocks :: proc(L: []Rline, rep: ^Repair_Report) -> ([dynamic]Card_Block, 
 		if fi, ok := first[n]; ok {
 			// a copy's name over another part's description: the name the description gives
 			if nn := src_name(L[:], b.start); len(nn) > 0 && !strings.equal_fold(nn, b.name) && !top[lower(nn)] {
-				t := L[b.start].text
-				k := strings.index(t, b.name)
-				L[b.start].text = tcat(t[:k], nn, t[k + len(b.name):])
-				if e := L[b.end - 1].text; strings.has_prefix(lower(e), ".ends") {
-					if k = strings.index(e, b.name); k > 0 do L[b.end - 1].text = tcat(e[:k], nn, e[k + len(b.name):])
-				}
+				rename_block(L, b, nn)
 				add_item(rep, .Name_From_Src, L[b.start].n, b.name, tcat("now ", nn))
 				top[lower(nn)] = true
 				defined[lower(nn)] = true
 				first[lower(nn)] = bi
 				blocks[bi].name = nn
 				continue
+			}
+			// the halves of a complementary MOSFET pair (Diodes' DMC4040SSD): <name>_N, <name>_P
+			pf, pb := block_mos_polarity(L, blocks[fi]), block_mos_polarity(L, b)
+			if len(pf) > 0 && len(pb) > 0 && pf != pb {
+				nf, nb := tcat(b.name, "_", pf), tcat(b.name, "_", pb)
+				// a second, different pair under the name (DMC1030UFDB: a later revision):
+				// <name>_2_N, <name>_2_P
+				for k := 2; k < 10 && (top[lower(nf)] || top[lower(nb)]); k += 1 {
+					nf, nb = fmt.tprintf("%s_%d_%s", b.name, k, pf), fmt.tprintf("%s_%d_%s", b.name, k, pb)
+				}
+				if !top[lower(nf)] && !top[lower(nb)] {
+					rename_block(L, blocks[fi], nf)
+					rename_block(L, b, nb)
+					add_item(rep, .Complementary, L[blocks[fi].start].n, b.name, tcat("now ", nf))
+					add_item(rep, .Complementary, L[b.start].n, b.name, tcat("now ", nb))
+					blocks[fi].name = nf
+					blocks[bi].name = nb
+					for x in ([]string{nf, nb}) {top[lower(x)] = true; defined[lower(x)] = true}
+					first[lower(nf)] = fi
+					first[lower(nb)] = bi
+					delete_key(&first, n)
+					continue
+				}
 			}
 			if blocks[fi].key == b.key {
 				add_item(rep, .Duplicate_Card, L[b.start].n, b.name, fmt.tprintf("as at line %d", L[blocks[fi].start].n))
@@ -792,6 +1057,14 @@ repair_blocks :: proc(L: []Rline, rep: ^Repair_Report) -> ([dynamic]Card_Block, 
 				add_item(rep, .Differing_Duplicate, L[b.start].n, b.name, fmt.tprintf("also at line %d", L[blocks[fi].start].n))
 			}
 			continue
+		}
+		// a copy of a renamed half (the pair given twice): dropped as one
+		if p := block_mos_polarity(L, b); len(p) > 0 && b.start > 0 {
+			if hi, ok := first[lower(tcat(b.name, "_", p))]; ok && blocks[hi].key == b.key {
+				add_item(rep, .Duplicate_Card, L[b.start].n, b.name, fmt.tprintf("as at line %d", L[blocks[hi].start].n))
+				for k in b.start ..< b.end do drop[k] = true
+				continue
+			}
 		}
 		first[n] = bi
 	}
@@ -805,6 +1078,33 @@ repair_blocks :: proc(L: []Rline, rep: ^Repair_Report) -> ([dynamic]Card_Block, 
 		rep.checks = kept
 	}
 	return blocks, drop
+}
+
+// A card's name on its first line (and on its .ENDS) as nn.
+@(private = "file")
+rename_block :: proc(L: []Rline, b: Card_Block, nn: string) {
+	t := L[b.start].text
+	k := strings.index(t, b.name)
+	if k < 0 do return
+	L[b.start].text = tcat(t[:k], nn, t[k + len(b.name):])
+	if e := L[b.end - 1].text; strings.has_prefix(lower(e), ".ends") {
+		if k = strings.index(e, b.name); k > 0 do L[b.end - 1].text = tcat(e[:k], nn, e[k + len(b.name):])
+	}
+}
+
+// "N" for a subcircuit whose MOSFET models are all NMOS, "P" for all PMOS, else "".
+@(private = "file")
+block_mos_polarity :: proc(L: []Rline, b: Card_Block) -> string {
+	if !strings.has_prefix(lower(L[b.start].text), ".subckt") do return ""
+	n, p := false, false
+	for x in L[b.start:b.end] {
+		if !strings.has_prefix(lower(x.text), ".model") do continue
+		f := strings.fields(replace_parens(lower(x.text)), context.temp_allocator)
+		if len(f) < 3 do continue
+		if f[2] == "nmos" do n = true
+		if f[2] == "pmos" do p = true
+	}
+	return "N" if n && !p else "P" if p && !n else ""
 }
 
 // Model names that are numbers (".MODEL 5401 PNP", a number to SPICE) get an "M" before them
@@ -871,12 +1171,13 @@ repair_undefined :: proc(L: []Rline, blocks: []Card_Block, drop: map[int]bool, r
 			g := strings.fields(replace_parens(L[k].text), context.temp_allocator)
 			if strings.has_prefix(lk, ".model") && len(g) > 2 do append(&models, Local{lower(g[1]), upper(g[2])})
 			else if strings.has_prefix(lk, ".subckt") && len(g) > 1 do subs[lower(g[1])] = true
-			else if element_like(L[k].text) do for c in model_candidates(L[k].text) do used[c] = true
+			else if t := with_cont(L, k); element_like(t) do for c in model_candidates(t) do used[c] = true
 		}
 		for k in li + 1 ..< e {
 			l := &L[k]
-			if !element_like(l.text) do continue
-			cands := model_candidates(l.text)
+			lt := with_cont(L, k)
+			if !element_like(lt) do continue
+			cands := model_candidates(lt)
 			if len(cands) == 0 do continue
 			letter := l.text[0] | 0x20
 			found := false
@@ -926,8 +1227,11 @@ repair_lt_functions :: proc(L: []Rline, drop: map[int]bool, rep: ^Repair_Report)
 	for l in L do append(&texts, l.text)
 	funcs := defined_funcs(texts[:])
 	sub := ""
+	digital := false // in a PSpice digital U device ("+ CASE(UPDN, DELAY(…))": PSpice's own syntax)
 	for l, k in L {
 		if drop[k] || len(l.text) == 0 || l.text[0] == '*' do continue
+		if l.text[0] != '+' do digital = l.text[0] | 0x20 == 'u'
+		if digital do continue
 		low := lower(l.text)
 		if strings.has_prefix(low, ".subckt") {
 			f := strings.fields(l.text, context.temp_allocator)
@@ -989,4 +1293,41 @@ repair_header :: proc(rep: ^Repair_Report, src: string) -> string {
 	if len(rep.checks) > 0 do fmt.sbprintf(&b, "* Not changed, to check: %d (spicy --check-model on the original lists them)\n", len(rep.checks))
 	strings.write_string(&b, "*\n")
 	return strings.to_string(b)
+}
+
+// Where a number with a second exponent ("1.42E-3e-3") stops being one: the index of the
+// second "e", or -1.
+@(private = "file")
+double_exponent_cut :: proc(v: string) -> int {
+	i := 0
+	if i < len(v) && (v[i] == '-' || v[i] == '+') do i += 1
+	digits := false
+	for i < len(v) && (v[i] >= '0' && v[i] <= '9' || v[i] == '.') {i += 1; digits = true}
+	if !digits || i >= len(v) || (v[i] != 'e' && v[i] != 'E') do return -1
+	i += 1
+	if i < len(v) && (v[i] == '-' || v[i] == '+') do i += 1
+	exp := false
+	for i < len(v) && v[i] >= '0' && v[i] <= '9' {i += 1; exp = true}
+	if !exp || i + 1 >= len(v) || (v[i] != 'e' && v[i] != 'E') do return -1
+	j := i + 1
+	if j < len(v) && (v[j] == '-' || v[j] == '+') do j += 1
+	if j >= len(v) || v[j] < '0' || v[j] > '9' do return -1
+	return i
+}
+
+// A form only SIMetrix reads, in a lower-case line: "lncosh(", GAUSS of one value (ngspice's
+// gauss takes three). "" for none.
+@(private = "file")
+simetrix_form :: proc(low: string) -> string {
+	if strings.contains(low, "lncosh(") do return "lncosh()"
+	if k := strings.index(low, "gauss("); k >= 0 && (k == 0 || !is_ident_char(low[k - 1])) {
+		depth, commas := 0, 0
+		for c in low[k + 5:] {
+			if c == '(' do depth += 1
+			else if c == ')' {depth -= 1; if depth == 0 do break}
+			else if c == ',' && depth == 1 do commas += 1
+		}
+		if commas == 0 do return "GAUSS() of one value"
+	}
+	return ""
 }

@@ -49,6 +49,8 @@ data_dir :: proc() -> string {
 }
 
 state_dir :: proc() -> string {
+	// a test's own folder on every system (the model and symbol indexes are written here)
+	if d := os.get_env("SPICY_CONFIG_DIR", context.temp_allocator); len(d) > 0 do return path_join(d, "state")
 	when ODIN_OS == .Windows {
 		base := os.get_env("LOCALAPPDATA", context.temp_allocator)
 		if len(base) == 0 do base = config_dir()
@@ -56,7 +58,6 @@ state_dir :: proc() -> string {
 	} else when ODIN_OS == .Darwin {
 		return path_join(home_dir(), "Library", "Logs", "Spicy")
 	} else {
-		if d := os.get_env("SPICY_CONFIG_DIR", context.temp_allocator); len(d) > 0 do return path_join(d, "state")
 		xdg := os.get_env("XDG_STATE_HOME", context.temp_allocator)
 		if len(xdg) == 0 || !is_abs(xdg) do xdg = path_join(home_dir(), ".local", "state")
 		return path_join(xdg, "spicy")

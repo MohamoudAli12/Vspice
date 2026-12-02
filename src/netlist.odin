@@ -49,9 +49,23 @@ netlist_build :: proc(s: ^Schematic, sim: ^Simulator_Def, title: string, base_di
 		nl.text = netlist_vacask(&nl, sw, sim, title)
 	} else {
 		nl.text = netlist_spice(&nl, sw, sim, title)
+		// the .include'd files into the netlist: Xyce for its fixes (indented lines, PSpice's
+		// POLY and TABLE forms), ngspice when a file has .ALIAS (which it stops at); the
+		// aliases as subcircuits
+		if sim_is_xyce(sim) || has_pspice_only_cards(nl.text, base_dir) do nl.text = pspice_aliases(inline_includes(nl.text, base_dir))
 		if sim_is_xyce(sim) do nl.text = xyce_fixups(nl.text)
+		nl.text = temp_node_renamed(ratings_dropped(nl.text))
 		cards := netlist_cards_deep(nl.text, base_dir)
 		if sim_is_ngspice(sim) {
+			nl.text = dollar_nodes_renamed(nl.text)
+			nl.text = pi_param_added(nl.text)
+			nl.text = rcl_tc_split(nl.text)
+			nl.text = odd_subckt_names_renamed(nl.text)
+			nl.text = switch_defaults_added(nl.text)
+			nl.text = param_tables_as_pwl(nl.text)
+			nl.text = func_spaces_closed(nl.text)
+			nl.text = braced_area_named(nl.text)
+			nl.text = bsim3_as_level8(nl.text)
 			// its compatibility modes for the whole netlist ("a": "ps" or "lt" alone only covers
 			// .include'd files, and spicy writes the models into the netlist): "psa" for PSpice
 			// models, "lta" for LTspice's, "ltpsa" for both
@@ -72,6 +86,7 @@ netlist_build :: proc(s: ^Schematic, sim: ^Simulator_Def, title: string, base_di
 	}
 	nl.text = micro_to_u(nl.text)
 	check_models(&nl, s, sim)
+	encrypted_check(&nl)
 	if len(s.comps) == 0 do append(&nl.errors, "the schematic has no parts")
 	ground := false
 	for n in nl.nets.names do if n == "0" do ground = true
@@ -149,7 +164,12 @@ fill_template :: proc(nl: ^Netlist, tmpl: string, c: ^Comp, sym: ^Symbol, pin_no
 		key := tmpl[i + 1:i + j]
 		i += j + 1
 		val, found := "", false
-		switch key {
+		// a pin of that name first: a gate driver's SOURCE pin is not a source's value
+		for p, k in sym.pins do if p.name == key && key != "ref" && key != "value" {
+			val, found = pin_nodes[k], true
+			break
+		}
+		if !found do switch key {
 		case "ref":
 			val, found = lower(c.ref) if vacask else c.ref, true
 			// the element's name at the start of a line: with the letter of its kind
@@ -302,16 +322,22 @@ needed_models :: proc(s: ^Schematic, defined: map[string]bool, local: []Lib_Entr
 // The names a card or directive may use (the subcircuits of its X lines, the models of its
 // devices …): every word of its lines except the element names and .model / .subckt headers.
 card_refs :: proc(queue: ^[dynamic]string, text: string) {
+	in_model := false // the "+" lines of a .model card are its parameters (FMMT619's "+ D=0.87")
 	for raw in split_lines(text) {
 		l := strings.trim_space(raw)
 		if len(l) == 0 || l[0] == '*' do continue
 		if i := strings.index_byte(l, ';'); i >= 0 do l = l[:i]
+		if len(l) == 0 do continue
 		low := lower(l)
+		if l[0] != '+' do in_model = strings.has_prefix(low, ".model")
+		if l[0] == '+' && in_model do continue
 		if strings.has_prefix(low, ".model") || strings.has_prefix(low, ".subckt") || strings.has_prefix(low, ".ends") || strings.has_prefix(low, ".include") || strings.has_prefix(low, ".inc ") || strings.has_prefix(low, ".lib") do continue
 		f := strings.fields(replace_parens(l), context.temp_allocator)
 		for w, k in f {
 			if k == 0 && l[0] != '+' do continue
-			if w == "=" do continue
+			if w == "=" || w[0] == '{' do continue
+			// a parameter's name ("CDS={CDS}" of REF35's X lines: not a subcircuit cds)
+			if k + 1 < len(f) && f[k + 1] == "=" do continue
 			append(queue, lower(w))
 		}
 	}
@@ -376,7 +402,7 @@ check_models :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def) {
 		}
 		name := lower(f[0])
 		if err := model_polarity_error(&c, sym, name, nl.local); len(err) > 0 do append(&nl.errors, err)
-		if defined[name] || lib_find(name) != nil do continue
+		if defined[name] || lib_find_index(name) != nil do continue
 		if card_names(split_lines(sym.defs), vacask = true)[name] || card_names(split_lines(sym.vacask.defs), vacask = true)[name] do continue
 		if S.default_models && sym.editor == .Model {
 			builtin := false
@@ -404,6 +430,9 @@ check_models :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def) {
 element_name :: proc(ref: string, sym: ^Symbol, vacask: bool) -> string {
 	if vacask {
 		l := lower(ref)
+		// a name must start with a letter: "1" (X1 of an imported netlist, its X taken as
+		// the prefix) is "x1"
+		if len(l) > 0 && l[0] >= '0' && l[0] <= '9' do return tcat(lower(sym.prefix[:1]) if sym != nil && len(sym.prefix) > 0 else "x", l)
 		for k in VACASK_KEYWORDS do if l == k {
 			p := lower(sym.prefix[:1]) if sym != nil && len(sym.prefix) > 0 else "x"
 			return tcat(p, l)
@@ -419,6 +448,35 @@ element_name :: proc(ref: string, sym: ^Symbol, vacask: bool) -> string {
 // The words VACASK reads at the start of a line (its lexer, lib/dfllexer.l of VACASK 0.3.4).
 VACASK_KEYWORDS := [?]string{"include", "section", "endsection", "model", "global", "ground", "analysis", "sweep", "load", "embed", "subckt", "ends", "parameters", "control", "endc", "save"}
 
-sense_node :: proc(ref, pin: string) -> string {return tcat(lower(ref), "_", sanitize(pin))}
+// (a node's name starts with a letter for VACASK: the node of X1 of an imported netlist, whose
+// ref is "1", is n1_<pin>)
+sense_node :: proc(ref, pin: string) -> string {
+	l := lower(ref)
+	if len(l) > 0 && l[0] >= '0' && l[0] <= '9' do l = tcat("n", l)
+	return tcat(l, "_", sanitize(pin))
+}
 
-sense_source :: proc(ref, pin: string) -> string {return tcat("vsns_", sense_node(ref, pin))}
+sense_source :: proc(ref, pin: string) -> string {return tcat("vsns_", lower(ref), "_", sanitize(pin))}
+
+// A subcircuit encrypted for PSpice ("$CDNENCSTART" and lines of hex: Diodes' AL5814, ZXLD1371):
+// to every other simulator an empty subcircuit, so the part "works" and no current flows. An
+// error that names it.
+@(private = "file")
+encrypted_check :: proc(nl: ^Netlist) {
+	if !strings.contains(lower(nl.text), "cdnenc") do return
+	sub := ""
+	seen := make(map[string]bool, 4, context.temp_allocator)
+	for l in split_lines(nl.text) {
+		t := strings.trim_left(strings.trim_space(l), "*/ ")
+		low := lower(t)
+		if strings.has_prefix(low, ".subckt ") || strings.has_prefix(low, "subckt ") {
+			f := strings.fields(replace_parens(t), context.temp_allocator)
+			if len(f) > 1 do sub = f[1]
+			continue
+		}
+		if strings.contains(low, "cdnenc") && len(sub) > 0 && !seen[lower(sub)] {
+			seen[lower(sub)] = true
+			append(&nl.errors, fmt.tprintf("subcircuit %s is encrypted for PSpice ($CDNENCSTART): no simulator here can read it, and it would run as an empty part", sub))
+		}
+	}
+}

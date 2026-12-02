@@ -226,3 +226,34 @@ pspice_feature :: proc(text: string, base_dir := "", depth := 0) -> string {
 	}
 	return ""
 }
+
+// LTspice's ratings on a resistor, capacitor or inductor line of a subcircuit, "R6 drvlp LO
+// 22.2 tol=1" (Diodes' gate drivers), "pwr=0.25": noted, not simulated, and no other simulator
+// reads them (ngspice: "unknown parameter (tol)"). The line without them.
+drop_ratings :: proc(l: string) -> string {
+	if len(l) < 2 || strings.index_byte("rRcClL", l[0]) < 0 || strings.index_byte(l, '=') < 0 do return l
+	low := lower(l)
+	if !strings.contains(low, "tol") && !strings.contains(low, "pwr") do return l
+	f := strings.fields(l, context.temp_allocator)
+	kept := make([dynamic]string, context.temp_allocator)
+	for w in f {
+		lw := lower(w)
+		if strings.has_prefix(lw, "tol=") || strings.has_prefix(lw, "pwr=") do continue
+		append(&kept, w)
+	}
+	if len(kept) == len(f) do return l
+	return strings.join(kept[:], " ", context.temp_allocator)
+}
+
+// drop_ratings on every line of a netlist.
+ratings_dropped :: proc(text: string) -> string {
+	low := lower(text)
+	if !strings.contains(low, "tol=") && !strings.contains(low, "pwr=") do return text
+	b := strings.builder_make(context.temp_allocator)
+	lines := split_lines(text)
+	for l, i in lines {
+		strings.write_string(&b, drop_ratings(l))
+		if i < len(lines) - 1 do strings.write_byte(&b, '\n')
+	}
+	return strings.to_string(b)
+}

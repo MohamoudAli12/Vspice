@@ -15,6 +15,10 @@ Dialog_State :: struct {
 	// file browser
 	dir:             string,
 	name:            string,
+	// several files picked (Import_Models): their names in multi_dir
+	multi:           map[string]bool,
+	multi_dir:       string,
+	multi_last:      int, // the file clicked last (shift-click picks the files between)
 	// part / label / text
 	idx:             int,
 	ref, value:      string,
@@ -64,7 +68,9 @@ dialog_open :: proc(k: Dialog_Kind) {
 	if p := cur_popout; p != nil && (p.kind == .Waves || k == .Model_Table || k == .Pick_Datasheet) do app.dlg_win = p.doc_id
 	dl.pick = 0
 	switch k {
-	case .Open, .Save_As, .Export_Netlist, .Export_CSV, .Import_Model, .Pick_Program, .Pick_Datasheet:
+	case .Open, .Save_As, .Export_Netlist, .Export_CSV, .Import_Model, .Import_Models, .Import_Asc, .Import_Netlist, .Pick_Program, .Pick_Datasheet:
+		clear(&dl.multi)
+		dl.multi_last = -1
 		start := pref_get("last-dir", "")
 		if len(d.path) > 0 do start = dir_name(d.path)
 		if k == .Pick_Datasheet {
@@ -106,7 +112,7 @@ dialog_open :: proc(k: Dialog_Kind) {
 		for s, i in S.simulators do if i < len(dl.f) && len(s.command) > 0 do set_str(&dl.f[i], s.command[0])
 	case .Appearance:
 		appearance_open()
-	case .None, .Axes, .Part_Edit, .Text_Edit, .Text_View, .Shortcuts, .Confirm_Close, .Message, .About, .Diagnostics, .Trace_Edit, .Import_Repair, .Model_Table:
+	case .None, .Axes, .Part_Edit, .Text_Edit, .Text_View, .Shortcuts, .Confirm_Close, .Message, .About, .Diagnostics, .Trace_Edit, .Import_Repair, .Import_Many, .Model_Table:
 	}
 }
 
@@ -453,7 +459,6 @@ label_col :: proc(r: ^Rect, text: string, w: f32 = 130) -> Rect {
 	return r^
 }
 
-@(private = "file")
 title :: proc(b: ^Rect, t: string) {
 	r := cut_top(b, fs(1.25) + 8)
 	draw_text(t, r.x, r.y, th.fg, fs(1.25))
@@ -496,7 +501,8 @@ draw_dialog :: proc() {
 	d := doc()
 	switch dl.kind {
 	case .None:
-	case .Open, .Save_As, .Export_Netlist, .Export_CSV, .Import_Model, .Pick_Program, .Pick_Datasheet: draw_file_dialog(d)
+	case .Open, .Save_As, .Export_Netlist, .Export_CSV, .Import_Model, .Import_Models, .Import_Asc, .Import_Netlist, .Pick_Program, .Pick_Datasheet: draw_file_dialog(d)
+	case .Import_Many: draw_import_many()
 	case .Part_Picker: draw_part_picker(d)
 	case .Part_Edit: draw_part_edit(d)
 	case .Label_Name: draw_label_dialog(d)
@@ -539,6 +545,9 @@ draw_file_dialog :: proc(d: ^Doc) {
 	case .Export_Netlist: t = "Export the netlist"; exts = {"cir", "net", "sp", "sim"}
 	case .Export_CSV: t = "Export the waveforms as CSV"; exts = {"csv"}
 	case .Import_Model: t = "Import a SPICE model (.lib .mod .sub .cir .txt …)"; exts = MODEL_EXTS
+	case .Import_Models: t = "Import SPICE models: click files to pick them (Shift: a range, Ctrl+A: all)"; exts = MODEL_EXTS
+	case .Import_Asc: t = "Import an LTspice schematic (.asc)"; exts = {"asc"}
+	case .Import_Netlist: t = "Import a SPICE netlist as a schematic (.cir .net .sp …)"; exts = {"cir", "net", "sp", "spice", "ckt", "spi"}
 	case .Pick_Datasheet: t = "Datasheet (.pdf .html …)"; exts = DATASHEET_EXTS
 	case .Pick_Program:
 		t = "Program of the simulator"
@@ -571,8 +580,25 @@ draw_file_dialog :: proc(d: ^Doc) {
 	cut_bottom(&b, 8)
 	nr := cut_bottom(&b, fs() + 14)
 	cut_bottom(&b, 8)
-	label_col(&nr, "File name", 90)
-	text_field("dlg.name", nr, &dl.name, "name.edn")
+	multi := dl.kind == .Import_Models
+	if multi && dl.multi_dir != dl.dir {
+		// another folder: nothing picked there
+		clear(&dl.multi)
+		dl.multi_last = -1
+		set_str(&dl.multi_dir, dl.dir)
+	}
+	pick_all, pick_none := false, false
+	if multi {
+		if button("dlg.all", cut_left(&nr, text_w("Select all") + 30), "Select all", tip = "Every model file in this folder (Ctrl+A)") do pick_all = true
+		cut_left(&nr, 6)
+		if button("dlg.none", cut_left(&nr, text_w("Select none") + 30), "Select none") do pick_none = true
+		cut_left(&nr, 12)
+		text_in(nr, fmt.tprintf("%d file(s) picked", len(dl.multi)), th.muted, 0)
+		if ui.ctrl && key_pressed(.A) && ui.focus == 0 do pick_all = true
+	} else {
+		label_col(&nr, "File name", 90)
+		text_field("dlg.name", nr, &dl.name, "name.edn")
+	}
 	// listing
 	stroke_round(b, th.border, 4)
 	lr := r_inset(b, 2)
@@ -595,14 +621,27 @@ draw_file_dialog :: proc(d: ^Doc) {
 		}
 		text_in(ir, tcat("› ", x, "/"), th.accent, 0)
 	}
-	for x in files {
+	if pick_all do for x in files do dl.multi[strings.clone(x)] = true
+	if pick_none do clear(&dl.multi)
+	for x, fi in files {
 		ir := Rect{lr.x, y, lr.w, ih}
 		y += ih
 		if ir.y + ih < lr.y || ir.y > lr.y + lr.h do continue
-		if x == dl.name do fill(ir, th.sel)
+		on := dl.multi[x] if multi else x == dl.name
+		if on do fill(ir, th.sel)
 		if hover(ir) {
-			if x != dl.name do fill(ir, th.hover)
-			if ui.pressed[0] {
+			if !on do fill(ir, th.hover)
+			if ui.pressed[0] && multi {
+				// a click picks a file or puts it back; Shift: the files from the last one clicked
+				if ui.shift && dl.multi_last >= 0 && dl.multi_last < len(files) {
+					for k in min(dl.multi_last, fi) ..= max(dl.multi_last, fi) do if files[k] not_in dl.multi do dl.multi[strings.clone(files[k])] = true
+				} else if x in dl.multi {
+					delete_key(&dl.multi, x)
+				} else {
+					dl.multi[strings.clone(x)] = true
+				}
+				dl.multi_last = fi
+			} else if ui.pressed[0] {
 				picked = x
 				if ui.double do opened = true
 			}
@@ -611,9 +650,19 @@ draw_file_dialog :: proc(d: ^Doc) {
 	}
 	scroll_end("dlg.files", lr, f32(len(dirs) + len(files)) * ih)
 	if len(picked) > 0 do set_str(&dl.name, picked)
-	ok_label := "Open" if dl.kind == .Open else "Import" if dl.kind == .Import_Model else "Use" if dl.kind == .Pick_Program || dl.kind == .Pick_Datasheet else "Save"
-	res := buttons(&bot, ok_label, true, len(dl.name) > 0)
+	ok_label := "Open" if dl.kind == .Open else "Import" if dl.kind == .Import_Model || dl.kind == .Import_Asc || dl.kind == .Import_Netlist else "Use" if dl.kind == .Pick_Program || dl.kind == .Pick_Datasheet else "Save"
+	if multi do ok_label = fmt.tprintf("Import %d", len(dl.multi))
+	res := buttons(&bot, ok_label, true, len(dl.multi) > 0 if multi else len(dl.name) > 0)
 	if opened do res = 1
+	if multi && res > 0 {
+		// in the folder's order
+		paths := make([dynamic]string, context.temp_allocator)
+		for x in files do if dl.multi[x] do append(&paths, path_join(dl.dir, x))
+		pref_put("last-dir", dl.dir)
+		dialog_close()
+		import_many_start(paths[:])
+		return
+	}
 	if res < 0 {
 		if dl.kind == .Pick_Datasheet {
 			datasheet_back("")
@@ -641,7 +690,7 @@ draw_file_dialog :: proc(d: ^Doc) {
 		}
 		dialog_close()
 		#partial switch kind {
-		case .Open:
+		case .Open, .Import_Asc, .Import_Netlist:
 			open_file(p)
 		case .Save_As:
 			if file_ext_lower(p) != "edn" do p = tcat(p, ".edn")
@@ -1359,7 +1408,9 @@ draw_diagnostics :: proc() {
 		status("diagnostics copied to the clipboard")
 	}
 	cut_left(&bot, 8)
-	if button("dlg.logdir", cut_left(&bot, 150 * ui_scale), "Open log folder") do open_external(state_dir())
+	if button("dlg.logdir", cut_left(&bot, 150 * ui_scale), "Open log folder") {
+		if e := open_folder(state_dir()); len(e) > 0 do status(e, true)
+	}
 	if buttons(&bot, "OK", false) != 0 {
 		ui.scroll[id_of("dlg.diag")] = 0
 		dialog_close()

@@ -19,13 +19,13 @@ Symbols, models and default settings are built into the binary, so nothing else 
 
 ### Built-in parts and models
 - **Passives:** resistor, capacitor, polarised capacitor, inductor, 2- and 3-winding transformers.
-- **Semiconductors:** diode, Zener, Schottky, LED, NPN/PNP BJTs, N/P MOSFETs, op-amp.
+- **Semiconductors:** diode, Zener, Schottky, LED, NPN/PNP BJTs, N/P MOSFETs, N/P JFETs (keys J and Shift+J), op-amp. An imported JFET subcircuit gets the JFET symbol, also when its ports are numbered (the pins are found from its J line).
 - **Universal op-amps** (as LTspice's, with its parameters): `uopamp1`, a linear gain block with one pole; `uopamp2`, which adds the slew rate, the output swing to the supplies (`rail=`) and the output current limit (`ilimit=`); `uopamp3`, which adds a second pole set by the phase margin (`phimargin=`). All have offset, input resistance and input noise with 1/f corners (`en enk in ink`). The value is the level and the parameters you change: `uopamp3 GBW=10Meg Slew=10Meg phimargin=60`. LTspice's `UniversalOpAmp2` parts import pin for pin with their level. ngspice, Xyce and VACASK.
 - **Sources:** voltage and current sources (DC, pulse, sine, PWL, AC), behavioural sources (`V=…`, `I=…`), E/G controlled sources, voltage-controlled switch.
 - **Model library:** you can type a part number as the value, e.g. `1N4148`, `1N4007`, `1N5819`, `BAT54`, `2N3904`, `2N3906`, `2N2222`, `BC547`, `2N7002`, `IRF540`, and more. Default `.model` cards are added when they're needed.
 
 ### Models and symbols
-- **Import SPICE models** (`.lib`, `.mod`, …). spicy makes a symbol for each subcircuit, matching its pins to the ports.
+- **Import SPICE models** (`.lib`, `.mod`, …). spicy makes a symbol for each subcircuit, matching its pins to the ports. **File › Import** has one model file, many at once (pick them in the file list; a file that cannot be imported is named and left out), an LTspice schematic and a SPICE netlist.
 - **Models by kind:** the parts picker shows your models as tiles by device kind (Rectifier, Schottky, Zener, NPN, N-MOSFET, Op-amp …) in the Diodes, Transistors and Amplifiers groups. A tile, or *Choose model…* in a part's editor, opens a table of the models with their ratings (VR, IF, VCEO, VDS, RDS(on) …), sortable by any column. A part's table lists only the models that fit it: the same polarity (no N-channel MOSFET for a P-channel part, no NPN for a PNP) and the same kind (a Zener part's zeners; *Other kinds too* shows the rest of its device). A model of the other polarity already on a part is an error that stops the run. Kinds and ratings come from the vendor's `*SRC=` lines and the model's own values; you can give a model what its file does not state (kept in `model-info.edn`, the file stays as it is).
 - **Datasheets:** every part has a *Datasheet* field in its editor: a PDF (or HTML) file, picked with *Browse…* or typed, or a `https://` link. A file in the schematic's folder or below is saved relative to it, so the folder can move with its datasheets. A model can have one too (the model table's editor): a part without its own opens its model's. *Open* in the editor, *Open datasheet* in a part's right-click menu or *Edit › Datasheet* opens it with your system's PDF viewer or browser. In the model table, *Save*, Enter in one of the editor's fields, or *Place* keeps what you typed.
 - **Show SPICE model:** in a part's right-click menu (or *Edit › SPICE model*): the `.model` or `.subckt` the netlist takes for the part, from wherever it comes (a directive, an `.include` file, the copy saved in the schematic, a library, spicy's built-in models), with the models and subcircuits it uses after it, in a text window you can copy from.
@@ -126,7 +126,11 @@ spicy --version | --help
 
 Logging options: `--log-level <debug|info|warning|error|fatal>`, `-v`, `-q`, `--log-file <path|none>`.
 
-Environment variables: `SPICY_CONFIG_DIR` (config folder), `SPICY_SCALE` (UI scale).
+The toolbar is `:ui :toolbar` in `settings.edn`: `true`, `false`, or its items in order: spicy's buttons (`:new :open :save :undo :redo :wire :ground :label :parts :directive :sim-command :probe :simulator :run`), `:sep`, any symbol by name (`"npn"`, an imported part) and any action with a label (`{:action "file/export-netlist" :label "Netlist"}`). An item that does not exist is named by `spicy --check-config` and in the window.
+
+Environment variables: `SPICY_CONFIG_DIR` (config folder), `SPICY_SCALE` (UI scale), `SPICY_EDITOR` (the program Help › Settings, Themes and Shortcuts open their file with, e.g. `code -w` or `gedit`).
+
+Help › Settings (and Themes, Shortcuts) opens the file with `:ui :editor` of `settings.edn` when it is set (`"code -w"`, `"gedit"`, `"nvim"`: a terminal editor runs in `:ui :terminal`, or one spicy finds). On Linux without it, spicy finds a text editor: `SPICY_EDITOR`, else an editor with a window (VS Code, Zed, gedit, Kate, Mousepad …), else `$VISUAL`, `$EDITOR`, nvim, vim or nano in a terminal (`$TERMINAL`, WezTerm, kitty, Alacritty, foot …). Without a desktop environment `xdg-open` often has no program for these files. Config folder and Symbols folder open a file manager, or a terminal in the folder when there is none.
 
 ## Essential shortcuts
 

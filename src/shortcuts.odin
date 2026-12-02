@@ -29,6 +29,12 @@ actions_gen: int // bumped by shortcuts_load
 shortcut_errors: [dynamic]string
 shortcuts_file: string
 
+// An action's description ("" when there is no such action).
+action_desc :: proc(name: string) -> string {
+	for a in ACTION_INFO do if a.name == name do return a.desc
+	return ""
+}
+
 Action_Info :: struct {
 	name, desc: string,
 	ctx:        Key_Ctx,
@@ -92,6 +98,9 @@ ACTION_INFO := [?]Action_Info {
 	{"wave/export-csv", "Export the waveforms as CSV…", .Global, false},
 	{"wave/next-plot", "Next analysis of the run", .Waves, false},
 	{"file/import-model", "Import a SPICE model file (makes symbols for its subcircuits)", .Global, false},
+	{"file/import-models", "Import many SPICE model files at once", .Global, false},
+	{"file/import-asc", "Import an LTspice schematic (.asc) as a schematic", .Global, false},
+	{"file/import-netlist", "Import a SPICE netlist as a schematic", .Global, false},
 	{"file/update-models", "Use your library's versions of the models saved in the schematic that differ (as spicy --embed --update)", .Global, false},
 	{"symbol/new", "New symbol (the symbol editor)", .Global, false},
 	{"symbol/edit", "Edit the selected part's symbol", .Schematic, false},

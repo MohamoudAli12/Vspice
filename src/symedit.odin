@@ -1038,7 +1038,10 @@ draw_panel :: proc(r: Rect) {
 		combo("symed.template", rr, all[:], &symed.template)
 		if hover(rr) && len(words) > 0 do tooltip(id_of("symed.template.n"), fmt.tprintf("%d of %d symbols match", len(syms), total))
 	}
-	if button("symed.use", ub, "Use", symed.template >= 0 && symed.template < len(syms)) do use_template(syms[symed.template])
+	if button("symed.use", ub, "Use", symed.template >= 0 && symed.template < len(syms)) {
+		symbol_ready(syms[symed.template])
+		use_template(syms[symed.template])
+	}
 	// the model's ports
 	if len(symed.model) > 0 {
 		heading(&b, tcat("Model ", symed.model))

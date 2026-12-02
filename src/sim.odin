@@ -391,7 +391,8 @@ run_collect :: proc(r: ^Run, k: int) {
 	out := &step.plots
 	for f in files {
 		plots, perr := raw_read(f)
-		if len(perr) > 0 do append(&r.errs, strings.clone(perr))
+		// a simulator that failed leaves an empty raw file: its own errors say why
+		if len(perr) > 0 && !(step.exit_code != 0 && len(plots) == 0) do append(&r.errs, strings.clone(perr))
 		for &p in plots {
 			// VACASK's DC sweep (spicy's "analysis dcN op" in a sweep) is named "Operating Point"
 			if r.dialect == .Vacask && strings.has_prefix(base_name(f), "dc") && p.npoints > 1 && strings.contains(lower(p.name), "operating") {
@@ -443,9 +444,43 @@ run_collect :: proc(r: ^Run, k: int) {
 log_errors :: proc(text: string) -> string {
 	lines := split_lines(text)
 	out := make([dynamic]string, context.temp_allocator)
-	for l in lines {
+	for l, i in lines {
+		// Xyce: "Netlist error in file", the path, "at or near line 37", the message (each on a
+		// line of its own, indented): "Netlist error, line 37: Invalid DC value …" (warnings left out)
+		if strings.has_prefix(l, "Netlist error in file") || strings.has_prefix(l, "Netlist warning in file") {
+			at, msg := "", ""
+			if x := strings.index(l, "at or near line"); x >= 0 do at = strings.trim_space(l[x + len("at or near "):])
+			for k := i + 1; k < len(lines) && k <= i + 5 && strings.has_prefix(lines[k], " "); k += 1 {
+				t := strings.trim_space(lines[k])
+				if strings.has_prefix(t, "at or near line") do at = t[len("at or near "):]
+				else if !(strings.contains(t, "/") && !strings.contains(t, " ")) do msg = tcat(msg, " " if len(msg) > 0 else "", t) // not the file's path
+			}
+			if strings.has_prefix(l, "Netlist warning") do continue
+			append(&out, fmt.tprintf("Netlist error, %s: %s", at, msg) if len(at) > 0 else tcat("Netlist error: ", msg))
+			if len(out) >= 12 do break
+			continue
+		}
+		// ngspice: "Error in netlist line no. 66, new internal line no. 46:" and the reason on
+		// the next line; "Error on line 4 or its substitute:", the line and the reason
+		if strings.has_prefix(l, "Error in netlist line no.") || strings.has_prefix(l, "Error on line ") {
+			what := make([dynamic]string, context.temp_allocator)
+			for k := i + 1; k < len(lines) && k <= i + 4 && len(what) < 2; k += 1 {
+				t := strings.trim_space(lines[k])
+				if len(t) == 0 do continue
+				if strings.has_prefix(t, "Error in netlist") || strings.has_prefix(t, "Error on line") || strings.has_prefix(t, "Simulation interrupted") do break
+				append(&what, t)
+			}
+			head := strings.trim_space(l)
+			if c := strings.index(head, ", new internal"); c > 0 do head = head[:c] // "Error in netlist line no. 77"
+			head = strings.trim_suffix(head, ":")
+			dup := false
+			for x in out do if strings.has_prefix(x, head) do dup = true // its second message: "Cannot compute substitute"
+			if !dup do append(&out, tcat(head, ": ", strings.join(what[:], " | ", context.temp_allocator)))
+			if len(out) >= 12 do break
+			continue
+		}
 		low := lower(l)
-		if strings.contains(low, "error") || strings.contains(low, "fatal") || strings.contains(low, "not found") || strings.contains(low, "failed") || strings.contains(low, "unknown") || strings.contains(low, "singular") || strings.contains(low, "too small") {
+		if strings.contains(low, "error") || strings.contains(low, "fatal") || strings.contains(low, "not found") || strings.contains(low, "failed") || strings.contains(low, "unknown") || strings.contains(low, "singular") || strings.contains(low, "too small") || strings.contains(low, "division by zero") {
 			append(&out, strings.trim_space(l))
 		}
 		if len(out) >= 12 do break

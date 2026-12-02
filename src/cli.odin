@@ -362,6 +362,7 @@ cli_add :: proc(path: string, args: []string) {
 		sym := symbol_find(what)
 		if sym == nil {
 			for &x in symbols do if strings.equal_fold(x.name, what) || strings.equal_fold(part_short_name(&x), what) do sym = &x
+			symbol_ready(sym)
 		}
 		if sym == nil do cli_fail(EXIT_PROBLEMS, "not-found", tcat("no symbol ", what, " (spicy --list symbols)"))
 		if sym.kind == .Ground {
@@ -582,6 +583,7 @@ cli_list :: proc(args: []string) {
 	case "symbols":
 		em_vec()
 		for s in symbols_by_category() {
+			symbol_ready(s)
 			em_map()
 			em_key("name"); em_str(s.name)
 			em_key("description"); em_str(s.desc)

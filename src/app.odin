@@ -66,7 +66,7 @@ Drag :: struct {
 
 Dialog_Kind :: enum u8 {
 	None, Open, Save_As, Export_Netlist, Export_CSV, Part_Picker, Part_Edit, Label_Name, Text_Edit,
-	Sim_Command, Axes, Simulator_Pick, Text_View, Shortcuts, Confirm_Close, Message, About, Trace_Edit, Import_Model, Pick_Program, Appearance, Diagnostics, Import_Repair, Model_Table, Pick_Datasheet,
+	Sim_Command, Axes, Simulator_Pick, Text_View, Shortcuts, Confirm_Close, Message, About, Trace_Edit, Import_Model, Import_Models, Import_Many, Import_Asc, Import_Netlist, Pick_Program, Appearance, Diagnostics, Import_Repair, Model_Table, Pick_Datasheet,
 }
 
 App :: struct {
@@ -404,6 +404,13 @@ run_action :: proc(name: string) {
 	case "file/import-model":
 		app.import_for = -1
 		dialog_open(.Import_Model)
+	case "file/import-models":
+		app.import_for = -1
+		dialog_open(.Import_Models)
+	case "file/import-asc":
+		dialog_open(.Import_Asc)
+	case "file/import-netlist":
+		dialog_open(.Import_Netlist)
 	case "file/update-models":
 		// as spicy --embed --update: the library's versions of the copies that differ
 		// (Undo goes back; saving keeps them)
@@ -563,9 +570,9 @@ run_action :: proc(name: string) {
 	case "help/shortcuts":
 		dialog_open(.Shortcuts)
 	case "help/settings":
-		open_external(settings_path)
+		if e := open_text_file(settings_path); len(e) > 0 do message("Settings", e)
 	case "help/config-folder":
-		open_external(config_dir())
+		if e := open_folder(config_dir()); len(e) > 0 do message("Config folder", e)
 	case "help/diagnostics":
 		show_diagnostics()
 	case "help/about":
@@ -617,6 +624,9 @@ view_submenu :: proc(label: string) -> []string {
 	switch label {
 	case "Theme":
 		for t in themes do append(&items, tcat("✓ " if t.name == th.name else "   ", t.name))
+	case "Import":
+		labels := IMPORT_LABELS
+		for l in labels do append(&items, l)
 	case "UI scale":
 		cur := S.scale
 		append(&items, tcat("✓ " if cur <= 0 else "   ", fmt.tprintf("Automatic (%d %%)", int(math.round(default_ui_scale() * 100)))))
@@ -624,6 +634,10 @@ view_submenu :: proc(label: string) -> []string {
 	}
 	return items[:]
 }
+
+// File › Import ▸
+IMPORT_LABELS :: [?]string{"SPICE model…", "Multiple SPICE models…", "LTspice schematic (.asc)…", "SPICE netlist (.cir .net …)…"}
+IMPORT_ACTIONS :: [?]string{"file/import-model", "file/import-models", "file/import-asc", "file/import-netlist"}
 
 MENU_SCALES := [?]f32{0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3}
 
@@ -709,7 +723,11 @@ menu_entries :: proc(name: string) -> []Menu_Entry {
 	case "File":
 		act(&items, "New", "file/new"); act(&items, "Open…", "file/open"); act(&items, "Save", "file/save"); act(&items, "Save as…", "file/save-as")
 		sep(&items)
-		act(&items, "Import SPICE model…", "file/import-model"); act(&items, "Update models from the library", "file/update-models")
+		append(&items, Menu_Entry{item = "Import\t▸", sub = proc(i: int) {
+			actions := IMPORT_ACTIONS
+			if i < len(actions) do run_action(actions[i])
+		}})
+		act(&items, "Update models from the library", "file/update-models")
 		sep(&items)
 		recent := pref_list("recent")
 		for r in recent[:min(8, len(recent))] do other(&items, tcat("Recent: ", base_name(r)), proc(path: string) {open_file(path)}, r)
@@ -725,7 +743,7 @@ menu_entries :: proc(name: string) -> []Menu_Entry {
 		act(&items, "Select all", "edit/select-all"); act(&items, "Rotate", "edit/rotate"); act(&items, "Mirror", "edit/mirror"); act(&items, "Properties…", "edit/properties"); act(&items, "Datasheet", "edit/datasheet"); act(&items, "SPICE model", "edit/spice-model")
 	case "Place":
 		act(&items, "Part…", "place/component"); act(&items, "Wire", "place/wire"); act(&items, "Ground", "place/ground"); act(&items, "Net label…", "place/label")
-		act(&items, "SPICE directive…", "place/directive"); act(&items, "Comment…", "place/comment"); act(&items, "Import SPICE model…", "file/import-model"); act(&items, "Update models from the library", "file/update-models"); act(&items, "New symbol…", "symbol/new")
+		act(&items, "SPICE directive…", "place/directive"); act(&items, "Comment…", "place/comment"); act(&items, "Import SPICE model…", "file/import-model"); act(&items, "Import multiple SPICE models…", "file/import-models"); act(&items, "Update models from the library", "file/update-models"); act(&items, "New symbol…", "symbol/new")
 	case "View":
 		act(&items, "Fit to window", "view/fit"); act(&items, "Zoom in", "view/zoom-in"); act(&items, "Zoom out", "view/zoom-out")
 		sep(&items)
@@ -773,7 +791,10 @@ menu_entries :: proc(name: string) -> []Menu_Entry {
 		act(&items, "Remove all traces", "wave/clear"); act(&items, "Export CSV…", "wave/export-csv")
 	case "Help":
 		// the same layout as zapped's and loomer's Help menus
-		open :: proc(path: string) {open_external(path)}
+		open :: proc(path: string) {
+			e := open_folder(path) if dir_exists(path) else open_text_file(path)
+			if len(e) > 0 do message("Open", e)
+		}
 		act(&items, "Keyboard shortcuts…", "help/shortcuts")
 		sep(&items)
 		act(&items, "Settings (settings.edn)", "help/settings")
@@ -901,27 +922,6 @@ draw_toolbar :: proc(r: Rect) {
 		k := action_keys_text(action)
 		return tcat(desc, "  (", k, ")") if len(k) > 0 else desc
 	}
-	if tb(&b, "tb.new", "New", ks("New schematic", "file/new")) do run_action("file/new")
-	if tb(&b, "tb.open", "Open", ks("Open a schematic (.edn or LTspice .asc)", "file/open")) do run_action("file/open")
-	if tb(&b, "tb.save", "Save", ks("Save", "file/save")) do run_action("file/save")
-	sep(&b)
-	if tb(&b, "tb.undo", "Undo", ks("Undo", "edit/undo"), len(d.undo) > 0) do run_action("edit/undo")
-	if tb(&b, "tb.redo", "Redo", ks("Redo", "edit/redo"), len(d.redo) > 0) do run_action("edit/redo")
-	sep(&b)
-	// the parts as their own symbols, with a short name beside them (as KiPI's toolbar)
-	if tb_part(&b, "tb.wire", nil, "Wire", ks("Draw wires", "place/wire"), d.tool == .Wire) do run_action("place/wire")
-	if tb_part(&b, "tb.gnd", symbol_find("ground"), "GND", ks("Ground", "place/ground"), d.tool == .Place && d.place_kind == .Ground) do run_action("place/ground")
-	if tb_part(&b, "tb.label", nil, "Label", ks("Net label", "place/label"), d.tool == .Place && d.place_kind == .Label) do run_action("place/label")
-	sep(&b)
-	quick := [?]string{"res", "cap", "ind", "diode", "voltage"}
-	for q in quick {
-		sym := symbol_find(q)
-		if sym == nil do continue
-		if tb_part(&b, tcat("tb.", q), sym, sym.prefix, ks(sym.desc, tcat("place/", q)), d.tool == .Place && d.place_kind == .Part && d.place_sym == q) do place_symbol(d, sym)
-	}
-	if tb(&b, "tb.parts", "Parts…", ks("Part picker", "place/component")) do run_action("place/component")
-	if tb(&b, "tb.dir", ".op", ks("SPICE directive", "place/directive")) do run_action("place/directive")
-	sep(&b)
 	// the waveform pane, on the right: once there are results to show
 	if len(d.run.plots) > 0 && b.w > 260 {
 		// named for what a click does; as wide as the longer label, so it does not jump
@@ -930,10 +930,56 @@ draw_toolbar :: proc(r: Rect) {
 		cut_right(&b, 6)
 		if tool_button("tb.waves", wr, label, true, false, ks("Show / hide the waveform pane", "view/toggle-waves")) do run_action("view/toggle-waves")
 	}
-	if tb(&b, "tb.cmd", "Sim cmd…", ks("Edit the simulation command", "sim/edit-command")) do run_action("sim/edit-command")
-	if tb(&b, "tb.probe", "Probe", ks("Probe mode: click a wire for its voltage, a part for its current", "sim/probe"), true, d.tool == .Probe) do run_action("sim/probe")
-	// simulator choice
-	cut_left(&b, 6)
+	// the items of :ui :toolbar in settings.edn, in their order
+	for it, n in S.toolbar_items {
+		if b.w < 24 do break
+		switch it.kind {
+		case .Sep:
+			sep(&b)
+		case .Part:
+			sym := symbol_find(it.name)
+			if sym == nil do continue // reported by the settings check (toolbar_unknown)
+			// spicy's own parts by their letter (R, C, D …), others by their short name
+			short := sym.prefix if len(sym.prefix) > 0 && sym.source == "built-in symbols" else sym.name
+			if sym.kind == .Ground {
+				if tb_part(&b, tcat("tb.p.", it.name), sym, "GND", ks(sym.desc, "place/ground"), d.tool == .Place && d.place_kind == .Ground) do run_action("place/ground")
+			} else if tb_part(&b, tcat("tb.p.", it.name), sym, short, ks(sym.desc, tcat("place/", it.name)), d.tool == .Place && d.place_kind == .Part && d.place_sym == it.name) {
+				place_symbol(d, sym)
+			}
+		case .Action:
+			if tb(&b, fmt.tprintf("tb.a.%d", n), it.label, ks(action_desc(it.name), it.name)) do run_action(it.name)
+		case .Button:
+			switch it.name {
+			case "new": if tb(&b, "tb.new", "New", ks("New schematic", "file/new")) do run_action("file/new")
+			case "open": if tb(&b, "tb.open", "Open", ks("Open a schematic (.edn or LTspice .asc)", "file/open")) do run_action("file/open")
+			case "save": if tb(&b, "tb.save", "Save", ks("Save", "file/save")) do run_action("file/save")
+			case "undo": if tb(&b, "tb.undo", "Undo", ks("Undo", "edit/undo"), len(d.undo) > 0) do run_action("edit/undo")
+			case "redo": if tb(&b, "tb.redo", "Redo", ks("Redo", "edit/redo"), len(d.redo) > 0) do run_action("edit/redo")
+			// the parts as their own symbols, with a short name beside them (as KiPI's toolbar)
+			case "wire": if tb_part(&b, "tb.wire", nil, "Wire", ks("Draw wires", "place/wire"), d.tool == .Wire) do run_action("place/wire")
+			case "ground": if tb_part(&b, "tb.gnd", symbol_find("ground"), "GND", ks("Ground", "place/ground"), d.tool == .Place && d.place_kind == .Ground) do run_action("place/ground")
+			case "label": if tb_part(&b, "tb.label", nil, "Label", ks("Net label", "place/label"), d.tool == .Place && d.place_kind == .Label) do run_action("place/label")
+			case "parts": if tb(&b, "tb.parts", "Parts…", ks("Part picker", "place/component")) do run_action("place/component")
+			case "directive": if tb(&b, "tb.dir", ".op", ks("SPICE directive", "place/directive")) do run_action("place/directive")
+			case "sim-command": if tb(&b, "tb.cmd", "Sim cmd…", ks("Edit the simulation command", "sim/edit-command")) do run_action("sim/edit-command")
+			case "probe": if tb(&b, "tb.probe", "Probe", ks("Probe mode: click a wire for its voltage, a part for its current", "sim/probe"), true, d.tool == .Probe) do run_action("sim/probe")
+			case "simulator": toolbar_simulator(&b, d, h)
+			case "run":
+				cut_left(&b, 4)
+				if d.run.state == .Running {
+					if tb(&b, "tb.stop", "Stop", ks("Stop the simulation", "sim/stop"), true, false, th.err, .Stop) do run_action("sim/stop")
+				} else {
+					if tb(&b, "tb.run", "Run", ks("Run the simulation", "sim/run"), true, false, th.ok, .Play) do run_action("sim/run")
+				}
+			}
+		}
+	}
+}
+
+// The toolbar's simulator choice, and the button of the simulators dialog beside it.
+@(private = "file")
+toolbar_simulator :: proc(b: ^Rect, d: ^Doc, h: f32) {
+	cut_left(b, 6)
 	names := make([dynamic]string, context.temp_allocator)
 	sel := 0
 	cur := doc_sim(d)
@@ -941,28 +987,25 @@ draw_toolbar :: proc(r: Rect) {
 		append(&names, s.name)
 		if cur != nil && s.id == cur.id do sel = i
 	}
-	if len(names) > 0 && b.w > 140 {
-		cr := cut_left(&b, 120 * ui_scale)
-		if combo("tb.sim", {cr.x, cr.y + 2, cr.w, h - 4}, names[:], &sel) {
-			set_str(&d.sim_override, S.simulators[sel].id)
-			status(tcat("simulator: ", S.simulators[sel].name))
-		}
-		// the simulators dialog (programs); marked when the chosen simulator's program is missing
-		missing := cur == nil || len(cur.command) == 0
-		if !missing {
-			_, found := find_program(cur.command[0])
-			missing = !found
-		}
-		tip := tcat(cur.name, ": program not found – set its path here") if missing && cur != nil else "Simulators and their programs"
-		if tb(&b, "tb.simset", "" if missing else "…", ks(tip, "sim/simulator"), true, false, th.warn if missing else {}, .Warn if missing else .None) do run_action("sim/simulator")
+	if len(names) == 0 || b.w <= 140 do return
+	cr := cut_left(b, 120 * ui_scale)
+	if combo("tb.sim", {cr.x, cr.y + 2, cr.w, h - 4}, names[:], &sel) {
+		set_str(&d.sim_override, S.simulators[sel].id)
+		status(tcat("simulator: ", S.simulators[sel].name))
 	}
-	// run / stop, after the simulator it runs
-	cut_left(&b, 4)
-	if d.run.state == .Running {
-		if tb(&b, "tb.stop", "Stop", ks("Stop the simulation", "sim/stop"), true, false, th.err, .Stop) do run_action("sim/stop")
-	} else {
-		if tb(&b, "tb.run", "Run", ks("Run the simulation", "sim/run"), true, false, th.ok, .Play) do run_action("sim/run")
+	// marked when the chosen simulator's program is missing
+	missing := cur == nil || len(cur.command) == 0
+	if !missing {
+		_, found := find_program(cur.command[0])
+		missing = !found
 	}
+	tip := tcat(cur.name, ": program not found – set its path here") if missing && cur != nil else "Simulators and their programs"
+	k := action_keys_text("sim/simulator")
+	if len(k) > 0 do tip = tcat(tip, "  (", k, ")")
+	w := max(text_w("" if missing else "…") + 18 + (fs(0.8) + 6 if missing else 0), b.h)
+	r := cut_left(b, w)
+	cut_left(b, 2)
+	if tool_button("tb.simset", r, "" if missing else "…", true, false, tip, th.warn if missing else {}, .Warn if missing else .None) do run_action("sim/simulator")
 }
 
 // A toolbar button that shows a part as its symbol (sym nil: a wire or a net label, drawn
@@ -1383,6 +1426,7 @@ gui_main :: proc(files: []string) {
 			app.quit = true
 		}
 	}
+	import_many_quit() // the symbols of the files an import of many has copied so far
 	popouts_shutdown() // remembers the waveform window's place
 	// request_quit saved the session before closing the tabs; only the popout places are new
 	if app.quitting do prefs_save()
@@ -1399,6 +1443,14 @@ import_model :: proc(d: ^Doc, path: string) {
 		app.import_for = -1
 		if open_file(path) do status(tcat("opened the netlist ", base_name(path), " as a schematic – Save writes it as .edn"))
 		return
+	}
+	// encrypted libraries and other binary files: refused, before a repair report of
+	// their bytes
+	if text, tok := read_text(path, context.temp_allocator); tok {
+		if why := unreadable_library(text); len(why) > 0 {
+			message("Import SPICE model", tcat(base_name(path), why))
+			return
+		}
 	}
 	// faults: the user decides (draw_import_repair), then import_model_apply
 	if text, tok := read_text(path, context.temp_allocator); tok {

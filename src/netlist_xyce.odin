@@ -5,7 +5,8 @@ import "core:strings"
 
 // Xyce reads ngspice's netlists except for a few cards (models from ngspice libraries,
 // netlists exported by other tools, the built-in SW card): the switch models and the
-// ngspice-style .options are translated for it.
+// ngspice-style .options are translated for it, and the PSpice forms of vendor macromodels
+// that Xyce reads differently (E/G TABLE sources, a resistor's "TC a b").
 
 sim_is_xyce :: proc(sim: ^Simulator_Def) -> bool {
 	if lower(sim.id) == "xyce" do return true
@@ -16,11 +17,15 @@ xyce_fixups :: proc(text: string) -> string {
 	fx: Xyce_Fix
 	// .model and .options cards as one line each (their "+" continuation lines joined)
 	lines := make([dynamic]string, context.temp_allocator)
-	for l in split_lines(text) {
-		t := strings.trim_left_space(l)
+	for raw in split_lines(text) {
+		// Xyce skips a line that starts with a space without a word (vendor files indent the
+		// elements of their subcircuits: the op-amp was gone, and the run "worked"); PSpice's
+		// bracketed control pairs ("POLY (2) (3,0) (4,0)") in the form it reads
+		l := source_dc_eq(params_spaced(pspice_pwr(pspice_paren_nodes(strings.trim_left_space(strings.trim_right(raw, "\r"))))))
+		t := l
 		if strings.has_prefix(t, "+") && len(lines) > 0 {
 			prev := lower(strings.trim_left_space(lines[len(lines) - 1]))
-			if strings.has_prefix(prev, ".model") || strings.has_prefix(prev, ".option") {
+			if strings.has_prefix(prev, ".model") || strings.has_prefix(prev, ".option") || xyce_is_table(prev) {
 				lines[len(lines) - 1] = tcat(lines[len(lines) - 1], " ", t[1:])
 				continue
 			}
@@ -28,16 +33,39 @@ xyce_fixups :: proc(text: string) -> string {
 		append(&lines, l)
 	}
 	b := strings.builder_make(context.temp_allocator)
+	in_mos := false // in a MOSFET's card: its "+" lines may hold its LEVEL
 	for l, i in lines {
 		low := lower(strings.trim_space(l))
+		if !strings.has_prefix(low, "+") {
+			g := strings.fields(replace_parens(low), context.temp_allocator)
+			in_mos = len(g) > 2 && g[0] == ".model" && (g[2] == "nmos" || g[2] == "pmos")
+		}
 		switch {
+		case in_mos && strings.has_prefix(low, "+"): strings.write_string(&b, bsim3_level(l, "9"))
 		case strings.has_prefix(low, ".model"): strings.write_string(&b, xyce_model(l, &fx))
 		case strings.has_prefix(low, ".option"): strings.write_string(&b, xyce_options(l, &fx))
+		case xyce_is_table(low):
+			t, ok := xyce_table(l)
+			if ok do fx.tables = true
+			strings.write_string(&b, t)
+		case strings.has_prefix(low, ".subckt"): strings.write_string(&b, xyce_unique_ports(l))
+		case len(low) > 0 && low[0] == 'r': strings.write_string(&b, xyce_resistor_tc(l))
 		case: strings.write_string(&b, l)
 		}
 		if i < len(lines) - 1 do strings.write_byte(&b, '\n')
 	}
-	out := strings.to_string(b)
+	out := xyce_self_params(strings.to_string(b))
+	// the function of the translated tables, after the title line
+	if fx.tables {
+		nl := strings.index_byte(out, '\n')
+		out = tcat(out[:nl + 1], XYCE_RAMP_FUNC, "\n", out[nl + 1:]) if nl >= 0 else tcat(out, "\n", XYCE_RAMP_FUNC)
+		// the clamps of vendor macromodels (1 A in a millivolt): Newton overshoots them
+		// without a line search and the operating point is not found (Microchip's MCP6021)
+		if !fx.own_nonlin {
+			cut := strings.last_index(lower(out), "\n.end")
+			if cut >= 0 do out = tcat(out[:cut], "\n* the clamps of translated TABLE sources: a line search for the operating point\n.options nonlin searchmethod=1", out[cut:])
+		}
+	}
 	// Xyce sizes its time steps by the local truncation error, which collapses at the
 	// abrupt edges of ideal switches ("time step too small"); ERROPTION=1 steps by the
 	// solver's convergence instead (and the .tran step / breakpoints), as ngspice manages them.
@@ -52,10 +80,149 @@ xyce_fixups :: proc(text: string) -> string {
 	return out
 }
 
+// An E or G source with PSpice's TABLE: "G1 a b TABLE {V(c,d)} ((x1,y1)(x2,y2)…)".
+@(private = "file")
+xyce_is_table :: proc(low: string) -> bool {
+	if len(low) == 0 || (low[0] != 'e' && low[0] != 'g') do return false
+	f := strings.fields(low, context.temp_allocator)
+	return len(f) > 3 && f[3] == "table"
+}
+
+// The function of the translated tables: a ramp max(u, 0) with its corner rounded over
+// [-e, e] by a parabola, as ngspice rounds the corners of its tables.
+XYCE_RAMP_FUNC :: ".func spicy_ramp(u,e) {if(u < -e, 0, if(u > e, u, (u+e)*(u+e)/(4*e)))}"
+
+// An E or G source with a TABLE ("G1 a b TABLE {V(c,d)} ((x1,y1)(x2,y2)…)", PSpice's form, or
+// Xyce's "= (x1,y1) …") as a B source of the same curve (table_parse, table_corners). Xyce's
+// own TABLE has sharp corners, and vendor macromodels use tables as ideal clamps (1 nS on one
+// side of a corner, 1 MS on the other): Newton jumps from side to side of such a corner and
+// the operating point is never found. ok false: the line as it was.
+@(private = "file")
+xyce_table :: proc(l: string) -> (out: string, ok: bool) {
+	f := strings.fields(l, context.temp_allocator)
+	if len(f) < 5 do return l, false
+	at := table_keyword_at(l)
+	if at < 0 do return l, false
+	expr, xs, ys, tok := table_parse(l[at + 5:])
+	if !tok {
+		// a parameter among the points ("TABLE {V(C)} 0 0 1 {RG1}", TI's TPS7H5020): Xyce's
+		// own TABLE, which reads it ("= (0,0) (1,{RG1})")
+		g, e, vals, sok := table_split(l)
+		if !sok do return l, false
+		b := strings.builder_make(context.temp_allocator)
+		strings.write_string(&b, tcat(g[0], " ", g[1], " ", g[2], " TABLE {", e, "} ="))
+		for k := 0; k < len(vals); k += 2 do strings.write_string(&b, tcat(" (", vals[k], ",", vals[k + 1], ")"))
+		return strings.to_string(b), true
+	}
+	b := strings.builder_make(context.temp_allocator)
+	fmt.sbprintf(&b, "B%s %s %s %s={{%.9g", f[0], f[1], f[2], "V" if lower(f[0])[0] == 'e' else "I", ys[0])
+	for c in table_corners(xs, ys) do fmt.sbprintf(&b, " + %.9g*spicy_ramp((%s)-(%.9g),%.9g)", c.dslope, expr, c.x, c.e)
+	strings.write_string(&b, "}")
+	return strings.to_string(b), true
+}
+
+// The expression and points of a table source, from what follows the word TABLE: "{V(c,d)}
+// ((x1,y1)(x2,y2)…)" (PSpice), "{expr} = (x1,y1) …" or "V(c,d) = …". The points are the
+// innermost (x,y) pairs, so stray brackets (vendor typos that PSpice and ngspice let through,
+// as in Microchip's MCP6021) do not matter. false: not a table spicy can read (no points, x
+// not increasing).
+table_parse :: proc(text: string) -> (expr: string, xs, ys: []f64, ok: bool) {
+	rest := strings.trim_space(text)
+	if strings.has_prefix(rest, "{") {
+		depth := 0
+		for i in 0 ..< len(rest) {
+			switch rest[i] {
+			case '{': depth += 1
+			case '}':
+				depth -= 1
+				if depth == 0 {
+					expr = rest[1:i]
+					rest = rest[i + 1:]
+				}
+			}
+			if len(expr) > 0 do break
+		}
+	} else {
+		eq := strings.index_byte(rest, '=')
+		if eq < 0 do return
+		expr = rest[:eq]
+		rest = rest[eq:]
+	}
+	expr = strings.trim_space(expr)
+	if len(expr) == 0 do return
+	// the pairs: "(x, y) …", "( 0 4.399E-10 ) ( 0.5 3.951E-10 )" (TI's CSD88599Q5DC, no comma)
+	// or "x y x y …" (TI's TPS7H5020); "=" before them, tabs between
+	x := make([dynamic]f64, context.temp_allocator)
+	y := make([dynamic]f64, context.temp_allocator)
+	words := make([dynamic]string, context.temp_allocator)
+	w0 := -1
+	for i in 0 ..= len(rest) {
+		sep := i == len(rest) || strings.index_byte(" \t(),=\r\n", rest[i]) >= 0
+		if !sep && w0 < 0 do w0 = i
+		if sep && w0 >= 0 {append(&words, rest[w0:i]); w0 = -1}
+	}
+	if len(words) < 2 || len(words) % 2 != 0 do return
+	for k := 0; k < len(words); k += 2 {
+		a, oka := parse_eng(words[k])
+		b, okb := parse_eng(words[k + 1])
+		if !oka || !okb do return
+		append(&x, a)
+		append(&y, b)
+	}
+	if len(x) == 0 do return
+	for k in 1 ..< len(x) do if x[k] <= x[k - 1] do return
+	return expr, x[:], y[:], true
+}
+
+// A corner of a table's curve: at x the slope changes by dslope, rounded over [x-e, x+e].
+Table_Corner :: struct {x, dslope, e: f64}
+
+// The curve of a table as ys[0] + the sum of dslope * ramp(u - x, e) over its corners
+// (ramp(u, e): max(u, 0) with the corner rounded by a parabola over [-e, e]): ys[0] below the
+// first point, the last y above the last, straight between, each corner rounded over a tenth
+// of the shorter segment beside it, as ngspice rounds the corners of its tables.
+table_corners :: proc(xs, ys: []f64) -> []Table_Corner {
+	out := make([dynamic]Table_Corner, context.temp_allocator)
+	n := len(xs)
+	prev := 0.0 // the slope left of the corner
+	for k in 0 ..< n {
+		slope := (ys[k + 1] - ys[k]) / (xs[k + 1] - xs[k]) if k < n - 1 else 0
+		w := xs[k + 1] - xs[k] if k < n - 1 else xs[k] - xs[k - 1] if k > 0 else 1
+		if k > 0 && k < n - 1 do w = min(w, xs[k] - xs[k - 1])
+		if d := slope - prev; d != 0 do append(&out, Table_Corner{xs[k], d, 0.1 * w})
+		prev = slope
+	}
+	return out[:]
+}
+
+// A resistor's temperature coefficients written "TC 3.11M 4.51U" (PSpice lets the "=" out)
+// as "TC=3.11M,4.51U".
+@(private = "file")
+xyce_resistor_tc :: proc(l: string) -> string {
+	f := strings.fields(l, context.temp_allocator)
+	for x, i in f do if i >= 3 && strings.equal_fold(x, "tc") && i + 1 < len(f) && f[i + 1][0] != '=' {
+		vals := make([dynamic]string, context.temp_allocator)
+		j := i + 1
+		for ; j < len(f) && len(vals) < 2; j += 1 {
+			if _, ok := parse_eng(f[j]); !ok do break
+			append(&vals, f[j])
+		}
+		if len(vals) == 0 do return l
+		out := make([dynamic]string, context.temp_allocator)
+		append(&out, ..f[:i])
+		append(&out, tcat("TC=", strings.join(vals[:], ",", context.temp_allocator)))
+		append(&out, ..f[j:])
+		return strings.join(out[:], " ", context.temp_allocator)
+	}
+	return l
+}
+
 @(private = "file")
 Xyce_Fix :: struct {
 	switches:    bool, // ngspice switch models were translated
 	own_timeint: bool, // the netlist sets Xyce's time integration options itself
+	own_nonlin:  bool, // the netlist sets Xyce's nonlinear solver options itself
+	tables:      bool, // E/G TABLE sources were translated (XYCE_RAMP_FUNC is needed)
 }
 
 // ngspice's SW / CSW switch models as Xyce's VSWITCH / ISWITCH. ngspice switches abruptly at
@@ -66,6 +233,7 @@ xyce_model :: proc(l: string, fx: ^Xyce_Fix) -> string {
 	f := strings.fields(replace_parens(l), context.temp_allocator)
 	if len(f) < 3 do return l
 	typ := lower(f[2])
+	if typ == "nmos" || typ == "pmos" do return bsim3_level(l, "9")
 	if typ != "sw" && typ != "csw" do return l
 	fx.switches = true
 	keys, vals, _ := card_params(f, 3)
@@ -111,6 +279,7 @@ xyce_options :: proc(l: string, fx: ^Xyce_Fix) -> string {
 		// ".options timeint method=gear" (Xyce) or ".options savecurrents" (an ngspice flag)
 		w := lower(f[1])
 		if w == "timeint" do fx.own_timeint = true
+		if w == "nonlin" do fx.own_nonlin = true
 		for pk in ([?]string{"timeint", "device", "nonlin", "nonlin-tran", "nonlin-hb", "linsol", "linsol-hb", "output", "restart", "hbint", "parser", "measure", "sensitivity", "diagnostic"}) do if w == pk do return l
 	}
 	keys, vals, flags := card_params(f, 1)
@@ -174,3 +343,105 @@ xyce_analyses :: proc(nl: ^Netlist, b: ^strings.Builder, s: ^Schematic, sim: ^Si
 		strings.write_byte(b, '\n')
 	}
 }
+
+// "PARAMS:VDD=1" (Diodes' AL8860): Xyce and VACASK read "PARAMS:VDD" as a name; "PARAMS: VDD=1".
+params_spaced :: proc(l: string) -> string {
+	low := lower(l)
+	k := strings.index(low, "params:")
+	if k < 0 || k + 7 >= len(l) || l[k + 7] == ' ' || l[k + 7] == '\t' do return l
+	return tcat(l[:k + 7], " ", params_spaced(l[k + 7:]))
+}
+
+// ".subckt DGD2117 VCC IN COM NC NC VS HO VB": Xyce stops at a port named twice ("Duplicate
+// nodes in .subckt"), so the second is its own node, joined to the first by a 0 V source.
+@(private = "file")
+xyce_unique_ports :: proc(l: string) -> string {
+	f := strings.fields(l, context.temp_allocator)
+	if len(f) < 4 do return l
+	seen := make(map[string]bool, 8, context.temp_allocator)
+	joins := strings.builder_make(context.temp_allocator)
+	changed := false
+	for i in 2 ..< len(f) {
+		w := f[i]
+		lw := lower(w)
+		if strings.contains(w, "=") || lw == "params:" || lw == "param:" do break
+		if seen[lw] {
+			d := fmt.tprintf("%s__%d", w, i)
+			fmt.sbprintf(&joins, "\nVJOIN_%s %s %s 0", d, d, w)
+			f[i] = d
+			changed = true
+		}
+		seen[lw] = true
+	}
+	if !changed do return l
+	return tcat(strings.join(f, " ", context.temp_allocator), strings.to_string(joins))
+}
+
+// A subcircuit default that is the parameter itself, ".SUBCKT IC_TEMP_0 Ta PD IC_TEMP PARAMS:
+// TAMB={TAMB}" (Diodes' AL3353): PSpice takes the caller's TAMB, Xyce cannot resolve it. The
+// default 0, and the X lines that call it without the parameter pass the caller's: "TAMB={TAMB}".
+@(private = "file")
+xyce_self_params :: proc(text: string) -> string {
+	if !strings.contains(lower(text), "params:") do return text
+	lines := split_lines(text)
+	self := make(map[string][dynamic]string, 8, context.temp_allocator) // subckt -> names
+	for &l in lines {
+		if !strings.has_prefix(lower(strings.trim_space(l)), ".subckt") do continue
+		f := strings.fields(l, context.temp_allocator)
+		changed := false
+		for &w in f {
+			k := strings.index_byte(w, '=')
+			if k <= 0 do continue
+			if lower(strings.trim(w[k + 1:], "{} ")) == lower(w[:k]) {
+				if lower(f[1]) not_in self do self[lower(f[1])] = make([dynamic]string, context.temp_allocator)
+				append(&self[lower(f[1])], w[:k])
+				w = tcat(w[:k], "=0")
+				changed = true
+			}
+		}
+		if changed do l = strings.join(f, " ", context.temp_allocator)
+	}
+	if len(self) == 0 do return text
+	for &l in lines {
+		t := strings.trim_space(l)
+		if len(t) == 0 || (t[0] != 'x' && t[0] != 'X') do continue
+		f := strings.fields(t, context.temp_allocator)
+		sub := ""
+		for k := len(f) - 1; k >= 1; k -= 1 do if !strings.contains(f[k], "=") && lower(f[k]) != "params:" {sub = lower(f[k]); break}
+		names, ok := self[sub]
+		if !ok do continue
+		add := ""
+		for n in names do if !strings.contains(lower(t), tcat(lower(n), "=")) do add = tcat(add, " ", n, "={", n, "}")
+		if len(add) == 0 do continue
+		has_kw := strings.contains(lower(t), "params:")
+		l = tcat(t, add if has_kw else tcat(" PARAMS:", add))
+	}
+	return strings.join(lines, "\n", context.temp_allocator)
+}
+
+// "Vosc 20 gnd DC=200m" (TI's UCC2813): Xyce reads "DC" and then the value ("Invalid DC value
+// \"=\""); "DC 200m". AC too.
+@(private = "file")
+source_dc_eq :: proc(l: string) -> string {
+	if len(l) == 0 || (l[0] | 0x20 != 'v' && l[0] | 0x20 != 'i') do return l
+	f := strings.fields(l, context.temp_allocator)
+	changed := false
+	out := make([dynamic]string, 0, len(f), context.temp_allocator)
+	for k := 0; k < len(f); k += 1 {
+		w := f[k]
+		lw := lower(w)
+		if k >= 3 && (lw == "dc" || lw == "ac") && k + 2 < len(f) && f[k + 1] == "=" {
+			append(&out, w, f[k + 2]); k += 2; changed = true; continue
+		}
+		if k >= 3 && (strings.has_prefix(lw, "dc=") || strings.has_prefix(lw, "ac=")) {
+			if len(w) > 3 do append(&out, w[:2], w[3:])
+			else if k + 1 < len(f) {append(&out, w[:2], f[k + 1]); k += 1}
+			changed = true
+			continue
+		}
+		append(&out, w)
+	}
+	if !changed do return l
+	return strings.join(out[:], " ", context.temp_allocator)
+}
+

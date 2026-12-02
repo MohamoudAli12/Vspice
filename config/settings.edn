@@ -16,7 +16,14 @@
   :layout        :waves-top  ; where the waveform pane goes: :waves-top :waves-bottom :waves-left :waves-right
   :split         0.42        ; share of the window for the waveform pane (dragging the divider changes it for this session)
   :show-waves    :after-run  ; :always, :after-run (when there is something to show) or :never (View > Waveforms toggles it)
-  :toolbar       true
+  ;; the toolbar: true (the standard one), false (none), or its items in order:
+  ;;   :new :open :save :undo :redo :wire :ground :label :parts :directive :sim-command
+  ;;   :probe :simulator :run, :sep (a separator), a symbol's name ("res", "npn", "JFE2325" …:
+  ;;   places that part), or {:action "file/export-netlist" :label "Netlist"} (any action of
+  ;;   shortcuts.edn). Show / hide waveforms comes at the right end after a run.
+  :toolbar       [:new :open :save :sep :undo :redo :sep :wire :ground :label :sep
+                  "res" "cap" "ind" "diode" "voltage" :parts :directive :sep
+                  :sim-command :probe :simulator :run]
   :statusbar     true
   :antialias     true        ; 4x MSAA for smooth lines (takes effect at the next start)
   :fps           60          ; frame rate limit
@@ -24,7 +31,12 @@
   :confirm-close true        ; ask before closing a schematic with unsaved changes
   :reopen-files  true        ; reopen the schematics that were open at the last exit
   :tooltips      true
-  :tooltip-delay 0.5}        ; seconds
+  :tooltip-delay 0.5         ; seconds
+  ;; the program Help > Settings, Themes and Shortcuts open their file with, e.g. "code -w",
+  ;; "gedit", "nvim" (a terminal editor runs in :terminal); nil = one spicy finds (the
+  ;; SPICY_EDITOR variable comes first)
+  :editor        nil
+  :terminal      nil}        ; the terminal for a terminal editor or a folder, e.g. "wezterm"; nil = one spicy finds
 
  ;; ---------------------------------------------------------------- schematic editor
  :schematic

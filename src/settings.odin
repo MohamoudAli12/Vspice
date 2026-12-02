@@ -56,6 +56,8 @@ Settings :: struct {
 	split:            f32,
 	show_waves:       Show_Waves,
 	toolbar:          bool,
+	toolbar_items:    [dynamic]Toolbar_Item,
+	editor, terminal: string,
 	statusbar:        bool,
 	antialias:        bool,
 	fps:              int,
@@ -215,6 +217,66 @@ cfg_list :: proc(path: ..string) -> []string {
 	return out[:]
 }
 
+// A toolbar item: a button of spicy's (name: its keyword), a part (name: the symbol), an
+// action with a label, or a separator.
+Toolbar_Item :: struct {
+	kind:        enum u8 {Button, Part, Action, Sep},
+	name, label: string,
+}
+
+TOOLBAR_BUTTONS :: [?]string{"new", "open", "save", "undo", "redo", "wire", "ground", "label", "parts", "directive", "sim-command", "probe", "simulator", "run"}
+
+// :ui :toolbar: true / false, or the items.
+@(private = "file")
+toolbar_apply :: proc(s: ^Settings) {
+	clear(&s.toolbar_items)
+	v := cfg("ui", "toolbar")
+	if v.kind == .Bool || v.kind == .Nil {
+		s.toolbar = v.kind == .Bool && v.b
+		v = defaults_value("ui", "toolbar")
+	} else if edn_is_coll(v) {
+		s.toolbar = len(v.items) > 0
+	} else {
+		config_error("settings.edn: :ui :toolbar should be true, false or a vector of items")
+		s.toolbar = true
+		v = defaults_value("ui", "toolbar")
+	}
+	if !edn_is_coll(v) do return
+	buttons := TOOLBAR_BUTTONS
+	for x in v.items {
+		#partial switch x.kind {
+		case .Keyword:
+			if x.s == "sep" || x.s == "|" {
+				append(&s.toolbar_items, Toolbar_Item{kind = .Sep})
+				continue
+			}
+			known := false
+			for b in buttons do if b == x.s do known = true
+			if !known {
+				config_error(tcat("settings.edn: :ui :toolbar: no button :", x.s, " (:", strings.join(buttons[:], " :", context.temp_allocator), ", :sep, a symbol's name or {:action … :label …})"))
+				continue
+			}
+			append(&s.toolbar_items, Toolbar_Item{kind = .Button, name = strings.clone(x.s)})
+		case .String, .Symbol:
+			append(&s.toolbar_items, Toolbar_Item{kind = .Part, name = strings.clone(x.s)})
+		case .Map:
+			a := edn_str(x, "action")
+			if len(a) == 0 {
+				config_error("settings.edn: :ui :toolbar: a {…} item needs :action \"group/name\"")
+				continue
+			}
+			if len(action_desc(a)) == 0 {
+				config_error(fmt.tprintf("settings.edn: :ui :toolbar: no action \"%s\" (spicy --list actions)", a))
+				continue
+			}
+			l := edn_str(x, "label")
+			append(&s.toolbar_items, Toolbar_Item{kind = .Action, name = strings.clone(a), label = strings.clone(l if len(l) > 0 else a)})
+		case:
+			config_error("settings.edn: :ui :toolbar: items are :keywords, \"symbol names\" or {:action … :label …}")
+		}
+	}
+}
+
 @(private = "file")
 defaults_value :: proc(path: ..string) -> Edn {
 	cur := defaults_tree
@@ -286,7 +348,9 @@ settings_apply :: proc() {
 	s.layout = cfg_enum(LAYOUT_NAMES, Layout.Waves_Top, "ui", "layout")
 	s.split = f32(clampf(cfg_f("ui", "split"), 0.1, 0.9))
 	s.show_waves = cfg_enum(SHOW_WAVES_NAMES, Show_Waves.After_Run, "ui", "show-waves")
-	s.toolbar = cfg_b("ui", "toolbar")
+	toolbar_apply(s)
+	s.editor = cfg_s("ui", "editor")
+	s.terminal = cfg_s("ui", "terminal")
 	s.statusbar = cfg_b("ui", "statusbar")
 	s.antialias = cfg_b("ui", "antialias")
 	s.fps = int(clampf(cfg_f("ui", "fps"), 10, 480))
@@ -539,7 +603,6 @@ find_program :: proc(cmd: string) -> (path: string, ok: bool) {
 	return
 }
 
-@(private = "file")
 find_program_now :: proc(cmd: string) -> (path: string, ok: bool) {
 	c := strings.trim_space(cmd)
 	if len(c) == 0 do return "", false

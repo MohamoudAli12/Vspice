@@ -87,6 +87,7 @@ TABLE_VALUES :: 2
 Wave_View :: struct {
 	panes:      [dynamic]Pane,
 	active:     int,
+	chosen:     bool, // the active pane picked by the user (a click, + Pane): new traces go into it as they are
 	plot_idx:   int,
 	plot_kind:  string,
 	table:      int, // a table shown instead of the plots: TABLE_NONE, TABLE_MEAS or TABLE_VALUES
@@ -212,6 +213,7 @@ wave_clear :: proc(w: ^Wave_View) {
 	wave_clear_panes(w)
 	append(&w.panes, Pane{auto_y = true})
 	w.active = 0
+	w.chosen = false
 	w.next_color = 0
 }
 
@@ -236,11 +238,15 @@ wave_add_trace :: proc(w: ^Wave_View, expr: string, new_pane: bool) {
 		}
 	}
 	empty := len(w.panes[pi].traces) == 0
+	// a pane the user picked, or an empty one, takes the trace: the grouping below is
+	// only for probes with no pane picked
+	keep := empty || (w.chosen && pi == w.active)
 	switch {
 	case new_pane && !empty:
 		append(&w.panes, Pane{auto_y = true})
 		pi = len(w.panes) - 1
-	case S.w_new_pane_for == "each-trace" && !empty:
+	case keep:
+	case S.w_new_pane_for == "each-trace":
 		append(&w.panes, Pane{auto_y = true})
 		pi = len(w.panes) - 1
 	case S.w_new_pane_for == "voltages-and-currents":
@@ -248,7 +254,7 @@ wave_add_trace :: proc(w: ^Wave_View, expr: string, new_pane: bool) {
 		found := -1
 		for p, i in w.panes do if p.fft == nil && len(p.traces) > 0 && is_current_expr(p.traces[0].expr) == cur do found = i
 		if found >= 0 do pi = found
-		else if !empty {
+		else {
 			found = -1
 			for p, i in w.panes do if p.fft == nil && len(p.traces) == 0 do found = i
 			if found < 0 {
@@ -274,6 +280,7 @@ wave_add_trace :: proc(w: ^Wave_View, expr: string, new_pane: bool) {
 wave_add_pane :: proc(w: ^Wave_View) {
 	append(&w.panes, Pane{auto_y = true})
 	w.active = len(w.panes) - 1
+	w.chosen = true
 }
 
 wave_delete_selected :: proc(w: ^Wave_View) {
@@ -1128,6 +1135,8 @@ draw_waves :: proc(d: ^Doc, r: Rect) {
 			}
 		}
 		stroke(plot, th.w_axis, 1)
+		// the pane new traces go to, when there are several
+		if np > 1 && pi == w.active do stroke(plot, th.accent, 2 * ui_scale)
 		// traces
 		push_clip(plot)
 		lw := S.w_line_width // screen pixels, not scaled: thin clean traces as in zapped
@@ -1314,6 +1323,7 @@ draw_legend :: proc(w: ^Wave_View, pi: int, r: Rect, fsz: f32) {
 			if ui.pressed[0] {
 				w.sel = {pi, ti}
 				w.active = pi
+				w.chosen = true
 				if ui.double do dialog_trace(doc(), pi, ti)
 			}
 			if ui.pressed[2] do t.hidden = !t.hidden
@@ -1609,8 +1619,7 @@ wave_interact :: proc(d: ^Doc, w: ^Wave_View) {
 				e := strings.clone(t.expr, context.temp_allocator)
 				w.sel = s
 				wave_delete_selected(w)
-				append(&w.panes, Pane{auto_y = true})
-				w.active = len(w.panes) - 1
+				wave_add_pane(w)
 				wave_add_trace(w, e, false)
 			case 3, 4:
 				k := idx - 3
@@ -1697,6 +1706,7 @@ wave_interact :: proc(d: ^Doc, w: ^Wave_View) {
 		plot := w.panes[pi].rect
 		if ui.pressed[0] {
 			w.active = pi
+			w.chosen = true
 			if ui.double {
 				// the trace nearest the mouse gets the marker / cursor
 				tr := wave_trace_near(w, pi, m.y, 24 * ui_scale)
@@ -1732,6 +1742,7 @@ wave_interact :: proc(d: ^Doc, w: ^Wave_View) {
 		}
 		if ui.pressed[1] {
 			w.active = pi
+			w.chosen = true
 			tr := wave_trace_near(w, pi, m.y, 24 * ui_scale)
 			if tr < 0 && w.sel.pane == pi do tr = w.sel.trace
 			if tr < 0 && len(w.panes[pi].traces) > 0 do tr = 0

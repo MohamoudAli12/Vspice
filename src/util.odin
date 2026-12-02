@@ -114,8 +114,24 @@ fmt_spice :: proc(v: f64, allocator := context.temp_allocator) -> string {
 // Strings
 
 tcat :: proc(parts: ..string) -> string {return strings.concatenate(parts, context.temp_allocator)}
-lower :: proc(s: string) -> string {return strings.to_lower(s, context.temp_allocator)}
-upper :: proc(s: string) -> string {return strings.to_upper(s, context.temp_allocator)}
+// ASCII case only, byte for byte: the result's indices are the text's (strings.to_lower makes
+// a byte that is no UTF-8 three, TI's AMC3311 crashed on that), and SPICE's names are ASCII.
+lower :: proc(s: string) -> string {
+	b := make([]u8, len(s), context.temp_allocator)
+	for i in 0 ..< len(s) {
+		c := s[i]
+		b[i] = c + 32 if c >= 'A' && c <= 'Z' else c
+	}
+	return string(b)
+}
+upper :: proc(s: string) -> string {
+	b := make([]u8, len(s), context.temp_allocator)
+	for i in 0 ..< len(s) {
+		c := s[i]
+		b[i] = c - 32 if c >= 'a' && c <= 'z' else c
+	}
+	return string(b)
+}
 is_blank :: proc(s: string) -> bool {return len(strings.trim_space(s)) == 0}
 itoa :: proc(i: int) -> string {return fmt.tprintf("%d", i)}
 

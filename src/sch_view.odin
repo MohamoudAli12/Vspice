@@ -27,6 +27,7 @@ line_w :: proc(v: View, base: f32) -> f32 {return max(1, base * ui_scale * clamp
 // Symbols
 
 draw_symbol_gfx :: proc(v: View, sym: ^Symbol, pos: P, rot: u8, mirror: bool, col: Color, lw: f32) {
+	symbol_ready(sym)
 	X :: proc(v: View, pos: P, rot: u8, mirror: bool, p: [2]f32) -> rl.Vector2 {
 		s := to_scr(v, xform_f(pos, rot, mirror, p))
 		return {s.x, s.y}
