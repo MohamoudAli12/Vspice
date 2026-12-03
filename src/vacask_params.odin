@@ -58,4 +58,4 @@ vacask_model_params :: proc(module: string) -> []string {
 	return nil
 }
 
-SPICY_VSW_PARAMS := []string{"ron", "roff", "vt", "vh", "sense"}
+SPICY_VSW_PARAMS := []string{"ron", "roff", "vt", "vh", "sense", "vw"}

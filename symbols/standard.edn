@@ -114,6 +114,32 @@
              [:arc 64 200 8 90 270] [:line 64 208 64 224 96 224]
              [:circle 21 80 3 :fill] [:circle 75 16 3 :fill] [:circle 75 144 3 :fill]]}
 
+ ;; coupling of inductors (K), named in the value with the coupling factor: "L1 L2 0.99",
+ ;; "L1 L2 L3 1" (each pair). No pins: placed anywhere, as LTspice's K directive.
+ {:name "coupling" :desc "Inductor coupling (K): the inductors and k" :category "Passive" :prefix "K" :key nil
+  :value "L1 L2 1" :editor :text :probe :none
+  :vacask {:line "{spice}"}
+  :pins []
+  :spice "{ref} {value}"
+  :ref-at [64 40] :value-at [64 64]
+  ;; two windings (as the inductor's) facing each other across a core, the inductor's size
+  :graphics [[:arc 8 24 8 -90 90] [:arc 8 40 8 -90 90] [:arc 8 56 8 -90 90] [:arc 8 72 8 -90 90]
+             [:line 25 12 25 84] [:line 31 12 31 84]
+             [:arc 48 24 8 90 270] [:arc 48 40 8 90 270] [:arc 48 56 8 90 270] [:arc 48 72 8 90 270]]}
+
+ ;; lossless transmission line (T): port 1 P1/N1, port 2 P2/N2; Z0= the characteristic
+ ;; impedance, TD= the delay (or F= and NL=, its length in wavelengths at F)
+ {:name "tline" :desc "Transmission line, lossless (T)" :category "Passive" :prefix "T" :key nil
+  :value "Z0=50 TD=1n" :editor :text
+  :vacask {:line "{spice}"}
+  :pins [{:name "P1" :at [0 32]} {:name "N1" :at [0 80]} {:name "P2" :at [128 32]} {:name "N2" :at [128 80]}]
+  :spice "{ref} {P1} {N1} {P2} {N2} {value}"
+  :ref-at [48 -12] :value-at [40 96]
+  ;; a coax: the conductor (P1 to P2) through its shield (N1, N2), one line, not two
+  :graphics [[:line 24 16 104 16] [:line 24 48 104 48] [:circle 24 32 16] [:arc 104 32 16 -90 90]
+             [:line 0 32 128 32]
+             [:line 0 80 48 80 48 48] [:line 128 80 80 80 80 48]]}
+
  ;; ------------------------------------------------------------------ diodes
  {:name "diode" :desc "Diode" :category "Diodes" :prefix "D" :key "D" :value "D" :editor :model :models ["D"]
   :cur "d"
@@ -212,6 +238,25 @@
              [:line -48 32 -24 32] [:line -48 80 -24 80] [:line 0 40 0 68] [:poly -6 64 6 64 0 74 :fill]
              [:text -42 16 "+" :size 11] [:text -42 84 "−" :size 11]]}
 
+ ;; Current-controlled sources: the current into CP and out of CN (a 0 V source between them,
+ ;; V<ref>_c) controls the output. F: an output current (gain A/A), H: a voltage (gain V/A).
+ {:name "f" :desc "Current-controlled current source (F)" :category "Sources" :prefix "F" :key nil :value "1" :editor :text
+  :vacask {:line "{spice}"}
+  :pins [{:name "P" :at [0 16]} {:name "N" :at [0 96]} {:name "CP" :at [-48 32]} {:name "CN" :at [-48 80]}]
+  :spice "V{ref}_c {CP} {CN} 0\n{ref} {P} {N} V{ref}_c {value}"
+  :ref-at [40 44] :value-at [40 70]
+  :graphics [[:line 0 16 0 24] [:poly 0 24 32 56 0 88 -32 56 :body] [:line 0 88 0 96]
+             [:line -48 32 -40 32 -40 80 -48 80] [:poly -45 52 -35 52 -40 62 :fill] [:line 0 40 0 68] [:poly -6 64 6 64 0 74 :fill]]}
+
+ {:name "h" :desc "Current-controlled voltage source (H)" :category "Sources" :prefix "H" :key nil :value "1" :editor :text
+  :vacask {:line "{spice}"}
+  :pins [{:name "P" :at [0 16]} {:name "N" :at [0 96]} {:name "CP" :at [-48 32]} {:name "CN" :at [-48 80]}]
+  :spice "V{ref}_c {CP} {CN} 0\n{ref} {P} {N} V{ref}_c {value}"
+  :ref-at [40 44] :value-at [40 70]
+  :graphics [[:line 0 16 0 24] [:poly 0 24 32 56 0 88 -32 56 :body] [:line 0 88 0 96]
+             [:line -48 32 -40 32 -40 80 -48 80] [:poly -45 52 -35 52 -40 62 :fill]
+             [:line -6 40 6 40] [:line 0 34 0 46] [:line -6 72 6 72]]}
+
  {:name "sw" :desc "Voltage-controlled switch (S)" :category "Sources" :prefix "S" :key "Shift+S" :value "SW"
   :editor :model :models ["SW"]
   :vacask {:line "{ref} ({P} {N} {CP} {CN}) {value}"}
@@ -221,6 +266,17 @@
   :graphics [[:line 0 16 0 34] [:circle 0 38 4] [:line 2 76 14 42] [:circle 0 76 4] [:line 0 80 0 96]
              [:line -48 32 -28 32] [:line -48 80 -28 80] [:rect -32 28 -16 84 :body]
              [:line -16 56 6 56] [:text -40 18 "+" :size 11] [:text -40 86 "−" :size 11]]}
+
+ ;; current-controlled switch (W): on when the current into CP and out of CN passes IT+IH,
+ ;; off below IT-IH (a CSW model)
+ {:name "csw" :desc "Current-controlled switch (W)" :category "Sources" :prefix "W" :key nil :value "CSW"
+  :editor :model :models ["CSW"]
+  :vacask {:line "{spice}"}
+  :pins [{:name "P" :at [0 16]} {:name "N" :at [0 96]} {:name "CP" :at [-48 32]} {:name "CN" :at [-48 80]}]
+  :spice "V{ref}_c {CP} {CN} 0\n{ref} {P} {N} V{ref}_c {value}"
+  :ref-at [24 44] :value-at [24 70]
+  :graphics [[:line 0 16 0 34] [:circle 0 38 4] [:line 2 76 14 42] [:circle 0 76 4] [:line 0 80 0 96]
+             [:line -48 32 -28 32 -28 80 -48 80] [:poly -33 52 -23 52 -28 62 :fill] [:line -28 56 6 56]]}
 
  ;; ------------------------------------------------------------------ transistors
  {:name "npn" :desc "NPN bipolar transistor" :category "Transistors" :prefix "Q" :key "Q" :value "NPN"
@@ -258,6 +314,27 @@
   :ref-at [60 40] :value-at [60 64]
   :graphics [[:line 0 16 16 16] [:line 16 16 16 64] [:line 24 12 24 26] [:line 24 34 24 46] [:line 24 54 24 68]
              [:line 24 20 48 20 48 0] [:line 24 60 48 60 48 96] [:line 24 40 48 40 48 20] [:poly 37 40 26 35 26 45 :fill]]}
+
+ ;; MOSFETs with the bulk on a pin of its own (B): the body effect, the bulk diodes to it
+ {:name "nmos4" :desc "N-channel MOSFET, 4 pins (bulk B)" :category "Transistors" :prefix "M" :key nil :value "NMOS"
+  :editor :model :models ["NMOS"]
+  :vacask {:line "{ref} ({D} {G} {S} {B}) {value}"}
+  :pins [{:name "D" :at [48 0] :cur "d"} {:name "G" :at [0 80] :cur "g"} {:name "S" :at [48 96] :cur "s"}
+         {:name "B" :at [80 48] :cur "b"}]
+  :spice "{ref} {D} {G} {S} {B} {value}"
+  :ref-at [60 20] :value-at [60 76]
+  :graphics [[:line 0 80 16 80] [:line 16 24 16 80] [:line 24 24 24 38] [:line 24 42 24 54] [:line 24 58 24 84]
+             [:line 24 32 48 32 48 0] [:line 24 76 48 76 48 96] [:line 24 48 80 48] [:poly 25 48 36 43 36 53 :fill]]}
+
+ {:name "pmos4" :desc "P-channel MOSFET, 4 pins (bulk B)" :category "Transistors" :prefix "M" :key nil :value "PMOS"
+  :editor :model :models ["PMOS"]
+  :vacask {:line "{ref} ({D} {G} {S} {B}) {value}"}
+  :pins [{:name "D" :at [48 96] :cur "d"} {:name "G" :at [0 16] :cur "g"} {:name "S" :at [48 0] :cur "s"}
+         {:name "B" :at [80 48] :cur "b"}]
+  :spice "{ref} {D} {G} {S} {B} {value}"
+  :ref-at [60 20] :value-at [60 76]
+  :graphics [[:line 0 16 16 16] [:line 16 16 16 72] [:line 24 12 24 38] [:line 24 42 24 54] [:line 24 58 24 72]
+             [:line 24 20 48 20 48 0] [:line 24 64 48 64 48 96] [:line 24 48 80 48] [:poly 37 48 26 43 26 53 :fill]]}
 
  ;; JFETs: the gate's arrow points into an N channel, out of a P channel
  {:name "njf" :desc "N-channel JFET" :category "Transistors" :prefix "J" :key "J" :value "NJF"

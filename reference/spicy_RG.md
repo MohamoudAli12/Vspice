@@ -28,6 +28,7 @@ Contents
    - 6.2 Universal op-amps
    - 6.3 Models from datasheets
    - 6.4 Ferrite bead
+   - 6.5 Current-controlled parts, transmission line, coupling, 4-pin MOSFETs
 7. Examples
 
 ---
@@ -941,6 +942,42 @@ datasheet's impedance curve:
 
 The model is linear. A real bead's impedance falls with DC current through it (its rated
 current), and this model does not include that.
+
+### 6.5 Current-controlled parts, transmission line, coupling, 4-pin MOSFETs
+
+These parts run on ngspice, Xyce and VACASK.
+
+| Part | Element | Value | Pins |
+|---|---|---|---|
+| `f` | F, current-controlled current source | the gain (A/A) | P, N; CP, CN |
+| `h` | H, current-controlled voltage source | the gain (V/A, Ω) | P, N; CP, CN |
+| `csw` | W, current-controlled switch | a `CSW` model | P, N; CP, CN |
+| `tline` | T, lossless transmission line | `Z0=50 TD=1n` (or `F=` and `NL=`) | P1, N1 (port 1); P2, N2 (port 2) |
+| `coupling` | K, inductor coupling | `L1 L2 0.99`: the inductors' names, then k | none |
+| `nmos4`, `pmos4` | M, MOSFET with its bulk | a model, as `nmos` | D, G, S, B |
+
+**F, H and W.** In SPICE these elements name a voltage source whose current controls them. Each
+spicy part has its own control instead: the current that flows into CP and out of CN, through a
+0 V source between them (`V<name>_c`). Put CP and CN in series with the branch to sense, the way
+an ammeter is wired. On a netlist import, F, H and W lines stay as netlist lines and run as
+written.
+
+**W's model.** `.model CSW CSW(IT=1m IH=0 RON=1 ROFF=1Meg)` (the default) switches on when the
+current passes IT+IH and off below IT−IH. Xyce runs it as its ISWITCH, which goes over smoothly
+in a band 0.1 % of IT wide. VACASK runs it as spicy's switch, with the current read as a voltage
+(1 V per A) and the same band.
+
+**T.** VACASK runs it with its `tline_ideal` device. A transmission line limits the time step to
+a fraction of TD.
+
+**K.** The part has no pins; place it anywhere. It couples each pair of the inductors it names
+by k (VACASK's `mutual` couples two, so spicy writes one per pair). A K line in a directive
+works the same way. A netlist import draws coupled inductors as a transformer when it can.
+
+**4-pin MOSFETs.** `nmos` and `pmos` tie the bulk to the source. `nmos4` and `pmos4` bring it out
+on pin B, for the body effect (GAMMA) and the bulk diodes to another node. On a netlist import, a
+MOSFET whose bulk is not its source gets one of these. A VDMOS has no bulk, so these parts do
+not offer it.
 
 ## 7 Examples
 

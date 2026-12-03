@@ -305,7 +305,8 @@ symbol_from_edn :: proc(m: Edn, src, ctx_in: string) -> (s: Symbol, ok: bool) {
 		}
 	}
 	s.pins = pins[:]
-	if len(s.pins) == 0 {
+	// none written: a mistake; ":pins []" a part without any (a K coupling, named in its value)
+	if len(s.pins) == 0 && !edn_has(m, "pins") {
 		config_error(tcat(ctx, ": no :pins"))
 		return {}, false
 	}

@@ -62,6 +62,9 @@
 .model SW_HYST SW(RON=1 ROFF=1Meg VT=0.5 VH=0.1)
 .model SW_5V SW(RON=0.1 ROFF=100Meg VT=2.5 VH=0.5)
 
+* ---- current-controlled switches (W parts): on when the current into CP passes IT+IH, off below IT-IH
+.model CSW CSW(RON=1 ROFF=1Meg IT=1m IH=0)
+
 * ---- ferrite bead (part ferrite): A B, Rdc in series with L, R and C in parallel
 *   Rdc  DC resistance (ohm)
 *   L    inductance: the impedance well below the peak is 2*pi*f*L

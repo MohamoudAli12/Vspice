@@ -111,6 +111,12 @@ vacask_parts :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, vb: ^Vaca
 		}
 		if ns > 0 do add_unique(&vb.models, "model vsource vsource")
 		line: string
+		if sym.vacask.line == "{spice}" {
+			// translated from its SPICE lines, as the directives' element lines are (F, H, W, T, K
+			// parts): their sense sources' nodes kept
+			for l in split_lines(fill_template(nl, sym.spice, &c, sym, nodes, false)) do if len(strings.trim_space(l)) > 0 do append(&vb.spice_elems, strings.trim_space(l))
+			continue
+		}
 		if strings.contains(sym.vacask.line, "{expr}") {
 			// a behavioural source (V=… / I=…): a Verilog-A module of its own
 			l, err := vacask_behavioural(&vb.out, fmt.tprintf("%s %s %s %s", c.ref, nodes[0], nodes[1], c.value))
@@ -898,6 +904,23 @@ vacask_model :: proc(card: string) -> (load: string, line: string, err: string) 
 	case "SW":
 		// no switch in VACASK: a Verilog-A one embedded in the netlist (compiled by VACASK)
 		osdi, module = SPICY_VSW_FILE, "spicy_vsw"
+	case "CSW":
+		// a current-controlled switch: the same one, its control the current as a voltage
+		// (1 V per A, the W element's CCVS): IT and IH as VT and VH
+		osdi, module = SPICY_VSW_FILE, "spicy_vsw"
+		it := 0.0
+		for &p in params {
+			switch p[0] {
+			case "it":
+				p[0] = "vt"
+				it, _ = parse_eng(p[1])
+			case "ih": p[0] = "vh"
+			}
+		}
+		// without hysteresis the switch goes over within vw: 10 mV is no step for a current
+		// of mA at 1 V per A. The band of Xyce's ISWITCH as spicy writes it (xyce_model):
+		// 0.1 % of IT, at least 1 µA
+		append(&params, [2]string{"vw", vacask_num(2e-3 * max(abs(it), 1e-3), real = true)})
 	case "VSWITCH":
 		// PSpice: RON ROFF VON VOFF (on at VON, off at VOFF; VON < VOFF is a switch that is on
 		// at low voltages) → the same switch with vt halfway, vh half the band and its sense
@@ -1016,9 +1039,10 @@ module spicy_vsw(p, n, cp, cn);
     parameter real vt = 0.0;
     parameter real vh = 0.0 from [0:inf);
     parameter real sense = 1.0 from [-1:1] exclude (-1:1);
+    parameter real vw = 0.01 from (0:inf);
     real w, alpha, g;
     analog begin
-        w = vh > 0 ? 2 * vh : 0.01;
+        w = vh > 0 ? 2 * vh : vw;
         alpha = 0.5 * (1.0 + tanh(sense * (V(cp, cn) - vt) / (0.25 * w)));
         g = exp(-(ln(roff) + alpha * (ln(ron) - ln(roff))));
         I(p, n) <+ g * V(p, n);
@@ -1158,7 +1182,7 @@ spice_element_line :: proc(t: string) -> bool {
 	     "options", "analysis", "sweep", "save", "print", "global", "ground", "postprocess", "var", "abort":
 		return false
 	}
-	return strings.index_byte("rclviegfhdmqjxsbRCLVIEGFHDMQJXSB", f[0][0]) >= 0
+	return strings.index_byte("rclviegfhdmqjxsbkwtRCLVIEGFHDMQJXSBKWT", f[0][0]) >= 0
 }
 
 // A SPICE element line of a directive in VACASK form; defined: the models the directives define.
@@ -1324,6 +1348,33 @@ vacask_element :: proc(nl: ^Netlist, o: ^Vacask_Out, line_in: string, local_mode
 		return fmt.tprintf("%s (%s) %s", name, nodes(plain[:4]), vacask_name(plain[4])), ""
 	case 'b':
 		return vacask_behavioural(o, line)
+	case 'w':
+		// W<name> n+ n- <V source> <CSW model>: the current through the source as a voltage
+		// (1 V per A, a CCVS into a node of its own) driving the switch, as an S switch's
+		if len(plain) < 4 do return "", fmt.tprintf("\"%s\": 2 nodes, a voltage source and a switch model needed", line)
+		if !is_model(plain[3], local_models) do return "", fmt.tprintf("\"%s\": no known model", line)
+		need_model(nl, o, plain[3], local_models)
+		add_unique(o.models, "model ccvs ccvs")
+		ctl := tcat(name, "_i")
+		return fmt.tprintf("%s_c (%s 0) ccvs ctlinst=\"%s\" gain=1\n%s (%s %s 0) %s", name, ctl, sanitize(lower(plain[2])), name, nodes(plain[:2]), ctl, vacask_name(plain[3])), ""
+	case 't':
+		// T<name> p1 n1 p2 n2 Z0= TD= (or F= NL=): VACASK's ideal line
+		if len(plain) < 4 do return "", fmt.tprintf("\"%s\": 4 nodes and Z0=, TD= needed", line)
+		add_unique(o.loads, "tline_ideal.osdi")
+		add_unique(o.models, "model spicy_tl tline_ideal")
+		return fmt.tprintf("%s (%s) spicy_tl%s", name, nodes(plain[:4]), extra), ""
+	case 'k':
+		// K<name> L1 L2 [L3 …] k: each pair of the inductors coupled by k
+		if len(plain) < 3 do return "", fmt.tprintf("\"%s\": two inductors and a coupling factor needed", line)
+		ls := plain[:len(plain) - 1]
+		k := vacask_value(plain[len(plain) - 1])
+		add_unique(o.models, "model mutual mutual")
+		out := make([dynamic]string, context.temp_allocator)
+		for i in 0 ..< len(ls) do for j in i + 1 ..< len(ls) {
+			n := name if len(ls) == 2 else fmt.tprintf("%s_%d_%d", name, i + 1, j + 1)
+			append(&out, fmt.tprintf("%s () mutual k=%s ind1=\"%s\" ind2=\"%s\"", n, k, sanitize(lower(ls[i])), sanitize(lower(ls[j]))))
+		}
+		return strings.join(out[:], "\n", context.temp_allocator), ""
 	case 'x':
 		// PSpice's "… AND2_SAN_0 PARAMS: VDD=1": the keyword is not a node or the subcircuit
 		for len(plain) > 0 && is_params_keyword(plain[len(plain) - 1]) do resize(&plain, len(plain) - 1)

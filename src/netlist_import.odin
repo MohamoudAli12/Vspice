@@ -139,6 +139,7 @@ netlist_import :: proc(text: string) -> (s: Schematic, warnings: [dynamic]string
 				p.sym, nn = symbol_find("e" if kind == 'e' else "g"), 4
 			}
 		case 's': p.sym, nn = symbol_find("sw"), 4
+		case 't': p.sym, nn = symbol_find("tline"), 4 // P1 N1 P2 N2 Z0= TD=
 		case 'q':
 			if len(f) >= 5 {
 				// 3 nodes and a model, or 4 (substrate) – the substrate is not drawn
@@ -161,6 +162,11 @@ netlist_import :: proc(text: string) -> (s: Schematic, warnings: [dynamic]string
 				p.nodes[0], p.nodes[1], p.nodes[2] = f[1], f[2], f[3]
 				append(&parts, p)
 				continue
+			}
+			// a bulk of its own: the 4-pin MOSFET (not a VDMOS: it has no bulk)
+			if len(f) >= 6 {
+				typ := model_type(f[5], entries[:])
+				if typ == "NMOS" || typ == "PMOS" do p.sym, nn = symbol_find("pmos4" if typ == "PMOS" else "nmos4"), 4
 			}
 		case 'x':
 			// a subcircuit: its symbol (one with that name, else a box made for it)
@@ -201,7 +207,10 @@ netlist_import :: proc(text: string) -> (s: Schematic, warnings: [dynamic]string
 		if p.sym == nil || nn == 0 || len(f) < nn + 1 {
 			append(&directives, t)
 			// K (coupled inductors) has no pins: a directive line is its place, as in LTspice
-			if f[0][0] != 'k' && f[0][0] != 'K' do append(&warnings, fmt.tprintf("%s: kept as a netlist line in the directive (no symbol for it)", f[0]))
+			// F, H and W name the voltage source whose current controls them: spicy's parts have
+			// their own (between CP and CN), so the line stays as written, and runs as it is
+			if kind == 'f' || kind == 'h' || kind == 'w' do continue
+			if kind != 'k' do append(&warnings, fmt.tprintf("%s: kept as a netlist line in the directive (no symbol for it)", f[0]))
 			continue
 		}
 		p.value = rest(t, nn + 1)

@@ -122,6 +122,140 @@ check "show-params: off"       "$bin" --get "$work/ferrite.edn" FB2 ':show-param
 check "show-params: set"       "$bin" --set "$work/ferrite.edn" FB2.show-params=true ':changed ["FB2.show-params=true"]'
 check "show-params: saved"     cat "$work/ferrite.edn" ':value "ferrite R=1.5k" :at [480 -16] :show-params true'
 check "show-params: netlist"   "$bin" --netlist "$work/ferrite.edn" "XFB2 fb2_a fb2_b ferrite R=1.5k"
+# F, H, W (their control the current into CP and out of CN), T, K and the 4-pin MOSFETs
+# F1 (gain 2) and H1 (1k) see 1 mA: 2 V and 1 V; W1 (0.5 mA, IT=1m) off, W2 (1.5 mA) on
+cat >"$work/ccsrc.edn" <<'EOS'
+{:spicy-schematic 1
+ :components [{:symbol "voltage" :ref "V1" :value "1" :at [-320 0]}
+              {:symbol "res" :ref "R1" :value "1k" :at [-224 0]}
+              {:symbol "f" :ref "F1" :value "2" :at [0 0]}
+              {:symbol "res" :ref "R2" :value "1k" :at [96 0]}
+              {:symbol "h" :ref "H1" :value "1k" :at [304 0]}
+              {:symbol "current" :ref "IC1" :value "0.5m" :at [-160 192]}
+              {:symbol "csw" :ref "W1" :value "CSW" :at [0 192]}
+              {:symbol "res" :ref "R3" :value "1k" :at [96 192]}
+              {:symbol "current" :ref "IC2" :value "1.5m" :at [-160 320]}
+              {:symbol "csw" :ref "W2" :value "CSW" :at [0 320]}
+              {:symbol "res" :ref "R4" :value "1k" :at [96 320]}
+              {:symbol "voltage" :ref "V5" :value "5" :at [304 192]}]
+ :flags [{:name "in" :at [-320 16]}
+         {:name "0" :at [-320 96]}
+         {:name "in" :at [-208 16]}
+         {:name "c" :at [-208 96]}
+         {:name "c" :at [-48 32]}
+         {:name "c2" :at [-48 80]}
+         {:name "c2" :at [256 32]}
+         {:name "0" :at [256 80]}
+         {:name "0" :at [0 16]}
+         {:name "o" :at [0 96]}
+         {:name "o" :at [112 16]}
+         {:name "0" :at [112 96]}
+         {:name "o2" :at [304 16]}
+         {:name "0" :at [304 96]}
+         {:name "0" :at [-160 192]}
+         {:name "k1" :at [-160 272]}
+         {:name "k1" :at [-48 224]}
+         {:name "0" :at [-48 272]}
+         {:name "s1" :at [0 208]}
+         {:name "0" :at [0 288]}
+         {:name "v5" :at [112 208]}
+         {:name "s1" :at [112 288]}
+         {:name "0" :at [-160 320]}
+         {:name "k2" :at [-160 400]}
+         {:name "k2" :at [-48 352]}
+         {:name "0" :at [-48 400]}
+         {:name "s2" :at [0 336]}
+         {:name "0" :at [0 416]}
+         {:name "v5" :at [112 336]}
+         {:name "s2" :at [112 416]}
+         {:name "v5" :at [304 208]}
+         {:name "0" :at [304 288]}]
+ :texts [{:at [0 448] :text ".op" :directive true}]}
+EOS
+cat >"$work/tline.edn" <<'EOS'
+{:spicy-schematic 1
+ :components [{:symbol "voltage" :ref "V1" :value "PULSE(0 1 0 10p 10p 10n 20n)" :at [-208 0]}
+              {:symbol "res" :ref "RS" :value "50" :at [-112 -16]}
+              {:symbol "tline" :ref "T1" :value "Z0=50 TD=1n" :at [0 0]}
+              {:symbol "res" :ref "RL" :value "50" :at [176 0]}]
+ :flags [{:name "src" :at [-208 16]}
+         {:name "0" :at [-208 96]}
+         {:name "src" :at [-96 0]}
+         {:name "a" :at [-96 80]}
+         {:name "a" :at [0 32]}
+         {:name "0" :at [0 80]}
+         {:name "b" :at [128 32]}
+         {:name "0" :at [128 80]}
+         {:name "b" :at [192 16]}
+         {:name "0" :at [192 96]}]
+ :texts [{:at [0 448] :text ".tran 5p 3n\n.meas tran vb0 FIND V(b) AT=0.8n\n.meas tran vb1 FIND V(b) AT=1.5n" :directive true}]}
+EOS
+cat >"$work/mos4.edn" <<'EOS'
+{:spicy-schematic 1
+ :components [{:symbol "voltage" :ref "VDD" :value "5" :at [-304 0]}
+              {:symbol "voltage" :ref "VG" :value "2" :at [-208 0]}
+              {:symbol "voltage" :ref "VB" :value "-2" :at [-112 0]}
+              {:symbol "res" :ref "R1" :value "1k" :at [32 -112]}
+              {:symbol "nmos4" :ref "M1" :value "NB" :at [0 0]}
+              {:symbol "res" :ref "R2" :value "1k" :at [224 -112]}
+              {:symbol "nmos4" :ref "M2" :value "NB" :at [192 0]}]
+ :flags [{:name "vdd" :at [-304 16]}
+         {:name "0" :at [-304 96]}
+         {:name "g" :at [-208 16]}
+         {:name "0" :at [-208 96]}
+         {:name "vb" :at [-112 16]}
+         {:name "0" :at [-112 96]}
+         {:name "vdd" :at [48 -96]}
+         {:name "d1" :at [48 -16]}
+         {:name "d1" :at [48 0]}
+         {:name "g" :at [0 80]}
+         {:name "0" :at [48 96]}
+         {:name "0" :at [80 48]}
+         {:name "vdd" :at [240 -96]}
+         {:name "d2" :at [240 -16]}
+         {:name "d2" :at [240 0]}
+         {:name "g" :at [192 80]}
+         {:name "0" :at [240 96]}
+         {:name "vb" :at [272 48]}]
+ :texts [{:at [0 448] :text ".model NB NMOS(LEVEL=1 VTO=1 KP=1m GAMMA=0.5 PHI=0.6)\n.op" :directive true}]}
+EOS
+cat >"$work/coupling.edn" <<'EOS'
+{:spicy-schematic 1
+ :components [{:symbol "voltage" :ref "V1" :value "0 AC 1" :at [-112 0]}
+              {:symbol "res" :ref "RS" :value "1" :at [-64 -96]}
+              {:symbol "ind" :ref "L1" :value "1m" :at [0 0]}
+              {:symbol "ind" :ref "L2" :value "1m" :at [96 0]}
+              {:symbol "res" :ref "R1" :value "1k" :at [192 0]}
+              {:symbol "coupling" :ref "K1" :value "L1 L2 0.999" :at [0 192]}]
+ :flags [{:name "src" :at [-112 16]}
+         {:name "0" :at [-112 96]}
+         {:name "src" :at [-48 -80]}
+         {:name "p" :at [-48 0]}
+         {:name "p" :at [16 16]}
+         {:name "0" :at [16 96]}
+         {:name "s" :at [112 16]}
+         {:name "0" :at [112 96]}
+         {:name "s" :at [208 16]}
+         {:name "0" :at [208 96]}]
+ :texts [{:at [0 448] :text ".ac dec 10 1k 100k\n.meas ac vs FIND mag(V(s)) AT=10k" :directive true}]}
+EOS
+check "F: sense source"      "$bin" --netlist "$work/ccsrc.edn" "VF1_c c c2 0"
+check "F: element"           "$bin" --netlist "$work/ccsrc.edn" "F1 0 o VF1_c 2"
+check "H: element"           "$bin" --netlist "$work/ccsrc.edn" "H1 o2 0 VH1_c 1k"
+check "W: element"           "$bin" --netlist "$work/ccsrc.edn" "W1 s1 0 VW1_c CSW"
+check "W: model"             "$bin" --netlist "$work/ccsrc.edn" ".model CSW CSW(RON=1 ROFF=1Meg IT=1m IH=0)"
+check "F: vacask"            "$bin" --netlist "$work/ccsrc.edn" --sim vacask 'f1 (f1_p f1_n) cccs ctlinst="vf1_c" gain=2'
+check "W: vacask"            "$bin" --netlist "$work/ccsrc.edn" --sim vacask 'w1_c (w1_i 0) ccvs ctlinst="vw1_c" gain=1'
+check "W: vacask model"      "$bin" --netlist "$work/ccsrc.edn" --sim vacask "model csw spicy_vsw ron=1 roff=1000000 vt=0.001 vh=0 vw=2e-06"
+check "T: element"           "$bin" --netlist "$work/tline.edn" "T1 a 0 b 0 Z0=50 TD=1n"
+check "T: vacask"            "$bin" --netlist "$work/tline.edn" --sim vacask "t1 (t1_p1 t1_n1 t1_p2 t1_n2) spicy_tl z0=50 td=1e-09"
+check "M 4 pins: element"    "$bin" --netlist "$work/mos4.edn" "M2 d2 g 0 vb NB"
+check "K: element"           "$bin" --netlist "$work/coupling.edn" "K1 L1 L2 0.999"
+check "K: vacask"            "$bin" --netlist "$work/coupling.edn" --sim vacask 'k1 () mutual k=0.999 ind1="l1" ind2="l2"'
+# three inductors: each pair (VACASK's mutual couples two)
+sed 's|{:symbol "coupling" :ref "K1" :value "L1 L2 0.999" :at \[0 192\]}|{:symbol "coupling" :ref "K1" :value "L1 L2 L3 0.9" :at [0 192]}\n              {:symbol "ind" :ref "L3" :value "1m" :at [288 0]}|' "$work/coupling.edn" >"$work/coupling3.edn"
+check "K: three, SPICE"      "$bin" --netlist "$work/coupling3.edn" "K1 L1 L2 L3 0.9"
+check "K: three, pair 2-3"   "$bin" --netlist "$work/coupling3.edn" --sim vacask 'k1_2_3 () mutual k=0.9 ind1="l2" ind2="l3"'
 # an analysis short of what every simulator needs: an error before the run (ngspice ran
 # ".ac dec 1 100Meg" and gave 4 points of nothing, Xyce refused it)
 badac() { sed "s|.ac dec 200 1k 3G|$1|" "$work/ferrite.edn" >"$work/badac.edn"; }
@@ -932,6 +1066,12 @@ E1 e 0 a 0 3000000000
 G1 g 0 a 0 3000000000
 H1 hh 0 V3 3000000000
 F1 ff 0 V3 3000000000
+T1 a 0 tt 0 Z0=3000000000 TD=3000000000
+W1 ww 0 V3 WBIG
+.model WBIG CSW(IT=3000000000 IH=3000000000 RON=1 ROFF=3000000000)
+K1 L7 L8 1
+L7 k7 0 3000000000
+L8 k8 0 3000000000
 B1 h 0 V=V(a)*3000000000+1/2
 B2 h2 0 I=V(a)>3000000000 ? 3000000000 : 0
 M1 a b 0 0 NM
@@ -1496,6 +1636,15 @@ if command -v ngspice >/dev/null 2>&1; then
 	check "uopamp2 clips"      "$bin" --text --run "$work/uopamp_op.edn" "  v(out1)                      -4.491 V"
 	check "uopamp1 linear"     "$bin" --text --run "$work/uopamp_op.edn" "  v(out2)                      -6 V"
 	check "uopamp noise"       "$bin" --text --run "$work/uonoise.edn" "  v(onoise_total)              3.184 µV"
+	check "ngspice F"            "$bin" --text --run "$work/ccsrc.edn" "  v(o)                         2 V"
+	check "ngspice H"            "$bin" --text --run "$work/ccsrc.edn" "  v(o2)                        1 V"
+	check "ngspice W off"        "$bin" --text --run "$work/ccsrc.edn" "  v(s1)                        4.995 V"
+	check "ngspice W on"         "$bin" --text --run "$work/ccsrc.edn" "  v(s2)                        4.995 mV"
+	check "ngspice T delay"      "$bin" --text --run "$work/tline.edn" "measure vb0 = 0 V at 800 ps"
+	check "ngspice T after"      "$bin" --text --run "$work/tline.edn" "measure vb1 = 500 mV at 1.5 ns"
+	check "ngspice M bulk 0 V"   "$bin" --text --run "$work/mos4.edn" "  v(d1)                        4.5 V"
+	check "ngspice M bulk -2 V"  "$bin" --text --run "$work/mos4.edn" "  v(d2)                        4.831 V"
+	check "ngspice K"            "$bin" --text --run "$work/coupling.edn" "measure vs = 997.9 mV at 10 kHz"
 	check "ngspice ferrite at 100 MHz" "$bin" --text --run "$work/ferrite.edn" "measure z100 = 604.9 V at 100 MHz"
 	check "ngspice ferrite peak"   "$bin" --text --run "$work/ferrite.edn" "measure zpk = 800.1 V"
 	check "ngspice ferrite DC"     "$bin" --text --run "$work/ferrite.edn" "measure zdc = 150.2 mV at 1 kHz"
@@ -1572,6 +1721,15 @@ if command -v Xyce >/dev/null 2>&1; then
 	check "xyce .param without = run" "$bin" --text --run "$work/pareq.cir" --sim xyce "  A                            2.3 V"
 	check "xyce name run"       "$bin" --text --run "$work/lname.asc" --sim xyce "measure il = 2 mA"
 	check "xyce startup run"    "$bin" --text --run "$work/startup.cir" --sim xyce "measure in10 = 6 V"
+	check "xyce F"            "$bin" --text --run "$work/ccsrc.edn" --sim xyce "  O                            2 V"
+	check "xyce H"            "$bin" --text --run "$work/ccsrc.edn" --sim xyce "  O2                           1 V"
+	check "xyce W off"        "$bin" --text --run "$work/ccsrc.edn" --sim xyce "  S1                           4.995 V"
+	check "xyce W on"         "$bin" --text --run "$work/ccsrc.edn" --sim xyce "  S2                           4.995 mV"
+	check "xyce T delay"      "$bin" --text --run "$work/tline.edn" --sim xyce "measure vb0 = 0 V at 800 ps"
+	check "xyce T after"      "$bin" --text --run "$work/tline.edn" --sim xyce "measure vb1 = 500 mV at 1.5 ns"
+	check "xyce M bulk 0 V"   "$bin" --text --run "$work/mos4.edn" --sim xyce "  D1                           4.5 V"
+	check "xyce M bulk -2 V"  "$bin" --text --run "$work/mos4.edn" --sim xyce "  D2                           4.831 V"
+	check "xyce K"            "$bin" --text --run "$work/coupling.edn" --sim xyce "measure vs = 997.9 mV at 10 kHz"
 	check "xyce ferrite at 100 MHz" "$bin" --text --run "$work/ferrite.edn" --sim xyce "measure z100 = 604.9 V at 100 MHz"
 	check "xyce ferrite peak"   "$bin" --text --run "$work/ferrite.edn" --sim xyce "measure zpk = 800.1 V"
 	check "xyce ferrite DC"     "$bin" --text --run "$work/ferrite.edn" --sim xyce "measure zdc = 150.2 mV at 1 kHz"
@@ -1619,6 +1777,15 @@ if command -v vacask >/dev/null 2>&1; then
 	check "vacask uopamp2 clips" "$bin" --text --run "$work/uopamp_op.edn" --sim vacask "  out1                         -4.491 V"
 	check "vacask uopamp1 linear" "$bin" --text --run "$work/uopamp_op.edn" --sim vacask "  out2                         -6 V"
 	check "vacask uopamp noise" "$bin" --text --run "$work/uonoise.edn" --sim vacask "  v(onoise_total)              3.184 µV"
+	check "vacask F"            "$bin" --text --run "$work/ccsrc.edn" --sim vacask "  o                            2 V"
+	check "vacask H"            "$bin" --text --run "$work/ccsrc.edn" --sim vacask "  o2                           1 V"
+	check "vacask W off"        "$bin" --text --run "$work/ccsrc.edn" --sim vacask "  s1                           4.995 V"
+	check "vacask W on"         "$bin" --text --run "$work/ccsrc.edn" --sim vacask "  s2                           4.995 mV"
+	check "vacask T delay"      "$bin" --text --run "$work/tline.edn" --sim vacask "measure vb0 = 0 V at 800 ps"
+	check "vacask T after"      "$bin" --text --run "$work/tline.edn" --sim vacask "measure vb1 = 500 mV at 1.5 ns"
+	check "vacask M bulk 0 V"   "$bin" --text --run "$work/mos4.edn" --sim vacask "  d1                           4.5 V"
+	check "vacask M bulk -2 V"  "$bin" --text --run "$work/mos4.edn" --sim vacask "  d2                           4.831 V"
+	check "vacask K"            "$bin" --text --run "$work/coupling.edn" --sim vacask "measure vs = 997.9 mV at 10 kHz"
 	check "vacask ferrite at 100 MHz" "$bin" --text --run "$work/ferrite.edn" --sim vacask "measure z100 = 604.9 V at 100 MHz"
 	check "vacask ferrite peak"   "$bin" --text --run "$work/ferrite.edn" --sim vacask "measure zpk = 800.1 V"
 	check "vacask ferrite DC"     "$bin" --text --run "$work/ferrite.edn" --sim vacask "measure zdc = 150.2 mV at 1 kHz"
