@@ -1181,9 +1181,11 @@ draw_popup :: proc() {
 			ir := Rect{sr.x + 4 * ui_scale, sy, sr.w - 8 * ui_scale, ih}
 			sy += ih
 			label, short := menu_split(it)
-			hv := r_contains(ir, ui.mouse)
+			disabled := strings.has_prefix(label, "~")
+			if disabled do label = label[1:]
+			hv := r_contains(ir, ui.mouse) && !disabled
 			if hv do fill_round(ir, th.sel, 4)
-			menu_text(ir, label, sel_fg() if hv else th.fg, 10)
+			menu_text(ir, label, sel_fg() if hv else (th.muted if disabled else th.fg), 10)
 			if len(short) > 0 do text_in(ir, short, sel_fg() if hv else th.muted, 2, fs(0.9), 10)
 			if hv && ui.released[0] && !ui.popup_open_frame {
 				ui.popup_result = ui.sub_open

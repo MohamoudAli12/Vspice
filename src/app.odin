@@ -632,10 +632,15 @@ tool_set :: proc(d: ^Doc, t: Tool) {
 	if t != .Select do sch_select_all(d, false)
 }
 
-// Items of the View menu's submenus.
-view_submenu :: proc(label: string) -> []string {
+// Items of the menus' submenus.
+menu_submenu :: proc(label: string) -> []string {
 	items := make([dynamic]string, context.temp_allocator)
 	switch label {
+	case "Open recent":
+		names := recent_labels()
+		for n in names do append(&items, n)
+		if len(names) == 0 do append(&items, "~No recent files")
+		else do append(&items, "-", "Clear the list")
 	case "Theme":
 		for t in themes do append(&items, tcat("✓ " if t.name == th.name else "   ", t.name))
 	case "Import":
@@ -647,6 +652,21 @@ view_submenu :: proc(label: string) -> []string {
 		for x in MENU_SCALES do append(&items, tcat("✓ " if abs(cur - x) < 0.001 else "   ", fmt.tprintf("%d %%", int(math.round(x * 100)))))
 	}
 	return items[:]
+}
+
+// The recent files as File › Open recent lists them: the name, and its folder's name when
+// another has the same name.
+recent_labels :: proc() -> []string {
+	recent := pref_list("recent")
+	out := make([]string, len(recent), context.temp_allocator)
+	for r, i in recent {
+		out[i] = base_name(r)
+		for q in recent do if q != r && base_name(q) == out[i] {
+			out[i] = tcat(out[i], "  (", base_name(dir_name(r)), ")")
+			break
+		}
+	}
+	return out
 }
 
 // File › Import ▸
@@ -715,7 +735,7 @@ Menu_Entry :: struct {
 	action: string, // the action it runs (run_action), or else
 	pick:   proc(arg: string), // what it does, with arg
 	arg:    string,
-	sub:    proc(i: int), // a submenu (its items from view_submenu): what picking its item i does
+	sub:    proc(i: int), // a submenu (its items from menu_submenu): what picking its item i does
 }
 
 MENUS := [?]string{"File", "Edit", "Place", "View", "Simulate", "Waveforms", "Help"}
@@ -735,16 +755,24 @@ menu_entries :: proc(name: string) -> []Menu_Entry {
 	sep :: proc(items: ^[dynamic]Menu_Entry) {append(items, Menu_Entry{item = "-"})}
 	switch name {
 	case "File":
-		act(&items, "New", "file/new"); act(&items, "Open…", "file/open"); act(&items, "Save", "file/save"); act(&items, "Save as…", "file/save-as")
+		act(&items, "New", "file/new"); act(&items, "Open…", "file/open")
+		append(&items, Menu_Entry{item = "Open recent\t▸", sub = proc(i: int) {
+			recent := pref_list("recent")
+			switch {
+			case i < len(recent): open_file(recent[i])
+			case i == len(recent) + 1:
+				pref_put_list("recent", {})
+				prefs_save()
+				status("recent files cleared")
+			}
+		}})
+		act(&items, "Save", "file/save"); act(&items, "Save as…", "file/save-as")
 		sep(&items)
 		append(&items, Menu_Entry{item = "Import\t▸", sub = proc(i: int) {
 			actions := IMPORT_ACTIONS
 			if i < len(actions) do run_action(actions[i])
 		}})
 		act(&items, "Update models from the library", "file/update-models"); act(&items, "Model from datasheet…", "model/datasheet")
-		sep(&items)
-		recent := pref_list("recent")
-		for r in recent[:min(8, len(recent))] do other(&items, tcat("Recent: ", base_name(r)), proc(path: string) {open_file(path)}, r)
 		sep(&items)
 		act(&items, "Export netlist…", "file/export-netlist"); act(&items, "Export waveforms (CSV)…", "wave/export-csv")
 		sep(&items)
@@ -853,7 +881,7 @@ test_menu_pick :: proc(path: string) {
 		label, _ := menu_split(it)
 		if strings.trim_left(label, "✓ ~") != parts[1] do continue
 		if len(parts) > 2 {
-			for x, j in view_submenu(parts[1]) do if strings.trim_left(x, "✓ ") == parts[2] do ui.sub_result = j
+			for x, j in menu_submenu(parts[1]) do if strings.trim_left(x, "✓ ") == parts[2] do ui.sub_result = j
 			if ui.sub_result < 0 do break
 		}
 		menu_pick(parts[0], i)
@@ -1337,7 +1365,7 @@ gui_main :: proc(files: []string) {
 		rl.ClearWindowState({.WINDOW_HIDDEN})
 	}
 	ui_scale = S.scale if S.scale > 0 else default_ui_scale()
-	ui.submenu_fn = view_submenu
+	ui.submenu_fn = menu_submenu
 	fonts_init()
 	app.show_waves = pref_bool("show-waves", true)
 	// a copy: the prefs and settings strings are freed when they change

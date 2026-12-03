@@ -257,6 +257,21 @@ if ! grep -q ':show-params true' "$work/fb.edn"; then
 	exit 1
 fi
 
+# File › Open recent: fb.edn (opened above, with cfgfb) opened from it, after rc_lowpass.edn
+# (the run's own): so it comes first in the list again; then the list cleared
+SPICY_CONFIG_DIR="$work/cfgfb" run recent "menu:File/Open recent/fb.edn"
+shots="$shots recent"
+if ! grep -q ':recent \["[^"]*/fb.edn"' "$work/cfgfb/prefs.edn"; then
+	echo "FAIL: File › Open recent › fb.edn did not open it: $(grep -o ':recent \[[^]]*\]' "$work/cfgfb/prefs.edn")"
+	tail -20 "$work/log.txt"
+	exit 1
+fi
+SPICY_CONFIG_DIR="$work/cfgfb" run recentclear "menu:File/Open recent/Clear the list"
+if ! grep -q ':recent \[\]' "$work/cfgfb/prefs.edn"; then
+	echo "FAIL: File › Open recent › Clear the list left $(grep -o ':recent \[[^]]*\]' "$work/cfgfb/prefs.edn")"
+	exit 1
+fi
+
 for f in $shots; do
 	if [ ! -s "$work/$f.png" ]; then
 		echo "FAIL: no screenshot $f.png"
