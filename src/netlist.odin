@@ -41,6 +41,7 @@ netlist_build :: proc(s: ^Schematic, sim: ^Simulator_Def, title: string, base_di
 	nl.meas_lines = card_lines(s, sim, ".meas")
 	meas_check(&nl, s)
 	step_check(&nl, sim, card_lines(s, sim, ".step"))
+	analysis_check(&nl, s, sim)
 	// the FRA part a 0 V source; with a .fra the transient of one frequency
 	sf := fra_schematic(&nl, s, sim, fra_point)
 	// LTspice's .tran … startup: the sources ramped up in a copy of the schematic
@@ -220,8 +221,92 @@ fill_template :: proc(nl: ^Netlist, tmpl: string, c: ^Comp, sym: ^Symbol, pin_no
 	return strings.to_string(b)
 }
 
+AC_CORRECT :: "Correct: .ac dec 100 1k 1G (dec, oct or lin; points per decade, per octave or in all; the start and stop frequency)"
+NOISE_CORRECT :: "Correct: .noise V(out) V1 dec 100 1 1Meg"
+DC_CORRECT :: "Correct: .dc V1 0 5 0.1"
+
+// The analyses' lines that miss what every simulator needs: errors before the run, the same on
+// each (".ac dec 1 100Meg", with no stop frequency, gave 4 points of nothing on ngspice, an
+// error on Xyce). .dc only by its length: the simulators sweep in many forms (LIST, DEC, two
+// sources, TEMP).
+analysis_check :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def) {
+	for args in card_lines(s, sim, ".ac") {
+		// Xyce's .ac DATA=<table>
+		if strings.has_prefix(lower(strings.trim_space(args)), "data") do continue
+		if err := sweep_check(strings.fields(args, context.temp_allocator), AC_CORRECT); len(err) > 0 {
+			append(&nl.errors, fmt.tprintf(".ac \"%s\": %s", strings.trim_space(args), err))
+		}
+	}
+	for args in card_lines(s, sim, ".noise") {
+		// V(out) or V(out,ref), spaces in it too: the source and the sweep after its ")"
+		rest := strings.trim_space(args)
+		if close := strings.index_byte(rest, ')'); close >= 0 && strings.has_prefix(lower(rest), "v(") do rest = rest[close + 1:]
+		else do rest = ""
+		f := strings.fields(rest, context.temp_allocator)
+		err := ""
+		if len(rest) == 0 do err = tcat("needs the output, V(out). ", NOISE_CORRECT)
+		else if len(f) < 5 do err = tcat("needs a source, then dec, oct or lin, the points, the start and stop frequency. ", NOISE_CORRECT)
+		else do err = sweep_check(f[1:5], NOISE_CORRECT) // ngspice's points per summary may follow
+		if len(err) > 0 do append(&nl.errors, fmt.tprintf(".noise \"%s\": %s", strings.trim_space(args), err))
+	}
+	for args in card_lines(s, sim, ".dc") {
+		if len(strings.fields(args, context.temp_allocator)) < 4 {
+			append(&nl.errors, fmt.tprintf(".dc \"%s\": needs a source, a start, a stop and a step. %s", strings.trim_space(args), DC_CORRECT))
+		}
+	}
+}
+
+// A frequency sweep's fields, "dec 100 1k 1G": what is wrong with them ("" for nothing).
+// A value in braces or a parameter's name is left to the simulator.
+@(private = "file")
+sweep_check :: proc(f: []string, correct: string) -> string {
+	if len(f) == 0 do return tcat("needs dec, oct or lin, the points, the start and stop frequency. ", correct)
+	mode := lower(f[0])
+	if mode != "dec" && mode != "oct" && mode != "lin" do return fmt.tprintf("\"%s\" is not dec, oct or lin. %s", f[0], correct)
+	if len(f) < 4 {
+		missing := [?]string{"the points, the start and stop frequency", "the start and stop frequency", "the stop frequency"}
+		return fmt.tprintf("needs %s after %s. %s", missing[len(f) - 1], mode, correct)
+	}
+	if len(f) > 4 do return fmt.tprintf("\"%s\" is more than the sweep needs. %s", strings.join(f[4:], " ", context.temp_allocator), correct)
+	n, n_ok := parse_eng(f[1])
+	f1, f1_ok := parse_eng(f[2])
+	f2, f2_ok := parse_eng(f[3])
+	if n_ok && n < 1 do return fmt.tprintf("%s points: at least 1. %s", f[1], correct)
+	if f1_ok && mode != "lin" && f1 <= 0 do return fmt.tprintf("the start frequency %s: above 0 for a %s sweep. %s", f[2], mode, correct)
+	if f1_ok && f2_ok && f2 < f1 do return fmt.tprintf("the stop frequency %s is below the start, %s. %s", f[3], f[2], correct)
+	return ""
+}
+
 // A value of a subcircuit and its parameters, "uopamp2 Avol=1Meg", in VACASK's form:
 // "uopamp2 avol=1e+06". The parameters can be written "k = v" too.
+// A value that is a name and its parameters, "ferrite R=1k", "uopamp2 GBW = 5Meg",
+// "X_AMP PARAMS: gain=2": the name, and whether it is one. Not "1k", "PULSE(0 1 1u)",
+// "V=…", "Lp=1m Ls=1m k=0.999" (only parameters), "SIN(0 1 1k) AC 1".
+value_named_params :: proc(v: string) -> (name: string, ok: bool) {
+	f := strings.fields(v, context.temp_allocator)
+	if len(f) < 2 || strings.contains_rune(f[0], '=') || is_params_keyword(f[0]) do return "", false
+	want := false // after "k=" or "k =": its value
+	found := false
+	for i := 1; i < len(f); i += 1 {
+		w := f[i]
+		if want {
+			want = false
+			if !strings.contains_rune(w, '=') do continue
+		}
+		if i == 1 && is_params_keyword(w) do continue
+		if strings.contains_rune(w, '=') {
+			found = true
+			want = strings.has_suffix(w, "=")
+			continue
+		}
+		// "k" of "k =v" or "k = v"
+		if i + 1 < len(f) && strings.has_prefix(f[i + 1], "=") do continue
+		return "", false
+	}
+	if !found || want do return "", false
+	return f[0], true
+}
+
 // PSpice's keyword before a subcircuit's parameters, "PARAMS:" (or "PARAM:").
 is_params_keyword :: proc(w: string) -> bool {
 	l := lower(w)

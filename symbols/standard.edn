@@ -67,6 +67,16 @@
   :graphics [[:line 16 16 16 24] [:arc 16 32 8 -90 90] [:arc 16 48 8 -90 90] [:arc 16 64 8 -90 90]
              [:arc 16 80 8 -90 90] [:line 16 88 16 96]]}
 
+ ;; ferrite bead (models/standard.lib): the value is "ferrite" and the parameters that differ
+ ;; from the defaults: Rdc L R C (Rdc in series with L, R and C in parallel)
+ {:name "ferrite" :desc "Ferrite bead (600 Ω at 100 MHz: Rdc, then L, R and C in parallel)" :category "Passive"
+  :prefix "FB" :key nil :value "ferrite" :editor :text
+  :vacask {:line "{ref} ({A} {B}) {value}"}
+  :pins [{:name "A" :at [16 16]} {:name "B" :at [16 96]}]
+  :spice "X{ref} {A} {B} {value}"
+  :ref-at [36 44] :value-at [36 70]
+  :graphics [[:line 16 16 16 36] [:poly 4 44 28 36 28 68 4 76 :fill] [:line 16 72 16 96]]}
+
  ;; Transformers: one inductor per winding (Lp, Ls, Lt: the winding's own inductance, so the
  ;; turns ratio is √(Ls/Lp)), coupled with k (1 = ideal; 0.99… leaves leakage inductance).
  ;; The dots mark the winding ends of the same polarity. Winding resistance: a resistor in series.
@@ -285,7 +295,7 @@
  ;; enk in ink Rin
  {:name "uopamp2" :desc "Universal op-amp, level 2 (slew rate, output swing to the supplies, current limit)"
   :category "Amplifiers" :prefix "U" :key nil
-  :value "uopamp2 Avol=1Meg GBW=10Meg Slew=10Meg" :editor :text :probe :none
+  :value "uopamp2" :editor :text :probe :none
   :vacask {:line "{ref} ({In+} {In-} {V+} {V-} {Out}) {value}"}
   ;; LTspice's UniversalOpAmp2 pinout (its .asc files import pin for pin)
   :pins [{:name "In-" :at [-32 -16]} {:name "In+" :at [-32 16]} {:name "V+" :at [0 -32]} {:name "V-" :at [0 32]}
@@ -296,10 +306,10 @@
              [:line 0 -32 0 -16] [:line 0 16 0 32]]}
 
  {:name "uopamp1" :like "uopamp2" :desc "Universal op-amp, level 1 (linear, one pole)"
-  :value "uopamp1 Avol=1Meg GBW=10Meg"}
+  :value "uopamp1"}
 
  {:name "uopamp3" :like "uopamp2" :desc "Universal op-amp, level 3 (level 2 and a second pole: phimargin)"
-  :value "uopamp3 Avol=1Meg GBW=10Meg Slew=10Meg phimargin=45"}
+  :value "uopamp3"}
 
  ;; ------------------------------------------------------------------ net flags (drawn by spicy)
  {:name "ground" :desc "Ground (net 0)" :category "Nets" :kind :ground :key "G"

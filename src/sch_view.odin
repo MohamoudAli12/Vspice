@@ -111,6 +111,8 @@ comp_texts_usual :: proc(v: View, c: ^Comp, sym: ^Symbol) -> (ref, val: Comp_Tex
 	if sz < 5 do return
 	ref.s, ref.show = c.ref, S.show_refs
 	val.s, val.show = c.value, S.show_values && len(c.value) > 0
+	// a name and its parameters: the name alone, unless the part shows them
+	if !c.show_params do if name, ok := value_named_params(c.value); ok do val.s = name
 	if len(val.s) > 40 do val.s = tcat(val.s[:38], "…")
 	lo, hi := comp_bounds(c, sym)
 	a, b := to_scr(v, lo), to_scr(v, hi)

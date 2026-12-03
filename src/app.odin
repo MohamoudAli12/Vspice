@@ -1548,12 +1548,13 @@ test_action :: proc(a: string) {
 	case strings.has_prefix(a, "type:"): // type:1N4742: typed into the focused field, in turn with the clicks
 		append(&test_events, Test_Event{kind = .Type, text = strings.clone(a[5:])})
 		if test_ev_frame == -2 do test_ev_frame = -1
-	case strings.has_prefix(a, "key:"): // key:enter (or escape, tab): pressed, in turn with the clicks
+	case strings.has_prefix(a, "key:"): // key:enter (or escape, tab, backspace): pressed, in turn with the clicks
 		k := rl.KeyboardKey.KEY_NULL
 		switch lower(a[4:]) {
 		case "enter": k = .ENTER
 		case "escape": k = .ESCAPE
 		case "tab": k = .TAB
+		case "backspace": k = .BACKSPACE
 		}
 		if k != .KEY_NULL {
 			append(&test_events, Test_Event{kind = .Key, key = k})

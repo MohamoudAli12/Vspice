@@ -27,6 +27,7 @@ Contents
    - 6.1 PSpice and LTspice models
    - 6.2 Universal op-amps
    - 6.3 Models from datasheets
+   - 6.4 Ferrite bead
 7. Examples
 
 ---
@@ -551,6 +552,22 @@ uses `.param Fs=500k`); the numbers of its parameters and expressions are real (
 is integer division, 0; SPICE's is 0.5) and without units (`5V` is `5.0`, `100KHz` is
 `100000.0`: VACASK stops at `5v`).
 
+Analyses. An `.ac`, `.noise` or `.dc` line that is missing what every simulator needs is an
+error before the run, the same on each. Each simulator handles such a line differently: ngspice
+runs `.ac dec 1 100Meg` (no stop frequency) and gives a few meaningless points, while Xyce
+refuses it. `.ac` and `.noise` need `dec`, `oct` or `lin`, the points (at least 1), a start
+frequency above 0 (0 is allowed for `lin`) and a stop frequency no lower than the start. A value
+in braces or a parameter's name is left to the simulator. `.dc` needs a source, start, stop and
+step, or one of the simulators' longer forms (`LIST`, two sources).
+
+Part values. A value that is a name followed by parameters (`ferrite R=1k`, `uopamp2 GBW=5Meg`,
+`MYAMP PARAMS: gain=2`, `NMOS W=10u L=1u`) is written on the schematic as the name alone. To show
+the parameters too, tick *Show the parameters on the schematic* in the part's dialog; the
+choice is saved with the part (`:show-params true`) and can be set from the command line
+(`--set file.edn FB1.show-params=true`). The netlist always has the parameters. Values of any
+other form are written whole: `1k`, `PULSE(0 1 1u)`, `V=V(a)*2`, a transformer's
+`Lp=1m Ls=1m k=0.999`.
+
 Part names. SPICE takes an element's kind from the first letter of its name; LTspice lets a part
 have any name. A part whose name does not start with its kind's letter gets it in front in a
 SPICE netlist, as LTspice does: a current source `Loadstep` is `ILoadstep` (as written it would
@@ -771,6 +788,7 @@ op-amp parameters, as subcircuits of `models/standard.lib`. They use resistors, 
 diodes and linear controlled sources only, so they run on ngspice, Xyce and VACASK alike. The
 pins are In+, In−, V+, V− and Out, placed as on LTspice's `UniversalOpAmp2`. A part's value is
 its level and the parameters that differ from the defaults: `uopamp2 GBW=1Meg Slew=1Meg rail=0.05`.
+The schematic writes `uopamp2` alone (see Part values, section 6).
 
 | Parameter | Default | Meaning | Level |
 |---|---|---|---|
@@ -896,6 +914,33 @@ capacitances set the gate charge). Trr and Qrr set TT only. Not modelled: leakag
 threshold beyond NFS, avalanche energy, and the drift region's quasi-saturation.
 
 ---
+
+### 6.4 Ferrite bead
+
+The part `ferrite` (Passive) is a ferrite bead, a subcircuit of `models/standard.lib` that runs
+on ngspice, Xyce and VACASK. Its pins are A and B. It is the usual equivalent circuit of a bead:
+`Rdc` in series with `L`, `R` and `C` in parallel. A part's value is `ferrite` followed by the
+parameters that differ from the defaults, as in `ferrite R=1.5k`. The part dialog shows all
+four: a change goes into the value, and a field emptied goes back to the default and out of the
+value. The schematic writes `ferrite` alone (see Part values, section 6).
+
+| Parameter | Default | What it is |
+|---|---|---|
+| `Rdc` | 0.15 | DC resistance (Ω) |
+| `L`   | 1.1u | inductance (H): the impedance well below the peak is 2π·f·L |
+| `R`   | 800  | the impedance at its peak (Ω), where it is all resistive |
+| `C`   | 0.58p | capacitance (F): the peak is at 1/(2π·√(L·C)); above it the impedance falls |
+
+The defaults give 600 Ω at 100 MHz, a peak of 800 Ω at 200 MHz and 0.15 Ω at DC. To match a
+datasheet's impedance curve:
+
+1. Set `Rdc` to the datasheet's DC resistance.
+2. Set `R` to the curve's peak.
+3. Set `L` from a frequency well below the peak: `L = Z / (2π·f)`.
+4. Set `C = 1 / ((2π·f_peak)²·L)`.
+
+The model is linear. A real bead's impedance falls with DC current through it (its rated
+current), and this model does not include that.
 
 ## 7 Examples
 

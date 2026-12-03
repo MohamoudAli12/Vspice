@@ -18,7 +18,7 @@ Symbols, models and default settings are built into the binary, so nothing else 
 - Net highlighting on hover. Operating-point voltages are shown on the wires after a `.op` run.
 
 ### Built-in parts and models
-- **Passives:** resistor, capacitor, polarised capacitor, inductor, 2- and 3-winding transformers.
+- **Passives:** resistor, capacitor, polarised capacitor, inductor, 2- and 3-winding transformers, ferrite bead (`ferrite`: Rdc, then L, R and C in parallel; `ferrite R=1.5k` changes its peak).
 - **Semiconductors:** diode, Zener, Schottky, LED, NPN/PNP BJTs, N/P MOSFETs, N/P JFETs (keys J and Shift+J), op-amp. An imported JFET subcircuit gets the JFET symbol, also when its ports are numbered (the pins are found from its J line).
 - **Universal op-amps** (as LTspice's, with its parameters): `uopamp1`, a linear gain block with one pole; `uopamp2`, which adds the slew rate, the output swing to the supplies (`rail=`) and the output current limit (`ilimit=`); `uopamp3`, which adds a second pole set by the phase margin (`phimargin=`). All have offset, input resistance and input noise with 1/f corners (`en enk in ink`). The value is the level and the parameters you change: `uopamp3 GBW=10Meg Slew=10Meg phimargin=60`. LTspice's `UniversalOpAmp2` parts import pin for pin with their level. ngspice, Xyce and VACASK.
 - **Sources:** voltage and current sources (DC, pulse, sine, PWL, AC), behavioural sources (`V=…`, `I=…`), E/G controlled sources, voltage-controlled switch.

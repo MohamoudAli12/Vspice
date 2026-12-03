@@ -22,6 +22,7 @@ Dialog_State :: struct {
 	// part / label / text
 	idx:             int,
 	ref, value:      string,
+	show_params:     bool, // the part's parameters written on the schematic
 	attr_keys:       [dynamic]string,
 	attr_vals:       [dynamic]string,
 	model_sel:       int,
@@ -160,6 +161,7 @@ dialog_part :: proc(d: ^Doc, ci: int) {
 	dl.idx = ci
 	set_str(&dl.ref, c.ref)
 	set_str(&dl.value, c.value)
+	dl.show_params = c.show_params
 	for s in dl.attr_keys do delete(s)
 	for s in dl.attr_vals do delete(s)
 	clear(&dl.attr_keys)
@@ -803,6 +805,10 @@ draw_part_edit :: proc(d: ^Doc) {
 	if sp_entry != nil && dl.sp_model != sp_entry.name do part_params_load(sp_entry, dl.value)
 	sp_rows := (len(dl.sp_keys) + 1) / 2
 	h: f32 = 334 + f32(len(dl.attr_keys)) * 34
+	// a value of a name and parameters: whether the schematic shows them
+	_, named := value_named_params(dl.value)
+	named = named && !is_src
+	if named do h += 34
 	if sp_rows > 0 do h += f32(sp_rows + 1) * 34 + 6
 	if is_src do h += 330
 	if len(from) > 0 do h += 34
@@ -858,6 +864,11 @@ draw_part_edit :: proc(d: ^Doc) {
 	} else {
 		// the value typed: the parameter fields below follow it
 		if text_field("dlg.value", vr, &dl.value) && sp_entry != nil do part_params_load(sp_entry, dl.value)
+	}
+	if named {
+		r = row(&b)
+		label_col(&r, "")
+		checkbox("dlg.showparams", r, "Show the parameters on the schematic (else the name alone)", &dl.show_params)
 	}
 	if len(from) > 0 {
 		r = row(&b)
@@ -991,6 +1002,7 @@ draw_part_edit :: proc(d: ^Doc) {
 		// Enter (or by the click on OK) was read after the value shown above was made
 		if is_src do set_str(&dl.value, source_build())
 		set_str(&c.value, strings.trim_space(dl.value))
+		c.show_params = dl.show_params
 		for k, i in dl.attr_keys do comp_set_attr(c, k, dl.attr_vals[i])
 		for p, i in params {
 			v := strings.trim_space(dl.ni_vals[i])
@@ -1669,9 +1681,10 @@ part_params_value :: proc(value: string) -> string {
 	append(&out, f[0])
 	for k, i in dl.sp_keys {
 		v := strings.trim_space(dl.sp_vals[i])
+		// emptied: out of the value, the model's default again (not written: the schematic shows
+		// only what differs)
+		if len(v) == 0 do continue
 		_, named := value_field(value, k)
-		if len(v) == 0 && !named do continue
-		if len(v) == 0 do v = dl.sp_defs[i] // emptied: back to the default
 		if named || !same_number(v, dl.sp_defs[i]) do append(&out, tcat(k, "=", v))
 	}
 	// words that are no parameter of it ("pinmap", a typo): kept

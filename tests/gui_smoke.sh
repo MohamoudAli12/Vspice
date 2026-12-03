@@ -236,6 +236,27 @@ if grep -q "IS=1e-9" "$work/upd.edn"; then
 	exit 1
 fi
 
+# a subcircuit parameter's field emptied in the part dialog: the parameter out of the value
+# (the model's default again), the others kept; its own settings (an earlier run set the UI scale)
+cat >"$work/fb.edn" <<'EOS'
+{:spicy-schematic 1
+ :components [{:symbol "ferrite" :ref "FB1" :value "ferrite R=1k C=1p" :at [0 0]}]
+ :flags [{:name "a" :at [16 16]} {:name "0" :at [16 96]}]}
+EOS
+# and "Show the parameters on the schematic" ticked: saved with the part
+SPICY_CONFIG_DIR="$work/cfgfb" run fbparam "edit:FB1;click:0.486,0.557;key:backspace;key:backspace;click:0.39,0.361;click:0.676,0.749;file/save" "$work/fb.edn"
+shots="$shots fbparam"
+if ! grep -q ':value "ferrite C=1p"' "$work/fb.edn"; then
+	echo "FAIL: an emptied parameter field did not take R=1k out of the value: $(grep -o ':value "[^"]*"' "$work/fb.edn")"
+	tail -20 "$work/log.txt"
+	exit 1
+fi
+if ! grep -q ':show-params true' "$work/fb.edn"; then
+	echo "FAIL: \"Show the parameters on the schematic\" ticked was not saved with the part"
+	tail -20 "$work/log.txt"
+	exit 1
+fi
+
 for f in $shots; do
 	if [ ! -s "$work/$f.png" ]; then
 		echo "FAIL: no screenshot $f.png"

@@ -28,6 +28,7 @@
 *SRC=uopamp1;uopamp1;Op-amps;Universal;   Universal op-amp, level 1: linear, one pole (Avol GBW Vos Rin en in)
 *SRC=uopamp2;uopamp2;Op-amps;Universal;   Universal op-amp, level 2: slew rate, output swing, current limit
 *SRC=uopamp3;uopamp3;Op-amps;Universal;   Universal op-amp, level 3: level 2 and a second pole (phimargin)
+*SRC=ferrite;ferrite;Passive;Ferrite bead;  600ohms@100MHz  0.15ohms   Ferrite bead: Rdc, then L, R and C in parallel
 
 * ---- diodes
 .model 1N4148 D(IS=2.52n RS=0.568 N=1.752 CJO=4p M=0.4 TT=20n BV=100 IBV=100u)
@@ -60,6 +61,20 @@
 .model SW SW(RON=1 ROFF=1Meg VT=0.5 VH=0)
 .model SW_HYST SW(RON=1 ROFF=1Meg VT=0.5 VH=0.1)
 .model SW_5V SW(RON=0.1 ROFF=100Meg VT=2.5 VH=0.5)
+
+* ---- ferrite bead (part ferrite): A B, Rdc in series with L, R and C in parallel
+*   Rdc  DC resistance (ohm)
+*   L    inductance: the impedance well below the peak is 2*pi*f*L
+*   R    resistance at the peak: the impedance's maximum, where it is all resistive
+*   C    capacitance: the peak is at 1/(2*pi*sqrt(L*C)), the impedance falls above it
+* The defaults: 600 ohm at 100 MHz, the peak (800 ohm) at 200 MHz, 0.15 ohm DC. Linear: a real
+* bead's impedance falls with DC current (its rated current), which this model leaves out.
+.subckt ferrite A B params: Rdc=0.15 L=1.1u R=800 C=0.58p
+Rdc A n {Rdc}
+Lb n B {L}
+Rp n B {R}
+Cp n B {C}
+.ends ferrite
 
 * ---- universal op-amps (parts uopamp1, uopamp2, uopamp3): In+ In- V+ V- Out, and the parameters
 *   Avol   open-loop gain (V/V)            GBW   gain-bandwidth product (Hz)

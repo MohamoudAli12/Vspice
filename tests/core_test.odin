@@ -820,3 +820,28 @@ Bpq 0 qm I=I(Vbs)
 		testing.expectf(t, found, "%s not in %v", w, q[:])
 	}
 }
+
+// A part's value of a name and its parameters: the schematic writes the name alone.
+@(test)
+value_named_params_test :: proc(t: ^testing.T) {
+	named :: proc(v: string) -> string {
+		n, ok := C.value_named_params(v)
+		return n if ok else "-"
+	}
+	testing.expect_value(t, named("ferrite R=1k"), "ferrite")
+	testing.expect_value(t, named("uopamp2 Avol=1Meg GBW=10Meg Slew=10Meg"), "uopamp2")
+	testing.expect_value(t, named("uopamp2 GBW = 5Meg"), "uopamp2")
+	testing.expect_value(t, named("uopamp2 GBW =5Meg rail= 0.1"), "uopamp2")
+	testing.expect_value(t, named("X_AMP PARAMS: gain=2 {x}=3"), "X_AMP")
+	testing.expect_value(t, named("NMOS W=10u L=1u"), "NMOS")
+	// no parameters, or not a name and parameters
+	testing.expect_value(t, named("ferrite"), "-")
+	testing.expect_value(t, named("1k"), "-")
+	testing.expect_value(t, named("PULSE(0 1 0 1n 1n 5u 10u)"), "-")
+	testing.expect_value(t, named("SIN(0 1 1k) AC 1"), "-")
+	testing.expect_value(t, named("V=V(a)*2"), "-")
+	testing.expect_value(t, named("Lp=1m Ls=1m k=0.999"), "-")
+	testing.expect_value(t, named("uopamp2 PARAMS:"), "-")
+	testing.expect_value(t, named("uopamp2 GBW="), "-")
+	testing.expect_value(t, named("uopamp2 GBW=5Meg extra"), "-")
+}

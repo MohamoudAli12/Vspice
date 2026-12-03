@@ -21,6 +21,9 @@ Comp :: struct {
 	pos:    P,
 	rot:    u8, // quarter turns clockwise
 	mirror: bool,
+	// a value of a name and parameters ("ferrite R=1k", "uopamp2 GBW=5Meg"): the parameters
+	// written on the schematic too (else the name alone)
+	show_params: bool,
 	attrs:  [dynamic]Attr, // extra fields for the :spice template
 	// where the name and value were dragged to, from their usual place (schematic units)
 	ref_off, val_off: P,
@@ -539,6 +542,7 @@ sch_to_edn :: proc(s: ^Schematic) -> string {
 		fmt.sbprintf(&b, "{{:symbol %s :ref %s :value %s :at [%d %d]", edn_quoted(c.sym), edn_quoted(c.ref), edn_quoted(c.value), c.pos.x, c.pos.y)
 		if c.rot != 0 do fmt.sbprintf(&b, " :rot %d", int(c.rot) * 90)
 		if c.mirror do strings.write_string(&b, " :mirror true")
+		if c.show_params do strings.write_string(&b, " :show-params true")
 		if c.ref_off != {} do fmt.sbprintf(&b, " :ref-offset [%d %d]", c.ref_off.x, c.ref_off.y)
 		if c.val_off != {} do fmt.sbprintf(&b, " :value-offset [%d %d]", c.val_off.x, c.val_off.y)
 		if len(c.attrs) > 0 {
@@ -623,6 +627,7 @@ sch_from_edn :: proc(text: string) -> (s: Schematic, err: string) {
 				pos = edn_p(m, "at"),
 				rot = edn_rot(m),
 				mirror = edn_bool(m, "mirror"),
+				show_params = edn_bool(m, "show-params"),
 				attrs = make([dynamic]Attr),
 				ref_off = edn_p(m, "ref-offset"),
 				val_off = edn_p(m, "value-offset"),

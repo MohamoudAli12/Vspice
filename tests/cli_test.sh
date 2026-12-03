@@ -101,6 +101,47 @@ cat >"$work/uozout.edn" <<'EOS'
  :texts [{:at [-272 128] :text ".ac dec 20 1 100Meg\n.meas ac z FIND db(V(N001)) AT=1k" :directive true}]}
 EOS
 check "vacask net +v"          "$bin" --netlist "$work/uozout.edn" --sim vacask "v1 (n_pv 0) vsource dc=5"
+# the ferrite bead: 1 A AC into it, so V(a) is its impedance; R=1.5k changed, the rest the defaults
+# (600 ohm at 100 MHz, the peak at 200 MHz, 0.15 ohm DC)
+cat >"$work/ferrite.edn" <<'EOS'
+{:spicy-schematic 1
+ :components [{:symbol "current" :ref "I1" :value "DC 0 AC 1" :at [0 0]}
+              {:symbol "ferrite" :ref "FB1" :value "ferrite" :at [160 -16]}
+              {:symbol "current" :ref "I2" :value "DC 0 AC 1" :at [320 0]}
+              {:symbol "ferrite" :ref "FB2" :value "ferrite R=1.5k" :at [480 -16]}]
+ :flags [{:name "0" :at [0 0]} {:name "a" :at [0 80]} {:name "a" :at [176 0]} {:name "0" :at [176 80]}
+         {:name "0" :at [320 0]} {:name "b" :at [320 80]} {:name "b" :at [496 0]} {:name "0" :at [496 80]}]
+ :texts [{:at [0 200] :text ".ac dec 200 1k 3G\n.meas ac z100 FIND mag(V(a)) AT=100Meg\n.meas ac zpk MAX mag(V(a))\n.meas ac zdc FIND mag(V(a)) AT=1k\n.meas ac zpkb MAX mag(V(b))" :directive true}]}
+EOS
+check "ferrite: subckt call"   "$bin" --netlist "$work/ferrite.edn" "XFB1 fb1_a fb1_b ferrite"
+check "ferrite: parameters"    "$bin" --netlist "$work/ferrite.edn" "XFB2 fb2_a fb2_b ferrite R=1.5k"
+check "ferrite: vacask"        "$bin" --netlist "$work/ferrite.edn" --sim vacask "fb2 (fb2_a 0) ferrite r=1500.0"
+# the schematic writes FB2's value as "ferrite" unless it shows its parameters: a part's
+# choice, saved with it; the netlist has them either way
+check "show-params: off"       "$bin" --get "$work/ferrite.edn" FB2 ':show-params false'
+check "show-params: set"       "$bin" --set "$work/ferrite.edn" FB2.show-params=true ':changed ["FB2.show-params=true"]'
+check "show-params: saved"     cat "$work/ferrite.edn" ':value "ferrite R=1.5k" :at [480 -16] :show-params true'
+check "show-params: netlist"   "$bin" --netlist "$work/ferrite.edn" "XFB2 fb2_a fb2_b ferrite R=1.5k"
+# an analysis short of what every simulator needs: an error before the run (ngspice ran
+# ".ac dec 1 100Meg" and gave 4 points of nothing, Xyce refused it)
+badac() { sed "s|.ac dec 200 1k 3G|$1|" "$work/ferrite.edn" >"$work/badac.edn"; }
+badac '.ac dec 1 100Meg'
+check "ac: no stop frequency"  "$bin" --check "$work/badac.edn" '.ac \"dec 1 100Meg\": needs the stop frequency after dec'
+check "ac: same for vacask"    "$bin" --check "$work/badac.edn" --sim vacask '.ac \"dec 1 100Meg\": needs the stop frequency after dec'
+badac '.ac 100 1k 1G'
+check "ac: no sweep type"      "$bin" --check "$work/badac.edn" '\"100\" is not dec, oct or lin'
+badac '.ac dec 10 0 1G'
+check "ac: dec from 0"         "$bin" --check "$work/badac.edn" 'the start frequency 0: above 0 for a dec sweep'
+badac '.ac dec 10 1G 1k'
+check "ac: stop below start"   "$bin" --check "$work/badac.edn" 'the stop frequency 1k is below the start, 1G'
+for ok in '.ac lin 10 0 1G' '.ac dec {n} 1k {fmax}\\n.param n=10 fmax=1G' '.ac oct 3 1 1k'; do
+	badac "$ok"
+	check "ac fine: $ok" "$bin" --check "$work/badac.edn" ':errors []'
+done
+badac '.ac dec 10 1k 1G\\n.noise V(a) I1 dec 10 1'
+check "noise: no stop frequency" "$bin" --check "$work/badac.edn" '.noise \"V(a) I1 dec 10 1\": needs a source, then dec, oct or lin'
+badac '.ac dec 10 1k 1G\\n.dc I1 0 5'
+check "dc: no step"            "$bin" --check "$work/badac.edn" '.dc \"I1 0 5\": needs a source, a start, a stop and a step'
 # DC: U1 (level 2, rail=0.5 on +-5 V) clips at -4.5 V less Rout's drop, U2 (level 1) gives -6 V
 sed 's/"SIN(0 0.6 20k)"/"0.6"/; s/:text ".tran 100u"/:text ".op"/' "$work/uopamp.edn" >"$work/uopamp_op.edn"
 # noise of a follower: en=10n with a 100 Hz 1/f corner, 0.1 Hz to 100 kHz: 3.184 uV in all
@@ -1455,6 +1496,10 @@ if command -v ngspice >/dev/null 2>&1; then
 	check "uopamp2 clips"      "$bin" --text --run "$work/uopamp_op.edn" "  v(out1)                      -4.491 V"
 	check "uopamp1 linear"     "$bin" --text --run "$work/uopamp_op.edn" "  v(out2)                      -6 V"
 	check "uopamp noise"       "$bin" --text --run "$work/uonoise.edn" "  v(onoise_total)              3.184 µV"
+	check "ngspice ferrite at 100 MHz" "$bin" --text --run "$work/ferrite.edn" "measure z100 = 604.9 V at 100 MHz"
+	check "ngspice ferrite peak"   "$bin" --text --run "$work/ferrite.edn" "measure zpk = 800.1 V"
+	check "ngspice ferrite DC"     "$bin" --text --run "$work/ferrite.edn" "measure zdc = 150.2 mV at 1 kHz"
+	check "ngspice ferrite R="     "$bin" --text --run "$work/ferrite.edn" "measure zpkb = 1.5 kV at"
 	check "uopamp2 zout"       "$bin" --text --run "$work/uozout.edn" "measure z = 27.1 dB at 1 kHz"
 	# the same with 5 mA DC out of it (the supply that gives it does not load the output)
 	sed 's/:value "0 AC 1"/:value "-5m AC 1"/' "$work/uozout.edn" >"$work/uozout_dc.edn"
@@ -1527,6 +1572,10 @@ if command -v Xyce >/dev/null 2>&1; then
 	check "xyce .param without = run" "$bin" --text --run "$work/pareq.cir" --sim xyce "  A                            2.3 V"
 	check "xyce name run"       "$bin" --text --run "$work/lname.asc" --sim xyce "measure il = 2 mA"
 	check "xyce startup run"    "$bin" --text --run "$work/startup.cir" --sim xyce "measure in10 = 6 V"
+	check "xyce ferrite at 100 MHz" "$bin" --text --run "$work/ferrite.edn" --sim xyce "measure z100 = 604.9 V at 100 MHz"
+	check "xyce ferrite peak"   "$bin" --text --run "$work/ferrite.edn" --sim xyce "measure zpk = 800.1 V"
+	check "xyce ferrite DC"     "$bin" --text --run "$work/ferrite.edn" --sim xyce "measure zdc = 150.2 mV at 1 kHz"
+	check "xyce ferrite R="     "$bin" --text --run "$work/ferrite.edn" --sim xyce "measure zpkb = 1.5 kV at"
 	check "xyce uopamp2 clips"  "$bin" --text --run "$work/uopamp_op.edn" --sim xyce "  OUT1                         -4.491 V"
 	check "xyce uopamp noise"   "$bin" --text --run "$work/uonoise.edn" --sim xyce "  v(onoise_total)              3.184 µV"
 	check "xyce uopamp3 phase margin" "$bin" --text --run "$work/uop3.edn" --sim xyce "measure ph = -120 ° at 8.66 MHz"
@@ -1570,6 +1619,10 @@ if command -v vacask >/dev/null 2>&1; then
 	check "vacask uopamp2 clips" "$bin" --text --run "$work/uopamp_op.edn" --sim vacask "  out1                         -4.491 V"
 	check "vacask uopamp1 linear" "$bin" --text --run "$work/uopamp_op.edn" --sim vacask "  out2                         -6 V"
 	check "vacask uopamp noise" "$bin" --text --run "$work/uonoise.edn" --sim vacask "  v(onoise_total)              3.184 µV"
+	check "vacask ferrite at 100 MHz" "$bin" --text --run "$work/ferrite.edn" --sim vacask "measure z100 = 604.9 V at 100 MHz"
+	check "vacask ferrite peak"   "$bin" --text --run "$work/ferrite.edn" --sim vacask "measure zpk = 800.1 V"
+	check "vacask ferrite DC"     "$bin" --text --run "$work/ferrite.edn" --sim vacask "measure zdc = 150.2 mV at 1 kHz"
+	check "vacask ferrite R="     "$bin" --text --run "$work/ferrite.edn" --sim vacask "measure zpkb = 1.5 kV at"
 	check "vacask uopamp2 zout" "$bin" --text --run "$work/uozout.edn" --sim vacask "measure z = 27.1 dB at 1 kHz"
 	check "vacask +v net results" "$bin" --text --run "$work/uozout.edn" --sim vacask "  +v                           0 V"
 	check "vacask uopamp3 phase margin" "$bin" --text --run "$work/uop3.edn" --sim vacask "measure ph = -120 ° at 8.66 MHz"

@@ -164,6 +164,7 @@ em_comp :: proc(s: ^Schematic, ni: ^Net_Info, ci: int) {
 	em_key("at"); em_p(c.pos)
 	em_key("rot"); em_int(int(c.rot))
 	em_key("mirror"); em_bool(c.mirror)
+	em_key("show-params"); em_bool(c.show_params)
 	if len(c.attrs) > 0 {
 		em_key("attrs"); em_map()
 		for a in c.attrs {em_skey(a.key); em_str(a.val)}
@@ -298,6 +299,7 @@ cli_set :: proc(path: string, args: []string) {
 			if !ok do cli_usage("rot is 0..3 (quarter turns clockwise)")
 			c.rot = u8(((n % 4) + 4) % 4)
 		case "mirror": c.mirror = val == "true" || val == "1" || val == "yes"
+		case "show-params": c.show_params = val == "true" || val == "1" || val == "yes"
 		case:
 			found := false
 			for &at in c.attrs do if at.key == field {

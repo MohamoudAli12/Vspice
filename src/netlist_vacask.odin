@@ -268,14 +268,12 @@ vacask_directives :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, vb: 
 			if a := vacask_tran(nl, f, n_tran, vb); len(a) > 0 do append(&vb.control, a)
 		case ".ac":
 			n_ac += 1
-			if len(f) < 5 {
-				append(&nl.errors, ".ac needs: dec|oct|lin points fstart fstop")
-				continue
-			}
+			if len(f) < 5 do continue // said by analysis_check
 			append(&vb.control, fmt.tprintf("analysis ac%d ac from=%s to=%s mode=\"%s\" points=%s", n_ac, vacask_value(f[3]), vacask_value(f[4]), lower(f[1]), vacask_points(f[1], f[2])))
 		case ".noise":
 			// .noise V(out) V1 dec points fstart fstop: after replace_parens, f = .noise V out V1 dec points fstart fstop
-			if len(f) < 8 || lower(f[1]) != "v" || strings.contains(f[2], ",") {
+			if len(f) < 8 do continue // said by analysis_check
+			if lower(f[1]) != "v" || strings.contains(f[2], ",") {
 				append(&nl.errors, ".noise needs: V(out) source dec|oct|lin points fstart fstop (one output node)")
 				continue
 			}
@@ -283,10 +281,7 @@ vacask_directives :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, vb: 
 			append(&vb.control, fmt.tprintf("analysis noise%d noise out=[\"%s\"] in=\"%s\" from=%s to=%s mode=\"%s\" points=%s", n_noise, vacask_name(f[2]), vacask_name(f[3]), vacask_value(f[6]), vacask_value(f[7]), lower(f[4]), vacask_points(f[4], f[5])))
 		case ".dc":
 			n_dc += 1
-			if len(f) < 5 {
-				append(&nl.errors, ".dc needs: source start stop step")
-				continue
-			}
+			if len(f) < 5 do continue // said by analysis_check
 			append(&vb.control, fmt.tprintf("sweep %s instance=\"%s\" parameter=\"dc\" from=%s to=%s step=%s", lower(f[1]), lower(f[1]), vacask_value(f[2]), vacask_value(f[3]), vacask_value(f[4])))
 			append(&vb.control, fmt.tprintf("  analysis dc%d op", n_dc))
 		case ".param", ".params":
