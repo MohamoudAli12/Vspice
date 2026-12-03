@@ -31,6 +31,11 @@ usage:
                                            a model's kind and ratings (as --list models); give
                                            fields (kind V I P R T F desc datasheet) the model file
                                            does not state, or --forget them (kept in model-info.edn)
+  spicy --datasheet-model <name.datasheet.edn> [-o out.lib] [--import] [--check]
+                                           a device's model (a MOSFET's) fitted to its datasheet's
+                                           values and curves: the report, the fit saved in the
+                                           sheet, <name>.lib written (--import: to the library;
+                                           --check: run on each simulator, compared with spicy's)
   spicy --datasheet <file.edn> <REF> [--open]
                                            where a part's datasheet is (its own, else its model's);
                                            --open opens it (PDF viewer or browser). Give a part one

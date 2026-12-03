@@ -103,6 +103,7 @@ ACTION_INFO := [?]Action_Info {
 	{"file/import-netlist", "Import a SPICE netlist as a schematic", .Global, false},
 	{"file/update-models", "Use your library's versions of the models saved in the schematic that differ (as spicy --embed --update)", .Global, false},
 	{"symbol/new", "New symbol (the symbol editor)", .Global, false},
+	{"model/datasheet", "A device's model from its datasheet's values and curves (the datasheet model editor)", .Global, false},
 	{"symbol/edit", "Edit the selected part's symbol", .Schematic, false},
 	{"wave/pop-out", "Waveforms in their own window / back", .Global, false},
 	{"view/full-screen", "Full screen (the waveform window or the main window)", .Global, false},

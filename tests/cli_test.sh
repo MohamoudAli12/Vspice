@@ -23,6 +23,9 @@ cp "$root"/examples/*.edn "$work/"
 fails=0
 pass() { echo "ok   $1"; }
 fail() { echo "FAIL $1"; fails=$((fails + 1)); }
+check_text() { # name, text, output: the output must contain the text
+	if grep -qF -- "$2" <<<"$3"; then pass "$1"; else fail "$1"; sed 's/^/     /' <<<"$3"; fi
+}
 check() { # name, command…, then the text the output must contain (last argument)
 	local name=$1; shift
 	local want=${!#}
@@ -863,6 +866,63 @@ check "vacask: M= as \$mfactor" "$bin" --netlist "$work/drv.cir" --sim vacask "n
 check "vacask: C TC, no IC"   "$bin" --netlist "$work/drv.cir" --sim vacask "c=1e-09 tc1=0 tc2=0"
 check "vacask: ilimit left out" "$bin" --netlist "$work/drv.cir" --sim vacask "ilimit left out"
 check "vacask: .nodeset left out" "$bin" --netlist "$work/drv.cir" --sim vacask "left out (VACASK has no .nodeset in a subcircuit)"
+# VACASK reads digits without a point or exponent as a 32-bit integer (NFS=2.3968e11 written
+# 239680000000 was -838168576): no integer of ten digits or more anywhere in its netlist
+cat >"$work/big.cir" <<'EOF'
+* big numbers in every place a netlist has one
+.param RBIG=3000000000 HALF=1/2
+.subckt SUB A B PARAMS: RX=5000000000
+R1 A B {RX}
+.ends
+R1 a 0 3000000000
+R2 a 0 {RBIG*2}
+R4 a 0 RMOD 3000000000
+R5 a 0 3000000000 RMOD
+.model RMOD RES(TC1=0)
+X2 a 0 SUB PARAMS: RX=3000000000
+X3 a 0 SUB PARAMS:RX=3000000000
+C1 a 0 3000000000p
+V1 a 0 PULSE(0 1 0 1n 1n 3000000000 6000000000)
+V2 b 0 PWL(0 0 1 3000000000)
+V3 c 0 DC 3000000000 AC 1
+I1 c 0 SIN(0 3000000000 3000000000)
+X1 a 0 SUB RX=7000000000
+E1 e 0 a 0 3000000000
+G1 g 0 a 0 3000000000
+H1 hh 0 V3 3000000000
+F1 ff 0 V3 3000000000
+B1 h 0 V=V(a)*3000000000+1/2
+B2 h2 0 I=V(a)>3000000000 ? 3000000000 : 0
+M1 a b 0 0 NM
+.model NM NMOS(LEVEL=3 VTO=1 KP=1u NFS=2.3968e11 VMAX=3000000000)
+D1 a 0 DX
+.model DX D(IS=1e-14 BV=3000000000)
+E2 p 0 POLY(1) a 0 0 3000000000
+E3 t 0 TABLE {V(a)} = (0 0) (1 3000000000)
+S1 a 0 b 0 SWX
+.model SWX VSWITCH(Ron=1 Roff=3000000000 Von=3000000000 Voff=0)
+.tran 1n 3000000000n
+.end
+EOF
+big=$("$bin" --netlist "$work/big.cir" --sim vacask 2>&1)
+if grep -qF "nfs=239680000000.0" <<<"$big"; then pass "vacask: big numbers as reals"; else fail "vacask: big numbers as reals"; fi
+bigint='(^|[^A-Za-z0-9_.])[0-9]{10,}([^0-9.eE]|$)'
+if sed 's/"[^"]*"//g' <<<"$big" | grep -qE "$bigint"; then
+	fail "vacask: no integer past 32 bits"
+	sed 's/"[^"]*"//g' <<<"$big" | grep -nE "$bigint" | sed 's/^/     /'
+else pass "vacask: no integer past 32 bits"; fi
+# a resistor with a .model RES, either order: that model with r=; no PARAMS: (VACASK has none)
+check_text "vacask: R model value"   "r4 (r4_a 0) rmod r=3000000000.0" "$big"
+check_text "vacask: R value model"   "r5 (r5_a 0) rmod r=3000000000.0" "$big"
+check_text "vacask: X PARAMS: left out" "x2 (n2_a 0) sub rx=3000000000.0" "$big"
+check_text "vacask: X PARAMS:x= left out" "x3 (n3_a 0) sub rx=3000000000.0" "$big"
+if grep -qi "params:" <<<"$big"; then fail "vacask: no PARAMS: anywhere"; else pass "vacask: no PARAMS: anywhere"; fi
+# a part whose value is a subcircuit with its parameters: as reals (TJ=100 an integer before)
+printf '%s\n' '.subckt PSUB D G S PARAMS: TJ=25' 'R1 D S {1+TJ/200}' '.ends' >"$work/psub.lib"
+printf '%s\n' '{:spicy-schematic 1 :components [{:symbol "pmos" :ref "M1" :value "PSUB TJ=100" :at [0 0]}]' \
+	' :flags [{:name "d" :at [48 96]} {:name "g" :at [0 16]} {:name "0" :at [48 0]}]' \
+	" :texts [{:at [0 200] :text \".include $work/psub.lib\nVD d 0 -5\nVG g 0 -2\n.op\" :directive true}]}" >"$work/psub.edn"
+check "vacask: a subcircuit part's parameters as reals" "$bin" --netlist "$work/psub.edn" --sim vacask "m1 (m1_d m1_g m1_s) psub tj=100.0"
 # ".MODEL D ( IS=…" under its *SRC= line: named as the part; "MODEL FORMAT" without "*"
 printf '%s\n' '*SRC=SBRX;;Diodes;Si;' '.MODEL  D  ( IS=75.3u RS=20.1m )' '.SUBCKT MFX 10 20 30' 'MODEL FORMAT  SPICE3' 'M1 10 20 30 30 NMX' '.MODEL NMX NMOS VTO=1' '.ENDS' >"$work/noname.lib"
 check "check-model: no name"  "$bin" --check-model "$work/noname.lib" "SBRX               was .MODEL D"
@@ -990,7 +1050,7 @@ check "lines ended by CR alone" "$bin" --import-model "$work/crlf.lib" "model   
 "$bin" --import-model "$work/ti3.lib" --repair >/dev/null 2>&1
 printf '%s\n' '* t' 'V1 a 0 DC=1' 'X1 a b TIA' 'X2 a 0 T-DASH' 'X3 a b c SWT' 'X4 a b c OPP' 'Rc c 0 1k' 'Rb b 0 1k' '.op' '.end' >"$work/ti3.cir"
 check "ngspice: R TC split"          "$bin" --netlist "$work/ti3.cir" "R_R1 A B {pw} tc1=60U tc2=0"
-check "ngspice: subckt name with -"  "$bin" --netlist "$work/ti3.cir" "X2 a 0 T_DASH"
+check "ngspice: subckt name with -"  "$bin" --netlist "$work/ti3.cir" "X2 n2_a n2_b T_DASH"
 check "ngspice: VSWITCH VON VOFF"    "$bin" --netlist "$work/ti3.cir" "(RON=0.2 von=1 voff=0)"
 check "ngspice: TABLE of a param"    "$bin" --netlist "$work/ti3.cir" "BE_TAB_TABLE2 N1 0 V = pwl(V(C), 0, 0, 1, {RG1})"
 check "ngspice: TABLE ( closed"      "$bin" --netlist "$work/ti3.cir" "{TABLE(V(C), 0,0, 1,1)}"
@@ -1046,7 +1106,6 @@ D1 A K DLOCAL
 .MODEL DFREE D IS=1e-13
 EOF
 out=$("$bin" --import-model "$work/blk-1.lib" 2>&1)
-check_text() { if grep -qF -- "$2" <<<"$3"; then pass "$1"; else fail "$1"; sed 's/^/     /' <<<"$3"; fi; }
 check_text "building blocks: count" 'named 3 subcircuit(s) and model(s) used inside its parts after the file ("blk_1__<name>")' "$out"
 check_text "building blocks: the part a symbol" "symbol   PARTA" "$out"
 check_text "building blocks: a free model kept" "model    DFREE" "$out"
@@ -1546,6 +1605,65 @@ check "remove"         "$bin" --remove "$e" R1 ':removed ["R1"]'
 check "check finds open pins" "$bin" --check "$e" 'is not connected'
 check "list symbols"   "$bin" --list symbols ':name "res"'
 check "list actions"   "$bin" --list actions ':headless true'
+
+# A device's model from its datasheet sheet (a MOSFET's): the fit, the library, its import with
+# symbols and, with the simulators there, the same model run on each
+mf="$work/demofet.datasheet.edn"
+check "datasheet fit: curves"   "$bin" --datasheet-model "$mf" "Output characteristic (VGS 10 V, Tj 25 °C): 0.0 % RMS"
+check "datasheet fit: diode"    "$bin" --datasheet-model "$mf" "Body diode forward (Tj 125 °C): 0.0 % RMS"
+# what the sheet does not give is left out of the model, and said: no Qrr or trr, no RthJC
+check "datasheet fit: left out" "$bin" --datasheet-model "$mf" "reverse recovery (no Qrr or trr)"
+check "datasheet lib: subckt"   cat "$work/DEMOFET.lib" ".subckt DEMOFET D G S params: TJ=25"
+grep -q "DEMOFET_TH" "$work/DEMOFET.lib" && fail "datasheet lib: no self-heating without RthJC" || pass "datasheet lib: no self-heating without RthJC"
+grep -q "TT=0)" "$work/DEMOFET.lib" && ! grep -q "^Brr " "$work/DEMOFET.lib" && pass "datasheet lib: no recovery without Qrr" || fail "datasheet lib: no recovery without Qrr"
+# with the datasheet's RthJC: the self-heating subcircuit
+mth="$work/demofet_th.datasheet.edn"
+sed 's/^ :values \[/ :values [{:kind :rthjc :typ 1.2}\n          /' "$mf" > "$mth"
+check "datasheet lib: self-heating" "$bin" --datasheet-model "$mth" -o "$work/DEMOFET_th.lib" "model written to"
+check "datasheet lib: _TH"      cat "$work/DEMOFET_th.lib" ".subckt DEMOFET_TH D G S TJ TC"
+# a part of the _TH symbol (its own X line, not a part whose value is a subcircuit): sense
+# sources at its pins too, so that its current can be probed on ngspice and Xyce
+mkdir -p "$work/thprobe"
+"$bin" --datasheet-model "$mth" -o "$work/thprobe/DEMOFET.lib" --import >/dev/null 2>&1
+cat > "$work/thprobe.edn" <<'EOF'
+{:spicy-schematic 1
+ :components [{:symbol "DEMOFET_TH" :ref "M1" :value "DEMOFET_TH" :at [0 0]}]
+ :flags [{:name "d" :at [48 96]} {:name "g" :at [0 16]} {:name "0" :at [48 0]} {:name "tj" :at [112 32]} {:name "0" :at [112 64]}]
+ :texts [{:at [0 200] :text ".op" :directive true}]}
+EOF
+check "_TH part: sense source"  "$bin" --netlist "$work/thprobe.edn" --sim ngspice "vsns_m1_d 0 m1_d 0"
+check "_TH part: through it"    "$bin" --netlist "$work/thprobe.edn" --sim ngspice "XM1 m1_d m1_g m1_s m1_tj m1_tc DEMOFET_TH"
+# made again without what self-heating needs: the library's import takes the _TH symbol out
+# too (a part of it would find no subcircuit)
+mkdir -p "$work/remake"
+"$bin" --datasheet-model "$mth" -o "$work/remake/DEMOFET.lib" --import >/dev/null 2>&1
+grep -q ':name "DEMOFET_TH"' "$imported" && pass "datasheet import: _TH symbol" || fail "datasheet import: _TH symbol"
+"$bin" --datasheet-model "$mf" -o "$work/remake/DEMOFET.lib" --import >/dev/null 2>&1
+if grep -q ':name "DEMOFET_TH"' "$imported"; then fail "datasheet re-import: _TH symbol gone"; else pass "datasheet re-import: _TH symbol gone"; fi
+grep -q ':name "DEMOFET"' "$imported" && pass "datasheet re-import: its symbol kept" || fail "datasheet re-import: its symbol kept"
+check "datasheet sheet: device" cat "$mf" ":device :mosfet"
+check "datasheet sheet: model kept" cat "$mf" ":model {:vto 3."
+check "datasheet -o"            "$bin" --datasheet-model "$mf" -o "$work/fet2.lib" "model written to $work/fet2.lib"
+check "datasheet import"        "$bin" --datasheet-model "$mth" --import "symbol   DEMOFET_TH"
+check "datasheet symbol"        "$bin" --list symbols ':name "DEMOFET_TH"'
+check "datasheet not a sheet"   "$bin" --datasheet-model "$work/rc_lowpass.edn" "not a spicy datasheet file"
+printf '{:spicy-datasheet 1 :device :triode :name "X"}' > "$work/triode.datasheet.edn"
+check "datasheet unknown device" "$bin" --datasheet-model "$work/triode.datasheet.edn" "unknown :device triode (:mosfet)"
+# no channel data (threshold and on state): no model, nothing made up
+printf '{:spicy-datasheet 1 :device :mosfet :name "X" :polarity :n :values [{:kind :rg :value 2}] :curves []}' > "$work/nochan.datasheet.edn"
+check "datasheet: no channel data" "$bin" --datasheet-model "$work/nochan.datasheet.edn" "The channel needs the datasheet's threshold"
+"$bin" --datasheet-model "$work/nochan.datasheet.edn" >/dev/null 2>&1; [ $? = 1 ] && pass "datasheet: no channel data exits 1" || fail "datasheet: no channel data exits 1"
+# a sheet of the first format ({:spicy-mosfet 1 :channel :p}) reads as a MOSFET's, P-channel
+sed -e 's/:spicy-datasheet 1/:spicy-mosfet 1/' -e '/^ :device /d' -e 's/^ :polarity :n/ :channel :p/' "$mf" > "$work/oldfet.edn"
+check "datasheet: first format" "$bin" --datasheet-model "$work/oldfet.edn" -o "$work/oldfet.lib" "model written to"
+check "datasheet: first format P" cat "$work/oldfet.edn" ":polarity :p"
+if command -v ngspice >/dev/null 2>&1; then
+	out=$("$bin" --datasheet-model "$mth" --check 2>&1); code=$?
+	if [ $code = 0 ] && grep -q "^ngspice  self-heating Tj" <<<"$out"; then pass "datasheet model on the simulators"; else
+		fail "datasheet model on the simulators"
+		sed 's/^/     /' <<<"$out" | tail -20
+	fi
+fi
 
 if [ "$fails" -gt 0 ]; then
 	echo "$fails command-line test(s) failed"

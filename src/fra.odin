@@ -245,34 +245,10 @@ fra_phasor :: proc(t, y: []f64, w, t1, t2: f64) -> (X: complex128, drift: f64, o
 		n += 1
 	}
 	if n < 8 do return 0, 0, false
-	c, sok := solve_small(G[:], r[:], NB)
+	sok := solve_linear(G[:], r[:], NB)
+	c := r
 	if !sok do return 0, 0, false
 	return complex(c[3], -c[4]), abs(c[1] + c[2]) + abs(c[2]), true
-}
-
-// Gaussian elimination with partial pivoting of the n×n system A·x = b (A and b are overwritten).
-@(private = "file")
-solve_small :: proc(A, b: []f64, n: int) -> (x: [8]f64, ok: bool) {
-	for k in 0 ..< n {
-		p := k
-		for i in k + 1 ..< n do if abs(A[i * n + k]) > abs(A[p * n + k]) do p = i
-		if abs(A[p * n + k]) < 1e-300 do return x, false
-		if p != k {
-			for j in 0 ..< n do A[k * n + j], A[p * n + j] = A[p * n + j], A[k * n + j]
-			b[k], b[p] = b[p], b[k]
-		}
-		for i in k + 1 ..< n {
-			m := A[i * n + k] / A[k * n + k]
-			for j in k ..< n do A[i * n + j] -= m * A[k * n + j]
-			b[i] -= m * b[k]
-		}
-	}
-	for i := n - 1; i >= 0; i -= 1 {
-		s := b[i]
-		for j in i + 1 ..< n do s -= A[i * n + j] * x[j]
-		x[i] = s / A[i * n + i]
-	}
-	return x, true
 }
 
 Fra_Margins :: struct {
@@ -296,7 +272,7 @@ fra_margins :: proc(f: []f64, T: []complex128) -> (m: Fra_Margins) {
 		}
 		ph[k] = p
 	}
-	lerp :: proc(f0, f1, a: f64) -> f64 {return math.pow(10, math.log10(f0) + a * (math.log10(f1) - math.log10(f0)))}
+	lerp :: proc(f0, f1, a: f64) -> f64 {return axis_v(a, f0, f1, true)} // in decades
 	for k in 1 ..< n {
 		g0, g1 := math.log10(abs(T[k - 1])), math.log10(abs(T[k]))
 		if g0 >= 0 && g1 < 0 {
@@ -319,7 +295,7 @@ fra_margins :: proc(f: []f64, T: []complex128) -> (m: Fra_Margins) {
 			level := 360 * max(l0, l1) - 180
 			a := (level - ph[k - 1]) / (ph[k] - ph[k - 1])
 			m.f180 = lerp(f[k - 1], f[k], a)
-			mag := math.pow(10, math.log10(abs(T[k - 1])) + a * (math.log10(abs(T[k])) - math.log10(abs(T[k - 1]))))
+			mag := lerp(abs(T[k - 1]), abs(T[k]), a)
 			m.gm = -20 * math.log10(mag)
 			m.has_gm = true
 			break

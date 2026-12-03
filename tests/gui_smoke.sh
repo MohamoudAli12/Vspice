@@ -194,6 +194,15 @@ if ! grep -q "tab: rc_lowpass.edn (the symbol editor stays open in its tab)" "$w
 	grep -i "symbol editor\|tab:" "$work/cfg/state/spicy.log" | tail -5
 	exit 1
 fi
+# the datasheet model editor: a MOSFET's sheet opened in its tab, Fit clicked, then a curve
+cp "$root/examples/demofet.datasheet.edn" "$work/"
+run datasheet "click:0.763,0.112;click:0.089,0.211" "$work/demofet.datasheet.edn"
+shots="$shots datasheet"
+if ! grep -q "datasheet model editor: fitted DEMOFET, the worst curve 0.0 % RMS" "$work/cfg/state/spicy.log"; then
+	echo "FAIL: the datasheet model editor did not open the sheet and fit it"
+	grep -i "datasheet" "$work/cfg/state/spicy.log" | tail -5
+	exit 1
+fi
 # its Start from searched (there are thousands of symbols): "opamp" typed, Use starts from the op-amp
 run symsearch "symbol/new;click:0.9,0.409;type:opamp;click:0.976,0.444"
 shots="$shots symsearch"

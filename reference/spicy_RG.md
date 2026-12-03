@@ -26,6 +26,7 @@ Contents
 6. Simulator support
    - 6.1 PSpice and LTspice models
    - 6.2 Universal op-amps
+   - 6.3 Models from datasheets
 7. Examples
 
 ---
@@ -802,6 +803,98 @@ An imported LTspice `UniversalOpAmp2` or `UniversalOpAmp` becomes `uopamp1`, `uo
 its `Value2`, `SpiceLine` and `SpiceLine2`. LTspice's `level.3b` (a delay) and `level.4` (input
 capacitance, output resistance) import as level 3 without what they add, with a warning.
 
+### 6.3 Models from datasheets
+
+*Place › Model from datasheet…* (or `spicy --datasheet-model`) fits a device's model to its
+datasheet's values and curves, kept in a `.datasheet.edn` sheet, in the datasheet model editor
+(a tab of its own, as the symbol editor's). The device is chosen in the editor's bar while the
+sheet is empty; it sets the values and curves offered, the polarity (N- or P-channel) and the
+model. The device so far is the power MOSFET: its library has two subcircuits that run
+unchanged on ngspice, Xyce and VACASK:
+
+```
+.subckt NAME D G S params: TJ=25          the part at a fixed junction temperature
+.subckt NAME_TH D G S TJ TC               self-heating: V(TJ) is the junction temperature (°C),
+                                          TC the case, joined by a Foster RC network
+```
+
+**The model.** A level-3 MOSFET core (VTO, KP, THETA, ETA, VMAX, NFS) with the gate, drain and
+source resistances outside it; the threshold, KP (∝ T^−BEX) and RD/RS (TC1, TC2) follow TJ. Cgs is
+fixed; Cgd is the oxide capacitance in series with a gate–drain junction capacitance (low Crss at
+high VDS); Cds is a junction capacitance. The body diode has IS, N, RS, CJO, TT (reverse
+recovery) and its breakdown is V(BR)DSS with a temperature coefficient. In `NAME_TH` the power
+V(D,S)·I(D) flows into TJ, and the temperature terms read V(TJ).
+
+**The sheet.** One map per value with its conditions, one per curve with its points and, when it
+was read from a picture, the picture's file and axis calibration. After a fit the model is saved
+in it too. A sheet of the first format (`{:spicy-mosfet 1 :channel :n …}`) still opens, as a
+MOSFET's; it is saved in this one.
+
+```clojure
+{:spicy-datasheet 1 :device :mosfet
+ :name "DEMOFET" :polarity :n :datasheet "demofet.pdf"
+ :values [{:kind :vth :min 2.0 :typ 3.0 :max 4.0 :id 250e-6}
+          {:kind :rdson :typ 11.5e-3 :max 14e-3 :vgs 10 :id 50}]
+ :curves [{:kind :transfer :vds 5 :tj 25 :points [[3.25 0.82] [4.0 9.1] …]
+           :image {:file "transfer.png" :x [75 0 540 40] :y [263 1e-9 48 5e-9]
+                   :xlog false :ylog true :set [0 1 2 3]}}]}
+```
+
+Values: `:vth :rdson :gfs :bvdss :idss :rg :ciss :coss :crss :qg :qgs :qgd :vsd :trr :qrr
+:rthjc`; conditions `:vgs :vds :id :tj :vdd :didt`. Each row has the datasheet's columns
+`:min`, `:typ` and `:max`, the ones it gives (the editor's three fields; `:value` of the first
+sheets is `:typ`). The fit is to the typical values and the curves; a min or max only bounds
+the model (by magnitude), as long as the sheet shows that quantity otherwise too (a typical
+value of it, or a curve that shows it: RDS(on) the output and RDS(on) curves, VGS(th) the
+transfer, output and RDS(on)–VGS curves, …). Otherwise the middle of min and max, or the one
+of them given, is fitted to. Enter the datasheet's table as it is: a max typed as the typical
+pulls the model away from the typical curves. Curves: `:transfer` (ID–VGS), `:output`
+(ID–VDS at a VGS), `:rdson-id`, `:rdson-vgs`, `:rdson-tj` and `:vth-tj` (`:normalized true` for
+the ratio to 25 °C), `:ciss :coss :crss` (against VDS), `:diode` (IS–VSD), `:bv-tj`,
+`:gate-charge` and `:zth` (ZthJC against the pulse time: a single pulse, or one line per duty
+cycle with `:duty 0.5`, … from one picture; `:normalized true` for r(t) = Zth/RthJC, which then
+needs the `:rthjc` value for its scale – RθJA where the datasheet gives only that, its TC pin
+then the ambient). The fit takes each duty-cycle line as the Foster network's peak in a
+steady pulse train of period tp/D. An image's `:x` and `:y` are
+`[pixel value pixel value]`, two known points on each axis; they are also the limits within
+which points are clicked. Curves with the same `:graph` number are the lines of one graph: they
+share its picture and axes, and differ in their conditions (`:vgs` on the output
+characteristic) or kind (`:ciss :coss :crss`). With *Add points by: Tracing*, a click on a
+line in the picture follows it, column by column, to the axes' limits: across the grid and
+past a crossing, ending where lines run together (the output characteristics near the
+origin), where the line can no longer be told from its neighbours; tracing a part again
+redoes it. The editor joins a curve's points with a smooth
+curve (monotone, no overshoot), or with straight lines for `:join :straight` (straight on log
+axes too), to compare them with the picture's line; the fit is to the points themselves, so
+a few clicks where the line bends are enough (the model's equations fill in between them, more
+closely than a curve through the clicks would). A point's error is its ratio to the model (the
+difference over its value for the Vth, breakdown and RDS(on) against Tj and the gate charge),
+with a floor below which points count as 0: on a picture's linear axis a hundredth of the
+curve's top (a line traced along the axis reads a pixel's worth), else a ten-thousandth. A
+point is taken as read to a hundredth of the picture's span on each axis (typed, a thousandth
+of the points'): where the curve is steep (RDS(on) against VGS near the threshold, a knee) its
+error is how far along x the model misses it, not the many times larger y (the
+effective-variance method, with the smaller of the model's and the data's slope). A P-channel part's values, points and test
+conditions are taken by magnitude (VGS −10 V is typed as the datasheet writes it).
+
+**The fit.** Least squares on the relative error, in groups: the DC curves and values (the
+core, the resistances and their temperature terms), the capacitances, the diode, the thermal
+impedance. What the datasheet does not give keeps a typical value, named in the report as
+*assumed*. The report gives each curve's RMS error and each value beside the model's.
+
+**The check** (*Check on simulators*, `--check`) runs the library on each installed simulator
+— transfer at 25 °C and hot, output, body diode, Ciss/Coss/Crss, the self-heating TJ — and
+compares each with spicy's own evaluation of the same equations. On `examples/demofet.datasheet.edn`
+all agree within 1 % (the diode) and 0.1 % (the rest).
+
+```sh
+spicy --datasheet-model examples/demofet.datasheet.edn --import --check
+```
+
+Kept in the sheet but not fitted: Qg, Qgs, Qgd and IDSS, and the gate-charge curve (the
+capacitances set the gate charge). Trr and Qrr set TT only. Not modelled: leakage below
+threshold beyond NFS, avalanche energy, and the drift region's quasi-saturation.
+
 ---
 
 ## 7 Examples
@@ -818,6 +911,7 @@ the schematics explain each line. All of them run on ngspice, Xyce and VACASK.
 | `noise.edn` | `.noise` with both spectra; `oct`, `lin` and `V(out,ref)` are in comments |
 | `fra_loop.edn` | `.fra` on an op-amp regulator with a second pole: crossover 1.7 MHz, 43° of phase margin |
 | `uopamp.edn` | The universal op-amps on ±5 V: level 2 (0.5 V/µs, `rail=0.5`) slew-limited and clipping at ±4.5 V, level 1 linear |
+| `demofet.datasheet.edn` | A MOSFET's datasheet sheet (a made-up 40 V part): values, transfer, output, diode and capacitance curves for *Model from datasheet* |
 
 The transient examples use an RC low-pass of 1 kΩ and 1 nF (time constant 1 µs) driven by a 1 V
 pulse, so the measurements can be checked by hand: the 10–90% rise time is ln 9 × 1 µs = 2.197 µs,

@@ -1,12 +1,15 @@
 package spicy
 
 import "core:fmt"
+import "core:math"
+import "core:strconv"
 import "core:strings"
 
 // Units of trace expressions. A unit is kept as powers of volt, ampere and second, which covers
 // every unit of a circuit result: Ω = V/A, S = A/V, F = A·s/V, H = V·s/A, W = V·A, C = A·s,
 // J = V·A·s, Hz = 1/s, and noise densities such as V/√Hz = V·s^½. Units outside this algebra
-// (dB, °) pass through operations with a plain number, and are dropped otherwise.
+// (dB, °) pass through operations with a plain number, and are dropped otherwise. Below:
+// quantities typed with their units (a field's value: "100A/us", "100 °C/W") and shown back.
 
 Dims :: struct {
 	v, a, s: f64,
@@ -200,24 +203,11 @@ unit_pow :: proc(x: string, e: f64) -> string {
 // scale factor. SPICE reads the scale first, so 1F is one femto with no unit, 1MHz is one milli
 // hertz and 1A is one ampere. Letters that name no unit give a plain number, as in SPICE.
 number_unit :: proc(text: string) -> string {
-	i := 0
-	for i < len(text) && ((text[i] >= '0' && text[i] <= '9') || text[i] == '.' || text[i] == '+' || text[i] == '-') do i += 1
-	if i < len(text) && (text[i] == 'e' || text[i] == 'E') {
-		j := i + 1
-		if j < len(text) && (text[j] == '+' || text[j] == '-') do j += 1
-		if j < len(text) && text[j] >= '0' && text[j] <= '9' {
-			for j < len(text) && text[j] >= '0' && text[j] <= '9' do j += 1
-			i = j
-		}
-	}
+	i, _ := scan_number(text) // (0 with no number: the text is the unit)
 	rest := text[i:]
-	if len(rest) == 0 do return ""
-	low := lower(rest)
-	switch {
-	case strings.has_prefix(low, "meg"): rest = rest[3:]
-	case strings.has_prefix(low, "mil"): return ""
-	case strings.contains("tgkmunpf", low[:1]): rest = rest[1:]
-	}
+	if len(rest) == 0 || strings.has_prefix(lower(rest), "mil") do return ""
+	_, n := si_prefix(rest, true)
+	rest = rest[n:]
 	switch lower(rest) {
 	case "v": return "V"
 	case "a": return "A"
@@ -232,3 +222,91 @@ number_unit :: proc(text: string) -> string {
 	}
 	return ""
 }
+
+// ---------------------------------------------------------------------------
+// Quantities typed with their units, as people and datasheets write them (a field's value),
+// and shown back. Read by their own unit (°C/W, °C … are outside the algebra above).
+
+// A value not given (an empty field): NaN.
+nan :: proc() -> f64 {return math.nan_f64()}
+given :: proc(v: f64) -> bool {return !math.is_nan(v)}
+
+// A quantity typed with or without its unit (as a datasheet writes it), in the unit's own terms: "250µA",
+// "250 uA", "11.5 mΩ", "12 nS" (s), "100A/us" (A/s), "100 °C/W", "100 C/W" or "100 K/W" (°C/W), "25°C".
+// A prefix may stand before the unit and before its denominator (A/µs); M is mega and m milli
+// ("meg" too); with no unit, SPICE's suffixes (1.5m, 2meg). ok false: not a number, or a unit
+// that is not this one (nothing is guessed).
+parse_quantity :: proc(s, unit: string) -> (f64, bool) {
+	t := strings.trim_space(s)
+	end, is_num := scan_number(t)
+	if !is_num do return 0, false
+	v, ok := strconv.parse_f64(t[:end])
+	if !ok do return 0, false
+	rest := strings.trim_space(t[end:])
+	if len(rest) == 0 do return v, true
+	if len(unit) == 0 {
+		// no unit: a SPICE suffix alone
+		x, ok2 := parse_eng(t)
+		if !ok2 do return 0, false
+		if strings.to_lower(rest, context.temp_allocator) != "mil" {
+			if _, n := si_prefix(rest, true); n == 0 || n != len(rest) do return 0, false
+		} else do return 0, false
+		return x, true
+	}
+	clean :: proc(s: string) -> string {
+		r := s
+		for a in ([][2]string{{" ", ""}, {"µ", "u"}, {"μ", "u"}, {"°", ""}, {"Ω", "ohm"}, {"ohms", "ohm"}, {"Ohm", "ohm"}}) {
+			r, _ = strings.replace_all(r, a[0], a[1], context.temp_allocator)
+		}
+		return r
+	}
+	r := clean(rest)
+	u := clean(unit)
+	un, ud := u, ""
+	if i := strings.index_byte(u, '/'); i >= 0 do un, ud = u[:i], u[i + 1:]
+	rn, rd := r, ""
+	if i := strings.index_byte(r, '/'); i >= 0 do rn, rd = r[:i], r[i + 1:]
+	if (len(ud) > 0) != (len(rd) > 0) do return 0, false
+	// a prefix and the unit's symbol (case aside: datasheets write nS for ns); K and °C
+	// alike in a temperature difference (°C/W or K/W), not in a temperature or a charge
+	diff := len(ud) > 0
+	part :: proc(text, sym: string, diff := false) -> (f64, bool) {
+		syms := []string{sym}
+		if diff && (sym == "K" || sym == "C") do syms = {"K", "C"}
+		for sy in syms {
+			if len(text) < len(sy) || strings.to_lower(text[len(text) - len(sy):], context.temp_allocator) != strings.to_lower(sy, context.temp_allocator) do continue
+			p := text[:len(text) - len(sy)]
+			if mult, n := si_prefix(p, false); n == len(p) do return mult, true
+		}
+		return 0, false
+	}
+	mn, okn := part(rn, un, diff)
+	if !okn {
+		// only a prefix, the unit left out ("250u" for 250 µA)
+		if len(ud) > 0 do return 0, false
+		mn, okn = part(tcat(rn, un), un)
+		if !okn do return 0, false
+	}
+	md := 1.0
+	if len(ud) > 0 {
+		ok3: bool
+		md, ok3 = part(rd, ud)
+		if !ok3 do return 0, false
+	}
+	return v * mn / md, true
+}
+
+// How a quantity shows in its field: A/s as A/µs (a datasheet's di/dt), °C/W with no prefix
+// (0.6 °C/W, not 600 m°C/W).
+show_quantity :: proc(v: f64, unit: string, digits := 4) -> string {
+	if !given(v) do return ""
+	switch unit {
+	case "A/s": return tcat(fmt.tprintf("%.*g", digits, v / 1e6), " A/µs")
+	case "°C/W": return tcat(fmt.tprintf("%.*g", digits, v), " °C/W")
+	case "":
+		// a ratio or a duty cycle: "0.5", "0.02" (SI prefixes past them: "10µ")
+		if a := abs(v); a == 0 || (a >= 1e-3 && a < 1e3) do return fmt.tprintf("%.*g", digits, v)
+	}
+	return fmt_eng(v, unit, digits)
+}
+

@@ -733,6 +733,16 @@ replace_parens_braces_test :: proc(t: ^testing.T) {
 	testing.expect_value(t, C.vacask_param_value("-3"), "-3.0")
 	testing.expect_value(t, C.vacask_param_value("2.5"), "2.5")
 	testing.expect_value(t, C.vacask_param_value("{a*b}"), "a*b")
+	// a model's number past 32 bits as a real (NFS=2.3968e11 read as -838168576 wiped out a
+	// MOSFET's subthreshold current); the others as they are
+	testing.expect_value(t, C.vacask_value("2.3968e+11"), "239680000000.0")
+	testing.expect_value(t, C.vacask_value("-4G"), "-4000000000.0")
+	testing.expect_value(t, C.vacask_value("1e9"), "1000000000.0")
+	testing.expect_value(t, C.vacask_value("999999999"), "999999999")
+	testing.expect_value(t, C.vacask_value("1e-7"), "1e-07")
+	testing.expect_value(t, C.vacask_value("{x*4.4G}"), "x*4400000000.0")
+	testing.expect_value(t, C.vacask_value("1/2"), "1.0/2.0")
+	testing.expect_value(t, C.vacask_value("\"in.txt\""), "\"in.txt\"")
 }
 
 // The part dialog's parameters of a subcircuit: the part's own, else the defaults; a change
@@ -775,4 +785,38 @@ test_lib_globals_freed :: proc(t: ^testing.T) {
 	delete(list)
 	testing.expectf(t, len(track.bad_free_array) == 0, "%d bad free(s)", len(track.bad_free_array))
 	testing.expectf(t, len(track.allocation_map) == 0, "%d leak(s)", len(track.allocation_map))
+}
+
+// What a card uses: the subcircuits and models at the places SPICE names them, not the nodes
+// (a datasheet MOSFET's nodes D and d1 are not the models D and D1 of other libraries).
+@(test)
+card_refs_names_not_nodes :: proc(t: ^testing.T) {
+	text := `.subckt FET D G S params: TJ=25
+Rd D d1 {1e-07*(1+-0.02*(TJ-25))}
+M1 d1 g1 s1 s1 FET_ch L=1u W=1u
+.model FET_ch PMOS(LEVEL=3 VTO=-0.9)
+Dgd d1 x FET_gd OFF
+Db D dbs FET_bd
+Q1 c b e 2N2222 1.5 OFF
+X1 a b
++ OPAMP PARAMS: GAIN=10
+X2 a b c 1N4148
+RD 10 1 RMOD 1.02
+R2 a b 1k
+C1 a b {C0}
+K1 L1 L2 0.99 KCORE
+K2 L1 L2 0.99
+U1 NAND(2) $G_DPWR $G_DGND in1 in2 out D0_GATE IO_STD MNTYMXDLY=0
+Bpq 0 qm I=I(Vbs)
+.model Q2 AKO:Q1 NPN(BF=100)
+.ends FET`
+	q := make([dynamic]string, context.temp_allocator)
+	C.card_refs(&q, text)
+	want := []string{"fet_ch", "fet_gd", "fet_bd", "2n2222", "opamp", "1n4148", "rmod", "kcore", "io_std", "d0_gate", "q1"}
+	testing.expectf(t, len(q) == len(want), "refs %v, want %v", q[:], want)
+	for w in want {
+		found := false
+		for x in q do if x == w do found = true
+		testing.expectf(t, found, "%s not in %v", w, q[:])
+	}
 }

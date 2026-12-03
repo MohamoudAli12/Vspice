@@ -469,7 +469,23 @@ test_event_frame :: proc() {
 
 ui_end_frame :: proc() {
 	if ui.pressed[0] && ui.hot == 0 && ui.focus != 0 && ui.focus_next == 0 do ui.focus = 0
-	if win_input == nil do rl.SetMouseCursor(ui.cursor)
+	if win_input == nil {
+		cur := ui.cursor
+		// X11 draws the diagonal and "not allowed" shapes only from a cursor theme: without
+		// one GLFW warns ("Standard cursor shape unavailable") and shows none
+		when ODIN_OS == .Linux {
+			#partial switch cur {
+			case .RESIZE_NWSE, .RESIZE_NESW: cur = .RESIZE_ALL
+			case .NOT_ALLOWED: cur = .ARROW
+			}
+		}
+		// set when it changes (raylib makes a new GLFW cursor each time)
+		@(static) shown: rl.MouseCursor = .DEFAULT
+		if cur != shown {
+			rl.SetMouseCursor(cur)
+			shown = cur
+		}
+	}
 }
 
 mouse_free :: proc() -> bool {

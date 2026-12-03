@@ -52,7 +52,7 @@ Symed_State :: struct {
 }
 
 Symed :: struct {
-	active:     bool,
+	using tab:  Editor_Tab, // active, shown, dirty, confirm, msg
 	arena:      virtual.Arena,
 	using st:   Symed_State,
 	orig:       string, // the name it was opened with ("" new)
@@ -78,13 +78,8 @@ Symed :: struct {
 	drawing:    bool,
 	draw_pts:   [dynamic][2]f32,
 	undo, redo: [dynamic]Symed_State,
-	dirty:      bool,
 	label_pins: bool, // the Pin tool also writes the pin's name beside it
 	template:   int,
-	shown:      bool, // its tab is the current one (the schematic tabs stay beside it)
-	confirm:    string, // an action waiting for a second click ("close", "replace")
-	msg:        string,
-	msg_err:    bool,
 }
 
 symed: Symed
@@ -207,7 +202,7 @@ symed_open :: proc(src: ^Symbol, d: ^Doc = nil, ci := -1) {
 		return
 	}
 	symed.active = true
-	symed.shown = true
+	editor_tab_show(.Symbol)
 	symed.for_doc, symed.for_comp = -1, -1
 	symed.zoom = 4
 	symed.label_pins = true
@@ -271,23 +266,14 @@ symed_open :: proc(src: ^Symbol, d: ^Doc = nil, ci := -1) {
 	status("symbol editor: draw with the tools above, Save when done (Esc: select tool)")
 }
 
-// Close (its button or its tab's): with unsaved changes the editor is shown and asks first
-// (its Close button becomes "Discard changes"). true when it closed.
-symed_request_close :: proc() -> bool {
-	if symed.dirty && symed.confirm != "close" {
-		symed.shown = true
-		symed.confirm = "close"
-		set_msg("unsaved changes: click Discard changes to close without saving", true)
-		return false
-	}
-	symed_close()
-	return true
-}
-
 symed_close :: proc() {
 	virtual.arena_destroy(&symed.arena)
+	editor_tab_free(&symed.tab)
 	symed = {}
 }
+
+symed_title :: proc() -> string {return tcat("Symbol: ", symed.sym.name)}
+symed_tip :: proc() -> string {return tcat("Symbol editor: ", symed.file)}
 
 // Pins for the model's ports that have none yet, in a column on the left of the drawing.
 @(private = "file")
@@ -378,15 +364,11 @@ auto_lines :: proc() -> (spice, vacask: string, err: string) {
 }
 
 @(private = "file")
-set_msg :: proc(m: string, err := false) {
-	symed.msg = cl(m)
-	symed.msg_err = err
-}
+set_msg :: proc(m: string, err := false) {editor_msg(&symed.tab, m, err)}
 
 // Writes the symbol to its file and reloads the library. False (with a message) when it
 // is not complete yet.
-@(private = "file")
-save :: proc() -> bool {
+symed_save :: proc() -> bool {
 	s := current()
 	s.name = strings.trim_space(s.name)
 	if len(s.name) == 0 {set_msg("give the symbol a name", true); return false}
@@ -559,7 +541,10 @@ symed_draw :: proc(r: Rect) {
 	draw_panel(panel)
 	if !symed.active do return
 	draw_canvas(canvas)
-	if !typing() && ui.popup_id == 0 && !ui.modal do keys()
+	if !typing() && ui.popup_id == 0 && !ui.modal {
+		keys()
+		editor_keys(.Symbol)
+	}
 }
 
 @(private = "file")
@@ -581,12 +566,7 @@ draw_toolbar_row :: proc(r: Rect) {
 	if tool_button("symed.undo", r_inset(cut_left(&r, text_w("Undo") + 22), 3), "Undo", len(symed.undo) > 0, false, "Ctrl+Z") do undo_redo(&symed.undo, &symed.redo)
 	if tool_button("symed.redo", r_inset(cut_left(&r, text_w("Redo") + 22), 3), "Redo", len(symed.redo) > 0, false, "Ctrl+Y") do undo_redo(&symed.redo, &symed.undo)
 	if tool_button("symed.fit", r_inset(cut_left(&r, text_w("Fit") + 22), 3), "Fit", true, false, "F") do symed.fitted = false
-	closing := symed.confirm == "close"
-	cl_label := "Discard changes" if closing else "Close"
-	if tool_button("symed.close", r_inset(cut_right(&r, text_w(cl_label) + 24), 3), cl_label, true, false, "", th.err if closing else {}) {
-		if symed_request_close() do return
-	}
-	if tool_button("symed.save", r_inset(cut_right(&r, text_w("Save") + 24), 3), "Save", true, false, "Ctrl+S", th.accent) do save()
+	if editor_bar_end(.Symbol, &r) do return
 	title := tcat("Symbol editor – ", symed.sym.name, " •" if symed.dirty else "", "   ", base_name(symed.file))
 	text_in(r, fit_text(title, r.w - 20), th.muted, 2, fs(0.9), 10)
 }
@@ -925,7 +905,6 @@ keys :: proc() {
 	if ui.ctrl {
 		if key_pressed(.Z) && !ui.shift do undo_redo(&symed.undo, &symed.redo)
 		if key_pressed(.Y) || (key_pressed(.Z) && ui.shift) do undo_redo(&symed.redo, &symed.undo)
-		if key_pressed(.S) do save()
 		if key_pressed(.D) && symed.sel == .Gfx {
 			push_undo()
 			g := gfx_clone(symed.gfx[symed.sel_idx])
@@ -1138,10 +1117,7 @@ draw_panel :: proc(r: Rect) {
 		h := draw_wrapped(help, {b.x, b.y, b.w, fs() * 12}, th.muted, fs(0.9))
 		cut_top(&b, h)
 	}
-	if len(symed.msg) > 0 {
-		mr := cut_bottom(&b, fs() * 3)
-		draw_wrapped(symed.msg, mr, th.err if symed.msg_err else th.ok, fs(0.9))
-	}
+	if len(symed.msg) > 0 do draw_editor_msg(&symed.tab, cut_bottom(&b, fs() * 3), th.ok)
 }
 
 // A pin's new name, in the netlist lines and its label too.

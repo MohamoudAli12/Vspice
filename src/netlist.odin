@@ -222,8 +222,14 @@ fill_template :: proc(nl: ^Netlist, tmpl: string, c: ^Comp, sym: ^Symbol, pin_no
 
 // A value of a subcircuit and its parameters, "uopamp2 Avol=1Meg", in VACASK's form:
 // "uopamp2 avol=1e+06". The parameters can be written "k = v" too.
+// PSpice's keyword before a subcircuit's parameters, "PARAMS:" (or "PARAM:").
+is_params_keyword :: proc(w: string) -> bool {
+	l := lower(w)
+	return l == "params:" || l == "param:"
+}
+
 vacask_inst_value :: proc(v: string, local: []Lib_Entry) -> string {
-	f := strings.fields(replace_parens(v), context.temp_allocator)
+	f := strings.fields(replace_parens(params_spaced(v)), context.temp_allocator)
 	out := make([dynamic]string, context.temp_allocator)
 	// a subcircuit's parameters as reals (vacask_param_value)
 	e := model_lookup(f[0], local) if len(f) > 0 else nil
@@ -231,6 +237,7 @@ vacask_inst_value :: proc(v: string, local: []Lib_Entry) -> string {
 	sub := e != nil && e.subckt
 	for i := 0; i < len(f); i += 1 {
 		w := f[i]
+		if is_params_keyword(w) do continue // VACASK has none
 		if i + 2 < len(f) && f[i + 1] == "=" {
 			append(&out, fmt.tprintf("%s=%s", lower(w), val(f[i + 2], sub)))
 			i += 2
@@ -319,26 +326,45 @@ needed_models :: proc(s: ^Schematic, defined: map[string]bool, local: []Lib_Entr
 	return out[:], defs[:]
 }
 
-// The names a card or directive may use (the subcircuits of its X lines, the models of its
-// devices …): every word of its lines except the element names and .model / .subckt headers.
+// The names a card or directive uses: an X line's subcircuit (the word before PARAMS:), a
+// device's model (D, Q, J, M …: the last word that is not an area or OFF; PSpice's digital U
+// lines name two, a timing and an I/O model), an R, C or L's model (PSpice's "RD 10 1 Rmod
+// 1.02"), a coupling's core model ("K1 L1 L2 0.99 KMOD"), an AKO model's base (".model Q2
+// AKO:Q1 NPN"). Not the nodes: a node d1 is not a model D1.
 card_refs :: proc(queue: ^[dynamic]string, text: string) {
-	in_model := false // the "+" lines of a .model card are its parameters (FMMT619's "+ D=0.87")
-	for raw in split_lines(text) {
-		l := strings.trim_space(raw)
-		if len(l) == 0 || l[0] == '*' do continue
-		if i := strings.index_byte(l, ';'); i >= 0 do l = l[:i]
-		if len(l) == 0 do continue
-		low := lower(l)
-		if l[0] != '+' do in_model = strings.has_prefix(low, ".model")
-		if l[0] == '+' && in_model do continue
-		if strings.has_prefix(low, ".model") || strings.has_prefix(low, ".subckt") || strings.has_prefix(low, ".ends") || strings.has_prefix(low, ".include") || strings.has_prefix(low, ".inc ") || strings.has_prefix(low, ".lib") do continue
+	// a name, not a number, an expression or a device's ON / OFF
+	name_like :: proc(w: string) -> bool {
+		if len(w) == 0 || w[0] == '{' do return false
+		switch lower(w) {
+		case "off", "on": return false
+		}
+		_, num := parse_quantity(w, "")
+		return !num
+	}
+	for l in spice_cards(text) {
 		f := strings.fields(replace_parens(l), context.temp_allocator)
-		for w, k in f {
-			if k == 0 && l[0] != '+' do continue
-			if w == "=" || w[0] == '{' do continue
-			// a parameter's name ("CDS={CDS}" of REF35's X lines: not a subcircuit cds)
-			if k + 1 < len(f) && f[k + 1] == "=" do continue
-			append(queue, lower(w))
+		if len(f) == 0 do continue
+		if lower(f[0]) == ".model" {
+			for w in f[min(2, len(f)):] do if len(w) > 4 && lower(w[:4]) == "ako:" do append(queue, lower(w[4:]))
+			continue
+		}
+		if f[0][0] == '.' do continue
+		_, _, pos := card_params(f, 1) // the nodes, the model, an area … without the k=v
+		switch f[0][0] | 0x20 {
+		case 'x':
+			n := len(pos)
+			for w, i in pos do if is_params_keyword(w) {n = i; break}
+			if n > 0 do append(queue, lower(pos[n - 1]))
+		case 'd', 'q', 'j', 'm', 'z', 's', 'w', 'o', 'a', 'n', 'y', 'u':
+			want := 2 if f[0][0] | 0x20 == 'u' else 1
+			for i := len(pos) - 1; i >= 0 && want > 0; i -= 1 do if name_like(pos[i]) {
+				append(queue, lower(pos[i]))
+				want -= 1
+			}
+		case 'r', 'c', 'l':
+			if len(pos) > 2 && name_like(pos[2]) do append(queue, lower(pos[2]))
+		case 'k':
+			if n := len(pos); n >= 2 && name_like(pos[n - 1]) && !name_like(pos[n - 2]) do append(queue, lower(pos[n - 1]))
 		}
 	}
 }

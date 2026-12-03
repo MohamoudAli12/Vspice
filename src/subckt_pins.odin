@@ -363,7 +363,6 @@ opamp_port :: proc(name: string) -> string {
 }
 
 // Symbol pin indices in the order they first appear in the symbol's SPICE line.
-@(private = "file")
 template_pins :: proc(sym: ^Symbol) -> []int {
 	out := make([dynamic]int, context.temp_allocator)
 	t := sym.spice

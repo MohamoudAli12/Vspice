@@ -24,7 +24,11 @@ netlist_spice :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, title: s
 			continue
 		}
 		if lines, ok := nonideal_lines(nl, &c, sym, nodes, false); ok do strings.write_string(&b, lines)
-		else do strings.write_string(&b, fill_template(nl, sym.spice, &c, sym, nodes, false))
+		else if calls_subckt(sym) {
+			// its own X line (an imported subcircuit's symbol: a MOSFET's <name>_TH, an
+			// op-amp): sense sources at the pins it uses, as a part whose value is a subcircuit
+			strings.write_string(&b, fill_template(nl, sym.spice, &c, sym, sense_pins(&b, &c, sym, nodes, template_pins(sym)), false))
+		} else do strings.write_string(&b, fill_template(nl, sym.spice, &c, sym, nodes, false))
 		strings.write_byte(&b, '\n')
 		add_unique(&used_syms, sym.name)
 	}
@@ -120,6 +124,30 @@ write_card :: proc(b: ^strings.Builder, text: string) {
 	}
 }
 
+// Whether a symbol's own line calls a subcircuit ("X{ref} {D} {G} {S} … {value}").
+@(private = "file")
+calls_subckt :: proc(sym: ^Symbol) -> bool {
+	t := strings.trim_left_space(sym.spice)
+	return len(t) > 0 && (t[0] == 'X' || t[0] == 'x')
+}
+
+// 0 V sense sources in series with a subcircuit instance's pins (the ones it uses), written to
+// b: SPICE has no current at a subcircuit's pin, the probe reads its sense source's. The nodes
+// with the instance's side of each (the part's own when its probe is none).
+@(private = "file")
+sense_pins :: proc(b: ^strings.Builder, c: ^Comp, sym: ^Symbol, nodes: []string, used_pins: []int) -> []string {
+	inner := make([]string, len(nodes), context.temp_allocator)
+	copy(inner, nodes)
+	if sym.probe == .None do return inner
+	used := make([]bool, len(nodes), context.temp_allocator)
+	for k in used_pins do if k >= 0 && k < len(used) do used[k] = true
+	for k in 0 ..< len(nodes) do if used[k] {
+		inner[k] = sense_node(c.ref, sym.pins[k].name)
+		fmt.sbprintf(b, "%s %s %s 0\n", sense_source(c.ref, sym.pins[k].name), nodes[k], inner[k])
+	}
+	return inner
+}
+
 // A part whose value is a subcircuit: "X<ref> <nodes in port order> <name> [params]", with
 // 0 V sense sources in series with its pins so that its currents can be probed.
 @(private = "file")
@@ -129,16 +157,7 @@ spice_subckt_instance :: proc(nl: ^Netlist, b: ^strings.Builder, c: ^Comp, sym: 
 		append(&nl.errors, fmt.tprintf("%s: %s", c.ref, err))
 		return
 	}
-	inner := make([]string, len(nodes), context.temp_allocator)
-	copy(inner, nodes)
-	if sym.probe != .None {
-		used := make([]bool, len(nodes), context.temp_allocator)
-		for k in order do used[k] = true
-		for k in 0 ..< len(nodes) do if used[k] {
-			inner[k] = sense_node(c.ref, sym.pins[k].name)
-			fmt.sbprintf(b, "%s %s %s 0\n", sense_source(c.ref, sym.pins[k].name), nodes[k], inner[k])
-		}
-	}
+	inner := sense_pins(b, c, sym, nodes, order)
 	inst := c.ref if len(c.ref) > 0 && (c.ref[0] == 'X' || c.ref[0] == 'x') else tcat("X", c.ref)
 	strings.write_string(b, inst)
 	for k in order do fmt.sbprintf(b, " %s", inner[k])

@@ -68,7 +68,7 @@ dialog_open :: proc(k: Dialog_Kind) {
 	if p := cur_popout; p != nil && (p.kind == .Waves || k == .Model_Table || k == .Pick_Datasheet) do app.dlg_win = p.doc_id
 	dl.pick = 0
 	switch k {
-	case .Open, .Save_As, .Export_Netlist, .Export_CSV, .Import_Model, .Import_Models, .Import_Asc, .Import_Netlist, .Pick_Program, .Pick_Datasheet:
+	case .Open, .Save_As, .Export_Netlist, .Export_CSV, .Import_Model, .Import_Models, .Import_Asc, .Import_Netlist, .Pick_Program, .Pick_Datasheet, .Datasheet_Picture, .Datasheet_Save_As:
 		clear(&dl.multi)
 		dl.multi_last = -1
 		start := pref_get("last-dir", "")
@@ -78,6 +78,12 @@ dialog_open :: proc(k: Dialog_Kind) {
 			if last := pref_get("datasheet-dir", ""); len(last) > 0 && dir_exists(last) do start = last
 			if dir_exists(dl.sheet_start) do start = dl.sheet_start
 		}
+		if k == .Datasheet_Picture {
+			// the folder of the last picture, else the sheet's
+			if len(dsed.path) > 0 do start = dir_name(dsed.path)
+			if last := pref_get("datasheet-picture-dir", ""); len(last) > 0 && dir_exists(last) do start = last
+		}
+		if k == .Datasheet_Save_As && len(dsed.path) > 0 do start = dir_name(dsed.path)
 		if k == .Pick_Program {
 			// where the program is now, else the home folder
 			start = home_dir()
@@ -91,6 +97,7 @@ dialog_open :: proc(k: Dialog_Kind) {
 		stem := stem_name(d.path) if len(d.path) > 0 else fmt.tprintf("untitled-%d", d.id)
 		#partial switch k {
 		case .Save_As: nm = tcat(stem, ".edn")
+		case .Datasheet_Save_As: nm = tcat(dsed.sheet.name, ".datasheet.edn")
 		case .Export_Netlist: nm = tcat(stem, ".cir")
 		case .Export_CSV: nm = tcat(stem, ".csv")
 		}
@@ -501,7 +508,7 @@ draw_dialog :: proc() {
 	d := doc()
 	switch dl.kind {
 	case .None:
-	case .Open, .Save_As, .Export_Netlist, .Export_CSV, .Import_Model, .Import_Models, .Import_Asc, .Import_Netlist, .Pick_Program, .Pick_Datasheet: draw_file_dialog(d)
+	case .Open, .Save_As, .Export_Netlist, .Export_CSV, .Import_Model, .Import_Models, .Import_Asc, .Import_Netlist, .Pick_Program, .Pick_Datasheet, .Datasheet_Picture, .Datasheet_Save_As: draw_file_dialog(d)
 	case .Import_Many: draw_import_many()
 	case .Part_Picker: draw_part_picker(d)
 	case .Part_Edit: draw_part_edit(d)
@@ -549,6 +556,8 @@ draw_file_dialog :: proc(d: ^Doc) {
 	case .Import_Asc: t = "Import an LTspice schematic (.asc)"; exts = {"asc"}
 	case .Import_Netlist: t = "Import a SPICE netlist as a schematic (.cir .net .sp …)"; exts = {"cir", "net", "sp", "spice", "ckt", "spi"}
 	case .Pick_Datasheet: t = "Datasheet (.pdf .html …)"; exts = DATASHEET_EXTS
+	case .Datasheet_Picture: t = "Picture of the datasheet's graph (a screenshot: .png .jpg .bmp)"; exts = {"png", "jpg", "jpeg", "bmp"}
+	case .Datasheet_Save_As: t = "Save the datasheet sheet (.datasheet.edn)"; exts = {"edn"}
 	case .Pick_Program:
 		t = "Program of the simulator"
 		if dl.idx >= 0 && dl.idx < len(S.simulators) do t = tcat("Program of ", S.simulators[dl.idx].name, " (the simulator's executable)")
@@ -650,7 +659,7 @@ draw_file_dialog :: proc(d: ^Doc) {
 	}
 	scroll_end("dlg.files", lr, f32(len(dirs) + len(files)) * ih)
 	if len(picked) > 0 do set_str(&dl.name, picked)
-	ok_label := "Open" if dl.kind == .Open else "Import" if dl.kind == .Import_Model || dl.kind == .Import_Asc || dl.kind == .Import_Netlist else "Use" if dl.kind == .Pick_Program || dl.kind == .Pick_Datasheet else "Save"
+	ok_label := "Open" if dl.kind == .Open else "Import" if dl.kind == .Import_Model || dl.kind == .Import_Asc || dl.kind == .Import_Netlist else "Use" if dl.kind == .Pick_Program || dl.kind == .Pick_Datasheet || dl.kind == .Datasheet_Picture else "Save"
 	if multi do ok_label = fmt.tprintf("Import %d", len(dl.multi))
 	res := buttons(&bot, ok_label, true, len(dl.multi) > 0 if multi else len(dl.name) > 0)
 	if opened do res = 1
@@ -692,6 +701,12 @@ draw_file_dialog :: proc(d: ^Doc) {
 		#partial switch kind {
 		case .Open, .Import_Asc, .Import_Netlist:
 			open_file(p)
+		case .Datasheet_Picture:
+			dsed_picture_loaded(p)
+			return
+		case .Datasheet_Save_As:
+			dsed_save_as(p)
+			return
 		case .Save_As:
 			if file_ext_lower(p) != "edn" do p = tcat(p, ".edn")
 			if save_doc(d, p) && app.quitting do request_quit()

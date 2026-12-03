@@ -22,23 +22,61 @@ parse_eng :: proc(s: string) -> (f64, bool) {
 	if !ok do return 0, false
 	rest := strings.trim_space(t[i:])
 	if len(rest) == 0 do return v, true
-	low := strings.to_lower(rest, context.temp_allocator)
-	mult := 1.0
-	switch {
-	case strings.has_prefix(low, "meg"): mult = 1e6
-	case strings.has_prefix(low, "mil"): mult = 25.4e-6
-	case low[0] == 't': mult = 1e12
-	case low[0] == 'g': mult = 1e9
-	case low[0] == 'k': mult = 1e3
-	case low[0] == 'm': mult = 1e-3
-	case low[0] == 'u': mult = 1e-6
-	case strings.has_prefix(rest, "µ") || strings.has_prefix(rest, "μ"): mult = 1e-6
-	case low[0] == 'n': mult = 1e-9
-	case low[0] == 'p': mult = 1e-12
-	case low[0] == 'f': mult = 1e-15
-	case low[0] == '%': mult = 0.01
-	}
+	if rest[0] == '%' do return v * 0.01, true
+	mult, _ := si_prefix(rest, true)
 	return v * mult, true
+}
+
+// The scale prefix at the start of s and its length in bytes (1, 0 when there is none).
+// SPICE's (spice): any case, m and M milli, meg mega, mil a thousandth of an inch. Else the
+// SI symbols, M mega and m milli, k and K, and the others in either case as datasheets
+// write them (U, N, P); µ and μ, and meg, either way.
+si_prefix :: proc(s: string, spice: bool) -> (mult: f64, n: int) {
+	if len(s) == 0 do return 1, 0
+	low := strings.to_lower(s[:min(len(s), 3)], context.temp_allocator)
+	switch {
+	case low == "meg": return 1e6, 3
+	case spice && low == "mil": return 25.4e-6, 3
+	case strings.has_prefix(s, "µ") || strings.has_prefix(s, "μ"): return 1e-6, len("µ")
+	}
+	if !spice && s[0] == 'M' do return 1e6, 1
+	if !spice && s[0] == 'f' do return 1e-15, 1 // (F is farad)
+	switch low[0] {
+	case 't': return 1e12, 1
+	case 'g': return 1e9, 1
+	case 'k': return 1e3, 1
+	case 'm': return 1e-3, 1
+	case 'u': return 1e-6, 1
+	case 'n': return 1e-9, 1
+	case 'p': return 1e-12, 1
+	case 'f': if spice do return 1e-15, 1
+	}
+	return 1, 0
+}
+
+// Solves A·x = b (n×n, row-major) by Gaussian elimination with partial pivoting: x in b.
+// A and b are overwritten. false when A is singular.
+solve_linear :: proc(A, b: []f64, n: int) -> bool {
+	for k in 0 ..< n {
+		piv := k
+		for i in k + 1 ..< n do if abs(A[i * n + k]) > abs(A[piv * n + k]) do piv = i
+		if abs(A[piv * n + k]) < 1e-300 do return false
+		if piv != k {
+			for j in 0 ..< n do A[k * n + j], A[piv * n + j] = A[piv * n + j], A[k * n + j]
+			b[k], b[piv] = b[piv], b[k]
+		}
+		for i in k + 1 ..< n {
+			f := A[i * n + k] / A[k * n + k]
+			for j in k ..< n do A[i * n + j] -= f * A[k * n + j]
+			b[i] -= f * b[k]
+		}
+	}
+	for k := n - 1; k >= 0; k -= 1 {
+		s := b[k]
+		for j in k + 1 ..< n do s -= A[k * n + j] * b[j]
+		b[k] = s / A[k * n + k]
+	}
+	return true
 }
 
 // The number at the start of t: an optional sign, digits with an optional ".", an optional

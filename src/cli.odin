@@ -850,8 +850,45 @@ cli_main :: proc(args: []string) -> bool {
 		case "--spice-model": load_config(); cli_spice_model(args)
 		case "--import-model", "--check-model": load_config(); cli_import_model(args)
 		case "--import-asc": load_config(); cli_import_asc(args)
+		case "--datasheet-model": load_config(); cli_datasheet_model(args)
 		case: return false
 		}
 	}
 	return true
+}
+
+// --datasheet-model <name.datasheet.edn> [-o out.lib] [--import] [--check]: a device's model
+// made from its datasheet values and curves (datasheet_model.odin): fitted, the fit saved in
+// the file, the library written (and imported, and checked on the simulators).
+cli_datasheet_model :: proc(args: []string) {
+	USAGE :: "usage: spicy --datasheet-model <name.datasheet.edn> [-o out.lib] [--import] [--check]"
+	pos := positional(args[1:])
+	if len(pos) != 1 do cli_usage(USAGE)
+	path := pos[0]
+	text, ok := read_text(path, context.temp_allocator)
+	if !ok do cli_fail(EXIT_FILE, "file", tcat("cannot read ", path))
+	sh, err := sheet_from_edn(text)
+	if len(err) > 0 do cli_fail(EXIT_FILE, "parse", tcat(path, ": ", err))
+	if !is_identifier(strings.trim_space(sh.name)) do cli_fail(EXIT_PROBLEMS, "name", tcat(path, ": :name must be a part name of letters, digits and _ (it names the subcircuit)"))
+	dev := device_def(sh.device)
+	res := sheet_fit(&sh)
+	if len(res.err) > 0 do cli_fail(EXIT_PROBLEMS, "datasheet", tcat(path, ": ", res.err))
+	lib := with_ext(path_join(dir_of(abs_path(path)), sh.name), "lib")
+	if o, has := flag_value(args, "-o"); has do lib = o
+	lib_text := dev.lib_text(&sh, base_name(path), res.lines[:])
+	if !write_text(lib, lib_text) do cli_fail(EXIT_FILE, "write", tcat("cannot write ", lib))
+	if !write_text(path, sheet_to_edn(&sh)) do cli_fail(EXIT_FILE, "write", tcat("cannot write ", path))
+	for l in res.lines do fmt.println(l)
+	fmt.println("model written to", lib)
+	if has_flag(args, "--import") {
+		ir, imported := import_model_file(lib)
+		if !imported do cli_fail(EXIT_PROBLEMS, "import", ir.message)
+		fmt.println("imported to", ir.file)
+		for n in ir.symbols do fmt.println("symbol  ", n)
+	}
+	if has_flag(args, "--check") {
+		rows := dev.check(&sh, abs_path(lib), path_join(state_dir(), "datasheet-check"))
+		fmt.print(check_rows_text(rows[:]))
+		for r in rows do if len(r.fail) > 0 && r.fail != "not installed" do os.exit(EXIT_PROBLEMS)
+	}
 }

@@ -346,6 +346,12 @@ edn_quoted :: proc(s: string) -> string {
 // EDN number text: whole floats keep ".0" so they read back as doubles.
 edn_float_str :: proc(f: f64) -> string {
 	if f == math.round(f) && abs(f) < 1e15 do return fmt.tprintf("%d.0", i64(f))
+	// small ones with an exponent (fixed decimals would round 3.7e-12 F to 0)
+	if abs(f) < 1e-3 || abs(f) >= 1e15 {
+		s := fmt.tprintf("%.9g", f)
+		if !strings.contains_any(s, ".eE") do s = tcat(s, ".0")
+		return s
+	}
 	s := fmt.tprintf("%.10f", f)
 	s = strings.trim_right(s, "0")
 	if strings.has_suffix(s, ".") do s = tcat(s, "0")

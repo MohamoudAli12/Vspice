@@ -66,7 +66,7 @@ Drag :: struct {
 
 Dialog_Kind :: enum u8 {
 	None, Open, Save_As, Export_Netlist, Export_CSV, Part_Picker, Part_Edit, Label_Name, Text_Edit,
-	Sim_Command, Axes, Simulator_Pick, Text_View, Shortcuts, Confirm_Close, Message, About, Trace_Edit, Import_Model, Import_Models, Import_Many, Import_Asc, Import_Netlist, Pick_Program, Appearance, Diagnostics, Import_Repair, Model_Table, Pick_Datasheet,
+	Sim_Command, Axes, Simulator_Pick, Text_View, Shortcuts, Confirm_Close, Message, About, Trace_Edit, Import_Model, Import_Models, Import_Many, Import_Asc, Import_Netlist, Pick_Program, Appearance, Diagnostics, Import_Repair, Model_Table, Pick_Datasheet, Datasheet_Picture, Datasheet_Save_As,
 }
 
 App :: struct {
@@ -121,7 +121,7 @@ doc_new :: proc() -> ^Doc {
 	wave_init(&d.wave)
 	append(&app.docs, d)
 	app.cur = len(app.docs) - 1
-	symed.shown = false
+	editor_tabs_hide()
 	return d
 }
 
@@ -214,9 +214,19 @@ status :: proc(msg: string, err := false) {
 
 open_file :: proc(path: string) -> bool {
 	p := abs_path(path)
+	// a device's datasheet sheet: the datasheet model editor
+	if file_ext_lower(p) == "edn" {
+		if head, ok := read_text(p, context.temp_allocator); ok && (strings.contains(head[:min(len(head), 400)], ":spicy-datasheet") || strings.contains(head[:min(len(head), 400)], ":spicy-mosfet")) {
+			if dsed.active && dsed.path == p {
+				editor_tab_show(.Datasheet)
+				return true
+			}
+			return dsed_open(p)
+		}
+	}
 	for d, i in app.docs do if d.path == p {
 		app.cur = i
-		symed.shown = false
+		editor_tabs_hide()
 		return true
 	}
 	sch, warnings, err := load_schematic_file(p)
@@ -305,7 +315,7 @@ request_close :: proc(i: int) {
 	d := app.docs[i]
 	if d.dirty && S.confirm_close {
 		app.cur = i
-		symed.shown = false
+		editor_tabs_hide()
 		dialog_open(.Confirm_Close)
 		return
 	}
@@ -425,20 +435,22 @@ run_action :: proc(name: string) {
 		d.dirty = true
 		status(tcat("the library's version of ", strings.join(updated[:], ", ", context.temp_allocator), " (saved in the schematic when you save it)"))
 	case "file/save":
-		if len(d.path) == 0 do dialog_open(.Save_As)
+		if k, ok := editor_shown(); ok do editor_def(k).save()
+		else if len(d.path) == 0 do dialog_open(.Save_As)
 		else do save_doc(d, d.path)
 	case "file/save-as":
 		dialog_open(.Save_As)
 	case "file/close":
-		request_close(app.cur)
+		if k, ok := editor_shown(); ok do editor_request_close(k)
+		else do request_close(app.cur)
 	case "file/export-netlist":
 		dialog_open(.Export_Netlist)
 	case "file/next-tab":
 		if len(app.docs) > 0 do app.cur = (app.cur + 1) % len(app.docs)
-		symed.shown = false
+		editor_tabs_hide()
 	case "file/prev-tab":
 		if len(app.docs) > 0 do app.cur = (app.cur + len(app.docs) - 1) % len(app.docs)
-		symed.shown = false
+		editor_tabs_hide()
 	case "file/quit":
 		request_quit()
 	case "edit/undo":
@@ -493,6 +505,8 @@ run_action :: proc(name: string) {
 		if !(pref_bool("parts-own-window") && parts_window_open()) do dialog_open(.Part_Picker)
 	case "symbol/new":
 		symed_open(nil)
+	case "model/datasheet":
+		dsed_new()
 	case "symbol/edit":
 		// the selected part's symbol
 		for c, i in d.sch.comps do if c.sel {
@@ -678,7 +692,7 @@ app_on_settings_changed :: proc() {
 
 handle_keys :: proc() {
 	if ui.modal || ui.popup_id != 0 do return
-	if symed.active && symed.shown && cur_popout == nil do return // the symbol editor has keys of its own
+	if editor_tab_shown() && cur_popout == nil do return // the editors in tabs have keys of their own
 	for &a in actions {
 		if a.ctx != .Global && a.ctx != app.hover_ctx do continue
 		for c in a.keys {
@@ -727,7 +741,7 @@ menu_entries :: proc(name: string) -> []Menu_Entry {
 			actions := IMPORT_ACTIONS
 			if i < len(actions) do run_action(actions[i])
 		}})
-		act(&items, "Update models from the library", "file/update-models")
+		act(&items, "Update models from the library", "file/update-models"); act(&items, "Model from datasheet…", "model/datasheet")
 		sep(&items)
 		recent := pref_list("recent")
 		for r in recent[:min(8, len(recent))] do other(&items, tcat("Recent: ", base_name(r)), proc(path: string) {open_file(path)}, r)
@@ -743,7 +757,7 @@ menu_entries :: proc(name: string) -> []Menu_Entry {
 		act(&items, "Select all", "edit/select-all"); act(&items, "Rotate", "edit/rotate"); act(&items, "Mirror", "edit/mirror"); act(&items, "Properties…", "edit/properties"); act(&items, "Datasheet", "edit/datasheet"); act(&items, "SPICE model", "edit/spice-model")
 	case "Place":
 		act(&items, "Part…", "place/component"); act(&items, "Wire", "place/wire"); act(&items, "Ground", "place/ground"); act(&items, "Net label…", "place/label")
-		act(&items, "SPICE directive…", "place/directive"); act(&items, "Comment…", "place/comment"); act(&items, "Import SPICE model…", "file/import-model"); act(&items, "Import multiple SPICE models…", "file/import-models"); act(&items, "Update models from the library", "file/update-models"); act(&items, "New symbol…", "symbol/new")
+		act(&items, "SPICE directive…", "place/directive"); act(&items, "Comment…", "place/comment"); act(&items, "Import SPICE model…", "file/import-model"); act(&items, "Import multiple SPICE models…", "file/import-models"); act(&items, "Update models from the library", "file/update-models"); act(&items, "New symbol…", "symbol/new"); act(&items, "Model from datasheet…", "model/datasheet")
 	case "View":
 		act(&items, "Fit to window", "view/fit"); act(&items, "Zoom in", "view/zoom-in"); act(&items, "Zoom out", "view/zoom-out")
 		sep(&items)
@@ -1058,7 +1072,7 @@ draw_tabs :: proc(r: Rect) {
 		xs := max(fs() + 4, 18) // the close box, as big as the text
 		w := min(text_w(title) + xs + 26 * ui_scale, 260 * ui_scale)
 		tr := Rect{x, r.y + 3, w, r.h - 3}
-		sel := i == app.cur && !(symed.active && symed.shown)
+		sel := i == app.cur && !editor_tab_shown()
 		h := hover(tr)
 		if sel do fill_round(tr, th.bg, 5)
 		else if h do fill_round(tr, th.hover, 5)
@@ -1070,8 +1084,7 @@ draw_tabs :: proc(r: Rect) {
 		}
 		if h && ui.pressed[0] && !r_contains(xr, ui.mouse) {
 			app.cur = i
-			if symed.active && symed.shown do log.infof("tab: %s (the symbol editor stays open in its tab)", title)
-			symed.shown = false
+			editor_tabs_leave(title)
 		}
 		if h && ui.pressed[2] {
 			request_close(i)
@@ -1080,30 +1093,7 @@ draw_tabs :: proc(r: Rect) {
 		if h do tooltip(id_of(tcat("tab", itoa(d.id))), d.path if len(d.path) > 0 else "not saved yet")
 		x += w + 2
 	}
-	// the symbol editor's tab, after the schematics'
-	if symed.active {
-		title := tcat("Symbol: ", symed.sym.name, " •" if symed.dirty else "")
-		xs := max(fs() + 4, 18)
-		w := min(text_w(title) + xs + 26 * ui_scale, 260 * ui_scale)
-		tr := Rect{x, r.y + 3, w, r.h - 3}
-		sel := symed.shown
-		h := hover(tr)
-		if sel do fill_round(tr, th.bg, 5)
-		else if h do fill_round(tr, th.hover, 5)
-		text_in({tr.x, tr.y, tr.w - xs - 4, tr.h}, fit_text(title, tr.w - xs - 16 * ui_scale), th.fg if sel else th.muted, 0, 0, 10 * ui_scale)
-		xr := Rect{tr.x + tr.w - xs - 4, tr.y + (tr.h - xs) / 2, xs, xs}
-		if tool_button("tab.x.symed", xr, "×") {
-			symed_request_close()
-			return
-		}
-		if h && ui.pressed[0] && !r_contains(xr, ui.mouse) do symed.shown = true
-		if h && ui.pressed[2] {
-			symed_request_close()
-			return
-		}
-		if h do tooltip(id_of("tab.symed"), tcat("Symbol editor: ", symed.file))
-		x += w + 2
-	}
+	draw_editor_tabs(r, &x)
 	if tool_button("tab.new", {x + 2, r.y + 3, r.h - 3, r.h - 3}, "+", true, false, "New schematic") do run_action("file/new")
 }
 
@@ -1150,8 +1140,8 @@ draw_statusbar :: proc(r: Rect) {
 
 // Split the main area between the schematic and the waveforms.
 draw_main :: proc(r: Rect) {
-	if symed.active && symed.shown {
-		symed_draw(r)
+	if k, ok := editor_shown(); ok {
+		editor_def(k).draw(r)
 		return
 	}
 	d := doc()
@@ -1360,7 +1350,11 @@ gui_main :: proc(files: []string) {
 		if open_file(f) do opened = true
 	}
 	if !opened && S.reopen_files do for f in pref_list("open-files") do if file_exists(f) do open_file(f)
-	if len(app.docs) == 0 do doc_new()
+	if len(app.docs) == 0 {
+		doc_new()
+		// only a datasheet sheet opened: its editor stays in front
+		if dsed.active do editor_tab_show(.Datasheet)
+	}
 	app.cur = len(app.docs) - 1 if opened else 0
 	if len(config_errors) > 0 || len(shortcut_errors) > 0 do app_on_settings_changed()
 	log.infof("GUI ready: %dx%d window, UI scale %.0f%%, theme %s, %d schematic(s)", rl.GetScreenWidth(), rl.GetScreenHeight(), ui_scale * 100, th.name, len(app.docs))
@@ -1574,3 +1568,4 @@ test_action :: proc(a: string) {
 	case: run_action(a)
 	}
 }
+

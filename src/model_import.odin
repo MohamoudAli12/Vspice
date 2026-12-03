@@ -3,6 +3,7 @@ package spicy
 import "core:fmt"
 import "core:log"
 import os "core:os"
+import "core:slice"
 import "core:strings"
 
 // Importing a model file: it is copied into the data folder's models/ and every subcircuit
@@ -174,6 +175,15 @@ import_model_file :: proc(src: string, repair := false, batch: ^Import_Batch = n
 		append(&sym_texts, auto_symbol(&e, name, stem))
 		append(&made, name)
 	}
+	// a subcircuit an earlier import of this file had and the file no longer has (a datasheet
+	// model made again without its self-heating <name>_TH): its symbol taken out too, else a
+	// part of it is placed and finds no subcircuit
+	in_file := make(map[string]bool, context.temp_allocator)
+	for &e in entries do if e.subckt do in_file[lower(entry_display_name(&e))] = true
+	for &sy in symbols {
+		if in_file[lower(sy.name)] || sy.category != "Imported" || !strings.has_suffix(sy.desc, tcat("(", stem, ")")) do continue
+		if !slice.contains(helpers[:], sy.name) do append(&helpers, sy.name)
+	}
 	if batch != nil {
 		for n in made do append(&batch.names, strings.clone(n))
 		for t in sym_texts do append(&batch.texts, strings.clone(t))
@@ -242,8 +252,9 @@ untouched_box :: proc(e: ^Lib_Entry, old: ^Symbol, name, stem: string) -> bool {
 	if len(err) > 0 do return false
 	same := lower(edn_to_string(v, context.temp_allocator)) == lower(old.edn) // pin labels keep their case
 	if !same do return false
-	// and a better one is now made
-	return strings.contains(auto_symbol(e, name, stem), ":like")
+	// and a better one is now made (a device's, or a self-heating MOSFET's)
+	better := auto_symbol(e, name, stem)
+	return strings.contains(better, ":like") || strings.contains(better, "self-heating")
 }
 
 // The EDN of a symbol for a subcircuit.
@@ -264,6 +275,8 @@ auto_symbol :: proc(e: ^Lib_Entry, name, file: string, box_only := false) -> str
 	switch e.dev {
 	case "NMOS", "PMOS":
 		if len(e.ports) == 3 && has(roles[:], "d", "g", "s") do like = lower(e.dev)
+		// a self-heating MOSFET (spicy's <name>_TH): its own symbol, with the thermal pins
+		if !box_only && len(e.ports) == 5 && has(roles[:], "d", "g", "s", "tj", "tc") do return mos_th_symbol(name, file, e.dev == "PMOS")
 		what = "N-channel MOSFET" if e.dev == "NMOS" else "P-channel MOSFET"
 	case "NPN", "PNP":
 		if len(e.ports) == 3 && has(roles[:], "c", "b", "e") do like = lower(e.dev)
