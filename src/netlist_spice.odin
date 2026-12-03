@@ -28,6 +28,8 @@ netlist_spice :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, title: s
 			// its own X line (an imported subcircuit's symbol: a MOSFET's <name>_TH, an
 			// op-amp): sense sources at the pins it uses, as a part whose value is a subcircuit
 			strings.write_string(&b, fill_template(nl, sym.spice, &c, sym, sense_pins(&b, &c, sym, nodes, template_pins(sym)), false))
+		} else if sym.probe == .Sense && len(nodes) > 0 {
+			strings.write_string(&b, fill_template(nl, sym.spice, &c, sym, sense_pins(&b, &c, sym, nodes, {0}), false))
 		} else do strings.write_string(&b, fill_template(nl, sym.spice, &c, sym, nodes, false))
 		strings.write_byte(&b, '\n')
 		add_unique(&used_syms, sym.name)

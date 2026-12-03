@@ -556,7 +556,7 @@ current_vector_names :: proc(sim: ^Simulator_Def, c: ^Comp, sym: ^Symbol, tag: s
 	}
 	// a part with non-ideal values: the 0 V source at its first pin (SPICE; VACASK's
 	// sense source has the same name)
-	if len(tag) == 0 && sym.probe != .Source && len(sym.pins) > 0 && nonideal_active(c, sym) {
+	if len(tag) == 0 && sym.probe != .Source && len(sym.pins) > 0 && (sym.probe == .Sense || nonideal_active(c, sym)) {
 		sn := sense_source(c.ref, sym.pins[0].name)
 		append(&out, tcat("i(", sn, ")"), tcat(sn, "#branch"))
 	}
@@ -568,8 +568,12 @@ current_vector_names :: proc(sim: ^Simulator_Def, c: ^Comp, sym: ^Symbol, tag: s
 			append(&out, probe_name(sim.current, ref, ref, sym.cur, pin), probe_name(sim.current, lref, lref, sym.cur, pin))
 			// ngspice's current source: i(@i1[current])
 			if !vk do append(&out, tcat("i(@", lower(el), "[current])"))
-			// a part that is a subcircuit instance: the sense source spicy puts at its pin
-			if len(pin) > 0 do append(&out, tcat("i(", sense_source(c.ref, sym.pins[0].name), ")"))
+			// a part that is a subcircuit instance: the sense source spicy puts at its pin (Xyce:
+			// its branch)
+			if len(pin) > 0 {
+				sn := sense_source(c.ref, sym.pins[0].name)
+				append(&out, tcat("i(", sn, ")"), tcat(sn, "#branch"))
+			}
 		}
 		return out[:]
 	}
@@ -577,7 +581,8 @@ current_vector_names :: proc(sim: ^Simulator_Def, c: ^Comp, sym: ^Symbol, tag: s
 		if strings.equal_fold(pd.cur, tag) || strings.equal_fold(pd.name, tag) {
 			pin := sanitize(pd.name)
 			append(&out, probe_name(sim.pin_current, ref, ref, pd.cur, pin), probe_name(sim.pin_current, lref, lref, pd.cur, pin))
-			append(&out, tcat("i(", sense_source(c.ref, pd.name), ")"))
+			sn := sense_source(c.ref, pd.name)
+			append(&out, tcat("i(", sn, ")"), tcat(sn, "#branch"))
 		}
 	}
 	return out[:]

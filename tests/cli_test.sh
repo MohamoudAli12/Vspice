@@ -111,8 +111,11 @@ cat >"$work/ferrite.edn" <<'EOS'
               {:symbol "ferrite" :ref "FB2" :value "ferrite R=1.5k" :at [480 -16]}]
  :flags [{:name "0" :at [0 0]} {:name "a" :at [0 80]} {:name "a" :at [176 0]} {:name "0" :at [176 80]}
          {:name "0" :at [320 0]} {:name "b" :at [320 80]} {:name "b" :at [496 0]} {:name "0" :at [496 80]}]
- :texts [{:at [0 200] :text ".ac dec 200 1k 3G\n.meas ac z100 FIND mag(V(a)) AT=100Meg\n.meas ac zpk MAX mag(V(a))\n.meas ac zdc FIND mag(V(a)) AT=1k\n.meas ac zpkb MAX mag(V(b))" :directive true}]}
+ :texts [{:at [0 200] :text ".ac dec 200 1k 3G\n.meas ac z100 FIND mag(V(a)) AT=100Meg\n.meas ac zpk MAX mag(V(a))\n.meas ac zdc FIND mag(V(a)) AT=1k\n.meas ac zpkb MAX mag(V(b))\n.meas ac ii1 FIND mag(I(I1)) AT=100Meg\n.meas ac ifb1 FIND mag(I(FB1)) AT=100Meg" :directive true}]}
 EOS
+# a current source's current: from a 0 V source at P (ngspice gives @i1[current] only for DC and
+# the time domain, Xyce none), so I(I1) is 1 A in .ac on every simulator
+check "current source: sense"  "$bin" --netlist "$work/ferrite.edn" "vsns_i1_p 0 i1_p 0"
 check "ferrite: subckt call"   "$bin" --netlist "$work/ferrite.edn" "XFB1 fb1_a fb1_b ferrite"
 check "ferrite: parameters"    "$bin" --netlist "$work/ferrite.edn" "XFB2 fb2_a fb2_b ferrite R=1.5k"
 check "ferrite: vacask"        "$bin" --netlist "$work/ferrite.edn" --sim vacask "fb2 (fb2_a 0) ferrite r=1500.0"
@@ -417,7 +420,7 @@ SYMATTR InstName Loadstep
 SYMATTR Value PWL(0 0 1m 0 1.001m 2m)
 TEXT 0 300 Left 2 !.tran 2m\n.meas tran il FIND I(Loadstep) AT=1.5m\n.meas tran ir FIND I(Load) AT=1.5m
 EOF
-check "name: current source"   "$bin" --netlist "$work/lname.asc" "ILoadstep out 0 PWL(0 0 1m 0 1.001m 2m)"
+check "name: current source"   "$bin" --netlist "$work/lname.asc" "ILoadstep loadstep_p 0 PWL(0 0 1m 0 1.001m 2m)"
 check "name: resistor"         "$bin" --netlist "$work/lname.asc" "RLoad out 0 1k"
 check "name: vacask keyword"   "$bin" --netlist "$work/lname.asc" --sim vacask "rload (load_a 0) spicy_r r=1000"
 check "name: vacask as named"  "$bin" --netlist "$work/lname.asc" --sim vacask "loadstep (loadstep_p 0) isource"
@@ -446,7 +449,7 @@ R4 q 0 1k
 EOF
 check "startup: source"        "$bin" --netlist "$work/startup.cir" "V1 in 0 DC {Vin} PWL(0 0 20u {Vin})"
 check "startup: AC kept"       "$bin" --netlist "$work/startup.cir" "V2 b 0 DC 5 PWL(0 0 20u 5) AC 1"
-check "startup: current"       "$bin" --netlist "$work/startup.cir" "I1 0 q DC 2m PWL(0 0 20u 2m)"
+check "startup: current"       "$bin" --netlist "$work/startup.cir" "I1 i1_p q DC 2m PWL(0 0 20u 2m)"
 check "startup: .tran"         "$bin" --netlist "$work/startup.cir" ".tran 100n 100u"
 check "startup: PULSE kept"    "$bin" --netlist "$work/startup.cir" "V3 p 0 PULSE(1 3 50u 1n 1n 10u 20u)"
 check "startup: PULSE warning" "$bin" --netlist "$work/startup.cir" "V3: LTspice's startup would ramp it up from 0 too; spicy ramps DC sources only, so this one is 1 from t = 0"
@@ -1646,6 +1649,8 @@ if command -v ngspice >/dev/null 2>&1; then
 	check "ngspice M bulk -2 V"  "$bin" --text --run "$work/mos4.edn" "  v(d2)                        4.831 V"
 	check "ngspice K"            "$bin" --text --run "$work/coupling.edn" "measure vs = 997.9 mV at 10 kHz"
 	check "ngspice ferrite at 100 MHz" "$bin" --text --run "$work/ferrite.edn" "measure z100 = 604.9 V at 100 MHz"
+	check "ngspice I(I1) in .ac" "$bin" --text --run "$work/ferrite.edn" "measure ii1 = 1 A at 100 MHz"
+	check "ngspice I(FB1) in .ac" "$bin" --text --run "$work/ferrite.edn" "measure ifb1 = 1 A at 100 MHz"
 	check "ngspice ferrite peak"   "$bin" --text --run "$work/ferrite.edn" "measure zpk = 800.1 V"
 	check "ngspice ferrite DC"     "$bin" --text --run "$work/ferrite.edn" "measure zdc = 150.2 mV at 1 kHz"
 	check "ngspice ferrite R="     "$bin" --text --run "$work/ferrite.edn" "measure zpkb = 1.5 kV at"
@@ -1731,6 +1736,8 @@ if command -v Xyce >/dev/null 2>&1; then
 	check "xyce M bulk -2 V"  "$bin" --text --run "$work/mos4.edn" --sim xyce "  D2                           4.831 V"
 	check "xyce K"            "$bin" --text --run "$work/coupling.edn" --sim xyce "measure vs = 997.9 mV at 10 kHz"
 	check "xyce ferrite at 100 MHz" "$bin" --text --run "$work/ferrite.edn" --sim xyce "measure z100 = 604.9 V at 100 MHz"
+	check "xyce I(I1) in .ac" "$bin" --text --run "$work/ferrite.edn" --sim xyce "measure ii1 = 1 A at 100 MHz"
+	check "xyce I(FB1) in .ac" "$bin" --text --run "$work/ferrite.edn" --sim xyce "measure ifb1 = 1 A at 100 MHz"
 	check "xyce ferrite peak"   "$bin" --text --run "$work/ferrite.edn" --sim xyce "measure zpk = 800.1 V"
 	check "xyce ferrite DC"     "$bin" --text --run "$work/ferrite.edn" --sim xyce "measure zdc = 150.2 mV at 1 kHz"
 	check "xyce ferrite R="     "$bin" --text --run "$work/ferrite.edn" --sim xyce "measure zpkb = 1.5 kV at"
@@ -1787,6 +1794,8 @@ if command -v vacask >/dev/null 2>&1; then
 	check "vacask M bulk -2 V"  "$bin" --text --run "$work/mos4.edn" --sim vacask "  d2                           4.831 V"
 	check "vacask K"            "$bin" --text --run "$work/coupling.edn" --sim vacask "measure vs = 997.9 mV at 10 kHz"
 	check "vacask ferrite at 100 MHz" "$bin" --text --run "$work/ferrite.edn" --sim vacask "measure z100 = 604.9 V at 100 MHz"
+	check "vacask I(I1) in .ac" "$bin" --text --run "$work/ferrite.edn" --sim vacask "measure ii1 = 1 A at 100 MHz"
+	check "vacask I(FB1) in .ac" "$bin" --text --run "$work/ferrite.edn" --sim vacask "measure ifb1 = 1 A at 100 MHz"
 	check "vacask ferrite peak"   "$bin" --text --run "$work/ferrite.edn" --sim vacask "measure zpk = 800.1 V"
 	check "vacask ferrite DC"     "$bin" --text --run "$work/ferrite.edn" --sim vacask "measure zdc = 150.2 mV at 1 kHz"
 	check "vacask ferrite R="     "$bin" --text --run "$work/ferrite.edn" --sim vacask "measure zpkb = 1.5 kV at"

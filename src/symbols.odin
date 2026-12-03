@@ -78,8 +78,11 @@ Probe :: enum u8 {
 	Device, // the current into each pin (a sense source in series when the simulator has no pin currents)
 	Source, // the part is a source: its own current
 	None, // no current (a ground, a label …)
+	// the current into the first pin, from a 0 V source in series with it on every simulator:
+	// a current source's, which ngspice gives only for DC and the time domain and Xyce not at all
+	Sense,
 }
-PROBE_NAMES := [Probe]string{.Device = "device", .Source = "source", .None = "none"}
+PROBE_NAMES := [Probe]string{.Device = "device", .Source = "source", .None = "none", .Sense = "sense"}
 
 symbols: [dynamic]Symbol
 symbols_gen: int // bumped whenever symbols change (the parts picker rebuilds its list then)

@@ -17,7 +17,8 @@
 ;;   :pins      [{:name "A" :at [x y] :cur "c"} …]   :cur names the pin current for probing;
 ;;              :element "L{ref}_P" makes the pin's current that SPICE element's (a winding)
 ;;   :cur       current tag of a two-pin part (diode: "d" → ngspice i(@d1[id]))
-;;   :probe     :device (default), :source (current of a V source), :none
+;;   :probe     :device (default), :source (current of a V source), :none, :sense (the first
+;;              pin's current from a 0 V source in series, on every simulator: current sources)
 ;;   :spice     netlist line(s); {ref} {value} {<pin name>} {<attribute>} are filled in, and
 ;;              {<field>} from a "field=…" word of the value ("Lp=1m Ls=1m k=0.99" → {Lp}).
 ;;              {a|b}: field a if the value has it, else b
@@ -185,7 +186,7 @@
              [:line -7 38 7 38] [:line 0 31 0 45] [:line -7 74 7 74]]}
 
  {:name "current" :desc "Current source (DC, pulse, sine, PWL, AC)" :category "Sources" :prefix "I" :key "I"
-  :value "1m" :editor :source :probe :device
+  :value "1m" :editor :source :probe :sense
   :vacask {:line "{ref} ({P} {N}) isource {source}"}
   :pins [{:name "P" :at [0 0]} {:name "N" :at [0 80]}]
   :spice "{ref} {P} {N} {value}"
@@ -212,7 +213,7 @@
              [:line -7 38 7 38] [:line 0 31 0 45] [:line -7 74 7 74] [:text -5 50 "B" :size 13]]}
 
  {:name "bi" :desc "Behavioural current source  I=…" :category "Sources" :prefix "B" :key nil
-  :value "I=V(in)/1k" :editor :text :probe :device
+  :value "I=V(in)/1k" :editor :text :probe :sense
   :vacask {:line "{ref} ({P} {N}) {expr}"}
   :pins [{:name "P" :at [0 0]} {:name "N" :at [0 80]}]
   :spice "{ref} {P} {N} {value}"
