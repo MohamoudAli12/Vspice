@@ -183,14 +183,19 @@ text_in :: proc(r: Rect, s: string, col: Color, align := 0, size: f32 = 0, pad: 
 
 fit_text :: proc(s: string, w: f32, size: f32 = 0) -> string {
 	if text_w(s, size) <= w do return s
-	r := s
-	for len(r) > 0 {
-		_, n := utf8.decode_last_rune_in_string(r)
-		r = r[:len(r) - n]
-		t := tcat(r, "…")
-		if text_w(t, size) <= w do return t
+	// the longest start of s that fits with "…" after it, by halving: a long text (the .meas
+	// of a Monte Carlo in the status bar) takes a dozen measurements, not one per character
+	cuts := make([dynamic]int, 0, len(s), context.temp_allocator) // where each character starts
+	for _, i in s do append(&cuts, i)
+	fits :: proc(s: string, cut: int, w, size: f32) -> bool {return text_w(tcat(s[:cut], "…"), size) <= w}
+	if !fits(s, 0, w, size) do return ""
+	lo, hi := 0, len(cuts) // s[:cuts[lo]] fits; s[:cuts[hi]] does not (hi = len(cuts): all of s)
+	for hi - lo > 1 {
+		mid := (lo + hi) / 2
+		if fits(s, cuts[mid], w, size) do lo = mid
+		else do hi = mid
 	}
-	return ""
+	return tcat(s[:cuts[lo]], "…")
 }
 
 fill :: proc(r: Rect, c: Color) {rl.DrawRectangleRec(rlr(r), rlc(c))}
