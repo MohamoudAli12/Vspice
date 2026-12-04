@@ -153,6 +153,8 @@ Help › Settings (and Themes, Shortcuts) opens the file with `:ui :editor` of `
 | `1` / `2` / `M` | Cursor 1 / cursor 2 / marker |
 | `F1` | All shortcuts |
 
+In any text or number field, `Tab` (`Shift+Tab`) keeps what you typed and goes on to the next (previous) field, and a right-click gives Cut, Copy, Paste and Select all.
+
 ## Examples
 
 The `examples/` folder has ready-to-run schematics: an RC low-pass filter (transient and AC), an inverting op-amp, a switch and a transformer.

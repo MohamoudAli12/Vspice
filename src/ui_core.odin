@@ -366,6 +366,9 @@ UI_State :: struct {
 	cursor:       rl.MouseCursor,
 	scroll:       map[u64]f32,
 	focus_next:   u64, // give this field focus on its next frame
+	fields:       [dynamic]u64, // the text fields drawn this frame, in order (Tab goes along them)
+	fields_prev:  [dynamic]u64, // the last frame's
+	field_menu:   u64, // the field whose right-click menu (cut, copy, paste) is open
 	// submenus: an item whose shortcut is "▸" opens the items submenu_fn gives for its label
 	submenu_fn:   proc(label: string) -> []string,
 	sub_open:     int, // the parent item whose submenu is open; -1 = none
@@ -430,6 +433,8 @@ ui_begin_frame :: proc() {
 	ui.cursor = .DEFAULT
 	if !ui.down[0] && !ui.released[0] do ui.active = 0
 	ui.popup_open_frame = false
+	ui.fields, ui.fields_prev = ui.fields_prev, ui.fields
+	clear(&ui.fields)
 }
 
 // One frame of the test event being played: a click is pressed and released (a double-click
@@ -473,7 +478,8 @@ test_event_frame :: proc() {
 }
 
 ui_end_frame :: proc() {
-	if ui.pressed[0] && ui.hot == 0 && ui.focus != 0 && ui.focus_next == 0 do ui.focus = 0
+	// (a click in a menu, the field's own right-click menu among them, keeps it)
+	if ui.pressed[0] && ui.hot == 0 && ui.focus != 0 && ui.focus_next == 0 && !ui.block do ui.focus = 0
 	if win_input == nil {
 		cur := ui.cursor
 		// X11 draws the diagonal and "not allowed" shapes only from a cursor theme: without
@@ -666,20 +672,15 @@ edit_line :: proc(id: u64, r: Rect, init: string) -> (commit: bool, cancelled: b
 		ui.hot = id
 		ui.cursor = .IBEAM
 	}
-	start := (h && ui.pressed[0] && ui.focus != id) || ui.focus_next == id
-	if start {
-		ui.focus = id
-		ui.focus_next = 0
-		clear(&ui.edit_buf)
-		append(&ui.edit_buf, ..transmute([]u8)init)
-		ui.edit_cur = len(ui.edit_buf)
-		ui.edit_sel_all = true
-		ui.edit_drag = false
+	if field_take(id, h, init, true) {
+		field_start(id, init, true)
 		return
 	}
 	if ui.focus != id do return
+	field_menu_pick(id, false)
 	edit_keys(false)
 	if key_pressed(.ENTER) || key_pressed(.KP_ENTER) || key_pressed(.TAB) {
+		if key_pressed(.TAB) do field_tab(id)
 		ui.focus = 0
 		return true, false
 	}
@@ -687,7 +688,8 @@ edit_line :: proc(id: u64, r: Rect, init: string) -> (commit: bool, cancelled: b
 		ui.focus = 0
 		return false, true
 	}
-	if ui.pressed[0] && !h {
+	// a click elsewhere (not in a menu over it) saves it
+	if (ui.pressed[0] || ui.pressed[1]) && !h && !ui.block {
 		ui.focus = 0
 		return true, false
 	}
@@ -712,6 +714,91 @@ edit_line :: proc(id: u64, r: Rect, init: string) -> (commit: bool, cancelled: b
 	}
 	if !ui.down[0] do ui.edit_drag = false
 	return false, false
+}
+
+// The text fields: a click, a right-click or Tab gives one the focus. A field that is focused
+// when another is clicked saves its text first: it sees the click outside it (in this frame,
+// whether drawn before or after the other), and the other takes the focus on the next frame.
+// Returns whether field id starts being edited now. A right-click opens the field's menu; on a
+// field not being edited it starts the editing as a click does: its text selected (one line, so
+// that Copy copies it and Paste replaces it) or the cursor at the end (a text area: select_all
+// false). text: the field's text.
+@(private = "file")
+field_take :: proc(id: u64, h: bool, text: string, select_all: bool) -> (start: bool) {
+	if !ui.modal || ui.in_modal do append(&ui.fields, id)
+	if h && ui.pressed[1] {
+		ui.field_menu = id
+		sel := select_all && len(text) > 0
+		if ui.focus == id {
+			sel_norm()
+			_, _, sel = sel_range()
+		}
+		open_menu("field.menu", ui.mouse.x, ui.mouse.y, {"Cut\tCtrl+X" if sel else "~Cut\tCtrl+X", "Copy\tCtrl+C", "Paste\tCtrl+V", "-", "Select all\tCtrl+A"})
+	}
+	if ui.focus_next == id do return true
+	if h && (ui.pressed[0] || ui.pressed[1]) && ui.focus != id {
+		if ui.focus == 0 do return true
+		ui.focus_next = id
+	}
+	return false
+}
+
+@(private = "file")
+field_start :: proc(id: u64, init: string, select_all: bool) {
+	ui.focus = id
+	ui.focus_next = 0
+	clear(&ui.edit_buf)
+	append(&ui.edit_buf, ..transmute([]u8)init)
+	ui.edit_cur = len(ui.edit_buf)
+	ui.edit_sel_all = select_all
+	ui.edit_anchor = -1
+	ui.edit_drag = false
+}
+
+// What was picked in the focused field's right-click menu.
+@(private = "file")
+field_menu_pick :: proc(id: u64, multiline: bool) {
+	if ui.field_menu != id do return
+	pick := menu_result("field.menu")
+	if pick < 0 do return
+	ui.field_menu = 0
+	sel_norm()
+	switch pick {
+	case 0: edit_copy(true)
+	case 1: edit_copy(false)
+	case 2: edit_paste(multiline)
+	case 4: ui.edit_anchor, ui.edit_cur = 0, len(ui.edit_buf)
+	}
+}
+
+// Tab: the focus to the next field (Shift+Tab: the one before), in the order the fields were
+// drawn in the last frame (a dialog's only, while one is open).
+@(private = "file")
+field_tab :: proc(id: u64) {
+	n := len(ui.fields_prev)
+	for f, i in ui.fields_prev do if f == id {
+		k := (i + (n - 1 if ui.shift else 1)) % n
+		if ui.fields_prev[k] != id do ui.focus_next = ui.fields_prev[k]
+		return
+	}
+}
+
+// Copies the selection, or the whole text when nothing is selected; cut: and removes the
+// selection.
+edit_copy :: proc(cut: bool) {
+	a, b, ok := sel_range()
+	if !ok do a, b = 0, len(ui.edit_buf)
+	rl.SetClipboardText(cstr(string(ui.edit_buf[a:b])))
+	if cut && ok do sel_delete()
+}
+
+// Pastes the clipboard over the selection (one line in a one-line field).
+edit_paste :: proc(multiline: bool) {
+	clip := string(rl.GetClipboardText())
+	if !multiline do clip = one_line(clip)
+	sel_delete()
+	inject_at(&ui.edit_buf, ui.edit_cur, ..transmute([]u8)clip)
+	ui.edit_cur += len(clip)
 }
 
 // Turns "select all" into a selection range.
@@ -821,20 +908,8 @@ edit_keys :: proc(multiline: bool) {
 		ui.edit_anchor = 0
 		ui.edit_cur = len(ui.edit_buf)
 	}
-	if ui.ctrl && (key_pressed(.C) || key_pressed(.X)) {
-		// the selection, or the whole text when nothing is selected
-		a, b, ok := sel_range()
-		if !ok do a, b = 0, len(ui.edit_buf)
-		rl.SetClipboardText(cstr(string(ui.edit_buf[a:b])))
-		if key_pressed(.X) && ok do sel_delete()
-	}
-	if ui.ctrl && key_pressed(.V) {
-		clip := string(rl.GetClipboardText())
-		if !multiline do clip = one_line(clip)
-		sel_delete()
-		inject_at(&ui.edit_buf, ui.edit_cur, ..transmute([]u8)clip)
-		ui.edit_cur += len(clip)
-	}
+	if ui.ctrl && (key_pressed(.C) || key_pressed(.X)) do edit_copy(key_pressed(.X))
+	if ui.ctrl && key_pressed(.V) do edit_paste(multiline)
 	if multiline && (key_pressed(.ENTER) || key_pressed(.KP_ENTER)) && !ui.ctrl {
 		sel_delete()
 		inject_at(&ui.edit_buf, ui.edit_cur, '\n')
@@ -914,19 +989,18 @@ text_area :: proc(id_s: string, r: Rect, s: ^string, mono_font := true) {
 		ui.hot = id
 		ui.cursor = .IBEAM
 	}
-	if (h && ui.pressed[0] && ui.focus != id) || ui.focus_next == id {
-		ui.focus = id
-		ui.focus_next = 0
-		clear(&ui.edit_buf)
-		append(&ui.edit_buf, ..transmute([]u8)s^)
-		ui.edit_cur = len(ui.edit_buf)
-		ui.edit_sel_all = false
-		ui.edit_anchor = -1
-	}
+	if field_take(id, h, s^, false) do field_start(id, s^, false)
 	focused := ui.focus == id
 	if focused {
+		field_menu_pick(id, true)
 		edit_keys(true)
 		if string(ui.edit_buf[:]) != s^ do set_str(s, string(ui.edit_buf[:]))
+		// Tab: on to the next field (the text is kept as typed)
+		if key_pressed(.TAB) {
+			field_tab(id)
+			ui.focus = 0
+			focused = false
+		}
 	}
 	fill_round(r, th.input, 3)
 	stroke_round(r, th.accent if focused else th.border, 3, 1.5 if focused else 1)

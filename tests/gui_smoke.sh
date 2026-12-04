@@ -236,6 +236,17 @@ if grep -q "IS=1e-9" "$work/upd.edn"; then
 	exit 1
 fi
 
+# Tab saves a field and goes on to the next; a field's right-click menu copies (Name) and pastes
+# (Power rating)
+cp "$root/examples/rc_lowpass.edn" "$work/tabs.edn"
+SPICY_CONFIG_DIR="$work/cfgtab" SPICY_SCALE=1 run tabs "edit:R1;type:2.2k;key:tab;type:https://x.com/r.pdf;key:tab;type:5n;key:tab;rclick:0.55,0.284;click:0.57,0.327;rclick:0.55,0.518;click:0.57,0.587;click:0.676,0.749;file/save" "$work/tabs.edn"
+shots="$shots tabs"
+if ! grep -q ':value "2.2k" .*:attrs {"lser" "5n" "pmax" "R1" "datasheet" "https://x.com/r.pdf"}' "$work/tabs.edn"; then
+	echo "FAIL: Tab and the fields' copy and paste: $(grep -o '{:symbol "res"[^}]*}' "$work/tabs.edn")"
+	tail -20 "$work/log.txt"
+	exit 1
+fi
+
 # a subcircuit parameter's field emptied in the part dialog: the parameter out of the value
 # (the model's default again), the others kept; its own settings (an earlier run set the UI scale)
 cat >"$work/fb.edn" <<'EOS'
