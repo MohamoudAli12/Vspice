@@ -193,10 +193,28 @@ spice_fix_directive :: proc(line: string, base_dir := "") -> string {
 	// (".tran 100m uic" too: the stop time is the only number)
 	if len(f) >= 2 && lower(f[0]) == ".tran" && (len(f) == 2 || (len(f) == 3 && lower(f[2]) == "uic")) {
 		uic := " uic" if len(f) == 3 else ""
-		if stop, ok := parse_eng(f[1]); ok do return tcat(".tran ", fmt_spice(stop / 1000), " ", f[1], uic)
-		if strings.has_prefix(f[1], "{") && strings.has_suffix(f[1], "}") do return tcat(".tran {(", f[1][1:len(f[1]) - 1], ")/1000} ", f[1], uic)
+		if step := spice_tran_step(f[1]); len(step) > 0 do return tcat(".tran ", step, " ", f[1], uic)
+	}
+	// LTspice's step 0 (".tran 0 500m 0 10u": LTspice picks it), which ngspice refuses: the same
+	// thousandth of the stop time
+	if len(f) >= 3 && lower(f[0]) == ".tran" && lower(f[2]) != "uic" {
+		if v, ok := parse_eng(f[1]); ok && v == 0 {
+			if step := spice_tran_step(f[2]); len(step) > 0 {
+				f[1] = step
+				return strings.join(f, " ", context.temp_allocator)
+			}
+		}
 	}
 	return l
+}
+
+// The step of a .tran that gives none: a thousandth of its stop time (a number or {expression});
+// "" for another stop time.
+@(private = "file")
+spice_tran_step :: proc(stop: string) -> string {
+	if v, ok := parse_eng(stop); ok do return fmt_spice(v / 1000)
+	if strings.has_prefix(stop, "{") && strings.has_suffix(stop, "}") do return tcat("{(", stop[1:len(stop) - 1], ")/1000}")
+	return ""
 }
 
 sim_is_ngspice :: proc(sim: ^Simulator_Def) -> bool {

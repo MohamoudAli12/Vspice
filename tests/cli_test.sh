@@ -325,6 +325,9 @@ sed 's/:value "PULSE(0 1 0 1n 1n 5u 10u) AC 1"/:value "SINE(0 1 100k 0 0 0 1)"/'
 # analyses do not see the circuit's parameters)
 sed 's/:text ".tran 20u"/:text ".tran {ts}\\n.param ts=20u"/' "$work/rc_lowpass.edn" >"$work/tsp.edn"
 check "tran stop from a param" "$bin" --netlist "$work/tsp.edn" ".tran {(ts)/1000} {ts}"
+# LTspice's step 0 (LTspice picks it; ngspice refuses it): a thousandth of the stop time
+sed 's/:text ".tran 20u"/:text ".tran 0 20u 0 10n startup"/' "$work/rc_lowpass.edn" >"$work/tzero.edn"
+check "tran step 0"            "$bin" --netlist "$work/tzero.edn" ".tran 20n 20u 0 10n"
 check "vacask tran from a param" "$bin" --netlist "$work/tsp.edn" --sim vacask "analysis tran1 tran step=(ts)/1000.0 stop=ts"
 check "vacask param as var"  "$bin" --netlist "$work/tsp.edn" --sim vacask "  var ts=2e-05"
 check "vacask SINE"          "$bin" --netlist "$work/sine.edn" --sim vacask 'type="sine" sinedc=0 ampl=1 freq=100000 delay=0 theta=0 tdphase=0'
