@@ -600,7 +600,8 @@ mos_lib_text :: proc(m: ^Mos_Model, info: Mos_Lib_Info) -> string {
 	now := time.now()
 	y, mo, d := time.date(now)
 	w(&b, "* ", name, ": ", chan, "-channel power MOSFET", tcat(" – ", info.desc) if len(info.desc) > 0 else "")
-	w(&b, "* Made by spicy from its datasheet values (", fmt.tprintf("%04d-%02d-%02d", y, int(mo), d), ")", tcat(", ", info.made_from) if len(info.made_from) > 0 else "", ".")
+	strings.write_string(&b, generated_line("*"))
+	w(&b, "* From its datasheet values (", fmt.tprintf("%04d-%02d-%02d", y, int(mo), d), ")", tcat(", ", info.made_from) if len(info.made_from) > 0 else "", ".")
 	w(&b, "* Runs on ngspice, Xyce and VACASK. Pins D G S; TJ = junction temperature in °C")
 	w(&b, "* (default 25): X1 d g s ", name, " TJ=100. Leave the simulator's temperature at 27 °C.")
 	if m.nth > 0 {

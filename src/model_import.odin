@@ -135,6 +135,9 @@ import_model_file :: proc(src: string, repair := false, batch: ^Import_Batch = n
 		res.message = tcat(base_name(src), " has no .model or .subckt")
 		return res, false
 	}
+	// a file spicy copied before keeps its first line
+	head, _, _ := strings.partition(text, "\n")
+	if !strings.contains(head, SPICY_REPO) do text = tcat(generated_line("*", from = base_name(src)), text)
 	os.make_directory_all(user_models_dir())
 	dst := import_dest(src)
 	stem := strings.trim_suffix(base_name(dst), ".lib")
@@ -453,12 +456,15 @@ opamp_symbol :: proc(e: ^Lib_Entry, name, file: string) -> (string, bool) {
 	return strings.to_string(b), true
 }
 
-IMPORTED_SYMBOLS_HEAD :: `;; Symbols spicy made for imported SPICE models (File › Import SPICE model…).
+// The comments a new imported.edn starts with.
+imported_symbols_head :: proc() -> string {
+	return tcat(`;; Symbols spicy made for imported SPICE models (File › Import SPICE model…).
 ;; Edit them freely; importing a model again replaces its symbol. Same format as
 ;; symbols/standard.edn; :like "nmos" takes everything from that symbol except what is given.
-`
+`, generated_line(";;"))
+}
 
 // Adds or replaces symbols (by name) in <data>/symbols/imported.edn.
 imported_symbols_put :: proc(names, texts: []string) -> bool {
-	return symbol_file_put(path_join(user_symbols_dir(), "imported.edn"), IMPORTED_SYMBOLS_HEAD, names, texts)
+	return symbol_file_put(path_join(user_symbols_dir(), "imported.edn"), imported_symbols_head(), names, texts)
 }

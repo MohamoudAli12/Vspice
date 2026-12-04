@@ -464,7 +464,7 @@ vacask_models :: proc(nl: ^Netlist, s: ^Schematic, vb: ^Vacask_Build) {
 @(private = "file")
 vacask_text :: proc(vb: ^Vacask_Build, sim: ^Simulator_Def, title: string) -> string {
 	b := strings.builder_make(context.temp_allocator)
-	fmt.sbprintf(&b, "%s\n\n", title)
+	fmt.sbprintf(&b, "%s\n%s\n", title, generated_line("//", version = true))
 	for l in vb.loads do fmt.sbprintf(&b, "load \"%s\"\n", l)
 	strings.write_byte(&b, '\n')
 	for p in vb.params do fmt.sbprintf(&b, "%s\n", p)

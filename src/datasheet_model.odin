@@ -388,7 +388,7 @@ sheet_to_edn :: proc(s: ^Datasheet) -> string {
 @(private = "file")
 sheet_edn_text :: proc(m: Edn, device: string) -> string {
 	b := strings.builder_make(context.temp_allocator)
-	strings.write_string(&b, tcat(";; a ", device, "'s datasheet values and curves (spicy: Place › Model from datasheet)\n{"))
+	strings.write_string(&b, tcat(";; a ", device, "'s datasheet values and curves (spicy: Place › Model from datasheet)\n", generated_line(";;"), "{"))
 	for i := 0; i + 1 < len(m.items); i += 2 {
 		if i > 0 do strings.write_string(&b, "\n ")
 		edn_write(&b, m.items[i])

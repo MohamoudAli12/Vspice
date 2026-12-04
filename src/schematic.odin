@@ -534,7 +534,9 @@ wires_orthogonalize :: proc(s: ^Schematic, moved_ends: map[P]bool) {
 
 sch_to_edn :: proc(s: ^Schematic) -> string {
 	b := strings.builder_make(context.temp_allocator)
-	strings.write_string(&b, ";; spicy schematic (EDN)\n{:spicy-schematic 1")
+	strings.write_string(&b, ";; spicy schematic (EDN)\n")
+	strings.write_string(&b, generated_line(";;"))
+	strings.write_string(&b, "{:spicy-schematic 1")
 	if len(s.simulator) > 0 do fmt.sbprintf(&b, "\n :simulator :%s", s.simulator)
 	strings.write_string(&b, "\n :components [")
 	for c, i in s.comps {

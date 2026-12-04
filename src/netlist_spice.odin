@@ -8,6 +8,7 @@ import "core:strings"
 netlist_spice :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, title: string) -> string {
 	b := strings.builder_make(context.temp_allocator)
 	fmt.sbprintf(&b, "* %s\n", title)
+	strings.write_string(&b, generated_line("*", version = true))
 	check_pins(nl, s)
 	used_syms := make([dynamic]string, context.temp_allocator) // in the order the parts use them
 	for &c, ci in s.comps {

@@ -396,7 +396,7 @@ symed_save :: proc() -> bool {
 	text := symbol_to_edn(&s)
 	tmpl := MY_SYMBOLS_TEMPLATE
 	head := tmpl[:strings.index(tmpl, "[]")]
-	if strings.has_suffix(symed.file, "imported.edn") do head = IMPORTED_SYMBOLS_HEAD
+	if strings.has_suffix(symed.file, "imported.edn") do head = imported_symbols_head()
 	file := symed.file
 	// a copy under a new name goes to my-symbols.edn (the original stays where it is)
 	if s.name != symed.orig && len(symed.orig) > 0 && !strings.has_suffix(file, "my-symbols.edn") do file = path_join(user_symbols_dir(), "my-symbols.edn")
