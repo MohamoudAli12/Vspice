@@ -252,9 +252,9 @@ untouched_box :: proc(e: ^Lib_Entry, old: ^Symbol, name, stem: string) -> bool {
 	if len(err) > 0 do return false
 	same := lower(edn_to_string(v, context.temp_allocator)) == lower(old.edn) // pin labels keep their case
 	if !same do return false
-	// and a better one is now made (a device's, or a self-heating MOSFET's)
+	// and a better one is now made (a device's, a self-heating MOSFET's, an op-amp's)
 	better := auto_symbol(e, name, stem)
-	return strings.contains(better, ":like") || strings.contains(better, "self-heating")
+	return strings.contains(better, ":like") || strings.contains(better, "self-heating") || strings.contains(better, "op-amp subcircuit") || strings.contains(better, "comparator subcircuit")
 }
 
 // The EDN of a symbol for a subcircuit.
@@ -432,7 +432,7 @@ opamp_symbol :: proc(e: ^Lib_Entry, name, file: string) -> (string, bool) {
 	strings.write_string(&b, " {:name ")
 	edn_quote(&b, name)
 	strings.write_string(&b, " :desc ")
-	edn_quote(&b, fmt.tprintf("%s – op-amp subcircuit (%s)", name, file))
+	edn_quote(&b, fmt.tprintf("%s – %s subcircuit (%s)", name, "comparator" if e.comparator else "op-amp", file))
 	strings.write_string(&b, " :category \"Imported\" :prefix \"U\" :editor :text :value ")
 	edn_quote(&b, name)
 	strings.write_string(&b, "\n  :pins [{:name \"In-\" :at [-32 48]} {:name \"In+\" :at [-32 80]} {:name \"Out\" :at [32 64]}")

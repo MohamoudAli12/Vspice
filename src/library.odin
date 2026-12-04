@@ -26,6 +26,8 @@ Lib_Entry :: struct {
 	pins:  []string, // terminal names (from a "TERMINALS: D G S" comment, else the ports)
 	dev:   string, // main device: NMOS PMOS NPN PNP NJF PJF D, or ""
 	src:   string, // the vendor's "*SRC=" line naming it, after the "=" ("" for none): kind and ratings
+	// its comments call it a comparator (an op-amp's pins, but no op-amp: subckt_info)
+	comparator: bool,
 }
 
 // Where a library entry comes from.

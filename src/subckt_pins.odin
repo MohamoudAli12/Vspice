@@ -56,9 +56,12 @@ subckt_info :: proc(e: ^Lib_Entry, lines: []string, i: int) {
 		low := lower(w)
 		rest := ""
 		keyed := false
-		for kw in ([]string{"pin_order", "pin order", "pins", "pin", "terminals", "terminal", "nodes", "node"}) {
+		// "PINOUT ORDER -IN +IN VCC VEE OUT" (LMH6642), before "pin" takes "OUT ORDER" for names
+		for kw in ([]string{"pinout order", "pinout", "pin_order", "pin order", "pins", "pin", "terminals", "terminal", "nodes", "node"}) {
 			if k := strings.index(low, kw); k >= 0 {
-				rest = strings.trim_left(w[k + len(kw):], " \t:-")
+				// "PINS - D G S", but "PINOUT ORDER -IN +IN …" keeps its "-IN"
+				rest = strings.trim_left(w[k + len(kw):], " \t:")
+				if strings.has_prefix(rest, "- ") || strings.has_prefix(rest, "-\t") || rest == "-" do rest = strings.trim_left(rest[1:], " \t")
 				keyed = true
 				break
 			}
@@ -97,6 +100,10 @@ subckt_info :: proc(e: ^Lib_Entry, lines: []string, i: int) {
 			continue
 		}
 		if len(toks) != len(ports) || len(toks) == 0 do continue
+		// the port names again ("* PINOUT 3 2 7 4 6" over ".SUBCKT OPA227 3 2 7 4 6"): nothing new
+		same := true
+		for x, j in toks do if !strings.equal_fold(x, ports[j]) do same = false
+		if same do continue
 		if !keyed {
 			// a bare comment: only terminal names ("*              C B E")
 			for x in toks {
@@ -109,6 +116,29 @@ subckt_info :: proc(e: ^Lib_Entry, lines: []string, i: int) {
 		for x, j in toks do names[j] = strings.clone(x)
 		e.pins = names
 		break
+	}
+	// the comments right over its .subckt line (up to the previous element or .ends)
+	over, top := i, max(0, i - 30)
+	for over > top {
+		t := strings.trim_space(lines[over - 1])
+		if len(t) > 0 && t[0] != '*' do break
+		over -= 1
+	}
+	// a comparator has an op-amp's five ports ("*LMV331 Low Voltage General Purpose Comparator")
+	e.comparator = says_comparator(lines[over:i]) || says_comparator(body)
+	// an op-amp macro with numbered ports (PSpice's: In+ In- V+ V- Out): from the comment over it
+	// and its circuit, not from the numbers
+	if len(ports) == 5 && pins_are_ports(e) {
+		// PSpice's order only where nothing over it speaks of its pins: a comment spicy could not
+		// read ("-IN +IN …") may give another order, and the circuit shows which ports are the
+		// inputs but not which one inverts
+		order, found := opamp_comment_roles(lines[over:i])
+		// (a comparator's only from its comment)
+		guess := !found && !mentions_pins(lines[over:i]) && !e.comparator
+		if guess do order = {"inp", "inn", "vp", "vn", "out"}
+		if found || guess {
+			if r := opamp_port_roles(e, order); r != nil do e.pins = r
+		}
 	}
 	subckt_finish(e, nil)
 }
@@ -257,6 +287,285 @@ bjt_port_names :: proc(e: ^Lib_Entry) -> []string {
 	return nil
 }
 
+// What a subcircuit is made of, to tell a transistor model from a circuit of transistors.
+Subckt_Shape :: struct {
+	transistors: int, // M, Q and J lines
+	calls:       int, // X lines
+	pairs:       []Input_Pair, // temporary
+}
+
+// An amplifier's input stage: two transistors of a kind whose sources (emitters) meet at an
+// inner node, directly or through a resistor each of about the same value (a G source across
+// its own nodes is one), each with its own gate (base) and drain (collector). Transistors in
+// parallel (a MOSFET model's) are none.
+Input_Pair :: struct {
+	names:         [2]string, // the transistors' lines' names (J1 J2)
+	gates, drains: [2]string,
+	tail:          string,
+}
+
+// The nodes of an element line, lower case: a controlled source's output nodes only (what it
+// senses is no connection), a subcircuit call's nodes before its subcircuit's name; nil for a
+// line that is no element.
+element_nodes :: proc(l: string) -> []string {
+	if len(l) == 0 do return nil
+	f := strings.fields(pspice_paren_nodes(l), context.temp_allocator)
+	n := 0
+	switch l[0] | 0x20 {
+	case 'r', 'c', 'l', 'd', 'v', 'i', 'e', 'f', 'g', 'h', 'b', 'w': n = 2
+	case 'q', 'j': n = 3
+	case 'm', 's', 't': n = 4
+	case 'x':
+		for x, k in f[1:] {
+			if strings.contains(x, "=") || lower(x) == "params:" do break
+			n = k // the last one before the parameters is the subcircuit
+		}
+	case: return nil
+	}
+	n = min(n, len(f) - 1)
+	out := make([]string, max(n, 0), context.temp_allocator)
+	for k in 0 ..< n do out[k] = lower(f[1 + k])
+	return out
+}
+
+subckt_shape :: proc(e: ^Lib_Entry) -> (sh: Subckt_Shape) {
+	Leg :: struct {
+		name:        string,
+		kind:        u8,
+		drain, gate: string,
+		tail:        string, // where the source meets the other's
+		r:           f64, // through a resistor of this value; 0: directly
+	}
+	Res :: struct {a, b: string, r: f64}
+	lines := spice_lines(e.text)
+	res := make([dynamic]Res, context.temp_allocator)
+	for l, i in lines {
+		if i == 0 || len(l) == 0 do continue
+		// "GRE1 13 10 (13,10) 6.82E-4": a G source across its own nodes is a resistor (1/g)
+		w := strings.fields(pspice_paren_nodes(l), context.temp_allocator)
+		switch l[0] {
+		case 'M', 'm', 'Q', 'q', 'J', 'j': sh.transistors += 1
+		case 'X', 'x': sh.calls += 1
+		case 'R', 'r':
+			if len(w) >= 4 do if v, ok := parse_eng(w[3]); ok && v > 0 do append(&res, Res{lower(w[1]), lower(w[2]), v})
+		case 'G', 'g':
+			if len(w) < 6 do continue
+			a, b, c, d := lower(w[1]), lower(w[2]), lower(w[3]), lower(w[4])
+			if !(a == c && b == d) && !(a == d && b == c) do continue
+			if g, ok := parse_eng(w[5]); ok && g != 0 do append(&res, Res{a, b, 1 / abs(g)})
+		}
+	}
+	legs := make([dynamic]Leg, context.temp_allocator)
+	for l, i in lines {
+		if i == 0 || len(l) == 0 do continue
+		switch l[0] {
+		case 'M', 'm', 'Q', 'q', 'J', 'j':
+		case: continue
+		}
+		w := strings.fields(l, context.temp_allocator)
+		if len(w) < 4 do continue
+		k, t := l[0] | 0x20, lower(w[3])
+		append(&legs, Leg{w[0], k, lower(w[1]), lower(w[2]), t, 0})
+		for r in res {
+			if r.a == t do append(&legs, Leg{w[0], k, lower(w[1]), lower(w[2]), r.b, r.r})
+			if r.b == t do append(&legs, Leg{w[0], k, lower(w[1]), lower(w[2]), r.a, r.r})
+		}
+	}
+	inner :: proc(e: ^Lib_Entry, n: string) -> bool {
+		if n == "0" || n == "gnd" do return false
+		for p in e.ports do if lower(p) == n do return false
+		return true
+	}
+	pairs := make([dynamic]Input_Pair, context.temp_allocator)
+	for a, i in legs do for b in legs[i + 1:] {
+		if a.name == b.name || a.kind != b.kind || a.tail != b.tail || a.drain == b.drain || a.gate == b.gate || !inner(e, a.tail) do continue
+		// both direct, or through resistors within a factor of 2 (unequal ones model an offset)
+		if (a.r == 0) != (b.r == 0) || (a.r > 0 && max(a.r, b.r) > 2 * min(a.r, b.r)) do continue
+		append(&pairs, Input_Pair{{a.name, b.name}, {a.gate, b.gate}, {a.drain, b.drain}, a.tail})
+	}
+	sh.pairs = pairs[:]
+	return
+}
+
+// What the comment over a subcircuit says its five ports are, as PSpice's op-amp macros write
+// it ("* CONNECTIONS: NON-INVERTING INPUT" and under it "| INVERTING INPUT", "| | POSITIVE POWER
+// SUPPLY" …, one line a port in port order): inp inn vp vn out. found false when there is no such
+// comment.
+@(private = "file")
+opamp_comment_roles :: proc(comments: []string) -> (roles: [5]string, found: bool) {
+	n := 0
+	in_block := false
+	for l in comments {
+		t := strings.trim_space(l)
+		if len(t) == 0 || t[0] != '*' {
+			if in_block do break
+			continue
+		}
+		low := lower(strings.trim_left(t, "*; \t|"))
+		if strings.has_prefix(low, "connections") {
+			in_block, n = true, 0
+			low = strings.trim_left(low[len("connections"):], ": \t")
+		}
+		if !in_block do continue
+		// the line of bars under the names ends it ("*  | | | | |")
+		low = strings.trim(low, " \t|")
+		if len(low) == 0 {
+			if n > 0 do break
+			continue
+		}
+		role := ""
+		switch {
+		case strings.contains(low, "non-inverting") || strings.contains(low, "noninverting") || strings.contains(low, "non inverting"): role = "inp"
+		case strings.contains(low, "inverting"): role = "inn"
+		case strings.contains(low, "positive") && strings.contains(low, "supply"): role = "vp"
+		case strings.contains(low, "negative") && strings.contains(low, "supply"): role = "vn"
+		case low == "output" || low == "out" || low == "voltage out" || low == "open collector output": role = "out"
+		case: return {}, false // a port of something else (a shutdown, a reference)
+		}
+		if n == 5 do return {}, false
+		roles[n] = role
+		n += 1
+	}
+	if n != 5 do return {}, false
+	seen := map[string]bool{}
+	seen.allocator = context.temp_allocator
+	for r in roles {
+		if seen[r] do return {}, false
+		seen[r] = true
+	}
+	return roles, true
+}
+
+// Whether comment lines speak of pins or inputs ("PINOUT", "-IN", "INVERTING INPUT").
+@(private = "file")
+mentions_pins :: proc(lines: []string) -> bool {
+	for l in lines {
+		t := strings.trim_space(l)
+		if len(t) == 0 || t[0] != '*' do continue
+		low := lower(t)
+		for w in ([]string{"pinout", "pin order", "pin_order", "pins:", "connections", "inverting", "input", "in+", "+in", "in-", "-in"}) do if strings.contains(low, w) do return true
+	}
+	return false
+}
+
+// Whether comment lines call it a comparator, or speak of what only a comparator has: an open
+// collector (drain) output, a propagation delay (tpd), hysteresis (Vhys). The comments are read
+// as one text ("… AND OPEN\n* DRAIN OFF OUTPUT LEAKAGE"), in words.
+@(private = "file")
+says_comparator :: proc(lines: []string) -> bool {
+	b := strings.builder_make(context.temp_allocator)
+	for l in lines {
+		t := strings.trim_space(l)
+		if len(t) == 0 do continue
+		if t[0] != '*' {
+			k := strings.index_byte(t, ';') // a comment after an element
+			if k < 0 do continue
+			t = t[k + 1:]
+		}
+		for c in lower(t) {
+			strings.write_rune(&b, c if (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') else ' ')
+		}
+		strings.write_byte(&b, ' ')
+	}
+	words := strings.fields(strings.to_string(b), context.temp_allocator)
+	for w, k in words {
+		switch w {
+		case "comparator", "comparators", "tpd", "vhys", "hysteresis": return true
+		case "open":
+			if k + 1 < len(words) && (words[k + 1] == "collector" || words[k + 1] == "drain") do return true
+		case "propagation":
+			if k + 1 < len(words) && words[k + 1] == "delay" do return true
+		}
+	}
+	return false
+}
+
+// The op-amp roles of a subcircuit's five numbered ports (".SUBCKT TL071 1 2 3 4 5"), in the
+// order its comment gives or else PSpice's (In+ In- V+ V- Out), when its circuit shows them: an
+// input pair whose two inputs are reached one each from the two input ports; the pair's tail or
+// loads reached from both supplies (and from neither input); the output reached from none of
+// that, and connected. "Reached": the same node or one element between (the pair's own
+// transistors aside). nil otherwise: numbered ports alone say nothing.
+@(private = "file")
+opamp_port_roles :: proc(e: ^Lib_Entry, order: [5]string) -> []string {
+	if len(e.ports) != 5 do return nil
+	at: [5]string // by role: the port node
+	for r, k in order {
+		j := -1
+		switch r {
+		case "inp": j = 0
+		case "inn": j = 1
+		case "vp": j = 2
+		case "vn": j = 3
+		case "out": j = 4
+		}
+		if j < 0 do return nil
+		at[j] = lower(e.ports[k])
+	}
+	sh := subckt_shape(e)
+	lines := spice_lines(e.text)
+	// a voltage source in series is a wire with an offset (TLE2071's loads reach V- through
+	// "VAD 60 4 -.6"): its two nodes one, unless that would join two ports
+	g := node_groups_make()
+	for l, i in lines {
+		if i == 0 || (l[0] | 0x20) != 'v' do continue
+		ns := element_nodes(l)
+		if len(ns) != 2 do continue
+		a, b := node_group(&g, ns[0]), node_group(&g, ns[1])
+		pa, pb := false, false
+		for p in e.ports {
+			q := node_group(&g, p)
+			pa ||= q == a
+			pb ||= q == b
+		}
+		if a != b && !(pa && pb) do g.parent[a] = b
+	}
+	for &x in at do x = node_group(&g, x)
+	for pr in sh.pairs {
+		// groups one element apart, the pair's transistors aside
+		near := make(map[string]map[string]bool, 64, context.temp_allocator)
+		link :: proc(near: ^map[string]map[string]bool, a, b: string) {
+			if a not_in near do near[a] = make(map[string]bool, 8, context.temp_allocator)
+			(&near[a])[b] = true
+		}
+		used := make(map[string]bool, 64, context.temp_allocator)
+		for l, i in lines {
+			if i == 0 do continue
+			f := strings.fields(l, context.temp_allocator)
+			if len(f) == 0 || f[0] == pr.names[0] || f[0] == pr.names[1] do continue
+			ns := element_nodes(l)
+			for &n in ns do n = node_group(&g, n)
+			for a in ns {
+				used[a] = true
+				for b in ns do if a != b do link(&near, a, b)
+			}
+		}
+		reach :: proc(near: map[string]map[string]bool, a, b: string) -> bool {return a == b || (a in near && near[a][b])}
+		pr := pr
+		for &x in pr.gates do x = node_group(&g, x)
+		for &x in pr.drains do x = node_group(&g, x)
+		pr.tail = node_group(&g, pr.tail)
+		// the inputs: one gate each
+		ins := (reach(near, at[0], pr.gates[0]) && reach(near, at[1], pr.gates[1])) || (reach(near, at[0], pr.gates[1]) && reach(near, at[1], pr.gates[0]))
+		if !ins do continue
+		stage := [3]string{pr.tail, pr.drains[0], pr.drains[1]}
+		touches :: proc(near: map[string]map[string]bool, port: string, stage: [3]string) -> bool {
+			for s in stage do if reach(near, port, s) do return true
+			return false
+		}
+		if !touches(near, at[2], stage) || !touches(near, at[3], stage) do continue
+		if touches(near, at[0], stage) || touches(near, at[1], stage) do continue
+		if touches(near, at[4], stage) || reach(near, at[4], pr.gates[0]) || reach(near, at[4], pr.gates[1]) || !used[at[4]] do continue
+		names := [5]string{"In+", "In-", "V+", "V-", "Out"}
+		out := make([]string, 5)
+		for r, k in order {
+			for x, j in ([5]string{"inp", "inn", "vp", "vn", "out"}) do if x == r do out[k] = strings.clone(names[j])
+		}
+		return out
+	}
+	return nil
+}
+
 // Nodes of a subcircuit joined into groups (union-find over node names, any case): the nodes
 // that series elements connect count as one.
 @(private = "file")
@@ -353,11 +662,12 @@ pin_role :: proc(s: string) -> string {
 // (positive supply), "vn", or "" (none of them). IN+, +IN, NONINV, V+, VCC, VS- …
 opamp_port :: proc(name: string) -> string {
 	switch sanitize(strings.trim_space(name)) {
-	case "inp", "pin", "in_p", "ip", "vinp", "pvin", "nonin", "noninv", "non_inv", "ninv", "inplus", "in_plus", "plus": return "inp"
-	case "inn", "nin", "in_n", "im", "vinn", "nvin", "inv", "inm", "inminus", "in_minus", "minus": return "inn"
+	// "+" and "-" (OPA350's "+ - V+ V- OUT"), "+V" and "-V" (OPA227's "PINOUT ORDER +IN -IN +V -V OUT")
+	case "inp", "pin", "in_p", "ip", "vinp", "pvin", "nonin", "noninv", "non_inv", "ninv", "inplus", "in_plus", "plus", "p": return "inp"
+	case "inn", "nin", "in_n", "im", "vinn", "nvin", "inv", "inm", "inminus", "in_minus", "minus", "n": return "inn"
 	case "out", "vout", "vo", "o", "output", "op_out", "outa": return "out"
-	case "vp", "vcc", "vdd", "vsp", "pvs", "vpos", "v_p", "vplus", "vs_p", "pvcc", "vccp", "vs": return "vp"
-	case "vn", "vee", "vss", "vsn", "nvs", "vneg", "v_n", "vminus", "vs_n", "nvcc", "gnd": return "vn"
+	case "vp", "vcc", "vdd", "vsp", "pvs", "vpos", "v_p", "vplus", "vs_p", "pvcc", "vccp", "vs", "pv": return "vp"
+	case "vn", "vee", "vss", "vsn", "nvs", "vneg", "v_n", "vminus", "vs_n", "nvcc", "gnd", "nv": return "vn"
 	}
 	return ""
 }

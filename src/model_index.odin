@@ -14,7 +14,9 @@ import "core:strings"
 //   F  path  size  mtime
 //   E  name  shown  subckt  inner  model_type  dev  src  ports  pins ("=": the ports)  cat
 
-MODEL_INDEX_HEAD :: "spicy model index 3"
+// (the number goes up when what it keeps is worked out differently: 4-5, op-amps of transistors no
+// longer sorted as transistors, PSpice's op-amps with numbered ports named In+ In- V+ V- Out)
+MODEL_INDEX_HEAD :: "spicy model index 5"
 
 Index_Entry :: struct {
 	name, shown, model_type, dev, src, cat: string,

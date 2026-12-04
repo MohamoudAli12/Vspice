@@ -46,7 +46,7 @@ Catalog_Row :: struct {
 
 Kind_Def :: struct {
 	name, family, symbol: string, // family: the parts picker's category; symbol: the generic one
-	device:               string, // what the model is: D NPN PNP NMOS PMOS NJF PJF SW OPAMP SUB
+	device:               string, // what the model is: D NPN PNP NMOS PMOS NJF PJF SW OPAMP COMPARATOR SUB
 }
 
 // In the order the picker shows them.
@@ -65,6 +65,7 @@ KINDS := [?]Kind_Def {
 	{"N-JFET", "Transistors", "njf", "NJF"},
 	{"P-JFET", "Transistors", "pjf", "PJF"},
 	{"Op-amp", "Amplifiers", "opamp", "OPAMP"},
+	{"Comparator", "Amplifiers", "opamp", "COMPARATOR"},
 	{"Switch", "Sources", "sw", "SW"},
 	{"Subcircuit", "Imported", "", "SUB"},
 }
@@ -234,18 +235,21 @@ catalog_row :: proc(e: ^Lib_Entry) -> (row: Catalog_Row, ok: bool) {
 entry_device :: proc(e: ^Lib_Entry) -> string {
 	if e.subckt {
 		// an op-amp's pins: an op-amp, also with clamping diodes in it
-		if _, ok := opamp_symbol(e, e.name, ""); ok do return "OPAMP"
+		if _, ok := opamp_symbol(e, e.name, ""); ok do return "COMPARATOR" if e.comparator else "OPAMP"
 		switch e.dev {
 		case "D":
 			if !diode_like(e) do return "SUB"
 			return e.dev
 		case "NPN", "PNP", "NMOS", "PMOS", "NJF", "PJF":
-			// a transistor: three or four terminals, or a few more (a MOSFET's thermal nodes)
-			// with one or two transistors in it; many transistors behind more terminals are
-			// something else (an op-amp, a driver)
-			if len(e.ports) <= 4 || transistor_count(e) < 3 do return e.dev
+			// a transistor: three or four terminals, or a few more (a MOSFET's thermal nodes,
+			// a dual transistor) with one or two transistors in it; many transistors behind
+			// more terminals are something else (an op-amp, a driver). Nor is an input pair
+			// (TL071's two JFETs, the rest behavioural) or a chip of subcircuits (a load
+			// switch round its MOSFET)
+			sh := subckt_shape(e)
+			if (len(e.ports) <= 4 || sh.transistors < 3) && len(sh.pairs) == 0 && sh.calls <= len(e.ports) do return e.dev
 		}
-		if _, ok := opamp_symbol(e, e.name, ""); ok do return "OPAMP"
+		if _, ok := opamp_symbol(e, e.name, ""); ok do return "COMPARATOR" if e.comparator else "OPAMP"
 		return "SUB"
 	}
 	switch e.model_type {
@@ -253,18 +257,6 @@ entry_device :: proc(e: ^Lib_Entry) -> string {
 	case "VDMOS": return "PMOS" if strings.contains(lower(e.text), "pchan") else "NMOS"
 	}
 	return ""
-}
-
-@(private = "file")
-transistor_count :: proc(e: ^Lib_Entry) -> int {
-	n := 0
-	for l, i in spice_lines(e.text) {
-		if i == 0 || len(l) == 0 do continue
-		switch l[0] {
-		case 'M', 'm', 'Q', 'q', 'J', 'j': n += 1
-		}
-	}
-	return n
 }
 
 // A subcircuit with diodes in it that is a diode: two ports, or more (a dual diode, BAV99) of
@@ -295,6 +287,7 @@ entry_kind :: proc(e: ^Lib_Entry, dev, cat, desc, lt_type: string) -> string {
 	case "PJF": return "P-JFET"
 	case "SW": return "Switch"
 	case "OPAMP": return "Op-amp"
+	case "COMPARATOR": return "Comparator"
 	case "SUB": return "Subcircuit"
 	}
 	file := base_name(e.file) if e.origin != .Builtin else ""

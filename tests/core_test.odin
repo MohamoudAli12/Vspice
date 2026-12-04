@@ -553,6 +553,165 @@ D2 A2 K DINNER
 	testing.expectf(t, dual != nil && C.kind_def(dual.kind) != nil && C.kind_def(dual.kind).family == "Diodes", "DUALD: %v", dual)
 }
 
+// Subcircuits with transistors in them: a transistor model (also with ESD helpers, transistors in
+// parallel, or two in one package) keeps the transistor's kind; an op-amp of an input pair and
+// behavioural parts is an op-amp (its numbered ports in PSpice's order, as its circuit shows
+// them: opamp_numbered_ports), a chip of subcircuits round a MOSFET a subcircuit.
+@(test)
+catalog_transistor_subckts :: proc(t: ^testing.T) {
+	setup()
+	lib := `
+.SUBCKT JOPAMP 1 2 3 4 5
+C1 11 12 3.5p
+EGND 99 0 POLY(2) (3,0) (4,0) 0 .5 .5
+GA 6 0 11 12 282.8E-6
+ISS 3 10 DC 195.0E-6
+J1 11 2 10 JX
+J2 12 1 10 JX
+RD1 4 11 3.536E3
+RD2 4 12 3.536E3
+RO1 6 5 150
+.MODEL JX PJF(BETA=270u VTO=-1)
+.ENDS
+.SUBCKT QOPAMP 1 2 3 4 5
+GRE1 13 10 (13,10) 6.82E-4
+GRE2 14 10 (10,14) 6.83E-4
+IEE 3 10 DC 15.67E-6
+Q1 11 2 13 QX
+Q2 12 1 14 QX
+RC1 4 11 5.3k
+RC2 4 12 5.3k
+GA 6 0 11 12 188.5E-6
+RO1 6 5 62
+.MODEL QX NPN(BF=100)
+.ENDS
+.SUBCKT LOADSW VIN VOUT ON GND
+M1 VIN G VOUT VOUT NSW
+X1 ON GND G DRV
+X2 ON GND G DRV
+X3 VIN GND G DRV
+X4 VIN VOUT GND DRV
+X5 ON VOUT GND DRV
+.MODEL NSW NMOS(VTO=1 KP=10)
+.ENDS
+.SUBCKT DRV A B C
+R1 A B 1k
+R2 B C 1k
+.ENDS
+.SUBCKT JESD D G S VCH VCL
+J1 D G S NJE
+X1 D VCH VCL ESDC
+X2 G VCH VCL ESDC
+X3 S VCH VCL ESDC
+.MODEL NJE NJF(BETA=31m VTO=-1)
+.ENDS
+.SUBCKT ESDC OUT VCH VCL
+R1 OUT VCH 1G
+R2 OUT VCL 1G
+.ENDS
+.SUBCKT PARFET D G S
+M1 D1 G1 S1 S1 NPF
+M2 D1 G1 S1 S1 NPF
+RD D D1 1m
+RG G G1 1
+RS S S1 1m
+.MODEL NPF NMOS(VTO=2 KP=50)
+.ENDS
+.SUBCKT DUALQ C1 B1 E1 C2 B2 E2
+Q1 C1 B1 E1 QD
+Q2 C2 B2 E2 QD
+.MODEL QD PNP(BF=100)
+.ENDS
+`
+	C.parse_lib(lib, .Library, "/x/mixed.lib")
+	C.models_gen += 1
+	kind :: proc(name: string) -> string {
+		for &r in C.catalog_rows() do if r.key == name do return r.kind
+		return "(none)"
+	}
+	for c in ([?][2]string{{"jopamp", "Op-amp"}, {"qopamp", "Op-amp"}, {"loadsw", "Subcircuit"}, {"jesd", "N-JFET"}, {"parfet", "N-MOSFET"}, {"dualq", "PNP"}}) {
+		testing.expectf(t, kind(c[0]) == c[1], "%s: %s, expected %s", c[0], kind(c[0]), c[1])
+	}
+}
+
+// PSpice's op-amp macros with numbered ports: their roles from the comment over them, else in
+// PSpice's order, and only when the circuit shows them (an input pair at the two inputs, its
+// tail and loads at the supplies, the output apart). A comparator is one of its own, its roles
+// only from its comment; what a comment says spicy cannot read, or a circuit that is no op-amp,
+// keeps the numbers.
+@(test)
+opamp_numbered_ports :: proc(t: ^testing.T) {
+	setup()
+	// a JFET-input macro (TL071's) between "{IN+} {IN-} {VP} {VN} {OUT}" in the ports
+	macro :: proc(name, head, ports, inp, inn, vp, vn, out: string) -> string {
+		return fmt.tprintf(`%s
+.SUBCKT %s %s
+C1 11 12 3.5p
+EGND 99 0 POLY(2) (%s,0) (%s,0) 0 .5 .5
+GA 6 0 11 12 282.8E-6
+ISS %s 10 DC 195.0E-6
+J1 11 %s 10 JX
+J2 12 %s 10 JX
+RD1 %s 11 3.536E3
+RD2 %s 12 3.536E3
+R2 6 9 100k
+RO1 9 %s 150
+.MODEL JX PJF(BETA=270u VTO=-1)
+.ENDS
+`, head, name, ports, vp, vn, vp, inn, inp, vn, vn, out)
+	}
+	pspice_head :: `* CONNECTIONS:   NON-INVERTING INPUT
+*                | INVERTING INPUT
+*                | | POSITIVE POWER SUPPLY
+*                | | | NEGATIVE POWER SUPPLY
+*                | | | | OUTPUT
+*                | | | | |
+* PIN CONFIG: 1 2 3 4 5`
+	inv_first :: `* CONNECTIONS:   INVERTING INPUT
+*                | NON-INVERTING INPUT
+*                | | POSITIVE POWER SUPPLY
+*                | | | NEGATIVE POWER SUPPLY
+*                | | | | OUTPUT
+*                | | | | |`
+	lib := strings.concatenate({
+		macro("OANOTE", "*", "1 2 3 4 5", "1", "2", "3", "4", "5"),
+		macro("OACONN", pspice_head, "1 2 3 4 5", "1", "2", "3", "4", "5"),
+		macro("OAINV", inv_first, "1 2 3 4 5", "2", "1", "3", "4", "5"),
+		// LMH6642's "PINOUT ORDER -IN +IN VCC VEE OUT": the names, inverting input first
+		macro("OAPINOUT", "* PINOUT ORDER -IN +IN VCC VEE OUT\n* PINOUT ORDER  2   3   7   4   6", "2 3 7 4 6", "3", "2", "7", "4", "6"),
+		// a comparator's roles only from its comment
+		macro("CMPCONN", C.tcat("* TLC3702 VOLTAGE COMPARATOR MACROMODEL\n", pspice_head), "1 2 3 4 5", "1", "2", "3", "4", "5"),
+		macro("CMPNOTE", "* LOW POWER COMPARATOR", "1 2 3 4 5", "1", "2", "3", "4", "5"),
+		// a comment that speaks of the pins in a way spicy does not read: no guess
+		macro("OAUNREAD", "* INPUTS ON 1 AND 2, THE NON-INVERTING ONE SECOND", "1 2 3 4 5", "1", "2", "3", "4", "5"),
+		// the "output" on the pair's drain: no op-amp
+		macro("NOTOA", "*", "1 2 3 4 5", "1", "2", "3", "4", "11"),
+	}, context.temp_allocator)
+	C.parse_lib(lib, .Library, "/x/amps.lib")
+	C.models_gen += 1
+	kind :: proc(name: string) -> string {
+		for &r in C.catalog_rows() do if r.key == name do return r.kind
+		return "(none)"
+	}
+	pins :: proc(name: string) -> string {
+		e := C.lib_find(name)
+		return strings.join(e.pins, " ", context.temp_allocator) if e != nil else "(none)"
+	}
+	cases := [?][3]string {
+		{"oanote", "Op-amp", "In+ In- V+ V- Out"},
+		{"oaconn", "Op-amp", "In+ In- V+ V- Out"},
+		{"oainv", "Op-amp", "In- In+ V+ V- Out"},
+		{"oapinout", "Op-amp", "-IN +IN VCC VEE OUT"},
+		{"cmpconn", "Comparator", "In+ In- V+ V- Out"},
+		{"cmpnote", "Subcircuit", "1 2 3 4 5"},
+		{"oaunread", "Subcircuit", "1 2 3 4 5"},
+		{"notoa", "Subcircuit", "1 2 3 4 5"},
+	}
+	for c in cases {
+		testing.expectf(t, kind(c[0]) == c[1] && pins(c[0]) == c[2], "%s: %s [%s], expected %s [%s]", c[0], kind(c[0]), pins(c[0]), c[1], c[2])
+	}
+}
+
 @(test)
 datasheet_paths :: proc(t: ^testing.T) {
 	when ODIN_OS != .Windows {
