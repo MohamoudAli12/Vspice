@@ -24,11 +24,13 @@ Netlist :: struct {
 	steps:       []Step_Value, // the .step values: one simulator run each
 	has_fra:     bool, // a .fra line, right or wrong (its own errors say what is wrong)
 	fra:         Fra_Run, // a .fra: one simulator run per frequency (its slices temporary)
+	random:      bool, // values with mc(), gauss(), flat() or wc(): drawn for each run (random_values.odin)
 }
 
 // Builds the netlist of a schematic for a simulator.
-// With a .fra, the netlist of its fra_point-th frequency.
-netlist_build :: proc(s: ^Schematic, sim: ^Simulator_Def, title: string, base_dir := "", fra_point := 0) -> Netlist {
+// With a .fra, the netlist of its fra_point-th frequency; draw: what the random functions'
+// numbers depend on (a .step run's value).
+netlist_build :: proc(s: ^Schematic, sim: ^Simulator_Def, title: string, base_dir := "", fra_point := 0, draw := Random_Run{}) -> Netlist {
 	nl: Netlist
 	nl.base_dir = base_dir
 	nl.local = sch_models(s, sim, base_dir)
@@ -45,7 +47,9 @@ netlist_build :: proc(s: ^Schematic, sim: ^Simulator_Def, title: string, base_di
 	// the FRA part a 0 V source; with a .fra the transient of one frequency
 	sf := fra_schematic(&nl, s, sim, fra_point)
 	// LTspice's .tran … startup: the sources ramped up in a copy of the schematic
-	sw := startup_schematic(&nl, sf) if tran_startup(sf, sim) else sf
+	sw0 := startup_schematic(&nl, sf) if tran_startup(sf, sim) else sf
+	// mc(), gauss() …: their numbers drawn
+	sw := random_schematic(&nl, sw0, draw)
 	if sim.dialect == .Vacask {
 		nl.text = netlist_vacask(&nl, sw, sim, title)
 	} else {

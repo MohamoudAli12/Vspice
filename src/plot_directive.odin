@@ -48,8 +48,9 @@ card_lines :: proc(s: ^Schematic, sim: ^Simulator_Def, card: string) -> []string
 	return out[:]
 }
 
-// The comma-separated expressions of a .plot argument list, commas inside parentheses kept.
-plot_split :: proc(args: string) -> []string {
+// The comma-separated parts of a list (a .plot's expressions, a call's arguments), commas inside
+// parentheses kept.
+comma_split :: proc(args: string) -> []string {
 	out := make([dynamic]string, context.temp_allocator)
 	depth, start := 0, 0
 	for i := 0; i < len(args); i += 1 {
@@ -73,7 +74,7 @@ plot_split :: proc(args: string) -> []string {
 plot_requests :: proc(s: ^Schematic, sim: ^Simulator_Def) -> []string {
 	out := make([dynamic]string, context.temp_allocator)
 	for args in card_lines(s, sim, ".plot") {
-		for e in plot_split(args) do append(&out, e)
+		for e in comma_split(args) do append(&out, e)
 	}
 	return out[:]
 }

@@ -1,0 +1,19 @@
+;; spicy schematic (EDN)
+{:spicy-schematic 1
+ :components [{:symbol "voltage" :ref "V1" :value "PULSE(0 1 0 1n 1n 5u 10u)" :at [0 0]}
+              {:symbol "res" :ref "R1" :value "{mc(1k,tol)}" :at [320 -48] :rot 90}
+              {:symbol "cap" :ref "C1" :value "{mc(1n,tol)}" :at [416 16]}]
+ :wires [[0 -32 224 -32] [0 96 0 128] [0 128 432 128] [0 16 0 -32]
+         [432 128 432 80] [432 16 432 -32] [144 -80 144 -32] [304 -32 432 -32]
+         [336 -80 336 -32]]
+ :flags [{:name "0" :at [0 128]}
+         {:name "in" :at [144 -64] :rot 14}
+         {:name "out" :at [336 -64] :rot 14}]
+ :texts [{:at [0 176] :text "Monte Carlo: R1 and C1 within ±5 % (mc), 50 runs, each with its own values. The traces of every run are drawn in one plot (:step-runs :separate in settings.edn: each run in a plot of its own); the measurement table gives the rise time of each run, and their mean, σ, min and max."}
+         {:at [0 208] :text ".param tol=0.05" :directive true}
+         {:at [0 240] :text ".step param run 1 50 1" :directive true}
+         {:at [0 272] :text "mc(x,y): x·(1 ± y) uniform · gauss(x): normal, σ = x · flat(x): −x … x · wc(x,y): x·(1 − y) or x·(1 + y), by the bits of run (.step param run -1 3 1: nominal, then all four corners of two parts)"}
+         {:at [0 304] :text ".tran 20n 10u" :directive true}
+         {:at [0 336] :text ".plot V(out)" :directive true}
+         {:at [0 368] :text ".meas tran trise TRIG V(out) VAL=0.1 RISE=1 TARG V(out) VAL=0.9 RISE=1" :directive true}]
+ :waves {:plot "" :panes []}}

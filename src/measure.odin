@@ -244,8 +244,9 @@ meas_at :: proc(x, y: []f64, at: f64) -> (f64, bool) {
 }
 
 // The result of one measurement over one plot: its line, or the reason it cannot be made.
-meas_on_plot :: proc(m: ^Meas, p: ^Plot, sch: ^Schematic, sim: ^Simulator_Def) -> (line, err: string) {
-	if len(p.vecs) == 0 || p.npoints < 2 do return "", "the analysis has too few points"
+// value and unit: the result as a number (the statistics of a Monte Carlo run).
+meas_on_plot :: proc(m: ^Meas, p: ^Plot, sch: ^Schematic, sim: ^Simulator_Def) -> (line, err: string, value: f64, unit: string) {
+	if len(p.vecs) == 0 || p.npoints < 2 do return "", "the analysis has too few points", 0, ""
 	x := p.vecs[0].re
 	xunit := p.vecs[0].unit
 	res := expr_eval(m.expr, p, sch, sim)
@@ -255,10 +256,10 @@ meas_on_plot :: proc(m: ^Meas, p: ^Plot, sch: ^Schematic, sim: ^Simulator_Def) -
 	}
 	if len(res.err) > 0 {
 		defer delete(res.err)
-		return "", strings.clone(res.err, context.temp_allocator)
+		return "", strings.clone(res.err, context.temp_allocator), 0, ""
 	}
 	defer delete(res.unit)
-	unit := res.unit
+	unit = strings.clone(res.unit, context.temp_allocator) // res.unit is freed on return
 	y := meas_values(res)
 	in_range := proc(xv: f64, m: ^Meas) -> bool {
 		return (!m.has_from || xv >= m.from) && (!m.has_to || xv <= m.to)
@@ -275,17 +276,17 @@ meas_on_plot :: proc(m: ^Meas, p: ^Plot, sch: ^Schematic, sim: ^Simulator_Def) -
 			}
 			lo, hi = min(lo, y[i]), max(hi, y[i])
 		}
-		if !found do return "", "no points between FROM and TO"
+		if !found do return "", "no points between FROM and TO", 0, ""
 		switch m.op {
 		case "PP":
-			return fmt.tprintf("%s = %s", m.name, fmt_eng(hi - lo, unit)), ""
+			return fmt.tprintf("%s = %s", m.name, fmt_eng(hi - lo, unit)), "", hi - lo, unit
 		case "MAX", "MIN":
 			best = hi if m.op == "MAX" else lo
 			for i in 0 ..< len(y) do if in_range(x[i], m) && y[i] == best {
 				at_x = x[i]
 				break
 			}
-			return fmt.tprintf("%s = %s at %s", m.name, fmt_eng(best, unit), fmt_eng(at_x, xunit)), ""
+			return fmt.tprintf("%s = %s at %s", m.name, fmt_eng(best, unit), fmt_eng(at_x, xunit)), "", best, unit
 		}
 	case "AVG", "RMS", "INTEG":
 		// trapezoids over the points in range
@@ -301,18 +302,18 @@ meas_on_plot :: proc(m: ^Meas, p: ^Plot, sch: ^Schematic, sim: ^Simulator_Def) -
 			}
 			prev = i
 		}
-		if span <= 0 do return "", "no range to measure over"
+		if span <= 0 do return "", "no range to measure over", 0, ""
 		switch m.op {
 		case "INTEG":
-			return fmt.tprintf("%s = %s", m.name, fmt_eng(sum, unit_mul(unit, xunit))), ""
+			return fmt.tprintf("%s = %s", m.name, fmt_eng(sum, unit_mul(unit, xunit))), "", sum, unit_mul(unit, xunit)
 		case "AVG":
-			return fmt.tprintf("%s = %s", m.name, fmt_eng(sum / span, unit)), ""
+			return fmt.tprintf("%s = %s", m.name, fmt_eng(sum / span, unit)), "", sum / span, unit
 		}
-		return fmt.tprintf("%s = %s", m.name, fmt_eng(math.sqrt(sq / span), unit)), ""
+		return fmt.tprintf("%s = %s", m.name, fmt_eng(math.sqrt(sq / span), unit)), "", math.sqrt(sq / span), unit
 	case "FIND":
 		v, ok := meas_at(x, y, m.at)
-		if !ok do return "", fmt.tprintf("AT=%s is outside the run", fmt_eng(m.at, xunit))
-		return fmt.tprintf("%s = %s at %s", m.name, fmt_eng(v, unit), fmt_eng(m.at, xunit)), ""
+		if !ok do return "", fmt.tprintf("AT=%s is outside the run", fmt_eng(m.at, xunit)), 0, ""
+		return fmt.tprintf("%s = %s at %s", m.name, fmt_eng(v, unit), fmt_eng(m.at, xunit)), "", v, unit
 	case "TRIG":
 		tres := expr_eval(m.targ, p, sch, sim)
 		defer {
@@ -322,16 +323,16 @@ meas_on_plot :: proc(m: ^Meas, p: ^Plot, sch: ^Schematic, sim: ^Simulator_Def) -
 		}
 		if len(tres.err) > 0 {
 			defer delete(tres.err)
-			return "", strings.clone(tres.err, context.temp_allocator)
+			return "", strings.clone(tres.err, context.temp_allocator), 0, ""
 		}
 		ty := meas_values(tres)
 		t1, ok1 := meas_cross(x, y, m.val, m.edge, m.n, x[0])
-		if !ok1 do return "", fmt.tprintf("the trigger %s never crosses VAL=%s", m.expr, fmt_eng(m.val, unit))
+		if !ok1 do return "", fmt.tprintf("the trigger %s never crosses VAL=%s", m.expr, fmt_eng(m.val, unit)), 0, ""
 		t2, ok2 := meas_cross(x, ty, m.targ_val, m.targ_edge, m.targ_n, t1)
-		if !ok2 do return "", fmt.tprintf("the target %s never crosses VAL=%s after %s", m.targ, fmt_eng(m.targ_val, tres.unit), fmt_eng(t1, xunit))
-		return fmt.tprintf("%s = %s", m.name, fmt_eng(t2 - t1, xunit)), ""
+		if !ok2 do return "", fmt.tprintf("the target %s never crosses VAL=%s after %s", m.targ, fmt_eng(m.targ_val, tres.unit), fmt_eng(t1, xunit)), 0, ""
+		return fmt.tprintf("%s = %s", m.name, fmt_eng(t2 - t1, xunit)), "", t2 - t1, xunit
 	}
-	return "", "unknown measurement"
+	return "", "unknown measurement", 0, ""
 }
 
 // Every measurement of the run, over each plot of its analysis (a .step run has one per value).
@@ -343,19 +344,31 @@ meas_run :: proc(r: ^Run, sch: ^Schematic, sim: ^Simulator_Def) {
 			continue
 		}
 		made := false
+		values := make([dynamic]f64, context.temp_allocator)
+		vunit := ""
+		first_row, first_line := len(r.meas_rows), len(r.measures)
 		for &p in r.plots do if plot_kind(&p) == m.analysis {
 			made = true
-			res, msg := meas_on_plot(&m, &p, sch, sim)
+			res, msg, value, unit := meas_on_plot(&m, &p, sch, sim)
 			if len(msg) > 0 {
 				append(&r.warnings, strings.clone(fmt.tprintf(".meas \"%s\": %s", m.name, msg)))
 				continue
 			}
+			append(&values, value)
+			vunit = unit
 			append(&r.measures, strings.clone(fmt.tprintf("%s  (%s)", res, p.name)))
 			measure := tcat(m.op, " ", m.expr) if len(m.targ) == 0 else tcat(m.op, " ", m.expr, " → ", m.targ)
 			result := strings.trim_prefix(res, tcat(m.name, " = "))
 			append(&r.meas_rows, Meas_Row{name = strings.clone(m.name), measure = strings.clone(measure), result = strings.clone(result), analysis = strings.clone(p.name)})
 		}
 		if !made do append(&r.warnings, strings.clone(fmt.tprintf(".meas \"%s\": the run has no %s analysis. Correct: add a .%s directive", m.name, m.analysis, m.analysis)))
+		// a Monte Carlo run: the spread of the measurement over its runs, before them
+		if r.random && len(values) > 1 {
+			st := stats_of(values[:])
+			result := fmt.tprintf("mean %s, σ %s (%.3g %%), min %s, max %s", fmt_eng(st.mean, vunit), fmt_eng(st.sigma, vunit), 100 * st.sigma / abs(st.mean) if st.mean != 0 else 0, fmt_eng(st.lo, vunit), fmt_eng(st.hi, vunit))
+			inject_at(&r.measures, first_line, strings.clone(fmt.tprintf("%s over %d runs: %s", m.name, st.n, result)))
+			inject_at(&r.meas_rows, first_row, Meas_Row{name = strings.clone(m.name), measure = strings.clone(fmt.tprintf("over %d runs", st.n)), result = strings.clone(result), analysis = strings.clone("Monte Carlo")})
+		}
 	}
 	if len(r.measures) > 0 {
 		old := r.log_text

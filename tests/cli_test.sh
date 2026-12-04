@@ -259,6 +259,21 @@ check "K: vacask"            "$bin" --netlist "$work/coupling.edn" --sim vacask 
 sed 's|{:symbol "coupling" :ref "K1" :value "L1 L2 0.999" :at \[0 192\]}|{:symbol "coupling" :ref "K1" :value "L1 L2 L3 0.9" :at [0 192]}\n              {:symbol "ind" :ref "L3" :value "1m" :at [288 0]}|' "$work/coupling.edn" >"$work/coupling3.edn"
 check "K: three, SPICE"      "$bin" --netlist "$work/coupling3.edn" "K1 L1 L2 L3 0.9"
 check "K: three, pair 2-3"   "$bin" --netlist "$work/coupling3.edn" --sim vacask 'k1_2_3 () mutual k=0.9 ind1="l2" ind2="l3"'
+# Monte Carlo: mc() … drawn by spicy into the netlist (no simulator reads LTspice's functions)
+mc=$("$bin" --netlist "$work/monte_carlo.edn" 2>&1)
+if printf '%s' "$mc" | grep -qi 'mc('; then fail "monte carlo: drawn"; else pass "monte carlo: drawn"; fi
+check_text "monte carlo: expression"  "R1 out in {((1k)*(1+(tol)*(" "$mc"
+# wc(): run -1 nominal, then bit 0 of the run for the first, bit 1 for the second
+cat >"$work/wc.edn" <<'EOS'
+{:spicy-schematic 1
+ :components [{:symbol "voltage" :ref "V1" :value "1" :at [0 0]}
+              {:symbol "res" :ref "R1" :value "{wc(1k,0.1)}" :at [96 0]}
+              {:symbol "res" :ref "R2" :value "{wc(1k,0.1)}" :at [192 0]}]
+ :flags [{:name "a" :at [0 16]} {:name "0" :at [0 96]} {:name "a" :at [112 16]} {:name "0" :at [112 96]}
+         {:name "a" :at [208 16]} {:name "0" :at [208 96]}]
+ :texts [{:at [0 200] :text ".dc V1 1 2 1\n.step param run -1 3 1\n.meas dc i1 FIND I(R1) AT=1\n.meas dc i2 FIND I(R2) AT=1" :directive true}]}
+EOS
+check "wc: nominal"           "$bin" --netlist "$work/wc.edn" "R1 a 0 {1000}"
 # an analysis short of what every simulator needs: an error before the run (ngspice ran
 # ".ac dec 1 100Meg" and gave 4 points of nothing, Xyce refused it)
 badac() { sed "s|.ac dec 200 1k 3G|$1|" "$work/ferrite.edn" >"$work/badac.edn"; }
@@ -1649,6 +1664,11 @@ if command -v ngspice >/dev/null 2>&1; then
 	check "ngspice M bulk -2 V"  "$bin" --text --run "$work/mos4.edn" "  v(d2)                        4.831 V"
 	check "ngspice K"            "$bin" --text --run "$work/coupling.edn" "measure vs = 997.9 mV at 10 kHz"
 	check "ngspice ferrite at 100 MHz" "$bin" --text --run "$work/ferrite.edn" "measure z100 = 604.9 V at 100 MHz"
+	check "ngspice monte carlo" "$bin" --text --run "$work/monte_carlo.edn" "measure trise over 50 runs: mean 2.19"
+	check "ngspice wc corner 0" "$bin" --text --run "$work/wc.edn" "measure i1 = 1.111 mA at 1 V  (DC transfer characteristic [run=0])"
+	check "ngspice wc corner 1" "$bin" --text --run "$work/wc.edn" "measure i1 = 909.1 µA at 1 V  (DC transfer characteristic [run=1])"
+	check "ngspice wc corner 2" "$bin" --text --run "$work/wc.edn" "measure i2 = 909.1 µA at 1 V  (DC transfer characteristic [run=2])"
+	check "ngspice wc nominal" "$bin" --text --run "$work/wc.edn" "measure i1 = 1 mA at 1 V  (DC transfer characteristic [run=-1])"
 	check "ngspice I(I1) in .ac" "$bin" --text --run "$work/ferrite.edn" "measure ii1 = 1 A at 100 MHz"
 	check "ngspice I(FB1) in .ac" "$bin" --text --run "$work/ferrite.edn" "measure ifb1 = 1 A at 100 MHz"
 	check "ngspice ferrite peak"   "$bin" --text --run "$work/ferrite.edn" "measure zpk = 800.1 V"
@@ -1736,6 +1756,11 @@ if command -v Xyce >/dev/null 2>&1; then
 	check "xyce M bulk -2 V"  "$bin" --text --run "$work/mos4.edn" --sim xyce "  D2                           4.831 V"
 	check "xyce K"            "$bin" --text --run "$work/coupling.edn" --sim xyce "measure vs = 997.9 mV at 10 kHz"
 	check "xyce ferrite at 100 MHz" "$bin" --text --run "$work/ferrite.edn" --sim xyce "measure z100 = 604.9 V at 100 MHz"
+	check "xyce monte carlo" "$bin" --text --run "$work/monte_carlo.edn" --sim xyce "measure trise over 50 runs: mean 2.19"
+	check "xyce wc corner 0" "$bin" --text --run "$work/wc.edn" --sim xyce "measure i1 = 1.111 mA at 1 V  (DC transfer characteristic [run=0])"
+	check "xyce wc corner 1" "$bin" --text --run "$work/wc.edn" --sim xyce "measure i1 = 909.1 µA at 1 V  (DC transfer characteristic [run=1])"
+	check "xyce wc corner 2" "$bin" --text --run "$work/wc.edn" --sim xyce "measure i2 = 909.1 µA at 1 V  (DC transfer characteristic [run=2])"
+	check "xyce wc nominal" "$bin" --text --run "$work/wc.edn" --sim xyce "measure i1 = 1 mA at 1 V  (DC transfer characteristic [run=-1])"
 	check "xyce I(I1) in .ac" "$bin" --text --run "$work/ferrite.edn" --sim xyce "measure ii1 = 1 A at 100 MHz"
 	check "xyce I(FB1) in .ac" "$bin" --text --run "$work/ferrite.edn" --sim xyce "measure ifb1 = 1 A at 100 MHz"
 	check "xyce ferrite peak"   "$bin" --text --run "$work/ferrite.edn" --sim xyce "measure zpk = 800.1 V"
@@ -1794,6 +1819,11 @@ if command -v vacask >/dev/null 2>&1; then
 	check "vacask M bulk -2 V"  "$bin" --text --run "$work/mos4.edn" --sim vacask "  d2                           4.831 V"
 	check "vacask K"            "$bin" --text --run "$work/coupling.edn" --sim vacask "measure vs = 997.9 mV at 10 kHz"
 	check "vacask ferrite at 100 MHz" "$bin" --text --run "$work/ferrite.edn" --sim vacask "measure z100 = 604.9 V at 100 MHz"
+	check "vacask monte carlo" "$bin" --text --run "$work/monte_carlo.edn" --sim vacask "measure trise over 50 runs: mean 2.19"
+	check "vacask wc corner 0" "$bin" --text --run "$work/wc.edn" --sim vacask "measure i1 = 1.111 mA at 1 V  (DC transfer characteristic [run=0])"
+	check "vacask wc corner 1" "$bin" --text --run "$work/wc.edn" --sim vacask "measure i1 = 909.1 µA at 1 V  (DC transfer characteristic [run=1])"
+	check "vacask wc corner 2" "$bin" --text --run "$work/wc.edn" --sim vacask "measure i2 = 909.1 µA at 1 V  (DC transfer characteristic [run=2])"
+	check "vacask wc nominal" "$bin" --text --run "$work/wc.edn" --sim vacask "measure i1 = 1 mA at 1 V  (DC transfer characteristic [run=-1])"
 	check "vacask I(I1) in .ac" "$bin" --text --run "$work/ferrite.edn" --sim vacask "measure ii1 = 1 A at 100 MHz"
 	check "vacask I(FB1) in .ac" "$bin" --text --run "$work/ferrite.edn" --sim vacask "measure ifb1 = 1 A at 100 MHz"
 	check "vacask ferrite peak"   "$bin" --text --run "$work/ferrite.edn" --sim vacask "measure zpk = 800.1 V"

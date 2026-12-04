@@ -123,12 +123,12 @@ measurements :: proc(t: ^testing.T) {
 	for c in cases {
 		m, err := C.meas_parse(c.src)
 		testing.expect_value(t, err, "")
-		line, e2 := C.meas_on_plot(&m, &p, nil, ng)
+		line, e2, _, _ := C.meas_on_plot(&m, &p, nil, ng)
 		testing.expectf(t, len(e2) == 0 && line == c.want, "%s: got %q (%s), want %q", c.src, line, e2, c.want)
 	}
 	// a point outside the waveform
 	m, _ := C.meas_parse("tran x FIND V(out) AT=9")
-	_, e3 := C.meas_on_plot(&m, &p, nil, ng)
+	_, e3, _, _ := C.meas_on_plot(&m, &p, nil, ng)
 	testing.expect(t, strings.contains(e3, "outside"), e3)
 }
 

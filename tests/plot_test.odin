@@ -18,7 +18,7 @@ plot_lines :: proc(t: ^testing.T) {
 	args4, ok4 := C.plot_line_args(".plot")
 	testing.expect(t, ok4)
 	testing.expect_value(t, args4, "")
-	parts := C.plot_split("V(a,b), I(R1) ,V(out)*2")
+	parts := C.comma_split("V(a,b), I(R1) ,V(out)*2")
 	testing.expect_value(t, len(parts), 3)
 	if len(parts) == 3 {
 		testing.expect_value(t, parts[0], "V(a,b)")
@@ -262,4 +262,13 @@ xyce_noise_reference :: proc(t: ^testing.T) {
 	s3 := rc_with_plot(".noise V(out,in) V1 dec 5 10 1Meg")
 	nl3 := C.netlist_build(&s3, ng, "rc")
 	for e in nl3.errors do testing.expectf(t, !strings.contains(e, "reference node"), "V(out,ref) refused on ngspice: %s", e)
+}
+
+// A trace in two runs of a .step: the same curve on other time points is no difference.
+@(test)
+curves_differ_test :: proc(t: ^testing.T) {
+	x0 := []f64{0, 1, 2, 3}
+	y0 := []f64{0, 1, 2, 3}
+	testing.expect(t, !C.curves_differ(x0, y0, {0, 0.5, 1.5, 2.25, 3}, {0, 0.5, 1.5, 2.25, 3}))
+	testing.expect(t, C.curves_differ(x0, y0, {0, 1.5, 3}, {0, 1.6, 3}))
 }

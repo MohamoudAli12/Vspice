@@ -28,6 +28,11 @@ LAYOUT_NAMES := [Layout]string{.Waves_Top = "waves-top", .Waves_Right = "waves-r
 Show_Waves :: enum u8 {After_Run, Always, Never}
 SHOW_WAVES_NAMES := [Show_Waves]string{.After_Run = "after-run", .Always = "always", .Never = "never"}
 
+// A .step run in the waveform viewer: every run in one plot (one entry in the analysis list), or
+// each run an entry of its own that shows that run only.
+Step_Runs :: enum u8 {Together, Separate}
+STEP_RUNS_NAMES := [Step_Runs]string{.Together = "together", .Separate = "separate"}
+
 // Where a run's files go: beside the schematic, in the state folder, or a folder of its own
 // (Settings.output_dir).
 Output_Place :: enum u8 {Beside_Schematic, State_Folder, Folder}
@@ -105,6 +110,7 @@ Settings :: struct {
 	w_snap:           bool,
 	w_cursor_box:     bool,
 	w_ac_display:     string,
+	w_step_runs:      Step_Runs,
 	w_phase_dashed:   bool,
 	w_phase_unwrap:   bool,
 	w_decimate:       bool,
@@ -399,6 +405,7 @@ settings_apply :: proc() {
 	s.w_snap = cfg_b("waveform", "snap-to-trace")
 	s.w_cursor_box = cfg_s("waveform", "cursor-readout") != "statusbar"
 	s.w_ac_display = cfg_s("waveform", "ac-display")
+	s.w_step_runs = cfg_enum(STEP_RUNS_NAMES, Step_Runs.Together, "waveform", "step-runs")
 	s.w_phase_dashed = cfg_b("waveform", "phase-dashed")
 	s.w_phase_unwrap = cfg_b("waveform", "phase-unwrap")
 	s.w_decimate = cfg_b("waveform", "decimate")

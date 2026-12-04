@@ -83,6 +83,8 @@
   :cursor-readout    :box      ; :box (floating box in the pane corner) or :statusbar
   :ac-display        :bode     ; :bode (magnitude in dB + phase), :bode-split (phase in a plot below), :magnitude, :db, :phase, :real-imag
   :phase-dashed      true      ; phase traces dashed (Bode plots)
+  :step-runs         :together ; a .step run: :together (every run in one plot, one entry in the
+                               ; analysis list) or :separate (each run an entry of its own, showing that run)
   :phase-unwrap      true
   :decimate          true      ; draw min/max per pixel column (very long traces stay fast)
   :y-margin          0.06      ; empty space above and below the traces on autoscale

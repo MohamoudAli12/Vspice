@@ -341,3 +341,26 @@ sanitize :: proc(s: string) -> string {
 	}
 	return strings.to_string(b)
 }
+
+// Count, mean, sample standard deviation and range of a list of numbers (a measurement over the
+// runs of a Monte Carlo analysis).
+Stats :: struct {
+	n:                    int,
+	mean, sigma, lo, hi: f64,
+}
+
+stats_of :: proc(xs: []f64) -> (s: Stats) {
+	s.n = len(xs)
+	if s.n == 0 do return
+	s.lo, s.hi = xs[0], xs[0]
+	for x in xs {
+		s.mean += x
+		s.lo, s.hi = min(s.lo, x), max(s.hi, x)
+	}
+	s.mean /= f64(s.n)
+	if s.n > 1 {
+		for x in xs do s.sigma += (x - s.mean) * (x - s.mean)
+		s.sigma = math.sqrt(s.sigma / f64(s.n - 1))
+	}
+	return
+}

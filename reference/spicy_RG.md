@@ -11,8 +11,9 @@ Contents
    - 2.1 `.plot`
    - 2.2 `.meas`
    - 2.3 `.step`
-   - 2.4 `.noise`
-   - 2.5 `.fra` and the FRA part
+   - 2.4 Monte Carlo and worst case
+   - 2.5 `.noise`
+   - 2.6 `.fra` and the FRA part
 3. Trace expressions
    - 3.1 Vectors and probes
    - 3.2 Arithmetic and comparison operators
@@ -168,8 +169,15 @@ or `ph()` in `EXPR` to measure another quantity.
 
 **Description**
 
-`.step` runs the simulator once for each value of a parameter. The runs are labelled by value in
-the viewer. spicy runs the steps itself, so the same line works on all three simulators. Each run
+`.step` runs the simulator once for each value of a parameter. The analysis list has one entry for
+all the runs ("Transient Analysis (50 runs)"), and the viewer draws a trace in every run in one
+plot: the first run on top in the trace's colour, the others thinner under it, each in a colour of
+its own. When several traces in a pane differ from run to run, each run is a shade of its
+trace's colour instead, so the runs stay with their trace; a trace the same in every run (the
+input source's voltage) does not count. With
+`:step-runs :separate` in the `:waveform` section of `settings.edn`, each run is an entry of its
+own in the list ("Transient Analysis [R=2k]"), showing that run only. The measurement table gives a `.meas` for each run,
+labelled by value. spicy runs the steps itself, so the same line works on all three simulators. Each run
 gets its own netlist, with the value set where the netlist defines the parameter:
 
 - `.param NAME=value` (ngspice and Xyce), or `NAME=value` in `parameters` (VACASK), is changed in
@@ -196,7 +204,62 @@ gets its own netlist, with the value set where the netlist defines the parameter
 
 ---
 
-### 2.4 `.noise`
+### 2.4 Monte Carlo and worst case
+
+**Syntax**, in part values and directives, as in LTspice:
+
+| Function | Value |
+|---|---|
+| `mc(x, y)` | `x·(1 + y·u)`, `u` uniform in −1 … 1: `x` within ±`y` (a tolerance) |
+| `flat(x)` | uniform in −`x` … `x` |
+| `gauss(x)` | normal, mean 0, σ = `x` |
+| `wc(x, y)` | `x·(1 − y)` or `x·(1 + y)`: the worst cases, by the run number |
+
+**Description**
+
+A Monte Carlo analysis is a `.step` with these functions in the values; the stepped parameter
+need not be used anywhere:
+
+```
+R1 … {mc(1k, tol)}
+C1 … {mc(1n, tol)}
+.param tol=0.05
+.step param run 1 100 1
+```
+
+spicy draws the numbers and writes them into each run's netlist, so the same schematic runs on all
+three simulators, with the same numbers on each. A function whose arguments are numbers becomes a
+number (`R1 out in {1041.7}`); one with a parameter in them becomes an expression with the drawn
+number in it (`{((1k)*(1+(tol)*(-0.98)))}`). A function outside braces gets braces.
+
+- Each place a function is written draws its own number: `R1 {mc(1k,0.01)}` and
+  `R2 {mc(1k,0.01)}` differ. A `.param` with a function gives every part that uses it the same
+  number (matched parts).
+- The numbers follow from the run's `.step` value, not from the time: a run repeats with the same
+  numbers, and `.step param run 101 200 1` draws others than `1 100 1`.
+- `wc`: the k-th `wc()` in the schematic (parts in order, then directives) is `x·(1 + y)` when bit
+  k of the run number is set, else `x·(1 − y)`. The run number is the `.step` value. Runs 0 to
+  2^N − 1 go through every corner of N parts; run −1, and a run without `.step`, is the nominal
+  `x`: `.step param run -1 3 1` for two parts.
+- Without `.step` the functions are drawn once (`--netlist` shows that netlist).
+- ngspice's `gauss(nom, rvar, sigma)` (three arguments) and a model's `mc=` parameter are left as
+  they are.
+
+**Results**
+
+Every run's traces are drawn (section 2.3). Each `.meas` gives one row per run and, first, a
+**Monte Carlo** row over all runs: the mean, the standard deviation σ (also as a percentage of the
+mean), the minimum and the maximum:
+
+```
+trise over 50 runs: mean 2.192 µs, σ 92.8 ns (4.23 %), min 1.999 µs, max 2.39 µs
+```
+
+See `examples/monte_carlo.edn`.
+
+---
+
+### 2.5 `.noise`
 
 **Syntax**
 
@@ -242,7 +305,7 @@ Show them with `.plot onoise_spectrum` or `.plot inoise_spectrum`.
 
 ---
 
-### 2.5 `.fra` and the FRA part
+### 2.6 `.fra` and the FRA part
 
 **Syntax**
 
@@ -990,6 +1053,7 @@ the schematics explain each line. All of them run on ngspice, Xyce and VACASK.
 | `expressions.edn` | Comparisons, `if()`, `min`, `max`, `abs`, `sqrt`, `d()` and `int()` |
 | `meas.edn` | Every `.meas` form: `MAX`, `MIN`, `AVG`, `RMS`, `PP`, `INTEG` with and without `FROM`/`TO`, `FIND`, and `TRIG`/`TARG` with `RISE`, `FALL` and `CROSS` |
 | `step.edn` | `.step param` with a list; the start/stop/increment form is in a comment |
+| `monte_carlo.edn` | Monte Carlo: an RC low-pass with ±5 % parts (`mc`), 50 runs, the rise time's mean and σ |
 | `noise.edn` | `.noise` with both spectra; `oct`, `lin` and `V(out,ref)` are in comments |
 | `fra_loop.edn` | `.fra` on an op-amp regulator with a second pole: crossover 1.7 MHz, 43° of phase margin |
 | `uopamp.edn` | The universal op-amps on ±5 V: level 2 (0.5 V/µs, `rail=0.5`) slew-limited and clipping at ±4.5 V, level 1 linear |

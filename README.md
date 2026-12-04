@@ -36,7 +36,8 @@ Symbols, models and default settings are built into the binary, so nothing else 
 ### Simulation
 - Supports **ngspice**, **Xyce** and **VACASK**, and you can switch between them with **F7**. spicy translates the netlist to VACASK's own language automatically.
 - Simulations run as a separate process, so a simulator crash can't take spicy down.
-- **`.step param R list 1k 2k 4.7k`** or **`.step param R 1k 10k 1k`** (start, stop, increment): one run per value, with the plots labelled by value, on all three simulators. The start, stop and increment form gives at most 500 values.
+- **`.step param R list 1k 2k 4.7k`** or **`.step param R 1k 10k 1k`** (start, stop, increment): one run per value, with the plots labelled by value, on all three simulators; every run's traces are drawn together in one plot, or each run in a plot of its own with `:step-runs :separate` in `settings.edn`. The start, stop and increment form gives at most 500 values.
+- **Monte Carlo and worst case**, as in LTspice: `{mc(1k,tol)}`, `gauss()`, `flat()` and `wc()` in values, with `.step param run 1 100 1`. spicy draws the numbers, so the runs are the same on every simulator; each `.meas` also gives its mean, σ, min and max over the runs.
 - **`.noise V(out) V1 dec 10 10 1Meg`** works with all three simulators and gives the output and input noise spectral density in V/√Hz (`onoise_spectrum`, `inoise_spectrum`). Show it with `.plot onoise_spectrum`: each analysis shows the `.plot` traces it can evaluate, and **Tab** switches to the others. Xyce runs only its `.noise` analysis per netlist, so spicy warns when other analyses are in the same schematic.
 - **`.fra 100 100k`** measures the **loop gain** of a feedback loop, such as a switching power supply's, in the time domain, as a bench frequency response analyser does. Put an **FRA injection** part (*Sources*) in series in the loop, with OUT to the output and FB to the feedback divider. spicy runs one transient per frequency in parallel and shows `loop_gain` as a Bode plot, with the **crossover, phase margin and gain margin**. The injection starts at the stop time of your `.tran` (the start-up), or at `settle=`. *Simulate › Edit simulation command › FRA* fills in the line. This works with all three simulators.
 - Optionally re-run on every save, set a run timeout, add extra libraries or SPICE lines to every netlist.
@@ -169,6 +170,7 @@ One example per feature shows every form it takes, with comments in the schemati
 | `examples/expressions.edn` | Comparisons, `if()`, `min`, `max`, `abs`, `sqrt`, `d()` and `int()` |
 | `examples/meas.edn` | `.meas`: `MAX`, `MIN`, `AVG`, `RMS`, `PP`, `INTEG`, `FIND`, and `TRIG`/`TARG` with `RISE`, `FALL` and `CROSS` |
 | `examples/step.edn` | `.step param` with a list, and the start/stop/increment form in a comment |
+| `examples/monte_carlo.edn` | Monte Carlo: ±5 % parts (`mc`), 50 runs, the rise time's mean and σ |
 | `examples/noise.edn` | `.noise` with both spectra; other sweeps and the reference node in comments |
 | `examples/fra_loop.edn` | `.fra`: the loop gain of an op-amp regulator with the FRA part in its loop, crossover and margins |
 | `examples/uopamp.edn` | The universal op-amps: level 2 slew-limited and clipping at its rails beside a linear level 1 |

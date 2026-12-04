@@ -147,6 +147,15 @@ param_value_span :: proc(l, name: string) -> (a, b: int, ok: bool) {
 	return 0, 0, false
 }
 
+// What the random functions of the k-th .step run draw from: its value, and wc()'s run number
+// (the value when it is a whole number, else k).
+step_draw :: proc(st: Step_Value, k: int) -> Random_Run {
+	eq := strings.index_byte(st.assign, '=')
+	v, ok := parse_eng(st.assign[eq + 1:])
+	run := int(v) if ok && v == math.round(v) && abs(v) < 1e15 else k
+	return {seed = st.assign, run = run}
+}
+
 // The .step lines of the schematic: at most one. Fills nl.steps.
 step_check :: proc(nl: ^Netlist, sim: ^Simulator_Def, lines: []string) {
 	if len(lines) == 0 do return

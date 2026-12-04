@@ -2,6 +2,7 @@ package spicy
 
 import "core:fmt"
 import "core:math"
+import "core:slice"
 import "core:strings"
 import rl "vendor:raylib"
 
@@ -16,6 +17,13 @@ Trace :: struct {
 	unit:   string,
 	err:    string,
 	hidden: bool,
+	runs:   [dynamic]Run_Curve, // the trace in the other runs of a .step (Monte Carlo …), drawn under it
+	varies: bool, // its runs differ (V(in) of a fixed source is the same in every run)
+}
+
+// A trace in one run of a .step (owned).
+Run_Curve :: struct {
+	x, y, ph: []f64,
 }
 
 Pane :: struct {
@@ -183,6 +191,24 @@ wave_add_fft :: proc(w: ^Wave_View, expr: string) {
 trace_free_data :: proc(t: ^Trace) {
 	delete(t.y); delete(t.ph); delete(t.unit); delete(t.err)
 	t.y, t.ph, t.unit, t.err = nil, nil, "", ""
+	for c in t.runs {
+		delete(c.x); delete(c.y); delete(c.ph)
+	}
+	delete(t.runs)
+	t.runs = nil
+	t.varies = false
+}
+
+// The plots of the other runs of a .step with the analysis of plot idx (a .step run names its
+// plots "<analysis> [<value>]").
+step_family :: proc(r: ^Run, idx: int) -> []int {
+	out := make([dynamic]int, context.temp_allocator)
+	if r.fra.on || idx < 0 || idx >= len(r.plots) do return out[:]
+	name := r.plots[idx].name
+	i := strings.index(name, " [")
+	if i < 0 do return out[:]
+	for &p, k in r.plots do if k != idx && strings.has_prefix(p.name, name[:i + 2]) && plot_listed(&p) do append(&out, k)
+	return out[:]
 }
 
 wave_clear_panes :: proc(w: ^Wave_View) {
@@ -413,10 +439,15 @@ wave_add_marker_at_mouse :: proc(w: ^Wave_View) {
 	append(&w.markers, Marker{pane = wave_mouse_pane, trace = tr, x = wave_mouse_x})
 }
 
-// The plots the viewer lists, by index into r.plots.
+// The plots the viewer lists, by index into r.plots. With :step-runs :together, of a .step run's
+// plots of one analysis only the first, which shows every run.
 wave_listed_plots :: proc(r: ^Run) -> []int {
 	out := make([dynamic]int, context.temp_allocator)
-	for &p, i in r.plots do if plot_listed(&p) do append(&out, i)
+	outer: for &p, i in r.plots {
+		if !plot_listed(&p) do continue
+		if S.w_step_runs == .Together do for o in out do if slice.contains(step_family(r, o), i) do continue outer
+		append(&out, i)
+	}
 	return out[:]
 }
 
@@ -459,6 +490,8 @@ wave_refit_plot_traces :: proc(w: ^Wave_View, r: ^Run, sch: ^Schematic, sim: ^Si
 		if p.fft != nil do continue
 		for i := len(p.traces) - 1; i >= 0; i -= 1 {
 			if !wave_is_plot_trace(r, p.traces[i].expr) || wave_plot_trace_ok(w, r, sch, sim, p.traces[i].expr) do continue
+			trace_free_data(&p.traces[i])
+			delete(p.traces[i].expr)
 			ordered_remove(&p.traces, i)
 			w.sel = {-1, -1}
 		}
@@ -537,6 +570,7 @@ wave_eval :: proc(w: ^Wave_View, d: ^Doc) {
 	for &p in w.panes {
 		if p.fft != nil do fft_eval(w, &p, plot, d, sim)
 	}
+	others := step_family(r, w.plot_idx) if S.w_step_runs == .Together else nil
 	for &p in w.panes do if p.fft == nil do for &t in p.traces {
 		trace_free_data(&t)
 		res := expr_eval(t.expr, plot, &d.sch, sim)
@@ -545,45 +579,75 @@ wave_eval :: proc(w: ^Wave_View, d: ^Doc) {
 			delete(res.unit)
 			continue
 		}
-		t.unit = res.unit
-		if res.im == nil {
-			t.y = res.re
-			continue
-		}
-		// complex: shown as set in :ac-display
-		n := len(res.re)
-		t.y = make([]f64, n)
-		mode := S.w_ac_display
-		if ac_bode() || mode == "phase" do t.ph = make([]f64, n)
-		prev := 0.0
-		for i in 0 ..< n {
-			re, im := res.re[i], res.im[i]
-			mag := abs_c(re, im)
-			switch mode {
-			case "magnitude": t.y[i] = mag
-			case "real-imag": t.y[i] = re
-			case: t.y[i] = 20 * math.log10(mag) if mag > 0 else math.nan_f64()
+		t.y, t.ph, t.unit = trace_values(res)
+		for k in others {
+			rk := expr_eval(t.expr, &r.plots[k], &d.sch, sim)
+			if len(rk.err) > 0 {
+				delete(rk.err); delete(rk.unit); delete(rk.re); delete(rk.im)
+				continue
 			}
-			if t.ph != nil {
-				ph := phase_deg(re, im)
-				if S.w_phase_unwrap && i > 0 {
-					for ph - prev > 180 do ph -= 360
-					for ph - prev < -180 do ph += 360
-				}
-				t.ph[i] = ph
-				prev = ph
-			}
+			y, ph, u := trace_values(rk)
+			delete(u)
+			xk := r.plots[k].vecs[0].re
+			x := make([]f64, len(xk))
+			copy(x, xk)
+			append(&t.runs, Run_Curve{x = x, y = y, ph = ph})
+			if !t.varies do t.varies = curves_differ(plot.vecs[0].re, t.y, x, y)
 		}
-		if mode == "phase" {
-			delete(t.y)
-			t.y = t.ph
-			t.ph = nil
-			set_str(&t.unit, "°")
-		} else if mode != "magnitude" && mode != "real-imag" {
-			set_str(&t.unit, "dB")
-		}
-		delete(res.re); delete(res.im)
 	}
+}
+
+// Whether curve 1 leaves curve 0 anywhere (by more than a millionth of curve 0's span), at up to
+// 200 of its points; the x points of the two may differ (the time steps of two transient runs).
+curves_differ :: proc(x0, y0, x1, y1: []f64) -> bool {
+	if len(y0) == 0 || len(y1) == 0 do return len(y0) != len(y1)
+	lo, hi := y0[0], y0[0]
+	for v in y0 do lo, hi = min(lo, v), max(hi, v)
+	tol := max((hi - lo) * 1e-6, abs(hi) * 1e-9, 1e-30)
+	n := min(len(x1), len(y1))
+	step := max(n / 200, 1)
+	for i := 0; i < n; i += step do if abs(interp(x0, y0, x1[i]) - y1[i]) > tol do return true
+	return false
+}
+
+// What a trace shows of an expression's values (taking them over): real ones as they are,
+// complex ones as set in :ac-display (dB and the phase for a Bode plot …).
+@(private = "file")
+trace_values :: proc(res: Eval_Result) -> (y, ph: []f64, unit: string) {
+	unit = res.unit
+	if res.im == nil do return res.re, nil, unit
+	n := len(res.re)
+	y = make([]f64, n)
+	mode := S.w_ac_display
+	if ac_bode() || mode == "phase" do ph = make([]f64, n)
+	prev := 0.0
+	for i in 0 ..< n {
+		re, im := res.re[i], res.im[i]
+		mag := abs_c(re, im)
+		switch mode {
+		case "magnitude": y[i] = mag
+		case "real-imag": y[i] = re
+		case: y[i] = 20 * math.log10(mag) if mag > 0 else math.nan_f64()
+		}
+		if ph != nil {
+			p := phase_deg(re, im)
+			if S.w_phase_unwrap && i > 0 {
+				for p - prev > 180 do p -= 360
+				for p - prev < -180 do p += 360
+			}
+			ph[i] = p
+			prev = p
+		}
+	}
+	if mode == "phase" {
+		delete(y)
+		y, ph = ph, nil
+		set_str(&unit, "°")
+	} else if mode != "magnitude" && mode != "real-imag" {
+		set_str(&unit, "dB")
+	}
+	delete(res.re); delete(res.im)
+	return
 }
 
 // Spectra of a spectrum pane's traces: each expression is evaluated in the time domain,
@@ -744,11 +808,36 @@ draw_phase_plot :: proc(w: ^Wave_View, p: ^Pane, r: Rect, fsz: f32, pi: int) {
 		if t.hidden || t.ph == nil do continue
 		wid := S.w_line_width
 		if w.sel.pane == pi && w.sel.trace == ti do wid = S.w_line_hover
+		for c, j in t.runs do if c.ph != nil {
+			cp := trace_points(w, c.ph, r, p.p0, p.p1, xs_in = c.x)
+			if len(cp) >= 2 do rl.DrawSplineLinear(raw_data(cp), i32(len(cp)), wid * RUN_WIDTH, rlc(run_color(p, &t, j)))
+		}
 		pp := trace_points(w, t.ph, r, p.p0, p.p1)
 		if len(pp) >= 2 do rl.DrawSplineLinear(raw_data(pp), i32(len(pp)), wid, rlc(trace_color(t.color)))
 	}
 	pop_clip()
 	draw_text("phase", r.x + 6, r.y + 3, th.muted, fsz)
+}
+
+// The other runs of a .step: thinner than the chosen one.
+RUN_WIDTH :: 0.8
+
+// The colour of the j-th other run of a .step under trace t. With one such trace in the pane every
+// run gets a colour of its own, as LTspice draws a .step (the chosen run keeps the trace's colour,
+// the others take the rest of the palette in turn). With several whose runs differ, each run a
+// shade of its trace's colour, from lighter to darker: the runs stay apart and stay with their
+// trace. A trace the same in every run (the input source) is no other one.
+run_color :: proc(p: ^Pane, t: ^Trace, j: int) -> Color {
+	stepped := 0
+	for &o in p.traces do if !o.hidden && o.varies do stepped += 1
+	n := len(th.traces)
+	if stepped > 1 || n < 2 {
+		c := trace_color(t.color)
+		s := 2 * f32(j) / f32(max(len(t.runs) - 1, 1)) - 1 // −1 … 1
+		if s >= 0 do return mix(c, {255, 255, 255, 255}, 0.6 * s)
+		return mix(c, {0, 0, 0, 255}, -0.5 * s)
+	}
+	return trace_color(t.color + 1 + j %% (n - 1))
 }
 
 trace_label :: proc(t: ^Trace) -> string {
@@ -865,8 +954,9 @@ pane_set_y :: proc(p: ^Pane, y0, y1: f64) {
 
 // Screen points of a trace, min/max per pixel column when there are many.
 @(private = "file")
-trace_points :: proc(w: ^Wave_View, ys_in: []f64, pr: Rect, y0_in, y1_in: f64, lg := false) -> []rl.Vector2 {
-	xs := w.x
+// xs_in: the x values of another run of a .step (nil: the plot's).
+trace_points :: proc(w: ^Wave_View, ys_in: []f64, pr: Rect, y0_in, y1_in: f64, lg := false, xs_in: []f64 = nil) -> []rl.Vector2 {
+	xs := xs_in if xs_in != nil else w.x
 	ys, y0, y1 := ys_in, y0_in, y1_in
 	// a logarithmic axis: the values on its scale (0 and below far under the plot, clipped)
 	if lg {
@@ -995,6 +1085,7 @@ draw_waves :: proc(d: ^Doc, r: Rect) {
 		rows := wave_table_rows(&d.run, w.table)
 		if len(rows) > 0 {
 			draw_meas_table(rows, body, fsz)
+			wave_mouse_pane = -1 // the wheel scrolls the table, it zooms no plot
 			return
 		}
 	}
@@ -1061,6 +1152,14 @@ draw_waves :: proc(d: ^Doc, r: Rect) {
 				}
 				if t.ph != nil {
 					if a, b, ok := data_range(w.x, t.ph, w.x0, w.x1); ok {plo = min(plo, a); phi = max(phi, b)}
+				}
+				// the other runs of a .step: all of them in view
+				for c in t.runs {
+					if a, b, ok := data_range(c.x, c.y, w.x0, w.x1); ok {
+						if axes.dual && t.unit == axes.right {rlo = min(rlo, a); rhi = max(rhi, b)}
+						else {lo = min(lo, a); hi = max(hi, b)}
+					}
+					if c.ph != nil do if a, b, ok := data_range(c.x, c.ph, w.x0, w.x1); ok {plo = min(plo, a); phi = max(phi, b)}
 				}
 			}
 			if lo > hi {lo, hi = -1, 1}
@@ -1146,6 +1245,17 @@ draw_waves :: proc(d: ^Doc, r: Rect) {
 			wid := lw
 			if w.sel.pane == pi && w.sel.trace == ti do wid = S.w_line_hover
 			ty0, ty1, tlg := trace_y_range(p, axes, t)
+			// the other runs of a .step under it, fainter
+			for c, j in t.runs {
+				cc := rlc(run_color(p, &t, j))
+				cp := trace_points(w, c.y, plot, ty0, ty1, tlg, c.x)
+				if len(cp) >= 2 do rl.DrawSplineLinear(raw_data(cp), i32(len(cp)), wid * RUN_WIDTH, cc)
+				if c.ph != nil && bode && !split {
+					pp := trace_points(w, c.ph, plot, p.p0, p.p1, xs_in = c.x)
+					if S.w_phase_dashed do dash_line(pp, wid * RUN_WIDTH * 0.8, cc)
+					else if len(pp) >= 2 do rl.DrawSplineLinear(raw_data(pp), i32(len(pp)), wid * RUN_WIDTH * 0.8, cc)
+				}
+			}
 			pts := trace_points(w, t.y, plot, ty0, ty1, tlg)
 			if len(pts) >= 2 do rl.DrawSplineLinear(raw_data(pts), i32(len(pts)), wid, col)
 			else if len(pts) == 1 do rl.DrawCircleV(pts[0], wid, col)
@@ -1306,6 +1416,7 @@ draw_legend :: proc(w: ^Wave_View, pi: int, r: Rect, fsz: f32) {
 	for &t, ti in p.traces {
 		lab := t.expr
 		if axes.mixed && len(t.unit) > 0 do lab = tcat(lab, " [", t.unit, "]")
+		if len(t.runs) > 0 do lab = fmt.tprintf("%s  (%d runs)", lab, len(t.runs) + 1)
 		if len(t.err) > 0 do lab = tcat(t.expr, "  – ", t.err)
 		tw := text_w(lab, fsz) + 22
 		lr := Rect{x, r.y, tw, r.h}
@@ -1510,15 +1621,20 @@ draw_meas_table :: proc(rows: []Meas_Row, body: Rect, fsz: f32) {
 		draw_text(h, x, y, th.muted, fsz)
 		x += cw[c]
 	}
-	for row in rows {
-		y += rh
+	// the rows under the heads, scrolled with the wheel or the scrollbar when there are more than fit
+	area := Rect{body.x, y + rh, body.w, body.y + body.h - y - rh}
+	sc := scroll_begin("wave.table", area)
+	for row, i in rows {
+		ry := area.y + f32(i) * rh - sc
+		if ry + rh < area.y || ry > area.y + area.h do continue
 		cells := [4]string{row.name, row.measure, row.result, row.analysis}
 		x = body.x + 8
 		for s, c in cells {
-			draw_text(s, x, y, th.w_text, fsz)
+			draw_text(s, x, ry, th.w_text, fsz)
 			x += cw[c]
 		}
 	}
+	scroll_end("wave.table", area, f32(len(rows)) * rh + 8)
 }
 
 draw_wave_header :: proc(d: ^Doc, r: Rect) {
@@ -1534,9 +1650,15 @@ draw_wave_header :: proc(d: ^Doc, r: Rect) {
 	for pi, k in listed {
 		p := &d.run.plots[pi]
 		n := p.name
-		if len(p.file) > 0 && len(d.run.plots) > 1 do n = tcat(p.name, " (", base_name(p.file), ")")
+		family := step_family(&d.run, pi) if S.w_step_runs == .Together else nil
+		if len(family) > 0 {
+			// a .step run: one entry, "Transient Analysis (50 runs)"
+			n = fmt.tprintf("%s (%d runs)", n[:strings.index(n, " [")], len(family) + 1)
+		} else if len(p.file) > 0 && len(d.run.plots) > 1 {
+			n = tcat(p.name, " (", base_name(p.file), ")")
+		}
 		append(&names, n)
-		if w.table == TABLE_NONE && pi == w.plot_idx do sel = k
+		if w.table == TABLE_NONE && (pi == w.plot_idx || slice.contains(family, w.plot_idx)) do sel = k
 	}
 	// the tables, after the plots
 	kinds := make([dynamic]int, context.temp_allocator)

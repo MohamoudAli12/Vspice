@@ -52,6 +52,7 @@ Run :: struct {
 	meas_lines: [dynamic]string, // .meas directives: measured on the results when the run is done
 	measures:   [dynamic]string, // their results, one line each
 	meas_rows:  [dynamic]Meas_Row, // the same results, for the measurement table
+	random:     bool, // a Monte Carlo run (random functions in the values): statistics of the .meas
 	steps:      [dynamic]Run_Step, // one per simulator process
 	jobs:       int, // how many steps run at a time
 	errs:       [dynamic]string, // raw files that could not be read
@@ -120,6 +121,7 @@ run_start :: proc(r: ^Run, sch: ^Schematic, doc_path: string, doc_id: int, sim: 
 	title := doc_path if len(doc_path) > 0 else stem
 	nl := netlist_build(sch, sim, tcat("spicy: ", base_name(title)), dir_of(abs_path(doc_path)) if len(doc_path) > 0 else "")
 	r.net_text = strings.clone(nl.text)
+	r.random = nl.random
 	if r.dialect == .Vacask {
 		for n in nl.nets.names do if v := vacask_net(n); v != lower(n) do append(&r.vnames, [2]string{strings.clone(v), strings.clone(lower(n))})
 	}
@@ -154,7 +156,10 @@ run_start :: proc(r: ^Run, sch: ^Schematic, doc_path: string, doc_id: int, sim: 
 		step_stem := stem
 		if len(nl.steps) > 0 {
 			label = nl.steps[k].label
-			text = step_netlist(nl.text, nl.steps[k].assign, sim.dialect == .Vacask)
+			base := nl.text
+			// random functions: each run its own numbers, from its .step value
+			if nl.random do base = netlist_build(sch, sim, tcat("spicy: ", base_name(title)), dir_of(abs_path(doc_path)) if len(doc_path) > 0 else "", draw = step_draw(nl.steps[k], k)).text
+			text = step_netlist(base, nl.steps[k].assign, sim.dialect == .Vacask)
 			step_stem = tcat(stem, ".step", itoa(k + 1))
 		} else if nl.fra.on {
 			label = fra_label(nl.fra.freqs[k])
