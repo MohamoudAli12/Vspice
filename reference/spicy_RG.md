@@ -242,6 +242,9 @@ number in it (`{((1k)*(1+(tol)*(-0.98)))}`). A function outside braces gets brac
   2^N − 1 go through every corner of N parts; run −1, and a run without `.step`, is the nominal
   `x`: `.step param run -1 3 1` for two parts.
 - Without `.step` the functions are drawn once (`--netlist` shows that netlist).
+- The netlists, raw files and logs of each run go in the `mc/` folder of the schematic's run
+  folder, named `<name>.mc1` … (section 4). A `.step` without these functions writes them to
+  `step/`.
 - ngspice's `gauss(nom, rvar, sigma)` (three arguments) and a model's `mc=` parameter are left as
   they are.
 
@@ -382,9 +385,8 @@ Results are described in section 4.3.
   the loop rings for a long time.
 - A schematic has at most one `.fra` line and one FRA part. `.fra` cannot run together with
   `.step`.
-- The netlists, raw files and logs of each frequency go in a `<name>.fra` folder beside the
-  schematic (for VACASK, in its `<name>.vacask` folder). `--netlist` prints the first frequency's
-  netlist.
+- The netlists, raw files and logs of each frequency go in the `fra/` folder of the schematic's
+  run folder (section 4). `--netlist` prints the first frequency's netlist.
 - On a linear loop, `.fra` gives the same result as an `.ac` loop gain within about 0.1 dB and
   0.1° (`examples/fra_loop.edn`, with ngspice, Xyce and VACASK).
 
@@ -501,6 +503,22 @@ SPICE reads the scale factor before the unit, and the expression does the same:
 
 ## 4 Results
 
+Each schematic's run files go in a folder of its own, named after it: `test.edn` writes into
+`test/`, beside the schematic (`:output-dir` in `settings.edn` can put the folders in the state
+folder or a folder you choose). The runs of a `.fra`, a Monte Carlo and a `.step` go in folders of
+their own inside it. VACASK writes into a `vacask/` folder inside it, with its own `fra/`, `mc/`
+and `step/`:
+
+```
+test.edn
+test/
+  test.net  test.raw  test.log  test.out      one run
+  fra/      test.fra1.net  test.fra1.raw …    .fra, a run per frequency
+  mc/       test.mc1.net   test.mc1.raw …     Monte Carlo, a run per .step value
+  step/     test.step1.net test.step1.raw …   .step, a run per value
+  vacask/   test.sim  tran1.raw  fra/  mc/  step/
+```
+
 ### 4.1 Noise results
 
 All three simulators give the same vector names for a noise analysis:
@@ -569,7 +587,7 @@ the measurement table, the status bar, the log and the command-line output:
 | `gm` | Gain margin: −\|loop_gain\| in dB where the phase passes −180°, at the first such frequency above `fc` ("unlimited" if it never does) |
 
 The transients of each frequency are not kept in the viewer. Their raw files stay in the
-`<name>.fra` folder.
+run folder's `fra/` folder.
 
 ---
 

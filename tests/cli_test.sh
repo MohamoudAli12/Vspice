@@ -1640,6 +1640,8 @@ if command -v ngspice >/dev/null 2>&1; then
 	sed 's/:value "1k" :at \[400 0\]/:value "1k bad=(" :at [400 0]/' "$work/fet.edn" >"$work/bad.edn"
 	check "failed run, no stale" "$bin" --text --run "$work/bad.edn" "without results"
 	check "ngspice transient"  "$bin" --text --run "$work/rc_lowpass.edn" "Transient Analysis"
+	# a schematic's run files in a folder named after it, none beside it
+	if [ -f "$work/rc_lowpass/rc_lowpass.raw" ] && [ -f "$work/rc_lowpass/rc_lowpass.net" ] && [ -z "$(ls "$work"/rc_lowpass.raw "$work"/rc_lowpass.net 2>/dev/null)" ]; then pass "run files in their folder"; else fail "run files in their folder"; fi
 	# a .step run whose last value fails says so
 	check "step without results" "$bin" --text --run "$work/badstep.edn" "[rv=1k*]: no results"
 	check "ngspice netlist run" "$bin" --text --run "$work/buck.cir" "v(out)"
@@ -1649,7 +1651,7 @@ if command -v ngspice >/dev/null 2>&1; then
 	check "fra run"            "$bin" --text --run "$work/fra_loop.edn" "measure FRA: crossover 339"
 	check "fra phase margin"   "$bin" --text --run "$work/fra_loop.edn" "phase margin 11."
 	check "fra plot"           "$bin" --text --run "$work/fra_loop.edn" "loop_gain"
-	if [ -d "$work/fra_loop.fra" ] && ! ls "$work"/fra_loop.fra1.* >/dev/null 2>&1; then pass "fra files in their folder"; else fail "fra files in their folder"; fi
+	if [ -f "$work/fra_loop/fra/fra_loop.fra1.raw" ] && [ -z "$(ls "$work"/fra_loop.fra1.* "$work"/fra_loop/fra_loop.fra1.* 2>/dev/null)" ]; then pass "fra files in their folder"; else fail "fra files in their folder"; fi
 	check "ngspice opamp"      "$bin" --text --run "$work/opamp_inverting.edn" "v(out)"
 	check "uopamp2 clips"      "$bin" --text --run "$work/uopamp_op.edn" "  v(out1)                      -4.491 V"
 	check "uopamp1 linear"     "$bin" --text --run "$work/uopamp_op.edn" "  v(out2)                      -6 V"
@@ -1665,6 +1667,7 @@ if command -v ngspice >/dev/null 2>&1; then
 	check "ngspice K"            "$bin" --text --run "$work/coupling.edn" "measure vs = 997.9 mV at 10 kHz"
 	check "ngspice ferrite at 100 MHz" "$bin" --text --run "$work/ferrite.edn" "measure z100 = 604.9 V at 100 MHz"
 	check "ngspice monte carlo" "$bin" --text --run "$work/monte_carlo.edn" "measure trise over 50 runs: mean 2.19"
+	if [ -f "$work/monte_carlo/mc/monte_carlo.mc1.raw" ] && [ ! -e "$work/monte_carlo/step" ] && [ -z "$(ls "$work"/monte_carlo.mc1.* "$work"/monte_carlo/monte_carlo.mc1.* 2>/dev/null)" ]; then pass "monte carlo files in their folder"; else fail "monte carlo files in their folder"; fi
 	check "ngspice wc corner 0" "$bin" --text --run "$work/wc.edn" "measure i1 = 1.111 mA at 1 V  (DC transfer characteristic [run=0])"
 	check "ngspice wc corner 1" "$bin" --text --run "$work/wc.edn" "measure i1 = 909.1 µA at 1 V  (DC transfer characteristic [run=1])"
 	check "ngspice wc corner 2" "$bin" --text --run "$work/wc.edn" "measure i2 = 909.1 µA at 1 V  (DC transfer characteristic [run=2])"
@@ -1820,6 +1823,7 @@ if command -v vacask >/dev/null 2>&1; then
 	check "vacask K"            "$bin" --text --run "$work/coupling.edn" --sim vacask "measure vs = 997.9 mV at 10 kHz"
 	check "vacask ferrite at 100 MHz" "$bin" --text --run "$work/ferrite.edn" --sim vacask "measure z100 = 604.9 V at 100 MHz"
 	check "vacask monte carlo" "$bin" --text --run "$work/monte_carlo.edn" --sim vacask "measure trise over 50 runs: mean 2.19"
+	if [ -f "$work/monte_carlo/vacask/mc/monte_carlo.mc1.sim" ]; then pass "vacask monte carlo in its folder"; else fail "vacask monte carlo in its folder"; fi
 	check "vacask wc corner 0" "$bin" --text --run "$work/wc.edn" --sim vacask "measure i1 = 1.111 mA at 1 V  (DC transfer characteristic [run=0])"
 	check "vacask wc corner 1" "$bin" --text --run "$work/wc.edn" --sim vacask "measure i1 = 909.1 µA at 1 V  (DC transfer characteristic [run=1])"
 	check "vacask wc corner 2" "$bin" --text --run "$work/wc.edn" --sim vacask "measure i2 = 909.1 µA at 1 V  (DC transfer characteristic [run=2])"

@@ -109,8 +109,10 @@
  ;; ---------------------------------------------------------------- simulation
  :simulation
  {:simulator        :ngspice          ; a key of :simulators below
-  :output-dir       :beside-schematic ; :beside-schematic (name.net, name.raw, name.log next to the .edn),
-                                      ; :state-folder, or a folder path such as "/tmp/spicy"
+  :output-dir       :beside-schematic ; a folder per schematic, named after it (test.edn: test/ with test.net,
+                                      ; test.raw, test.log; fra/, mc/, step/ and vacask/ inside):
+                                      ; :beside-schematic (next to the .edn), :state-folder, or in a folder
+                                      ; path such as "/tmp/spicy"
   :probe-after-run  true              ; after a run the mouse probes the schematic (Esc returns to editing)
   :run-on-save      false             ; run again every time the schematic is saved
   :default-models   true              ; add .model D D, NPN, PNP, NMOS, PMOS … when the netlist needs them

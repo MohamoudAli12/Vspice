@@ -3,11 +3,10 @@ spicy.exe
 *.pdb
 build/
 dist/
-# simulation output written beside the schematics
-examples/*.net
+# simulation output: each schematic's run folder (rc_lowpass.edn: rc_lowpass/)
+examples/**/*.net
+examples/**/*.raw
+examples/**/*.log
+examples/**/*.out
+examples/*/vacask/
 examples/*.cir
-examples/*.raw
-examples/*.log
-examples/*.out
-examples/*.vacask/
-examples/*.fra/

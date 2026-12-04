@@ -87,22 +87,21 @@ run_free :: proc(r: ^Run) {
 	r^ = {}
 }
 
-// Folder for the files of a run.
+// Folder for the files of a run: one per schematic, named after it (test.edn: test/), beside
+// the schematic, in the state folder or in Settings.output_dir. VACASK runs in a vacask folder
+// inside it: it writes a raw file per analysis into its working folder, and spicy deletes those
+// before each run, which would take the other simulators' raw files too.
 run_dir_for :: proc(doc_path: string, doc_id: int, dialect: Dialect) -> (dir, stem: string) {
 	stem = stem_name(doc_path) if len(doc_path) > 0 else fmt.tprintf("untitled-%d", doc_id)
 	switch S.output_place {
 	case .Beside_Schematic:
-		if len(doc_path) > 0 {
-			dir = dir_name(abs_path(doc_path))
-			if dialect == .Vacask do dir = path_join(dir, tcat(stem, ".vacask"))
-			return
-		}
-		dir = path_join(state_dir(), "runs", stem)
+		dir = path_join(dir_name(abs_path(doc_path)), stem) if len(doc_path) > 0 else path_join(state_dir(), "runs", stem)
 	case .State_Folder:
 		dir = path_join(state_dir(), "runs", stem)
 	case .Folder:
 		dir = path_join(S.output_dir, stem)
 	}
+	if dialect == .Vacask do dir = path_join(dir, "vacask")
 	return
 }
 
@@ -143,11 +142,12 @@ run_start :: proc(r: ^Run, sch: ^Schematic, doc_path: string, doc_id: int, sim: 
 	// one step: the schematic's own files; a .step run: a netlist, raw and log per value; a
 	// .fra run: per frequency
 	n := max(1, len(nl.steps), len(nl.fra.freqs))
-	// a .fra's files (four per frequency) in a folder of their own, not beside the schematic;
-	// VACASK's run folder is one already
+	// the runs of a .fra (four files per frequency), a Monte Carlo and a .step (four per run) in
+	// a folder of their own in the run folder (fra/, mc/, step/), named <name>.<set><k>
+	set := "fra" if nl.fra.on else "mc" if nl.random && len(nl.steps) > 0 else "step"
 	step_dir := dir
-	if nl.fra.on && sim.dialect != .Vacask {
-		step_dir = path_join(dir, tcat(stem, ".fra"))
+	if len(nl.steps) > 0 || nl.fra.on {
+		step_dir = path_join(dir, set)
 		os.make_directory_all(step_dir)
 	}
 	for k in 0 ..< n {
@@ -160,14 +160,14 @@ run_start :: proc(r: ^Run, sch: ^Schematic, doc_path: string, doc_id: int, sim: 
 			// random functions: each run its own numbers, from its .step value
 			if nl.random do base = netlist_build(sch, sim, tcat("spicy: ", base_name(title)), dir_of(abs_path(doc_path)) if len(doc_path) > 0 else "", draw = step_draw(nl.steps[k], k)).text
 			text = step_netlist(base, nl.steps[k].assign, sim.dialect == .Vacask)
-			step_stem = tcat(stem, ".step", itoa(k + 1))
+			step_stem = tcat(stem, ".", set, itoa(k + 1))
 		} else if nl.fra.on {
 			label = fra_label(nl.fra.freqs[k])
 			if k > 0 {
 				nk := netlist_build(sch, sim, tcat("spicy: ", base_name(title), " ", label), dir_of(abs_path(doc_path)) if len(doc_path) > 0 else "", fra_point = k)
 				text = nk.text
 			}
-			step_stem = tcat(stem, ".fra", itoa(k + 1))
+			step_stem = tcat(stem, ".", set, itoa(k + 1))
 		}
 		netlist := path_join(step_dir, tcat(step_stem, ".", ext))
 		st := Run_Step{

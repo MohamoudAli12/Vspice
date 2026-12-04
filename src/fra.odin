@@ -315,7 +315,7 @@ fra_net_vec :: proc(p: ^Plot, net: string) -> (v: ^Vec, ground: bool) {
 
 // The FRA plot of the run from each frequency's transient (r.steps[k].plots): loop_gain and the
 // two sides' phasors against frequency, and the margins as measurements. The transients are
-// freed: the plot replaces them (their raw files stay in the run folder, <name>.fra).
+// freed: the plot replaces them (their raw files stay in the run folder's fra folder).
 fra_finish :: proc(r: ^Run) {
 	fr := &r.fra
 	freqs := make([dynamic]f64)
