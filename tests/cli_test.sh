@@ -274,6 +274,25 @@ cat >"$work/wc.edn" <<'EOS'
  :texts [{:at [0 200] :text ".dc V1 1 2 1\n.step param run -1 3 1\n.meas dc i1 FIND I(R1) AT=1\n.meas dc i2 FIND I(R2) AT=1" :directive true}]}
 EOS
 check "wc: nominal"           "$bin" --netlist "$work/wc.edn" "R1 a 0 {1000}"
+# the temperature: .temp of one value an option of every simulator; .step temp (and a .temp of
+# several values) one run per temperature, each netlist at its own
+cat >"$work/dtemp.edn" <<'EOS'
+{:spicy-schematic 1
+ :components [{:symbol "voltage" :ref "V1" :value "1" :at [0 0]}
+              {:symbol "res" :ref "R1" :value "1k" :at [96 0]}
+              {:symbol "diode" :ref "D1" :value "D" :at [192 0]}]
+ :flags [{:name "a" :at [0 16]} {:name "0" :at [0 96]} {:name "a" :at [112 16]} {:name "d" :at [112 96]}
+         {:name "d" :at [208 0]} {:name "0" :at [208 64]}]
+ :texts [{:at [0 200] :text ".dc V1 0.9 1 0.1\n.temp 125\n.meas dc vd FIND V(d) AT=1" :directive true}]}
+EOS
+check "temp: ngspice"          "$bin" --netlist "$work/dtemp.edn" ".options temp=125"
+check "temp: xyce"             "$bin" --netlist "$work/dtemp.edn" --sim xyce ".options device temp=125"
+check "temp: vacask"           "$bin" --netlist "$work/dtemp.edn" --sim vacask "options temp=125"
+sed 's/\\n.temp 125/\\n.temp 85\\n.step temp list -40 125/' "$work/dtemp.edn" >"$work/dtstep.edn"
+sed 's/\\n.temp 125/\\n.temp -40 125/' "$work/dtemp.edn" >"$work/dtlist.edn"
+sed 's/\\n.temp 125/\\n.step temp 0 100/' "$work/dtemp.edn" >"$work/dtbad.edn"
+if "$bin" --netlist "$work/dtlist.edn" 2>&1 | grep -qi "temp"; then fail "temp list: not the simulator's"; else pass "temp list: not the simulator's"; fi
+check "step temp: wrong"       "$bin" --check "$work/dtbad.edn" '.step \"temp 0 100\": needs a start, a stop and an increment'
 # an analysis short of what every simulator needs: an error before the run (ngspice ran
 # ".ac dec 1 100Meg" and gave 4 points of nothing, Xyce refused it)
 badac() { sed "s|.ac dec 200 1k 3G|$1|" "$work/ferrite.edn" >"$work/badac.edn"; }
@@ -1647,6 +1666,11 @@ if command -v ngspice >/dev/null 2>&1; then
 	if [ -f "$work/rc_lowpass/rc_lowpass.raw" ] && [ -f "$work/rc_lowpass/rc_lowpass.net" ] && [ -z "$(ls "$work"/rc_lowpass.raw "$work"/rc_lowpass.net 2>/dev/null)" ]; then pass "run files in their folder"; else fail "run files in their folder"; fi
 	# a .step run whose last value fails says so
 	check "step without results" "$bin" --text --run "$work/badstep.edn" "[rv=1k*]: no results"
+	# a diode's forward voltage at -40 and 125 °C (the .temp 85 replaced by each run's own)
+	check "temp: one value"     "$bin" --text --run "$work/dtemp.edn" "measure vd = 456.6 mV"
+	check "step temp: cold"     "$bin" --text --run "$work/dtstep.edn" "measure vd = 744.6 mV at 1 V  (DC transfer characteristic [temp=-40])"
+	check "step temp: hot"      "$bin" --text --run "$work/dtstep.edn" "measure vd = 456.6 mV at 1 V  (DC transfer characteristic [temp=125])"
+	check "temp list: a step"   "$bin" --text --run "$work/dtlist.edn" "[temp=125]"
 	check "ngspice netlist run" "$bin" --text --run "$work/buck.cir" "v(out)"
 	check "ngspice ac"         "$bin" --text --run "$work/rc_ac.edn" "AC Analysis"
 	# .fra: one transient per frequency, the loop gain and its margins (an .ac of the loop,

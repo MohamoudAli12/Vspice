@@ -227,7 +227,7 @@ vacask_device_ic :: proc(nl: ^Netlist, c: ^Comp, all: string, vb: ^Vacask_Build)
 // later, like a subcircuit's), and lines of VACASK's own syntax (#vacask blocks).
 @(private = "file")
 vacask_directives :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, vb: ^Vacask_Build) {
-	dl := directive_lines(s, sim)
+	dl := directive_lines(s, sim, nl.temp)
 	n_op, n_tran, n_ac, n_dc, n_noise := 0, 0, 0, 0, 0
 	vacask_ic_directives(nl, dl, vb)
 	vacask_own := make(map[string]bool, 16, context.temp_allocator)

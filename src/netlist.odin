@@ -25,14 +25,16 @@ Netlist :: struct {
 	has_fra:     bool, // a .fra line, right or wrong (its own errors say what is wrong)
 	fra:         Fra_Run, // a .fra: one simulator run per frequency (its slices temporary)
 	random:      bool, // values with mc(), gauss(), flat() or wc(): drawn for each run (random_values.odin)
+	temp:        string, // the temperature (°C) of a temperature .step's run, "" for the schematic's
 }
 
 // Builds the netlist of a schematic for a simulator.
 // With a .fra, the netlist of its fra_point-th frequency; draw: what the random functions'
 // numbers depend on (a .step run's value).
-netlist_build :: proc(s: ^Schematic, sim: ^Simulator_Def, title: string, base_dir := "", fra_point := 0, draw := Random_Run{}) -> Netlist {
+netlist_build :: proc(s: ^Schematic, sim: ^Simulator_Def, title: string, base_dir := "", fra_point := 0, draw := Random_Run{}, temp := "") -> Netlist {
 	nl: Netlist
 	nl.base_dir = base_dir
+	nl.temp = temp
 	nl.local = sch_models(s, sim, base_dir)
 	nl.errors = make([dynamic]string, context.temp_allocator)
 	nl.warnings = make([dynamic]string, context.temp_allocator)
@@ -42,7 +44,7 @@ netlist_build :: proc(s: ^Schematic, sim: ^Simulator_Def, title: string, base_di
 	plot_validate(&nl, s)
 	nl.meas_lines = card_lines(s, sim, ".meas")
 	meas_check(&nl, s)
-	step_check(&nl, sim, card_lines(s, sim, ".step"))
+	step_check(&nl, sim, card_lines(s, sim, ".step"), card_lines(s, sim, ".temp"))
 	analysis_check(&nl, s, sim)
 	// the FRA part a 0 V source; with a .fra the transient of one frequency
 	sf := fra_schematic(&nl, s, sim, fra_point)
@@ -126,7 +128,9 @@ directive_for :: proc(text: string, sim: ^Simulator_Def) -> (body: string, ok: b
 	return "", false
 }
 
-directive_lines :: proc(s: ^Schematic, sim: ^Simulator_Def) -> []string {
+// The schematic's directive lines for the simulator. temp: the temperature of a temperature
+// .step's run, which replaces the schematic's .temp.
+directive_lines :: proc(s: ^Schematic, sim: ^Simulator_Def, temp := "") -> []string {
 	out := make([dynamic]string, context.temp_allocator)
 	for t in s.texts {
 		if !t.directive do continue
@@ -134,9 +138,14 @@ directive_lines :: proc(s: ^Schematic, sim: ^Simulator_Def) -> []string {
 		if !ok do continue
 		for l in split_lines(body) {
 			if spicy_card_line(l) do continue // .plot, .meas, .step: for spicy, not the simulator
+			if tl, is := temp_line(l, temp); is {
+				if len(tl) > 0 do append(&out, tl)
+				continue
+			}
 			if !is_blank(l) do append(&out, strings.trim_right_space(l))
 		}
 	}
+	if len(temp) > 0 do append(&out, tcat(".options temp=", temp))
 	return out[:]
 }
 

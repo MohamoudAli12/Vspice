@@ -156,10 +156,14 @@ run_start :: proc(r: ^Run, sch: ^Schematic, doc_path: string, doc_id: int, sim: 
 		step_stem := stem
 		if len(nl.steps) > 0 {
 			label = nl.steps[k].label
-			base := nl.text
-			// random functions: each run its own numbers, from its .step value
-			if nl.random do base = netlist_build(sch, sim, tcat("spicy: ", base_name(title)), dir_of(abs_path(doc_path)) if len(doc_path) > 0 else "", draw = step_draw(nl.steps[k], k)).text
-			text = step_netlist(base, nl.steps[k].assign, sim.dialect == .Vacask)
+			st := nl.steps[k]
+			// random functions: each run its own numbers, from its .step value; a temperature
+			// step: the netlist at its temperature
+			if nl.random || len(st.temp) > 0 {
+				draw := step_draw(st, k) if nl.random else Random_Run{}
+				text = netlist_build(sch, sim, tcat("spicy: ", base_name(title)), dir_of(abs_path(doc_path)) if len(doc_path) > 0 else "", draw = draw, temp = st.temp).text
+			}
+			if len(st.temp) == 0 do text = step_netlist(text, st.assign, sim.dialect == .Vacask)
 			step_stem = tcat(stem, ".", set, itoa(k + 1))
 		} else if nl.fra.on {
 			label = fra_label(nl.fra.freqs[k])

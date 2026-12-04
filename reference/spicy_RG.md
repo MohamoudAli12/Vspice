@@ -165,6 +165,10 @@ or `ph()` in `EXPR` to measure another quantity.
 ```
 .step param NAME list V1 V2 V3 …
 .step param NAME START STOP INCREMENT
+.step temp list T1 T2 T3 …
+.step temp START STOP INCREMENT
+.temp T
+.temp T1 T2 T3 …
 ```
 
 **Description**
@@ -189,8 +193,17 @@ gets its own netlist, with the value set where the netlist defines the parameter
 - If the netlist does not define the parameter, spicy adds `.param NAME=value` before `.end`
   (ngspice and Xyce), or `parameters NAME=value` before the `control` block (VACASK).
 
+`.step temp` steps the temperature, in °C, in the same two forms; the runs are labelled
+`temp=-40`, `temp=25` … Each run's netlist is built at its temperature, as the option each
+simulator reads: `.options temp=` (ngspice), `.options device temp=` (Xyce; Xyce has no `.temp`),
+`options temp=` (VACASK). The run's temperature replaces any `.temp` of the schematic.
+
+`.temp T` sets the temperature of a run without `.step`, the same option on every simulator. A
+`.temp` of several temperatures (as PSpice and HSPICE read it) is a `.step temp list` of them.
+
 `START STOP INCREMENT` includes `STOP` when the values reach it, and gives at most 500 values. A
-`list` has no limit. A schematic has at most one `.step` line.
+`list` has no limit. A schematic has at most one `.step` line (a `.temp` of several temperatures
+counts as one).
 
 **Examples**
 
@@ -198,11 +211,14 @@ gets its own netlist, with the value set where the netlist defines the parameter
 .param R=1k
 .step param R list 1k 2.2k 4.7k
 .step param C 1n 10n 1n
+.step temp list -40 25 85 125
+.step temp -40 125 15
+.temp 85
 ```
 
 **Notes**
 
-- Only parameter values are stepped. Device, model, temperature and data-table sweeps are not
+- Parameters and the temperature are stepped. Device, model and data-table sweeps are not
   supported, although Xyce and VACASK can run them natively.
 - Each value is a separate run, so a sweep of `n` values runs the simulator `n` times.
 

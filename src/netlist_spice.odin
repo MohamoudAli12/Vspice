@@ -41,7 +41,7 @@ netlist_spice :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, title: s
 			strings.write_byte(&b, '\n')
 		}
 	}
-	dl := directive_lines(s, sim)
+	dl := directive_lines(s, sim, nl.temp)
 	defined := card_names(dl)
 	for &e in nl.local do if e.origin != .Embedded do defined[e.name] = true // in the directives or the files they include
 	for name in used_syms {

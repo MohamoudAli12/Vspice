@@ -4,39 +4,54 @@ import "core:fmt"
 import "core:math"
 import "core:strings"
 
-// .step: one run of the simulator per value of a parameter, for every simulator. Two forms:
+// .step: one run of the simulator per value of a parameter or of the temperature, for every
+// simulator. The forms:
 //   .step param R list 1k 2k 4.7k
 //   .step param R 1k 10k 1k          (start, stop, increment; stop included)
-// Each run gets its own netlist, with the value of the parameter set where the netlist defines it.
+//   .step temp list -40 25 85        (the temperature in °C; also .step temp -40 125 55)
+//   .temp -40 25 85                  (PSpice's and HSPICE's: a .temp of several values)
+// Each run gets its own netlist: with the value of the parameter set where the netlist defines
+// it, or built at that temperature (netlist_build's temp).
 
 Step_Value :: struct {
-	label:  string, // "R=2k": names the run's plots and log
+	label:  string, // "R=2k", "temp=85": names the run's plots and log
 	assign: string, // "R=2k": the .param line
+	temp:   string, // a temperature step's temperature (°C), "" for a parameter's
 }
 
 STEP_MAX :: 500
 
-STEP_CORRECT :: "Correct: .step param R list 1k 2k 4.7k or .step param R 1k 10k 1k"
+STEP_CORRECT :: "Correct: .step param R list 1k 2k 4.7k, .step param R 1k 10k 1k or .step temp list -40 25 85"
 
 // The values of the arguments of a .step line, or an error with the correct syntax.
 step_values :: proc(args: string) -> (vals: [dynamic]Step_Value, err: string) {
 	t := strings.fields(args, context.temp_allocator)
-	if len(t) < 4 || lower(t[0]) != "param" do return nil, fmt.tprintf("needs param, a name and the values. %s", STEP_CORRECT)
-	name := t[1]
-	if !is_identifier(name) || (name[0] >= '0' && name[0] <= '9') do return nil, fmt.tprintf("\"%s\" is not a parameter name. %s", name, STEP_CORRECT)
+	name: string
+	temp := len(t) > 0 && lower(t[0]) == "temp"
+	if temp {
+		name, t = "temp", t[1:]
+		if len(t) < 2 do return nil, fmt.tprintf("needs the temperatures. %s", STEP_CORRECT)
+	} else {
+		if len(t) < 4 || lower(t[0]) != "param" do return nil, fmt.tprintf("needs param, a name and the values (or temp and the temperatures). %s", STEP_CORRECT)
+		name, t = t[1], t[2:]
+		if !is_identifier(name) || (name[0] >= '0' && name[0] <= '9') do return nil, fmt.tprintf("\"%s\" is not a parameter name. %s", name, STEP_CORRECT)
+	}
 	vals = make([dynamic]Step_Value, context.temp_allocator)
-	if lower(t[2]) == "list" {
-		for v in t[3:] {
+	value :: proc(name, v: string, temp: bool) -> Step_Value {
+		return {label = tcat(name, "=", v), assign = tcat(name, "=", v), temp = v if temp else ""}
+	}
+	if lower(t[0]) == "list" {
+		for v in t[1:] {
 			if _, ok := parse_eng(v); !ok do return vals, fmt.tprintf("\"%s\" is not a number. %s", v, STEP_CORRECT)
-			append(&vals, Step_Value{label = tcat(name, "=", v), assign = tcat(name, "=", v)})
+			append(&vals, value(name, v, temp))
 		}
 		return vals, ""
 	}
-	if len(t) != 5 do return vals, fmt.tprintf("needs a start, a stop and an increment. %s", STEP_CORRECT)
-	start, ok1 := parse_eng(t[2])
-	stop, ok2 := parse_eng(t[3])
-	incr, ok3 := parse_eng(t[4])
-	if !ok1 || !ok2 || !ok3 do return vals, fmt.tprintf("\"%s %s %s\" are not numbers. %s", t[2], t[3], t[4], STEP_CORRECT)
+	if len(t) != 3 do return vals, fmt.tprintf("needs a start, a stop and an increment. %s", STEP_CORRECT)
+	start, ok1 := parse_eng(t[0])
+	stop, ok2 := parse_eng(t[1])
+	incr, ok3 := parse_eng(t[2])
+	if !ok1 || !ok2 || !ok3 do return vals, fmt.tprintf("\"%s %s %s\" are not numbers. %s", t[0], t[1], t[2], STEP_CORRECT)
 	if incr == 0 do return vals, fmt.tprintf("the increment is 0. %s", STEP_CORRECT)
 	steps := (stop - start) / incr
 	if steps < 0 do return vals, fmt.tprintf("stop is on the other side of start for this increment. %s", STEP_CORRECT)
@@ -47,8 +62,7 @@ step_values :: proc(args: string) -> (vals: [dynamic]Step_Value, err: string) {
 		// 0.1 + 0.2 is 0.30000000000000004: 12 digits drop the rounding error, and a value that
 		// should be 0 (-0.3 + 3 × 0.1) is 0
 		if abs(v) < abs(incr) * 1e-9 do v = 0
-		text := fmt.tprintf("%.12g", v)
-		append(&vals, Step_Value{label = tcat(name, "=", text), assign = tcat(name, "=", text)})
+		append(&vals, value(name, fmt.tprintf("%.12g", v), temp))
 	}
 	return vals, ""
 }
@@ -156,8 +170,12 @@ step_draw :: proc(st: Step_Value, k: int) -> Random_Run {
 	return {seed = st.assign, run = run}
 }
 
-// The .step lines of the schematic: at most one. Fills nl.steps.
-step_check :: proc(nl: ^Netlist, sim: ^Simulator_Def, lines: []string) {
+// The .step lines of the schematic (a .temp of several temperatures is one): at most one. Fills
+// nl.steps.
+step_check :: proc(nl: ^Netlist, sim: ^Simulator_Def, steps, temps: []string) {
+	lines := make([dynamic]string, context.temp_allocator)
+	append(&lines, ..steps)
+	for a in temps do if len(strings.fields(a, context.temp_allocator)) > 1 do append(&lines, tcat("temp list ", a))
 	if len(lines) == 0 do return
 	if len(lines) > 1 {
 		append(&nl.errors, fmt.tprintf(".step \"%s\": only one .step line is allowed. %s", lines[1], STEP_CORRECT))
@@ -169,4 +187,16 @@ step_check :: proc(nl: ^Netlist, sim: ^Simulator_Def, lines: []string) {
 		return
 	}
 	nl.steps = vals[:]
+}
+
+// A .temp line of one temperature: the option every simulator reads (.options temp=, which each
+// netlist translates as it does any option: Xyce's .options device, VACASK's options). One of
+// several temperatures is a .step (step_check); a temperature step's run gives its own (temp).
+temp_line :: proc(l, temp: string) -> (out: string, is_temp: bool) {
+	args, ok := card_args(l, ".temp")
+	if !ok do return l, false
+	if len(temp) > 0 do return "", true
+	f := strings.fields(args, context.temp_allocator)
+	if len(f) != 1 do return "", true
+	return tcat(".options temp=", f[0]), true
 }
