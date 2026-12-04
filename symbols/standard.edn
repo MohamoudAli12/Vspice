@@ -76,7 +76,7 @@
   :pins [{:name "A" :at [16 16]} {:name "B" :at [16 96]}]
   :spice "X{ref} {A} {B} {value}"
   :ref-at [36 44] :value-at [36 70]
-  :graphics [[:line 16 16 16 36] [:poly 4 44 28 36 28 68 4 76 :fill] [:line 16 72 16 96]]}
+  :graphics [[:line 16 16 16 40] [:poly 4 44 28 36 28 68 4 76 :fill] [:line 16 72 16 96]]}
 
  ;; Transformers: one inductor per winding (Lp, Ls, Lt: the winding's own inductance, so the
  ;; turns ratio is √(Ls/Lp)), coupled with k (1 = ideal; 0.99… leaves leakage inductance).
