@@ -745,8 +745,7 @@ menu_entries :: proc(name: string) -> []Menu_Entry {
 	items := make([dynamic]Menu_Entry, context.temp_allocator)
 	// an action, with its keys; checked: a tick before it; enabled false: greyed out
 	act :: proc(items: ^[dynamic]Menu_Entry, label, action: string, checked := false, enabled := true) {
-		t := tcat("✓ ", label) if checked else label
-		if ks := action_keys_text(action); len(ks) > 0 do t = tcat(t, "\t", ks)
+		t := action_item(tcat("✓ ", label) if checked else label, action)
 		append(items, Menu_Entry{item = t if enabled else tcat("~", t), action = action})
 	}
 	other :: proc(items: ^[dynamic]Menu_Entry, text: string, pick: proc(arg: string), arg := "") {

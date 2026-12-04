@@ -190,6 +190,26 @@ action_keys_text :: proc(name: string) -> string {
 	return chord_name(a.keys[0])
 }
 
+// A menu item: the label and, after a tab, the action's key ("Wire\tW"; the label alone
+// without one).
+action_item :: proc(label, action: string) -> string {
+	if ks := action_keys_text(action); len(ks) > 0 do return tcat(label, "\t", ks)
+	return label
+}
+
+// For a hint: the actions' keys ("R C L"), each pair's key and label ("G ground   W wire").
+// An action without a key is left out.
+action_keys_line :: proc(actions: ..string) -> string {
+	ks := make([dynamic]string, context.temp_allocator)
+	for a in actions do if k := action_keys_text(a); len(k) > 0 do append(&ks, k)
+	return strings.join(ks[:], " ", context.temp_allocator)
+}
+action_hint_line :: proc(pairs: ..[2]string) -> string {
+	ks := make([dynamic]string, context.temp_allocator)
+	for p in pairs do if k := action_keys_text(p[1]); len(k) > 0 do append(&ks, tcat(k, " ", p[0]))
+	return strings.join(ks[:], "   ", context.temp_allocator)
+}
+
 @(private = "file")
 apply_keys :: proc(m: Edn, src: string, user: bool) {
 	if m.kind != .Map {

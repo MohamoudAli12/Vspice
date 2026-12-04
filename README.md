@@ -142,7 +142,7 @@ Help › Settings (and Themes, Shortcuts) opens the file with `:ui :editor` of `
 | `F2` / `P` | Part picker |
 | `W` | Draw wire |
 | `N` | Net label |
-| `S` / `.` | SPICE directive |
+| `.` | SPICE directive |
 | `Ctrl+R` / `Ctrl+E` | Rotate / mirror |
 | `F5` / `Ctrl+Enter` | Run simulation |
 | `F6` | Edit simulation command |

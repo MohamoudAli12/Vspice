@@ -47,7 +47,7 @@
  ;; ---- Place  [schematic]
  :place/wire          ["W" "F3"]
  :place/label         ["N" "F4"]
- :place/directive     ["S" "."]        ; SPICE directive (.tran, .param …)
+ :place/directive     ["."]            ; SPICE directive (.tran, .param …)
  :place/comment       "T"
  :place/component     ["F2" "P"]       ; part picker
  :place/flip-corner   "Space"          ; while drawing a wire: which way the corner goes

@@ -761,11 +761,12 @@ draw_overlays :: proc(d: ^Doc, v: View, r: Rect) {
 	// empty schematic: a hint
 	s := &d.sch
 	if len(s.comps) == 0 && len(s.wires) == 0 && len(s.texts) == 0 && d.tool == .Select {
+		// the keys as shortcuts.edn sets them
 		lines := [?]string{
 			"Empty schematic",
-			"R C L D V I  place a resistor, capacitor, inductor, diode, voltage or current source",
-			"Q M U E B  transistors, MOSFETs, op-amp, controlled and behavioural sources (F2: all parts)",
-			"G ground   W wire   N net label   S SPICE directive   F5 run",
+			tcat(action_keys_line("place/res", "place/cap", "place/ind", "place/diode", "place/voltage", "place/current"), "  place a resistor, capacitor, inductor, diode, voltage or current source"),
+			tcat(action_keys_line("place/npn", "place/nmos", "place/opamp", "place/e", "place/bv"), "  transistors, MOSFETs, op-amp, controlled and behavioural sources (", action_hint_line({"all parts", "place/component"}), ")"),
+			action_hint_line({"ground", "place/ground"}, {"wire", "place/wire"}, {"net label", "place/label"}, {"SPICE directive", "place/directive"}, {"run", "sim/run"}),
 		}
 		y := r.y + r.h / 2 - 50 * ui_scale
 		for l, i in lines {
@@ -933,7 +934,10 @@ interact_select :: proc(d: ^Doc, v: View, r: Rect, hit: Hit, msnap: P, mp: [2]f3
 		case .Wire: items = {"Probe voltage", "Name this net…", "-", "Delete\tDel"}
 		case .Flag: items = {"Rename…", "Rotate\tCtrl+R", "Delete\tDel"}
 		case .Text: items = {"Edit…\tEnter", "Delete\tDel"}
-		case .None: items = {"Place part…\tF2", "Wire\tW", "Ground\tG", "Net label…\tN", "SPICE directive…\tS", "Comment…\tT", "-", "Paste\tCtrl+V", "Select all\tCtrl+A", "Fit to window\tF", "-", "Edit simulation command…\tF6", "Run\tF5"}
+		case .None:
+			its := make([]string, len(CANVAS_MENU), context.temp_allocator)
+			for e, i in CANVAS_MENU do its[i] = action_item(e[0], e[1]) if len(e[1]) > 0 else e[0]
+			items = its
 		}
 		open_menu("sch.ctx", m.x, m.y, items)
 	}
@@ -942,6 +946,10 @@ interact_select :: proc(d: ^Doc, v: View, r: Rect, hit: Hit, msnap: P, mp: [2]f3
 
 ctx_hit: Hit
 ctx_point: P
+
+// The right-click menu on the empty canvas: label and action ("-": a line between)
+@(private = "file")
+CANVAS_MENU := [?][2]string{{"Place part…", "place/component"}, {"Wire", "place/wire"}, {"Ground", "place/ground"}, {"Net label…", "place/label"}, {"SPICE directive…", "place/directive"}, {"Comment…", "place/comment"}, {"-", ""}, {"Paste", "edit/paste"}, {"Select all", "edit/select-all"}, {"Fit to window", "view/fit"}, {"-", ""}, {"Edit simulation command…", "sim/edit-command"}, {"Run", "sim/run"}}
 move_base: Schematic
 
 hit_any_selected :: proc(s: ^Schematic) -> bool {return sel_count(s) > 0}
@@ -997,10 +1005,9 @@ context_pick :: proc(d: ^Doc, idx: int) {
 		case 1: sch_delete_selection(d)
 		}
 	case .None:
-		ACTS := [?]string{"place/component", "place/wire", "place/ground", "place/label", "place/directive", "place/comment", "", "edit/paste", "edit/select-all", "view/fit", "", "sim/edit-command", "sim/run"}
-		if idx < len(ACTS) && len(ACTS[idx]) > 0 {
-			if ACTS[idx] == "view/fit" do d.fitted = false
-			else do run_action(ACTS[idx])
+		if idx < len(CANVAS_MENU) && len(CANVAS_MENU[idx][1]) > 0 {
+			if CANVAS_MENU[idx][1] == "view/fit" do d.fitted = false
+			else do run_action(CANVAS_MENU[idx][1])
 		}
 	}
 }
