@@ -6,7 +6,6 @@ import "core:math"
 import "core:os"
 import "core:strconv"
 import "core:strings"
-import "core:time"
 
 // Command-line editing and queries, for scripts and AI agents: every command reads a
 // schematic, prints EDN (or JSON with --json), and edits the file in place (or writes -o).
@@ -29,6 +28,12 @@ a copy instead of changing the file):
                                            else a net label on each pin
   spicy --do <file> <action> [REF …]       a menu action without the GUI: edit/rotate edit/mirror
                                            edit/delete view/netlist sim/run file/export-netlist <out>
+  spicy --do <file> file/export-pdf [out.pdf] [--parts schematic,waveforms,…] [--trace EXPR]…
+                                           [--no-run] [--theme] [--letter]
+                                           a PDF of the schematic and its waveforms (run first
+                                           unless --no-run), by default in its results folder;
+                                           parts: schematic waveforms simulation simulators
+                                           measurements values parts netlist log
   spicy --list symbols|actions|simulators
 pins: REF.NAME or REF.N (1 = the first pin); coordinates in schematic units (grid 16)
 exit codes: 0 ok, 1 problems found / run failed, 2 usage, 3 file error, 4 simulator missing
@@ -36,7 +41,7 @@ exit codes: 0 ok, 1 problems found / run failed, 2 usage, 3 file error, 4 simula
 
 // Value flags take the next argument.
 @(private = "file")
-VALUE_FLAGS :: [?]string{"--at", "--rot", "--value", "--net", "--to", "-o", "--sim", "--csv", "--trace"}
+VALUE_FLAGS :: [?]string{"--at", "--rot", "--value", "--net", "--to", "-o", "--sim", "--csv", "--trace", "--parts"}
 
 @(private = "file")
 flag_value :: proc(args: []string, name: string) -> (string, bool) {
@@ -432,6 +437,49 @@ cli_remove :: proc(path: string, args: []string) {
 	em_begin(); em_map(); em_key("file"); em_str(out); em_key("removed"); em_strs(pos); em_map_end(); em_print()
 }
 
+// The PDF of the schematic as the GUI exports it after opening the file and running it: the
+// waveform viewer's traces saved in the file, those of its .plot directives and --trace. No out:
+// in the schematic's results folder.
+@(private = "file")
+cli_export_pdf :: proc(path, out: string, args: []string) {
+	s := cli_load(path)
+	sim := cli_sim(&s, args)
+	o := Pdf_Options{parts = PDF_PARTS_DEFAULT, theme = has_flag(args, "--theme"), letter = has_flag(args, "--letter")}
+	if keys, ok := flag_value(args, "--parts"); ok {
+		o.parts = {}
+		for k in strings.split(keys, ",", context.temp_allocator) {
+			p, known := pdf_part_of(strings.trim_space(k))
+			if !known {
+				names := make([dynamic]string, context.temp_allocator)
+				for x in Pdf_Part do append(&names, PDF_PART_KEY[x])
+				cli_usage(tcat("--parts: no part \"", k, "\" (", strings.join(names[:], " ", context.temp_allocator), ")"))
+			}
+			o.parts += {p}
+		}
+	}
+	d := headless_doc(&s)
+	d.path = path
+	d.sim_override = sim.id
+	wave_init(&d.wave)
+	wave_load_setup(&d.wave, d.sch.waves)
+	if !has_flag(args, "--no-run") {
+		run_start(&d.run, &d.sch, path, 0, sim)
+		run_wait(&d.run)
+		if d.run.state == .Done do run_results(d)
+	}
+	for e in flag_values(args, "--trace") do wave_add_trace(&d.wave, e, false)
+	out := out
+	if len(out) == 0 do out = pdf_default_path(d)
+	data, skipped := pdf_export(d, o, has_flag(args, "--parts"))
+	if !write_text(out, string(data)) do cli_fail(EXIT_FILE, "write", tcat("cannot write ", out))
+	em_begin(); em_map()
+	em_key("file"); em_str(out)
+	em_key("simulator"); em_str(sim.id)
+	if d.run.state != .Idle {em_key("run"); em_str(d.run.message)}
+	em_key("skipped"); em_strs(skipped)
+	em_map_end(); em_print()
+}
+
 @(private = "file")
 headless_doc :: proc(s: ^Schematic) -> ^Doc {
 	d := new(Doc)
@@ -509,7 +557,7 @@ cli_connect :: proc(path: string, args: []string) {
 }
 
 // Menu actions that make sense without the GUI.
-HEADLESS_ACTIONS := [?]string{"edit/rotate", "edit/mirror", "edit/delete", "view/netlist", "file/export-netlist", "sim/run"}
+HEADLESS_ACTIONS := [?]string{"edit/rotate", "edit/mirror", "edit/delete", "view/netlist", "file/export-netlist", "file/export-pdf", "sim/run"}
 
 @(private = "file")
 cli_do :: proc(path: string, args: []string) {
@@ -531,6 +579,9 @@ cli_do :: proc(path: string, args: []string) {
 		if len(nl.errors) > 0 do cli_fail(EXIT_PROBLEMS, "netlist", "the netlist has errors", nl.errors[:])
 		if !write_text(pos[1], nl.text) do cli_fail(EXIT_FILE, "write", tcat("cannot write ", pos[1]))
 		em_begin(); em_map(); em_key("file"); em_str(pos[1]); em_key("warnings"); em_strs(nl.warnings[:]); em_map_end(); em_print()
+		return
+	case "file/export-pdf":
+		cli_export_pdf(path, pos[1] if len(pos) > 1 else "", args)
 		return
 	case "edit/rotate", "edit/mirror", "edit/delete":
 		s := cli_load(path)
@@ -658,10 +709,7 @@ cli_netlist_or_run :: proc(path: string, netlist_only: bool, args: []string) {
 	}
 	r: Run
 	run_start(&r, &s, path, 0, sim)
-	for r.state == .Running {
-		time.sleep(5 * time.Millisecond)
-		run_poll(&r)
-	}
+	run_wait(&r)
 	if r.state == .Failed {
 		code := EXIT_TOOL if strings.has_prefix(r.message, "Could not start") else EXIT_PROBLEMS
 		cli_fail(code, "run", r.message, r.warnings[:])

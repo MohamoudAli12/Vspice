@@ -546,7 +546,6 @@ wave_new_run :: proc(w: ^Wave_View, r: ^Run, sch: ^Schematic, sim: ^Simulator_De
 }
 
 // Re-evaluates every trace against the current plot.
-@(private = "file")
 wave_eval :: proc(w: ^Wave_View, d: ^Doc) {
 	w.dirty = false
 	r := &d.run
@@ -814,12 +813,8 @@ draw_phase_plot :: proc(w: ^Wave_View, p: ^Pane, r: Rect, fsz: f32, pi: int) {
 		if t.hidden || t.ph == nil do continue
 		wid := S.w_line_width
 		if w.sel.pane == pi && w.sel.trace == ti do wid = S.w_line_hover
-		for c, j in t.runs do if c.ph != nil {
-			cp := trace_points(w, c.ph, r, p.p0, p.p1, xs_in = c.x)
-			if len(cp) >= 2 do rl.DrawSplineLinear(raw_data(cp), i32(len(cp)), wid * RUN_WIDTH, rlc(run_color(p, &t, j)))
-		}
-		pp := trace_points(w, t.ph, r, p.p0, p.p1)
-		if len(pp) >= 2 do rl.DrawSplineLinear(raw_data(pp), i32(len(pp)), wid, rlc(trace_color(t.color)))
+		for c, j in t.runs do if c.ph != nil do polyline(trace_points(w, c.ph, r, p.p0, p.p1, xs_in = c.x), wid * RUN_WIDTH, run_color(p, &t, j))
+		polyline(trace_points(w, t.ph, r, p.p0, p.p1), wid, trace_color(t.color))
 	}
 	pop_clip()
 	draw_text("phase", r.x + 6, r.y + 3, th.muted, fsz)
@@ -855,7 +850,7 @@ trace_label :: proc(t: ^Trace) -> string {
 // Drawing
 
 @(private = "file")
-dash_line :: proc(pts: []rl.Vector2, width: f32, col: rl.Color) {
+dash_line :: proc(pts: [][2]f32, width: f32, col: Color) {
 	dash, gap: f32 = 7, 5
 	on := true
 	left := dash
@@ -870,7 +865,7 @@ dash_line :: proc(pts: []rl.Vector2, width: f32, col: rl.Color) {
 			step := min(left, l - pos)
 			p0 := a + u * pos
 			p1 := a + u * (pos + step)
-			if on do rl.DrawLineEx(p0, p1, width, col)
+			if on do line(p0.x, p0.y, p1.x, p1.y, col, width)
 			pos += step
 			left -= step
 			if left <= 0.001 {
@@ -1105,6 +1100,17 @@ draw_waves :: proc(d: ^Doc, r: Rect) {
 		wave_mouse_pane = -1
 		return
 	}
+	paint_waves(d, body, fsz, true)
+	// cursor readout
+	if w.cursors[0].on || w.cursors[1].on do draw_cursor_box(w, body, fsz, true)
+	wave_interact(d, w)
+}
+
+// The panes of the waveform viewer in body, with their axes, traces, legends, markers and
+// cursors. live: on the screen, with the selected trace and the active pane marked and the
+// legend taking clicks; not live (a PDF): as they are.
+paint_waves :: proc(d: ^Doc, body: Rect, fsz: f32, live: bool) {
+	w := &d.wave
 	wave_auto_x(w)
 	bode := w.complex && ac_bode()
 	split := bode && S.w_ac_display == "bode-split" // the phase in a plot of its own under the gain
@@ -1114,9 +1120,9 @@ draw_waves :: proc(d: ^Doc, r: Rect) {
 	bm := fsz * 2.2
 	np := len(w.panes)
 	ph := (body.h - bm) / f32(np)
-	over_any := hover(body)
+	over_any := live && hover(body)
 	m := ui.mouse
-	wave_mouse_pane = -1
+	if live do wave_mouse_pane = -1
 	for pi in 0 ..< np {
 		p := &w.panes[pi]
 		// a spectrum pane draws on its own frequency axis
@@ -1241,38 +1247,37 @@ draw_waves :: proc(d: ^Doc, r: Rect) {
 		}
 		stroke(plot, th.w_axis, 1)
 		// the pane new traces go to, when there are several
-		if np > 1 && pi == w.active do stroke(plot, th.accent, 2 * ui_scale)
+		if live && np > 1 && pi == w.active do stroke(plot, th.accent, 2 * ui_scale)
 		// traces
 		push_clip(plot)
 		lw := S.w_line_width // screen pixels, not scaled: thin clean traces as in zapped
 		for &t, ti in p.traces {
 			if t.hidden || t.y == nil do continue
-			col := rlc(trace_color(t.color))
+			col := trace_color(t.color)
 			wid := lw
-			if w.sel.pane == pi && w.sel.trace == ti do wid = S.w_line_hover
+			if live && w.sel.pane == pi && w.sel.trace == ti do wid = S.w_line_hover
 			ty0, ty1, tlg := trace_y_range(p, axes, t)
 			// the other runs of a .step under it, fainter
 			for c, j in t.runs {
-				cc := rlc(run_color(p, &t, j))
-				cp := trace_points(w, c.y, plot, ty0, ty1, tlg, c.x)
-				if len(cp) >= 2 do rl.DrawSplineLinear(raw_data(cp), i32(len(cp)), wid * RUN_WIDTH, cc)
+				cc := run_color(p, &t, j)
+				polyline(trace_points(w, c.y, plot, ty0, ty1, tlg, c.x), wid * RUN_WIDTH, cc)
 				if c.ph != nil && bode && !split {
 					pp := trace_points(w, c.ph, plot, p.p0, p.p1, xs_in = c.x)
 					if S.w_phase_dashed do dash_line(pp, wid * RUN_WIDTH * 0.8, cc)
-					else if len(pp) >= 2 do rl.DrawSplineLinear(raw_data(pp), i32(len(pp)), wid * RUN_WIDTH * 0.8, cc)
+					else do polyline(pp, wid * RUN_WIDTH * 0.8, cc)
 				}
 			}
 			pts := trace_points(w, t.y, plot, ty0, ty1, tlg)
-			if len(pts) >= 2 do rl.DrawSplineLinear(raw_data(pts), i32(len(pts)), wid, col)
-			else if len(pts) == 1 do rl.DrawCircleV(pts[0], wid, col)
+			if len(pts) >= 2 do polyline(pts, wid, col)
+			else if len(pts) == 1 do disc(pts[0], wid, col)
 			if t.ph != nil && bode && !split {
 				pp := trace_points(w, t.ph, plot, p.p0, p.p1)
 				if S.w_phase_dashed do dash_line(pp, wid * 0.8, col)
-				else if len(pp) >= 2 do rl.DrawSplineLinear(raw_data(pp), i32(len(pp)), wid * 0.8, col)
+				else do polyline(pp, wid * 0.8, col)
 			}
 		}
 		pop_clip()
-		if phr.h > 0 do draw_phase_plot(w, p, phr, fsz, pi)
+		if phr.h > 0 do draw_phase_plot(w, p, phr, fsz, pi if live else -1)
 		// legend
 		if S.w_legend {
 			lr := Rect{pr.x + lm, pr.y + 2, plot.w, leg_h - 2}
@@ -1284,7 +1289,7 @@ draw_waves :: proc(d: ^Doc, r: Rect) {
 					lr.w -= iw + 12
 				}
 			}
-			draw_legend(w, pi, lr, fsz)
+			draw_legend(w, pi, lr, fsz, live)
 		}
 		// markers
 		for mk in w.markers {
@@ -1297,8 +1302,8 @@ draw_waves :: proc(d: ^Doc, r: Rect) {
 			sy := y_to_scr(plot, y, my0, my1, mlg)
 			if sx < plot.x || sx > plot.x + plot.w do continue
 			col := trace_color(t.color)
-			rl.DrawCircleV({sx, sy}, S.w_marker_radius * ui_scale, rlc(th.w_marker))
-			rl.DrawCircleV({sx, sy}, S.w_marker_radius * ui_scale * 0.55, rlc(col))
+			disc({sx, sy}, S.w_marker_radius * ui_scale, th.w_marker)
+			disc({sx, sy}, S.w_marker_radius * ui_scale * 0.55, col)
 			lab := fmt.tprintf("%s, %s", fmt_eng(mk.x, w.x_unit, 4), fmt_eng(y, t.unit, 4))
 			lw2 := text_w(lab, fsz)
 			lx := sx + 8
@@ -1327,7 +1332,7 @@ draw_waves :: proc(d: ^Doc, r: Rect) {
 				cy0, cy1, clg := trace_y_range(p, axes, p.traces[c.trace])
 				sy := y_to_scr(plot, y, cy0, cy1, clg)
 				line(plot.x, sy, plot.x + plot.w, sy, alpha(col, 110), 1)
-				rl.DrawCircleLinesV({sx, sy}, 5 * ui_scale, rlc(col))
+				ring({sx, sy}, 5 * ui_scale, 1, col)
 			}
 		}
 		// mouse
@@ -1336,9 +1341,6 @@ draw_waves :: proc(d: ^Doc, r: Rect) {
 			wave_mouse_x = scr_to_x(w, plot, m.x)
 		}
 	}
-	// cursor readout
-	if w.cursors[0].on || w.cursors[1].on do draw_cursor_box(w, body, fsz)
-	wave_interact(d, w)
 }
 
 @(private = "file")
@@ -1347,13 +1349,8 @@ grid_line :: proc(x0, y0, x1, y1: f32) {
 	switch S.w_grid_style {
 	case "solid":
 		line(x0, y0, x1, y1, col, 1)
-	case "dotted":
-		dash :: 2
-		if x0 == x1 {for y := y0; y < y1; y += 5 do fill({x0, y, 1, 1.4}, col)}
-		else {for x := x0; x < x1; x += 5 do fill({x, y0, 1.4, 1}, col)}
-	case:
-		if x0 == x1 {for y := y0; y < y1; y += 8 do fill({x0, y, 1, min(4, y1 - y)}, col)}
-		else {for x := x0; x < x1; x += 8 do fill({x, y0, min(4, x1 - x), 1}, col)}
+	case "dotted": dashes(x0, y0, x1, y1, col, 1.4, 3.6)
+	case: dashes(x0, y0, x1, y1, col, 4, 4)
 	}
 }
 
@@ -1415,7 +1412,7 @@ x_ticks :: proc(w: ^Wave_View, plot: Rect, fsz: f32) -> []X_Tick {
 }
 
 @(private = "file")
-draw_legend :: proc(w: ^Wave_View, pi: int, r: Rect, fsz: f32) {
+draw_legend :: proc(w: ^Wave_View, pi: int, r: Rect, fsz: f32, live: bool) {
 	p := &w.panes[pi]
 	axes := pane_axes(w, p)
 	x := r.x
@@ -1429,8 +1426,8 @@ draw_legend :: proc(w: ^Wave_View, pi: int, r: Rect, fsz: f32) {
 		tw := text_w(lab, fsz) + 22
 		lr := Rect{x, r.y, tw, r.h}
 		col := trace_color(t.color)
-		sel := w.sel.pane == pi && w.sel.trace == ti
-		h := hover(lr)
+		sel := live && w.sel.pane == pi && w.sel.trace == ti
+		h := live && hover(lr)
 		if sel do fill_round(lr, alpha(col, 50), 3)
 		else if h do fill_round(lr, alpha(th.w_text, 25), 3)
 		fill({x + 4, r.y + r.h / 2 - 1.5, 12, 3}, col if !t.hidden else th.muted)
@@ -1503,8 +1500,7 @@ draw_run_key :: proc(p: ^Pane, t: ^Trace, x0: f32, r: Rect, fsz: f32) -> f32 {
 
 legend_menu_sel: Wave_Sel
 
-@(private = "file")
-draw_cursor_box :: proc(w: ^Wave_View, body: Rect, fsz: f32) {
+draw_cursor_box :: proc(w: ^Wave_View, body: Rect, fsz: f32, live: bool) {
 	lines := make([dynamic]string, context.temp_allocator)
 	cols := make([dynamic]Color, context.temp_allocator) // each line's colour
 	vals: [2][2]f64
@@ -1605,8 +1601,8 @@ draw_cursor_box :: proc(w: ^Wave_View, body: Rect, fsz: f32) {
 	// drag the box to move it, its lower-right corner to resize it; a double-click puts it back
 	grip := Rect{br.x + br.w - 14 * ui_scale, br.y + br.h - 14 * ui_scale, 14 * ui_scale, 14 * ui_scale}
 	m := ui.mouse
-	wave_box_grab = w.cbox_drag != 0
-	if w.cbox_drag == 0 && hover(br) {
+	if live do wave_box_grab = w.cbox_drag != 0
+	if live && w.cbox_drag == 0 && hover(br) {
 		wave_box_grab = true
 		on_grip := r_contains(grip, m)
 		ui.cursor = .RESIZE_NWSE if on_grip else .RESIZE_ALL
@@ -1623,7 +1619,7 @@ draw_cursor_box :: proc(w: ^Wave_View, body: Rect, fsz: f32) {
 			}
 		}
 	}
-	if w.cbox_drag != 0 {
+	if live && w.cbox_drag != 0 {
 		if w.cbox_drag == 1 {
 			ui.cursor = .RESIZE_ALL
 			w.cbox_pos = m - w.cbox_grab - {body.x, body.y}
@@ -1669,17 +1665,19 @@ wave_value_rows :: proc(r: ^Run) -> []Meas_Row {
 	return out[:]
 }
 
+// The heads of a table of results, and a row's cells (draw_meas_table, the PDF's tables).
+MEAS_HEADS := [4]string{"Name", "Measurement", "Result", "Analysis"}
+meas_cells :: proc(row: Meas_Row) -> []string {
+	return slice.clone([]string{row.name, row.measure, row.result, row.analysis}, context.temp_allocator)
+}
+
 // A table: one row per result (.meas or one-point).
 draw_meas_table :: proc(rows: []Meas_Row, body: Rect, fsz: f32) {
-	heads := [4]string{"Name", "Measurement", "Result", "Analysis"}
+	heads := MEAS_HEADS
 	rh := fsz + 8
-	cw: [4]f32
-	for h, c in heads do cw[c] = text_w(h, fsz)
-	for row in rows {
-		cells := [4]string{row.name, row.measure, row.result, row.analysis}
-		for s, c in cells do cw[c] = max(cw[c], text_w(s, fsz))
-	}
-	for c in 0 ..< 4 do cw[c] += 24
+	cells := make([dynamic][]string, context.temp_allocator)
+	for row in rows do append(&cells, meas_cells(row))
+	cw := column_widths(heads[:], cells[:], fsz, 24)
 	y := body.y + 8
 	x := body.x + 8
 	for h, c in heads {
@@ -1689,12 +1687,11 @@ draw_meas_table :: proc(rows: []Meas_Row, body: Rect, fsz: f32) {
 	// the rows under the heads, scrolled with the wheel or the scrollbar when there are more than fit
 	area := Rect{body.x, y + rh, body.w, body.y + body.h - y - rh}
 	sc := scroll_begin("wave.table", area)
-	for row, i in rows {
+	for row, i in cells {
 		ry := area.y + f32(i) * rh - sc
 		if ry + rh < area.y || ry > area.y + area.h do continue
-		cells := [4]string{row.name, row.measure, row.result, row.analysis}
 		x = body.x + 8
-		for s, c in cells {
+		for s, c in row {
 			draw_text(s, x, ry, th.w_text, fsz)
 			x += cw[c]
 		}

@@ -54,6 +54,8 @@ Dialog_State :: struct {
 	pane, trace:     int,
 	// axes of a waveform pane (fields in f[0 … 5])
 	ax_logx, ax_logy, ax_logx0: bool,
+	pdf:             Pdf_Options, // what goes into the PDF
+	pdf_path:        string, // and where (Export_Pdf: the picker of Browse…)
 	first_frame:     bool,
 }
 
@@ -69,7 +71,7 @@ dialog_open :: proc(k: Dialog_Kind) {
 	if p := cur_popout; p != nil && (p.kind == .Waves || k == .Model_Table || k == .Pick_Datasheet) do app.dlg_win = p.doc_id
 	dl.pick = 0
 	switch k {
-	case .Open, .Save_As, .Export_Netlist, .Export_CSV, .Import_Model, .Import_Models, .Import_Asc, .Import_Netlist, .Pick_Program, .Pick_Datasheet, .Datasheet_Picture, .Datasheet_Save_As:
+	case .Open, .Save_As, .Export_Netlist, .Export_CSV, .Export_Pdf, .Import_Model, .Import_Models, .Import_Asc, .Import_Netlist, .Pick_Program, .Pick_Datasheet, .Datasheet_Picture, .Datasheet_Save_As:
 		clear(&dl.multi)
 		dl.multi_last = -1
 		start := pref_get("last-dir", "")
@@ -85,6 +87,8 @@ dialog_open :: proc(k: Dialog_Kind) {
 			if last := pref_get("datasheet-picture-dir", ""); len(last) > 0 && dir_exists(last) do start = last
 		}
 		if k == .Datasheet_Save_As && len(dsed.path) > 0 do start = dir_name(dsed.path)
+		// the folder of the path in the Export PDF dialog (the results folder: there once run)
+		if k == .Export_Pdf && dir_exists(dir_name(pdf_path_of(d, dl.pdf_path))) do start = dir_name(pdf_path_of(d, dl.pdf_path))
 		if k == .Pick_Program {
 			// where the program is now, else the home folder
 			start = home_dir()
@@ -101,6 +105,7 @@ dialog_open :: proc(k: Dialog_Kind) {
 		case .Datasheet_Save_As: nm = tcat(dsed.sheet.name, ".datasheet.edn")
 		case .Export_Netlist: nm = tcat(stem, ".cir")
 		case .Export_CSV: nm = tcat(stem, ".csv")
+		case .Export_Pdf: nm = base_name(pdf_path_of(d, dl.pdf_path))
 		}
 		set_str(&dl.name, nm)
 		focus_field("dlg.name")
@@ -120,6 +125,9 @@ dialog_open :: proc(k: Dialog_Kind) {
 		for s, i in S.simulators do if i < len(dl.f) && len(s.command) > 0 do set_str(&dl.f[i], s.command[0])
 	case .Appearance:
 		appearance_open()
+	case .Pdf_Options:
+		dl.pdf = pdf_options_load()
+		set_str(&dl.pdf_path, d.pdf_path if len(d.pdf_path) > 0 else pdf_default_path(d))
 	case .None, .Axes, .Part_Edit, .Text_Edit, .Text_View, .Shortcuts, .Confirm_Close, .Message, .About, .Diagnostics, .Trace_Edit, .Import_Repair, .Import_Many, .Model_Table:
 	}
 }
@@ -510,7 +518,8 @@ draw_dialog :: proc() {
 	d := doc()
 	switch dl.kind {
 	case .None:
-	case .Open, .Save_As, .Export_Netlist, .Export_CSV, .Import_Model, .Import_Models, .Import_Asc, .Import_Netlist, .Pick_Program, .Pick_Datasheet, .Datasheet_Picture, .Datasheet_Save_As: draw_file_dialog(d)
+	case .Open, .Save_As, .Export_Netlist, .Export_CSV, .Export_Pdf, .Import_Model, .Import_Models, .Import_Asc, .Import_Netlist, .Pick_Program, .Pick_Datasheet, .Datasheet_Picture, .Datasheet_Save_As: draw_file_dialog(d)
+	case .Pdf_Options: draw_pdf_options(d)
 	case .Import_Many: draw_import_many()
 	case .Part_Picker: draw_part_picker(d)
 	case .Part_Edit: draw_part_edit(d)
@@ -553,6 +562,7 @@ draw_file_dialog :: proc(d: ^Doc) {
 	case .Save_As: t = "Save the schematic"; exts = {"edn"}
 	case .Export_Netlist: t = "Export the netlist"; exts = {"cir", "net", "sp", "sim"}
 	case .Export_CSV: t = "Export the waveforms as CSV"; exts = {"csv"}
+	case .Export_Pdf: t = "Export a PDF"; exts = {"pdf"}
 	case .Import_Model: t = "Import a SPICE model (.lib .mod .sub .cir .txt …)"; exts = MODEL_EXTS
 	case .Import_Models: t = "Import SPICE models: click files to pick them (Shift: a range, Ctrl+A: all)"; exts = MODEL_EXTS
 	case .Import_Asc: t = "Import an LTspice schematic (.asc)"; exts = {"asc"}
@@ -675,10 +685,7 @@ draw_file_dialog :: proc(d: ^Doc) {
 		return
 	}
 	if res < 0 {
-		if dl.kind == .Pick_Datasheet {
-			datasheet_back("")
-			return
-		}
+		if picker_back(dl.kind, "") do return
 		dialog_close()
 		if app.quitting do app.quitting = false
 		return
@@ -694,11 +701,7 @@ draw_file_dialog :: proc(d: ^Doc) {
 			return
 		}
 		kind := dl.kind
-		if kind == .Pick_Datasheet {
-			pref_put("datasheet-dir", dir_name(p))
-			datasheet_back(p)
-			return
-		}
+		if picker_back(kind, p) do return
 		dialog_close()
 		#partial switch kind {
 		case .Open, .Import_Asc, .Import_Netlist:
@@ -1517,6 +1520,80 @@ draw_axes_dialog :: proc(d: ^Doc) {
 		err := wave_axes_apply(d)
 		set_str(&dl.text, err)
 		if len(err) == 0 do dialog_close()
+	}
+}
+
+// A file picker opened from another dialog (a datasheet's, Browse… of Export PDF) goes back to
+// it with the file picked ("" for none); false: the picker is not one of those.
+@(private = "file")
+picker_back :: proc(kind: Dialog_Kind, path: string) -> bool {
+	dl := &app.dlg
+	#partial switch kind {
+	case .Pick_Datasheet:
+		if len(path) > 0 do pref_put("datasheet-dir", dir_name(path))
+		datasheet_back(path)
+		return true
+	case .Export_Pdf:
+		if len(path) > 0 do set_str(&dl.pdf_path, path)
+		dl.kind = .Pdf_Options
+		dl.first_frame = false
+		ui.focus = 0
+		return true
+	}
+	return false
+}
+
+// File › Export PDF: what goes into it (a part that cannot, greyed with why), the colours, the
+// paper and where (the results folder unless the user says otherwise).
+@(private = "file")
+draw_pdf_options :: proc(d: ^Doc) {
+	dl := &app.dlg
+	b := dialog_frame(700, 660)
+	title(&b, "Export PDF")
+	bot := cut_bottom(&b, fs() + 16)
+	any := false
+	for p in Pdf_Part {
+		why := pdf_part_missing(d, p)
+		on := p in dl.pdf.parts && len(why) == 0
+		any ||= on
+		if checkbox(tcat("dlg.pdf.", PDF_PART_KEY[p]), row(&b), PDF_PART_NAME[p], &on, len(why) == 0) {
+			if on do dl.pdf.parts += {p}
+			else do dl.pdf.parts -= {p}
+		}
+		if len(why) > 0 {
+			// why, under the part's name
+			r := cut_top(&b, fs(0.9) + 6)
+			draw_text(why, r.x + fs(1.05) + 10, r.y - 4, th.muted, fs(0.9))
+		}
+	}
+	cut_top(&b, 8)
+	r := row(&b)
+	label_col(&r, "Colours")
+	ci := 1 if dl.pdf.theme else 0
+	if segmented("dlg.pdf.colours", r, {"White page", tcat("Theme: ", th.name)}, &ci) do dl.pdf.theme = ci == 1
+	r = row(&b)
+	label_col(&r, "Paper")
+	pi := 1 if dl.pdf.letter else 0
+	if segmented("dlg.pdf.paper", r, {"A4", "Letter"}, &pi) do dl.pdf.letter = pi == 1
+	cut_top(&b, 8)
+	r = row(&b)
+	label_col(&r, "Save to")
+	if button("dlg.pdf.browse", cut_right(&r, 100 * ui_scale), "Browse…") do dialog_open(.Export_Pdf)
+	cut_right(&r, 6)
+	text_field("dlg.pdf.path", r, &dl.pdf_path, base_name(pdf_default_path(d)))
+	if dl.kind != .Pdf_Options do return // Browse… opened the picker
+	draw_text("Empty: the results folder. A folder: the schematic's name in it.", r.x, r.y + r.h + 2, th.muted, fs(0.85))
+	res := buttons(&bot, "Export", true, any)
+	if res < 0 do dialog_close()
+	if res > 0 {
+		pdf_options_save(dl.pdf)
+		p := pdf_path_of(d, dl.pdf_path)
+		data, _ := pdf_export(d, dl.pdf)
+		if write_text(p, string(data)) {
+			set_str(&d.pdf_path, p)
+			status(tcat("PDF written to ", p))
+			dialog_close()
+		} else do message("Export PDF", tcat("Could not write ", p))
 	}
 }
 

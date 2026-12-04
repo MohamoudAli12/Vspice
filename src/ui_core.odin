@@ -146,12 +146,14 @@ cstr :: proc(s: string) -> cstring {return strings.clone_to_cstring(s, context.t
 text_w :: proc(s: string, size: f32 = 0) -> f32 {
 	sz := size if size > 0 else fs()
 	if len(s) == 0 do return 0
+	if pdf_out != nil do return pdf_text_w(s, sz, .Sans)
 	note_glyphs(s)
 	return rl.MeasureTextEx(get_font(sz), cstr(s), sz, 0).x
 }
 
 mono_w :: proc(s: string, size: f32) -> f32 {
 	if len(s) == 0 do return 0
+	if pdf_out != nil do return pdf_text_w(s, size, .Mono)
 	note_glyphs(s)
 	return rl.MeasureTextEx(get_font_of(&mono, size), cstr(s), size, 0).x
 }
@@ -159,6 +161,10 @@ mono_w :: proc(s: string, size: f32) -> f32 {
 draw_text :: proc(s: string, x, y: f32, col: Color, size: f32 = 0) {
 	if len(s) == 0 do return
 	sz := size if size > 0 else fs()
+	if pdf_out != nil {
+		pdf_text(s, x, y, sz, col, .Sans)
+		return
+	}
 	note_glyphs(s)
 	tsel_record(s, x, y, sz, false)
 	rl.DrawTextEx(get_font(sz), cstr(s), {math.round(x), math.round(y)}, sz, 0, rlc(col))
@@ -166,6 +172,10 @@ draw_text :: proc(s: string, x, y: f32, col: Color, size: f32 = 0) {
 
 draw_mono :: proc(s: string, x, y: f32, col: Color, size: f32) {
 	if len(s) == 0 do return
+	if pdf_out != nil {
+		pdf_text(s, x, y, size, col, .Mono)
+		return
+	}
 	note_glyphs(s)
 	tsel_record(s, x, y, size, true)
 	rl.DrawTextEx(get_font_of(&mono, size), cstr(s), {math.round(x), math.round(y)}, size, 0, rlc(col))
@@ -198,11 +208,18 @@ fit_text :: proc(s: string, w: f32, size: f32 = 0) -> string {
 	return tcat(s[:cuts[lo]], "…")
 }
 
-fill :: proc(r: Rect, c: Color) {rl.DrawRectangleRec(rlr(r), rlc(c))}
+fill :: proc(r: Rect, c: Color) {
+	if pdf_out != nil do pdf_rect(r, c)
+	else do rl.DrawRectangleRec(rlr(r), rlc(c))
+}
 // Rounded rectangles as in loomer (FlatLaf): the radius is in UI units (it grows with the UI
 // scale), the corners are smooth and the edges sit on whole pixels.
 fill_round :: proc(r: Rect, c: Color, rad: f32 = 4) {
 	if c[3] == 0 || r.w <= 0 || r.h <= 0 do return
+	if pdf_out != nil {
+		pdf_rect(r, c, rad * ui_scale)
+		return
+	}
 	q := snap_rect(r)
 	rr := min(rad * ui_scale, q.w / 2, q.h / 2)
 	if rr <= 0.5 {
@@ -217,9 +234,16 @@ snap_rect :: proc(r: Rect) -> Rect {
 	x0, y0 := math.round(r.x), math.round(r.y)
 	return {x0, y0, math.round(r.x + r.w) - x0, math.round(r.y + r.h) - y0}
 }
-stroke :: proc(r: Rect, c: Color, t: f32 = 1) {rl.DrawRectangleLinesEx(rlr(r), t, rlc(c))}
+stroke :: proc(r: Rect, c: Color, t: f32 = 1) {
+	if pdf_out != nil do pdf_rect(r_inset(r, t / 2), c, 0, t)
+	else do rl.DrawRectangleLinesEx(rlr(r), t, rlc(c))
+}
 stroke_round :: proc(r: Rect, c: Color, rad: f32 = 4, t: f32 = 1) {
 	if c[3] == 0 || r.w <= 0 || r.h <= 0 do return
+	if pdf_out != nil {
+		pdf_rect(r_inset(r, t / 2), c, rad * ui_scale, t)
+		return
+	}
 	q := snap_rect(r)
 	tt := max(math.round(t), 1)
 	q = {q.x + tt / 2, q.y + tt / 2, q.w - tt, q.h - tt} // the line inside the rectangle, crisp
@@ -235,11 +259,61 @@ stroke_round :: proc(r: Rect, c: Color, rad: f32 = 4, t: f32 = 1) {
 sel_fg :: proc() -> Color {
 	return Color{255, 255, 255, 255} if luma(th.sel) < 0.6 else Color{0x10, 0x10, 0x10, 255}
 }
-line :: proc(x0, y0, x1, y1: f32, c: Color, t: f32 = 1) {rl.DrawLineEx({x0, y0}, {x1, y1}, t, rlc(c))}
+line :: proc(x0, y0, x1, y1: f32, c: Color, t: f32 = 1) {
+	if pdf_out != nil do pdf_poly({{x0, y0}, {x1, y1}}, c, t)
+	else do rl.DrawLineEx({x0, y0}, {x1, y1}, t, rlc(c))
+}
+
+// A line through the points, joined (a waveform).
+polyline :: proc(pts: [][2]f32, t: f32, c: Color) {
+	if len(pts) < 2 do return
+	if pdf_out != nil do pdf_poly(pts, c, t)
+	else do rl.DrawSplineLinear(raw_data(pts), i32(len(pts)), t, rlc(c))
+}
+
+// A filled circle.
+disc :: proc(p: [2]f32, r: f32, c: Color) {
+	if pdf_out != nil do pdf_circle(p, r, c)
+	else do rl.DrawCircleV(p, r, rlc(c))
+}
+
+// A circle's outline t wide, centred on the radius r.
+ring :: proc(p: [2]f32, r, t: f32, c: Color) {
+	if pdf_out != nil do pdf_circle(p, r, c, t)
+	else do rl.DrawRing(p, r - t / 2, r + t / 2, 0, 360, 48, rlc(c))
+}
+
+// A filled polygon (convex, as a symbol's).
+fill_poly :: proc(pts: [][2]f32, c: Color) {
+	if len(pts) < 3 do return
+	if pdf_out != nil {
+		pdf_poly(pts, c)
+		return
+	}
+	// both windings: the points may go either way round
+	for i in 1 ..< len(pts) - 1 {
+		rl.DrawTriangle(pts[0], pts[i], pts[i + 1], rlc(c))
+		rl.DrawTriangle(pts[0], pts[i + 1], pts[i], rlc(c))
+	}
+}
+
+// A level or upright line of dashes on long and off between (1 wide), crisp on the screen.
+dashes :: proc(x0, y0, x1, y1: f32, c: Color, on, off: f32) {
+	if pdf_out != nil {
+		pdf_poly({{x0, y0}, {x1, y1}}, c, 1, dash = {on, off})
+		return
+	}
+	if x0 == x1 {for y := y0; y < y1; y += on + off do fill({x0, y, 1, min(on, y1 - y)}, c)}
+	else {for x := x0; x < x1; x += on + off do fill({x, y0, min(on, x1 - x), 1}, c)}
+}
 
 clip_stack: [dynamic]Rect
 
 push_clip :: proc(r: Rect) {
+	if pdf_out != nil {
+		pdf_clip(r)
+		return
+	}
 	c := r
 	if len(clip_stack) > 0 {
 		p := clip_stack[len(clip_stack) - 1]
@@ -263,6 +337,10 @@ scissor :: proc(c: Rect) {
 }
 
 pop_clip :: proc() {
+	if pdf_out != nil {
+		pdf_unclip()
+		return
+	}
 	pop(&clip_stack)
 	if win_input == nil do rl.EndScissorMode()
 	else {
@@ -626,9 +704,10 @@ tool_button :: proc(id_s: string, r: Rect, text: string, enabled := true, select
 	return h && ui.released[0] && ui.active == id
 }
 
-checkbox :: proc(id_s: string, r: Rect, text: string, v: ^bool) -> bool {
+// enabled false: greyed, it does not change.
+checkbox :: proc(id_s: string, r: Rect, text: string, v: ^bool, enabled := true) -> bool {
 	id := id_of(id_s)
-	h := hover(r)
+	h := enabled && hover(r)
 	if h {
 		ui.hot = id
 		ui.cursor = .POINTING_HAND
@@ -642,7 +721,7 @@ checkbox :: proc(id_s: string, r: Rect, text: string, v: ^bool) -> bool {
 		line(b.x + bs * 0.22, b.y + bs * 0.52, b.x + bs * 0.42, b.y + bs * 0.72, th.accent_fg, 2)
 		line(b.x + bs * 0.42, b.y + bs * 0.72, b.x + bs * 0.78, b.y + bs * 0.3, th.accent_fg, 2)
 	}
-	text_in({r.x + bs + 4, r.y, r.w - bs - 4, r.h}, text, th.fg, 0, 0, 4)
+	text_in({r.x + bs + 4, r.y, r.w - bs - 4, r.h}, text, th.fg if enabled else th.muted, 0, 0, 4)
 	if h && ui.released[0] && ui.active == id {
 		v^ = !v^
 		return true
@@ -1351,25 +1430,72 @@ scroll_end :: proc(id_s: string, r: Rect, content_h: f32) {
 	}
 }
 
+// The widths of a table's columns: each its widest text, head or cell, and gap.
+column_widths :: proc(heads: []string, rows: [][]string, size, gap: f32) -> []f32 {
+	n := len(heads)
+	for r in rows do n = max(n, len(r))
+	cw := make([]f32, n, context.temp_allocator)
+	for h, c in heads do cw[c] = text_w(h, size)
+	for r in rows do for s, c in r do cw[c] = max(cw[c], text_w(s, size))
+	for &c in cw do c += gap
+	return cw
+}
+
 // Wrapped text; returns the height used.
 draw_wrapped :: proc(s: string, r: Rect, col: Color, size: f32 = 0) -> f32 {
 	sz := size if size > 0 else fs()
 	y := r.y
-	for para in split_lines(s) {
-		words := strings.fields(para, context.temp_allocator)
-		ln := ""
-		for w in words {
-			t := w if len(ln) == 0 else tcat(ln, " ", w)
-			if text_w(t, sz) > r.w && len(ln) > 0 {
-				draw_text(ln, r.x, y, col, sz)
-				y += sz + 4
-				ln = w
-			} else {
-				ln = t
-			}
-		}
+	for ln in wrap_text(s, r.w, sz) {
 		draw_text(ln, r.x, y, col, sz)
 		y += sz + 4
 	}
 	return y - r.y
+}
+
+// The lines of s at most w wide: broken between words, a word too long for a line where it
+// fills it. mono: in the mono font, broken anywhere, the spaces kept (a netlist's indents).
+wrap_text :: proc(s: string, w, size: f32, mono := false) -> []string {
+	out := make([dynamic]string, context.temp_allocator)
+	width :: proc(s: string, size: f32, mono: bool) -> f32 {return mono_w(s, size) if mono else text_w(s, size)}
+	// the longest start of s that fits (one character at least)
+	cut :: proc(s: string, w, size: f32, mono: bool) -> int {
+		n := 0
+		for _, i in s {
+			if i > 0 && width(s[:i], size, mono) > w do break
+			n = i
+		}
+		if width(s, size, mono) <= w do n = len(s)
+		if n == 0 do for _, i in s do if i > 0 {n = i; break}
+		return n if n > 0 else len(s)
+	}
+	for para in split_lines(s) {
+		if mono {
+			rest := para
+			if len(rest) == 0 do append(&out, "")
+			for len(rest) > 0 {
+				n := cut(rest, w, size, true)
+				append(&out, rest[:n])
+				rest = rest[n:]
+			}
+			continue
+		}
+		ln := ""
+		for word in strings.fields(para, context.temp_allocator) {
+			t := word if len(ln) == 0 else tcat(ln, " ", word)
+			if width(t, size, false) <= w || len(t) == 0 {
+				ln = t
+				continue
+			}
+			if len(ln) > 0 do append(&out, ln)
+			ln = word
+			for width(ln, size, false) > w {
+				n := cut(ln, w, size, false)
+				if n >= len(ln) do break
+				append(&out, ln[:n])
+				ln = ln[n:]
+			}
+		}
+		append(&out, ln)
+	}
+	return out[:]
 }

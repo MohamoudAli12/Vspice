@@ -47,6 +47,7 @@ Doc :: struct {
 	// simulation
 	run:         Run,
 	sim_override: string,
+	pdf_path:    string, // where its PDF was exported to last ("": its results folder)
 	wave:        Wave_View,
 }
 
@@ -66,7 +67,7 @@ Drag :: struct {
 
 Dialog_Kind :: enum u8 {
 	None, Open, Save_As, Export_Netlist, Export_CSV, Part_Picker, Part_Edit, Label_Name, Text_Edit,
-	Sim_Command, Axes, Simulator_Pick, Text_View, Shortcuts, Confirm_Close, Message, About, Trace_Edit, Import_Model, Import_Models, Import_Many, Import_Asc, Import_Netlist, Pick_Program, Appearance, Diagnostics, Import_Repair, Model_Table, Pick_Datasheet, Datasheet_Picture, Datasheet_Save_As,
+	Sim_Command, Axes, Simulator_Pick, Text_View, Shortcuts, Confirm_Close, Message, About, Trace_Edit, Import_Model, Import_Models, Import_Many, Import_Asc, Import_Netlist, Pick_Program, Appearance, Diagnostics, Import_Repair, Model_Table, Pick_Datasheet, Datasheet_Picture, Datasheet_Save_As, Pdf_Options, Export_Pdf,
 }
 
 App :: struct {
@@ -133,7 +134,7 @@ doc_free :: proc(d: ^Doc) {
 	for s in d.undo do delete(s)
 	for s in d.redo do delete(s)
 	delete(d.undo); delete(d.redo)
-	delete(d.path); delete(d.place_sym); delete(d.place_value); delete(d.place_text); delete(d.drag.base); delete(d.sim_override)
+	delete(d.path); delete(d.place_sym); delete(d.place_value); delete(d.place_text); delete(d.drag.base); delete(d.sim_override); delete(d.pdf_path)
 	wave_free(&d.wave)
 	free(d)
 }
@@ -373,6 +374,16 @@ sim_run :: proc(d: ^Doc) {
 	status(fmt.tprintf("running %s …", sim.name))
 }
 
+// What a finished run gives besides its plots: the .meas results, the warnings of parts beyond
+// their ratings, and the traces of the waveform viewer (first: the .plot and .meas directives
+// may add warnings).
+run_results :: proc(d: ^Doc) {
+	sim := doc_sim(d)
+	meas_run(&d.run, &d.sch, sim)
+	ratings_check(&d.run, &d.sch, sim)
+	wave_new_run(&d.wave, &d.run, &d.sch, sim)
+}
+
 on_run_done :: proc(d: ^Doc) {
 	r := &d.run
 	if r.state == .Failed {
@@ -385,10 +396,7 @@ on_run_done :: proc(d: ^Doc) {
 		message(tcat(r.sim_name, " failed"), r.message)
 		return
 	}
-	// first: the .plot and .meas directives may add warnings
-	meas_run(r, &d.sch, doc_sim(d))
-	ratings_check(r, &d.sch, doc_sim(d))
-	wave_new_run(&d.wave, r, &d.sch, doc_sim(d))
+	run_results(d)
 	status(r.message)
 	if len(r.measures) > 0 do status(strings.join(r.measures[:], "  ·  ", context.temp_allocator))
 	if len(r.warnings) > 0 do status(fmt.tprintf("%s – %d warning%s (View › Simulator log)", r.message, len(r.warnings), "" if len(r.warnings) == 1 else "s"))
@@ -445,6 +453,8 @@ run_action :: proc(name: string) {
 		else do request_close(app.cur)
 	case "file/export-netlist":
 		dialog_open(.Export_Netlist)
+	case "file/export-pdf":
+		dialog_open(.Pdf_Options)
 	case "file/next-tab":
 		if len(app.docs) > 0 do app.cur = (app.cur + 1) % len(app.docs)
 		editor_tabs_hide()
@@ -773,7 +783,7 @@ menu_entries :: proc(name: string) -> []Menu_Entry {
 		}})
 		act(&items, "Update models from the library", "file/update-models"); act(&items, "Model from datasheet…", "model/datasheet")
 		sep(&items)
-		act(&items, "Export netlist…", "file/export-netlist"); act(&items, "Export waveforms (CSV)…", "wave/export-csv")
+		act(&items, "Export PDF…", "file/export-pdf"); act(&items, "Export netlist…", "file/export-netlist"); act(&items, "Export waveforms (CSV)…", "wave/export-csv")
 		sep(&items)
 		act(&items, "Close", "file/close"); act(&items, "Quit", "file/quit")
 	case "Edit":

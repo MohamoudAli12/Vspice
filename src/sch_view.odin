@@ -39,19 +39,17 @@ draw_symbol_gfx :: proc(v: View, sym: ^Symbol, pos: P, rot: u8, mirror: bool, co
 			if len(g.pts) == 2 && g.pts[0] == g.pts[1] do continue
 			pts := make([]rl.Vector2, len(g.pts), context.temp_allocator)
 			for p, i in g.pts do pts[i] = X(v, pos, rot, mirror, p)
-			for i in 1 ..< len(pts) do rl.DrawLineEx(pts[i - 1], pts[i], lw, rlc(col))
-			for i in 1 ..< len(pts) - 1 do rl.DrawCircleV(pts[i], lw / 2, rlc(col))
+			for i in 1 ..< len(pts) do line(pts[i - 1].x, pts[i - 1].y, pts[i].x, pts[i].y, col, lw)
+			for i in 1 ..< len(pts) - 1 do disc(pts[i], lw / 2, col)
 		case .Poly:
 			pts := make([]rl.Vector2, len(g.pts), context.temp_allocator)
 			for p, i in g.pts do pts[i] = X(v, pos, rot, mirror, p)
 			fc := col if g.fill == .Line_Color else body
-			if g.fill != .None && fc[3] > 0 {
-				for i in 1 ..< len(pts) - 1 {
-					rl.DrawTriangle(pts[0], pts[i], pts[i + 1], rlc(fc))
-					rl.DrawTriangle(pts[0], pts[i + 1], pts[i], rlc(fc))
-				}
+			if g.fill != .None && fc[3] > 0 do fill_poly(pts, fc)
+			for i in 0 ..< len(pts) {
+				a, b := pts[i], pts[(i + 1) % len(pts)]
+				line(a.x, a.y, b.x, b.y, col, lw)
 			}
-			for i in 0 ..< len(pts) do rl.DrawLineEx(pts[i], pts[(i + 1) % len(pts)], lw, rlc(col))
 		case .Rect:
 			a := X(v, pos, rot, mirror, g.pts[0])
 			b := X(v, pos, rot, mirror, g.pts[1])
@@ -64,10 +62,10 @@ draw_symbol_gfx :: proc(v: View, sym: ^Symbol, pos: P, rot: u8, mirror: bool, co
 		case .Circle:
 			c := X(v, pos, rot, mirror, g.pts[0])
 			rad := g.r * v.z
-			if g.fill == .Line_Color do rl.DrawCircleV(c, rad, rlc(col))
+			if g.fill == .Line_Color do disc(c, rad, col)
 			else {
-				if body[3] > 0 do rl.DrawCircleV(c, rad, rlc(body))
-				rl.DrawRing(c, rad - lw / 2, rad + lw / 2, 0, 360, 48, rlc(col))
+				if body[3] > 0 do disc(c, rad, body)
+				ring(c, rad, lw, col)
 			}
 		case .Arc:
 			n := 16
@@ -76,7 +74,7 @@ draw_symbol_gfx :: proc(v: View, sym: ^Symbol, pos: P, rot: u8, mirror: bool, co
 				a := math.to_radians(g.a0 + (g.a1 - g.a0) * f32(i) / f32(n))
 				p := g.pts[0] + {g.r * math.cos(a), g.r * math.sin(a)}
 				s := X(v, pos, rot, mirror, p)
-				if i > 0 do rl.DrawLineEx(prev, s, lw, rlc(col))
+				if i > 0 do line(prev.x, prev.y, s.x, s.y, col, lw)
 				prev = s
 			}
 		case .Text:
@@ -223,7 +221,7 @@ draw_flag :: proc(v: View, f: Flag, col: Color, lw: f32, op_val: string = "") {
 	case 3: r = {p.x - (tw + 2 * pad) / 2, p.y - h * 1.5, tw + 2 * pad, h}
 	case: r = {p.x + h / 2, p.y - h / 2, tw + 2 * pad, h}
 	}
-	rl.DrawLineEx({p.x, p.y}, {r.x if dir == 0 else (r.x + r.w if dir == 2 else r.x + r.w / 2), r.y + r.h / 2 if dir % 2 == 0 else (r.y if dir == 1 else r.y + r.h)}, lw, rlc(col))
+	line(p.x, p.y, r.x if dir == 0 else (r.x + r.w if dir == 2 else r.x + r.w / 2), r.y + r.h / 2 if dir % 2 == 0 else (r.y if dir == 1 else r.y + r.h), col, lw)
 	fill_round(r, alpha(th.s_bg, 220), 3)
 	stroke_round(r, col, 3, max(1, lw * 0.7))
 	draw_text(f.name, r.x + pad, r.y + pad / 2, col, sz)
@@ -662,76 +660,9 @@ draw_schematic :: proc(d: ^Doc, r: Rect) {
 	hover_net := -1
 	if over && (d.tool == .Probe || S.highlight_net && ui.alt) do hover_net = net_at(d, v, &ni, m)
 	if d.tool == .Probe && hover_net >= 0 do hit = {}
-	lw := line_w(v, S.line_width)
-	ww := line_w(v, S.wire_width)
+	paint_schematic(d, v, &ni, hit, hover_net, true)
 	have_op := len(d.run.op) > 0 && S.show_op_values
-
-	// --- wires
-	for w, i in s.wires {
-		col := th.s_wire
-		width := ww
-		if w.sel do col = th.s_select
-		else if hit.kind == .Wire && hit.idx == i && S.hover_highlight && d.tool == .Select do col = th.s_hover
-		if hover_net >= 0 && ni.wire_net[i] == hover_net {
-			col = th.s_net_highlight
-			width = ww * 1.8
-		}
-		a, b := to_scr(v, pf(w.a)), to_scr(v, pf(w.b))
-		rl.DrawLineEx({a.x, a.y}, {b.x, b.y}, width, rlc(col))
-		rl.DrawCircleV({a.x, a.y}, width / 2, rlc(col))
-		rl.DrawCircleV({b.x, b.y}, width / 2, rlc(col))
-	}
-	// --- parts
-	for &c, i in s.comps {
-		sym := symbol_find(c.sym)
-		if sym == nil {
-			p := to_scr(v, pf(c.pos))
-			draw_text(tcat("? ", c.sym), p.x, p.y, th.s_select if c.sel else th.err, S.text_size * v.z)
-			continue
-		}
-		col := th.s_symbol
-		if c.sel do col = th.s_select
-		else if hit.kind == .Comp && hit.idx == i && S.hover_highlight && (d.tool == .Select || d.tool == .Probe) do col = th.s_hover
-		draw_symbol_gfx(v, sym, c.pos, c.rot, c.mirror, col, lw)
-		draw_comp_texts(v, &c, sym, th.s_ref if !c.sel else col, th.s_value if !c.sel else col)
-		if hover_net >= 0 do for k in 0 ..< len(sym.pins) do if ni.pin_net[i][k] == hover_net {
-			pp := to_scr(v, pf(comp_pin(&c, sym, k)))
-			rl.DrawCircleV({pp.x, pp.y}, ww * 1.4, rlc(th.s_net_highlight))
-		}
-	}
 	draw_inline_edit(d, v)
-	// --- flags
-	for f, i in s.flags {
-		col := th.s_ground if is_ground(f) else th.s_label
-		if f.sel do col = th.s_select
-		else if hit.kind == .Flag && hit.idx == i && S.hover_highlight do col = th.s_hover
-		if hover_net >= 0 && ni.flag_net[i] == hover_net do col = th.s_net_highlight
-		opv := ""
-		if have_op && !is_ground(f) {
-			if x, ok := d.run.op[lower(f.name)]; ok do opv = fmt_eng(x, "V")
-		}
-		draw_flag(v, f, col, ww if !is_ground(f) else lw, opv)
-	}
-	// --- texts
-	for t, i in s.texts {
-		col := th.s_directive if t.directive else th.s_text
-		if t.sel do col = th.s_select
-		else if hit.kind == .Text && hit.idx == i && S.hover_highlight do col = th.s_hover
-		draw_text_item(v, t, col)
-	}
-	// --- junctions and open pins
-	jr := max(2, S.junction_radius * ui_scale * clampf32(v.z / ui_scale / 1.5, 0.6, 2))
-	for j in ni.junctions {
-		p := to_scr(v, pf(j))
-		rl.DrawCircleV({p.x, p.y}, jr, rlc(th.s_junction))
-	}
-	if S.pin_radius > 0 {
-		pr := S.pin_radius * ui_scale * clampf32(v.z / ui_scale / 1.5, 0.6, 2)
-		for op in ni.open_pins {
-			p := to_scr(v, pf(op))
-			stroke({p.x - pr, p.y - pr, 2 * pr, 2 * pr}, th.s_pin, max(1, lw * 0.7))
-		}
-	}
 
 	// --- tools
 	if !over && d.drag.kind == .None {
@@ -755,6 +686,85 @@ draw_schematic :: proc(d: ^Doc, r: Rect) {
 		}
 	}
 	draw_overlays(d, v, r)
+}
+
+// The schematic's wires, parts, labels, texts and junctions in the view v. live: on the screen,
+// with the selection, the part under the mouse (hit) and the net hover_net marked; not live (a
+// PDF): as they are.
+paint_schematic :: proc(d: ^Doc, v: View, ni: ^Net_Info, hit_in: Hit, hover_in: int, live: bool) {
+	s := &d.sch
+	hit := hit_in if live else Hit{}
+	hover_net := hover_in if live else -1
+	lw := line_w(v, S.line_width)
+	ww := line_w(v, S.wire_width)
+	have_op := len(d.run.op) > 0 && S.show_op_values
+
+	// --- wires
+	for w, i in s.wires {
+		col := th.s_wire
+		width := ww
+		if w.sel && live do col = th.s_select
+		else if hit.kind == .Wire && hit.idx == i && S.hover_highlight && d.tool == .Select do col = th.s_hover
+		if hover_net >= 0 && ni.wire_net[i] == hover_net {
+			col = th.s_net_highlight
+			width = ww * 1.8
+		}
+		a, b := to_scr(v, pf(w.a)), to_scr(v, pf(w.b))
+		line(a.x, a.y, b.x, b.y, col, width)
+		disc(a, width / 2, col)
+		disc(b, width / 2, col)
+	}
+	// --- parts
+	for &c, i in s.comps {
+		sym := symbol_find(c.sym)
+		if sym == nil {
+			p := to_scr(v, pf(c.pos))
+			draw_text(tcat("? ", c.sym), p.x, p.y, th.s_select if c.sel && live else th.err, S.text_size * v.z)
+			continue
+		}
+		col := th.s_symbol
+		if c.sel && live do col = th.s_select
+		else if hit.kind == .Comp && hit.idx == i && S.hover_highlight && (d.tool == .Select || d.tool == .Probe) do col = th.s_hover
+		draw_symbol_gfx(v, sym, c.pos, c.rot, c.mirror, col, lw)
+		draw_comp_texts(v, &c, sym, th.s_ref if !(c.sel && live) else col, th.s_value if !(c.sel && live) else col)
+		if hover_net >= 0 do for k in 0 ..< len(sym.pins) do if ni.pin_net[i][k] == hover_net {
+			pp := to_scr(v, pf(comp_pin(&c, sym, k)))
+			disc(pp, ww * 1.4, th.s_net_highlight)
+		}
+	}
+	// --- flags
+	for f, i in s.flags {
+		col := th.s_ground if is_ground(f) else th.s_label
+		if f.sel && live do col = th.s_select
+		else if hit.kind == .Flag && hit.idx == i && S.hover_highlight do col = th.s_hover
+		if hover_net >= 0 && ni.flag_net[i] == hover_net do col = th.s_net_highlight
+		opv := ""
+		if have_op && !is_ground(f) {
+			if x, ok := d.run.op[lower(f.name)]; ok do opv = fmt_eng(x, "V")
+		}
+		draw_flag(v, f, col, ww if !is_ground(f) else lw, opv)
+	}
+	// --- texts
+	for t, i in s.texts {
+		col := th.s_directive if t.directive else th.s_text
+		if t.sel && live do col = th.s_select
+		else if hit.kind == .Text && hit.idx == i && S.hover_highlight do col = th.s_hover
+		draw_text_item(v, t, col)
+	}
+	// --- junctions and open pins
+	jr := max(2, S.junction_radius * ui_scale * clampf32(v.z / ui_scale / 1.5, 0.6, 2))
+	for j in ni.junctions {
+		p := to_scr(v, pf(j))
+		disc(p, jr, th.s_junction)
+	}
+	if S.pin_radius > 0 {
+		pr := S.pin_radius * ui_scale * clampf32(v.z / ui_scale / 1.5, 0.6, 2)
+		for op in ni.open_pins {
+			p := to_scr(v, pf(op))
+			stroke({p.x - pr, p.y - pr, 2 * pr, 2 * pr}, th.s_pin, max(1, lw * 0.7))
+		}
+	}
+
 }
 
 draw_overlays :: proc(d: ^Doc, v: View, r: Rect) {

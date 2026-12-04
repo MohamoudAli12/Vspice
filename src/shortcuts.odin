@@ -48,6 +48,7 @@ ACTION_INFO := [?]Action_Info {
 	{"file/save-as", "Save as…", .Global, false},
 	{"file/close", "Close the schematic", .Global, false},
 	{"file/export-netlist", "Export the netlist…", .Global, false},
+	{"file/export-pdf", "Export a PDF: the schematic, its waveforms, the simulator …", .Global, false},
 	{"file/next-tab", "Next schematic", .Global, false},
 	{"file/prev-tab", "Previous schematic", .Global, false},
 	{"file/quit", "Quit", .Global, false},

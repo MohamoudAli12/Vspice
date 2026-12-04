@@ -105,6 +105,68 @@ run_dir_for :: proc(doc_path: string, doc_id: int, dialect: Dialect) -> (dir, st
 	return
 }
 
+// The netlist of the schematic as its run builds it (stem: run_dir_for's); label: a .fra
+// point's, after the title.
+run_netlist :: proc(sch: ^Schematic, doc_path, stem: string, sim: ^Simulator_Def, label := "", fra_point := 0, draw := Random_Run{}, temp := "") -> Netlist {
+	title := tcat("spicy: ", base_name(doc_path if len(doc_path) > 0 else stem))
+	if len(label) > 0 do title = tcat(title, " ", label)
+	return netlist_build(sch, sim, title, dir_of(abs_path(doc_path)) if len(doc_path) > 0 else "", fra_point, draw, temp)
+}
+
+// Waits for a run to end (without the GUI: the command line, the model bench).
+run_wait :: proc(r: ^Run) {
+	for r.state == .Running {
+		time.sleep(2 * time.Millisecond)
+		run_poll(r)
+	}
+}
+
+// Whether a finished run's results are of the schematic as it is now: false when the circuit
+// was changed after it. A Monte Carlo's netlist differs at each build: taken as current.
+run_current :: proc(r: ^Run, sch: ^Schematic, doc_path: string, doc_id: int) -> bool {
+	if r.state != .Done || r.random do return true
+	sim := simulator_def(r.sim_id)
+	if sim == nil do return true
+	_, stem := run_dir_for(doc_path, doc_id, sim.dialect)
+	return run_netlist(sch, doc_path, stem, sim).text == r.net_text
+}
+
+// The simulator's version as it says it ("ngspice-47", "XyceNF Release 7.10.0", "vacask
+// 0.3.4"), asked once per program with -v (all three know it); "" when it cannot be found.
+sim_version :: proc(sim: ^Simulator_Def) -> string {
+	@(static) known: map[string]string
+	if len(sim.command) == 0 do return ""
+	prog, ok := find_program(sim.command[0])
+	if !ok do return ""
+	if v, seen := known[prog]; seen do return v
+	version := ""
+	out := path_join(state_dir(), "sim-version.txt")
+	os.make_directory_all(state_dir())
+	if f, err := os.create(out); err == nil {
+		p, perr := os.process_start({command = {prog, "-v"}, stdout = f, stderr = f})
+		if perr == nil {
+			// a program that does not know -v and waits instead is stopped
+			if _, werr := os.process_wait(p, 3 * time.Second); werr != nil {
+				_ = os.process_kill(p)
+				_, _ = os.process_wait(p)
+			}
+		}
+		os.close(f)
+		if text, rok := read_text(out, context.temp_allocator); rok {
+			for l in strings.split_lines(text, context.temp_allocator) {
+				t := strings.trim(l, "* \t\r.")
+				if !strings.contains_any(t, "0123456789") do continue
+				if i := strings.index(t, " : "); i >= 0 do t = t[:i]
+				version = strings.trim_prefix(t, "This is ")
+				break
+			}
+		}
+		_ = os.remove(out)
+	}
+	known[strings.clone(prog)] = strings.clone(version)
+	return known[prog]
+}
+
 // Writes the netlist(s) and starts the simulator. The result is filled into r.
 run_start :: proc(r: ^Run, sch: ^Schematic, doc_path: string, doc_id: int, sim: ^Simulator_Def) {
 	run_free(r)
@@ -117,8 +179,7 @@ run_start :: proc(r: ^Run, sch: ^Schematic, doc_path: string, doc_id: int, sim: 
 	os.make_directory_all(dir)
 	ext := "sim" if sim.dialect == .Vacask else "net"
 
-	title := doc_path if len(doc_path) > 0 else stem
-	nl := netlist_build(sch, sim, tcat("spicy: ", base_name(title)), dir_of(abs_path(doc_path)) if len(doc_path) > 0 else "")
+	nl := run_netlist(sch, doc_path, stem, sim)
 	r.net_text = strings.clone(nl.text)
 	r.random = nl.random
 	if r.dialect == .Vacask {
@@ -161,14 +222,14 @@ run_start :: proc(r: ^Run, sch: ^Schematic, doc_path: string, doc_id: int, sim: 
 			// step: the netlist at its temperature
 			if nl.random || len(st.temp) > 0 {
 				draw := step_draw(st, k) if nl.random else Random_Run{}
-				text = netlist_build(sch, sim, tcat("spicy: ", base_name(title)), dir_of(abs_path(doc_path)) if len(doc_path) > 0 else "", draw = draw, temp = st.temp).text
+				text = run_netlist(sch, doc_path, stem, sim, draw = draw, temp = st.temp).text
 			}
 			if len(st.temp) == 0 do text = step_netlist(text, st.assign, sim.dialect == .Vacask)
 			step_stem = tcat(stem, ".", set, itoa(k + 1))
 		} else if nl.fra.on {
 			label = fra_label(nl.fra.freqs[k])
 			if k > 0 {
-				nk := netlist_build(sch, sim, tcat("spicy: ", base_name(title), " ", label), dir_of(abs_path(doc_path)) if len(doc_path) > 0 else "", fra_point = k)
+				nk := run_netlist(sch, doc_path, stem, sim, label, fra_point = k)
 				text = nk.text
 			}
 			step_stem = tcat(stem, ".", set, itoa(k + 1))

@@ -1955,6 +1955,39 @@ if command -v ngspice >/dev/null 2>&1; then
 	fi
 fi
 
+# PDF export: the schematic, the waveforms of a .step run, the simulator; and the parts that
+# cannot be included, with why
+check "pdf: in the results folder" "$bin" --do "$work/step.edn" file/export-pdf --no-run "$work/step/step.pdf"
+if [ -f "$work/step/step.pdf" ]; then pass "pdf: written in the results folder"; else fail "pdf: written in the results folder"; fi
+check "pdf: unknown part"        "$bin" --do "$work/step.edn" file/export-pdf "$work/x.pdf" --parts nonsense 'no part \"nonsense\"'
+check "pdf: not run"             "$bin" --do "$work/step.edn" file/export-pdf "$work/norun.pdf" --no-run "waveforms: no results yet"
+if [ "$(head -c 5 "$work/norun.pdf" 2>/dev/null)" = "%PDF-" ]; then pass "pdf: a PDF file"; else fail "pdf: a PDF file"; fi
+printf '{:spicy-schematic 1}\n' >"$work/pdf_empty.edn"
+check "pdf: an empty schematic"  "$bin" --do "$work/pdf_empty.edn" file/export-pdf "$work/empty.pdf" "waveforms: the simulation failed: no analysis"
+if command -v ngspice >/dev/null 2>&1; then
+	check "pdf: no traces"       "$bin" --do "$work/opamp_inverting.edn" file/export-pdf "$work/notrace.pdf" "waveforms: no traces in the waveform viewer"
+	check "pdf: --trace"         "$bin" --do "$work/opamp_inverting.edn" file/export-pdf "$work/trace.pdf" --parts schematic,waveforms --trace "V(out)" ":skipped []"
+	check "pdf: step run"        "$bin" --do "$work/step.edn" file/export-pdf "$work/step.pdf" --parts schematic,waveforms,simulation,parts,netlist --letter ":skipped []"
+	if command -v pdftotext >/dev/null 2>&1; then
+		txt=$(pdftotext "$work/step.pdf" - 2>&1)
+		check_text "pdf: the runs in the legend"  "R=2.2k" "$txt"
+		check_text "pdf: the analysis"            "Transient Analysis [R=1k]" "$txt"
+		check_text "pdf: the simulator's version" "ngspice-" "$txt"
+		check_text "pdf: the part list"           "Capacitor" "$txt"
+		check_text "pdf: the netlist"             ".step param R list 1k 2.2k 4.7k" "$txt"
+		# the parts that could not be included: listed in the PDF when named with --parts
+		if grep -q "Not included" <<<"$(pdftotext "$work/norun.pdf" - 2>&1)"; then fail "pdf: no list of skipped parts"; else pass "pdf: no list of skipped parts"; fi
+		"$bin" --do "$work/step.edn" file/export-pdf "$work/named.pdf" --no-run --parts waveforms,simulation >/dev/null 2>&1
+		check_text "pdf: skipped parts listed when named" "waveforms: no results yet" "$(pdftotext "$work/named.pdf" - 2>&1)"
+	fi
+	if command -v pdfinfo >/dev/null 2>&1; then
+		check_text "pdf: letter, landscape drawings" "792 x 612" "$(pdfinfo "$work/step.pdf" 2>&1)"
+	fi
+	if command -v qpdf >/dev/null 2>&1; then
+		if qpdf --check "$work/step.pdf" >/dev/null 2>&1; then pass "pdf: qpdf finds no errors"; else fail "pdf: qpdf finds no errors"; qpdf --check "$work/step.pdf" 2>&1 | head -5; fi
+	fi
+fi
+
 if [ "$fails" -gt 0 ]; then
 	echo "$fails command-line test(s) failed"
 	exit 1

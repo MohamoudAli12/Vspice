@@ -60,6 +60,7 @@ Symbols, models and default settings are built into the binary, so nothing else 
   - `.meas tran tdelay TRIG V(in) VAL=0.5 RISE=1 TARG V(out) VAL=0.9 RISE=1` (time between two crossings; `RISE=`, `FALL=` or `CROSS=`)
 - **Pop-out window** (**Ctrl+Shift+W**): waveforms in their own window, e.g. on a second monitor or full screen.
 - Export the traces to CSV.
+- **Export PDF** (*File* menu): the schematic and its waveforms as the viewer shows them, with the simulator that ran them and its version, the analyses, run time and warnings. You choose what goes in: also every simulator's version, the `.meas` results, the operating point, a part list, the netlist and the simulator's log, in a white page or the theme's colours, on A4 or Letter. It is saved in the schematic's results folder (beside the run's netlist and log) unless you type another path or pick one with *Browse…*. What cannot go in yet is greyed with the reason (not run yet, still running, the run failed, no traces shown). If the circuit was changed after the run, the waveform page says so. See `reference/spicy_RG.md` §4.4.
 
 ### Import
 - **LTspice `.asc` schematics:** open them directly or convert them with `--import-asc`. A part's `Rser=`, `Lser=`, `Rpar=`, `Cpar=` become its ESR, ESL, leakage, DC resistance … (which every simulator runs), its ratings (`V=`, `Ipk=`) spicy's ratings, and `mfg=`, `pn=`, `type=` stay with the part. A symbol spicy has no equivalent for (an LTspice chip such as the LT8648S) is kept as a placeholder, drawn as "? name": the circuit does not run until it is replaced.
@@ -110,6 +111,7 @@ spicy circuit.edn other.asc             # open schematics (LTspice files are imp
 spicy --netlist <file> [--sim <id>]                 # print the netlist
 spicy --run <file> [--sim <id>] [--csv out.csv]     # simulate and list or save the results
 spicy --run <file> --trace 'V(out)' [--trace …]    # range and last value of trace expressions
+spicy --do <file> file/export-pdf [out.pdf] [--parts schematic,waveforms,…] [--trace 'V(out)'] [--no-run]  # run, then a PDF (in the results folder)
 spicy --import-asc <in.asc> <out.edn>               # convert an LTspice schematic
 spicy --import-model <file>                         # add a SPICE model library
 spicy --list models [kind]                          # the models by kind, with their ratings

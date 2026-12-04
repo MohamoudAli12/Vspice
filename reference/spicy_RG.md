@@ -611,11 +611,40 @@ run folder's `fra/` folder.
 
 ---
 
+### 4.4 PDF export
+
+*File › Export PDF…* writes a PDF of the schematic and its results. Its dialog lists the parts it
+can hold. A part that cannot go in now is greyed, with the reason under it:
+
+| Part | What it shows | Greyed when |
+|---|---|---|
+| Schematic | the drawing, fitted to a landscape page | never (an empty one says so) |
+| Waveforms | the panes, traces, legends, markers and cursors as the viewer shows them, under the analysis and the simulator's version | not run yet, still running, the run failed, only one-point results, no traces in the viewer |
+| Simulation | the simulator, its version (the program asked with `-v`), its program, the run's summary and time, the number of `.step`, Monte Carlo or `.fra` runs, the directives, the analyses with their points, the warnings | never (before a run: the simulator that would run it) |
+| Every simulator | each simulator of `settings.edn`: its version and program, or "not found" | never |
+| Measurements | the `.meas` results | no `.meas` results |
+| Values | the operating point and other one-point results | none in the run |
+| Part list | name, value and kind of each part | no parts |
+| Netlist | the netlist for the chosen simulator | never |
+| Simulator output | the simulator's log | no run yet |
+
+The drawings take a white page with a light theme's colours, or the theme's own; the paper is A4
+or Letter. The choices are remembered. *Save to* is the schematic's results folder (§4, `test/`
+for `test.edn`: beside the run's files, not in VACASK's `vacask/`), named after it (`test.pdf`).
+Type another path, or pick one with *Browse…*: a relative path is from the schematic's folder,
+a folder gets the schematic's name in it, and `.pdf` is added when missing. The path stays for
+the schematic until it is closed. When the schematic was changed after the run, the
+waveform page says that the waveforms are of the circuit before the change, and so does the
+Simulation part. The text is in the PDF's standard fonts (Helvetica, Courier), so a few signs are
+written out: Ω as Ohm, √ as rt (nV/rtHz).
+
 ## 5 Command line
 
 ```
 spicy --run <file> [--sim <id>] [--csv out.csv] [--points] [--edn | --json | --text]
 spicy --run <file> --trace 'EXPR' [--trace 'EXPR' …]
+spicy --do <file> file/export-pdf [out.pdf] [--sim <id>] [--parts PART,…] [--trace 'EXPR' …]
+      [--no-run] [--theme] [--letter]
 ```
 
 - `--sim <id>` selects the simulator (`ngspice`, `xyce` or `vacask`).
@@ -628,6 +657,15 @@ spicy --run <file> --trace 'EXPR' [--trace 'EXPR' …]
   phase. `--text` ignores it.
 
 `--run` gives the `.meas` results and the plots of the run, so these work without the viewer.
+
+`file/export-pdf` writes the PDF of §4.4 (without `out.pdf`: into the results folder) as the GUI
+does after opening the file and running it:
+the traces are those saved with the schematic, its `.plot` directives' and each `--trace`.
+`--no-run` exports without running. `--parts` names the parts (`schematic waveforms simulation
+simulators measurements values parts netlist log`; by default `schematic,waveforms,simulation,
+measurements,values`); those it names that cannot go in are listed at the end of the PDF. The
+output gives the file, the simulator, the run's summary and the parts left out with why
+(`:skipped`). `--theme` uses the theme's colours, `--letter` US Letter paper.
 
 ---
 

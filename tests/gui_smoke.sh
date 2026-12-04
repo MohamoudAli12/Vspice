@@ -236,6 +236,22 @@ if grep -q "IS=1e-9" "$work/upd.edn"; then
 	exit 1
 fi
 
+# File › Export PDF after a run, the circuit changed since (R1): Enter exports into the results
+# folder (pdf/pdf.pdf); the waveform page says the results are of the circuit before
+if command -v ngspice >/dev/null 2>&1; then
+	cp "$root/examples/rc_lowpass.edn" "$work/pdf.edn"
+	SPICY_CONFIG_DIR="$work/cfgpdf" SPICY_SCALE=1 run pdf "sim/run;trace:V(out);edit:R1;type:2.2k;key:enter;file/export-pdf;key:enter" "$work/pdf.edn"
+	if [ "$(head -c 5 "$work/pdf/pdf.pdf" 2>/dev/null)" != "%PDF-" ]; then
+		echo "FAIL: File › Export PDF wrote no PDF in the results folder"
+		tail -20 "$work/log.txt"
+		exit 1
+	fi
+	if command -v pdftotext >/dev/null 2>&1 && ! pdftotext "$work/pdf/pdf.pdf" - | grep -q "changed after this simulation"; then
+		echo "FAIL: the PDF of a changed circuit does not say its waveforms are of the circuit before"
+		exit 1
+	fi
+fi
+
 # Tab saves a field and goes on to the next; a field's right-click menu copies (Name) and pastes
 # (Power rating)
 cp "$root/examples/rc_lowpass.edn" "$work/tabs.edn"

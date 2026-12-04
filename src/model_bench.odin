@@ -2,7 +2,6 @@ package spicy
 
 import "core:fmt"
 import "core:strings"
-import "core:time"
 
 // A device model made from its datasheet, checked on the simulators: netlist lines (sources,
 // the part, an analysis) run on each simulator spicy knows, their results compared with
@@ -34,10 +33,7 @@ bench_run :: proc(sim: ^Simulator_Def, dir, lib: string, lines: []string, exprs:
 	run: Run
 	defer run_free(&run)
 	run_start(&run, &s, path_join(dir, "bench.edn"), 0, sim)
-	for run.state == .Running {
-		time.sleep(2 * time.Millisecond)
-		run_poll(&run)
-	}
+	run_wait(&run)
 	out: Bench_Out
 	if run.state == .Failed {
 		out.err = strings.clone(one_line(run.message), context.temp_allocator)
