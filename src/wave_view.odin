@@ -19,11 +19,15 @@ Trace :: struct {
 	hidden: bool,
 	runs:   [dynamic]Run_Curve, // the trace in the other runs of a .step (Monte Carlo …), drawn under it
 	varies: bool, // its runs differ (V(in) of a fixed source is the same in every run)
+	label:  string, // the value of the run it shows, "R=1k", when it has runs (owned)
+	plot:   int, // that run's plot
 }
 
 // A trace in one run of a .step (owned).
 Run_Curve :: struct {
 	x, y, ph: []f64,
+	label:    string, // the run's value, "R=2.2k"
+	plot:     int, // the run's plot (the runs in the legend in the order of the values)
 }
 
 Pane :: struct {
@@ -192,10 +196,11 @@ trace_free_data :: proc(t: ^Trace) {
 	delete(t.y); delete(t.ph); delete(t.unit); delete(t.err)
 	t.y, t.ph, t.unit, t.err = nil, nil, "", ""
 	for c in t.runs {
-		delete(c.x); delete(c.y); delete(c.ph)
+		delete(c.x); delete(c.y); delete(c.ph); delete(c.label)
 	}
 	delete(t.runs)
-	t.runs = nil
+	delete(t.label)
+	t.runs, t.label = nil, ""
 	t.varies = false
 }
 
@@ -580,6 +585,7 @@ wave_eval :: proc(w: ^Wave_View, d: ^Doc) {
 			continue
 		}
 		t.y, t.ph, t.unit = trace_values(res)
+		if len(others) > 0 do t.label, t.plot = strings.clone(plot_step_label(plot)), w.plot_idx
 		for k in others {
 			rk := expr_eval(t.expr, &r.plots[k], &d.sch, sim)
 			if len(rk.err) > 0 {
@@ -591,7 +597,7 @@ wave_eval :: proc(w: ^Wave_View, d: ^Doc) {
 			xk := r.plots[k].vecs[0].re
 			x := make([]f64, len(xk))
 			copy(x, xk)
-			append(&t.runs, Run_Curve{x = x, y = y, ph = ph})
+			append(&t.runs, Run_Curve{x = x, y = y, ph = ph, label = strings.clone(plot_step_label(&r.plots[k])), plot = k})
 			if !t.varies do t.varies = curves_differ(plot.vecs[0].re, t.y, x, y)
 		}
 	}
@@ -1416,7 +1422,9 @@ draw_legend :: proc(w: ^Wave_View, pi: int, r: Rect, fsz: f32) {
 	for &t, ti in p.traces {
 		lab := t.expr
 		if axes.mixed && len(t.unit) > 0 do lab = tcat(lab, " [", t.unit, "]")
-		if len(t.runs) > 0 do lab = fmt.tprintf("%s  (%d runs)", lab, len(t.runs) + 1)
+		// its runs named in the key after it, else counted (a Monte Carlo's many)
+		key := runs_named(&t)
+		if len(t.runs) > 0 && !key do lab = fmt.tprintf("%s  (%d runs)", lab, len(t.runs) + 1)
 		if len(t.err) > 0 do lab = tcat(t.expr, "  – ", t.err)
 		tw := text_w(lab, fsz) + 22
 		lr := Rect{x, r.y, tw, r.h}
@@ -1446,8 +1454,51 @@ draw_legend :: proc(w: ^Wave_View, pi: int, r: Rect, fsz: f32) {
 			}
 		}
 		x += tw + 6
+		if key do x = draw_run_key(p, &t, x, r, fsz)
 		if x > r.x + r.w do break
 	}
+}
+
+// The most runs of a trace the legend names one by one.
+LEGEND_RUNS :: 16
+
+// Whether the legend and the cursor readout name a trace's runs one by one: a .step trace that
+// differs from run to run, with not too many (a Monte Carlo's are counted).
+runs_named :: proc(t: ^Trace) -> bool {
+	return len(t.runs) > 0 && t.varies && !t.hidden && len(t.err) == 0 && len(t.runs) < LEGEND_RUNS
+}
+
+// A run of a .step trace: its value, its colour, its curve (-1: the trace's own run).
+Run_Key :: struct {
+	plot:  int,
+	label: string,
+	col:   Color,
+	run:   int,
+}
+
+// The runs of a .step trace, the trace's own among them, in the order of the values.
+run_keys :: proc(p: ^Pane, t: ^Trace) -> []Run_Key {
+	keys := make([dynamic]Run_Key, context.temp_allocator)
+	append(&keys, Run_Key{t.plot, t.label, trace_color(t.color), -1})
+	for c, j in t.runs do append(&keys, Run_Key{c.plot, c.label, run_color(p, t, j), j})
+	slice.sort_by(keys[:], proc(a, b: Run_Key) -> bool {return a.plot < b.plot})
+	return keys[:]
+}
+
+// The key to a .step trace's runs: each run's value in its colour, in the order of the values
+// ("━ R=1k  ━ R=2.2k  ━ R=4.7k"). Gives the x after it.
+@(private = "file")
+draw_run_key :: proc(p: ^Pane, t: ^Trace, x0: f32, r: Rect, fsz: f32) -> f32 {
+	x := x0
+	for k in run_keys(p, t) {
+		if len(k.label) == 0 do continue
+		tw := text_w(k.label, fsz) + 20
+		if x + tw > r.x + r.w do break
+		fill({x + 2, r.y + r.h / 2 - 1.5, 12, 3}, k.col)
+		draw_text(k.label, x + 18, r.y + (r.h - fsz) / 2, k.col, fsz)
+		x += tw + 4
+	}
+	return x + 6
 }
 
 legend_menu_sel: Wave_Sel
@@ -1455,6 +1506,7 @@ legend_menu_sel: Wave_Sel
 @(private = "file")
 draw_cursor_box :: proc(w: ^Wave_View, body: Rect, fsz: f32) {
 	lines := make([dynamic]string, context.temp_allocator)
+	cols := make([dynamic]Color, context.temp_allocator) // each line's colour
 	vals: [2][2]f64
 	have: [2]bool
 	units: [2]string
@@ -1468,22 +1520,37 @@ draw_cursor_box :: proc(w: ^Wave_View, body: Rect, fsz: f32) {
 		x_unit = w.x_unit
 		y := math.nan_f64()
 		name := ""
+		ccol := th.w_cursor1 if k == 0 else th.w_cursor2
 		if c.pane >= 0 && c.pane < len(w.panes) && c.trace >= 0 && c.trace < len(w.panes[c.pane].traces) {
-			t := &w.panes[c.pane].traces[c.trace]
+			p := &w.panes[c.pane]
+			t := &p.traces[c.trace]
 			if t.y != nil {
 				y = interp(w.x, t.y, c.x)
 				units[k] = t.unit
 				name = t.expr
-				if t.ph != nil && ac_bode() {
+				named := runs_named(t)
+				if named && len(t.label) > 0 do name = tcat(name, " [", t.label, "]")
+				bode := t.ph != nil && ac_bode()
+				if bode {
 					ph := interp(w.x, t.ph, c.x)
 					append(&lines, fmt.tprintf("Cursor %d  %s:  %s   %s,  %.2f°", k + 1, name, fmt_eng(c.x, w.x_unit, 5), fmt_eng(y, t.unit, 5), ph))
-					vals[k] = {c.x, y}
-					have[k] = true
-					continue
+				} else do append(&lines, fmt.tprintf("Cursor %d  %s:  %s   %s", k + 1, name, fmt_eng(c.x, w.x_unit, 5), fmt_eng(y, units[k], 5)))
+				append(&cols, ccol)
+				// the trace in the other runs of its .step at the same x, each in its colour
+				if named do for rk in run_keys(p, t) do if rk.run >= 0 {
+					rc := &t.runs[rk.run]
+					ry := interp(rc.x, rc.y, c.x)
+					if bode && rc.ph != nil do append(&lines, fmt.tprintf("    %s:  %s,  %.2f°", rk.label, fmt_eng(ry, t.unit, 5), interp(rc.x, rc.ph, c.x)))
+					else do append(&lines, fmt.tprintf("    %s:  %s", rk.label, fmt_eng(ry, t.unit, 5)))
+					append(&cols, rk.col)
 				}
+				vals[k] = {c.x, y}
+				have[k] = true
+				continue
 			}
 		}
 		append(&lines, fmt.tprintf("Cursor %d  %s:  %s   %s", k + 1, name, fmt_eng(c.x, w.x_unit, 5), fmt_eng(y, units[k], 5)))
+		append(&cols, ccol)
 		vals[k] = {c.x, y}
 		have[k] = true
 	}
@@ -1494,9 +1561,11 @@ draw_cursor_box :: proc(w: ^Wave_View, body: Rect, fsz: f32) {
 		dy := vals[1][1] - vals[0][1]
 		unit := units[0] if units[0] == units[1] else ""
 		append(&lines, fmt.tprintf("Δx %s   Δy %s", fmt_eng(dx, x_unit, 5), fmt_eng(dy, unit, 5)))
+		append(&cols, th.w_text)
 		if dx != 0 {
 			su := unit_div(unit, x_unit) if len(unit) > 0 && len(x_unit) > 0 else ""
 			append(&lines, fmt.tprintf("slope %s   1/Δx %s", fmt_eng(dy / dx, su, 4), fmt_eng(1 / abs(dx), unit_div("", x_unit), 4)))
+			append(&cols, th.w_text)
 		}
 	}
 	if S.w_cursor_box != true {
@@ -1567,11 +1636,7 @@ draw_cursor_box :: proc(w: ^Wave_View, body: Rect, fsz: f32) {
 	fill_round(br, alpha(th.w_readout, 235), 4)
 	stroke_round(br, th.w_readout_border, 4)
 	for pc, k in pieces {
-		i := pc.line
-		col := th.w_text
-		if i == 0 && w.cursors[0].on do col = th.w_cursor1
-		else if (i == 1 && w.cursors[0].on || i == 0 && !w.cursors[0].on) && w.cursors[1].on do col = th.w_cursor2
-		draw_text(pc.text, br.x + pad, br.y + 5 + f32(k) * (fsz + 4), col, fsz)
+		draw_text(pc.text, br.x + pad, br.y + 5 + f32(k) * (fsz + 4), cols[pc.line], fsz)
 	}
 	// the resize grip: three short diagonal lines (shapes, not a glyph the font may lack)
 	gc := alpha(th.w_text, 110)

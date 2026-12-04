@@ -174,7 +174,11 @@ all the runs ("Transient Analysis (50 runs)"), and the viewer draws a trace in e
 plot: the first run on top in the trace's colour, the others thinner under it, each in a colour of
 its own. When several traces in a pane differ from run to run, each run is a shade of its
 trace's colour instead, so the runs stay with their trace; a trace the same in every run (the
-input source's voltage) does not count. With
+input source's voltage) does not count. The legend names each run after the trace, in the run's
+colour and in the order of the values ("━ R=1k ━ R=2.2k ━ R=4.7k"); a trace with more than 16 runs
+(a Monte Carlo's) is counted instead ("V(out) (50 runs)"). A cursor on such a trace reads every run
+at its x, each line in the run's colour ("Cursor 1  V(out) [R=1k]: 3.3µs 963.1mV", then "R=2.2k:
+776.82mV" …). With
 `:step-runs :separate` in the `:waveform` section of `settings.edn`, each run is an entry of its
 own in the list ("Transient Analysis [R=2k]"), showing that run only. The measurement table gives a `.meas` for each run,
 labelled by value. spicy runs the steps itself, so the same line works on all three simulators. Each run

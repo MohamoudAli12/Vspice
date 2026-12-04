@@ -41,6 +41,13 @@ plot_listed :: proc(p: ^Plot) -> bool {
 	return p.npoints > 1 && len(p.vecs) > 1
 }
 
+// The value a .step run labels its plot with: "R=2k" of "Transient Analysis [R=2k]" ("" for none).
+plot_step_label :: proc(p: ^Plot) -> string {
+	i := strings.index(p.name, " [")
+	if i < 0 || !strings.has_suffix(p.name, "]") do return ""
+	return p.name[i + 2:len(p.name) - 1]
+}
+
 plot_kind :: proc(p: ^Plot) -> string {
 	n := lower(p.name)
 	// a .step run labels the plot with its value: " [R=2k]", which says nothing of the analysis
