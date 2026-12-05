@@ -133,14 +133,16 @@ Export :: struct {
 	title:   string,
 	stamp:   string, // "spicy 0.9 · 2026-12-04 14:05 UTC"
 	skipped: [dynamic]string, // parts asked for and not included, with why
-	// the text pages being written
+	// the text page being written, and where on it
+	text_pg: ^Pdf_Page,
 	y:       f32,
 }
 
+// A page: every page is the same, the paper on its side (the drawings fit it, and a text page
+// takes wide netlist lines).
 @(private = "file")
-page_new :: proc(e: ^Export, landscape: bool, bg: Color) -> ^Pdf_Page {
-	w, h := e.paper.x, e.paper.y
-	if landscape do w, h = h, w
+page_new :: proc(e: ^Export, bg: Color) -> ^Pdf_Page {
+	w, h := e.paper.y, e.paper.x
 	pg := pdf_page_new(w, h)
 	append(&e.pages, pg)
 	pdf_out = pg
@@ -163,7 +165,7 @@ page_body :: proc(pg: ^Pdf_Page) -> Rect {
 	return {MARGIN, MARGIN + HEAD, pg.w - 2 * MARGIN, pg.h - 2 * MARGIN - HEAD}
 }
 
-// The theme the drawings take: the current one, or a white page with a light theme's colours.
+// The theme the pages take: the current one, or a white page with a light theme's colours.
 @(private = "file")
 export_theme :: proc(o: Pdf_Options) -> Theme {
 	if o.theme do return th
@@ -173,7 +175,7 @@ export_theme :: proc(o: Pdf_Options) -> Theme {
 		if t.dark do for x in themes do if !x.dark {t = x; break}
 	}
 	white := Color{255, 255, 255, 255}
-	t.s_bg, t.w_bg, t.w_plot = white, white, white
+	t.bg, t.s_bg, t.w_bg, t.w_plot = white, white, white, white
 	return t
 }
 
@@ -183,7 +185,7 @@ export_theme :: proc(o: Pdf_Options) -> Theme {
 @(private = "file")
 page_schematic :: proc(e: ^Export) {
 	d := e.d
-	pg := page_new(e, true, th.s_bg)
+	pg := page_new(e, th.s_bg)
 	page_header(e, pg, th.s_text, th.s_ref)
 	r := page_body(pg)
 	lo, hi, ok := sch_bounds(&d.sch)
@@ -206,7 +208,7 @@ page_waveforms :: proc(e: ^Export) {
 	d := e.d
 	w := &d.wave
 	if w.dirty do wave_eval(w, d)
-	pg := page_new(e, true, th.w_bg)
+	pg := page_new(e, th.w_bg)
 	page_header(e, pg, th.w_text, alpha(th.w_text, 160))
 	r := page_body(pg)
 	// what is shown: the analysis, the simulator that ran it, and whether the circuit changed since
@@ -231,22 +233,17 @@ page_waveforms :: proc(e: ^Export) {
 }
 
 // ---------------------------------------------------------------------------
-// Text pages: headings, lines, tables, flowing onto new pages
+// Text pages: headings, lines, tables, flowing onto new pages, in the theme's colours (its
+// text, muted text and error colours on its background)
 
-@(private = "file")
-INK :: Color{0x1A, 0x1A, 0x1A, 255}
-@(private = "file")
-GREY :: Color{0x6A, 0x6E, 0x76, 255}
-@(private = "file")
-RED :: Color{0xC0, 0x1E, 0x1E, 255}
-
-// Room for h more points on the text page, else a new page.
+// Room for h more points on the text page, else a new page (after a drawing, text goes on a
+// page of its own).
 @(private = "file")
 need :: proc(e: ^Export, h: f32) {
-	if pdf_out != nil && pdf_out.h < pdf_out.w do pdf_out = nil // a drawing page: text goes on a page of its own
-	if pdf_out != nil && e.y + h <= pdf_out.h - MARGIN do return
-	pg := page_new(e, false, {255, 255, 255, 255})
-	page_header(e, pg, INK, GREY)
+	if e.text_pg != nil && pdf_out == e.text_pg && e.y + h <= pdf_out.h - MARGIN do return
+	pg := page_new(e, th.bg)
+	page_header(e, pg, th.fg, th.muted)
+	e.text_pg = pg
 	e.y = page_body(pg).y
 }
 
@@ -254,16 +251,18 @@ need :: proc(e: ^Export, h: f32) {
 heading :: proc(e: ^Export, s: string) {
 	need(e, 40) // not alone at the foot of a page
 	if e.y > page_body(pdf_out).y do e.y += 10
-	pdf_text(s, MARGIN, e.y, 13, INK, .Bold)
+	pdf_text(s, MARGIN, e.y, 13, th.fg, .Bold)
 	e.y += 19
 }
 
-// The width of the text on a text page (portrait).
+// The width of the text on a text page.
 @(private = "file")
-text_width :: proc(e: ^Export) -> f32 {return e.paper.x - 2 * MARGIN}
+text_width :: proc(e: ^Export) -> f32 {return e.paper.y - 2 * MARGIN}
 
+// Lines of text, wrapped; col {} is the theme's text colour.
 @(private = "file")
-para :: proc(e: ^Export, s: string, col := INK, mono := false, size: f32 = TEXT) {
+para :: proc(e: ^Export, s: string, col: Color = {}, mono := false, size: f32 = TEXT) {
+	col := col if col != {} else th.fg
 	for l in wrap_text(s, text_width(e), size, mono) {
 		need(e, size + 3)
 		pdf_text(l, MARGIN, e.y, size, col, .Mono if mono else .Sans)
@@ -307,8 +306,8 @@ table :: proc(e: ^Export, heads: []string, rows: [][]string) {
 		}
 		e.y += f32(n) * (TEXT + 3) + 3
 	}
-	row(e, heads, cw, .Bold, GREY)
-	for r in rows do row(e, r, cw, .Sans, INK)
+	row(e, heads, cw, .Bold, th.muted)
+	for r in rows do row(e, r, cw, .Sans, th.fg)
 }
 
 // A table row (its own copy: a literal in a loop is the same memory each time round).
@@ -324,8 +323,8 @@ pairs :: proc(e: ^Export, kv: [][2]string) {
 	for p in kv {
 		lines := wrap_text(p[1], text_width(e) - cw[0], TEXT)
 		need(e, f32(len(lines)) * (TEXT + 3))
-		pdf_text(p[0], MARGIN, e.y, TEXT, GREY, .Sans)
-		for l, k in lines do pdf_text(l, MARGIN + cw[0], e.y + f32(k) * (TEXT + 3), TEXT, INK, .Sans)
+		pdf_text(p[0], MARGIN, e.y, TEXT, th.muted, .Sans)
+		for l, k in lines do pdf_text(l, MARGIN + cw[0], e.y + f32(k) * (TEXT + 3), TEXT, th.fg, .Sans)
 		e.y += f32(len(lines)) * (TEXT + 3)
 	}
 }
@@ -371,8 +370,8 @@ section_simulation :: proc(e: ^Export) {
 	pairs(e, kv[:])
 	if len(r.warnings) > 0 {
 		e.y += 6
-		para(e, fmt.tprintf("Warnings (%d)", len(r.warnings)), GREY)
-		for w in r.warnings do para(e, tcat("•  ", w), RED)
+		para(e, fmt.tprintf("Warnings (%d)", len(r.warnings)), th.muted)
+		for w in r.warnings do para(e, tcat("•  ", w), th.err)
 	}
 }
 
@@ -420,14 +419,14 @@ section_netlist :: proc(e: ^Export) {
 	heading(e, "Netlist")
 	sim := doc_sim(d)
 	if sim == nil {
-		para(e, "No simulator is set up.", RED)
+		para(e, "No simulator is set up.", th.err)
 		return
 	}
 	_, stem := run_dir_for(d.path, d.id, sim.dialect)
 	nl := run_netlist(&d.sch, d.path, stem, sim)
-	para(e, tcat("For ", sim.name, ":"), GREY)
-	for x in nl.errors do para(e, tcat("error: ", x), RED)
-	para(e, nl.text, INK, true, 7.5)
+	para(e, tcat("For ", sim.name, ":"), th.muted)
+	for x in nl.errors do para(e, tcat("error: ", x), th.err)
+	para(e, nl.text, {}, true, 7.5)
 }
 
 // ---------------------------------------------------------------------------
@@ -472,19 +471,19 @@ pdf_export :: proc(d: ^Doc, o: Pdf_Options, list_skipped := false) -> (data: []u
 	if .Netlist in parts do section_netlist(&e)
 	if .Log in parts {
 		heading(&e, tcat("Simulator output (", d.run.sim_name, ")"))
-		para(&e, d.run.log_text, INK, true, 7.5)
+		para(&e, d.run.log_text, {}, true, 7.5)
 	}
 	// parts asked for that are not there, and why
 	if list_skipped && len(e.skipped) > 0 {
 		heading(&e, "Not included")
-		for s in e.skipped do para(&e, tcat("•  ", s), GREY)
+		for s in e.skipped do para(&e, tcat("•  ", s), th.muted)
 	}
-	if len(e.pages) == 0 do para(&e, "Nothing was chosen to export.", GREY)
+	if len(e.pages) == 0 do para(&e, "Nothing was chosen to export.", th.muted)
 	// page numbers
 	for pg, i in e.pages {
 		s := fmt.tprintf("%d / %d", i + 1, len(e.pages))
 		pdf_out = pg
-		pdf_text(s, pg.w - MARGIN - pdf_text_w(s, 8, .Sans), pg.h - MARGIN + 10, 8, GREY, .Sans)
+		pdf_text(s, pg.w - MARGIN - pdf_text_w(s, 8, .Sans), pg.h - MARGIN + 10, 8, th.muted, .Sans)
 		pdf_finish_page(pg)
 	}
 	pdf_out = nil

@@ -636,8 +636,9 @@ can hold. A part that cannot go in now is greyed, with the reason under it:
 | Netlist | the netlist for the chosen simulator | never |
 | Simulator output | the simulator's log | no run yet |
 
-The drawings take a white page with a light theme's colours, or the theme's own; the paper is A4
-or Letter. The choices are remembered. *Save to* is the schematic's results folder (§4, `test/`
+Every page is the same: A4 or Letter on its side, a white page with a light theme's colours or
+the theme's own (the text pages in its text, muted and error colours on its background). The
+choices are remembered. *Save to* is the schematic's results folder (§4, `test/`
 for `test.edn`: beside the run's files, not in VACASK's `vacask/`), named after it (`test.pdf`).
 Type another path, or pick one with *Browse…*: a relative path is from the schematic's folder,
 a folder gets the schematic's name in it, and `.pdf` is added when missing. The path stays for
