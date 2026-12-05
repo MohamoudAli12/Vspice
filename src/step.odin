@@ -9,6 +9,7 @@ import "core:strings"
 //   .step param R list 1k 2k 4.7k
 //   .step param R 1k 10k 1k          (start, stop, increment; stop included)
 //   .step temp list -40 25 85        (the temperature in °C; also .step temp -40 125 55)
+//   .step dec param R 1k 100k 5      (LTspice's: points per decade; oct per octave)
 //   .temp -40 25 85                  (PSpice's and HSPICE's: a .temp of several values)
 // Each run gets its own netlist: with the value of the parameter set where the netlist defines
 // it, or built at that temperature (netlist_build's temp).
@@ -21,11 +22,17 @@ Step_Value :: struct {
 
 STEP_MAX :: 500
 
-STEP_CORRECT :: "Correct: .step param R list 1k 2k 4.7k, .step param R 1k 10k 1k or .step temp list -40 25 85"
+STEP_CORRECT :: "Correct: .step param R list 1k 2k 4.7k, .step param R 1k 10k 1k, .step dec param R 1k 100k 5 or .step temp list -40 25 85"
 
 // The values of the arguments of a .step line, or an error with the correct syntax.
 step_values :: proc(args: string) -> (vals: [dynamic]Step_Value, err: string) {
 	t := strings.fields(args, context.temp_allocator)
+	// "dec" or "oct" first: start, stop and the points per decade or octave
+	per := 0.0
+	if len(t) > 0 && (lower(t[0]) == "dec" || lower(t[0]) == "oct") {
+		per = 10 if lower(t[0]) == "dec" else 2
+		t = t[1:]
+	}
 	name: string
 	temp := len(t) > 0 && lower(t[0]) == "temp"
 	if temp {
@@ -39,6 +46,18 @@ step_values :: proc(args: string) -> (vals: [dynamic]Step_Value, err: string) {
 	vals = make([dynamic]Step_Value, context.temp_allocator)
 	value :: proc(name, v: string, temp: bool) -> Step_Value {
 		return {label = tcat(name, "=", v), assign = tcat(name, "=", v), temp = v if temp else ""}
+	}
+	if per != 0 {
+		if len(t) != 3 do return vals, fmt.tprintf("needs a start, a stop and the points per %s. %s", "decade" if per == 10 else "octave", STEP_CORRECT)
+		start, ok1 := parse_eng(t[0])
+		stop, ok2 := parse_eng(t[1])
+		n, ok3 := parse_eng(t[2])
+		if !ok1 || !ok2 || !ok3 do return vals, fmt.tprintf("\"%s %s %s\" are not numbers. %s", t[0], t[1], t[2], STEP_CORRECT)
+		if start <= 0 || stop < start || n < 1 do return vals, fmt.tprintf("needs 0 < start <= stop and at least 1 point. %s", STEP_CORRECT)
+		count := int(math.floor(math.log(stop / start, per) * n + 1e-9)) + 1
+		if count > STEP_MAX do return vals, fmt.tprintf("%d values, more than the %d allowed. %s", count, STEP_MAX, STEP_CORRECT)
+		for i in 0 ..< count do append(&vals, value(name, fmt.tprintf("%.6g", start * math.pow(per, f64(i) / n)), temp))
+		return vals, ""
 	}
 	if lower(t[0]) == "list" {
 		for v in t[1:] {

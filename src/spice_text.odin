@@ -1,6 +1,8 @@
 package spicy
 
 import "core:fmt"
+import "core:slice"
+import "core:strconv"
 import "core:strings"
 
 // Reading SPICE text: lines with their "+" continuations, the names cards define, the words
@@ -727,4 +729,57 @@ bsim3_as_level8 :: proc(text: string) -> string {
 	}
 	if !changed do return text
 	return strings.join(lines, "\n", context.temp_allocator)
+}
+
+// A POLY(n) source's text after its two nodes, read: n, its control words (two nodes each for E
+// and G, per_dim = 2; a voltage source each for F and H, per_dim = 1) and its coefficients.
+// "POLY(2) 3 0 4 0 …", "POLY (2) (3,0) (4,0) …" (PSpice's pairs) and "POLY 2 …" alike.
+Spice_Poly :: struct {
+	dims:       int,
+	ctrl, coef: []string,
+}
+
+spice_poly :: proc(rest: string, per_dim: int) -> (p: Spice_Poly, err: string) {
+	t := strings.trim_space(rest)
+	if len(t) < 4 || lower(t[:4]) != "poly" do return p, "no POLY"
+	r := t[4:]
+	for ch in ([]string{",", "(", ")"}) do r, _ = strings.replace_all(r, ch, " ", context.temp_allocator)
+	toks := strings.fields(r, context.temp_allocator)
+	if len(toks) == 0 do return p, "POLY without (n)"
+	dims, ok := strconv.parse_int(toks[0])
+	if !ok || dims < 1 do return p, fmt.tprintf("POLY(%s)", toks[0])
+	if len(toks) < 1 + per_dim * dims + 1 {
+		what := "control nodes" if per_dim == 2 else "controlling sources"
+		return p, fmt.tprintf("POLY(%d) needs %d %s and coefficients", dims, per_dim * dims, what)
+	}
+	return {dims, toks[1:1 + per_dim * dims], toks[1 + per_dim * dims:]}, ""
+}
+
+// SPICE's order of a POLY's terms after the constant: x1 … xn, then the products of two
+// (x1x1, x1x2, … x2x2 …), of three …; the first count of them.
+poly_terms :: proc(dims, count: int) -> [][]int {
+	out := make([dynamic][]int, context.temp_allocator)
+	for d := 1; len(out) < count; d += 1 {
+		idx := make([]int, d, context.temp_allocator)
+		for {
+			append(&out, slice.clone(idx, context.temp_allocator))
+			if len(out) == count do break
+			k := d - 1
+			for k >= 0 && idx[k] == dims - 1 do k -= 1
+			if k < 0 do break
+			idx[k] += 1
+			for j in k + 1 ..< d do idx[j] = idx[k]
+		}
+	}
+	return out[:]
+}
+
+// The text of a line after its first n words ("E1 a b POLY(2) …", 3: "POLY(2) …").
+after_words :: proc(line: string, n: int) -> string {
+	at := 0
+	for _ in 0 ..< n {
+		for at < len(line) && (line[at] == ' ' || line[at] == '\t') do at += 1
+		for at < len(line) && line[at] != ' ' && line[at] != '\t' do at += 1
+	}
+	return strings.trim_space(line[at:])
 }

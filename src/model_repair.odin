@@ -1240,8 +1240,12 @@ repair_lt_functions :: proc(L: []Rline, drop: map[int]bool, rep: ^Repair_Report)
 		for u in lt_funcs_used([]string{l.text}, funcs, sub) {
 			el := strings.fields(l.text, context.temp_allocator)[0]
 			if el == "+" do el = "a \"+\" line"
-			lacks := "ngspice and Xyce" if u.fn.no_ng && !u.fn.xyce else "ngspice" if u.fn.no_ng else "Xyce"
-			if !u.fn.no_ng && u.fn.xyce do continue // everyone has it (in ngspice's PSpice or LTspice mode)
+			lacking := make([dynamic]string, context.temp_allocator)
+			if u.fn.no_ng do append(&lacking, "ngspice")
+			if !u.fn.xyce do append(&lacking, "Xyce")
+			if !u.fn.vacask do append(&lacking, "VACASK")
+			if len(lacking) == 0 do continue // everyone has it (in ngspice's PSpice or LTspice mode)
+			lacks := strings.join(lacking[:], ", ", context.temp_allocator)
 			add_item(rep, .Lt_Function, l.n, sub, fmt.tprintf("%s uses %s(): not in %s (%s)", el, u.fn.name, lacks, lt_func_where(u.fn)))
 		}
 	}

@@ -1086,3 +1086,43 @@ value_named_params_test :: proc(t: ^testing.T) {
 	testing.expect_value(t, named("uopamp2 GBW="), "-")
 	testing.expect_value(t, named("uopamp2 GBW=5Meg extra"), "-")
 }
+
+// The expression rewrites (spice_funcs.odin): each against the meaning the harness runs found on
+// ngspice, Xyce and VACASK.
+@(test)
+spice_expressions_test :: proc(t: ^testing.T) {
+	// VACASK's minus binds tighter than **: the power in brackets
+	testing.expect_value(t, C.neg_powers_grouped("-2**2"), "-(2**2)")
+	testing.expect_value(t, C.neg_powers_grouped("a*-V(x)^2+1"), "a*-(V(x)^2)+1")
+	testing.expect_value(t, C.neg_powers_grouped("2**-1"), "2**-1")
+	testing.expect_value(t, C.neg_powers_grouped("1e-3**2"), "1e-3**2")
+	testing.expect_value(t, C.neg_powers_grouped("0-2**2"), "0-2**2")
+	testing.expect_value(t, C.neg_powers_grouped("-(a+b)**2**-c"), "-((a+b)**2**-c)")
+	// atan2 and fmod from atan and floor for ngspice, which has neither
+	at := C.expr_funcs_rewritten("atan2(1,-2)", .Ngspice)
+	testing.expect(t, !strings.contains(at, "atan2") && strings.contains(at, "atan("), at)
+	fm := C.expr_funcs_rewritten("fmod(-7,3)", .Ngspice)
+	testing.expect(t, !strings.contains(fm, "fmod") && strings.contains(fm, "floor("), fm)
+	testing.expect_value(t, C.expr_funcs_rewritten("fmod(-7,3)", .Xyce), "fmod(-7,3)")
+	// .func bodies in place of the calls (VACASK has no .func), one calling another
+	f1, ok1 := C.spice_func_parse(".func dbl(x) {2*x}")
+	f2, ok2 := C.spice_func_parse(".FUNC quad(a, b) = {dbl(a)*b+1}")
+	testing.expect(t, ok1 && ok2)
+	funcs := []C.Spice_Func{f1, f2}
+	testing.expect_value(t, C.funcs_applied("quad(V(i),2)+x", funcs), "((2*((V(i))))*(2)+1)+x")
+	testing.expect_value(t, C.funcs_applied("dblx(3)", funcs), "dblx(3)")
+	// SFFM as its formula
+	sf, oks := C.sffm_expr("SFFM(0 1 10k 5 1k)")
+	testing.expect(t, oks && strings.contains(sf, "(1)*sin(2*pi*(10k)*time+(5)*sin(2*pi*(1k)*time))"), sf)
+	_, oks = C.sffm_expr("SIN(0 1 1k)")
+	testing.expect(t, !oks)
+	// .step dec and oct (LTspice's)
+	vals, err := C.step_values("dec param R 100 10k 2")
+	testing.expect_value(t, err, "")
+	got := make([dynamic]string, context.temp_allocator)
+	for v in vals do append(&got, v.assign)
+	testing.expect_value(t, strings.join(got[:], " ", context.temp_allocator), "R=100 R=316.228 R=1000 R=3162.28 R=10000")
+	vals, err = C.step_values("oct param C 1n 4n 1")
+	testing.expect_value(t, err, "")
+	testing.expect_value(t, len(vals), 3)
+}

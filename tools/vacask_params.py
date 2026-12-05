@@ -5,13 +5,15 @@
 #   python3 tools/vacask_params.py <vacask>/src/vacask/devices/spice > src/vacask_params.odin
 import re,sys
 D=sys.argv[1]
-mods=["bjt","jfet1","jfet2","vdmos","mos1","mos2","mos3","mos6","mos9","bsim3v3","bsim4v8"]
+mods=["diode","bjt","jfet1","jfet2","vdmos","mos1","mos2","mos3","mos6","mos9","bsim3v3","bsim4v8"]
 out=[]
 for m in mods:
     t=open(f"{D}/{m}.va").read()
     t=re.sub(r'//.*','',t)
     model=set(); inst=set()
     for a,typ,name in re.findall(r'(\(\*[^*]*\*\))?\s*parameter\s+(real|integer|string)\s+([A-Za-z_]\w*)',t):
+        # a text parameter (BSIM4's version="4.8.3") takes no SPICE number: left out
+        if typ == "string": continue
         (inst if 'type = "instance"' in (a or '') or 'type="instance"' in (a or '') else model).add(name.lower())
     for al,tg in re.findall(r'aliasparam\s+([A-Za-z_]\w*)\s*=\s*([A-Za-z_]\w*)',t):
         if tg.lower() in model: model.add(al.lower())
@@ -20,9 +22,9 @@ for m in mods:
 print("package spicy\n")
 print("// The model parameters of VACASK's SPICE devices, aliases included (generated from the")
 print("// device sources of VACASK 0.3.4, devices/spice/*.va, by tools/vacask_params.py: the")
-print("// parameters that are not instance parameters). A model card's parameter that is not in")
-print("// its device's list is left out of the VACASK netlist, as ngspice leaves it out: VACASK")
-print("// would stop at it.\n")
+print("// parameters that are neither instance parameters nor text, as BSIM4's version is). A")
+print("// model card's parameter that is not in its device's list is left out of the VACASK")
+print("// netlist, as ngspice leaves it out: VACASK would stop at it.\n")
 for mn,ps in out:
     print('@(private = "file")')
     print(f'{mn.upper()}_PARAMS := []string{{' + ", ".join(f'"{p}"' for p in ps) + "}\n")
@@ -30,10 +32,6 @@ print("vacask_model_params :: proc(module: string) -> []string {")
 print("\tswitch module {")
 for mn,ps in out:
     print(f'\tcase "{mn}": return {mn.upper()}_PARAMS')
-print("\t// spicy's own switch: LTspice's ilimit, level, vser … are left out (Diodes' gate drivers)")
-print('\tcase "spicy_vsw": return SPICY_VSW_PARAMS')
 print("\t}")
 print("\treturn nil")
 print("}")
-print()
-print('SPICY_VSW_PARAMS := []string{"ron", "roff", "vt", "vh", "sense"}')

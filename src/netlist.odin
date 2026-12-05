@@ -57,9 +57,13 @@ netlist_build :: proc(s: ^Schematic, sim: ^Simulator_Def, title: string, base_di
 	} else {
 		nl.text = netlist_spice(&nl, sw, sim, title)
 		// the .include'd files into the netlist: Xyce for its fixes (indented lines, PSpice's
-		// POLY and TABLE forms), ngspice when a file has .ALIAS (which it stops at); the
-		// aliases as subcircuits
-		if sim_is_xyce(sim) || has_pspice_only_cards(nl.text, base_dir) do nl.text = pspice_aliases(inline_includes(nl.text, base_dir))
+		// POLY and TABLE forms), ngspice when a file has .ALIAS (which it stops at) or a
+		// function written for it (spice_funcs.odin); the aliases as subcircuits
+		ng := sim_is_ngspice(sim)
+		if sim_is_xyce(sim) || has_pspice_only_cards(nl.text, base_dir) || (ng && funcs_to_rewrite(netlist_cards_deep(nl.text, base_dir), .Ngspice)) {
+			nl.text = pspice_aliases(inline_includes(nl.text, base_dir))
+		}
+		if ng || sim_is_xyce(sim) do nl.text = sim_funcs_rewritten(nl.text, .Xyce if sim_is_xyce(sim) else .Ngspice)
 		if sim_is_xyce(sim) do nl.text = xyce_fixups(nl.text)
 		nl.text = temp_node_renamed(ratings_dropped(nl.text))
 		cards := netlist_cards_deep(nl.text, base_dir)
@@ -195,6 +199,18 @@ fill_template :: proc(nl: ^Netlist, tmpl: string, c: ^Comp, sym: ^Symbol, pin_no
 			// a subcircuit and its parameters ("uopamp2 Avol=1Meg GBW=10Meg"): VACASK's names are
 			// lower case, as spicy writes the subcircuit's parameters
 			if vacask && strings.contains_rune(c.value, '=') do val = vacask_inst_value(c.value, nl.local)
+			// a diode's or a transistor's model and the words after it ("DA 3 M=2", "QN OFF"), as
+			// on a SPICE line in a subcircuit
+			if vacask && len(sym.prefix) == 1 && strings.contains_rune("DQJMdqjm", rune(sym.prefix[0])) {
+				ws := strings.fields(vacask_inst_value(c.value, nl.local), context.temp_allocator)
+				first, _, _ := strings.partition(strings.trim_space(c.value), " ")
+				if e := model_lookup(first, nl.local); len(ws) > 1 && e != nil && !e.subckt {
+					plain := make([dynamic]string, context.temp_allocator)
+					kv := make([dynamic]string, context.temp_allocator)
+					for w in ws[1:] do append(&kv if strings.contains_rune(w, '=') else &plain, w)
+					val = tcat(ws[0], vacask_device_args(plain[:], kv[:]))
+				}
+			}
 		case "source":
 			v, err := vacask_source(c.value)
 			if len(err) > 0 do append(&nl.errors, fmt.tprintf("%s: %s", c.ref, err))

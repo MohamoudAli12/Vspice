@@ -21,11 +21,11 @@ xyce_fixups :: proc(text: string) -> string {
 		// Xyce skips a line that starts with a space without a word (vendor files indent the
 		// elements of their subcircuits: the op-amp was gone, and the run "worked"); PSpice's
 		// bracketed control pairs ("POLY (2) (3,0) (4,0)") in the form it reads
-		l := source_dc_eq(params_spaced(pspice_pwr(pspice_paren_nodes(strings.trim_left_space(strings.trim_right(raw, "\r"))))))
+		l := source_dc_eq(params_spaced(pspice_paren_nodes(strings.trim_left_space(strings.trim_right(raw, "\r")))))
 		t := l
 		if strings.has_prefix(t, "+") && len(lines) > 0 {
 			prev := lower(strings.trim_left_space(lines[len(lines) - 1]))
-			if strings.has_prefix(prev, ".model") || strings.has_prefix(prev, ".option") || xyce_is_table(prev) {
+			if strings.has_prefix(prev, ".model") || strings.has_prefix(prev, ".option") || xyce_is_table(prev) || xyce_is_poly(prev) {
 				lines[len(lines) - 1] = tcat(lines[len(lines) - 1], " ", t[1:])
 				continue
 			}
@@ -50,6 +50,7 @@ xyce_fixups :: proc(text: string) -> string {
 			strings.write_string(&b, t)
 		case strings.has_prefix(low, ".subckt"): strings.write_string(&b, xyce_unique_ports(l))
 		case len(low) > 0 && low[0] == 'r': strings.write_string(&b, xyce_resistor_tc(l))
+		case xyce_is_poly(low): strings.write_string(&b, xyce_poly(l))
 		case: strings.write_string(&b, l)
 		}
 		if i < len(lines) - 1 do strings.write_byte(&b, '\n')
@@ -82,6 +83,37 @@ xyce_fixups :: proc(text: string) -> string {
 
 // An E or G source with PSpice's TABLE: "G1 a b TABLE {V(c,d)} ((x1,y1)(x2,y2)…)".
 @(private = "file")
+// An E, G, F or H source with a POLY.
+xyce_is_poly :: proc(low: string) -> bool {
+	if len(low) == 0 || !strings.contains_rune("efgh", rune(low[0])) do return false
+	return strings.has_prefix(after_words(low, 3), "poly")
+}
+
+// A POLY(n ≥ 2) with terms past the linear ones, its coefficients in Xyce's order. SPICE and
+// PSpice give each product once (x1x1, x1x2, x2x2, then x1x1x1 …); Xyce takes them in every
+// order (x1x1, x1x2, x2x1, x2x2 …: its reference guide, POLY expressions), so "POLY(2) a 0 b 0
+// 0 0 0 0 0 1" is b² to ngspice and a·b to Xyce. Each coefficient goes to its product's place in
+// Xyce's list, 0 to the others.
+xyce_poly :: proc(l: string) -> string {
+	f := strings.fields(l, context.temp_allocator)
+	if len(f) < 4 do return l
+	per := 2 if f[0][0] | 0x20 == 'e' || f[0][0] | 0x20 == 'g' else 1
+	p, err := spice_poly(after_words(l, 3), per)
+	if len(err) > 0 || p.dims < 2 || len(p.coef) <= p.dims + 1 do return l
+	out := make([dynamic]string, 1, context.temp_allocator)
+	out[0] = p.coef[0]
+	for term, k in poly_terms(p.dims, len(p.coef) - 1) {
+		// the products of len(term) come after those of fewer: 1 + n + n² …
+		at, block := 0, 1
+		for _ in 0 ..< len(term) {at += block; block *= p.dims}
+		w := 1
+		for i := len(term) - 1; i >= 0; i -= 1 {at += term[i] * w; w *= p.dims}
+		for len(out) <= at do append(&out, "0")
+		out[at] = p.coef[k + 1]
+	}
+	return fmt.tprintf("%s %s %s POLY(%d) %s %s", f[0], f[1], f[2], p.dims, strings.join(p.ctrl, " ", context.temp_allocator), strings.join(out[:], " ", context.temp_allocator))
+}
+
 xyce_is_table :: proc(low: string) -> bool {
 	if len(low) == 0 || (low[0] != 'e' && low[0] != 'g') do return false
 	f := strings.fields(low, context.temp_allocator)

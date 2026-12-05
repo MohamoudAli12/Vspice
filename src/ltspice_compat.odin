@@ -17,38 +17,34 @@ import "core:strings"
 // The parameters of LTspice's ideal diode (a D model with any of them).
 LT_IDEAL_DIODE_PARAMS := []string{"ron", "roff", "vfwd", "vrev", "rrev", "epsilon", "revepsilon", "ilimit", "revilimit"}
 
-// LTspice functions of B sources and expressions that a simulator lacks. ngspice: "lt" or "ps"
-// for the compatibility mode that has it, "" for none. xyce: Xyce has it.
+// LTspice functions of B sources and expressions that a simulator lacks, also after spicy's
+// rewrites (spice_funcs.odin: buf(), hypot(), table(), u() … run on each, so they are not here).
+// ngspice: "lt" or "ps" for the compatibility mode that has it, "" for none. xyce, vacask: the
+// simulator has it (VACASK: in a B source, as a Verilog-A module).
 Lt_Func :: struct {
 	name:    string,
 	ngspice: string,
 	no_ng:   bool, // not in ngspice in any mode
 	xyce:    bool,
+	vacask:  bool,
 	instead: string, // what to write instead, "" for nothing simple
 }
 
 LT_FUNCS := []Lt_Func {
-	{"uplim", "lt", false, false, ""},
-	{"dnlim", "lt", false, false, ""},
-	{"uplim_tanh", "lt", false, false, ""},
-	{"dnlim_tanh", "lt", false, false, ""},
-	{"buf", "", true, false, "x>0.5 ? 1 : 0"},
-	{"inv", "", true, false, "x>0.5 ? 0 : 1"},
-	{"absdelay", "", true, false, ""},
-	{"delay", "", true, false, ""},
-	{"idt", "", true, false, ""},
-	{"idtmod", "", true, false, ""},
-	{"sdt", "", true, true, ""},
-	{"hypot", "", true, false, "sqrt(x*x+y*y)"},
-	{"round", "", true, false, ""},
-	{"rand", "", true, false, ""},
-	{"random", "", true, false, ""},
-	{"white", "", true, false, ""},
-	{"table", "", true, true, "pwl(x, x1,y1, x2,y2 …) on ngspice"},
-	{"atan2", "", true, true, ""},
-	{"if", "ps", false, true, "c ? a : b"},
-	{"int", "ps", false, true, ""},
-	{"u", "", false, false, "x>0 ? 1 : 0"},
+	{"uplim", "lt", false, false, false, ""},
+	{"dnlim", "lt", false, false, false, ""},
+	{"uplim_tanh", "lt", false, false, false, ""},
+	{"dnlim_tanh", "lt", false, false, false, ""},
+	{"absdelay", "", true, false, true, ""},
+	{"delay", "", true, false, true, ""},
+	{"idt", "", true, false, true, ""},
+	{"idtmod", "", true, false, false, ""},
+	{"sdt", "", true, true, true, ""},
+	{"rand", "", true, false, false, ""},
+	{"random", "", true, false, false, ""},
+	{"white", "", true, false, false, ""},
+	{"if", "ps", false, true, true, "c ? a : b"},
+	{"int", "ps", false, true, true, ""},
 }
 
 // The cards of a netlist with the files it .include's (their own .include's too, a few deep),
@@ -198,15 +194,17 @@ pspice_func_feature :: proc(cards: []string) -> string {
 	return ""
 }
 
-// Who has a function, for the message: "ngspice has it", "Xyce has it", "".
+// Who has a function, for the message: "ngspice and VACASK have it", "no simulator here has it".
 lt_func_where :: proc(fn: ^Lt_Func) -> string {
-	ng, xy := !fn.no_ng, fn.xyce
-	switch {
-	case ng && xy: return "ngspice and Xyce have it"
-	case ng: return "ngspice has it"
-	case xy: return "Xyce has it"
+	has := make([dynamic]string, context.temp_allocator)
+	if !fn.no_ng do append(&has, "ngspice")
+	if fn.xyce do append(&has, "Xyce")
+	if fn.vacask do append(&has, "VACASK")
+	switch len(has) {
+	case 0: return "no simulator here has it"
+	case 1: return tcat(has[0], " has it")
 	}
-	return "neither ngspice nor Xyce has it"
+	return tcat(strings.join(has[:len(has) - 1], ", ", context.temp_allocator), " and ", has[len(has) - 1], " have it")
 }
 
 lt_func_message :: proc(u: Lt_Func_Use, sim_name: string) -> string {

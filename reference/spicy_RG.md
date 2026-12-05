@@ -165,6 +165,8 @@ or `ph()` in `EXPR` to measure another quantity.
 ```
 .step param NAME list V1 V2 V3 …
 .step param NAME START STOP INCREMENT
+.step dec param NAME START STOP POINTS
+.step oct param NAME START STOP POINTS
 .step temp list T1 T2 T3 …
 .step temp START STOP INCREMENT
 .temp T
@@ -193,8 +195,11 @@ gets its own netlist, with the value set where the netlist defines the parameter
 - If the netlist does not define the parameter, spicy adds `.param NAME=value` before `.end`
   (ngspice and Xyce), or `parameters NAME=value` before the `control` block (VACASK).
 
-`.step temp` steps the temperature, in °C, in the same two forms; the runs are labelled
-`temp=-40`, `temp=25` … Each run's netlist is built at its temperature, as the option each
+`.step dec` and `.step oct` (LTspice's) step from START to STOP with POINTS values per decade or
+per octave: `.step dec param RL 100 10k 2` runs 100, 316.228, 1000, 3162.28 and 10000.
+
+`.step temp` steps the temperature, in °C, in the list and START STOP INCREMENT forms; the runs
+are labelled `temp=-40`, `temp=25` … Each run's netlist is built at its temperature, as the option each
 simulator reads: `.options temp=` (ngspice), `.options device temp=` (Xyce; Xyce has no `.temp`),
 `options temp=` (VACASK). The run's temperature replaces any `.temp` of the schematic.
 
@@ -692,6 +697,11 @@ output gives the file, the simulator, the run's summary and the parts left out w
 | `.noise` `lin` sweep | Yes | Yes | Yes (spicy converts the count) |
 | `.fra` (loop gain, margins) | Yes | Yes | Yes |
 | Runs of `.step` / `.fra` in parallel | Yes | Yes | No: one after the other (VACASK writes each analysis's raw file under the same name) |
+| `.dc` of two sources | Yes | Yes | Yes (two nested sweeps, the second source outer) |
+| `.nodeset` | Yes, but a bistable circuit can still end at its metastable point | Yes | Yes (`nodeset=` on each analysis that solves an operating point; not with `uic`) |
+| `.ic`, a capacitor's `IC=`, an inductor's `IC=` with `uic` | Yes | Yes | Yes (the analysis's `ic` list; an inductor's as its branch current) |
+| `SFFM` sources | Yes | Yes | Yes (a behavioural source of its formula) |
+| `.func` | Yes | Yes | Yes (its body in place of each call: in `.param` lines, B sources and subcircuit lines) |
 
 Parameters and numbers. LTspice's `.param Duty 0.46` (no `=`; ngspice, Xyce and VACASK stop at
 it) is written `.param Duty=0.46`, and `.param Tsw 1/Fsw` as `.param Tsw={1/Fsw}`. `1µ` (as
@@ -700,6 +710,36 @@ case-sensitive where SPICE's are not, parameter names and expressions are lower 
 uses `.param Fs=500k`); the numbers of its parameters and expressions are real (VACASK's `1/2`
 is integer division, 0; SPICE's is 0.5) and without units (`5V` is `5.0`, `100KHz` is
 `100000.0`: VACASK stops at `5v`).
+
+Functions. The same function name means different things on different simulators, and each lacks
+some of the others' (found by running each on the three). spicy keeps PSpice's and LTspice's
+meaning (ngspice's where it has the function) and writes, for each simulator, a form it reads with
+that meaning, in `.param` lines, part values and B sources:
+
+| Function | Meaning | What spicy writes |
+|---|---|---|
+| `x^y` | x to the y | `x**y` for Xyce (its `^` is a boolean XOR) and VACASK |
+| `-x^2`, `-x**2` | −(x²) | `-(x**2)` for VACASK (its minus binds tighter: `-2**2` is 4 there) |
+| `log(x)` | ln x | `ln(x)` for Xyce (its `LOG` is log10) |
+| `pwr(x,y)` | \|x\|^y | `pow(abs(x),y)` for each (ngspice's keeps the sign of x) |
+| `pwrs(x,y)`, `stp(x)`, `uramp(x)` | sgn(x)\|x\|^y, x > 0, max(x,0) | `?:` for ngspice and VACASK |
+| `limit(x,a,b)` | x within a and b | `max(min(…))` for each (ngspice gives 0 without a word) |
+| `u(x)` | 1 above 0, 0.5 at 0, 0 below | `?:` for each (not in Xyce) |
+| `buf(x)`, `inv(x)` | x > 0.5 as 1 or 0, and the opposite | `?:` for each (in none) |
+| `hypot(x,y)`, `round(x)` | √(x²+y²); halves away from 0 | `sqrt(…)`, `floor(…)` for ngspice and Xyce |
+| `atan2(y,x)` | the angle of (x,y), −π…π | `atan` and `?:` for ngspice (none) and VACASK's parameters (whose `atan2` gives atan(y/x), and NaN at (0,0)) |
+| `fmod(x,y)` | remainder with x's sign | `floor` for ngspice (none) and in VACASK's Verilog-A |
+| `nint(x)` | nearest integer, halves to the even one | `floor` and `fmod` for Xyce and VACASK (theirs go away from 0) |
+| `sqrt(x)` | 0 below 0 | `sqrt(max(x,0))` for ngspice (which stops there) |
+| `sgn(0)` | 0 | `?:` for VACASK (its parameters give 1) |
+| `if(c,a,b)`, `ternary_fcn(c,a,b)` | c ? a : b | `?:` for VACASK; `ternary_fcn` also for Xyce; a ternary in a Xyce B source in braces |
+| `table(x, x1,y1, …)` | piecewise linear, held at the ends | `?:` for ngspice (or `pwl()` if a point is a parameter) and VACASK |
+| `int(x)`, `ceil(x)` | towards 0; up | for VACASK's Verilog-A (OpenVAF cannot compile `ceil`) |
+
+Xyce's physical constants (k/q) differ from ngspice's and VACASK's in the 5th digit: a diode's
+current at 0.65 V differs by 0.07 %. Internal nodes (a transistor's RB, RC, RE, a JFET's RS) make
+ngspice's and VACASK's results differ by up to 3e-4 at the default `reltol`; with `.options
+reltol=1e-7 vntol=1e-10 abstol=1e-15` (passed to VACASK as its `options`) they agree.
 
 Analyses. An `.ac`, `.noise` or `.dc` line that is missing what every simulator needs is an
 error before the run, the same on each. Each simulator handles such a line differently: ngspice
@@ -799,18 +839,18 @@ What each simulator runs (ngspice 47, Xyce 7.10, VACASK 0.3.4):
 | LTspice ideal diode: `D(Ron= Roff= Vfwd= …)` | Yes (`lta`: ngspice's `sidiode`) | No: a plain diode, a wrong result (warning) | No: a plain diode, a wrong result (warning) |
 | `VDMOS` | Yes | No (error before the run) | Yes |
 | PSpice `POLY`, `TABLE`, `VALUE` E/G sources | Yes (`psa`) | Yes (a `TABLE` as a B source with rounded corners, below) | Yes (Verilog-A, below) |
-| B sources (`V=…`, `I=…`) | Yes | Yes | Yes (Verilog-A, below), but not reading a current `I(…)` or a `.func` |
+| B sources (`V=…`, `I=…`) | Yes | Yes | Yes (Verilog-A, below); a current `I(…)` only of a voltage source or an inductor |
 | `uplim()`, `dnlim()`, `uplim_tanh()`, `dnlim_tanh()` | Yes (`lta`) | No (error) | No (error) |
-| `buf()`, `inv()`, `absdelay()`, `delay()`, `idt()`, `idtmod()`, `hypot()`, `round()`, `rand()`, `random()`, `white()` | No (error) | No (error) | `hypot()` yes, the others no (error) |
-| `sdt()`, `table()`, `atan2()` | No (error) | Yes | `atan2()` yes, the others no (error) |
-| `u()` | Yes | No (error) | Yes |
-| `if()`, `int()` | Yes (`psa`) | Yes | `if()` yes, `int()` no (error) |
+| `absdelay()`, `delay()`, `idt()` | No (error) | No (error) | Yes (Verilog-A's `absdelay`, `idt`) |
+| `sdt()` | No (error) | Yes | Yes (Verilog-A's `idt`) |
+| `idtmod()`, `rand()`, `random()`, `white()` | No (error) | No (error) | No (error) |
+| `if()`, `int()` | Yes (`psa`) | Yes | Yes |
+| `buf()`, `inv()`, `hypot()`, `round()`, `u()`, `table()`, `atan2()`, `fmod()` | Yes | Yes | Yes (written as the Functions table above says) |
 
 The errors and warnings come before the run, and only for what the circuit uses: a library's
 other subcircuits and models are not checked, as no simulator reads them. A function defined by a
 `.func` (in the subcircuit, or outside every subcircuit) is the `.func`'s. Where there is a simple
-equivalent the error gives it: `buf(x)` is `x>0.5 ? 1 : 0`, `inv(x)` is `x>0.5 ? 0 : 1`,
-`hypot(x,y)` is `sqrt(x*x+y*y)`.
+equivalent the error gives it: `if(c,a,b)` is `c ? a : b`.
 
 Vendor op-amp macromodels (Microchip's MCP6001 and MCP6021, for example) are built from PSpice
 `TABLE` sources used as near-ideal clamps: 1 nS on one side of a corner, 1 MS on the other.
@@ -829,8 +869,11 @@ TI's macromodels add more PSpice forms, which spicy writes for each simulator:
   and the run "works"), so spicy writes them without the indent.
 - `.ALIAS TLV2432A TLV2432 SUBCKT`: a subcircuit of the new name calling the other one (ngspice
   stops at `.ALIAS`, Xyce does not read it); VACASK and the parts picker know the name too.
-- `PWR(x,y)`, which is \|x\|^y: as `pow(abs(x),y)` for Xyce (whose `PWR` is x^y, no number for a
-  negative x) and VACASK.
+- `PWR(x,y)`, which is \|x\|^y: as `pow(abs(x),y)` for each simulator (Xyce's `PWR` is x^y, no
+  number for a negative x; ngspice's keeps the sign of x, and is x^y in its PSpice mode).
+- `POLY(n)` sources with products for Xyce, which lists the coefficients of every ordered product
+  (x₁x₂ and x₂x₁; its reference guide §2.2.5) where SPICE lists each product once: in Xyce's
+  order, the second of a pair 0.
 - F and H sources with a `POLY` of the currents of voltage sources: on VACASK, which has only
   linear current-controlled sources, one per current, in parallel (F) or in series (H); a POLY
   with products of currents is an error there.
@@ -887,10 +930,16 @@ Xyce and VACASK stop at more of PSpice's forms, which spicy writes for them:
   value): the default 0, and the X lines that call it pass the caller's `TAMB`.
 - `PARAMS:VDD=1` without a space: `PARAMS: VDD=1`.
 - For VACASK: `PULSE 0 1 0 1n …` without brackets read as `PULSE(…)`; braces inside an
-  expression (`{{T}*1e9}`) as parentheses; `M=` on a transistor
-  as `$mfactor`; `TC=a,b` on a capacitor or inductor as `tc1`, `tc2`; `IC=` on one, and
-  `.nodeset` in a subcircuit, left out; switch parameters its switch lacks (LTspice's `ilimit`)
-  left out, with a comment.
+  expression (`{{T}*1e9}`) as parentheses; after a diode's or a transistor's model, inside
+  a subcircuit or in a placed part's value (`DA 3 M=2`), the area number as `area=`, `M=` as
+  `$mfactor` and `OFF` left out; a diode model's `AREA`, `PJ`, `LM`, `LP`, `WM`, `WP` as
+  `model_area` … (VACASK's plain names are the instance's) and its `LEVEL` kept; `TC=a,b` on a
+  capacitor or inductor as `tc1`, `tc2`; `IC=` on one, and `.nodeset`, in a subcircuit left out;
+  switch parameters its switch lacks (LTspice's `ilimit`) left out, with a comment; a text
+  parameter (BSIM4's `VERSION`) left out; a LEVEL=1 MOSFET with `CGSO`, `CGDO` or `CGBO` and
+  no `TOX` given `tox=1` (VACASK's MOS1 drops the overlap capacitances without TOX; ngspice's
+  reads TOX for nothing else when KP is given and NSUB and KF are not; otherwise a comment says
+  they are lost).
 
 A capacitor's `IC=` acts at the operating point in Xyce (as in PSpice), not in ngspice or
 VACASK: a vendor model with one can show a different operating point in Xyce.

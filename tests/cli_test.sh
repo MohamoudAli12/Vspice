@@ -606,13 +606,13 @@ EOF
 check "xyce: include inlined"  "$bin" --netlist "$work/tip.cir" --sim xyce "* from $(native "$work/tip.mod")"
 check "xyce: indented lines"   "$bin" --netlist "$work/tip.cir" --sim xyce "R1 3 0 1k"
 check "xyce: POLY pairs"       "$bin" --netlist "$work/tip.cir" --sim xyce "EGND 5 0 POLY(2) 1 0 2 0 0 .5 .5"
-check "xyce: PWR()"           "$bin" --netlist "$work/tip.cir" --sim xyce ".PARAM G={pow(abs(-9),0.5)}"
+check "xyce: PWR()"           "$bin" --netlist "$work/tip.cir" --sim xyce ".PARAM G={pow(abs(-9),(0.5))}"
 check "xyce: .ALIAS"           "$bin" --netlist "$work/tip.cir" --sim xyce "XTIPA 1 2 5 6 7 TIP"
 check "ngspice: .ALIAS"        "$bin" --netlist "$work/tip.cir" ".subckt TIPA 1 2 5 6 7"
 check "vacask: .ALIAS"         "$bin" --netlist "$work/tip.cir" --sim vacask "subckt tipa (1 2 5 6 7)"
 check "vacask: F POLY"         "$bin" --netlist "$work/tip.cir" --sim vacask 'fb_1 (0 2) cccs ctlinst="vs" gain=2'
 check "vacask: H POLY"         "$bin" --netlist "$work/tip.cir" --sim vacask 'hx_1 (hx_1 0) ccvs ctlinst="vs" gain=1000'
-check "vacask: PWR()"          "$bin" --netlist "$work/tip.cir" --sim vacask "parameters g=pow(abs(-9.0),0.5)"
+check "vacask: PWR()"          "$bin" --netlist "$work/tip.cir" --sim vacask "parameters g=pow(abs(-9.0),(0.5))"
 check "vacask: names with +"   "$bin" --netlist "$work/tip.cir" --sim vacask "subckt bufp (1 2)"
 check "vacask: names with -"   "$bin" --netlist "$work/tip.cir" --sim vacask "subckt buf_ (1 2)"
 check "µ value: xyce"          "$bin" --netlist "$work/micro.cir" --sim xyce "C1 b 0 0.5u"
@@ -863,7 +863,7 @@ cat >"$work/lt.lib" <<'EOF'
 .model IDEAL D(Ron=0.1 Roff=1Meg Vfwd=0.6)
 .subckt LTB in out
 B1 out 0 V=uplim(V(in),1,0.1)
-B2 out 0 V=buf(V(in))
+B2 out 0 V=white(V(in))
 .ends
 .subckt OWN in out
 .func buf(x) {x}
@@ -873,8 +873,8 @@ EOF
 out=$("$bin" --check-model "$work/lt.lib" 2>&1)
 for want in "line 2      IRF530X            VDMOS power MOSFETs (LTspice's): ngspice and VACASK run them, Xyce does not" \
 	"line 3      IDEAL              Ron, Roff, Vfwd: Xyce and VACASK simulate a plain diode" \
-	"line 5      LTB                B1 uses uplim(): not in Xyce (ngspice has it)" \
-	"line 6      LTB                B2 uses buf(): not in ngspice and Xyce (neither ngspice nor Xyce has it)" \
+	"line 5      LTB                B1 uses uplim(): not in Xyce, VACASK (ngspice has it)" \
+	"line 6      LTB                B2 uses white(): not in ngspice, Xyce, VACASK (no simulator here has it)" \
 	"To check yourself (4, not changed)"; do
 	if grep -qF -- "$want" <<<"$out"; then pass "check-model lt: $want"; else fail "check-model lt: $want"; sed 's/^/     /' <<<"$out"; fi
 done
@@ -891,7 +891,7 @@ B2 out 0 V=if(V(in)>0.5,1,0)
 EOF
 check "check-model lt: .func, TABLE, if()" "$bin" --check-model "$work/ltown.lib" "no problems found"
 # the same before a run: ngspice in its LTspice mode for mfg=, the ideal diode and uplim(),
-# with PSpice's too when the netlist has both; buf() stops ngspice and Xyce, uplim() and
+# with PSpice's too when the netlist has both; white() stops ngspice and Xyce, uplim() and
 # VDMOS stop Xyce; the ideal diode is a plain one on Xyce and VACASK
 ltsch() { # file, directive text
 	printf '%s\n' '{:spicy-schematic 1 :components [{:symbol "res" :ref "R1" :value "1k" :at [0 0]}]' \
@@ -903,13 +903,17 @@ ltsch "$work/ltup.edn" 'V1 a 0 2\nB1 b 0 V=uplim(V(a),1,0.1)\n.op'
 ltsch "$work/ltboth.edn" 'V1 a 0 2\nD1 a b 1N4148X\n.include lt.lib\nB1 c 0 V={1+0*TEMP}\nR2 c 0 1k\n.op'
 ltsch "$work/ltif.edn" 'V1 a 0 2\nB1 b 0 V=if(V(a)>0.5,0.25,0)\n.op'
 ltsch "$work/ltbuf.edn" 'V1 a 0 2\nB1 b 0 V=buf(V(a))\n.op'
+ltsch "$work/ltwhite.edn" 'V1 a 0 2\nB1 b 0 V=white(V(a))\n.op'
 ltsch "$work/ltvd.edn" 'V1 a 0 2\nM1 b a 0 0 IRF530X\n.include lt.lib\n.op'
 check "lt mode: mfg= in an .include" "$bin" --netlist "$work/ltmfg.edn" "* LTspice models (LTspice's mfg= model parameter): spicy runs ngspice -D ngbehavior=lta"
 check "lt mode: ideal diode"  "$bin" --netlist "$work/ltideal.edn" "* LTspice models (LTspice ideal diodes): spicy runs ngspice -D ngbehavior=lta"
 check "lt mode: uplim()"      "$bin" --netlist "$work/ltup.edn" "* LTspice models (LTspice's uplim()): spicy runs ngspice -D ngbehavior=lta"
 check "lt and pspice modes"   "$bin" --netlist "$work/ltboth.edn" "* PSpice models (TEMP in expressions) and LTspice models (LTspice's mfg= model parameter): spicy runs ngspice -D ngbehavior=ltpsa"
 check "pspice mode: if()"     "$bin" --netlist "$work/ltif.edn" "* PSpice models (if()): spicy runs ngspice -D ngbehavior=psa"
-check "ngspice: buf()"        "$bin" --check "$work/ltbuf.edn" 'B1: buf() is an LTspice function ngspice does not have (neither ngspice nor Xyce has it). Correct: x>0.5 ? 1 : 0'
+check "ngspice: white()"      "$bin" --check "$work/ltwhite.edn" 'B1: white() is an LTspice function ngspice does not have (no simulator here has it)'
+# buf() is in no simulator: spicy writes it as ?: for each
+check "ngspice: buf() as ?:"  "$bin" --netlist "$work/ltbuf.edn" 'B1 b 0 V=((V(a)) > 0.5 ? 1 : 0)'
+check "xyce: buf() as ?:"     "$bin" --netlist "$work/ltbuf.edn" --sim xyce 'B1 b 0 V={((V(a)) > 0.5 ? 1 : 0)}'
 check "xyce: uplim()"         "$bin" --check "$work/ltup.edn" --sim xyce 'B1: uplim() is an LTspice function Xyce does not have (ngspice has it)'
 ltsch "$work/ltsub.edn" 'V1 a 0 2\nX1 a b LTB\n.include lt.lib\n.op'
 check "xyce: uplim() in a subcircuit" "$bin" --check "$work/ltsub.edn" --sim xyce 'B1 in subcircuit LTB: uplim()'
@@ -1282,7 +1286,8 @@ check "ngspice: R TC split"          "$bin" --netlist "$work/ti3.cir" "R_R1 A B 
 check "ngspice: subckt name with -"  "$bin" --netlist "$work/ti3.cir" "X2 n2_a n2_b T_DASH"
 check "ngspice: VSWITCH VON VOFF"    "$bin" --netlist "$work/ti3.cir" "(RON=0.2 von=1 voff=0)"
 check "ngspice: TABLE of a param"    "$bin" --netlist "$work/ti3.cir" "BE_TAB_TABLE2 N1 0 V = pwl(V(C), 0, 0, 1, {RG1})"
-check "ngspice: TABLE ( closed"      "$bin" --netlist "$work/ti3.cir" "{TABLE(V(C), 0,0, 1,1)}"
+# TABLE(…) in an expression, "TABLE (" too: ngspice has none, so the points as ?: (held at the ends)
+check "ngspice: TABLE() as ?:"       "$bin" --netlist "$work/ti3.cir" "E2 N2 0 VALUE = {((V(C)) <= 0 ? 0 : ((V(C)) <= 1 ? 0+((V(C))-0)*1 : 1))}"
 check "global .PARAM in subckt"      "$bin" --netlist "$work/ti3.cir" ".PARAM RG1={1k*K1}"
 check "\$ in a name kept"            "$bin" --netlist "$work/ti3.cir" 'VH4$TP_CCVS OUT 64 0'
 check ".IC V(n)=v"                   "$bin" --netlist "$work/ti3.cir" ".IC V(1P5)=0"
@@ -1418,6 +1423,61 @@ printf '%s\n' '{:spicy-schematic 1 :components [{:symbol "diode" :ref "D1" :valu
 	' :flags [{:name "a" :at [16 0]} {:name "0" :at [16 64]}]' \
 	' :texts [{:at [0 200] :text ".op" :directive true}]}' >"$work/dpx.edn"
 check "vacask: diode params left out" "$bin" --netlist "$work/dpx.edn" --sim vacask "DPX: ibvl, nbvl, vcjo left out"
+# SPICE's diode model parameters AREA PJ LM LP WM WP: model_area … on VACASK (its plain names
+# are instance parameters)
+printf '%s\n' '* da' 'V1 a 0 1' 'D1 a 0 DA' '.model DA D(IS=1n AREA=2 LM=1u WP=2u)' '.op' '.end' >"$work/darea.cir"
+check "vacask: diode model_area" "$bin" --netlist "$work/darea.cir" --sim vacask "model da sp_diode is=1e-09 model_area=2 model_lm=1e-06 model_wp=2e-06"
+# LEVEL: a diode parameter on VACASK (level 3: metal and poly capacitance), where for MOSFETs
+# and JFETs it picks the module
+printf '%s\n' '* d3' 'V1 a 0 1' 'D1 a 0 D3' '.model D3 D(LEVEL=3 IS=1n LM=1m WM=1m)' '.op' '.end' >"$work/dlevel.cir"
+check "vacask: diode level kept" "$bin" --netlist "$work/dlevel.cir" --sim vacask "model d3 sp_diode level=3 is=1e-09 model_lm=0.001 model_wm=0.001"
+# a placed diode's or transistor's words after its model, as in a subcircuit: the area as area=,
+# M= as $mfactor=, OFF left out (VACASK stops at a bare number)
+printf '%s\n' '* inst' 'V1 a 0 0.65' 'V2 c 0 2' 'D1 a 0 DA 3 M=2' 'D2 a 0 DA OFF' 'Q1 c a 0 QN 2' 'M1 c a 0 0 MN M=4' \
+	'.model DA D(IS=1e-14)' '.model QN NPN(IS=1e-15)' '.model MN NMOS(VTO=0.5 KP=50u)' '.op' '.end' >"$work/inst.cir"
+inst=$("$bin" --netlist "$work/inst.cir" --sim vacask 2>&1)
+check_text "vacask: diode area, M="  "d1 (d1_a 0) da area=3 \$mfactor=2" "$inst"
+if printf '%s\n' "$inst" | grep -qx 'd2 (d2_a 0) da'; then pass "vacask: diode OFF"; else fail "vacask: diode OFF"; fi
+check_text "vacask: BJT area"        "q1 (q1_c q1_b q1_e) qn area=2" "$inst"
+check_text "vacask: MOSFET M="       "m1 (m1_d m1_g m1_s m1_s) mn \$mfactor=4" "$inst"
+# spicy's own switch: its parameters from its Verilog-A source, the others left out
+printf '%s\n' '* sw' 'V1 a 0 1' 'S1 a 0 a 0 SWX' '.model SWX SW(RON=1 ROFF=1MEG VT=0.5 VH=0.1 ILIMIT=1)' '.op' '.end' >"$work/swp.cir"
+check "vacask: switch params"    "$bin" --netlist "$work/swp.cir" --sim vacask "model swx spicy_vsw ron=1 roff=1000000 vt=0.5 vh=0.1"
+check "vacask: switch ilimit"    "$bin" --netlist "$work/swp.cir" --sim vacask "SWX: ilimit left out"
+# expressions, sources, analyses and models each simulator reads differently (run on the three to
+# find out): the forms spicy writes for each
+cat >"$work/aud.cir" <<'EOF'
+* translations
+.func dbl(x) {2*x}
+.param k={-2**2} a2={atan2(1,-2)}
+V1 a 0 SFFM(0 1 10k 5 1k)
+VD d 0 0
+VG g 0 0
+M1 d g 0 0 MN W=10u L=1u
+.model MN NMOS(LEVEL=1 VTO=0.7 KP=110u CGSO=1n)
+B1 b 0 V=dbl(V(a))+log(V(d)+2)+V(g)^2
+R1 b 0 1k
+E1 e 0 POLY(2) a 0 d 0 0 1 2 3 4 5
+R2 e 0 1k
+.nodeset V(b)=1
+.dc VD 0 3 0.5 VG 1 2 0.5
+.end
+EOF
+aud_v=$("$bin" --netlist "$work/aud.cir" --sim vacask 2>&1)
+check_text "vacask: -x**2 as -(x**2)"    "parameters k=-(2.0**2.0)" "$aud_v"
+check_text "vacask: atan2 from atan"     "a2=((-2.0) > 0.0 ? atan(" "$aud_v"
+check_text "vacask: .func applied"       "V(n0,n1) <+ (2.0*(V(n2)))+ln(V(n3)+2.0)+V(n4)**2.0;" "$aud_v"
+check_text "vacask: SFFM as its formula" "V(n0,n1) <+ (0.0)+(1.0)*sin(2.0*3.14159265359*(10000.0)*\$abstime+(5.0)*sin(2.0*3.14159265359*(1000.0)*\$abstime));" "$aud_v"
+check_text "vacask: MOS1 overlap caps"   "model mn sp_mos1 type=1 vto=0.7 kp=0.00011 cgso=1e-09 tox=1" "$aud_v"
+# the second source the outer loop: VACASK's first sweep (its last is the inner one)
+check_text "vacask: .dc of two sources"  '  sweep vd instance="vd" parameter="dc" from=0 to=3 step=0.5' "$(grep -A1 '^  sweep vg instance="vg" parameter="dc" from=1 to=2 step=0.5' <<<"$aud_v" | tail -1)"
+check_text "vacask: .nodeset"            'analysis dc1 op nodeset={"b", 1}' "$aud_v"
+aud_x=$("$bin" --netlist "$work/aud.cir" --sim xyce 2>&1)
+check_text "xyce: log as ln, ^ as **"    "B1 b 0 V=dbl(V(a))+ln(V(d)+2)+V(g)**2" "$aud_x"
+check_text "xyce: POLY in its order"     "E1 e 0 POLY(2) a 0 d 0 0 1 2 3 4 0 5" "$aud_x"
+check_text "ngspice: atan2 from atan"    ".param k={-2**2} a2={((-2) > 0 ? atan(" "$("$bin" --netlist "$work/aud.cir" 2>&1)"
+printf '* t\nV1 a 0 0\nR1 a b 1k\nL1 b 0 1m IC=2m\n.tran 1u 1m uic\n.end\n' >"$work/lic.cir"
+check "vacask: inductor IC"      "$bin" --netlist "$work/lic.cir" --sim vacask 'icmode="uic" ic={"l1:flow(br)", 0.002}'
 check "vacask: alias kept"   "$bin" --netlist "$work/dpx.edn" --sim vacask "trs1=0.004"
 # diode libraries (Diodes Inc's Zener, TVS and switching tables): a label line that reads as an
 # element still leaves a library; ".SUBCKET", "µ", a non-breaking space, ").ENDS", a model after
