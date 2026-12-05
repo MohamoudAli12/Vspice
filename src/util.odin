@@ -6,6 +6,9 @@ import os "core:os"
 import "core:path/filepath"
 import "core:strconv"
 import "core:strings"
+import si "core:sys/info"
+import "core:time"
+import "core:time/timezone"
 
 // Helpers shared by the whole app (taken from loomer / zapped).
 
@@ -218,6 +221,48 @@ set_str :: proc(s: ^string, v: string) {
 
 clampf :: proc(v, lo, hi: f64) -> f64 {return max(lo, min(hi, v))}
 clampf32 :: proc(v, lo, hi: f32) -> f32 {return max(lo, min(hi, v))}
+
+// ---------------------------------------------------------------------------
+// Memory
+
+Memory_Verdict :: enum {
+	Ok,
+	Over_Half, // more than half of the free memory: allowed, with a warning
+	Too_Much,  // more than is free: refused
+}
+
+// Whether `need` more bytes can be taken, against the memory the computer has free (Linux's
+// MemAvailable, Windows' available physical memory). Ok, with free = -1, where that is not
+// known (macOS gives only its total). SPICY_FREE_MEMORY=<bytes> stands for it (tests).
+memory_verdict :: proc(need: i64) -> (v: Memory_Verdict, free: i64) {
+	free = -1
+	if s := os.get_env("SPICY_FREE_MEMORY", context.temp_allocator); len(s) > 0 {
+		if x, ok := parse_eng(s); ok do free = i64(x)
+	} else if _, f, _, _, ok := si.ram_stats(); ok && f > 0 {
+		free = f
+	}
+	if free < 0 do return .Ok, free
+	if need > free do return .Too_Much, free
+	if need > free / 2 do return .Over_Half, free
+	return .Ok, free
+}
+
+// A moment in the computer's time zone: "2026-12-05 19:07" (in UTC, said so, where the zone
+// cannot be read).
+fmt_local_time :: proc(t: time.Time) -> string {
+	dt, ok := time.time_to_datetime(t)
+	if !ok do return ""
+	zone := " UTC"
+	if tz, tok := timezone.region_load("local", context.temp_allocator); tok {
+		if local, lok := timezone.datetime_to_tz(dt, tz); lok {
+			dt, zone = local, ""
+		}
+	}
+	return fmt.tprintf("%04d-%02d-%02d %02d:%02d%s", dt.year, dt.month, dt.day, dt.hour, dt.minute, zone)
+}
+
+// A size in bytes: "44.4 MB", "47.6 GB".
+fmt_bytes :: proc(n: i64) -> string {return fmt_eng(f64(n), "B", 3)}
 
 // ---------------------------------------------------------------------------
 // Files & paths

@@ -135,6 +135,7 @@ Settings :: struct {
 	output_dir:       string, // the folder, for output_place .Folder
 	probe_after_run:  bool,
 	run_on_save:      bool,
+	load_last_results: bool,
 	default_models:   bool,
 	model_libraries:  []string,
 	extra_lines:      []string,
@@ -452,6 +453,7 @@ settings_apply :: proc() {
 	}
 	s.probe_after_run = cfg_b("simulation", "probe-after-run")
 	s.run_on_save = cfg_b("simulation", "run-on-save")
+	s.load_last_results = cfg_b("simulation", "load-last-results")
 	s.default_models = cfg_b("simulation", "default-models")
 	s.model_libraries = cfg_list("simulation", "model-libraries")
 	s.extra_lines = cfg_list("simulation", "extra-lines")

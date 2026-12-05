@@ -28,10 +28,13 @@ a copy instead of changing the file):
                                            else a net label on each pin
   spicy --do <file> <action> [REF …]       a menu action without the GUI: edit/rotate edit/mirror
                                            edit/delete view/netlist sim/run file/export-netlist <out>
+                                           sim/load-results (the last run's results, as --run lists
+                                           them, without running again)
   spicy --do <file> file/export-pdf [out.pdf] [--parts schematic,waveforms,…] [--trace EXPR]…
-                                           [--no-run] [--theme] [--letter]
+                                           [--no-run | --last-results] [--theme] [--letter]
                                            a PDF of the schematic and its waveforms (run first
-                                           unless --no-run), by default in its results folder;
+                                           unless --no-run; --last-results: the last run's,
+                                           without running again), by default in its results folder;
                                            parts: schematic waveforms simulation simulators
                                            measurements values parts netlist log
   spicy --list symbols|actions|simulators
@@ -462,7 +465,11 @@ cli_export_pdf :: proc(path, out: string, args: []string) {
 	d.sim_override = sim.id
 	wave_init(&d.wave)
 	wave_load_setup(&d.wave, d.sch.waves)
-	if !has_flag(args, "--no-run") {
+	if has_flag(args, "--last-results") {
+		run_load(&d.run, &d.sch, path, 0, sim)
+		if d.run.state == .Failed do cli_fail(EXIT_PROBLEMS, "run", d.run.message)
+		run_results(d)
+	} else if !has_flag(args, "--no-run") {
 		run_start(&d.run, &d.sch, path, 0, sim)
 		run_wait(&d.run)
 		if d.run.state == .Done do run_results(d)
@@ -557,7 +564,7 @@ cli_connect :: proc(path: string, args: []string) {
 }
 
 // Menu actions that make sense without the GUI.
-HEADLESS_ACTIONS := [?]string{"edit/rotate", "edit/mirror", "edit/delete", "view/netlist", "file/export-netlist", "file/export-pdf", "sim/run"}
+HEADLESS_ACTIONS := [?]string{"edit/rotate", "edit/mirror", "edit/delete", "view/netlist", "file/export-netlist", "file/export-pdf", "sim/run", "sim/load-results"}
 
 @(private = "file")
 cli_do :: proc(path: string, args: []string) {
@@ -570,6 +577,9 @@ cli_do :: proc(path: string, args: []string) {
 		return
 	case "sim/run":
 		cli_netlist_or_run(path, false, args)
+		return
+	case "sim/load-results":
+		cli_netlist_or_run(path, false, args, load = true)
 		return
 	case "file/export-netlist":
 		if len(pos) < 2 do cli_usage("--do <file> file/export-netlist <out.cir>")
@@ -695,8 +705,9 @@ cli_list :: proc(args: []string) {
 	em_print()
 }
 
-// --netlist (the netlist text itself) and --run (the results).
-cli_netlist_or_run :: proc(path: string, netlist_only: bool, args: []string) {
+// --netlist (the netlist text itself) and --run (the results); load: the results the last run
+// left in the run folder, without running (--do <file> sim/load-results).
+cli_netlist_or_run :: proc(path: string, netlist_only: bool, args: []string, load := false) {
 	s := cli_load(path)
 	sim := cli_sim(&s, args)
 	if netlist_only {
@@ -708,8 +719,12 @@ cli_netlist_or_run :: proc(path: string, netlist_only: bool, args: []string) {
 		return
 	}
 	r: Run
-	run_start(&r, &s, path, 0, sim)
-	run_wait(&r)
+	if load {
+		run_load(&r, &s, path, 0, sim)
+	} else {
+		run_start(&r, &s, path, 0, sim)
+		run_wait(&r)
+	}
 	if r.state == .Failed {
 		code := EXIT_TOOL if strings.has_prefix(r.message, "Could not start") else EXIT_PROBLEMS
 		cli_fail(code, "run", r.message, r.warnings[:])
@@ -721,13 +736,17 @@ cli_netlist_or_run :: proc(path: string, netlist_only: bool, args: []string) {
 			pi = k
 			break
 		}
-		if !write_csv(&r.plots[pi], csv) do cli_fail(EXIT_FILE, "write", tcat("cannot write ", csv))
+		if !write_csv(&r.plots[pi], csv) do cli_fail(EXIT_FILE, "write", tcat("cannot write ", csv), raw_notes_take())
 	}
+	// the list below has every vector's last value: all of them read (those the memory has no
+	// room for are left out of it, with a warning)
+	for &p in r.plots do plot_load_all(&p)
 	meas_run(&r, &s, sim)
 	ratings_check(&r, &s, sim)
 	traces := flag_values(args, "--trace")
 	stats := make([dynamic]Trace_Stat, context.temp_allocator)
 	for e in traces do append(&stats, cli_trace_stat(&r, &s, sim, e))
+	for n in raw_notes_take() do append(&r.warnings, strings.clone(n))
 	if out_fmt == .Text {
 		for x in r.warnings do fmt.eprintln("warning:", x)
 		fmt.println(r.message)

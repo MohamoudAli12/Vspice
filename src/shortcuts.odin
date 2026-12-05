@@ -83,6 +83,7 @@ ACTION_INFO := [?]Action_Info {
 	{"view/theme", "Next theme", .Global, false},
 	{"sim/run", "Run the simulation", .Global, false},
 	{"sim/stop", "Stop the simulation", .Global, false},
+	{"sim/load-results", "Load the last run's results (without running again)", .Global, false},
 	{"sim/edit-command", "Edit the simulation command", .Global, false},
 	{"sim/probe", "Probe mode on / off", .Global, false},
 	{"sim/simulator", "Simulators: choose one, set their programs", .Global, false},

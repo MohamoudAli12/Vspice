@@ -115,6 +115,8 @@
                                       ; path such as "/tmp/spicy"
   :probe-after-run  true              ; after a run the mouse probes the schematic (Esc returns to editing)
   :run-on-save      false             ; run again every time the schematic is saved
+  :load-last-results false            ; on opening a schematic, show its last run's results (from its run
+                                      ; folder) without running it again; also Simulate › Load last results
   :default-models   true              ; add .model D D, NPN, PNP, NMOS, PMOS … when the netlist needs them
   :model-libraries  []                ; .lib / .mod files .include'd in every netlist (models/standard.lib is always available)
   :extra-lines      []                ; SPICE lines added to every netlist, e.g. [".options reltol=1e-4"]

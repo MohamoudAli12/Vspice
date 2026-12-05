@@ -73,10 +73,28 @@ netlist_spice :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, title: s
 		strings.write_string(&b, d)
 		strings.write_byte(&b, '\n')
 	}
-	for l in sim.lines do fmt.sbprintf(&b, "%s\n", l)
+	// ngspice with a .save list: without savecurrents (which saves every device's current, the
+	// list or not), and the list's currents as ngspice names them (ngspice_save_line)
+	ng_save := sim_is_ngspice(sim) && save_list(dl).given && !save_list(dl).all
+	// (the parts', and the element lines of the directives)
+	elements := spice_elements(tcat(strings.to_string(b), "\n", strings.join(dl, "\n", context.temp_allocator))) if ng_save else nil
+	for l in sim.lines {
+		line := l
+		if ng_save && directive_cmd(l) == ".options" {
+			kept := make([dynamic]string, context.temp_allocator)
+			for w in strings.fields(l, context.temp_allocator) do if !strings.equal_fold(w, "savecurrents") do append(&kept, w)
+			if len(kept) < 2 do continue
+			line = strings.join(kept[:], " ", context.temp_allocator)
+		}
+		fmt.sbprintf(&b, "%s\n", line)
+	}
 	for l in S.extra_lines do fmt.sbprintf(&b, "%s\n", l)
 	have_analysis := false
 	for l in dl {
+		if ng_save && directive_cmd(l) == ".save" {
+			fmt.sbprintf(&b, "%s\n", ngspice_save_line(nl, s, sim, l, elements))
+			continue
+		}
 		low := lower(strings.trim_space(l))
 		if low == ".end" do continue
 		if is_analysis_cmd(directive_cmd(l)) do have_analysis = true
@@ -96,12 +114,127 @@ netlist_spice :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, title: s
 	return strings.to_string(b)
 }
 
+// The element names of a SPICE netlist's top level (lower case: "r1", "vsns_x1_1"), outside its
+// subcircuits.
+@(private = "file")
+spice_elements :: proc(text: string) -> map[string]bool {
+	out := make(map[string]bool, 64, context.temp_allocator)
+	depth := 0
+	for l in split_lines(text) {
+		t := strings.trim_space(l)
+		if len(t) == 0 || t[0] == '*' || t[0] == '+' do continue
+		cmd := directive_cmd(t)
+		if cmd == ".subckt" do depth += 1
+		else if cmd == ".ends" do depth = max(depth - 1, 0)
+		else if t[0] != '.' && depth == 0 do out[lower(strings.fields(t, context.temp_allocator)[0])] = true
+	}
+	return out
+}
+
+// A .save line for ngspice without savecurrents: a current as ngspice saves it, "I(R1)" as
+// "@r1[i]", "Ic(Q1)" as "@q1[ic]", "I(L1)" as "i(l1)", a subcircuit's "I(X1)" as its sense
+// source's: the first of the names the waveform viewer looks for (current_vector_names) whose
+// element is in the netlist (ngspice saves an "@x[i]" of no element as a column of zeros, which
+// would be found before the right one). Voltages and the rest as written.
+@(private = "file")
+ngspice_save_line :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, line: string, elements: map[string]bool) -> string {
+	sl := save_list({line})
+	words := make([dynamic]string, context.temp_allocator)
+	append(&words, ".save")
+	current :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, ref, tag: string, elements: map[string]bool) -> string {
+		cands := make([dynamic]string, context.temp_allocator)
+		for &c in s.comps do if strings.equal_fold(c.ref, ref) {
+			if sym := symbol_find(c.sym); sym != nil do append(&cands, ..current_vector_names(sim, &c, sym, tag))
+		}
+		// an element of a directive (probe_current's own names)
+		append(&cands, tcat("i(", ref, ")"), tcat("i(@", lower(ref), "[i", tag, "])"))
+		for n in cands {
+			ln := lower(n)
+			if !strings.has_prefix(ln, "i(") || !strings.has_suffix(ln, ")") do continue
+			inner := ln[2:len(ln) - 1]
+			if strings.has_prefix(inner, "@") {
+				name := inner[1:]
+				if k := strings.index_byte(name, '['); k > 0 do name = name[:k]
+				if elements[name] && name[0] != 'x' do return inner
+			} else if elements[inner] && strings.index_byte("vleh", inner[0]) >= 0 do return ln // a branch (an F has none: @f1[i])
+		}
+		append(&nl.warnings, fmt.tprintf(".save I%s(%s): ngspice has no such current in this circuit", tag, ref))
+		return ""
+	}
+	for sg in sl.signals {
+		if sg.kind == 'v' {
+			append(&words, tcat("v(", strings.join(sg.nodes, ",", context.temp_allocator), ")"))
+		} else if x := current(nl, s, sim, sg.nodes[0], "", elements); len(x) > 0 do append(&words, x)
+	}
+	for o in sl.other {
+		// a pin's current: "Ic(Q1)", "Id(M1)"
+		lo := lower(o)
+		op := strings.index_byte(lo, '(')
+		if len(lo) > 3 && lo[0] == 'i' && op > 1 && op <= 4 && strings.has_suffix(lo, ")") && is_identifier(lo[1:op]) {
+			if x := current(nl, s, sim, o[op + 1:len(o) - 1], o[1:op], elements); len(x) > 0 do append(&words, x)
+			continue
+		}
+		append(&words, o)
+	}
+	return strings.join(words[:], " ", context.temp_allocator)
+}
+
 // The command of a directive line, lowercase (".tran" of ".TRAN 1m 10m"); "" for a blank line.
 directive_cmd :: proc(l: string) -> string {
 	t := strings.trim_left_space(l)
 	end := 0
 	for end < len(t) && t[end] != ' ' && t[end] != '\t' && t[end] != '\r' do end += 1
 	return lower(t[:end])
+}
+
+// A signal of a .save line: V(out), V(a,b), I(L1).
+Save_Signal :: struct {
+	kind:  u8, // 'v' or 'i'
+	nodes: []string, // the node or the two nodes (v); the element (i)
+}
+
+// What the .save lines of a netlist ask the run to write: given false when it has none (every
+// signal is written); all for ".save all"; other: what only ngspice reads (@m1[id], a bare node).
+Save_List :: struct {
+	given, all: bool,
+	signals:    [dynamic]Save_Signal,
+	other:      [dynamic]string,
+}
+
+save_list :: proc(dl: []string) -> (sl: Save_List) {
+	sl.signals = make([dynamic]Save_Signal, context.temp_allocator)
+	sl.other = make([dynamic]string, context.temp_allocator)
+	for l in dl {
+		if directive_cmd(l) != ".save" do continue
+		sl.given = true
+		t := strings.trim_space(l)[len(".save"):]
+		for i := 0; i < len(t); {
+			for i < len(t) && (t[i] == ' ' || t[i] == '\t' || t[i] == ',') do i += 1
+			if i >= len(t) do break
+			j := i
+			for j < len(t) && t[j] != ' ' && t[j] != '\t' && t[j] != '(' do j += 1
+			word := t[i:j]
+			if j < len(t) && t[j] == '(' {
+				close := strings.index_byte(t[j:], ')')
+				end := len(t) if close < 0 else j + close + 1
+				inner := t[j + 1:end - 1 if close >= 0 else end]
+				k := lower(word)
+				if k == "v" || k == "i" {
+					nodes := strings.split(inner, ",", context.temp_allocator)
+					for &n in nodes do n = strings.trim_space(n)
+					if (k == "v" && len(nodes) <= 2) || (k == "i" && len(nodes) == 1) {
+						append(&sl.signals, Save_Signal{kind = k[0], nodes = nodes})
+					} else do append(&sl.other, t[i:end])
+				} else do append(&sl.other, t[i:end])
+				i = end
+				continue
+			}
+			if lower(word) == "all" do sl.all = true
+			else do append(&sl.other, word)
+			i = j
+		}
+	}
+	return
 }
 
 ANALYSIS_CMDS :: [?]string{".tran", ".ac", ".dc", ".op", ".noise", ".tf", ".pz", ".sens", ".disto"}

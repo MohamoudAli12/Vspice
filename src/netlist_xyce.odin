@@ -44,6 +44,7 @@ xyce_fixups :: proc(text: string) -> string {
 		case in_mos && strings.has_prefix(low, "+"): strings.write_string(&b, bsim3_level(l, "9"))
 		case strings.has_prefix(low, ".model"): strings.write_string(&b, xyce_model(l, &fx))
 		case strings.has_prefix(low, ".option"): strings.write_string(&b, xyce_options(l, &fx))
+		case directive_cmd(low) == ".save": fmt.sbprintf(&b, "* %s (in the .print line)", strings.trim_space(l))
 		case xyce_is_table(low):
 			t, ok := xyce_table(l)
 			if ok do fx.tables = true
@@ -51,11 +52,13 @@ xyce_fixups :: proc(text: string) -> string {
 		case strings.has_prefix(low, ".subckt"): strings.write_string(&b, xyce_unique_ports(l))
 		case len(low) > 0 && low[0] == 'r': strings.write_string(&b, xyce_resistor_tc(l))
 		case xyce_is_poly(low): strings.write_string(&b, xyce_poly(l))
-		case: strings.write_string(&b, l)
+		case:
+			if len(low) > 0 && (low[0] == 'e' || low[0] == 'b') && (strings.contains(low, "if(") || strings.contains(low, "if (")) do fx.abm_if = true
+			strings.write_string(&b, l)
 		}
 		if i < len(lines) - 1 do strings.write_byte(&b, '\n')
 	}
-	out := xyce_self_params(strings.to_string(b))
+	out := xyce_reserved_params(xyce_self_params(strings.to_string(b)))
 	// the function of the translated tables, after the title line
 	if fx.tables {
 		nl := strings.index_byte(out, '\n')
@@ -70,15 +73,33 @@ xyce_fixups :: proc(text: string) -> string {
 	// Xyce sizes its time steps by the local truncation error, which collapses at the
 	// abrupt edges of ideal switches ("time step too small"); ERROPTION=1 steps by the
 	// solver's convergence instead (and the .tran step / breakpoints), as ngspice manages them.
-	if fx.switches && !fx.own_timeint {
-		if strings.contains(out, "\n.options timeint ") {
-			out, _ = strings.replace(out, "\n.options timeint ", "\n.options timeint erroption=1 ", 1, context.temp_allocator)
-		} else {
-			cut := strings.last_index(lower(out), "\n.end")
-			if cut >= 0 do out = tcat(out[:cut], "\n* ideal switches: time steps by convergence\n.options timeint erroption=1", out[cut:])
-		}
+	if fx.switches && !fx.own_timeint do out = xyce_option_add(out, "timeint", "erroption=1", "ideal switches: time steps by convergence")
+	// PSpice's logic gates are IF() sources that jump from 0 to 1 (TI's LMR50410: "E_ABMGATE1
+	// YINT1 0 VALUE {IF(V(A) > 0.5, 1, 0)}" before an RC): Xyce cannot step over a jump that
+	// depends on the solution and stops ("time step too small"). SMOOTHBSRC, Xyce's answer to
+	// it, puts a 1 ns RC after each behavioral source; and the trapezoidal rule still fails at
+	// those (the LMR50410 at 99 µs), Gear's method does not (within 1 % of ngspice's result, which
+	// steps over the jumps as they are). Not where the netlist chose its own.
+	if fx.abm_if {
+		low := lower(out)
+		if !strings.contains(low, "smoothbsrc") do out = xyce_option_add(out, "device", "smoothbsrc=1", "IF() sources (logic gates): their jumps smoothed")
+		own_method := false
+		for l in split_lines(low) do if strings.has_prefix(l, ".options timeint") && strings.contains(l, "method") do own_method = true
+		if !fx.own_timeint && !own_method do out = xyce_option_add(out, "timeint", "method=gear", "IF() sources: Gear's method (the trapezoidal rule fails at their jumps)")
 	}
 	return out
+}
+
+// The netlist with key=value in its ".options <group>" line (added before .end, after the
+// comment, when it has none).
+@(private = "file")
+xyce_option_add :: proc(text, group, kv, comment: string) -> string {
+	low := lower(text)
+	head := tcat("\n.options ", group, " ")
+	if i := strings.index(low, head); i >= 0 do return tcat(text[:i + len(head)], kv, " ", text[i + len(head):])
+	cut := strings.last_index(low, "\n.end")
+	if cut < 0 do return text
+	return tcat(text[:cut], "\n* ", comment, "\n.options ", group, " ", kv, text[cut:])
 }
 
 // An E or G source with PSpice's TABLE: "G1 a b TABLE {V(c,d)} ((x1,y1)(x2,y2)…)".
@@ -255,6 +276,7 @@ Xyce_Fix :: struct {
 	own_timeint: bool, // the netlist sets Xyce's time integration options itself
 	own_nonlin:  bool, // the netlist sets Xyce's nonlinear solver options itself
 	tables:      bool, // E/G TABLE sources were translated (XYCE_RAMP_FUNC is needed)
+	abm_if:      bool, // a behavioral source with IF(): a jump (PSpice's logic gates)
 }
 
 // ngspice's SW / CSW switch models as Xyce's VSWITCH / ISWITCH. ngspice switches abruptly at
@@ -365,6 +387,15 @@ xyce_analyses :: proc(nl: ^Netlist, b: ^strings.Builder, s: ^Schematic, sim: ^Si
 	}
 	if len(analysis) > 0 && sim.raw != .Per_Analysis {
 		nl.xyce_print_raw = true
+		// .save V(out) I(L1): those (Xyce's .SAVE is something else: the operating point to a file)
+		if sl := save_list(dl); sl.given && !sl.all {
+			if len(sl.other) > 0 do append(&nl.warnings, tcat("Xyce: .save ", strings.join(sl.other[:], " ", context.temp_allocator), " is ngspice's: not saved"))
+			fmt.sbprintf(b, ".print %s format=raw", analysis)
+			for sg in sl.signals do fmt.sbprintf(b, " %c(%s)", sg.kind - 32, strings.join(sg.nodes, ",", context.temp_allocator))
+			if len(sl.signals) == 0 do strings.write_string(b, " V(*)")
+			strings.write_byte(b, '\n')
+			return
+		}
 		fmt.sbprintf(b, ".print %s format=raw V(*) I(*)", analysis)
 		for &c in s.comps {
 			sym := symbol_find(c.sym)
@@ -407,6 +438,170 @@ xyce_unique_ports :: proc(l: string) -> string {
 	}
 	if !changed do return l
 	return tcat(strings.join(f, " ", context.temp_allocator), strings.to_string(joins))
+}
+
+// The names Xyce keeps for its own variables, refused as a parameter's ("Parameter name FREQ is
+// a reserved variable name and is not permitted").
+XYCE_RESERVED :: [?]string{"time", "freq", "hertz", "vt", "temp", "temper", "gmin"}
+
+// Parameters with one of those names (TI's LMR50410: ".PARAM freq=700k" in its subcircuits)
+// renamed with a "_" after it: where it is defined (a .param, a subcircuit's PARAMS:) and where
+// it is used, which is that subcircuit (everywhere for one at the top level), and the X lines
+// that set it. Elsewhere TIME, TEMP … are Xyce's own; a node of that name stays, also in V(…).
+@(private = "file")
+xyce_reserved_params :: proc(text: string) -> string {
+	low := lower(text)
+	found := false
+	for r in XYCE_RESERVED do if strings.contains(low, r) do found = true
+	if !found do return text
+	lines := split_lines(text)
+	// where each is defined: "<scope>|<name>", the scope "" (the top level) or a subcircuit's name
+	defs := make(map[string]bool, 8, context.temp_allocator)
+	scope := make([dynamic]string, context.temp_allocator)
+	for l in lines {
+		t := strings.trim_space(l)
+		tl := lower(t)
+		if strings.has_prefix(tl, ".ends") {
+			if len(scope) > 0 do pop(&scope)
+			continue
+		}
+		f := strings.fields(tl, context.temp_allocator)
+		if len(f) == 0 do continue
+		here := scope[len(scope) - 1] if len(scope) > 0 else ""
+		switch {
+		case f[0] == ".subckt" && len(f) > 1:
+			append(&scope, f[1])
+			for n in assigned_names(tl) do if reserved_name(n) do defs[tcat(f[1], "|", n)] = true
+		case f[0] == ".param" || f[0] == ".params":
+			for n in assigned_names(tl) do if reserved_name(n) do defs[tcat(here, "|", n)] = true
+		}
+	}
+	if len(defs) == 0 do return text
+	// the new names: not one the netlist has
+	renamed := make(map[string]string, 8, context.temp_allocator)
+	for k in defs {
+		n := k[strings.index_byte(k, '|') + 1:]
+		if n in renamed do continue
+		nn := tcat(n, "_")
+		for strings.contains(low, nn) do nn = tcat(nn, "_")
+		renamed[n] = nn
+	}
+	Scope :: struct {
+		defs:    ^map[string]bool,
+		renamed: ^map[string]string,
+		scopes:  []string, // the top level, and the subcircuits it is in
+	}
+	rename :: proc(w: string, data: rawptr) -> string {
+		sc := (^Scope)(data)
+		n := lower(w)
+		if n not_in sc.renamed do return w
+		for s in sc.scopes do if tcat(s, "|", n) in sc.defs do return sc.renamed[n]
+		return w
+	}
+	clear(&scope)
+	changed := false
+	for &l in lines {
+		t := strings.trim_space(l)
+		if len(t) == 0 || t[0] == '*' do continue
+		tl := lower(t)
+		if strings.has_prefix(tl, ".ends") {
+			if len(scope) > 0 do pop(&scope)
+			continue
+		}
+		f := strings.fields(t, context.temp_allocator)
+		if lower(f[0]) == ".subckt" && len(f) > 1 do append(&scope, lower(f[1]))
+		scopes := make([dynamic]string, context.temp_allocator)
+		append(&scopes, "")
+		append(&scopes, ..scope[:])
+		sc := Scope{defs = &defs, renamed = &renamed, scopes = scopes[:]}
+		out := t
+		is_def := lower(f[0]) == ".param" || lower(f[0]) == ".params" || lower(f[0]) == ".subckt"
+		names := assignments(t)
+		switch {
+		case (is_def || f[0][0] == 'x' || f[0][0] == 'X') && len(names) > 0:
+			// the names it sets and their values (not the nodes, nor the subcircuit's name). An X
+			// line's names are its subcircuit's: "X1 a b SUB PARAMS: FREQ={FREQ}"
+			named := &sc
+			callee: Scope
+			if !is_def {
+				sub := ""
+				head := strings.fields(t[:names[0][0]], context.temp_allocator)
+				for k := len(head) - 1; k >= 1; k -= 1 do if lower(head[k]) != "params:" {sub = lower(head[k]); break}
+				callee = Scope{defs = &defs, renamed = &renamed, scopes = {"", sub}}
+				named = &callee
+			}
+			b := strings.builder_make(context.temp_allocator)
+			strings.write_string(&b, t[:names[0][0]])
+			for n, k in names {
+				strings.write_string(&b, rename(t[n[0]:n[1]], named))
+				end := names[k + 1][0] if k + 1 < len(names) else len(t)
+				strings.write_string(&b, idents_rewritten(t[n[1]:end], rename, &sc, true))
+			}
+			out = strings.to_string(b)
+		case strings.contains(t, "{"):
+			// an element's or a .model's values: the expressions in {…}
+			b := strings.builder_make(context.temp_allocator)
+			depth, from := 0, 0
+			for c, i in t {
+				if c == '{' {
+					if depth == 0 {
+						strings.write_string(&b, t[from:i + 1])
+						from = i + 1
+					}
+					depth += 1
+				} else if c == '}' && depth > 0 {
+					depth -= 1
+					if depth == 0 {
+						strings.write_string(&b, idents_rewritten(t[from:i], rename, &sc, true))
+						from = i
+					}
+				}
+			}
+			strings.write_string(&b, t[from:])
+			out = strings.to_string(b)
+		}
+		if out != t {
+			l = out
+			changed = true
+		}
+	}
+	return strings.join(lines, "\n", context.temp_allocator) if changed else text
+}
+
+@(private = "file")
+reserved_name :: proc(n: string) -> bool {
+	for r in XYCE_RESERVED do if n == r do return true
+	return false
+}
+
+// The names a line assigns (lower case).
+@(private = "file")
+assigned_names :: proc(l: string) -> []string {
+	out := make([dynamic]string, context.temp_allocator)
+	for n in assignments(l) do append(&out, lower(l[n[0]:n[1]]))
+	return out[:]
+}
+
+// Where the names a line assigns are (start, end): those before an "=" (not "==", "<=", ">=",
+// "!=") outside (…) and {…}.
+@(private = "file")
+assignments :: proc(l: string) -> [][2]int {
+	out := make([dynamic][2]int, context.temp_allocator)
+	depth := 0
+	for i in 0 ..< len(l) {
+		switch l[i] {
+		case '(', '{': depth += 1
+		case ')', '}': depth = max(0, depth - 1)
+		case '=':
+			if depth > 0 || (i + 1 < len(l) && l[i + 1] == '=') || (i > 0 && strings.index_byte("=<>!", l[i - 1]) >= 0) do continue
+			j := i
+			for j > 0 && (l[j - 1] == ' ' || l[j - 1] == '\t') do j -= 1
+			k := j
+			for k > 0 && is_ident_char(l[k - 1]) do k -= 1
+			if k < j do append(&out, [2]int{k, j})
+		}
+	}
+	return out[:]
 }
 
 // A subcircuit default that is the parameter itself, ".SUBCKT IC_TEMP_0 Ta PD IC_TEMP PARAMS:

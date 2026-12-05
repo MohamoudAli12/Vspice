@@ -308,26 +308,17 @@ funcs_applied :: proc(e: string, funcs: []Spice_Func) -> string {
 // A .func's body (data: ^Spice_Func) with the call's arguments in place of its parameters.
 @(private = "file")
 func_body_applied :: proc(args: []string, data: rawptr) -> string {
-	f := (^Spice_Func)(data)
-	b := strings.builder_make(context.temp_allocator)
-	body := f.body
-	i := 0
-	for i < len(body) {
-		if !is_ident_start(body[i]) || (i > 0 && (is_ident_char(body[i - 1]) || body[i - 1] == '.')) {
-			strings.write_byte(&b, body[i])
-			i += 1
-			continue
-		}
-		j := i
-		for j < len(body) && is_ident_char(body[j]) do j += 1
-		w := lower(body[i:j])
-		k := -1
-		for p, pi in f.params do if p == w do k = pi
-		if k >= 0 && k < len(args) do strings.write_string(&b, tcat("(", args[k], ")"))
-		else do strings.write_string(&b, body[i:j])
-		i = j
+	Call :: struct {
+		f:    ^Spice_Func,
+		args: []string,
 	}
-	return tcat("(", strings.to_string(b), ")")
+	arg_of :: proc(w: string, data: rawptr) -> string {
+		c := (^Call)(data)
+		for p, k in c.f.params do if p == lower(w) && k < len(c.args) do return tcat("(", c.args[k], ")")
+		return w
+	}
+	call := Call{f = (^Spice_Func)(data), args = args}
+	return tcat("(", idents_rewritten(call.f.body, arg_of, &call), ")")
 }
 
 // e with a power under a unary minus in brackets: "-x**2" as "-(x**2)" (also with ^). SPICE's

@@ -271,6 +271,36 @@ pspice_paren_nodes :: proc(l: string) -> string {
 	return strings.join(out[:], " ", context.temp_allocator)
 }
 
+// e with each name in it (an identifier: not after a letter, digit, '.' or '$') replaced by what
+// repl gives for it (the name itself to keep it). probes_kept: the nodes and parts that V(…) and
+// I(…) name are left as they are (a node may have a parameter's name).
+idents_rewritten :: proc(e: string, repl: proc(w: string, data: rawptr) -> string, data: rawptr, probes_kept := false) -> string {
+	b := strings.builder_make(context.temp_allocator)
+	paren, probe := 0, -1 // the ( depth, and that of the V(…) or I(…) inside
+	i := 0
+	for i < len(e) {
+		c := e[i]
+		if !is_ident_start(c) || (i > 0 && (is_ident_char(e[i - 1]) || e[i - 1] == '.' || e[i - 1] == '$')) {
+			switch c {
+			case '(': paren += 1
+			case ')':
+				if paren == probe do probe = -1
+				paren = max(0, paren - 1)
+			}
+			strings.write_byte(&b, c)
+			i += 1
+			continue
+		}
+		j := i
+		for j < len(e) && is_ident_char(e[j]) do j += 1
+		w := e[i:j]
+		if probes_kept && j < len(e) && e[j] == '(' && probe < 0 && (lower(w) == "v" || lower(w) == "i") do probe = paren + 1
+		strings.write_string(&b, w if probe >= 0 else repl(w, data))
+		i = j
+	}
+	return strings.to_string(b)
+}
+
 // A node named TEMP in a subcircuit (Diodes' AL8860: "E_ABM15 N148964 0 VALUE { if(V(TEMP) >
 // 150 …"): in PSpice's mode ngspice reads TEMP as the temperature, also in V(TEMP) ("no such
 // function 'x1.'"). Inside .subckt … .ends, as temp_n: on the element lines outside {…}, and in

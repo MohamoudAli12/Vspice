@@ -47,7 +47,7 @@ bench_run :: proc(sim: ^Simulator_Def, dir, lib: string, lines: []string, exprs:
 	p := &run.plots[len(run.plots) - 1]
 	if len(p.vecs) > 0 {
 		out.x = make([]f64, p.npoints, context.temp_allocator)
-		copy(out.x, p.vecs[0].re)
+		copy(out.x, plot_scale(p))
 	}
 	out.ys = make([][]f64, len(exprs), context.temp_allocator)
 	out.ims = make([][]f64, len(exprs), context.temp_allocator)

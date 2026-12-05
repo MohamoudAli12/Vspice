@@ -247,7 +247,7 @@ meas_at :: proc(x, y: []f64, at: f64) -> (f64, bool) {
 // value and unit: the result as a number (the statistics of a Monte Carlo run).
 meas_on_plot :: proc(m: ^Meas, p: ^Plot, sch: ^Schematic, sim: ^Simulator_Def) -> (line, err: string, value: f64, unit: string) {
 	if len(p.vecs) == 0 || p.npoints < 2 do return "", "the analysis has too few points", 0, ""
-	x := p.vecs[0].re
+	x := plot_scale(p)
 	xunit := p.vecs[0].unit
 	res := expr_eval(m.expr, p, sch, sim)
 	defer {
@@ -336,7 +336,25 @@ meas_on_plot :: proc(m: ^Meas, p: ^Plot, sch: ^Schematic, sim: ^Simulator_Def) -
 }
 
 // Every measurement of the run, over each plot of its analysis (a .step run has one per value).
+// The values of the vectors that the .meas of each analysis read: in one pass over its raw file.
+// False when some are not read (yet: raw_busy).
+meas_load :: proc(r: ^Run, sch: ^Schematic, sim: ^Simulator_Def) -> bool {
+	all := true
+	if len(r.meas_lines) > 0 do for &p in r.plots {
+		exprs := make([dynamic]string, context.temp_allocator)
+		for line in r.meas_lines {
+			m, err := meas_parse(line)
+			if len(err) > 0 || plot_kind(&p) != m.analysis do continue
+			append(&exprs, m.expr)
+			if len(m.targ) > 0 do append(&exprs, m.targ)
+		}
+		if len(exprs) > 0 && !plot_load_for(&p, exprs[:], sch, sim) do all = false
+	}
+	return all
+}
+
 meas_run :: proc(r: ^Run, sch: ^Schematic, sim: ^Simulator_Def) {
+	meas_load(r, sch, sim)
 	for line in r.meas_lines {
 		m, err := meas_parse(line)
 		if len(err) > 0 {

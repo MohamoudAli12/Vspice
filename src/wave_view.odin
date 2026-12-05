@@ -519,10 +519,11 @@ wave_trace_shown :: proc(w: ^Wave_View, expr: string) -> bool {
 	return false
 }
 
-// A run finished: show its results.
-wave_new_run :: proc(w: ^Wave_View, r: ^Run, sch: ^Schematic, sim: ^Simulator_Def) {
+// A run finished, or its first plots were written (run_live): show its results. shown: the run's
+// plots were shown while it ran (its traces, probed meanwhile, stay).
+wave_new_run :: proc(w: ^Wave_View, r: ^Run, sch: ^Schematic, sim: ^Simulator_Def, shown := false) {
 	w.table = TABLE_NONE
-	if !S.w_keep_traces do wave_clear(w)
+	if !S.w_keep_traces && !shown do wave_clear(w)
 	// the same kind of analysis as before, else the first that is not an operating point
 	idx := -1
 	if len(w.plot_kind) > 0 do for &p, i in r.plots do if plot_kind(&p) == w.plot_kind && plot_listed(&p) && idx < 0 do idx = i
@@ -534,11 +535,12 @@ wave_new_run :: proc(w: ^Wave_View, r: ^Run, sch: ^Schematic, sim: ^Simulator_De
 	w.plot_idx = idx
 	if idx >= 0 do set_str(&w.plot_kind, plot_kind(&r.plots[idx]))
 	w.dirty = true
-	if kind_changed || w.auto_x {
+	if kind_changed || (w.auto_x && !shown) {
 		w.auto_x = true
 		clear(&w.history)
 	}
-	for &p in w.panes {
+	// (a zoom made while it ran stays)
+	if !shown do for &p in w.panes {
 		p.auto_y = true
 		if p.fft != nil do p.fft.ax.auto_x = true
 	}
@@ -552,10 +554,18 @@ wave_eval :: proc(w: ^Wave_View, d: ^Doc) {
 	if w.plot_idx < 0 || w.plot_idx >= len(r.plots) do return
 	plot := &r.plots[w.plot_idx]
 	if len(plot.vecs) == 0 do return
+	sim := doc_sim(d)
+	// the values of the vectors the traces show, and of the sweep: one pass over the raw file
+	// (the run's other vectors stay unread)
+	exprs := make([dynamic]string, context.temp_allocator)
+	for &p in w.panes do for t in p.traces do append(&exprs, t.expr)
+	others := step_family(r, w.plot_idx) if S.w_step_runs == .Together else nil
+	plot_load_for(plot, exprs[:], &d.sch, sim)
+	for k in others do plot_load_for(&r.plots[k], exprs[:], &d.sch, sim)
 	delete(w.x)
 	sc := plot.vecs[0]
-	w.x = make([]f64, len(sc.re))
-	copy(w.x, sc.re)
+	w.x = make([]f64, len(plot_scale(plot)))
+	copy(w.x, plot_scale(plot))
 	set_str(&w.x_name, sc.name)
 	set_str(&w.x_unit, sc.unit)
 	w.complex = plot.complex
@@ -570,11 +580,9 @@ wave_eval :: proc(w: ^Wave_View, d: ^Doc) {
 	case 1: w.log_x = false
 	case 2: if len(w.x) > 0 && w.x[len(w.x) - 1] > 0 do w.log_x = true
 	}
-	sim := doc_sim(d)
 	for &p in w.panes {
 		if p.fft != nil do fft_eval(w, &p, plot, d, sim)
 	}
-	others := step_family(r, w.plot_idx) if S.w_step_runs == .Together else nil
 	for &p in w.panes do if p.fft == nil do for &t in p.traces {
 		trace_free_data(&t)
 		res := expr_eval(t.expr, plot, &d.sch, sim)
@@ -593,11 +601,11 @@ wave_eval :: proc(w: ^Wave_View, d: ^Doc) {
 			}
 			y, ph, u := trace_values(rk)
 			delete(u)
-			xk := r.plots[k].vecs[0].re
+			xk := plot_scale(&r.plots[k])
 			x := make([]f64, len(xk))
 			copy(x, xk)
 			append(&t.runs, Run_Curve{x = x, y = y, ph = ph, label = strings.clone(plot_step_label(&r.plots[k])), plot = k})
-			if !t.varies do t.varies = curves_differ(plot.vecs[0].re, t.y, x, y)
+			if !t.varies do t.varies = curves_differ(plot_scale(plot), t.y, x, y)
 		}
 	}
 }
@@ -1073,7 +1081,7 @@ ticks_lin :: proc(lo, hi: f64, n: int) -> []f64 {
 
 draw_waves :: proc(d: ^Doc, r: Rect) {
 	w := &d.wave
-	if w.dirty && d.run.state != .Running do wave_eval(w, d)
+	if w.dirty && (d.run.state != .Running || d.run.live_shown) do wave_eval(w, d) // (a run that goes: its results so far, run_live)
 	fill(r, th.w_bg)
 	push_clip(r)
 	defer pop_clip()

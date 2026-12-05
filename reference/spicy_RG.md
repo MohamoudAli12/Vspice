@@ -699,7 +699,7 @@ output gives the file, the simulator, the run's summary and the parts left out w
 | Runs of `.step` / `.fra` in parallel | Yes | Yes | No: one after the other (VACASK writes each analysis's raw file under the same name) |
 | `.dc` of two sources | Yes | Yes | Yes (two nested sweeps, the second source outer) |
 | `.nodeset` | Yes, but a bistable circuit can still end at its metastable point | Yes | Yes (`nodeset=` on each analysis that solves an operating point; not with `uic`) |
-| `.ic`, a capacitor's `IC=`, an inductor's `IC=` with `uic` | Yes | Yes | Yes (the analysis's `ic` list; an inductor's as its branch current) |
+| `.ic`, a capacitor's `IC=`, an inductor's `IC=` with `uic` | Yes | Yes | Yes (the analysis's `ic` list; an inductor's as its branch current; inside subcircuits too, below) |
 | `SFFM` sources | Yes | Yes | Yes (a behavioural source of its formula) |
 | `.func` | Yes | Yes | Yes (its body in place of each call: in `.param` lines, B sources and subcircuit lines) |
 
@@ -763,6 +763,19 @@ SPICE netlist, as LTspice does: a current source `Loadstep` is `ILoadstep` (as w
 be an inductor). For VACASK, whose names are free, only a name that is one of its keywords gets
 the letter: a resistor `Load` is `rload` (`load …` at the start of a line loads a device file).
 `I(Loadstep)` and `I(Load)` in plots, probes and `.meas` find them either way.
+
+VACASK has no initial condition inside a subcircuit, but its analysis takes a node by its path
+(`"x1:ss_cap"`). spicy writes there, for each instance, the `.ic` lines and the capacitors' and
+inductors' `IC=` of its subcircuit and of the instances inside it, with the subcircuit's
+parameters worked out for that instance: TI's LMR50410 with `PARAMS: MODE=1` (its steady-state
+start) has `IC={VREF*MODE}` and `.IC V(VCOMP)={MODE}`, which VACASK gets as `"x1:ss_cap",
+((1.0)*(1.0))` and `"x1:vcomp", ((1.0))`. PSpice's `.IC V(n) v` (no `=`) is read too. A node
+gets one value: a device's `IC=` before an `.ic`, as SPICE gives it precedence (VACASK stops at
+two: "Conflicting forces for node"). The value also goes to the nodes of the same net that 0 V
+sense sources tie it to (`p` and `x1_a` around the source that measures `I(X1)`): with `uic`
+VACASK starts every node not in the list at 0, and the net would start at two voltages. A value
+using a name that is no parameter of the subcircuit is left out, with a warning. `IC=0` is left
+to `uic`, which starts from 0 anyway.
 
 LTspice's `.tran … startup` ramps the independent sources up from zero over the first 20 µs.
 No simulator here has it: ngspice's `.option ramptime` needs a build option (`XSPICE_EXP`) its
@@ -877,6 +890,37 @@ TI's macromodels add more PSpice forms, which spicy writes for each simulator:
 - F and H sources with a `POLY` of the currents of voltage sources: on VACASK, which has only
   linear current-controlled sources, one per current, in parallel (F) or in series (H); a POLY
   with products of currents is an error there.
+- A parameter with a name Xyce keeps for its own variables (`TIME`, `FREQ`, `HERTZ`, `VT`,
+  `TEMP`, `TEMPER`, `GMIN`; TI's LMR50410 has `.PARAM freq=700k`, and Xyce stops: "Parameter
+  name FREQ is a reserved variable name"): for Xyce, renamed with a `_` after it (`freq_`) where
+  it is defined, where it is used (its subcircuit, or everywhere for one outside them) and in
+  the X lines that set it. Elsewhere `TIME`, `TEMP` … are Xyce's own; a node of that name keeps
+  it.
+- Logic gates written as `IF()` sources that jump from 0 to 1 (TI's power converters:
+  `E_ABMGATE YINT 0 VALUE {IF(V(A) > 0.5, 1, 0)}`): Xyce cannot step over such a jump and stops
+  with "time step too small". For Xyce, a netlist with an `IF()` source gets
+  `.options device smoothbsrc=1` (a 1 ns RC after each behavioural source, Xyce's own answer to
+  it) and `.options timeint method=gear` (the trapezoidal rule still fails at them), unless it
+  sets them itself. The LMR50410 buck then runs on Xyce, within 1 % of ngspice's result.
+  VACASK, for the same reason, gets `tran_method="gear"` and `tran_redofactor=0` (Gear's method;
+  a step is not rejected for its local error, which is never small at a jump; the step still
+  follows that error, and the maximum step), unless the netlist sets them.
+- Nested `IF()`s (`IF(V(clk) > 0.5, IF(V(d) > 0.5, 5, -5), 0)`, TI's flip-flops) on VACASK:
+  OpenVAF gives an analog function one set of variables for all its calls, so a call in an
+  argument of a call of the same function overwrote that call's condition (the flip-flop set
+  itself with the clock low, and the LMR50410 never started). spicy gives each level of nesting
+  its own copy of the function (`spicy_if`, `spicy_if_2` …).
+
+`.save V(out) V(a,b) I(L1)` (only these signals in the results: a small raw file) is written
+for each simulator. For ngspice its currents are written as ngspice names them (`I(R1)` as
+`@r1[i]`, `I(D1)` as `@d1[id]`, `Ic(Q1)` as `@q1[ic]`, `I(L1)` as `@l1[i]`, `I(V1)` as `i(v1)`, a
+subcircuit's current as its sense source's), only for elements the netlist has (ngspice saves an
+`@x[i]` of none as a column of zeros); a current it has none of is left out with a warning. The
+settings' `.options savecurrents` is left out then: it saves every device's current, the list or
+not (the LMR50410 buck: 796 signals, 1.7 GB, instead of 3 signals, 9 MB). For Xyce as the signals of its `.print … format=raw`
+line (Xyce's `.SAVE` is something else: it stops with "Unrecognized field in .SAVE line"); for
+VACASK as `save v(out) v(a) v(b) i(l1)`. `.save all` saves everything; ngspice's own forms
+(`@m1[id]`) are left out for the others, with a warning.
 
 For Xyce, and for ngspice when a file has `.ALIAS`, spicy writes the `.include`'d files into the
 netlist (between `* from <file>` comments), so that these changes reach them; the files on disk

@@ -610,6 +610,134 @@ check "xyce: PWR()"           "$bin" --netlist "$work/tip.cir" --sim xyce ".PARA
 check "xyce: .ALIAS"           "$bin" --netlist "$work/tip.cir" --sim xyce "XTIPA 1 2 5 6 7 TIP"
 check "ngspice: .ALIAS"        "$bin" --netlist "$work/tip.cir" ".subckt TIPA 1 2 5 6 7"
 check "vacask: .ALIAS"         "$bin" --netlist "$work/tip.cir" --sim vacask "subckt tipa (1 2 5 6 7)"
+# parameters named as Xyce's own variables (TI's LMR50410: ".PARAM freq=700k"): renamed where
+# they are defined and used, and in the X lines that set them; TIME used as Xyce's stays. IF()
+# sources (PSpice's logic gates): their jumps smoothed, Gear's method
+cat >"$work/xres.cir" <<'EOF'
+* parameters named as Xyce's own variables
+.SUBCKT OSC IN OUT TEMP PARAMS: FREQ=1k
+.PARAM vt=2
+E1 OUT 0 VALUE {IF(V(IN) > 0.5, vt*FREQ/1k, 0) + V(TEMP)}
+R1 TEMP 0 1k
+.ENDS
+V1 a 0 1
+X1 a b t OSC PARAMS: FREQ=2k
+R2 b 0 1k
+R3 t 0 1k
+B1 c 0 V={TIME}
+R4 c 0 1k
+.tran 1u 10u
+.end
+EOF
+check "xyce: reserved .subckt param" "$bin" --netlist "$work/xres.cir" --sim xyce ".SUBCKT OSC IN OUT TEMP PARAMS: freq_=1k"
+check "xyce: reserved .param"  "$bin" --netlist "$work/xres.cir" --sim xyce ".PARAM vt_=2"
+check "xyce: reserved in use"  "$bin" --netlist "$work/xres.cir" --sim xyce "{IF(V(IN) > 0.5, vt_*freq_/1k, 0) + V(TEMP_n)}"
+check "xyce: reserved X param" "$bin" --netlist "$work/xres.cir" --sim xyce "OSC PARAMS: freq_=2k"
+check "xyce: TIME stays"       "$bin" --netlist "$work/xres.cir" --sim xyce "B1 c 0 V={TIME}"
+check "xyce: IF() smoothed"    "$bin" --netlist "$work/xres.cir" --sim xyce ".options device smoothbsrc=1"
+check "xyce: IF() Gear"        "$bin" --netlist "$work/xres.cir" --sim xyce ".options timeint method=gear"
+# .save: Xyce's .SAVE is something else (the operating point to a file), VACASK has its own save
+cat >"$work/save.cir" <<'EOF'
+* .save of some signals
+V1 in 0 PULSE(0 1 0 1u 1u 5u 10u)
+R1 in out 1k
+C1 out 0 1n
+L1 out 0 1m
+.save V(out) V(in,out) I(L1) @r1[i]
+.tran 0.1u 20u
+.end
+EOF
+check "xyce: .save in .print"  "$bin" --netlist "$work/save.cir" --sim xyce ".print tran format=raw V(out) V(in,out) I(L1)"
+check "xyce: .save commented"  "$bin" --netlist "$work/save.cir" --sim xyce "* .save V(out) V(in,out) I(L1) @r1[i] (in the .print line)"
+check "xyce: .save ngspice's"  "$bin" --netlist "$work/save.cir" --sim xyce "Xyce: .save @r1[i] is ngspice's: not saved"
+check "vacask: .save"          "$bin" --netlist "$work/save.cir" --sim vacask "  save v(out) v(in) v(out) i(l1)"
+# ngspice with .save: without the settings' savecurrents (it saves every device's current, the
+# list or not: a 1.7 GB raw file of the LMR50410 buck instead of 9 MB), each current as ngspice
+# names it, of an element the netlist has (an "@x[i]" of none is a column of zeros), the parts'
+# and the directives' (J1, F1: an F has no branch, i(f1) is not saved)
+cat >"$work/ngsave.cir" <<'EOF'
+* ngspice .save of currents
+V1 in 0 PULSE(0 5 0 1u 1u 5u 10u)
+R1 in out 1k
+D1 out 0 DM
+Q1 out in 0 QM
+R2 out 0 1k
+J1 out in 0 JN
+F1 0 out V1 2
+.model DM D
+.model QM NPN
+.model JN NJF
+.save V(out) I(R1) I(D1) Ic(Q1) I(V1) I(R9) I(F1) Id(J1)
+.tran 10n 20u
+.end
+EOF
+check "ngspice: .save currents"      "$bin" --netlist "$work/ngsave.cir" ".save v(out) @r1[i] @d1[id] i(v1) @f1[i] @q1[ic] @j1[id]"
+check "ngspice: .save no such"       "$bin" --netlist "$work/ngsave.cir" ".save I(R9): ngspice has no such current in this circuit"
+if "$bin" --netlist "$work/ngsave.cir" 2>&1 | grep -qi savecurrents; then fail "ngspice: .save without savecurrents"; else pass "ngspice: .save without savecurrents"; fi
+grep -v '^\.save' "$work/ngsave.cir" >"$work/ngall.cir"
+check "ngspice: savecurrents kept"   "$bin" --netlist "$work/ngall.cir" ".options savecurrents"
+# nested IF(): OpenVAF gives an analog function one set of variables, so a call in an argument of
+# a call of the same function has its own copy (TI's flip-flops set themselves with the clock low);
+# with IF() sources (logic gates' jumps) Gear's method without rejecting on the local error; a
+# .subckt's .ic goes only into a transient's ic= (vacask_subckt_ics), not an operating point's
+cat >"$work/nestif.cir" <<'EOF'
+* nested IF(): clock low, so 0 whatever D is
+.subckt FF clk d q
+E1 q 0 VALUE {IF(V(clk) > 0.5, IF(V(d) > 0.5, 5, -5), 0)}
+.ic V(q)={0}
+.ends
+VC c 0 0
+VD d 0 5
+X1 c d q FF
+R1 q 0 1k
+.op
+.end
+EOF
+check "vacask: nested IF copy" "$bin" --netlist "$work/nestif.cir" --sim vacask "spicy_if(V(n2)>0.5,spicy_if_2(V(n3)>0.5,5.0,-5.0),0.0)"
+check "vacask: IF copy defined" "$bin" --netlist "$work/nestif.cir" --sim vacask "analog function real spicy_if_2;"
+check "vacask: IF() options"   "$bin" --netlist "$work/nestif.cir" --sim vacask 'tran_method="gear" tran_redofactor=0'
+if "$bin" --netlist "$work/nestif.cir" --sim vacask 2>&1 | grep -qF 'ic={'; then fail "vacask: .subckt .ic not the circuit's"; else pass "vacask: .subckt .ic not the circuit's"; fi
+# initial conditions inside subcircuits (TI's LMR50410 "IC={VREF*MODE}" with MODE=1): in the
+# analysis, per instance by its path, the parameters worked out; IC=0 left to uic; a value of a
+# name no parameter has left out with a warning
+cat >"$work/subic.cir" <<'EOF'
+* subcircuit initial conditions
+.subckt INNER a k=1
+C1 a 0 1n IC={2*K}
+.ends
+.subckt OUTER a b PARAMS: MODE=0 VREF=0.6
+.param HALF={VREF/2}
+C1 a 0 1n IC={VREF*MODE}
+C2 n3 0 1n IC=0
+R3 n3 0 1k
+C3 n1 0 1n IC={HALF+MODE}
+L1 a n1 1u IC={MODE}
+C4 b 0 1n IC={NOPE}
+.ic V(n1)={MODE*3} V(n2)={MODE*3}
+R2 n2 0 1k
+.IC V(n4) {MODE}
+R4 n4 0 1k
+X1 b INNER k={MODE+1}
+R1 n1 0 1k
+.ends
+X1 p q OUTER PARAMS: MODE=1
+X2 s r OUTER
+R1 p 0 1k
+R4 s 0 1k
+R2 q 0 1k
+R3 r 0 1k
+.tran 1n 10n uic
+.end
+EOF
+check "vacask: subckt IC= from params" "$bin" --netlist "$work/subic.cir" --sim vacask '"n1_a", ((0.6)*(1.0))'
+check "vacask: subckt L IC="           "$bin" --netlist "$work/subic.cir" --sim vacask '"x1:l1:flow(br)", ((1.0))'
+check "vacask: subckt .ic"             "$bin" --netlist "$work/subic.cir" --sim vacask '"x2:n2", ((0.0)*3.0)'
+check "vacask: subckt IC= before .ic"  "$bin" --netlist "$work/subic.cir" --sim vacask '"x1:n1", ((((0.6)/2.0))+(1.0))'
+check "vacask: PSpice .IC V(n) v"     "$bin" --netlist "$work/subic.cir" --sim vacask '"x1:n4", ((1.0))'
+check "vacask: IC= on the sensed net"  "$bin" --netlist "$work/subic.cir" --sim vacask '"p", ((0.6)*(1.0))'
+check "vacask: nested instance IC="    "$bin" --netlist "$work/subic.cir" --sim vacask '"q", (2.0*(((1.0)+1.0)))'
+check "vacask: defaults, other inst"   "$bin" --netlist "$work/subic.cir" --sim vacask '"x2:n1", ((((0.6)/2.0))+(0.0))'
+check "vacask: unknown IC= warned"     "$bin" --netlist "$work/subic.cir" --sim vacask 'it uses NOPE, which spicy cannot work out'
 check "vacask: F POLY"         "$bin" --netlist "$work/tip.cir" --sim vacask 'fb_1 (0 2) cccs ctlinst="vs" gain=2'
 check "vacask: H POLY"         "$bin" --netlist "$work/tip.cir" --sim vacask 'hx_1 (hx_1 0) ccvs ctlinst="vs" gain=1000'
 check "vacask: PWR()"          "$bin" --netlist "$work/tip.cir" --sim vacask "parameters g=pow(abs(-9.0),(0.5))"
@@ -707,7 +835,7 @@ check "netlist directives"   "$bin" --netlist "$work/buck.cir" ".model DM D(Is=1
 check "netlist not a model"  "$bin" --import-model "$work/buck.cir" "is a circuit"
 # VACASK's devices have no ic=: capacitor ICs go into the transient analysis instead
 if "$bin" --netlist "$work/buck.cir" --sim vacask 2>&1 | grep -v "^ *analysis" | grep -q "ic="; then fail "vacask device ic= dropped"; else pass "vacask device ic= dropped"; fi
-check "vacask cap ic on tran" "$bin" --netlist "$work/buck.cir" --sim vacask 'icmode="uic" ic={"c1_a", 0}'
+check "vacask cap ic on tran" "$bin" --netlist "$work/buck.cir" --sim vacask 'icmode="uic" ic={"c1_a", 0, "out", 0, "r1_a", 0}'
 check "vacask switch option" "$bin" --netlist "$work/buck.cir" --sim vacask "nr_residualcheck=0"
 check "vacask switching defaults" "$bin" --netlist "$work/buck.cir" --sim vacask 'tran_method="gear" tran_itl=50 tran_redofactor=10'
 sed 's/^\.end$/.options method=trap itl4=80 savecurrents\n.end/' "$work/buck.cir" >"$work/buck_opts.cir"
@@ -1299,7 +1427,9 @@ check "vacask: DC= split"            "$bin" --netlist "$work/ti3.cir" --sim vaca
 check "vacask: if() as ?:"           "$bin" --netlist "$work/ti3.cir" --sim vacask "parameters tt=((t<1.0) ? (1.0) : (t))"
 check "vacask: spaces in braces"     "$bin" --netlist "$work/ti3.cir" --sim vacask "r=tt*2.0"
 check "vacask: node led by a digit"  "$bin" --netlist "$work/ti3.cir" --sim vacask "r4 (n_1p5 0)"
-check "vacask: .ic in a subckt"      "$bin" --netlist "$work/ti3.cir" --sim vacask "left out (VACASK has no .ic in a subcircuit)"
+check "vacask: .ic in a subckt"      "$bin" --netlist "$work/ti3.cir" --sim vacask ".IC V(1P5)=0: in the analysis (ic=, for each instance)"
+sed 's/^\.op$/.tran 1n 10n/' "$work/ti3.cir" >"$work/ti3t.cir"
+check "vacask: .IC in a subckt, tran" "$bin" --netlist "$work/ti3t.cir" --sim vacask 'ic={"x3:n_1p5", 0.0}' 
 check "vacask: BSIM3 level 7"        "$bin" --netlist "$work/ti3.cir" --sim vacask "model mn sp_bsim3v3 type=1 vth0=1"
 check "vacask: I(V) through a CCVS"  "$bin" --netlist "$work/ti3.cir" --sim vacask 'ccvs ctlinst="vh4_tp_ccvs" gain=1.0'
 check "vacask: TABLE() in VALUE"     "$bin" --netlist "$work/ti3.cir" --sim vacask "spicy_ramp((V(n2)) - (0.0), 0.1)"
@@ -1727,6 +1857,23 @@ if command -v ngspice >/dev/null 2>&1; then
 	sed 's/:value "1k" :at \[400 0\]/:value "1k bad=(" :at [400 0]/' "$work/fet.edn" >"$work/bad.edn"
 	check "failed run, no stale" "$bin" --text --run "$work/bad.edn" "without results"
 	check "ngspice transient"  "$bin" --text --run "$work/rc_lowpass.edn" "Transient Analysis"
+	# a raw file's values are read only when the free memory has room for them (warned of past half of it)
+	check "memory: refused"    env SPICY_FREE_MEMORY=1 "$bin" --text --run "$work/rc_lowpass.edn" "warning: Not loaded: time, v(n001), v(out), i(v1) and 3 more of rc_lowpass.raw need 59 kB of memory, and 1 B is free"
+	check "memory: warned"     env SPICY_FREE_MEMORY=100k "$bin" --text --run "$work/rc_lowpass.edn" "warning: Loaded time, v(n001), v(out), i(v1) and 3 more of rc_lowpass.raw: 59 kB of memory, more than half of the 100 kB that was free."
+	check "memory: still read" env SPICY_FREE_MEMORY=100k "$bin" --text --run "$work/rc_lowpass.edn" "  v(out)                       3.594 mV"
+	# the last run's results loaded without running again (sim/load-results): what --run lists;
+	# a warning when the circuit was changed since; an error when it never ran
+	check "load results"       "$bin" --text --do "$work/rc_lowpass.edn" sim/load-results "(loaded, not run again)"
+	check "load results: values" "$bin" --text --do "$work/rc_lowpass.edn" sim/load-results "  v(out)                       3.594 mV"
+	check "load results: a .step" "$bin" --text --do "$work/step.edn" sim/run "3 plots"
+	check "load results: its steps" "$bin" --text --do "$work/step.edn" sim/load-results "3 plots of the run of"
+	check "load results: pdf"  "$bin" --do "$work/step.edn" file/export-pdf "$work/step-last.pdf" --last-results "(loaded, not run again)"
+	sed 's/:value "1k" :at \[288 0\]/:value "2k" :at [288 0]/' "$work/rc_lowpass.edn" >"$work/rc_changed.edn"
+	mkdir -p "$work/rc_changed" && cp "$work/rc_lowpass/rc_lowpass.raw" "$work/rc_changed/rc_changed.raw" && cp "$work/rc_lowpass/rc_lowpass.net" "$work/rc_changed/rc_changed.net"
+	check "load results: circuit changed" "$bin" --text --do "$work/rc_changed.edn" sim/load-results "warning: These results are of the run of"
+	cp "$work/rc_lowpass.edn" "$work/rc_never.edn"
+	check "load results: never run" "$bin" --text --do "$work/rc_never.edn" sim/load-results "has no results of an earlier ngspice run of this schematic"
+	if "$bin" --do "$work/rc_never.edn" sim/load-results >/dev/null 2>&1; then fail "load results: never run exits 1"; else pass "load results: never run exits 1"; fi
 	# a schematic's run files in a folder named after it, none beside it
 	if [ -f "$work/rc_lowpass/rc_lowpass.raw" ] && [ -f "$work/rc_lowpass/rc_lowpass.net" ] && [ -z "$(ls "$work"/rc_lowpass.raw "$work"/rc_lowpass.net 2>/dev/null)" ]; then pass "run files in their folder"; else fail "run files in their folder"; fi
 	# a .step run whose last value fails says so
@@ -1822,6 +1969,12 @@ EOF
 	"$bin" --text --run "$work/opamp_inverting.edn" --csv "$work/o.csv" >/dev/null 2>&1
 	gain=$(awk -F, 'NR>1 { if ($4 > m) m = $4 } END { printf "%.2f", m / 0.1 }' "$work/o.csv")
 	if [ "$gain" = "10.00" ] || [ "$gain" = "9.99" ]; then pass "opamp gain $gain"; else fail "opamp gain $gain (want 10)"; fi
+	# .save: only its signals in the raw file, the currents the same as a run that saves all
+	ngtr=(--trace 'I(R1)' --trace 'I(D1)' --trace 'Ic(Q1)' --trace 'I(V1)' --trace 'I(F1)' --trace 'Id(J1)')
+	want=$("$bin" --text --run "$work/ngall.cir" "${ngtr[@]}" 2>&1 | grep '^trace')
+	got=$("$bin" --text --run "$work/ngsave.cir" "${ngtr[@]}" 2>&1 | grep '^trace')
+	if [ -n "$want" ] && [ "$want" = "$got" ]; then pass "ngspice .save run: currents"; else fail "ngspice .save run: currents"; printf '%s\n--\n%s\n' "$want" "$got" | sed 's/^/     /'; fi
+	check "ngspice .save run: signals" grep -a -m1 "No. Variables" "$work/ngsave/ngsave.raw" "No. Variables: 8"
 else
 	echo "skip ngspice runs (ngspice is not on the PATH)"
 fi
@@ -1833,6 +1986,8 @@ if command -v Xyce >/dev/null 2>&1; then
 	check "xyce driver run"      "$bin" --text --run "$work/drv.cir" --sim xyce "  OUT"
 	check "xyce TI forms run"    "$bin" --text --run "$work/ti3.cir" --sim xyce "  C                            206.9 mV"
 	check "xyce TI-style F POLY run" "$bin" --text --run "$work/tip.cir" --sim xyce "  B                            2 V"
+	check "xyce reserved names run" "$bin" --text --run "$work/xres.cir" --sim xyce --trace 'V(b)' "trace V(b) (Transient Analysis): min 4 V, max 4 V, last 4 V"
+	check "xyce .save run"      "$bin" --text --run "$work/save.cir" --sim xyce --trace 'V(out)' "trace V(out)"
 	check "xyce TI-style E POLY run" "$bin" --text --run "$work/tip.cir" --sim xyce "  C                            1.5 V"
 	check "xyce TI-style H POLY run" "$bin" --text --run "$work/tip.cir" --sim xyce "  D                            1.2 V"
 	check "xyce TI-style PWR run" "$bin" --text --run "$work/tip.cir" --sim xyce "  E                            3 V"
@@ -1871,6 +2026,8 @@ if command -v vacask >/dev/null 2>&1; then
 	# a step that fails must not show the results of the step before (the same file names)
 	if "$bin" --text --run "$work/badstep.edn" --sim vacask 2>&1 | grep -qF '[rv=1k*]" ('; then fail "vacask failed step, no stale"; else pass "vacask failed step, no stale"; fi
 	check "vacask step without results" "$bin" --text --run "$work/badstep.edn" --sim vacask "[rv=1k*]: no results"
+	check "vacask nested IF run" "$bin" --text --run "$work/nestif.cir" --sim vacask "  q                            0 V"
+	check "vacask .save run"   "$bin" --text --run "$work/save.cir" --sim vacask --trace 'V(out)' "trace V(out)"
 	# as ngspice: the source follower's v(b) = 4.081 V, the emitter follower's v(e) = 7.294 V
 	check "vacask VDMOS run"     "$bin" --text --run "$work/ltvk.edn" --sim vacask "  b                            4.081 V"
 	# as ngspice: the soft start ends at 23.92 V

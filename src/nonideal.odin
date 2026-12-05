@@ -154,8 +154,16 @@ nonideal_lines :: proc(nl: ^Netlist, c: ^Comp, sym: ^Symbol, nodes: []string, va
 
 // Compares the parts' ratings with the run's results (transient, DC sweep, operating
 // point) and adds a warning for each one exceeded.
-ratings_check :: proc(r: ^Run, sch: ^Schematic, sim: ^Simulator_Def) {
-	if len(r.plots) == 0 do return
+@(private = "file")
+Rating_Check :: struct {
+	ref, label, expr, unit, what: string,
+	limit:                        f64,
+}
+
+// The ratings the parts are checked against (warn: a rating that is not a number is a warning).
+@(private = "file")
+rating_checks :: proc(r: ^Run, sch: ^Schematic, warn: bool) -> []Rating_Check {
+	checks := make([dynamic]Rating_Check, context.temp_allocator)
 	ni := nets_build(sch, S.net_prefix)
 	for &c, ci in sch.comps {
 		sym := symbol_find(c.sym)
@@ -168,32 +176,60 @@ ratings_check :: proc(r: ^Run, sch: ^Schematic, sim: ^Simulator_Def) {
 			if !ok do continue
 			limit, lok := parse_eng(v)
 			if !lok {
-				append(&r.warnings, strings.clone(fmt.tprintf("%s: the %s \"%s\" is not a number", c.ref, lower(p.label), v)))
+				if warn do append(&r.warnings, strings.clone(fmt.tprintf("%s: the %s \"%s\" is not a number", c.ref, lower(p.label), v)))
 				continue
 			}
-			expr, unit, what := "", "", ""
+			ck := Rating_Check{ref = c.ref, label = lower(p.label), limit = abs(limit)}
 			switch p.role {
-			case .Rating_V: expr, unit, what = fmt.tprintf("V(%s,%s)", na, nb), "V", "across it"
-			case .Rating_I: expr, unit, what = fmt.tprintf("I(%s)", c.ref), "A", "through it"
-			case .Rating_P: expr, unit, what = fmt.tprintf("V(%s,%s)*I(%s)", na, nb, c.ref), "W", "in it"
+			case .Rating_V: ck.expr, ck.unit, ck.what = fmt.tprintf("V(%s,%s)", na, nb), "V", "across it"
+			case .Rating_I: ck.expr, ck.unit, ck.what = fmt.tprintf("I(%s)", c.ref), "A", "through it"
+			case .Rating_P: ck.expr, ck.unit, ck.what = fmt.tprintf("V(%s,%s)*I(%s)", na, nb, c.ref), "W", "in it"
 			case .Series_R, .Series_L, .Shunt_R, .Parallel_R, .Parallel_C, .Note:
 			}
-			worst, at, plot_name := 0.0, 0.0, ""
-			for &pl in r.plots {
-				k := plot_kind(&pl)
-				if k != "tran" && k != "dc" && k != "op" do continue
-				res := expr_eval(expr, &pl, sch, sim)
-				defer {delete(res.re); delete(res.im); delete(res.unit); delete(res.err)}
-				if len(res.err) > 0 do continue
-				for y, i in res.re do if abs(y) > worst {
-					worst = abs(y)
-					at = pl.vecs[0].re[i] if k != "op" && len(pl.vecs) > 0 && i < len(pl.vecs[0].re) else math.nan_f64()
-					plot_name = pl.name
-				}
-			}
-			if worst <= abs(limit) do continue
-			where_ := "" if math.is_nan(at) else fmt.tprintf(" at %s", fmt_eng(at, "s" if strings.contains(lower(plot_name), "transient") else "", 4))
-			append(&r.warnings, strings.clone(fmt.tprintf("%s: %s %s%s (%s), above its %s of %s", c.ref, fmt_eng(worst, unit, 4), what, where_, plot_name, lower(p.label), fmt_eng(abs(limit), unit, 4))))
+			append(&checks, ck)
 		}
+	}
+	return checks[:]
+}
+
+// The values of the vectors of every check: one pass over each raw file. False when some are not
+// read (yet: raw_busy).
+ratings_load :: proc(r: ^Run, sch: ^Schematic, sim: ^Simulator_Def) -> bool {
+	if len(r.plots) == 0 do return true
+	checks := rating_checks(r, sch, false)
+	if len(checks) == 0 do return true
+	exprs := make([]string, len(checks), context.temp_allocator)
+	for ck, i in checks do exprs[i] = ck.expr
+	all := true
+	for &pl in r.plots {
+		k := plot_kind(&pl)
+		if (k == "tran" || k == "dc" || k == "op") && !plot_load_for(&pl, exprs, sch, sim) do all = false
+	}
+	return all
+}
+
+ratings_check :: proc(r: ^Run, sch: ^Schematic, sim: ^Simulator_Def) {
+	if len(r.plots) == 0 do return
+	checks := rating_checks(r, sch, true)
+	if len(checks) == 0 do return
+	ratings_load(r, sch, sim)
+	for ck in checks {
+		worst, at, plot_name := 0.0, 0.0, ""
+		for &pl in r.plots {
+			k := plot_kind(&pl)
+			if k != "tran" && k != "dc" && k != "op" do continue
+			res := expr_eval(ck.expr, &pl, sch, sim)
+			defer {delete(res.re); delete(res.im); delete(res.unit); delete(res.err)}
+			if len(res.err) > 0 do continue
+			for y, i in res.re do if abs(y) > worst {
+				worst = abs(y)
+				x := plot_scale(&pl)
+				at = x[i] if k != "op" && i < len(x) else math.nan_f64()
+				plot_name = pl.name
+			}
+		}
+		if worst <= ck.limit do continue
+		where_ := "" if math.is_nan(at) else fmt.tprintf(" at %s", fmt_eng(at, "s" if strings.contains(lower(plot_name), "transient") else "", 4))
+		append(&r.warnings, strings.clone(fmt.tprintf("%s: %s %s%s (%s), above its %s of %s", ck.ref, fmt_eng(worst, ck.unit, 4), ck.what, where_, plot_name, ck.label, fmt_eng(ck.limit, ck.unit, 4))))
 	}
 }

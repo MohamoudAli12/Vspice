@@ -20,6 +20,7 @@ setup :: proc() {
 	C.lib_names = {}
 	C.config_errors = {}
 	C.watched = {}
+	C.raw_notes = {}
 	C.S = {}
 	C.settings_load()
 	C.symbols_load()

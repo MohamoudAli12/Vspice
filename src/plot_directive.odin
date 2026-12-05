@@ -413,17 +413,11 @@ expr_validate :: proc(nl: ^Netlist, s: ^Schematic, label, e, example: string) {
 // ---------------------------------------------------------------------------
 // After the run
 
-// Why the expression cannot be evaluated over the plot, or "".
+// Why the expression cannot be evaluated over the plot (a name the plot does not have …), or "".
+// The values are not read: a raw file can be bigger than the memory.
 plot_expr_error :: proc(expr: string, plot: ^Plot, sch: ^Schematic, sim: ^Simulator_Def) -> string {
-	res := expr_eval(expr, plot, sch, sim)
-	defer {
-		delete(res.re)
-		delete(res.im)
-		delete(res.unit)
-	}
-	if len(res.err) == 0 do return ""
-	defer delete(res.err)
-	return strings.clone(res.err, context.temp_allocator)
+	idx := make([dynamic]int, context.temp_allocator)
+	return expr_vectors(expr, plot, sch, sim, &idx)
 }
 
 // The analysis the .plot traces are shown in: the one the viewer would show (idx) if every

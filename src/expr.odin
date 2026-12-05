@@ -16,6 +16,9 @@ Expr_Ctx :: struct {
 	sim:   ^Simulator_Def,
 	n:     int,
 	err:   string,
+	// set: the vectors the expression reads are listed here (their index in plot.vecs), and
+	// their values are neither read nor used (expr_vectors)
+	collect: ^[dynamic]int,
 }
 
 Expr_Val :: struct {
@@ -32,11 +35,10 @@ Eval_Result :: struct {
 
 // Evaluates an expression over a plot. The result is allocated with context.allocator.
 expr_eval :: proc(src: string, plot: ^Plot, sch: ^Schematic, sim: ^Simulator_Def) -> Eval_Result {
-	ctx := Expr_Ctx{plot = plot, sch = sch, sim = sim, n = plot.npoints}
-	p := Parser{src = src, ctx = &ctx}
-	v := parse_expr(&p)
-	skip_ws(&p)
-	if len(ctx.err) == 0 && p.pos < len(p.src) do ctx.err = fmt.tprintf("unexpected \"%s\"", p.src[p.pos:])
+	// the sweep (d(), int(), the AC currents use it)
+	if plot.npoints > 0 && (len(plot_scale(plot)) == 0 || len(plot_scale(plot)) < plot_points(plot)) do return {err = strings.clone(plot.load_err if len(plot.load_err) > 0 else "the analysis has no sweep values")}
+	ctx := Expr_Ctx{plot = plot, sch = sch, sim = sim, n = plot_points(plot)}
+	v := expr_parse(src, &ctx)
 	if len(ctx.err) > 0 do return {err = strings.clone(ctx.err)}
 	res := Eval_Result{unit = strings.clone(v.unit)}
 	res.re = make([]f64, ctx.n)
@@ -50,6 +52,49 @@ expr_eval :: proc(src: string, plot: ^Plot, sch: ^Schematic, sim: ^Simulator_Def
 		if cplx do res.im[i] = imag(x)
 	}
 	return res
+}
+
+// The vectors an expression reads (their index in plot.vecs, added to out), without reading
+// their values; the error that evaluating it would give for a name the plot does not have.
+expr_vectors :: proc(src: string, plot: ^Plot, sch: ^Schematic, sim: ^Simulator_Def, out: ^[dynamic]int) -> string {
+	ctx := Expr_Ctx{plot = plot, sch = sch, sim = sim, n = 1, collect = out}
+	expr_parse(src, &ctx)
+	return strings.clone(ctx.err, context.temp_allocator)
+}
+
+// Reads, in one pass over the raw file, the values of every vector these expressions read and
+// of the plot's sweep (instead of one pass each when they are evaluated). False when some of
+// them could not be read (plot.load_err says why).
+plot_load_for :: proc(plot: ^Plot, exprs: []string, sch: ^Schematic, sim: ^Simulator_Def) -> bool {
+	idx := make([dynamic]int, context.temp_allocator)
+	append(&idx, 0)
+	for e in exprs do expr_vectors(e, plot, sch, sim, &idx)
+	return plot_load(plot, idx[:])
+}
+
+@(private = "file")
+expr_parse :: proc(src: string, ctx: ^Expr_Ctx) -> Expr_Val {
+	p := Parser{src = src, ctx = ctx}
+	v := parse_expr(&p)
+	skip_ws(&p)
+	if len(ctx.err) == 0 && p.pos < len(p.src) do ctx.err = fmt.tprintf("unexpected \"%s\"", p.src[p.pos:])
+	return v
+}
+
+// A vector of the plot by name: when collecting (expr_vectors), listed and its values left
+// unread; else with its values (nil, and the reason as the error, when they cannot be read).
+@(private = "file")
+find_vec :: proc(p: ^Parser, name: string) -> ^Vec {
+	plot := p.ctx.plot
+	k := vec_index(plot, name)
+	if k < 0 do return nil
+	if p.ctx.collect != nil {
+		append(p.ctx.collect, k)
+		return &plot.vecs[k]
+	}
+	v := vec_find(plot, name)
+	if v == nil do fail(p, plot.load_err)
+	return v
 }
 
 @(private = "file")
@@ -221,6 +266,12 @@ match_paren :: proc(s: string, start: int) -> int {
 
 @(private = "file")
 vec_val :: proc(p: ^Parser, v: ^Vec) -> Expr_Val {
+	if p.ctx.collect != nil {
+		cv := const_val(0)
+		cv.unit = v.unit
+		cv.real = !p.ctx.plot.complex
+		return cv
+	}
 	out := make([]complex128, p.ctx.n, context.temp_allocator)
 	for i in 0 ..< p.ctx.n do out[i] = complex(v.re[i], v.im[i] if v.im != nil else 0)
 	return {v = out, unit = v.unit, real = v.im == nil}
@@ -257,7 +308,7 @@ parse_primary :: proc(p: ^Parser) -> Expr_Val {
 		// a raw vector name like v(out) or i(@r1[i]); not I(C1) of a part with non-ideal
 		// values (Xyce's I(C1) is the bare element's, not the current at its pins)
 		pin_cur := (name == "i" || name == "I") && comp_nonideal(p.ctx.sch, strings.trim_space(p.src[p.pos + 1:end - 1]))
-		if v := vec_find(p.ctx.plot, full); v != nil && !pin_cur {
+		if v := find_vec(p, full); v != nil && !pin_cur {
 			p.pos = end
 			return vec_val(p, v)
 		}
@@ -297,7 +348,7 @@ parse_primary :: proc(p: ^Parser) -> Expr_Val {
 	case "time", "frequency":
 		if len(p.ctx.plot.vecs) > 0 do return vec_val(p, &p.ctx.plot.vecs[0])
 	}
-	if v := vec_find(p.ctx.plot, name); v != nil do return vec_val(p, v)
+	if v := find_vec(p, name); v != nil do return vec_val(p, v)
 	return fail(p, fmt.tprintf("no vector \"%s\"", name))
 }
 
@@ -331,7 +382,7 @@ call_func :: proc(p: ^Parser, name: string, args: []Expr_Val) -> Expr_Val {
 	case "d":
 		// derivative with respect to the x axis
 		if len(a.v) == 1 do return const_val(0)
-		x := p.ctx.plot.vecs[0].re
+		x := plot_scale(p.ctx.plot)
 		for i in 0 ..< len(a.v) {
 			i0, i1 := max(i - 1, 0), min(i + 1, len(a.v) - 1)
 			dx := x[i1] - x[i0]
@@ -340,7 +391,7 @@ call_func :: proc(p: ^Parser, name: string, args: []Expr_Val) -> Expr_Val {
 		return {v = out, unit = unit_div(unit, p.ctx.plot.vecs[0].unit), real = a.real}
 	case "int":
 		if len(a.v) == 1 do return const_val(0)
-		x := p.ctx.plot.vecs[0].re
+		x := plot_scale(p.ctx.plot)
 		acc: complex128
 		for i in 0 ..< len(a.v) {
 			if i > 0 do acc += (a.v[i] + a.v[i - 1]) * complex((x[i] - x[i - 1]) / 2, 0)
@@ -415,7 +466,7 @@ probe_voltage :: proc(p: ^Parser, net: string) -> Expr_Val {
 	cands := make([dynamic]string, context.temp_allocator)
 	if p.ctx.sim != nil do append(&cands, probe_name(p.ctx.sim.voltage, net, "", "", ""))
 	append(&cands, tcat("v(", net, ")"), net)
-	for c in cands do if v := vec_find(p.ctx.plot, c); v != nil do return vec_val(p, v)
+	for c in cands do if v := find_vec(p, c); v != nil do return vec_val(p, v)
 	return fail(p, fmt.tprintf("no voltage for net \"%s\" in this run", net))
 }
 
@@ -436,7 +487,7 @@ probe_current :: proc(p: ^Parser, tag, ref: string) -> Expr_Val {
 	append(&cands, tcat(sense_source(ref, "1"), ":flow(br)"))
 	found: ^Vec
 	found_name := ""
-	for c in cands do if v := vec_find(p.ctx.plot, c); v != nil {found, found_name = v, c; break}
+	for c in cands do if v := find_vec(p, c); v != nil {found, found_name = v, c; break}
 	// ngspice gives a P-channel MOSFET's or JFET's pin currents (@m1[id], @j1[is]) with the
 	// sign of the N-channel one: current out of the pin. Into the pin, as for every other part.
 	if found != nil && strings.has_prefix(found_name, "i(@") && p.ctx.sch != nil && p_channel_part(p.ctx.sch, ref) {
@@ -513,7 +564,8 @@ passive_ac_current :: proc(p: ^Parser, ref: string) -> (Expr_Val, bool) {
 			p.ctx.err = err0
 			return {}, false
 		}
-		f := p.ctx.plot.vecs[0].re
+		if p.ctx.collect != nil do return const_val(0), true
+		f := plot_scale(p.ctx.plot)
 		out := make([]complex128, p.ctx.n, context.temp_allocator)
 		for i in 0 ..< p.ctx.n {
 			a := va.v[0] if len(va.v) == 1 else va.v[i]

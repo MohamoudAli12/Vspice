@@ -274,6 +274,8 @@ open_file :: proc(path: string) -> bool {
 		status(tcat("opened ", p))
 	}
 	pref_put("last-dir", dir_name(p))
+	// the results of its last run, when settings.edn asks for them (nothing said when there are none)
+	if S.load_last_results && !d.dirty do sim_run(d, .Load_If_Any)
 	return true
 }
 
@@ -358,14 +360,30 @@ save_session :: proc() {
 // ---------------------------------------------------------------------------
 // Simulation
 
-sim_run :: proc(d: ^Doc) {
+// How sim_run gets the results: by running the simulator, or from the files its last run left
+// in the run folder (Simulate › Load last results; on opening, silent when there are none).
+Sim_Start :: enum u8 {Run, Load, Load_If_Any}
+
+sim_run :: proc(d: ^Doc, how := Sim_Start.Run) {
 	sim := doc_sim(d)
 	if sim == nil {
-		message("No simulator", "settings.edn has no usable :simulators.")
+		if how != .Load_If_Any do message("No simulator", "settings.edn has no usable :simulators.")
 		return
 	}
 	if d.run.state == .Running do run_stop(&d.run)
 	set_str(&d.sch.waves, wave_save_setup(&d.wave))
+	if how != .Run {
+		stale := run_load(&d.run, &d.sch, d.path, d.id, sim)
+		if d.run.state == .Failed {
+			if how == .Load do message(tcat(sim.name, ": no results to load"), d.run.message)
+			else do run_free(&d.run)
+			return
+		}
+		on_run_done(d)
+		// said in a dialog: the status line is soon the probe's hint
+		if len(stale) > 0 do message("Results of an earlier circuit", stale)
+		return
+	}
 	run_start(&d.run, &d.sch, d.path, d.id, sim)
 	if d.run.state == .Failed {
 		message(tcat(sim.name, ": cannot run"), d.run.message)
@@ -376,12 +394,43 @@ sim_run :: proc(d: ^Doc) {
 
 // What a finished run gives besides its plots: the .meas results, the warnings of parts beyond
 // their ratings, and the traces of the waveform viewer (first: the .plot and .meas directives
-// may add warnings).
+// may add warnings). The .meas and the ratings wait for vectors read in the background (a big
+// raw file in the GUI): run_checks when they are read.
 run_results :: proc(d: ^Doc) {
+	sim := doc_sim(d)
+	loaded := meas_load(&d.run, &d.sch, sim)
+	if !ratings_load(&d.run, &d.sch, sim) do loaded = false
+	d.run.results_waiting = !loaded && raw_busy()
+	if !d.run.results_waiting do run_checks(d)
+	wave_new_run(&d.wave, &d.run, &d.sch, sim, d.run.live_shown)
+}
+
+run_checks :: proc(d: ^Doc) {
 	sim := doc_sim(d)
 	meas_run(&d.run, &d.sch, sim)
 	ratings_check(&d.run, &d.sch, sim)
-	wave_new_run(&d.wave, &d.run, &d.sch, sim)
+}
+
+// The run's summary in the status line, with its measurements and the count of its warnings.
+@(private = "file")
+run_status :: proc(r: ^Run) {
+	status(r.message)
+	if len(r.measures) > 0 do status(strings.join(r.measures[:], "  ·  ", context.temp_allocator))
+	if len(r.warnings) > 0 do status(fmt.tprintf("%s – %d warning%s (View › Simulator log)", r.message, len(r.warnings), "" if len(r.warnings) == 1 else "s"))
+}
+
+// Once a frame: the values read in the background go to what shows them.
+@(private = "file")
+raw_results_poll :: proc() {
+	if !raw_poll() do return
+	for d in app.docs {
+		d.wave.dirty = true
+		if d.run.results_waiting && !raw_busy() {
+			d.run.results_waiting = false
+			run_checks(d)
+			run_status(&d.run)
+		}
+	}
 }
 
 on_run_done :: proc(d: ^Doc) {
@@ -397,9 +446,7 @@ on_run_done :: proc(d: ^Doc) {
 		return
 	}
 	run_results(d)
-	status(r.message)
-	if len(r.measures) > 0 do status(strings.join(r.measures[:], "  ·  ", context.temp_allocator))
-	if len(r.warnings) > 0 do status(fmt.tprintf("%s – %d warning%s (View › Simulator log)", r.message, len(r.warnings), "" if len(r.warnings) == 1 else "s"))
+	run_status(r)
 	if S.show_waves != .Never do app.show_waves = true
 	// probe straight away, whatever tool was active (placing parts, drawing wires …),
 	// unless the user is in the middle of a drag or a dialog
@@ -558,9 +605,16 @@ run_action :: proc(name: string) {
 		}
 	case "sim/run":
 		sim_run(d)
+	case "sim/load-results":
+		sim_run(d, .Load)
 	case "sim/stop":
-		run_stop(&d.run)
-		status("simulation stopped")
+		if d.run.state == .Running {
+			run_stop(&d.run)
+			status("simulation stopped")
+		} else if raw_busy() {
+			raw_stop()
+			status("loading stopped")
+		}
 	case "sim/edit-command":
 		dialog_open(.Sim_Command)
 	case "sim/probe":
@@ -811,7 +865,7 @@ menu_entries :: proc(name: string) -> []Menu_Entry {
 			else if i - 1 < len(MENU_SCALES) do set_ui_scale(MENU_SCALES[i - 1])
 		}})
 	case "Simulate":
-		act(&items, "Run", "sim/run"); act(&items, "Stop", "sim/stop", enabled = d.run.state == .Running); act(&items, "Edit simulation command…", "sim/edit-command")
+		act(&items, "Run", "sim/run"); act(&items, "Stop", "sim/stop", enabled = d.run.state == .Running || raw_busy()); act(&items, "Load last results", "sim/load-results"); act(&items, "Edit simulation command…", "sim/edit-command")
 		sep(&items)
 		act(&items, "Probe", "sim/probe", checked = d.tool == .Probe)
 		sep(&items)
@@ -950,6 +1004,10 @@ draw_menubar :: proc(r: Rect) {
 	if d.run.state == .Running {
 		s := fmt.tprintf("%s running  %.1f s", d.run.sim_name, d.run.elapsed)
 		text_in(rr, s, th.warn, 2, fs(0.9), 12)
+	} else if what, done, ok := raw_progress(); ok {
+		// a big raw file's values, read in the background
+		s := fmt.tprintf("loading %s  %d %%", what, int(done * 100))
+		text_in(rr, fit_text(s, rr.w - 24, fs(0.9)), th.warn, 2, fs(0.9), 12)
 	}
 }
 
@@ -1398,12 +1456,28 @@ gui_main :: proc(files: []string) {
 	shot := os.get_env("SPICY_SCREENSHOT", context.allocator)
 	frames := 0
 	test_actions := os.get_env("SPICY_ACTIONS", context.allocator)
+	raw_background = true // the window keeps drawing while a big raw file is read
 	for !app.quit {
 		if rl.WindowShouldClose() && !app.quitting do request_quit()
 		if app.quit do break
+		// a raw file's vectors that were not read (more than the free memory) or that took more
+		// than half of it: said in the frame after (raw.odin)
+		if notes := raw_notes_take(); len(notes) > 0 {
+			message("Memory", strings.join(notes, "\n\n", context.temp_allocator))
+			idle_redraw_at(0)
+		}
+		// a big raw file read in the background: its progress shown, its end seen
+		if raw_busy() do idle_redraw_at(rl.GetTime() + 0.1)
 		idle_wait() // sleeps while nothing happens; checks the config files
+		raw_results_poll()
 		for d in app.docs {
 			if run_poll(&d.run) do on_run_done(d)
+			// the results written so far, drawn as they come
+			if appeared, changed := run_live(&d.run); appeared && !d.run.live_shown {
+				d.run.live_shown = true
+				wave_new_run(&d.wave, &d.run, &d.sch, doc_sim(d))
+				if S.show_waves != .Never do app.show_waves = true
+			} else if appeared || changed do d.wave.dirty = true
 			if d.run.state == .Running do idle_redraw_at(rl.GetTime() + 0.1) // the elapsed time
 		}
 		fonts_refresh()
@@ -1444,6 +1518,7 @@ gui_main :: proc(files: []string) {
 		}
 		busy := false
 		for d in app.docs do if d.run.state == .Running do busy = true
+		if raw_busy() do busy = true // the screenshot when the results are read
 		if busy && frames > 20 do frames = 20
 		if test_ev_frame == -1 && frames == 22 do test_ev_frame = 0
 		if test_events_pending() && frames > 25 do frames = 25 // the screenshot after the last event

@@ -333,7 +333,7 @@ fra_finish :: proc(r: ^Run) {
 			append(&failed, fra_label(f))
 			continue
 		}
-		t := tp.vecs[0].re
+		t := plot_scale(tp)
 		vx, gx := fra_net_vec(tp, fr.x)
 		vy, gy := fra_net_vec(tp, fr.y)
 		if (vx == nil && !gx) || (vy == nil && !gy) {
