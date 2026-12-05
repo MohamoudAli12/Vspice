@@ -18,6 +18,13 @@ work=$(cd "$work" && pwd -P)
 if command -v cygpath >/dev/null 2>&1; then work=$(cygpath -m "$work"); fi
 trap 'rm -rf "$work"' EXIT
 export SPICY_CONFIG_DIR="$work/cfg"
+# a path as spicy writes it: on Windows with "\" (it hands paths to Explorer and PDF viewers);
+# edn_path: in EDN, each "\" written "\\"
+native() { if command -v cygpath >/dev/null 2>&1; then cygpath -w "$1"; else printf '%s' "$1"; fi; }
+edn_path() { local p; p=$(native "$1"); printf '%s' "${p//\\/\\\\}"; }
+# the data folder (symbols/, models/): cfg/data on Linux, cfg itself on macOS and Windows
+data=$("$bin" --paths | sed -n 's/^data  *\([^ ]*\).*/\1/p')
+if command -v cygpath >/dev/null 2>&1; then data=$(cygpath -m "$data"); fi
 cp "$root"/examples/*.edn "$work/"
 
 fails=0
@@ -596,7 +603,7 @@ XU1 a b c d e TIPA
 .op
 .end
 EOF
-check "xyce: include inlined"  "$bin" --netlist "$work/tip.cir" --sim xyce "* from $work/tip.mod"
+check "xyce: include inlined"  "$bin" --netlist "$work/tip.cir" --sim xyce "* from $(native "$work/tip.mod")"
 check "xyce: indented lines"   "$bin" --netlist "$work/tip.cir" --sim xyce "R1 3 0 1k"
 check "xyce: POLY pairs"       "$bin" --netlist "$work/tip.cir" --sim xyce "EGND 5 0 POLY(2) 1 0 2 0 0 .5 .5"
 check "xyce: PWR()"           "$bin" --netlist "$work/tip.cir" --sim xyce ".PARAM G={pow(abs(-9),0.5)}"
@@ -732,10 +739,8 @@ cat >"$work/fet.edn" <<'EOF'
          {:name "in" :at [616 16]} {:name "a" :at [616 96]} {:name "0" :at [616 160]}]
  :texts [{:at [0 320] :text ".op" :directive true} {:at [0 352] :text ".model MYD D(IS=1n N=2)" :directive true}]}
 EOF
-# the data folder is cfg/data on Linux, the config folder itself on macOS and Windows
 check "import model"         "$bin" --import-model "$work/fet.lib" "symbol   TFET"
-imported="$work/cfg/data/symbols/imported.edn"
-[ -f "$imported" ] || imported="$work/cfg/symbols/imported.edn"
+imported="$data/symbols/imported.edn"
 check "imported symbol"      cat "$imported" ':like "nmos"'
 check "config after import"  "$bin" --check-config "no problems"
 # a MOSFET with more terminals than D G S (a thermal node): a box with all its pins, not the 3-pin symbol
@@ -1333,7 +1338,7 @@ out=$("$bin" --import-model "$work/blk-1.lib" 2>&1)
 check_text "building blocks: count" 'named 3 subcircuit(s) and model(s) used inside its parts after the file ("blk_1__<name>")' "$out"
 check_text "building blocks: the part a symbol" "symbol   PARTA" "$out"
 check_text "building blocks: a free model kept" "model    DFREE" "$out"
-blk=$(cat "$SPICY_CONFIG_DIR/data/models/blk-1.lib" 2>/dev/null)
+blk=$(cat "$data/models/blk-1.lib" 2>/dev/null)
 check_text "building blocks: subckt renamed" ".SUBCKT blk_1__HELP A B PARAMS: K=1" "$blk"
 check_text "building blocks: .ENDS renamed" ".ENDS PARTA" "$blk"
 check_text "building blocks: call over +" "+ blk_1__HELP PARAMS: K=2" "$blk"
@@ -1351,7 +1356,7 @@ check "JFET numbered pins: the P-JFET symbol" "$bin" --list symbols ':name "TJP2
 # a box an earlier import made for a JFET (before spicy had the symbol) gives way to it
 printf '.SUBCKT TJBOX G S D\nJ1 D G S TJBM\n.ENDS\n.model TJBM NJF(VTO=-2 BETA=1m)\n' >"$work/tjbox.lib"
 box=' {:name "TJBOX" :desc "TJBOX – JFET subcircuit (tjbox)" :category "Imported" :prefix "X" :editor :text :value "TJBOX"\n  :pins [{:name "g" :at [-32 32]} {:name "s" :at [-32 64]} {:name "d" :at [128 32]} ]\n  :spice "X{ref} {g} {s} {d} {value}"\n  :vacask {:line "{ref} ({g} {s} {d}) {value}"}\n  :ref-at [104 116] :value-at [104 136]\n  :graphics [[:rect 0 0 96 96 :body] [:line -32 32 0 32] [:text 4 26 "G" :size 9] [:line -32 64 0 64] [:text 4 58 "S" :size 9] [:line 96 32 128 32] [:text 83 26 "D" :size 9]]}\n'
-imp="$SPICY_CONFIG_DIR/data/symbols/imported.edn"
+imp="$data/symbols/imported.edn"
 awk -v box="$box" 'BEGIN{gsub(/\\n/, "\n", box)} !done && /^\[/ {print; printf "%s", box; done=1; next} {print}' "$imp" >"$imp.new" && mv "$imp.new" "$imp"
 "$bin" --import-model "$work/tjbox.lib" >/dev/null 2>&1
 check "JFET: an old box gives way" "$bin" --list symbols ':name "TJBOX" :description "TJBOX – JFET subcircuit (tjbox)" :category "Imported" :prefix "J"'
@@ -1586,11 +1591,7 @@ check "datasheet: none"        "$bin" --datasheet "$dsp" D1 "D1 has no datasheet
 check "datasheet: no part"     "$bin" --datasheet "$dsp" D9 "no part D9"
 check "datasheet: bad option"  "$bin" --datasheet "$dsp" D1 --nope "unknown option --nope"
 "$bin" --set "$dsp" D1.datasheet=docs/1n4148.pdf >/dev/null
-# the path as the system writes it: on Windows with "\" (spicy hands it to Explorer and PDF
-# viewers), in EDN each "\" written "\\"
-native() { if command -v cygpath >/dev/null 2>&1; then cygpath -w "$1"; else printf '%s' "$1"; fi; }
-ds_path=$(native "$work/dsp/docs/1n4148.pdf")
-ds_edn=${ds_path//\\/\\\\}
+ds_edn=$(edn_path "$work/dsp/docs/1n4148.pdf")
 check "datasheet: the part's"  "$bin" --datasheet "$dsp" D1 ":from \"part\" :path \"$ds_edn\" :exists true"
 check "datasheet: from any folder" sh -c "cd / && '$bin' --datasheet '$dsp' D1" ":path \"$ds_edn\""
 for sim in ngspice xyce vacask; do
@@ -1961,7 +1962,7 @@ fi
 
 # PDF export: the schematic, the waveforms of a .step run, the simulator; and the parts that
 # cannot be included, with why
-check "pdf: in the results folder" "$bin" --do "$work/step.edn" file/export-pdf --no-run "$work/step/step.pdf"
+check "pdf: in the results folder" "$bin" --do "$work/step.edn" file/export-pdf --no-run ":file \"$(edn_path "$work/step/step.pdf")\""
 if [ -f "$work/step/step.pdf" ]; then pass "pdf: written in the results folder"; else fail "pdf: written in the results folder"; fi
 check "pdf: unknown part"        "$bin" --do "$work/step.edn" file/export-pdf "$work/x.pdf" --parts nonsense 'no part \"nonsense\"'
 check "pdf: not run"             "$bin" --do "$work/step.edn" file/export-pdf "$work/norun.pdf" --no-run "waveforms: no results yet"
