@@ -1552,7 +1552,8 @@ check "built-in model embedded" "$bin" --embed "$work/rc_shared.edn" "(from spic
 # ... but a copy of one of spicy's own models gives way to this spicy's (a fix to it reaches
 # files saved before), and saving refreshes it
 cp "$work/uozout.edn" "$work/oldbuiltin.edn"
-sed -i '$ s/}$//' "$work/oldbuiltin.edn"
+# not sed -i: macOS's sed takes the next word as the backup's suffix
+sed '$ s/}$//' "$work/oldbuiltin.edn" >"$work/oldbuiltin.edn.new" && mv "$work/oldbuiltin.edn.new" "$work/oldbuiltin.edn"
 cat >>"$work/oldbuiltin.edn" <<'EOS'
  :embedded [{:name "uopamp2" :from "spicy built-in" :text ".subckt uopamp2 inp inn vp vn out params: Avol=1Meg GBW=10Meg Slew=10Meg\nR1 out 0 1m\n.ends uopamp2"}]}
 EOS
