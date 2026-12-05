@@ -946,6 +946,88 @@ test_lib_globals_freed :: proc(t: ^testing.T) {
 	testing.expectf(t, len(track.allocation_map) == 0, "%d leak(s)", len(track.allocation_map))
 }
 
+// Which subcircuits of a vendor's file are its parts: the one named as the file (or its "* Part:"
+// line), its variants; not the blocks it has and the part does not use (OPA858.lib's
+// HPA_COMP_IDEAL, called only from commented lines), nor its test benches. A file of parts keeps
+// them all.
+@(test)
+subckts_not_parts_test :: proc(t: ^testing.T) {
+	parts :: proc(text, file: string) -> string {
+		list := make([dynamic]C.Lib_Entry, context.temp_allocator)
+		C.parse_lib_into(&list, text, .Library, file)
+		names := make([dynamic]string, context.temp_allocator)
+		for &e in list do if e.subckt && !e.inner do append(&names, e.name)
+		return strings.join(names[:], " ", context.temp_allocator)
+	}
+	blk :: ".SUBCKT GAIN A B\nE1 B 0 A 0 10\n.ENDS\n"
+	// the part, its block, a leftover block and one called only from a commented line
+	testing.expect_value(t, parts(`* Part: OPA858
+.SUBCKT OPA858 IN OUT
+X1 IN OUT GAIN
+*X2 IN OUT HPA_COMP_IDEAL
+.ENDS
+.SUBCKT HPA_COMP_IDEAL INP INN OUT
+E1 OUT 0 INP INN 1e6
+.ENDS
+.SUBCKT COMPARATOR A B
+R1 A B 1k
+.ENDS
+` + blk, "OPA858.lib"), "opa858")
+	// named in the "* Part:" line, the file named otherwise; a variant with its pins stays
+	testing.expect_value(t, parts(`* Part: LM5041
+.SUBCKT LM5041_TRAN A B
+X1 A B GAIN
+.ENDS
+.SUBCKT LM5041_RESTART A B
+X1 A B GAIN
+.ENDS
+.SUBCKT LM5041_SW A B C
+X1 A B GAIN
+.ENDS
+.SUBCKT TX2P2S A B
+R1 A B 1
+.ENDS
+` + blk, "lm5041_trans.lib"), "lm5041_tran lm5041_restart")
+	// a file of parts (no part built of blocks named as the file): all stay
+	testing.expect_value(t, parts(`.SUBCKT TLV3401 A B
+R1 A B 1
+.ENDS
+.SUBCKT TLV3491 A B
+R1 A B 2
+.ENDS
+`, "Comparators.lib"), "tlv3401 tlv3491")
+	// a file of a kind of parts: its one "* Part:" line names one of them
+	testing.expect_value(t, parts(`.SUBCKT INA105E A B
+X1 A B GAIN
+.ENDS
+* Part: INA152
+.SUBCKT INA152 A B
+X1 A B GAIN
+.ENDS
+` + blk, "Difference Amplifiers.lib"), "ina105e ina152")
+	// the part called only by the vendor's test benches (several times each): the part alone
+	testing.expect_value(t, parts(`.SUBCKT TMUX7219 A B
+X1 A B GAIN
+.ENDS
+.SUBCKT TMUX7219TESTBENCH_RON P Q
+X_DUT0 P 0 TMUX7219
+X_DUT1 Q 0 TMUX7219
+.ENDS
+` + blk, "TMUX7219.lib"), "tmux7219")
+	// a family block a part of the file is built on (called once): the part
+	testing.expect_value(t, parts(`.SUBCKT TPS61020 A B
+X1 A B TPS6102X PARAMS: ISW=1.5
+.ENDS
+.SUBCKT TPS6102X A B
+X1 A B GAIN
+.ENDS
+` + blk, "tps6102x.lib"), "tps61020")
+	// the file's part keeps its name when only test benches call it; blocks get the prefix
+	text, n := C.blocks_renamed(".SUBCKT TMUX7219 A B\nX1 A B GAIN\n.ENDS\n.SUBCKT TB P\nX_D0 P 0 TMUX7219\nX_D1 P 0 TMUX7219\n.ENDS\n" + blk, "TMUX7219")
+	testing.expect_value(t, n, 1)
+	testing.expect(t, strings.contains(text, ".SUBCKT TMUX7219 A B") && strings.contains(text, ".SUBCKT TMUX7219__GAIN"))
+}
+
 // What a card uses: the subcircuits and models at the places SPICE names them, not the nodes
 // (a datasheet MOSFET's nodes D and d1 are not the models D and D1 of other libraries).
 @(test)

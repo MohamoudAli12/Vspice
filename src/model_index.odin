@@ -15,8 +15,9 @@ import "core:strings"
 //   E  name  shown  subckt  inner  model_type  dev  src  ports  pins ("=": the ports)  cat
 
 // (the number goes up when what it keeps is worked out differently: 4-5, op-amps of transistors no
-// longer sorted as transistors, PSpice's op-amps with numbered ports named In+ In- V+ V- Out)
-MODEL_INDEX_HEAD :: "spicy model index 5"
+// longer sorted as transistors, PSpice's op-amps with numbered ports named In+ In- V+ V- Out; 6,
+// the blocks a vendor's file has and its part does not use are inner: subckts_not_parts)
+MODEL_INDEX_HEAD :: "spicy model index 6"
 
 Index_Entry :: struct {
 	name, shown, model_type, dev, src, cat: string,

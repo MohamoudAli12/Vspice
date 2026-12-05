@@ -743,6 +743,20 @@ the file's top level that a subcircuit of the file uses. A model a subcircuit de
 itself stays as it is, and a `.model` with a subcircuit of the same name gets `<file>__m_`. The
 copy's first line says how many were renamed.
 
+Only the parts get a symbol. Besides the building blocks, a vendor's file can hold blocks
+nothing in it uses any more: TI's `OPA858.lib` has `HPA_COMP_IDEAL`, called only from lines
+now commented out, and `TPS40345_TRANS.lib` has a `COMPARATOR` nothing calls. spicy looks for
+the file's own part: the subcircuit named as the file, or as its `* Part:` line when the file
+name is a part number (`lm5041_trans.lib`, `* Part: LM5041`, holds `LM5041_TRAN`), else one
+whose name starts with that name (`UCC28C42_START` and `UCC28C42_STEADY`), built from the
+file's subcircuits (or encrypted). If it finds one, the file is that part's. Its other
+subcircuits that nothing calls get no symbol: leftover blocks, the vendor's test benches
+(`TMUX7219TESTBENCH_RON` calls `TMUX7219` once for each case, and `TMUX7219` keeps its name),
+and the parts of the vendor's test board (`BSZ110N08NS5` in `TPS12100-Q1_TRANS.lib`). A
+variant named after the part, with its pins, stays a part (`JFE150_STRONG`,
+`LM25069-1_RESTART`). A file of many parts (`Operational Amplifiers.lib`, with a `* Part:`
+line for each; `Comparators.lib`; Diodes' tables) has no such part and keeps them all.
+
 **File › Import › Multiple SPICE models…** in the window, or `spicy --import-model a.lib b.lib
 … [--repair | --as-is]`, imports many files in one go. In the window you pick the files in the
 list (a click picks or puts back, Shift a range, Select all or Ctrl+A every model file of the

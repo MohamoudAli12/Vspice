@@ -1,5 +1,6 @@
 package spicy
 
+import "core:slice"
 import "core:strings"
 
 // A vendor's part is built from subcircuits and .model cards of its file (TI's TPS62480 calls
@@ -7,8 +8,8 @@ import "core:strings"
 // circuits (D_D1 in 670 of TI's files, 135 versions of it). spicy finds a subcircuit or model
 // by its name in all the libraries, so in an import those building blocks get the file's name
 // in front, "<stem>__AND2_BASIC_GEN": each part keeps its own. A building block is a subcircuit
-// or model at the file's top level that a subcircuit of the file uses; the parts (used by none)
-// keep their names. A model a subcircuit defines inside itself is its own and stays.
+// or model at the file's top level that a subcircuit of the file uses; the parts (used by none,
+// or named as the file and used only by its test benches) keep their names. A model a subcircuit defines inside itself is its own and stays.
 
 // The token spans of a card line: runs between spaces, tabs, parentheses and commas, after a
 // "+" and before a ";" comment.
@@ -51,6 +52,19 @@ Block_Ref :: struct {
 	key:   string, // "s:name" (a subcircuit) or "m:name" (a model), lower case
 }
 
+// The prefix of a file's building blocks: the file's name as a SPICE name (letters, digits,
+// "_"; a letter first) and "__".
+blocks_prefix :: proc(stem: string) -> string {
+	pb := strings.builder_make(context.temp_allocator)
+	for i in 0 ..< len(stem) {
+		c := stem[i]
+		strings.write_byte(&pb, c if is_ident_char(c) else '_')
+	}
+	prefix := strings.to_string(pb)
+	if len(prefix) == 0 || !is_ident_start(prefix[0]) do prefix = tcat("m_", prefix)
+	return tcat(prefix, "__")
+}
+
 // The text with its building blocks named "<stem>__<name>", and how many were renamed.
 blocks_renamed :: proc(text, stem: string) -> (string, int) {
 	out, n, _ := blocks_renamed_as(text, stem)
@@ -60,15 +74,7 @@ blocks_renamed :: proc(text, stem: string) -> (string, int) {
 // The same, with the prefix given ("<stem>__", as a SPICE name).
 blocks_renamed_as :: proc(text, stem: string) -> (string, int, string) {
 	lines := split_lines(text)
-	// the prefix: the file's name as a SPICE name (letters, digits, "_"; a letter first)
-	pb := strings.builder_make(context.temp_allocator)
-	for i in 0 ..< len(stem) {
-		c := stem[i]
-		strings.write_byte(&pb, c if is_ident_char(c) else '_')
-	}
-	prefix := strings.to_string(pb)
-	if len(prefix) == 0 || !is_ident_start(prefix[0]) do prefix = tcat("m_", prefix)
-	prefix = tcat(prefix, "__")
+	prefix := blocks_prefix(stem)
 	lprefix := lower(prefix)
 
 	// top-level subcircuits ("s:name") and models ("m:name"): SPICE keeps them apart, and TI's
@@ -175,6 +181,19 @@ blocks_renamed_as :: proc(text, stem: string) -> (string, int, string) {
 			}
 			i = j
 		}
+	}
+	// the file's own part keeps its name when only the vendor's test benches call it
+	// (test_benches_only: TI's TMUX7219TESTBENCH_RON calls TMUX7219)
+	part_names := file_part_names(text, stem)
+	for s in subckts do if used[tcat("s:", s)] && slice.contains(part_names, part_name_key(s)) {
+		key := tcat("s:", s)
+		counts := make([dynamic]int, context.temp_allocator)
+		for body in bodies {
+			n := 0
+			for r in refs do if r.key == key && r.line > body[0] && r.line < body[1] do n += 1
+			if n > 0 do append(&counts, n)
+		}
+		if test_benches_only(counts[:]) do delete_key(&used, key)
 	}
 	// every subcircuit used by another (a file of mutual calls): no part to tell apart, as
 	// import_model_file makes symbols

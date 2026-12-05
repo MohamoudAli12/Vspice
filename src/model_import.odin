@@ -146,10 +146,11 @@ import_model_file :: proc(src: string, repair := false, batch: ^Import_Batch = n
 		return res, false
 	}
 	res.file = dst
-	// symbols for the subcircuits, except the ones only used inside others (the parts of a
-	// vendor op-amp model …), helpers named "$…" and encrypted ones; symbols an earlier import
-	// made for those are removed
-	called := subckts_called(entries[:])
+	// symbols for the subcircuits, except the building blocks of other parts (subckts_not_parts:
+	// the stages of a vendor op-amp model, and the blocks a vendor's file has and its part does
+	// not use), helpers named "$…" and encrypted ones; symbols an earlier import made for those
+	// are removed
+	called := subckts_not_parts(entries[:], text, dst)
 	sym_texts := make([dynamic]string, context.temp_allocator)
 	helpers := make([dynamic]string, context.temp_allocator)
 	made := make([dynamic]string, context.temp_allocator)
@@ -205,38 +206,6 @@ import_model_file :: proc(src: string, repair := false, batch: ^Import_Batch = n
 	}
 	log.infof("imported %s: %d subcircuit(s), %d model(s)", src, len(res.symbols), len(res.models))
 	return res, true
-}
-
-// The subcircuits (lower case) that another subcircuit of the file calls: building blocks of
-// a bigger model, not parts of their own. When every one is called (they call each other),
-// none is left out.
-subckts_called :: proc(entries: []Lib_Entry) -> map[string]bool {
-	called := make(map[string]bool, context.temp_allocator)
-	n := 0
-	for &e in entries {
-		if !e.subckt do continue
-		n += 1
-		for l in spice_cards(e.text) {
-			if l[0] != 'x' && l[0] != 'X' do continue
-			f := strings.fields(replace_parens(l), context.temp_allocator)
-			// X<name> <nodes…> <subckt> [PARAMS:] [k=v …]: the last word before the parameters
-			// ("k = v": replace_parens spaces the "=" out)
-			last := ""
-			for w, i in f[1:] {
-				if strings.contains_rune(w, '=') || strings.equal_fold(w, "params:") do break
-				if i + 2 < len(f) && f[i + 2] == "=" do break
-				last = w
-			}
-			if len(last) > 0 {
-				k := lower(last)
-				if k != e.name do called[strings.clone(k, context.temp_allocator)] = true
-			}
-		}
-	}
-	m := 0
-	for &e in entries do if e.subckt && called[e.name] do m += 1
-	if m == n do clear(&called)
-	return called
 }
 
 // Whether a symbol is the plain box an earlier import made, never edited: the box this import

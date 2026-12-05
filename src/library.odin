@@ -1,6 +1,7 @@
 package spicy
 
 import "core:fmt"
+import "core:slice"
 import "core:strings"
 
 // The model library: the .model and .subckt cards spicy finds by name (a part's value),
@@ -151,7 +152,7 @@ parse_lib_into :: proc(list: ^[dynamic]Lib_Entry, text: string, origin: Lib_Orig
 		}
 		// what the file's subcircuits use is part of them, not a part of its own (the model
 		// catalog leaves it out)
-		called := subckts_called(list[first:])
+		called := subckts_not_parts(list[first:], text, file)
 		used := make(map[string]bool, 64, context.temp_allocator)
 		for &e in list[first:] do if e.subckt {
 			q := make([dynamic]string, context.temp_allocator)
@@ -422,4 +423,202 @@ subckt_with_globals :: proc(text: string, globals: [][2]string) -> string {
 	for k in order do fmt.sbprintf(&b, ".PARAM %s=%s\n", globals[k][0], globals[k][1])
 	strings.write_string(&b, strings.join(lines[hdr:], "\n", context.temp_allocator))
 	return strings.to_string(b)
+}
+
+// The subcircuits (lower case) a subcircuit's X lines call.
+subckt_calls :: proc(e: ^Lib_Entry) -> []string {
+	out := make([dynamic]string, context.temp_allocator)
+	for l in spice_cards(e.text) {
+		if l[0] != 'x' && l[0] != 'X' do continue
+		f := strings.fields(replace_parens(l), context.temp_allocator)
+		// X<name> <nodes…> <subckt> [PARAMS:] [k=v …]: the last word before the parameters
+		// ("k = v": replace_parens spaces the "=" out)
+		last := ""
+		for w, i in f[1:] {
+			if strings.contains_rune(w, '=') || strings.equal_fold(w, "params:") do break
+			if i + 2 < len(f) && f[i + 2] == "=" do break
+			last = w
+		}
+		if len(last) > 0 && lower(last) != e.name do append(&out, strings.clone(lower(last), context.temp_allocator))
+	}
+	return out[:]
+}
+
+// The subcircuits (lower case) that another subcircuit of the file calls: building blocks of
+// a bigger model, not parts of their own. When every one is called (they call each other),
+// none is left out.
+subckts_called :: proc(entries: []Lib_Entry) -> map[string]bool {
+	called := make(map[string]bool, context.temp_allocator)
+	n := 0
+	for &e in entries {
+		if !e.subckt do continue
+		n += 1
+		for k in subckt_calls(&e) do called[k] = true
+	}
+	m := 0
+	for &e in entries do if e.subckt && called[e.name] do m += 1
+	if m == n do clear(&called)
+	return called
+}
+
+// A part name as compared with others: lower case, letters and digits only ("TPS7B8733-Q1",
+// "tps7b8733q1").
+part_name_key :: proc(s: string) -> string {
+	b := strings.builder_make(context.temp_allocator)
+	for c in transmute([]u8)s do if is_ident_char(c) && c != '_' do strings.write_byte(&b, c | 0x20 if c >= 'A' && c <= 'Z' else c)
+	return strings.to_string(b)
+}
+
+// The part names a vendor's file gives (as part_name_key): its own name, and its "* Part:
+// OPA858" line's when it has one and is named after a part (a file of several parts, each with
+// its line, names none: TI's Operational Amplifiers.lib; nor one named for a kind of parts:
+// Difference Amplifiers.lib's one line names the last of its 20 parts).
+file_part_names :: proc(text, stem: string) -> []string {
+	names := make([dynamic]string, context.temp_allocator)
+	headers := make([dynamic]string, context.temp_allocator)
+	append(&names, part_name_key(stem))
+	for raw in split_lines(text) {
+		l := strings.trim_space(raw)
+		if len(l) == 0 || l[0] != '*' do continue
+		l = lower(strings.trim_space(strings.trim_left(l, "*")))
+		if !strings.has_prefix(l, "part") do continue
+		rest := strings.trim_space(strings.trim_prefix(strings.trim_space(l[4:]), "number"))
+		if !strings.has_prefix(rest, ":") do continue
+		if f := strings.fields(rest[1:], context.temp_allocator); len(f) > 0 && len(part_name_key(f[0])) > 0 do add_unique(&headers, part_name_key(f[0]))
+	}
+	if len(headers) == 1 && strings.contains_any(stem, "0123456789") do append(&names, headers[0])
+	return names[:]
+}
+
+// Whether the subcircuits calling a part, each so many times (one count each), are the vendor's
+// test benches: each calls it more than once, one per case (TI's TMUX7219TESTBENCH_RON), where
+// a bigger part built on it calls it once (TI's TPS61020 on its TPS6102X).
+test_benches_only :: proc(calls_per_caller: []int) -> bool {
+	for n in calls_per_caller do if n < 2 do return false
+	return len(calls_per_caller) > 0
+}
+
+// The subcircuits (lower case) of a file that are no parts of their own: those another one
+// calls (subckts_called), and the blocks a vendor's one-part file has and its part does not
+// use. TI's OPA858.lib holds the OPA858 and blocks its earlier versions used (HPA_COMP_IDEAL,
+// called from lines now commented out); TPS40345_TRANS.lib a COMPARATOR nothing calls. Nothing
+// calls them, so by calls alone they are parts. The file's main part settles it: a subcircuit
+// named as the file (or as its "* Part: OPA858" header line, or starting with that name: TI's
+// TPS40345_TRANS) that is built from the file's subcircuits, or encrypted (its calls unread).
+// With one, the file is that part's: its other subcircuits nothing calls are blocks, but those
+// named after it with its pins (variants: JFE150_STRONG, LM25069-1_RESTART; not
+// LMH5485_SEP_SWITCHES_HT1, a 5-pin block of the 8-pin LMH5485_SEP). A part of the vendor's
+// test board that came with it (TPS12000-Q1_TRANS.lib's BSZ110N08NS5 MOSFET) goes too: it
+// belongs to its own maker's file. A file of parts (TI's Comparators.lib,
+// its parts built of no blocks; Diodes' tables) has no main part and keeps them all. Without a
+// named one, a part built from most of the file's subcircuits, which no other part uses,
+// is the main one (TI's LM5145-Q1_TRANS.lib and its LM3414Q1). spicy's own names for blocks
+// ("<file>__…", blocks_renamed) are blocks too.
+subckts_not_parts :: proc(entries: []Lib_Entry, text, file: string) -> map[string]bool {
+	out := subckts_called(entries)
+	if len(file) == 0 do return out
+	stem := stem_name(file)
+	prefix := lower(blocks_prefix(stem))
+	norm :: part_name_key
+	names := make([dynamic]string, context.temp_allocator)
+	append(&names, ..file_part_names(text, stem))
+	named :: proc(n: string, names: []string, exact: bool) -> bool {
+		for p in names {
+			if n == p do return true
+			if exact do continue
+			// a name starting with another: of 4 characters at least (not TI.lib's "ti"), or
+			// with a part number but its last character (TI's TPS1685_TRANS in TPS16850_TRANS.lib)
+			if len(p) >= 4 && strings.has_prefix(n, p) do return true
+			if len(p) >= 6 && strings.contains_any(p, "0123456789") && strings.has_prefix(n, p[:len(p) - 1]) do return true
+		}
+		return false
+	}
+	in_file := make(map[string]^Lib_Entry, 64, context.temp_allocator)
+	for &e in entries do if e.subckt do in_file[e.name] = &e
+	roots := make([dynamic]^Lib_Entry, context.temp_allocator)
+	for &e in entries do if e.subckt && !out[e.name] do append(&roots, &e)
+	// spicy's names for blocks
+	for e in roots do if strings.has_prefix(e.name, prefix) do out[e.name] = true
+	// the subcircuits each root is built from (its calls, theirs …)
+	tree :: proc(e: ^Lib_Entry, in_file: map[string]^Lib_Entry) -> map[string]bool {
+		seen := make(map[string]bool, 16, context.temp_allocator)
+		todo := make([dynamic]string, context.temp_allocator)
+		append(&todo, ..subckt_calls(e))
+		for len(todo) > 0 {
+			k := pop(&todo)
+			c, ok := in_file[k]
+			if seen[k] || !ok do continue
+			seen[k] = true
+			append(&todo, ..subckt_calls(c))
+		}
+		return seen
+	}
+	encrypted :: proc(e: ^Lib_Entry) -> bool {return strings.contains(lower(e.text), "cdnenc")}
+	// named exactly so (and a part even when called, by the vendor's test benches:
+	// test_benches_only), else starting with the name (TI's UCC28C42_START and _STEADY)
+	mains := make([dynamic]^Lib_Entry, context.temp_allocator)
+	for &e in entries do if e.subckt && named(norm(e.name), names[:], true) && !strings.has_prefix(e.name, prefix) {
+		if !(encrypted(&e) || len(tree(&e, in_file)) > 0) do continue
+		if out[e.name] {
+			counts := make([dynamic]int, context.temp_allocator)
+			for &c in entries do if c.subckt {
+				n := 0
+				for k in subckt_calls(&c) do if k == e.name do n += 1
+				if n > 0 do append(&counts, n)
+			}
+			if !test_benches_only(counts[:]) do continue
+		}
+		append(&mains, &e)
+	}
+	if len(mains) == 0 {
+		// those with the pins of the biggest (not LMH5485_SEP_SWITCHES_HT1 of LMH5485_SEP_HT1)
+		for e in roots {
+			if out[e.name] || !named(norm(e.name), names[:], false) do continue
+			if encrypted(e) || len(tree(e, in_file)) > 0 do append(&mains, e)
+		}
+		big := 0
+		for m, i in mains do if len(tree(m, in_file)) > len(tree(mains[big], in_file)) do big = i
+		if len(mains) > 0 {
+			pins := len(mains[big].ports)
+			#reverse for m, i in mains do if len(m.ports) != pins do ordered_remove(&mains, i)
+		}
+	}
+	for m in mains do if out[m.name] {
+		out[m.name] = false
+		append(&roots, m)
+	}
+	if len(mains) == 0 {
+		// one part built from most of the file, whose blocks no other part uses
+		big: ^Lib_Entry
+		n_big := 0
+		for e in roots {
+			t := tree(e, in_file)
+			if !out[e.name] && len(t) > 0 && 2 * len(t) >= len(in_file) - 1 {
+				n_big += 1
+				big = e
+			}
+		}
+		if n_big == 1 {
+			bt := tree(big, in_file)
+			shared := false
+			for e in roots do if e != big && !out[e.name] {
+				for k in tree(e, in_file) do if bt[k] do shared = true
+			}
+			if !shared do append(&mains, big)
+		}
+	}
+	if len(mains) == 0 do return out
+	// the others are blocks, but a variant of a main part: named after it, with its pins (and
+	// not using it: a test bench)
+	for m in mains do append(&names, norm(m.name))
+	for e in roots {
+		if out[e.name] || slice.contains(mains[:], e) do continue
+		variant := false
+		if named(norm(e.name), names[:], false) {
+			t := tree(e, in_file)
+			for m in mains do if len(m.ports) == len(e.ports) && !t[m.name] do variant = true
+		}
+		if !variant do out[e.name] = true
+	}
+	return out
 }
