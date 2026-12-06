@@ -11,7 +11,9 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 
 work=$(mktemp -d)
 [ -z "${KEEP_SCREENSHOTS:-}" ] && trap 'rm -rf "$work"' EXIT
-export SPICY_CONFIG_DIR="$work/cfg" SPICY_SCALE=1 SPICY_WINDOW=1400x900
+# a window every Xvfb has room for: raylib makes it no bigger than the monitor, and some Xvfb
+# (XLibre's) name a 1280x1024 monitor whatever the screen's size; the clicks are for this size
+export SPICY_CONFIG_DIR="$work/cfg" SPICY_SCALE=1 SPICY_WINDOW=1280x900
 cp "$root/examples/rc_lowpass.edn" "$work/"
 
 run() { # screenshot name, actions[, schematic]
@@ -106,7 +108,7 @@ if ! grep -q "placing zener with the model 1N4742" "$work/cfg/state/spicy.log"; 
 	exit 1
 fi
 # the model table's editor: a rating and a datasheet link typed in and saved go to model-info.edn
-run save "place/component;type:1N4742;click:0.307,0.33;click:0.3,0.254;click:0.379,0.731;type:0.2;click:0.464,0.799;type:https://example.com/1n4742.pdf;click:0.739,0.767"
+run save "place/component;type:1N4742;click:0.307,0.33;click:0.3,0.254;click:0.379,0.731;type:0.2;click:0.464,0.799;type:https://example.com/1n4742.pdf;click:0.764,0.767"
 shots="$shots save"
 if ! grep -qF '{"1n4742" {:I 0.2 :datasheet "https://example.com/1n4742.pdf"}}' "$work/cfg/data/model-info.edn" 2>/dev/null; then
 	echo "FAIL: IF = 0.2 and a datasheet typed in the model table's editor and saved are not in model-info.edn"
