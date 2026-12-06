@@ -70,6 +70,20 @@ check "uopamp netlist"         "$bin" --netlist "$work/uopamp.edn" "XU1 0 N001 v
 check "uopamp subckt"          "$bin" --netlist "$work/uopamp.edn" ".subckt spicy_noise out params: white=0 corner=0"
 check "uopamp vacask"          "$bin" --netlist "$work/uopamp.edn" --sim vacask "u1 (0 n001 vp vn out1) uopamp2 avol=1000000.0 gbw=10000000.0 slew=500000.0 rail=0.5"
 check "vacask {expr()} in subckt" "$bin" --netlist "$work/uopamp.edn" --sim vacask "rint (int 0) spicy_r r=avol*slew/(6.283185307*gbw)/0.001"
+# digital parts (models/standard.lib): their lines, then a run on each simulator there is,
+# whose .meas are logic levels named <case>_is<the level it must be>
+cp "$root/tests/digital_parts.edn" "$work/"
+check "digital: jkff pins"     "$bin" --netlist "$work/digital_parts.edn" "XF2 a b clk N002 N006 jq N004 jkff"
+check "digital: parameters"    "$bin" --netlist "$work/digital_parts.edn" "XGP a b y_p and2 vhigh=3.3 td=100n"
+check "digital: open S R QN"   "$bin" --check "$work/digital_parts.edn" ":warnings []"
+check "vacask: a parameter named as a terminal" "$bin" --netlist "$work/digital_parts.edn" --sim vacask "spicy_p_n1=n1"
+for sim in ngspice:ngspice xyce:Xyce vacask:vacask; do
+	command -v "${sim#*:}" >/dev/null 2>&1 || continue
+	out=$("$bin" --text --run "$work/digital_parts.edn" --sim "${sim%%:*}" 2>&1)
+	n=$(grep -c "^measure [a-z0-9]*_is[01] = " <<<"$out")
+	bad=$(sed -n 's/^measure \([a-z0-9]*\)_is\([01]\) = \([^ ]*\) .*/\1 \2 \3/p' <<<"$out" | awk '$2 != $3 {printf "%s got %s; ", $1, $3}')
+	if [ "$n" = 38 ] && [ -z "$bad" ]; then pass "digital parts on ${sim%%:*}"; else fail "digital parts on ${sim%%:*} ($n of 38 measures; $bad)"; fi
+done
 # LTspice's universal op-amps import pin for pin (a follower: In- on the output) with their level
 printf 'Version 4\nSHEET 1 880 680\nWIRE -32 -16 -32 -48\nWIRE -32 -48 32 -48\nWIRE 32 -48 32 0\nFLAG -32 16 in\nFLAG 0 -32 vp\nFLAG 0 32 vn\nFLAG 32 0 out\nSYMBOL OpAmps\\\\UniversalOpAmp2 0 0 R0\nSYMATTR InstName U1\nSYMATTR SpiceModel level.1\nSYMATTR Value2 Avol=100k GBW=1Meg\n' >"$work/uop.asc"
 check "asc universal op-amp"   "$bin" --netlist "$work/uop.asc" "XU1 in out vp vn out uopamp1 Avol=100k GBW=1Meg"

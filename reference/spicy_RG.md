@@ -30,6 +30,7 @@ Contents
    - 6.3 Models from datasheets
    - 6.4 Ferrite bead
    - 6.5 Current-controlled parts, transmission line, coupling, 4-pin MOSFETs
+   - 6.6 Digital parts
 7. Examples
 
 ---
@@ -1234,6 +1235,45 @@ on pin B, for the body effect (GAMMA) and the bulk diodes to another node. On a 
 MOSFET whose bulk is not its source gets one of these. A VDMOS has no bulk, so these parts do
 not offer it.
 
+### 6.6 Digital parts
+
+The Digital group has logic gates, latches and flip-flops. They are subcircuits of
+`models/standard.lib` built from behavioural sources, as LTspice's digital parts are, so they
+run on ngspice, Xyce and VACASK and mix freely with analog parts on the same nets. A part's value
+is its name followed by the parameters that differ from the defaults, as in
+`and2 vhigh=3.3 td=2n`.
+
+| Part | What it is | Pins |
+|---|---|---|
+| `inv`, `buf` | inverter, buffer | A; Y |
+| `and2`, `nand2`, `or2`, `nor2`, `xor2`, `xnor2` | two-input gates | A, B; Y |
+| `dff` | D flip-flop: Q takes D on CLK's rising edge | D, CLK, S, R; Q, QN |
+| `jkff` | JK flip-flop: on the rising edge J alone sets, K alone resets, both toggle, neither holds | J, K, CLK, S, R; Q, QN |
+| `tff` | T flip-flop: toggles on the rising edge while T is high | T, CLK, S, R; Q, QN |
+| `dlatch` | D latch: Q follows D while EN is high, then holds | D, EN; Q, QN |
+| `srlatch` | SR latch: S sets, R resets, S wins when both are high | S, R; Q, QN |
+
+| Parameter | Default | What it is |
+|---|---|---|
+| `vhigh` | 5 | the output's high level (V) |
+| `vlow`  | 0 | the output's low level (V) |
+| `td`    | 10n | the propagation delay (s, above 0) |
+
+- **Inputs** are high above the middle of `vhigh` and `vlow`. They draw no current (1 GΩ to ground,
+  so an input left open reads low).
+- **Outputs** are ideal voltage sources. An output changes `td` after its inputs, with a sharp
+  edge. A pulse shorter than `td` does not get through.
+- **S and R** set and reset a flip-flop at once, whatever the clock does. Both are optional: left
+  open they are inactive, with no warning. QN may be left open too.
+- **Start-up.** Latches and flip-flops start reset (Q low) and take no input until `td`. Without
+  this, a stored bit would have two operating points, and each simulator could start in either.
+
+Inside, a logic value is a voltage from 0 to 1. Each part is a multilinear function of its
+inputs' values: for example, AND is a·b and XOR is a + b − 2·a·b. These are exact at 0 and 1 and
+smooth in between, which helps the simulators converge. A flip-flop is a master latch, open
+while CLK is low, followed by a slave latch, open while it is high. Their thresholds lie 10 % of
+the swing apart, so the two latches are never open at once, even on a slow clock edge.
+
 ## 7 Examples
 
 `examples/` has one example per feature, each showing every form the feature takes. Comments in
@@ -1248,6 +1288,7 @@ the schematics explain each line. All of them run on ngspice, Xyce and VACASK.
 | `monte_carlo.edn` | Monte Carlo: an RC low-pass with ±5 % parts (`mc`), 50 runs, the rise time's mean and σ |
 | `noise.edn` | `.noise` with both spectra; `oct`, `lin` and `V(out,ref)` are in comments |
 | `fra_loop.edn` | `.fra` on an op-amp regulator with a second pole: crossover 1.7 MHz, 43° of phase margin |
+| `digital_counter.edn` | A 3-bit ripple counter of T flip-flops counting 0 to 7, and an AND gate decoding 3 and 7 |
 | `uopamp.edn` | The universal op-amps on ±5 V: level 2 (0.5 V/µs, `rail=0.5`) slew-limited and clipping at ±4.5 V, level 1 linear |
 | `demofet.datasheet.edn` | A MOSFET's datasheet sheet (a made-up 40 V part): values, transfer, output, diode and capacitance curves for *Model from datasheet* |
 

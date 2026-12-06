@@ -252,6 +252,7 @@ nets_build :: proc(s: ^Schematic, net_prefix := "N") -> Net_Info {
 		add_pt(&idx, &pts, w.b)
 	}
 	pin_pts := make([dynamic][]P, ta)
+	optional_pts := make([dynamic]P, ta) // pins that may be left open (Pin_Def.optional)
 	for &c in s.comps {
 		sym := symbol_find(c.sym)
 		n := len(sym.pins) if sym != nil else 0
@@ -259,6 +260,7 @@ nets_build :: proc(s: ^Schematic, net_prefix := "N") -> Net_Info {
 		for i in 0 ..< n {
 			pp[i] = comp_pin(&c, sym, i)
 			add_pt(&idx, &pts, pp[i])
+			if sym.pins[i].optional do append(&optional_pts, pp[i])
 		}
 		append(&pin_pts, pp)
 	}
@@ -353,10 +355,12 @@ nets_build :: proc(s: ^Schematic, net_prefix := "N") -> Net_Info {
 	}
 	for pp in pin_pts do for p in pp do pins_at[idx[p]] += 1
 	for f in s.flags do flags_at[idx[f.pos]] += 1
+	optional_at := make([]int, len(pts), ta)
+	for p in optional_pts do optional_at[idx[p]] += 1
 	for p, i in pts {
 		n := ends[i] + 2 * inside[i] + pins_at[i]
 		if ends[i] + inside[i] > 0 && n >= 3 do append(&ni.junctions, p)
-		if pins_at[i] == 1 && ends[i] + inside[i] + flags_at[i] == 0 do append(&ni.open_pins, p)
+		if pins_at[i] == 1 && optional_at[i] == 0 && ends[i] + inside[i] + flags_at[i] == 0 do append(&ni.open_pins, p)
 	}
 	return ni
 }

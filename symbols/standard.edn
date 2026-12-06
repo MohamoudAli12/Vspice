@@ -15,7 +15,8 @@
 ;;   :value     default value                                 :editor :source | :model | :text
 ;;   :models    for :editor :model, the model types offered ["NPN"]
 ;;   :pins      [{:name "A" :at [x y] :cur "c"} …]   :cur names the pin current for probing;
-;;              :element "L{ref}_P" makes the pin's current that SPICE element's (a winding)
+;;              :element "L{ref}_P" makes the pin's current that SPICE element's (a winding);
+;;              :optional true: it may be left open, with no warning (a flip-flop's S, R, QN)
 ;;   :cur       current tag of a two-pin part (diode: "d" → ngspice i(@d1[id]))
 ;;   :probe     :device (default), :source (current of a V source), :none, :sense (the first
 ;;              pin's current from a 0 V source in series, on every simulator: current sources)
@@ -388,6 +389,198 @@
 
  {:name "uopamp3" :like "uopamp2" :desc "Universal op-amp, level 3 (level 2 and a second pole: phimargin)"
   :value "uopamp3"}
+
+ ;; ------------------------------------------------------------------ digital
+ ;; Gates, latches and flip-flops (models/standard.lib): behavioural subcircuits that every
+ ;; simulator runs. The value is the part and the parameters that differ from the defaults:
+ ;; vhigh=5 vlow=0 (the output levels; an input is high above their middle) td=10n (the delay),
+ ;; e.g. "and2 vhigh=3.3 td=2n". Flip-flops change on CLK's rising edge; S and R (high, open:
+ ;; inactive) set and reset them at once.
+ {:name "inv" :desc "Inverter (NOT gate)" :category "Digital" :prefix "U" :key nil
+  :value "inv" :editor :text :probe :none
+  :vacask {:line "{ref} ({A} {Y}) {value}"}
+  :pins [{:name "A" :at [0 32]} {:name "Y" :at [96 32]}]
+  :spice "X{ref} {A} {Y} {value}"
+  :ref-at [24 -6] :value-at [24 62]
+  :graphics [[:line 0 32 16 32] [:poly 16 8 72 32 16 56 :body] [:circle 76 32 4] [:line 80 32 96 32]]}
+
+ {:name "buf" :desc "Buffer" :category "Digital" :prefix "U" :key nil
+  :value "buf" :editor :text :probe :none
+  :vacask {:line "{ref} ({A} {Y}) {value}"}
+  :pins [{:name "A" :at [0 32]} {:name "Y" :at [96 32]}]
+  :spice "X{ref} {A} {Y} {value}"
+  :ref-at [24 -6] :value-at [24 62]
+  :graphics [[:line 0 32 16 32] [:poly 16 8 80 32 16 56 :body] [:line 80 32 96 32]]}
+
+ {:name "and2" :desc "AND gate, 2 inputs" :category "Digital" :prefix "U" :key nil
+  :value "and2" :editor :text :probe :none
+  :vacask {:line "{ref} ({A} {B} {Y}) {value}"}
+  :pins [{:name "A" :at [0 16]} {:name "B" :at [0 48]} {:name "Y" :at [96 32]}]
+  :spice "X{ref} {A} {B} {Y} {value}"
+  :ref-at [24 -14] :value-at [24 70]
+  :graphics [[:poly 16 0 48 0 56.3 1.1 64 4.3 70.6 9.4 75.7 16 78.9 23.7 80 32 78.9 40.3 75.7 48 70.6 54.6 64 59.7 56.3 62.9 48 64 16 64 :body]
+             [:line 0 16 16 16]
+             [:line 0 48 16 48]
+             [:line 80 32 96 32]]}
+
+ {:name "nand2" :desc "NAND gate, 2 inputs" :category "Digital" :prefix "U" :key nil
+  :value "nand2" :editor :text :probe :none
+  :vacask {:line "{ref} ({A} {B} {Y}) {value}"}
+  :pins [{:name "A" :at [0 16]} {:name "B" :at [0 48]} {:name "Y" :at [96 32]}]
+  :spice "X{ref} {A} {B} {Y} {value}"
+  :ref-at [24 -14] :value-at [24 70]
+  :graphics [[:poly 16 0 48 0 56.3 1.1 64 4.3 70.6 9.4 75.7 16 78.9 23.7 80 32 78.9 40.3 75.7 48 70.6 54.6 64 59.7 56.3 62.9 48 64 16 64 :body]
+             [:line 0 16 16 16]
+             [:line 0 48 16 48]
+             [:circle 84 32 4]
+             [:line 88 32 96 32]]}
+
+ {:name "or2" :desc "OR gate, 2 inputs" :category "Digital" :prefix "U" :key nil
+  :value "or2" :editor :text :probe :none
+  :vacask {:line "{ref} ({A} {B} {Y}) {value}"}
+  :pins [{:name "A" :at [0 16]} {:name "B" :at [0 48]} {:name "Y" :at [96 32]}]
+  :spice "X{ref} {A} {B} {Y} {value}"
+  :ref-at [24 -14] :value-at [24 70]
+  :graphics [[:poly 80 32 73.8 39.5 67 46 59.8 51.5 52 56 43.8 59.5 35 62 25.8 63.5 16 64 19.1 56 21.2 48 22.6 40 23 32 22.6 24 21.2 16 19.1 8 16 0 25.8 0.5 35 2 43.8 4.5 52 8 59.8 12.5 67 18 73.8 24.5 :body]
+             [:line 0 16 21.2 16]
+             [:line 0 48 21.2 48]
+             [:line 80 32 96 32]]}
+
+ {:name "nor2" :desc "NOR gate, 2 inputs" :category "Digital" :prefix "U" :key nil
+  :value "nor2" :editor :text :probe :none
+  :vacask {:line "{ref} ({A} {B} {Y}) {value}"}
+  :pins [{:name "A" :at [0 16]} {:name "B" :at [0 48]} {:name "Y" :at [96 32]}]
+  :spice "X{ref} {A} {B} {Y} {value}"
+  :ref-at [24 -14] :value-at [24 70]
+  :graphics [[:poly 80 32 73.8 39.5 67 46 59.8 51.5 52 56 43.8 59.5 35 62 25.8 63.5 16 64 19.1 56 21.2 48 22.6 40 23 32 22.6 24 21.2 16 19.1 8 16 0 25.8 0.5 35 2 43.8 4.5 52 8 59.8 12.5 67 18 73.8 24.5 :body]
+             [:line 0 16 21.2 16]
+             [:line 0 48 21.2 48]
+             [:circle 84 32 4]
+             [:line 88 32 96 32]]}
+
+ {:name "xor2" :desc "XOR gate, 2 inputs" :category "Digital" :prefix "U" :key nil
+  :value "xor2" :editor :text :probe :none
+  :vacask {:line "{ref} ({A} {B} {Y}) {value}"}
+  :pins [{:name "A" :at [0 16]} {:name "B" :at [0 48]} {:name "Y" :at [96 32]}]
+  :spice "X{ref} {A} {B} {Y} {value}"
+  :ref-at [24 -14] :value-at [24 70]
+  :graphics [[:poly 80 32 73.8 39.5 67 46 59.8 51.5 52 56 43.8 59.5 35 62 25.8 63.5 16 64 19.1 56 21.2 48 22.6 40 23 32 22.6 24 21.2 16 19.1 8 16 0 25.8 0.5 35 2 43.8 4.5 52 8 59.8 12.5 67 18 73.8 24.5 :body]
+             [:line 0 16 21.2 16]
+             [:line 0 48 21.2 48]
+             [:line 8 64 11.1 56 13.2 48 14.6 40 15 32 14.6 24 13.2 16 11.1 8 8 0]
+             [:line 80 32 96 32]]}
+
+ {:name "xnor2" :desc "XNOR gate, 2 inputs" :category "Digital" :prefix "U" :key nil
+  :value "xnor2" :editor :text :probe :none
+  :vacask {:line "{ref} ({A} {B} {Y}) {value}"}
+  :pins [{:name "A" :at [0 16]} {:name "B" :at [0 48]} {:name "Y" :at [96 32]}]
+  :spice "X{ref} {A} {B} {Y} {value}"
+  :ref-at [24 -14] :value-at [24 70]
+  :graphics [[:poly 80 32 73.8 39.5 67 46 59.8 51.5 52 56 43.8 59.5 35 62 25.8 63.5 16 64 19.1 56 21.2 48 22.6 40 23 32 22.6 24 21.2 16 19.1 8 16 0 25.8 0.5 35 2 43.8 4.5 52 8 59.8 12.5 67 18 73.8 24.5 :body]
+             [:line 0 16 21.2 16]
+             [:line 0 48 21.2 48]
+             [:line 8 64 11.1 56 13.2 48 14.6 40 15 32 14.6 24 13.2 16 11.1 8 8 0]
+             [:circle 84 32 4]
+             [:line 88 32 96 32]]}
+
+ {:name "dff" :desc "D flip-flop (rising edge, set S, reset R)" :category "Digital" :prefix "U" :key nil
+  :value "dff" :editor :text :probe :none
+  :vacask {:line "{ref} ({D} {CLK} {S} {R} {Q} {QN}) {value}"}
+  :pins [{:name "D" :at [0 32]} {:name "CLK" :at [0 96]} {:name "Q" :at [128 32]} {:name "QN" :at [128 96] :optional true} {:name "S" :at [64 0] :optional true} {:name "R" :at [64 144] :optional true}]
+  :spice "X{ref} {D} {CLK} {S} {R} {Q} {QN} {value}"
+  :ref-at [120 0] :value-at [120 128]
+  :graphics [[:rect 16 16 112 128 :body]
+             [:line 0 32 16 32]
+             [:text 21 32 "D" :size 11]
+             [:line 0 96 16 96]
+             [:line 16 88 26 96 16 104]
+             [:line 112 32 128 32]
+             [:line 112 96 128 96]
+             [:text 98 32 "Q" :size 11]
+             [:text 98 96 "Q" :size 11]
+             [:line 98 88 106 88]
+             [:line 64 0 64 16]
+             [:line 64 128 64 144]
+             [:text 61 24 "S" :size 11]
+             [:text 61 120 "R" :size 11]]}
+
+ {:name "jkff" :desc "JK flip-flop (rising edge, set S, reset R)" :category "Digital" :prefix "U" :key nil
+  :value "jkff" :editor :text :probe :none
+  :vacask {:line "{ref} ({J} {K} {CLK} {S} {R} {Q} {QN}) {value}"}
+  :pins [{:name "J" :at [0 32]} {:name "CLK" :at [0 64]} {:name "K" :at [0 96]} {:name "Q" :at [128 32]} {:name "QN" :at [128 96] :optional true} {:name "S" :at [64 0] :optional true} {:name "R" :at [64 144] :optional true}]
+  :spice "X{ref} {J} {K} {CLK} {S} {R} {Q} {QN} {value}"
+  :ref-at [120 0] :value-at [120 128]
+  :graphics [[:rect 16 16 112 128 :body]
+             [:line 0 32 16 32]
+             [:text 21 32 "J" :size 11]
+             [:line 0 64 16 64]
+             [:line 16 56 26 64 16 72]
+             [:line 0 96 16 96]
+             [:text 21 96 "K" :size 11]
+             [:line 112 32 128 32]
+             [:line 112 96 128 96]
+             [:text 98 32 "Q" :size 11]
+             [:text 98 96 "Q" :size 11]
+             [:line 98 88 106 88]
+             [:line 64 0 64 16]
+             [:line 64 128 64 144]
+             [:text 61 24 "S" :size 11]
+             [:text 61 120 "R" :size 11]]}
+
+ {:name "tff" :desc "T flip-flop (toggles on the rising edge while T is high; set S, reset R)" :category "Digital" :prefix "U" :key nil
+  :value "tff" :editor :text :probe :none
+  :vacask {:line "{ref} ({T} {CLK} {S} {R} {Q} {QN}) {value}"}
+  :pins [{:name "T" :at [0 32]} {:name "CLK" :at [0 96]} {:name "Q" :at [128 32]} {:name "QN" :at [128 96] :optional true} {:name "S" :at [64 0] :optional true} {:name "R" :at [64 144] :optional true}]
+  :spice "X{ref} {T} {CLK} {S} {R} {Q} {QN} {value}"
+  :ref-at [120 0] :value-at [120 128]
+  :graphics [[:rect 16 16 112 128 :body]
+             [:line 0 32 16 32]
+             [:text 21 32 "T" :size 11]
+             [:line 0 96 16 96]
+             [:line 16 88 26 96 16 104]
+             [:line 112 32 128 32]
+             [:line 112 96 128 96]
+             [:text 98 32 "Q" :size 11]
+             [:text 98 96 "Q" :size 11]
+             [:line 98 88 106 88]
+             [:line 64 0 64 16]
+             [:line 64 128 64 144]
+             [:text 61 24 "S" :size 11]
+             [:text 61 120 "R" :size 11]]}
+
+ {:name "dlatch" :desc "D latch (follows D while EN is high)" :category "Digital" :prefix "U" :key nil
+  :value "dlatch" :editor :text :probe :none
+  :vacask {:line "{ref} ({D} {EN} {Q} {QN}) {value}"}
+  :pins [{:name "D" :at [0 32]} {:name "EN" :at [0 96]} {:name "Q" :at [128 32]} {:name "QN" :at [128 96] :optional true}]
+  :spice "X{ref} {D} {EN} {Q} {QN} {value}"
+  :ref-at [120 0] :value-at [120 128]
+  :graphics [[:rect 16 16 112 128 :body]
+             [:line 0 32 16 32]
+             [:text 21 32 "D" :size 11]
+             [:line 0 96 16 96]
+             [:text 21 96 "EN" :size 11]
+             [:line 112 32 128 32]
+             [:line 112 96 128 96]
+             [:text 98 32 "Q" :size 11]
+             [:text 98 96 "Q" :size 11]
+             [:line 98 88 106 88]]}
+
+ {:name "srlatch" :desc "SR latch (set S, reset R)" :category "Digital" :prefix "U" :key nil
+  :value "srlatch" :editor :text :probe :none
+  :vacask {:line "{ref} ({S} {R} {Q} {QN}) {value}"}
+  :pins [{:name "S" :at [0 32]} {:name "R" :at [0 96]} {:name "Q" :at [128 32]} {:name "QN" :at [128 96] :optional true}]
+  :spice "X{ref} {S} {R} {Q} {QN} {value}"
+  :ref-at [120 0] :value-at [120 128]
+  :graphics [[:rect 16 16 112 128 :body]
+             [:line 0 32 16 32]
+             [:text 21 32 "S" :size 11]
+             [:line 0 96 16 96]
+             [:text 21 96 "R" :size 11]
+             [:line 112 32 128 32]
+             [:line 112 96 128 96]
+             [:text 98 32 "Q" :size 11]
+             [:text 98 96 "Q" :size 11]
+             [:line 98 88 106 88]]}
 
  ;; ------------------------------------------------------------------ net flags (drawn by spicy)
  {:name "ground" :desc "Ground (net 0)" :category "Nets" :kind :ground :key "G"

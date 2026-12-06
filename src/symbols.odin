@@ -26,10 +26,11 @@ Gfx :: struct {
 }
 
 Pin_Def :: struct {
-	name:    string,
-	at:      [2]i32,
-	cur:     string,
-	element: string, // the SPICE element whose current is the pin's ("L{ref}_P" in a transformer)
+	name:     string,
+	at:       [2]i32,
+	cur:      string,
+	element:  string, // the SPICE element whose current is the pin's ("L{ref}_P" in a transformer)
+	optional: bool, // may be left open: no warning, no open-pin mark (a flip-flop's S, R, QN)
 }
 
 Sym_Kind :: enum u8 {Part, Ground, Label}
@@ -297,7 +298,7 @@ symbol_from_edn :: proc(m: Edn, src, ctx_in: string) -> (s: Symbol, ok: bool) {
 	if base != nil && !edn_has(m, "pins") do append(&pins, ..base.pins)
 	if pv, has := edn_get(m, "pins"); has && edn_is_coll(pv) {
 		for p in pv.items {
-			pd := Pin_Def{name = strings.clone(edn_str(p, "name")), cur = strings.clone(edn_str(p, "cur")), element = strings.clone(edn_str(p, "element"))}
+			pd := Pin_Def{name = strings.clone(edn_str(p, "name")), cur = strings.clone(edn_str(p, "cur")), element = strings.clone(edn_str(p, "element")), optional = edn_bool(p, "optional")}
 			a, aok := at(p, "at")
 			if !aok {
 				config_error(tcat(ctx, ": pin without :at [x y]"))
@@ -453,6 +454,7 @@ symbol_to_edn :: proc(s: ^Symbol) -> string {
 		fmt.sbprintf(&b, " :at [%d %d]", p.at.x, p.at.y)
 		q(&b, "cur", p.cur)
 		q(&b, "element", p.element)
+		if p.optional do strings.write_string(&b, " :optional true")
 		strings.write_string(&b, "}")
 	}
 	strings.write_string(&b, "]\n  :spice ")

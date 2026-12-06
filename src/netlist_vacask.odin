@@ -1891,6 +1891,17 @@ Bs_Module :: struct {
 	elem:     string,          // the element's name, for the nodes of those currents
 }
 
+// The module's terminals are n0, n1 …: a parameter of such a name gets this prefix in it.
+@(private = "file")
+BS_PARAM_PREFIX :: "spicy_p_"
+
+@(private = "file")
+bs_terminal_like :: proc(p: string) -> bool {
+	if len(p) < 2 || p[0] != 'n' do return false
+	for c in transmute([]u8)p[1:] do if c < '0' || c > '9' do return false
+	return true
+}
+
 @(private = "file")
 bs_port :: proc(m: ^Bs_Module, node: string) -> string {
 	n := lower(strings.trim_space(node))
@@ -1941,6 +1952,8 @@ bs_expr :: proc(m: ^Bs_Module, e: string) -> (string, string) {
 				case "pi": strings.write_string(&b, "3.141592653589793")
 				case:
 					p := vacask_name(word)
+					// a parameter named as a terminal ("n1"): renamed in the module
+					if bs_terminal_like(p) do p = tcat(BS_PARAM_PREFIX, p)
 					add_unique(&m.params, p)
 					strings.write_string(&b, p)
 				}
@@ -2123,7 +2136,7 @@ vacask_behavioural :: proc(o: ^Vacask_Out, line: string) -> (string, string) {
 	nodes := make([]string, len(m.nodes), context.temp_allocator)
 	for x, i in m.nodes do nodes[i] = vnode_name(x)
 	inst := fmt.tprintf("%s (%s) %s", name, strings.join(nodes, " ", context.temp_allocator), module)
-	for q in m.params do inst = fmt.tprintf("%s %s=%s", inst, q, q)
+	for q in m.params do inst = fmt.tprintf("%s %s=%s", inst, q, strings.trim_prefix(q, BS_PARAM_PREFIX))
 	// the currents it reads, as the voltages of nodes of their own
 	for c in m.currents {
 		add_unique(o.models, "model ccvs ccvs")

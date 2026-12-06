@@ -1,0 +1,17 @@
+;; spicy schematic (EDN): a 3-bit ripple counter of T flip-flops (each toggles on the rising
+;; edge of the one before's QN), and an AND gate that is high on 3 and 7 (q0 and q1)
+{:spicy-schematic 1
+ :components [{:symbol "voltage" :ref "VCLK" :value "PULSE(0 5 100n 5n 5n 495n 1u)" :at [96 80]}
+              {:symbol "voltage" :ref "VHI" :value "5" :at [96 272]}
+              {:symbol "tff" :ref "U1" :value "tff" :at [192 0]}
+              {:symbol "tff" :ref "U2" :value "tff" :at [448 0]}
+              {:symbol "tff" :ref "U3" :value "tff" :at [704 0]}
+              {:symbol "and2" :ref "U4" :value "and2" :at [448 240]}]
+ :wires [[96 96 192 96] [320 96 448 96] [576 96 704 96] [160 32 192 32] [416 32 448 32] [672 32 704 32]]
+ :flags [{:name "0" :at [96 176]} {:name "0" :at [96 368]}
+         {:name "clk" :at [160 96]} {:name "hi" :at [96 288]}
+         {:name "hi" :at [160 32]} {:name "hi" :at [416 32]} {:name "hi" :at [672 32]}
+         {:name "q0" :at [320 32]} {:name "q1" :at [576 32]} {:name "q2" :at [832 32]}
+         {:name "q0" :at [448 256]} {:name "q1" :at [448 288]} {:name "q01" :at [544 272]}]
+ :texts [{:at [192 400] :text ".tran 8u" :directive true}
+         {:at [192 430] :text ".plot V(clk), V(q0), V(q1), V(q2), V(q01)" :directive true}]}

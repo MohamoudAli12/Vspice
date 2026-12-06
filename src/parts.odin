@@ -13,7 +13,7 @@ import "core:strings"
 
 // Categories in this order; any other category comes after them, alphabetically.
 @(private = "file")
-CATEGORY_ORDER := [?]string{"Passive", "Sources", "Diodes", "Transistors", "Amplifiers", "Nets", "Imported"}
+CATEGORY_ORDER := [?]string{"Passive", "Sources", "Diodes", "Transistors", "Amplifiers", "Digital", "Nets", "Imported"}
 
 @(private = "file")
 category_rank :: proc(c: string) -> int {

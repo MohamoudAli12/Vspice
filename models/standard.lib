@@ -216,3 +216,119 @@ Xc inp inn vp vn out spicy_uopamp_core Avol={Avol} GBW={GBW} Slew={Slew} ilimit=
 + Vos={Vos} en={en} enk={enk} in={in} ink={ink} Rin={Rin} Rout={Rout}
 + c2={1/(6283.185307*GBW*sin(phimargin*0.01745329252)*tan(phimargin*0.01745329252))}
 .ends uopamp3
+
+* ---- digital logic (parts in the Digital group): gates, latches and flip-flops as behavioural
+* subcircuits, which every simulator runs. The parameters, the same for all:
+*   vhigh, vlow  the output levels (V; default 5 and 0)
+*   td           the propagation delay (s, above 0): an output changes td after its inputs
+* An input is high above (vhigh+vlow)/2 and draws no current (1 Gohm to ground: an input left
+* open is low). The outputs are ideal voltage sources; a pulse shorter than td does not get
+* through. Flip-flops change on the rising edge of CLK; S and R set and reset them at once
+* (high: active, open: inactive; S wins over R). Latches and flip-flops start reset (Q low)
+* and take no input before td.
+* Inside, a logic value is a voltage from 0 to 1, and each part is a multilinear function of its
+* inputs' values (exact for 0 and 1, smooth between, which helps the simulators converge).
+
+* an input: the logic value of V(a) on lv, sharp around the threshold (vhigh+vlow)/2 shifted by
+* ofs*(vhigh-vlow)
+.subckt spicy_din a lv params: vhigh=5 vlow=0 ofs=0
+Rin a 0 1G
+B1 lv 0 V={0.5+0.5*tanh((V(a)-(vhigh+vlow)/2-ofs*(vhigh-vlow))*40/(vhigh-vlow))}
+.ends spicy_din
+
+* an output: the logic value lv (inverted for pol=-1) td later, on y (an RC whose middle it
+* crosses at td, made sharp again)
+.subckt spicy_dout lv y params: vhigh=5 vlow=0 td=10n pol=1
+R1 lv d 1k
+C1 d 0 {td/693.147}
+B1 y 0 V={vlow+(vhigh-vlow)*(0.5+0.5*tanh(20*pol*(V(d)-0.5)))}
+.ends spicy_dout
+
+* a two-input gate: y = c0 + ca*a + cb*b + cab*a*b (every function of two inputs is one)
+.subckt spicy_gate2 a b y params: vhigh=5 vlow=0 td=10n c0=0 ca=0 cb=0 cab=0
+Xa a la spicy_din vhigh={vhigh} vlow={vlow}
+Xb b lb spicy_din vhigh={vhigh} vlow={vlow}
+B1 l 0 V={c0+ca*V(la)+cb*V(lb)+cab*V(la)*V(lb)}
+Xy l y spicy_dout vhigh={vhigh} vlow={vlow} td={td}
+.ends spicy_gate2
+
+* a latch's state q (logic value): set by s, reset by r, else d while en is high, else held (the
+* held value pulled to 0 or 1, as a real latch's feedback does). Reset until 20*tau (the part's
+* td), so that it starts at 0: held, 0 and 1 would both be operating points.
+.subckt spicy_latch d en s r q params: tau=1n
+B1 q0 0 V={V(s)+(1-V(s))*(1-V(r))*(0.5+0.5*tanh((time-20*tau)/tau))*(V(en)*V(d)+(1-V(en))*(0.5+0.5*tanh(20*(V(q)-0.5))))}
+R1 q0 q 1k
+C1 q 0 {tau/1k}
+.ends spicy_latch
+
+* an edge-triggered flip-flop: a master latch, open while CLK is low, then a slave, open while it
+* is high (their thresholds apart, so that they are never open together); the next state is
+* n1*x1 + nq*q + n1q*x1*q + n2q*x2*q of the inputs x1, x2 and the state q
+.subckt spicy_ff x1 x2 clk s r q qn params: vhigh=5 vlow=0 td=10n n1=0 nq=0 n1q=0 n2q=0
+X1 x1 l1 spicy_din vhigh={vhigh} vlow={vlow}
+X2 x2 l2 spicy_din vhigh={vhigh} vlow={vlow}
+Xs s ls spicy_din vhigh={vhigh} vlow={vlow}
+Xr r lr spicy_din vhigh={vhigh} vlow={vlow}
+Xce clk ce spicy_din vhigh={vhigh} vlow={vlow} ofs=-0.1
+Xcl clk cl spicy_din vhigh={vhigh} vlow={vlow} ofs=0.1
+Bm men 0 V={1-V(ce)}
+Bn nx 0 V={n1*V(l1)+nq*V(st)+n1q*V(l1)*V(st)+n2q*V(l2)*V(st)}
+Xm nx men ls lr m spicy_latch tau={td/20}
+Xsl m cl ls lr st spicy_latch tau={td/20}
+Xq st q spicy_dout vhigh={vhigh} vlow={vlow} td={td}
+Xqn st qn spicy_dout vhigh={vhigh} vlow={vlow} td={td} pol=-1
+.ends spicy_ff
+
+* gates (parts inv, buf, and2, nand2, or2, nor2, xor2, xnor2): inputs a b, output y
+.subckt inv a y params: vhigh=5 vlow=0 td=10n
+X1 a a y spicy_gate2 vhigh={vhigh} vlow={vlow} td={td} c0=1 ca=-1
+.ends inv
+.subckt buf a y params: vhigh=5 vlow=0 td=10n
+X1 a a y spicy_gate2 vhigh={vhigh} vlow={vlow} td={td} ca=1
+.ends buf
+.subckt and2 a b y params: vhigh=5 vlow=0 td=10n
+X1 a b y spicy_gate2 vhigh={vhigh} vlow={vlow} td={td} cab=1
+.ends and2
+.subckt nand2 a b y params: vhigh=5 vlow=0 td=10n
+X1 a b y spicy_gate2 vhigh={vhigh} vlow={vlow} td={td} c0=1 cab=-1
+.ends nand2
+.subckt or2 a b y params: vhigh=5 vlow=0 td=10n
+X1 a b y spicy_gate2 vhigh={vhigh} vlow={vlow} td={td} ca=1 cb=1 cab=-1
+.ends or2
+.subckt nor2 a b y params: vhigh=5 vlow=0 td=10n
+X1 a b y spicy_gate2 vhigh={vhigh} vlow={vlow} td={td} c0=1 ca=-1 cb=-1 cab=1
+.ends nor2
+.subckt xor2 a b y params: vhigh=5 vlow=0 td=10n
+X1 a b y spicy_gate2 vhigh={vhigh} vlow={vlow} td={td} ca=1 cb=1 cab=-2
+.ends xor2
+.subckt xnor2 a b y params: vhigh=5 vlow=0 td=10n
+X1 a b y spicy_gate2 vhigh={vhigh} vlow={vlow} td={td} c0=1 ca=-1 cb=-1 cab=2
+.ends xnor2
+
+* flip-flops (parts dff, tff, jkff): the inputs, CLK, S, R, then Q and its inverse QN
+.subckt dff d clk s r q qn params: vhigh=5 vlow=0 td=10n
+X1 d 0 clk s r q qn spicy_ff vhigh={vhigh} vlow={vlow} td={td} n1=1
+.ends dff
+.subckt tff t clk s r q qn params: vhigh=5 vlow=0 td=10n
+X1 t 0 clk s r q qn spicy_ff vhigh={vhigh} vlow={vlow} td={td} n1=1 nq=1 n1q=-2
+.ends tff
+.subckt jkff j k clk s r q qn params: vhigh=5 vlow=0 td=10n
+X1 j k clk s r q qn spicy_ff vhigh={vhigh} vlow={vlow} td={td} n1=1 nq=1 n1q=-1 n2q=-1
+.ends jkff
+
+* latches (parts dlatch, srlatch): the D latch follows D while EN is high; the SR latch is set
+* by S, reset by R (S wins)
+.subckt dlatch d en q qn params: vhigh=5 vlow=0 td=10n
+Xd d ld spicy_din vhigh={vhigh} vlow={vlow}
+Xe en le spicy_din vhigh={vhigh} vlow={vlow}
+X1 ld le 0 0 st spicy_latch tau={td/20}
+Xq st q spicy_dout vhigh={vhigh} vlow={vlow} td={td}
+Xqn st qn spicy_dout vhigh={vhigh} vlow={vlow} td={td} pol=-1
+.ends dlatch
+.subckt srlatch s r q qn params: vhigh=5 vlow=0 td=10n
+Xs s ls spicy_din vhigh={vhigh} vlow={vlow}
+Xr r lr spicy_din vhigh={vhigh} vlow={vlow}
+X1 0 0 ls lr st spicy_latch tau={td/20}
+Xq st q spicy_dout vhigh={vhigh} vlow={vlow} td={td}
+Xqn st qn spicy_dout vhigh={vhigh} vlow={vlow} td={td} pol=-1
+.ends srlatch
