@@ -78,15 +78,17 @@ jobs:
           } >> "$GITHUB_ENV"
           odin version
 
-      # Windows: the tests run inline. Otherwise core:testing calls libc.signal, which links
-      # the static C runtime (libucrt.lib) beside the DLL one raylib takes (see src/crt.odin):
-      # the two clash (the linker's COMDAT warnings) and the runner starts with no arguments.
+      # Windows: core:testing calls libc.signal, so the tests link the static C runtime
+      # (libucrt.lib) beside the DLL one raylib.lib is built for (see src/crt.odin). radlink
+      # then takes some of the runtime's start-up from each (its COMDAT warnings) and the
+      # runner starts with no arguments. ucrt.lib, the DLL runtime's, named before every
+      # library (Odin puts -extra-linker-flags first) gives all of them, as in spicy.exe.
       - name: Unit tests
         run: |
           mkdir -p build
-          inline=""
-          [[ "$RUNNER_OS" == "Windows" ]] && inline="-define:ODIN_TEST_INLINE=true"
-          SPICY_CONFIG_DIR="$PWD/build/testcfg" odin test tests -define:ODIN_TEST_THREADS=1 -define:ODIN_TEST_TRACK_MEMORY=false $inline -out:"build/spicy-tests$EXE"
+          crt=""
+          [[ "$RUNNER_OS" == "Windows" ]] && crt="-extra-linker-flags:ucrt.lib"
+          SPICY_CONFIG_DIR="$PWD/build/testcfg" odin test tests -define:ODIN_TEST_THREADS=1 -define:ODIN_TEST_TRACK_MEMORY=false $crt -out:"build/spicy-tests$EXE"
 
       - name: Build
         if: runner.os == 'Linux'
