@@ -22,7 +22,7 @@ concurrency:
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 env:
-  ODIN_RELEASE: dev-2026-12
+  ODIN_RELEASE: dev-2026-09
 
 jobs:
   build:
@@ -78,19 +78,10 @@ jobs:
           } >> "$GITHUB_ENV"
           odin version
 
-      # Windows: core:testing calls libc.signal, so the tests link the static C runtime
-      # (libucrt.lib) beside the DLL one raylib.lib is built for (see src/crt.odin). radlink
-      # then takes some of the runtime's start-up from each (its COMDAT warnings) and the
-      # runner starts with no arguments. ucrt.lib, the DLL runtime's, named before every
-      # library (Odin puts -extra-linker-flags first) gives all of it, as in spicy.exe; with
-      # link.exe, which takes a symbol from the first library that has it (radlink also
-      # takes libucrt.lib's: "_set_new_mode is multiply defined").
       - name: Unit tests
         run: |
           mkdir -p build
-          crt=""
-          [[ "$RUNNER_OS" == "Windows" ]] && crt="-linker:msvc -extra-linker-flags:ucrt.lib"
-          SPICY_CONFIG_DIR="$PWD/build/testcfg" odin test tests -define:ODIN_TEST_THREADS=1 -define:ODIN_TEST_TRACK_MEMORY=false $crt -out:"build/spicy-tests$EXE"
+          SPICY_CONFIG_DIR="$PWD/build/testcfg" odin test tests -define:ODIN_TEST_THREADS=1 -define:ODIN_TEST_TRACK_MEMORY=false -out:"build/spicy-tests$EXE"
 
       - name: Build
         if: runner.os == 'Linux'

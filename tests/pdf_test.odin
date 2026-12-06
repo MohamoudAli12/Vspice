@@ -41,7 +41,7 @@ pdf_writer :: proc(t: ^testing.T) {
 	for l, i in strings.split_lines(xref[5:strings.index(xref, "trailer")], context.temp_allocator) {
 		if i == 0 || len(l) < 18 || strings.has_suffix(strings.trim_space(l), "f") do continue
 		off, _ := strconv.parse_int(l[:10])
-		testing.expectf(t, strings.has_prefix(data[off:], C.tcat(strconv.write_int(make([]u8, 20, context.temp_allocator), i64(n + 1), 10), " 0 obj")), "object %d at %d", n + 1, off)
+		testing.expectf(t, strings.has_prefix(data[off:], C.tcat(strconv.itoa(make([]u8, 20, context.temp_allocator), n + 1), " 0 obj")), "object %d at %d", n + 1, off)
 		n += 1
 	}
 	testing.expect(t, n == 9, "seven objects and a page with its content")
