@@ -1857,14 +1857,17 @@ if command -v ngspice >/dev/null 2>&1; then
 	sed 's/:value "1k" :at \[400 0\]/:value "1k bad=(" :at [400 0]/' "$work/fet.edn" >"$work/bad.edn"
 	check "failed run, no stale" "$bin" --text --run "$work/bad.edn" "without results"
 	check "ngspice transient"  "$bin" --text --run "$work/rc_lowpass.edn" "Transient Analysis"
-	# a raw file's values are read only when the free memory has room for them (warned of past half of it)
-	check "memory: refused"    env SPICY_FREE_MEMORY=1 "$bin" --text --run "$work/rc_lowpass.edn" "warning: Not loaded: time, v(n001), v(out), i(v1) and 3 more of rc_lowpass.raw need 59 kB of memory, and 1 B is free"
-	check "memory: warned"     env SPICY_FREE_MEMORY=100k "$bin" --text --run "$work/rc_lowpass.edn" "warning: Loaded time, v(n001), v(out), i(v1) and 3 more of rc_lowpass.raw: 59 kB of memory, more than half of the 100 kB that was free."
-	check "memory: still read" env SPICY_FREE_MEMORY=100k "$bin" --text --run "$work/rc_lowpass.edn" "  v(out)                       3.594 mV"
+	# a raw file's values are read only when the free memory has room for them (warned of past half of it);
+	# .options interp: tstop/tstep+1 points from every ngspice version (its own steps differ between them)
+	sed 's/:text ".tran 20u"/:text ".tran 20n 20u\\n.options interp"/' "$work/rc_lowpass.edn" >"$work/rc_interp.edn"
+	check "memory: refused"    env SPICY_FREE_MEMORY=1 "$bin" --text --run "$work/rc_interp.edn" "warning: Not loaded: time, v(n001), v(out), i(v1) and 3 more of rc_interp.raw need 56.1 kB of memory, and 1 B is free"
+	check "memory: warned"     env SPICY_FREE_MEMORY=100k "$bin" --text --run "$work/rc_interp.edn" "warning: Loaded time, v(n001), v(out), i(v1) and 3 more of rc_interp.raw: 56.1 kB of memory, more than half of the 100 kB that was free."
+	# its values listed (the digits are the ngspice version's)
+	check "memory: still read" env SPICY_FREE_MEMORY=100k "$bin" --text --run "$work/rc_interp.edn" "  v(out)                       "
 	# the last run's results loaded without running again (sim/load-results): what --run lists;
 	# a warning when the circuit was changed since; an error when it never ran
 	check "load results"       "$bin" --text --do "$work/rc_lowpass.edn" sim/load-results "(loaded, not run again)"
-	check "load results: values" "$bin" --text --do "$work/rc_lowpass.edn" sim/load-results "  v(out)                       3.594 mV"
+	check "load results: values" "$bin" --text --do "$work/rc_lowpass.edn" sim/load-results "  v(out)                       "
 	check "load results: a .step" "$bin" --text --do "$work/step.edn" sim/run "3 plots"
 	check "load results: its steps" "$bin" --text --do "$work/step.edn" sim/load-results "3 plots of the run of"
 	check "load results: pdf"  "$bin" --do "$work/step.edn" file/export-pdf "$work/step-last.pdf" --last-results "(loaded, not run again)"
