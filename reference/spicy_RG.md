@@ -23,6 +23,8 @@ Contents
    - 4.1 Noise results
    - 4.2 Integrated noise
    - 4.3 FRA results
+   - 4.4 PDF export
+   - 4.5 The waveform window and results files
 5. Command line
 6. Simulator support
    - 6.1 PSpice and LTspice models
@@ -654,9 +656,67 @@ waveform page says that the waveforms are of the circuit before the change, and 
 Simulation part. The text is in the PDF's standard fonts (Helvetica, Courier), so a few signs are
 written out: Ω as Ohm, √ as rt (nV/rtHz).
 
+### 4.5 The waveform window and results files
+
+*View › Waveforms in their own window* (**Ctrl+Shift+W**, *Pop out* above the plots) moves a
+schematic's waveforms into a window of their own. That window is a separate process, the same
+program started as `spicy --waves --link`. A crash there (a raw file it cannot cope with, a bug in
+the plotting) leaves the schematic's process running. The schematic shows a message, keeps the
+traces, and does not draw the waveforms in its own window straight away, in case what crashed
+the viewer would crash it too. *View › Waveforms in their own window* starts a new viewer;
+*View › Waveforms* shows them in the main window. If the schematic's process ends instead, the
+viewer stays open with its waveforms, as a viewer of results files.
+
+The schematic sends its viewer what it needs on the viewer's standard input:
+
+- when the window opens: the schematic, its traces and its simulator;
+- after each run, or *Simulate › Load last results*: the schematic again. The viewer reads the
+  run's results from the run folder (§4) as *Load last results* does, and works out the `.meas`
+  and `.plot` directives itself;
+- each probe click: the trace (a click with Ctrl: a new pane).
+
+The viewer sends its traces and panes back when they change. They are saved in the schematic's
+file, and they are what the main window shows when the waveforms come back. Closing the window
+(or its *Dock* button, or *View › Back into the schematic's window*) puts the waveforms back into
+the main window. While a run is going, the window shows its results when the run ends, not as
+they are written. The waveform pane inside the main window draws them as it always has. Both
+processes save spicy's state file (`prefs.edn`): each writes only the entries it has changed, so
+the window's place (`:wave-window`) and the schematic's tabs never overwrite each other.
+`:waveform :pop-out-full-screen true` in `settings.edn` opens the window full screen.
+
+**Results files.** `spicy --waves FILE …`, *File › Open results…* (**Ctrl+Shift+O**), or a file
+dropped on a window of spicy opens results files in a viewer of their own, a tab each. Opening one
+from the schematic's window starts that viewer; in the viewer, the file gets a tab there.
+
+| File | What is read |
+|---|---|
+| `.raw` | the plots of a raw file: ngspice, Xyce, VACASK, LTspice saved as ASCII; binary or ASCII. Noise spectra get their units and the integrated noise, as after a run |
+| `.csv` `.tsv` `.txt` | a table of numbers: a column per signal, the first the sweep |
+
+A table's cells are separated by tabs, semicolons, commas or spaces, whichever its first row
+has, in that order; with semicolons a comma is a decimal point (`1,5;2,3`). A first row that is
+not all numbers names the columns; without one they are `x`, `col2`, `col3` … Blank lines and
+lines starting with `#` or `;` are skipped, and an empty cell is a gap in the trace. The
+sweep's name says the analysis: `time` a transient, `freq…` (or any complex column) an AC
+analysis, anything else a DC sweep. Complex values are read in three forms:
+
+- LTspice's *Export data as text* of an AC analysis: `(-3.0103dB,-45°)`, or `(0.5,-0.5)` (real,
+  imaginary);
+- spicy's *Export CSV* of all vectors (no traces shown): `mag(X)` and `ph(X)`, a magnitude and a
+  phase in degrees;
+- the viewer's *Export CSV* of an AC trace: `X` (dB) and `ph(X)`.
+
+Numbers may have engineering suffixes (`2.2k`, `0.25m`). A file opens with nothing plotted. The
+*Signals…* list above the plot, beside the analysis, holds the analysis's signals: picking one
+plots it, in the selected pane, and picking it again takes it away. A dot marks those plotted.
+*+ Trace* takes an expression of them (§3), such as `V(out)/V(in)` or `db(V(out))`. **F5** (or
+*File › Reload*) reads the file again. The traces stay, as they do when a schematic runs again
+(`:waveform :keep-traces`).
+
 ## 5 Command line
 
 ```
+spicy --waves [file.raw | file.csv …]      the waveform viewer by itself (§4.5)
 spicy --run <file> [--sim <id>] [--csv out.csv] [--points] [--edn | --json | --text]
 spicy --run <file> --trace 'EXPR' [--trace 'EXPR' …]
 spicy --do <file> file/export-pdf [out.pdf] [--sim <id>] [--parts PART,…] [--trace 'EXPR' …]

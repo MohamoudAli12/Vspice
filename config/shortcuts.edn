@@ -21,6 +21,8 @@
  ;; ---- File
  :file/new            "Ctrl+N"
  :file/open           "Ctrl+O"
+ :file/open-results   "Ctrl+Shift+O"   ; File › Open results… (.raw, .csv): the waveform viewer
+ :file/reload         nil              ; the waveform viewer: its results read again (F5 there too)
  :file/import-model   nil              ; File › Import SPICE model…
  :file/import-veriloga nil             ; File › Import Verilog-A device…
  :file/save           "Ctrl+S"
@@ -80,7 +82,7 @@
  :wave/clear          nil
  :wave/export-csv     nil
  :wave/next-plot      "Tab"            ; next analysis of the run (op, tran, ac …)
- :wave/pop-out        "Ctrl+Shift+W"   ; waveforms in their own window (again: back into the main window)
+ :wave/pop-out        "Ctrl+Shift+W"   ; waveforms in their own window, a process of its own (again: back into the main window)
  :view/full-screen    "F11"            ; the window you are in; Esc also leaves full screen in the waveform window
 
  ;; ---- Help

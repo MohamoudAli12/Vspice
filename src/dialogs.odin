@@ -65,14 +65,14 @@ dialog_open :: proc(k: Dialog_Kind) {
 	dl := &app.dlg
 	dl.kind = k
 	dl.first_frame = true
-	// a dialog asked for in a waveform window shows there; from the parts window, in the main
-	// one, but for the model table (a group of models clicked there) and its datasheet picker:
-	// the main window may be behind the parts window, or on another screen
+	// a dialog asked for in the parts window shows in the main one, but for the model table (a
+	// group of models clicked there) and its datasheet picker: the main window may be behind the
+	// parts window, or on another screen
 	app.dlg_win = 0
-	if p := cur_popout; p != nil && (p.kind == .Waves || k == .Model_Table || k == .Pick_Datasheet) do app.dlg_win = p.doc_id
+	if p := cur_popout; p != nil && (k == .Model_Table || k == .Pick_Datasheet) do app.dlg_win = p.doc_id
 	dl.pick = 0
 	switch k {
-	case .Open, .Save_As, .Export_Netlist, .Export_CSV, .Export_Pdf, .Import_Model, .Import_Veriloga, .Import_Models, .Import_Asc, .Import_Netlist, .Pick_Program, .Pick_Datasheet, .Datasheet_Picture, .Datasheet_Save_As:
+	case .Open, .Open_Results, .Save_As, .Export_Netlist, .Export_CSV, .Export_Pdf, .Import_Model, .Import_Veriloga, .Import_Models, .Import_Asc, .Import_Netlist, .Pick_Program, .Pick_Datasheet, .Datasheet_Picture, .Datasheet_Save_As:
 		clear(&dl.multi)
 		dl.multi_last = -1
 		start := pref_get("last-dir", "")
@@ -519,7 +519,7 @@ draw_dialog :: proc() {
 	d := doc()
 	switch dl.kind {
 	case .None:
-	case .Open, .Save_As, .Export_Netlist, .Export_CSV, .Export_Pdf, .Import_Model, .Import_Veriloga, .Import_Models, .Import_Asc, .Import_Netlist, .Pick_Program, .Pick_Datasheet, .Datasheet_Picture, .Datasheet_Save_As: draw_file_dialog(d)
+	case .Open, .Open_Results, .Save_As, .Export_Netlist, .Export_CSV, .Export_Pdf, .Import_Model, .Import_Veriloga, .Import_Models, .Import_Asc, .Import_Netlist, .Pick_Program, .Pick_Datasheet, .Datasheet_Picture, .Datasheet_Save_As: draw_file_dialog(d)
 	case .Pdf_Options: draw_pdf_options(d)
 	case .Import_Many: draw_import_many()
 	case .Part_Picker: draw_part_picker(d)
@@ -560,6 +560,7 @@ draw_file_dialog :: proc(d: ^Doc) {
 	t := ""
 	#partial switch dl.kind {
 	case .Open: t = "Open a schematic"; exts = {"edn", "asc", "cir", "net", "sp", "spice", "ckt", "spi"}
+	case .Open_Results: t = "Open results in the waveform viewer: a raw file (.raw) or a table (.csv .tsv .txt)"; exts = RESULT_EXTS
 	case .Save_As: t = "Save the schematic"; exts = {"edn"}
 	case .Export_Netlist: t = "Export the netlist"; exts = {"cir", "net", "sp", "sim"}
 	case .Export_CSV: t = "Export the waveforms as CSV"; exts = {"csv"}
@@ -673,7 +674,7 @@ draw_file_dialog :: proc(d: ^Doc) {
 	}
 	scroll_end("dlg.files", lr, f32(len(dirs) + len(files)) * ih)
 	if len(picked) > 0 do set_str(&dl.name, picked)
-	ok_label := "Open" if dl.kind == .Open else "Import" if dl.kind == .Import_Model || dl.kind == .Import_Veriloga || dl.kind == .Import_Asc || dl.kind == .Import_Netlist else "Use" if dl.kind == .Pick_Program || dl.kind == .Pick_Datasheet || dl.kind == .Datasheet_Picture else "Save"
+	ok_label := "Open" if dl.kind == .Open || dl.kind == .Open_Results else "Import" if dl.kind == .Import_Model || dl.kind == .Import_Veriloga || dl.kind == .Import_Asc || dl.kind == .Import_Netlist else "Use" if dl.kind == .Pick_Program || dl.kind == .Pick_Datasheet || dl.kind == .Datasheet_Picture else "Save"
 	if multi do ok_label = fmt.tprintf("Import %d", len(dl.multi))
 	res := buttons(&bot, ok_label, true, len(dl.multi) > 0 if multi else len(dl.name) > 0)
 	if opened do res = 1
@@ -708,6 +709,9 @@ draw_file_dialog :: proc(d: ^Doc) {
 		#partial switch kind {
 		case .Open, .Import_Asc, .Import_Netlist:
 			open_file(p)
+		case .Open_Results:
+			if viewer.on do viewer_open_file(p)
+			else do viewer_open_files({p})
 		case .Datasheet_Picture:
 			dsed_picture_loaded(p)
 			return
@@ -1471,11 +1475,15 @@ draw_trace_dialog :: proc(d: ^Doc) {
 	r := row(&b)
 	text_field("dlg.expr", r, &dl.name, "V(out)   I(R1)   V(a,b)   V(out)/V(in)   db(V(out))")
 	if ui.focus == id_of("dlg.expr") do set_str(&dl.name, string(ui.edit_buf[:]))
-	// net names as hints
-	ni := nets_build(&d.sch, S.net_prefix)
+	// net names as hints; without a schematic (a results file in the viewer) the run's signals
 	names := make([dynamic]string, context.temp_allocator)
-	for n in ni.names do if n != "0" do append(&names, tcat("V(", n, ")"))
-	for c in d.sch.comps do append(&names, tcat("I(", c.ref, ")"))
+	if len(d.sch.comps) > 0 {
+		ni := nets_build(&d.sch, S.net_prefix)
+		for n in ni.names do if n != "0" do append(&names, tcat("V(", n, ")"))
+		for c in d.sch.comps do append(&names, tcat("I(", c.ref, ")"))
+	} else if d.wave.plot_idx >= 0 && d.wave.plot_idx < len(d.run.plots) {
+		for n in plot_signals(&d.run.plots[d.wave.plot_idx]) do append(&names, n)
+	}
 	hint := strings.join(names[:min(len(names), 40)], "  ", context.temp_allocator)
 	draw_wrapped(tcat("Functions: db ph mag re im abs sqrt exp ln log10 d (derivative) int (integral) min max if(cond, a, b). Signals: ", hint), cut_top(&b, b.h - fs() - 20), th.muted, fs(0.9))
 	res := buttons(&b, "OK", true, len(strings.trim_space(dl.name)) > 0)

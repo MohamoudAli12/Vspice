@@ -3,6 +3,8 @@ package spicy
 import "core:fmt"
 import "core:log"
 import os "core:os"
+import "core:strconv"
+import "core:strings"
 
 // Set by make with a leading "v" (-define:SPICY_VERSION=v2026-11): -define reads values made of
 // digits and dashes as numbers, the "v" keeps it a string. It is stripped here.
@@ -15,6 +17,9 @@ HELP :: `spicy – schematic editor and waveform viewer for ngspice, Xyce and VA
 
 usage:
   spicy [file.edn | file.asc ...]          open schematics in the GUI (.asc = LTspice, imported)
+  spicy --waves [file.raw | file.csv ...]  the waveform viewer by itself: simulation results (raw
+                                           files of ngspice, Xyce, VACASK, LTspice ASCII) and tables
+                                           (CSV, TSV, LTspice's text export), a tab each
   spicy --netlist <file> [--sim <id>]      print the netlist (id: ngspice, xyce, vacask, …)
   spicy --run <file> [--sim <id>] [--csv out.csv]
                                            simulate without the GUI and list (or save) the results
@@ -104,6 +109,25 @@ main :: proc() {
 	if len(log_err) > 0 do log.warn(log_err)
 	log.debugf("spicy %s (%s/%s), log level %s, log file %s", SPICY_VERSION, ODIN_OS, ODIN_ARCH, level_name(log_level()), log_file_path())
 	log.debugf("arguments: %v", rest)
+	if len(rest) > 0 && rest[0] == "--waves" {
+		// the waveform viewer, a process of its own (wave_link.odin)
+		load_config()
+		viewer.on = true
+		files := make([dynamic]string)
+		for a in rest[1:] {
+			switch {
+			case a == "--link": viewer.linked = true
+			case strings.has_prefix(a, "--beside="):
+				for f, i in strings.split(a[len("--beside="):], ",", context.temp_allocator) do if i < 4 {
+					n, _ := strconv.parse_int(f)
+					viewer.beside[i] = i32(n)
+				}
+			case: append(&files, a)
+			}
+		}
+		gui_main(files[:])
+		return
+	}
 	if len(rest) > 0 && cli_main(rest) do return
 	load_config()
 	gui_main(rest[:])

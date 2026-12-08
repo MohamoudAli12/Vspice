@@ -1158,3 +1158,99 @@ spice_expressions_test :: proc(t: ^testing.T) {
 	testing.expect_value(t, err, "")
 	testing.expect_value(t, len(vals), 3)
 }
+
+@(test)
+// The waveform viewer's tables: CSV with a header, LTspice's text export of an AC analysis,
+// spicy's own Export CSV (magnitude and phase columns), and a table without a header.
+results_table_test :: proc(t: ^testing.T) {
+	setup()
+	p, err := C.results_table_parse("time,V(out),I(R1)\n0,0,1e-3\n1e-3,0.5,\"0.5e-3\"\n2e-3,0.75,0.25m\n", "t.csv")
+	testing.expect_value(t, err, "")
+	testing.expect_value(t, C.plot_kind(&p), "tran")
+	testing.expect_value(t, p.npoints, 3)
+	testing.expect_value(t, len(p.vecs), 3)
+	testing.expect(t, p.vecs[0].unit == "s" && p.vecs[1].unit == "V" && p.vecs[2].unit == "A")
+	testing.expect(t, near(p.vecs[2].re[2], 0.25e-3, 1e-12) && near(p.vecs[1].re[1], 0.5, 1e-12))
+
+	// LTspice: tabs, "(dB,°)" cells; -3.0103 dB at -45° is 0.5 - 0.5j
+	q, qerr := C.results_table_parse("Freq.\tV(out)\n10\t(0dB,0°)\n1000\t(-3.0103dB,-45°)\n", "ac.txt")
+	testing.expect_value(t, qerr, "")
+	testing.expect_value(t, C.plot_kind(&q), "ac")
+	testing.expect(t, q.complex)
+	testing.expect(t, q.vecs[0].unit == "Hz")
+	testing.expect(t, near(q.vecs[1].re[1], 0.5, 1e-4) && near(q.vecs[1].im[1], -0.5, 1e-4))
+
+	// magnitude and phase columns: one complex vector (linear "mag(X)", dB "X" with "ph(X)")
+	m, merr := C.results_table_parse("\"frequency\",\"mag(v(out))\",\"ph(v(out))\",\"V(in)\",\"ph(V(in))\"\n1,2,90,20,0\n", "m.csv")
+	testing.expect_value(t, merr, "")
+	testing.expect_value(t, len(m.vecs), 3)
+	testing.expect(t, m.vecs[1].name == "v(out)" && near(m.vecs[1].im[0], 2, 1e-9) && math.abs(m.vecs[1].re[0]) < 1e-9)
+	testing.expect(t, m.vecs[2].name == "V(in)" && near(m.vecs[2].re[0], 10, 1e-9))
+
+	// no header, semicolons, a missing cell
+	n, nerr := C.results_table_parse("# a comment\n0;1\n1;\n2;3\n", "n.csv")
+	testing.expect_value(t, nerr, "")
+	testing.expect(t, n.vecs[0].name == "x" && n.vecs[1].name == "col2" && math.is_nan(n.vecs[1].re[1]))
+
+	_, e1 := C.results_table_parse("time,V(out)\n0,abc\n", "bad.csv")
+	testing.expect(t, strings.contains(e1, "line 2") && strings.contains(e1, "abc"))
+	_, e2 := C.results_table_parse("time\n1\n", "one.csv")
+	testing.expect(t, strings.contains(e2, "two columns"))
+
+	// a column named after an expression (the viewer's Export CSV of an AC trace): plotted as
+	// the column, not worked out from V(N001) and I(FB1), which the file does not have
+	pz, ez := C.results_table_parse("\"frequency\",\"V(N001)/I(FB1)\",\"ph(V(N001)/I(FB1))\"\n1000,20,90\n2000,26,90\n", "z.csv")
+	testing.expect_value(t, ez, "")
+	rz := C.expr_eval("V(N001)/I(FB1)", &pz, nil, nil)
+	testing.expect_value(t, rz.err, "")
+	// 20 dB at 90°: 10j
+	testing.expect(t, len(rz.re) == 2 && len(rz.im) == 2 && abs(rz.re[0]) < 1e-9 && near(rz.im[0], 10, 1e-9))
+
+	// the same rows for points pasted into the datasheet editor: decimal commas with semicolons
+	pts, bad := C.parse_points("1,5;2,3\n4;5\n; a comment\nx;y\n")
+	testing.expect_value(t, bad, 1)
+	testing.expect(t, len(pts) == 2 && near(pts[0][0], 1.5, 1e-12) && near(pts[0][1], 2.3, 1e-12) && pts[1] == {4, 5})
+	pts2, bad2 := C.parse_points("1 2\n3\t4\n5,  6\n")
+	testing.expect(t, bad2 == 0 && len(pts2) == 3 && pts2[1] == {3, 4})
+}
+
+@(test)
+// The messages between a schematic and its waveform window: whole ones only, in order, with
+// any bytes (new lines) in them.
+link_message_test :: proc(t: ^testing.T) {
+	lr: C.Link_Reader
+	defer delete(lr.buf)
+	msg := "trace 6\nV(out)open 8\n{:a \"\n\"}"
+	// in two pieces: the second message is not whole after the first
+	append(&lr.buf, ..transmute([]u8)msg[:20])
+	name, payload, ok := C.link_next(&lr)
+	testing.expect(t, ok && name == "trace" && payload == "V(out)")
+	_, _, ok = C.link_next(&lr)
+	testing.expect(t, !ok)
+	append(&lr.buf, ..transmute([]u8)msg[20:])
+	name, payload, ok = C.link_next(&lr)
+	testing.expect(t, ok && name == "open" && payload == "{:a \"\n\"}")
+	_, _, ok = C.link_next(&lr)
+	testing.expect(t, !ok)
+}
+
+@(test)
+// Two spicy processes (a schematic's, a waveform viewer's) save prefs.edn: each writes what it
+// changed, and keeps what the other wrote since it read the file.
+prefs_merge_test :: proc(t: ^testing.T) {
+	setup()
+	path := C.prefs_path()
+	old, had := C.read_text(path, context.temp_allocator)
+	defer if had do C.write_text(path, old)
+	else do os.remove(path)
+	C.write_text(path, "{:mine \"0\" :theirs \"0\"}\n")
+	C.prefs_load()
+	C.pref_put("mine", "1")
+	// the other process, meanwhile
+	C.write_text(path, "{:mine \"0\" :theirs \"2\" :new \"3\"}\n")
+	C.prefs_save()
+	text, _ := C.read_text(path, context.temp_allocator)
+	testing.expect(t, strings.contains(text, ":mine \"1\""))
+	testing.expect(t, strings.contains(text, ":theirs \"2\""))
+	testing.expect(t, strings.contains(text, ":new \"3\""))
+}

@@ -978,7 +978,7 @@ context_pick :: proc(d: ^Doc, idx: int) {
 		case 6: probe_comp(d, h.idx, -1, false, false)
 		case 7:
 			ni := nets_build(&d.sch, S.net_prefix)
-			for n in ni.pin_net[h.idx] do if ni.names[n] != "0" do wave_add_trace(&d.wave, fmt.tprintf("V(%s)", ni.names[n]), false)
+			for n in ni.pin_net[h.idx] do if ni.names[n] != "0" do doc_add_trace(d, fmt.tprintf("V(%s)", ni.names[n]), false)
 		case 9:
 			if sym := symbol_find(d.sch.comps[h.idx].sym); sym != nil && sym.kind == .Part do symed_open(sym, d, h.idx)
 		case 10:
@@ -992,7 +992,7 @@ context_pick :: proc(d: ^Doc, idx: int) {
 		case 0:
 			ni := nets_build(&d.sch, S.net_prefix)
 			n := ni.wire_net[h.idx]
-			if ni.names[n] != "0" do wave_add_trace(&d.wave, fmt.tprintf("V(%s)", ni.names[n]), false)
+			if ni.names[n] != "0" do doc_add_trace(d, fmt.tprintf("V(%s)", ni.names[n]), false)
 		case 1:
 			w := d.sch.wires[h.idx]
 			p := w.a
@@ -1287,7 +1287,7 @@ probe_comp :: proc(d: ^Doc, ci, pin: int, power, new_pane: bool) {
 			if b == "0" do expr = fmt.tprintf("V(%s)*I(%s)", a, c.ref)
 		}
 	}
-	wave_add_trace(&d.wave, expr, new_pane)
+	doc_add_trace(d, expr, new_pane)
 }
 
 @(private = "file")
@@ -1319,11 +1319,11 @@ interact_probe :: proc(d: ^Doc, v: View, ni: ^Net_Info, hit: Hit, hover_net: int
 			a := ni.names[d.probe_from]
 			if hover_net >= 0 && hover_net != d.probe_from {
 				b := ni.names[hover_net]
-				if b == "0" do wave_add_trace(&d.wave, fmt.tprintf("V(%s)", a), new_pane)
-				else if a == "0" do wave_add_trace(&d.wave, fmt.tprintf("-V(%s)", b), new_pane)
-				else do wave_add_trace(&d.wave, fmt.tprintf("V(%s,%s)", a, b), new_pane)
+				if b == "0" do doc_add_trace(d, fmt.tprintf("V(%s)", a), new_pane)
+				else if a == "0" do doc_add_trace(d, fmt.tprintf("-V(%s)", b), new_pane)
+				else do doc_add_trace(d, fmt.tprintf("V(%s,%s)", a, b), new_pane)
 			} else if a != "0" {
-				wave_add_trace(&d.wave, fmt.tprintf("V(%s)", a), new_pane)
+				doc_add_trace(d, fmt.tprintf("V(%s)", a), new_pane)
 			} else {
 				status("that is ground (0 V)")
 			}

@@ -23,13 +23,25 @@ run() { # screenshot name, actions[, schematic]
 run start ""
 if command -v ngspice >/dev/null 2>&1; then
 	run probed "sim/run;trace:V(out);trace:I(R1);wave/cursor1;wave/cursor2"
-	# the waveforms in their own window (screenshot popout-waves.png), then docked from inside it
+	# the waveforms in their own window, a process of its own (screenshot popout-waves.png), then
+	# docked from inside it: the traces changed there come back (V(out) removed, I(R1) added)
 	run popout "sim/run;trace:V(out);wave/pop-out"
-	run docked "sim/run;trace:V(out);wave/pop-out;in-waves:wave/pop-out" || {
+	run docked "sim/run;trace:V(out);wave/pop-out;in-waves:wave/clear;in-waves:trace:I(R1);in-waves:wave/pop-out" || {
 		echo "FAIL: docking the waveform window from inside it (exit $?)"
 		tail -20 "$work/log.txt"
 		exit 1
 	}
+	# the waveform window crashes: the schematic's process goes on, and says so
+	run crashed "sim/run;trace:V(out);wave/pop-out;in-waves:crash" || {
+		echo "FAIL: the schematic's process ended with its waveform window (exit $?)"
+		tail -20 "$work/log.txt"
+		exit 1
+	}
+	if ! grep -q "waveform viewer of rc_lowpass.edn stopped (it crashed" "$work/cfg/state/spicy.log" || [ ! -f "$work/crashed.png" ]; then
+		echo "FAIL: a crash of the waveform window was not noticed by the schematic's process"
+		grep -i "viewer\|crash" "$work/cfg/state/spicy.log" | tail -5
+		exit 1
+	fi
 	# the spectrum of V(out) in a pane of its own
 	run fft "sim/run;trace:V(out);fft:V(out)"
 	# right-click on the plot: the menu with "FFT of V(out)", and in the spectrum pane its settings
@@ -37,7 +49,7 @@ if command -v ngspice >/dev/null 2>&1; then
 	run fftpanemenu "sim/run;trace:V(out);fft:V(out);rclick:0.5,0.36"
 	# double-click on the plot: the marker / cursor menu
 	run dblclick "sim/run;trace:V(out);dblclick:0.5,0.25"
-	shots="start probed popout popout-waves docked fft fftmenu fftpanemenu dblclick"
+	shots="start probed popout popout-waves docked crashed fft fftmenu fftpanemenu dblclick"
 else
 	echo "ngspice is not installed: no simulation screenshot"
 	shots="start"
@@ -54,6 +66,28 @@ if ! grep -q "placing zener with the model 1N4733" "$work/cfg/state/spicy.log"; 
 	grep -i "placing\|error" "$work/cfg/state/spicy.log" | tail -5
 	exit 1
 fi
+# the waveform viewer by itself: a table (CSV) and an LTspice text export of an AC analysis
+printf 'time,V(out),I(R1)\n0,0,1e-3\n1e-3,0.5,0.5e-3\n2e-3,0.75,0.25e-3\n3e-3,0.875,0.125e-3\n' >"$work/t.csv"
+printf 'Freq.\tV(out)\n10\t(0dB,0\xc2\xb0)\n1000\t(-3.0103dB,-45\xc2\xb0)\n100000\t(-40dB,-89.4\xc2\xb0)\n' >"$work/ac.txt"
+xvfb=()
+command -v xvfb-run >/dev/null 2>&1 && xvfb=(xvfb-run -a -s "-screen 0 1600x1000x24")
+SPICY_SCREENSHOT="$work/viewer.png" timeout 120 "${xvfb[@]}" "$bin" --waves "$work/t.csv" "$work/ac.txt" >>"$work/log.txt" 2>&1
+if [ ! -f "$work/viewer.png" ] || ! grep -q "(waves) .*ac.txt: 1 plot" "$work/cfg/state/spicy.log"; then
+	echo "FAIL: spicy --waves did not open a CSV file and an LTspice text export"
+	grep -i "(waves)" "$work/cfg/state/spicy.log" | tail -5
+	exit 1
+fi
+shots="$shots viewer"
+# two panes, then Remove (legend menu) of the second pane's only trace: the pane goes with it, in
+# the frame that still had the mouse over it (an index out of range once)
+SPICY_ACTIONS="trace:V(out);pane:I(R1);rclick:0.08,0.534;click:0.12,0.73" SPICY_SCREENSHOT="$work/viewer-remove.png" \
+	timeout 120 "${xvfb[@]}" "$bin" --waves "$work/t.csv" >>"$work/log.txt" 2>&1
+if [ ! -f "$work/viewer-remove.png" ] || grep -q "out of range" "$work/log.txt"; then
+	echo "FAIL: removing the last trace of a pane crashed the waveform viewer"
+	grep -E "out of range|FATAL" "$work/log.txt" | tail -3
+	exit 1
+fi
+shots="$shots viewer-remove"
 # typed into the picker's search as it opens: the Zener tile with the one model it matches, the
 # table with that search, and a double-click on its row places it
 run search "place/component;type:1N4742;click:0.307,0.33;dblclick:0.3,0.254"

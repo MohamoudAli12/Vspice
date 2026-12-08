@@ -513,11 +513,14 @@ wave_is_plot_trace :: proc(r: ^Run, expr: string) -> bool {
 	return false
 }
 
-@(private = "file")
-wave_trace_shown :: proc(w: ^Wave_View, expr: string) -> bool {
-	for &p in w.panes do if p.fft == nil do for t in p.traces do if strings.equal_fold(t.expr, expr) do return true
-	return false
+// Where the trace of expr is (not in a spectrum pane): {-1, -1} if it is not shown.
+wave_find_trace :: proc(w: ^Wave_View, expr: string) -> Wave_Sel {
+	for &p, pi in w.panes do if p.fft == nil do for t, ti in p.traces do if strings.equal_fold(t.expr, expr) do return {pi, ti}
+	return {-1, -1}
 }
+
+@(private = "file")
+wave_trace_shown :: proc(w: ^Wave_View, expr: string) -> bool {return wave_find_trace(w, expr).pane >= 0}
 
 // A run finished, or its first plots were written (run_live): show its results. shown: the run's
 // plots were shown while it ran (its traces, probed meanwhile, stay).
@@ -1103,6 +1106,13 @@ draw_waves :: proc(d: ^Doc, r: Rect) {
 		msg := "Run the simulation (F5), then click on wires and parts to see their waveforms."
 		if d.run.state == .Done do msg = "Click a wire for its voltage, a part for its current. Drag between two wires for a difference."
 		if d.run.state == .Running do msg = "Simulating …"
+		if viewer_results_doc(d) {
+			msg = "Open a raw file (.raw) or a table (.csv): File › Open results…, or drop it here."
+			if d.run.state == .Done && w.plot_idx >= 0 && w.plot_idx < len(d.run.plots) {
+				msg = "Pick a signal to plot from the Signals list above (+ Trace for an expression of them: V(out)/V(in), db(…) …)."
+			}
+			if d.run.state == .Failed do msg = d.run.message
+		} else if viewer.linked && viewer.waiting do msg = "Simulating …"
 		text_in(body, msg, th.w_text, 1, fsz * 1.1)
 		w.panes[0].rect = body
 		wave_mouse_pane = -1
@@ -1756,6 +1766,25 @@ draw_wave_header :: proc(d: ^Doc, r: Rect) {
 			}
 		}
 		cut_left(&b, 6)
+		// a results file: its signals in a list, a pick plots one (or takes it away again)
+		if viewer_results_doc(d) && w.table == TABLE_NONE && w.plot_idx >= 0 && w.plot_idx < len(d.run.plots) {
+			sigs := plot_signals(&d.run.plots[w.plot_idx])
+			items := make([dynamic]string, context.temp_allocator)
+			append(&items, "Signals…")
+			// a dot for those plotted, a ring for the others (menu_text)
+			for s in sigs do append(&items, tcat("✓ " if wave_find_trace(w, s).pane >= 0 else "   ", s))
+			k := 0
+			if len(sigs) > 0 && combo("wave.signal", cut_left(&b, min(220 * ui_scale, b.w / 3)), items[:], &k) && k > 0 {
+				s := sigs[k - 1]
+				if at := wave_find_trace(w, s); at.pane >= 0 {
+					w.sel = at
+					wave_delete_selected(w)
+				} else {
+					wave_add_trace(w, s, false)
+				}
+			}
+			cut_left(&b, 6)
+		}
 	} else {
 		text_in(cut_left(&b, 200 * ui_scale), "no results yet", th.muted, 0, fsz)
 	}
@@ -1765,9 +1794,9 @@ draw_wave_header :: proc(d: ^Doc, r: Rect) {
 		cut_right(b, 2)
 		return tool_button(id, r, label, true, sel, tip)
 	}
-	if cur_popout != nil {
-		if tbw(&b, "wave.dock", "Dock", "Put the waveforms back into the main window (or close this window)") do run_action("wave/pop-out")
-		fs_label := "Exit full screen" if cur_popout.fullscreen else "Full screen"
+	if viewer.on {
+		if viewer.linked && tbw(&b, "wave.dock", "Dock", "Put the waveforms back into the schematic's window (or close this window)") do run_action("wave/pop-out")
+		fs_label := "Exit full screen" if rl.IsWindowState({.BORDERLESS_WINDOWED_MODE}) else "Full screen"
 		if tbw(&b, "wave.full", fs_label, tcat(fs_label, " (", action_keys_text("view/full-screen"), ")")) do run_action("view/full-screen")
 	} else {
 		if tbw(&b, "wave.popout", "Pop out", tcat("Waveforms in their own window, for another monitor or full screen (", action_keys_text("wave/pop-out"), ")")) do run_action("wave/pop-out")
@@ -1881,6 +1910,9 @@ wave_interact :: proc(d: ^Doc, w: ^Wave_View) {
 			w.dirty = true
 		}
 	}
+	// a menu pick above may have taken panes away (Remove of a pane's last trace, Clear): the
+	// pane found under the mouse before it may be gone
+	if pi >= len(w.panes) do pi = -1
 	// the pane under the mouse works on its own axis (spectrum panes)
 	wave_axis_swap(w, pi)
 	// cursor drags

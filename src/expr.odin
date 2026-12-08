@@ -75,6 +75,12 @@ plot_load_for :: proc(plot: ^Plot, exprs: []string, sch: ^Schematic, sim: ^Simul
 @(private = "file")
 expr_parse :: proc(src: string, ctx: ^Expr_Ctx) -> Expr_Val {
 	p := Parser{src = src, ctx = ctx}
+	// the whole expression is a vector's name: that vector. A table's column can be named after
+	// an expression (the viewer's Export CSV of a trace V(N001)/I(FB1)) whose parts are not in it.
+	if vec_index(ctx.plot, strings.trim_space(src)) > 0 {
+		if v := find_vec(&p, strings.trim_space(src)); v != nil do return vec_val(&p, v)
+		return {}
+	}
 	v := parse_expr(&p)
 	skip_ws(&p)
 	if len(ctx.err) == 0 && p.pos < len(p.src) do ctx.err = fmt.tprintf("unexpected \"%s\"", p.src[p.pos:])

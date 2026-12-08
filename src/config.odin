@@ -69,6 +69,10 @@ state_dir :: proc() -> string {
 
 @(private = "file")
 prefs: map[string]string
+// the keys this process changed: saving writes them over the file as it is then, so that two
+// spicy processes (the schematic's, a waveform viewer's) do not undo each other's
+@(private = "file")
+prefs_changed: map[string]bool
 
 prefs_path :: proc() -> string {return path_join(config_dir(), "prefs.edn")}
 
@@ -82,6 +86,8 @@ put_raw :: proc(key, text: string) {
 	} else {
 		prefs[strings.clone(key, h)] = strings.clone(text, h)
 	}
+	if prefs_changed == nil do prefs_changed = make(map[string]bool, 16, h)
+	if key not_in prefs_changed do prefs_changed[strings.clone(key, h)] = true
 }
 
 prefs_load :: proc() {
@@ -97,17 +103,31 @@ prefs_load :: proc() {
 		k := v.items[i]
 		if k.kind == .Keyword || k.kind == .String do put_raw(k.s, edn_to_string(v.items[i + 1]))
 	}
+	// read, not changed
+	for k in prefs_changed do delete(k, runtime.heap_allocator())
+	clear(&prefs_changed)
 }
 
 prefs_save :: proc() {
+	// the file as it is now (another spicy process may have written it), with this one's changes
+	all := make(map[string]string, 64, context.temp_allocator)
+	if text, ok := read_text(prefs_path(), context.temp_allocator); ok {
+		if v, err := edn_parse(text, context.temp_allocator); len(err) == 0 && v.kind == .Map {
+			for i := 0; i + 1 < len(v.items); i += 2 {
+				k := v.items[i]
+				if k.kind == .Keyword || k.kind == .String do all[k.s] = edn_to_string(v.items[i + 1])
+			}
+		}
+	}
+	for k, val in prefs do if k in prefs_changed || k not_in all do all[k] = val
 	keys := make([dynamic]string, context.temp_allocator)
-	for k in prefs do append(&keys, k)
+	for k in all do append(&keys, k)
 	slice.sort(keys[:])
 	b := strings.builder_make(context.temp_allocator)
 	strings.write_string(&b, ";; spicy state (EDN), written by spicy. Your settings go in settings.edn.\n{")
 	for k, i in keys {
 		if i > 0 do strings.write_string(&b, "\n ")
-		fmt.sbprintf(&b, ":%s %s", k, prefs[k])
+		fmt.sbprintf(&b, ":%s %s", k, all[k])
 	}
 	strings.write_string(&b, "}\n")
 	os.make_directory_all(config_dir())

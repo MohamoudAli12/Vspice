@@ -145,6 +145,13 @@ vec_find :: proc(p: ^Plot, name: string) -> ^Vec {
 	return &p.vecs[k]
 }
 
+// The names of a plot's signals: its vectors but the sweep (the first).
+plot_signals :: proc(p: ^Plot) -> []string {
+	out := make([dynamic]string, context.temp_allocator)
+	for v, k in p.vecs do if k > 0 do append(&out, v.name)
+	return out[:]
+}
+
 // The points whose values are read: all, or those read so far of a plot read in the background.
 plot_points :: proc(p: ^Plot) -> int {return p.avail if p.partial else p.npoints}
 
@@ -619,7 +626,7 @@ raw_note :: proc(msg: string) {
 	append(&raw_notes, strings.clone(msg))
 }
 
-@(private = "file")
+// A vector's unit from its type ("voltage") or, without one, its name (v(out), i(r1), time).
 guess_unit :: proc(name, typ: string) -> string {
 	switch lower(typ) {
 	case "voltage": return "V"

@@ -820,19 +820,11 @@ points_text :: proc(c: ^Curve) -> string {
 }
 
 // Points typed or pasted: "x y" a line, by spaces, tabs, commas or semicolons (with ";",
-// a comma is a decimal point: 1,5;2,3).
+// a comma is a decimal point: 1,5;2,3): table_rows.
 parse_points :: proc(text: string) -> (out: [dynamic][2]f64, bad: int) {
 	out = make([dynamic][2]f64, context.temp_allocator)
-	for l in split_lines(text) {
-		t := strings.trim_space(l)
-		if len(t) == 0 || t[0] == '#' || t[0] == ';' do continue
-		if strings.contains(t, ";") {
-			t, _ = strings.replace_all(t, ",", ".", context.temp_allocator)
-			t, _ = strings.replace_all(t, ";", " ", context.temp_allocator)
-		} else {
-			t, _ = strings.replace_all(t, ",", " ", context.temp_allocator)
-		}
-		f := strings.fields(t, context.temp_allocator)
+	for row in table_rows(text) {
+		f := row.cells
 		if len(f) < 2 {
 			bad += 1
 			continue

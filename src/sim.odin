@@ -548,11 +548,25 @@ run_collect :: proc(r: ^Run, k: int) {
 		if len(nerr) > 0 do append(&r.errs, strings.clone(nerr))
 		else do append(out, np)
 	}
-	if r.dialect == .Vacask {
+	plots_tidy(out, r.dialect)
+	// the plots of a .step run say which value they are for
+	if len(label) > 0 {
+		for &p in out {
+			old := p.name
+			p.name = strings.concatenate({old, " [", label, "]"})
+			delete(old)
+		}
+	}
+}
+
+// What spicy makes of the plots a simulator wrote (a run's, a raw file opened in the waveform
+// viewer): the noise spectra's units and densities, and the integrated noise where the
+// simulator gives none (ngspice has its own, which is used).
+plots_tidy :: proc(out: ^[dynamic]Plot, dialect: Dialect) {
+	if dialect == .Vacask {
 		for &p in out do vacask_noise_density(&p)
 	}
 	for &p in out do noise_units(&p)
-	// the integrated noise, where the simulator gives none (ngspice has its own, which is used)
 	has_totals := false
 	for &p in out do if strings.has_prefix(p.name, "Integrated Noise") do has_totals = true
 	if !has_totals {
@@ -560,14 +574,6 @@ run_collect :: proc(r: ^Run, k: int) {
 		for i in 0 ..< n {
 			if plot_kind(&out[i]) != "noise" do continue
 			if t, ok := noise_totals(&out[i]); ok do append(out, t)
-		}
-	}
-	// the plots of a .step run say which value they are for
-	if len(label) > 0 {
-		for &p in out {
-			old := p.name
-			p.name = strings.concatenate({old, " [", label, "]"})
-			delete(old)
 		}
 	}
 }

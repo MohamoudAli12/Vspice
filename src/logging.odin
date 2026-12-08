@@ -164,6 +164,8 @@ log_proc :: proc(data: rawptr, level: log.Level, text: string, options: log.Opti
 	}
 	src_loc := fmt.tprintf("%s:%d", base_name(location.file_path), location.line) if location.line > 0 else location.file_path
 	msg := strings.trim_right_space(text)
+	// the waveform viewer's process writes into the same log: its lines say so
+	if viewer.on do msg = tcat("(waves) ", msg)
 
 	sync.mutex_lock(&lg.mutex)
 	defer sync.mutex_unlock(&lg.mutex)

@@ -63,7 +63,8 @@ Symbols, models and default settings are built into the binary, so nothing else 
   - `.meas tran vmax MAX V(out) [FROM=1m TO=2m]`, also `MIN`, `AVG`, `RMS`, `PP` (peak to peak) and `INTEG`
   - `.meas tran v2m FIND V(out) AT=2m`
   - `.meas tran tdelay TRIG V(in) VAL=0.5 RISE=1 TARG V(out) VAL=0.9 RISE=1` (time between two crossings; `RISE=`, `FALL=` or `CROSS=`)
-- **Pop-out window** (**Ctrl+Shift+W**): waveforms in their own window, e.g. on a second monitor or full screen.
+- **Waveforms in their own window** (**Ctrl+Shift+W**, or *Pop out* above the plots): a separate spicy process, beside the schematic's window, e.g. on a second monitor or full screen (F11). If it crashes, the schematic keeps running: a message says so, and the traces are kept. If the schematic's process ends, the waveforms stay open. Probing in the schematic adds traces there, each run sends its results, and closing the window puts the waveforms back. The waveform pane inside the main window is unchanged. See `reference/spicy_RG.md` §4.5.
+- **Waveform viewer for results files:** `spicy --waves out.raw data.csv`, *File › Open results…* (**Ctrl+Shift+O**), or drop a file on a spicy window. It opens raw files of ngspice, Xyce, VACASK and LTspice (ASCII), and tables of numbers: CSV, TSV and LTspice's *Export data as text*, including its AC cells `(-3dB,-45°)`. Each file gets its own tab and opens with nothing plotted: pick the signals to plot from the *Signals…* list above the plot (pick one again to take it away), or type an expression with *+ Trace*; **F5** reads the file again.
 - Export the traces to CSV.
 - **Export PDF** (*File* menu): the schematic and its waveforms as the viewer shows them, with the simulator that ran them and its version, the analyses, run time and warnings. You choose what goes in: also every simulator's version, the `.meas` results, the operating point, a part list, the netlist and the simulator's log, in a white page or the theme's colours, on A4 or Letter. It is saved in the schematic's results folder (beside the run's netlist and log) unless you type another path or pick one with *Browse…*. What cannot go in yet is greyed with the reason (not run yet, still running, the run failed, no traces shown). If the circuit was changed after the run, the waveform page says so. See `reference/spicy_RG.md` §4.4.
 
@@ -108,6 +109,7 @@ spicy --set-program vacask /opt/vacask/bin/vacask
 ```sh
 spicy                                   # start the GUI
 spicy circuit.edn other.asc             # open schematics (LTspice files are imported)
+spicy --waves out.raw data.csv          # the waveform viewer by itself: results files and tables
 ```
 
 ### Command line (no GUI)

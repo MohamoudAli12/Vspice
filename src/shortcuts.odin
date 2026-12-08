@@ -44,6 +44,8 @@ Action_Info :: struct {
 ACTION_INFO := [?]Action_Info {
 	{"file/new", "New schematic", .Global, false},
 	{"file/open", "Open a schematic (.edn, LTspice .asc)", .Global, false},
+	{"file/open-results", "Open results (.raw) or a table (.csv) in the waveform viewer", .Global, false},
+	{"file/reload", "The waveform viewer: read its results again (F5 there too)", .Global, false},
 	{"file/save", "Save", .Global, false},
 	{"file/save-as", "Save as…", .Global, false},
 	{"file/close", "Close the schematic", .Global, false},

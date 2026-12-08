@@ -7,8 +7,9 @@ import "base:runtime"
 import rl "vendor:raylib"
 import "vendor:raylib/rlgl"
 
-// Pop-out waveform windows: a schematic's waveforms in an operating-system window of their
-// own, so they can go onto another monitor, be resized freely, or fill a screen (F11).
+// Pop-out windows of the main process: the parts window, in an operating-system window of its
+// own, so that it can go onto another monitor and be resized freely. (A schematic's waveforms
+// in a window of their own are a process of their own: wave_link.odin.)
 //
 // raylib manages one window. The others are made with the GLFW inside raylib's library (the
 // same symbols raylib uses, so there is a single GLFW instance), as in loomer. A pop-out
@@ -20,21 +21,19 @@ import "vendor:raylib/rlgl"
 // The main loop draws the main window, then, after EndDrawing has polled the events of all
 // windows, every pop-out window: popouts_frame.
 
-Popout_Kind :: enum u8 {Waves, Parts}
+Popout_Kind :: enum u8 {Parts}
 
 // doc_id of the parts window (it is not tied to a schematic)
 PARTS_WINDOW :: -1
 
 Popout :: struct {
 	kind:       Popout_Kind,
-	doc_id:     int, // the schematic whose waveforms are shown (PARTS_WINDOW: the parts)
+	doc_id:     int, // PARTS_WINDOW
 	win:        rawptr, // GLFWwindow*
 	batch:      rlgl.RenderBatch,
 	st:         UI_State,
 	inp:        Window_Input,
-	close:      bool, // the window's close button was clicked: dock the waveforms again
-	fullscreen: bool,
-	windowed:   [4]c.int, // x y w h before going full screen
+	close:      bool, // the window's close button was clicked
 	shot:       string, // test hook: save a screenshot of the next frame here
 	test_action: string, // test hook: run this action inside the window's next frame
 }
@@ -84,11 +83,6 @@ GLFW_REPEAT :: 2
 GLFW_DONT_CARE :: -1
 
 @(private = "file")
-Glfw_Vidmode :: struct {
-	width, height, red, green, blue, refresh: c.int,
-}
-
-@(private = "file")
 Glfw_Mouse_Button_Fn :: #type proc "c" (w: rawptr, button, action, mods: c.int)
 @(private = "file")
 Glfw_Pos_Fn :: #type proc "c" (w: rawptr, x, y: f64)
@@ -118,8 +112,8 @@ foreign glfw_rl {
 	glfwGetWindowSize :: proc(w: rawptr, width, height: ^c.int) ---
 	glfwGetWindowPos :: proc(w: rawptr, x, y: ^c.int) ---
 	glfwSetWindowPos :: proc(w: rawptr, x, y: c.int) ---
+	glfwSetWindowSize :: proc(w: rawptr, width, height: c.int) ---
 	glfwSetWindowSizeLimits :: proc(w: rawptr, minw, minh, maxw, maxh: c.int) ---
-	glfwSetWindowMonitor :: proc(w: rawptr, monitor: rawptr, x, y, width, height, refresh: c.int) ---
 	glfwSetWindowUserPointer :: proc(w: rawptr, p: rawptr) ---
 	glfwGetWindowUserPointer :: proc(w: rawptr) -> rawptr ---
 	glfwSetMouseButtonCallback :: proc(w: rawptr, cb: Glfw_Mouse_Button_Fn) -> Glfw_Mouse_Button_Fn ---
@@ -133,9 +127,7 @@ foreign glfw_rl {
 	glfwCreateStandardCursor :: proc(shape: c.int) -> rawptr ---
 	glfwSetCursor :: proc(w: rawptr, cursor: rawptr) ---
 	glfwGetMonitors :: proc(count: ^c.int) -> [^]rawptr ---
-	glfwGetMonitorPos :: proc(m: rawptr, x, y: ^c.int) ---
 	glfwGetMonitorWorkarea :: proc(m: rawptr, x, y, w, h: ^c.int) ---
-	glfwGetVideoMode :: proc(m: rawptr) -> ^Glfw_Vidmode ---
 }
 
 // ---------------------------------------------------------------------------
@@ -245,22 +237,13 @@ popout_of :: proc(doc_id: int) -> ^Popout {
 // The parts window, nil when it is not open.
 parts_window :: proc() -> ^Popout {return popout_of(PARTS_WINDOW)}
 
-// The waveforms of d are shown in a window of their own.
-waves_popped_out :: proc(d: ^Doc) -> bool {return d != nil && popout_of(d.id) != nil}
-
-@(private = "file")
 doc_index :: proc(id: int) -> int {
 	for d, i in app.docs do if d.id == id do return i
 	return -1
 }
 
 @(private = "file")
-popout_title :: proc(p: ^Popout) -> cstring {
-	if p.kind == .Parts do return "Parts – spicy"
-	i := doc_index(p.doc_id)
-	name := doc_title(app.docs[i]) if i >= 0 else "spicy"
-	return cstr(fmt.tprintf("%s – waveforms – spicy", name))
-}
+popout_title :: proc(p: ^Popout) -> cstring {return "Parts – spicy"}
 
 // The rectangle overlaps a monitor's work area enough to be grabbed by its title bar.
 @(private = "file")
@@ -273,35 +256,6 @@ on_some_monitor :: proc(x, y, w: int) -> bool {
 		if x + w > int(mx) + 80 && x < int(mx + mw) - 80 && y >= int(my) - 10 && y < int(my + mh) - 40 do return true
 	}
 	return false
-}
-
-// The monitor holding most of the window (its centre).
-@(private = "file")
-monitor_of :: proc(win: rawptr) -> rawptr {
-	x, y, w, h: c.int
-	glfwGetWindowPos(win, &x, &y)
-	glfwGetWindowSize(win, &w, &h)
-	cx, cy := x + w / 2, y + h / 2
-	n: c.int
-	mons := glfwGetMonitors(&n)
-	if n == 0 do return nil
-	for i in 0 ..< int(n) {
-		mx, my: c.int
-		glfwGetMonitorPos(mons[i], &mx, &my)
-		vm := glfwGetVideoMode(mons[i])
-		if vm == nil do continue
-		if cx >= mx && cx < mx + vm.width && cy >= my && cy < my + vm.height do return mons[i]
-	}
-	return mons[0]
-}
-
-// Opens the waveforms of d in their own window (or raises it). False when it cannot be made.
-popout_open :: proc(d: ^Doc) -> bool {
-	p := popout_create(.Waves, d.id, "wave-window", 1100, 700, 400, 250)
-	if p == nil do return false
-	if S.w_popout_fullscreen do popout_set_fullscreen(p, true)
-	log.infof("waveforms of %s in their own window", doc_title(d))
-	return true
 }
 
 // To the main window (a part picked in the parts window is placed there).
@@ -333,16 +287,6 @@ popout_create :: proc(kind: Popout_Kind, doc_id: int, geo_pref: string, dw, dh, 
 	glfwWindowHint(GLFW_SCALE_TO_MONITOR, 0)
 	k := ui_scale
 	w, h := c.int(dw * k), c.int(dh * k)
-	gx, gy := 0, 0
-	has_geo := false
-	if g, ok := pref_value(geo_pref); ok && edn_is_coll(g) && len(g.items) == 4 {
-		gx, gy = int(edn_num(g.items[0])), int(edn_num(g.items[1]))
-		gw, gh := c.int(edn_num(g.items[2])), c.int(edn_num(g.items[3]))
-		if gw > 200 && gh > 150 {
-			w, h = gw, gh
-			has_geo = true
-		}
-	}
 	rlgl.DrawRenderBatchActive() // flush the main window's batch before switching contexts
 	win := glfwCreateWindow(w, h, "spicy", nil, main_win)
 	if win == nil {
@@ -365,17 +309,10 @@ popout_create :: proc(kind: Popout_Kind, doc_id: int, geo_pref: string, dw, dh, 
 	glfwSetWindowFocusCallback(win, cb_focus)
 	idle_watch_window(win)
 	glfwSetWindowSizeLimits(win, c.int(minw * k), c.int(minh * k), GLFW_DONT_CARE, GLFW_DONT_CARE)
-	if has_geo && on_some_monitor(gx, gy, int(w)) {
-		glfwSetWindowPos(win, c.int(gx), c.int(gy))
-	} else {
-		// beside the main window, else centred over it
-		mx, my, mw, mh: c.int
-		glfwGetWindowPos(main_win, &mx, &my)
-		glfwGetWindowSize(main_win, &mw, &mh)
-		x, y := mx + mw + 8, my
-		if !on_some_monitor(int(x), int(y), int(w)) do x, y = mx + (mw - w) / 2, my + (mh - h) / 2
-		glfwSetWindowPos(win, x, y)
-	}
+	mx, my, mw, mh: c.int
+	glfwGetWindowPos(main_win, &mx, &my)
+	glfwGetWindowSize(main_win, &mw, &mh)
+	window_place(win, geo_pref, w, h, {mx, my, mw, mh})
 	glfwSetWindowTitle(win, popout_title(p))
 	glfwMakeContextCurrent(win)
 	glfwSwapInterval(0) // the main window paces the loop
@@ -389,7 +326,39 @@ popout_create :: proc(kind: Popout_Kind, doc_id: int, geo_pref: string, dw, dh, 
 	return p
 }
 
-// Closes the window; the waveforms go back into the main window.
+
+// Puts a window where the preference geo_pref ([x y w h]) says, when that is on a monitor; else
+// w × h beside the window at `beside` (x y w h), else centred over it.
+window_place :: proc(win: rawptr, geo_pref: string, w, h: c.int, beside: [4]c.int) {
+	if g, ok := pref_value(geo_pref); ok && edn_is_coll(g) && len(g.items) == 4 {
+		gx, gy := int(edn_num(g.items[0])), int(edn_num(g.items[1]))
+		gw, gh := c.int(edn_num(g.items[2])), c.int(edn_num(g.items[3]))
+		if gw > 200 && gh > 150 && on_some_monitor(gx, gy, int(gw)) {
+			glfwSetWindowSize(win, gw, gh)
+			glfwSetWindowPos(win, c.int(gx), c.int(gy))
+			return
+		}
+	}
+	glfwSetWindowSize(win, w, h)
+	mx, my, mw, mh := beside[0], beside[1], beside[2], beside[3]
+	if mw <= 0 do return
+	x, y := mx + mw + 8, my
+	if !on_some_monitor(int(x), int(y), int(w)) do x, y = mx + (mw - w) / 2, my + (mh - h) / 2
+	glfwSetWindowPos(win, x, y)
+}
+
+// Its place and size, for window_place.
+window_geometry :: proc(win: rawptr) -> [4]c.int {
+	g: [4]c.int
+	glfwGetWindowPos(win, &g[0], &g[1])
+	glfwGetWindowSize(win, &g[2], &g[3])
+	return g
+}
+
+// The main window (raylib's), for window_place and window_geometry.
+main_window :: proc() -> rawptr {return main_win}
+
+// Closes the window.
 popout_close :: proc(p: ^Popout) {
 	// asked from inside the window's own frame (Dock, Ctrl+Shift+W there): its context and
 	// render batch are still in use, so close it once the frame is done (popouts_frame)
@@ -398,11 +367,11 @@ popout_close :: proc(p: ^Popout) {
 		return
 	}
 	for q, i in popouts do if q == p {
-		if !p.fullscreen {
+		{
 			x, y, w, h: c.int
 			glfwGetWindowPos(p.win, &x, &y)
 			glfwGetWindowSize(p.win, &w, &h)
-			if w > 0 && h > 0 do pref_put_edn("parts-window" if p.kind == .Parts else "wave-window", fmt.tprintf("[%d %d %d %d]", x, y, w, h))
+			if w > 0 && h > 0 do pref_put_edn("parts-window", fmt.tprintf("[%d %d %d %d]", x, y, w, h))
 		}
 		rlgl.DrawRenderBatchActive()
 		glfwMakeContextCurrent(p.win)
@@ -421,52 +390,15 @@ popouts_shutdown :: proc() {
 	for len(popouts) > 0 do popout_close(popouts[0])
 }
 
-// Full screen on the monitor the window is on, or back to the window it was.
-popout_set_fullscreen :: proc(p: ^Popout, on: bool) {
-	if on == p.fullscreen do return
-	if on {
-		glfwGetWindowPos(p.win, &p.windowed[0], &p.windowed[1])
-		glfwGetWindowSize(p.win, &p.windowed[2], &p.windowed[3])
-		m := monitor_of(p.win)
-		vm := glfwGetVideoMode(m) if m != nil else nil
-		if vm == nil do return
-		glfwSetWindowMonitor(p.win, m, 0, 0, vm.width, vm.height, vm.refresh)
-	} else {
-		glfwSetWindowMonitor(p.win, nil, p.windowed[0], p.windowed[1], p.windowed[2], p.windowed[3], 0)
-	}
-	p.fullscreen = on
-	p.inp.kdown = {}
-}
-
-// The waveforms of d: into their own window, or back into the main window.
-toggle_popout :: proc(d: ^Doc) {
-	if p := popout_of(d.id); p != nil {
-		popout_close(p)
-		return
-	}
-	if popout_open(d) {
-		app.show_waves = true
-		status("waveforms in their own window: F11 full screen, close the window to put them back")
-	} else {
-		status("could not open a window for the waveforms", true)
-	}
-}
-
-// Full screen: the window under the mouse / with the keyboard (the waveform window, or spicy's).
-toggle_fullscreen :: proc() {
-	if cur_popout != nil {
-		popout_set_fullscreen(cur_popout, !cur_popout.fullscreen)
-		return
-	}
-	rl.ToggleBorderlessWindowed()
-}
+// Full screen: spicy's window (the waveform viewer's, in its process).
+toggle_fullscreen :: proc() {rl.ToggleBorderlessWindowed()}
 
 // Draws every pop-out window. Called once per main-loop iteration, after the main window's
 // EndDrawing (which polled the events of all windows).
 popouts_frame :: proc() {
 	for i := 0; i < len(popouts); i += 1 {
 		p := popouts[i]
-		if p.close || (p.kind == .Waves && doc_index(p.doc_id) < 0) {
+		if p.close {
 			popout_close(p)
 			i -= 1
 			continue
@@ -485,7 +417,7 @@ popout_draw :: proc(p: ^Popout) {
 	glfwGetFramebufferSize(p.win, &fw, &fh)
 	if fw <= 0 || fh <= 0 do return // minimised
 	p.inp.size = {f32(fw), f32(fh)}
-	idx := doc_index(p.doc_id) if p.kind == .Waves else app.cur
+	idx := app.cur
 	if idx < 0 || idx >= len(app.docs) do return
 	d := app.docs[idx]
 
@@ -502,7 +434,7 @@ popout_draw :: proc(p: ^Popout) {
 	win_input = &p.inp
 	cur_popout = p
 	app.cur = idx
-	app.hover_ctx = .Waves if p.kind == .Waves else .Global
+	app.hover_ctx = .Global
 
 	rlgl.Viewport(0, 0, fw, fh)
 	rlgl.MatrixMode(rlgl.PROJECTION)
@@ -510,39 +442,26 @@ popout_draw :: proc(p: ^Popout) {
 	rlgl.Ortho(0, f64(fw), f64(fh), 0, 0, 1)
 	rlgl.MatrixMode(rlgl.MODELVIEW)
 	rlgl.LoadIdentity()
-	bg := th.w_bg if p.kind == .Waves else th.panel
+	bg := th.panel
 	rlgl.ClearColor(bg.r, bg.g, bg.b, 255)
 	rlgl.ClearScreenBuffers()
 	gl_state_init()
 
 	ui_begin_frame()
-	if p.kind == .Parts {
-		// the parts window: Esc closes it (when not typing in the search box)
-		// (a dialog shown in it takes the Esc)
-		if key_pressed(.ESCAPE) && ui.popup_id == 0 && !typing() && !(app.dlg.kind != .None && app.dlg_win == p.doc_id) do p.close = true
-	} else if p.fullscreen && key_pressed(.ESCAPE) && !ui.modal && ui.popup_id == 0 && !typing() {
-		popout_set_fullscreen(p, false)
-	} else do handle_keys()
+	// Esc closes it (when not typing in the search box; a dialog shown in it takes the Esc)
+	if key_pressed(.ESCAPE) && ui.popup_id == 0 && !typing() && !(app.dlg.kind != .None && app.dlg_win == p.doc_id) do p.close = true
 	if len(p.test_action) > 0 {
 		a := p.test_action
 		p.test_action = ""
 		test_action(a) // (an action, or a test hook as models:)
 		delete(a)
 	}
-	if p.kind == .Parts {
-		if picked := parts_panel({0, 0, f32(fw), f32(fh)}, d); picked {
-			glfwFocusWindow(main_win) // place it on the schematic
-		}
-		draw_dialog() // the model table of a group of models clicked here
-		draw_popup()
-		draw_tooltip()
-	} else if doc_index(p.doc_id) >= 0 {
-		// (an action – closing the tab … – may have removed the schematic)
-		draw_waves(d, {0, 0, f32(fw), f32(fh)})
-		draw_dialog()
-		draw_popup()
-		draw_tooltip()
+	if picked := parts_panel({0, 0, f32(fw), f32(fh)}, d); picked {
+		glfwFocusWindow(main_win) // place it on the schematic
 	}
+	draw_dialog() // the model table of a group of models clicked here
+	draw_popup()
+	draw_tooltip()
 	ui_end_frame()
 	rlgl.DrawRenderBatchActive()
 	if len(p.shot) > 0 {
@@ -573,7 +492,6 @@ popout_draw :: proc(p: ^Popout) {
 	rlgl.SetMatrixProjection(main_proj)
 	rlgl.SetMatrixModelview(main_view)
 	rlgl.MatrixMode(rlgl.MODELVIEW)
-	if p.kind == .Waves && idx < len(app.docs) && app.docs[idx].id == p.doc_id do glfwSetWindowTitle(p.win, popout_title(p))
 }
 
 // GL state lives in each context: a new context blends with (ONE, ZERO), which would draw

@@ -66,7 +66,7 @@ Drag :: struct {
 }
 
 Dialog_Kind :: enum u8 {
-	None, Open, Save_As, Export_Netlist, Export_CSV, Part_Picker, Part_Edit, Label_Name, Text_Edit,
+	None, Open, Open_Results, Save_As, Export_Netlist, Export_CSV, Part_Picker, Part_Edit, Label_Name, Text_Edit,
 	Sim_Command, Axes, Simulator_Pick, Text_View, Shortcuts, Confirm_Close, Message, About, Trace_Edit, Import_Model, Import_Veriloga, Import_Models, Import_Many, Import_Asc, Import_Netlist, Pick_Program, Appearance, Diagnostics, Import_Repair, Model_Table, Pick_Datasheet, Datasheet_Picture, Datasheet_Save_As, Pdf_Options, Export_Pdf,
 }
 
@@ -215,6 +215,8 @@ status :: proc(msg: string, err := false) {
 
 open_file :: proc(path: string) -> bool {
 	p := abs_path(path)
+	// simulation results, a table of values: the waveform viewer, a process of its own
+	if results_file(p) do return viewer_open_files({p})
 	// a device's datasheet sheet: the datasheet model editor
 	if file_ext_lower(p) == "edn" {
 		if head, ok := read_text(p, context.temp_allocator); ok && (strings.contains(head[:min(len(head), 400)], ":spicy-datasheet") || strings.contains(head[:min(len(head), 400)], ":spicy-mosfet")) {
@@ -307,6 +309,7 @@ recent_add :: proc(path: string) {
 
 doc_close :: proc(i: int) {
 	d := app.docs[i]
+	if l := wave_link_of(d.id); l != nil do wave_link_close(l)
 	doc_free(d)
 	ordered_remove(&app.docs, i)
 	if len(app.docs) == 0 && !app.quitting do doc_new()
@@ -344,6 +347,15 @@ request_quit :: proc() {
 }
 
 save_session :: proc() {
+	if viewer.on {
+		// the viewer's place (the schematic's window keeps the rest of the session)
+		if !rl.IsWindowState({.BORDERLESS_WINDOWED_MODE}) && !rl.IsWindowMaximized() {
+			g := window_geometry(main_window())
+			if g[2] > 0 && g[3] > 0 do pref_put_edn("wave-window", fmt.tprintf("[%d %d %d %d]", g[0], g[1], g[2], g[3]))
+		}
+		prefs_save()
+		return
+	}
 	files := make([dynamic]string, context.temp_allocator)
 	for d in app.docs do if len(d.path) > 0 && file_exists(d.path) do append(&files, d.path)
 	pref_put_list("open-files", files[:])
@@ -385,6 +397,7 @@ sim_run :: proc(d: ^Doc, how := Sim_Start.Run) {
 		return
 	}
 	run_start(&d.run, &d.sch, d.path, d.id, sim)
+	wave_link_run(d)
 	if d.run.state == .Failed {
 		message(tcat(sim.name, ": cannot run"), d.run.message)
 		return
@@ -435,6 +448,7 @@ raw_results_poll :: proc() {
 
 on_run_done :: proc(d: ^Doc) {
 	r := &d.run
+	wave_link_run(d) // its waveform window, a process of its own
 	if r.state == .Failed {
 		// the simulator's log straight away, spicy's summary of the error above it (a run
 		// stopped by hand, or one that never started, has no log to show)
@@ -461,11 +475,17 @@ on_run_done :: proc(d: ^Doc) {
 run_action :: proc(name: string) {
 	d := doc()
 	if d == nil do return
+	if viewer.on && !viewer_action(name) do return
 	switch name {
 	case "file/new":
 		doc_new()
 	case "file/open":
-		dialog_open(.Open)
+		dialog_open(.Open_Results if viewer.on else .Open)
+	case "file/open-results":
+		dialog_open(.Open_Results)
+	case "file/reload":
+		if viewer.on do viewer_reload()
+		else do status("File › Reload is the waveform viewer's: Simulate › Load last results reads a schematic's again")
 	case "file/import-model":
 		app.import_for = -1
 		dialog_open(.Import_Model)
@@ -500,6 +520,7 @@ run_action :: proc(name: string) {
 		dialog_open(.Save_As)
 	case "file/close":
 		if k, ok := editor_shown(); ok do editor_request_close(k)
+		else if viewer.linked && app.cur == 0 do viewer_dock() // the schematic's waveforms: back into its window
 		else do request_close(app.cur)
 	case "file/export-netlist":
 		dialog_open(.Export_Netlist)
@@ -585,10 +606,13 @@ run_action :: proc(name: string) {
 		if app.hover_ctx == .Waves do wave_zoom(&d.wave, S.w_zoom_speed)
 		else do sch_zoom(d, 1 / S.zoom_speed)
 	case "view/toggle-waves":
-		if p := popout_of(d.id); p != nil do popout_close(p)
+		if waves_popped_out(d) do toggle_popout(d)
 		else do app.show_waves = !app.show_waves
 	case "wave/pop-out":
-		toggle_popout(d)
+		if viewer.on {
+			// the viewer of a schematic: back into its window
+			if viewer.linked do viewer_dock()
+		} else do toggle_popout(d)
 	case "view/full-screen":
 		toggle_fullscreen()
 	case "view/next-layout":
@@ -607,7 +631,8 @@ run_action :: proc(name: string) {
 			pick_theme(themes[(k + 1) % len(themes)].name)
 		}
 	case "sim/run":
-		sim_run(d)
+		if viewer.on do viewer_reload() // F5 in the waveform viewer: its results read again
+		else do sim_run(d)
 	case "sim/load-results":
 		sim_run(d, .Load)
 	case "sim/stop":
@@ -782,6 +807,7 @@ handle_keys :: proc() {
 	if editor_tab_shown() && cur_popout == nil do return // the editors in tabs have keys of their own
 	for &a in actions {
 		if a.ctx != .Global && a.ctx != app.hover_ctx do continue
+		if viewer.on && !viewer_action(a.name) do continue
 		for c in a.keys {
 			plain := !c.ctrl && !c.alt && !(c.key >= .F1 && c.key <= .F12)
 			if typing() && (plain || c.ctrl) do continue
@@ -806,6 +832,10 @@ Menu_Entry :: struct {
 }
 
 MENUS := [?]string{"File", "Edit", "Place", "View", "Simulate", "Waveforms", "Help"}
+VIEWER_MENUS := [?]string{"File", "View", "Waveforms", "Help"}
+
+// The menu bar's menus: the waveform viewer has those of the waveforms.
+menu_names :: proc() -> []string {return VIEWER_MENUS[:] if viewer.on else MENUS[:]}
 
 menu_entries :: proc(name: string) -> []Menu_Entry {
 	d := doc()
@@ -819,9 +849,30 @@ menu_entries :: proc(name: string) -> []Menu_Entry {
 		append(items, Menu_Entry{item = text, pick = pick, arg = arg})
 	}
 	sep :: proc(items: ^[dynamic]Menu_Entry) {append(items, Menu_Entry{item = "-"})}
+	if viewer.on do switch name {
+	case "File":
+		act(&items, "Open results…", "file/open-results"); act(&items, "Reload", "file/reload", enabled = len(d.path) > 0)
+		sep(&items)
+		act(&items, "Export waveforms (CSV)…", "wave/export-csv")
+		sep(&items)
+		act(&items, "Close", "file/close"); act(&items, "Quit", "file/quit")
+		return items[:]
+	case "View":
+		if viewer.linked do act(&items, "Back into the schematic's window", "wave/pop-out")
+		act(&items, "Full screen", "view/full-screen")
+		sep(&items)
+		act(&items, "Appearance (scale, text size)…", "view/appearance")
+		sep(&items)
+		append(&items, Menu_Entry{item = "Theme\t▸", sub = proc(i: int) {if i < len(themes) do pick_theme(themes[i].name)}})
+		append(&items, Menu_Entry{item = "UI scale\t▸", sub = proc(i: int) {
+			if i == 0 do set_ui_scale(0)
+			else if i - 1 < len(MENU_SCALES) do set_ui_scale(MENU_SCALES[i - 1])
+		}})
+		return items[:]
+	}
 	switch name {
 	case "File":
-		act(&items, "New", "file/new"); act(&items, "Open…", "file/open")
+		act(&items, "New", "file/new"); act(&items, "Open…", "file/open"); act(&items, "Open results (.raw, .csv)…", "file/open-results")
 		append(&items, Menu_Entry{item = "Open recent\t▸", sub = proc(i: int) {
 			recent := pref_list("recent")
 			switch {
@@ -893,7 +944,8 @@ menu_entries :: proc(name: string) -> []Menu_Entry {
 		act(&items, "Logarithmic y axis", "wave/log-y", checked = wp < len(d.wave.panes) && d.wave.panes[wp].log_y)
 		act(&items, "Axes…", "wave/axes")
 		sep(&items)
-		act(&items, "In their own window", "wave/pop-out", checked = waves_popped_out(d))
+		if viewer.linked do act(&items, "Back into the schematic's window", "wave/pop-out")
+		else if !viewer.on do act(&items, "In their own window", "wave/pop-out", checked = waves_popped_out(d))
 		sep(&items)
 		other(&items, "Add trace…", proc(_: string) {dialog_trace(doc(), -1, -1)})
 		act(&items, "Remove all traces", "wave/clear"); act(&items, "Export CSV…", "wave/export-csv")
@@ -960,7 +1012,7 @@ draw_menubar :: proc(r: Rect) {
 	fill(r, th.bar)
 	line(r.x, r.y + r.h - 1, r.x + r.w, r.y + r.h - 1, th.border)
 	x := r.x + 4
-	for m in MENUS {
+	for m in menu_names() {
 		w := text_w(m) + 20
 		mr := Rect{x, r.y + 2, w, r.h - 4}
 		id := tcat("menu.", m)
@@ -1192,10 +1244,13 @@ draw_tabs :: proc(r: Rect) {
 		x += w + 2
 	}
 	draw_editor_tabs(r, &x)
-	if tool_button("tab.new", {x + 2, r.y + 3, r.h - 3, r.h - 3}, "+", true, false, "New schematic") do run_action("file/new")
+	if viewer.on {
+		if tool_button("tab.new", {x + 2, r.y + 3, r.h - 3, r.h - 3}, "+", true, false, "Open results (.raw, .csv)") do run_action("file/open-results")
+	} else if tool_button("tab.new", {x + 2, r.y + 3, r.h - 3, r.h - 3}, "+", true, false, "New schematic") do run_action("file/new")
 }
 
 tool_hint :: proc(d: ^Doc) -> string {
+	if viewer.on do return "Drag: zoom · middle-drag or Space+drag: pan · wheel: zoom · 1 and 2: cursors · right-click: the pane's menu · F5: read the results again"
 	switch d.tool {
 	case .Select:
 		return "Click to select, drag to move (Ctrl+drag detaches wires), drag on empty space to select an area. Drag a part's name or value to move it. Double-click to edit. Letters place parts (R C L D V I Q M …)."
@@ -1223,8 +1278,8 @@ draw_statusbar :: proc(r: Rect) {
 		col = th.muted
 	} else do idle_redraw_at(app.status_time + 8.001)
 	right := ""
-	if sim := doc_sim(d); sim != nil do right = sim.name
-	if d.run.state == .Done do right = tcat(right, "  ·  ", d.run.message)
+	if sim := doc_sim(d); sim != nil && !(viewer.on && !viewer.linked) do right = sim.name
+	if d.run.state == .Done do right = tcat(right, "  ·  ", d.run.message) if len(right) > 0 else d.run.message
 	// the version in the lower-right corner, as in loomer
 	ver := tcat("spicy ", SPICY_VERSION)
 	vw := text_w(ver, fs(0.9)) + 20
@@ -1418,14 +1473,16 @@ gui_main :: proc(files: []string) {
 			if a > 200 && b > 200 do w, h = i32(a), i32(b)
 		}
 	}
-	rl.InitWindow(max(w, 640), max(h, 400), "spicy")
+	rl.InitWindow(max(w, 640), max(h, 400), "spicy waves" if viewer.on else "spicy")
 	rl.SetExitKey(.KEY_NULL)
-	rl.SetWindowMinSize(640, 400)
+	rl.SetWindowMinSize(400 if viewer.on else 640, 250 if viewer.on else 400)
 	popouts_init()
+	// the waveform viewer: where its window was last, else beside the schematic's
+	if viewer.on do window_place(main_window(), "wave-window", i32(1100 * default_ui_scale()), i32(700 * default_ui_scale()), viewer.beside)
 	rl.SetTargetFPS(i32(S.fps))
 	// the test hooks count frames: no sleeping then
 	idle_init(len(os.get_env("SPICY_SCREENSHOT", context.temp_allocator)) == 0 && len(os.get_env("SPICY_ACTIONS", context.temp_allocator)) == 0)
-	if pref_bool("maximized") do rl.MaximizeWindow()
+	if !viewer.on && pref_bool("maximized") do rl.MaximizeWindow()
 	when ODIN_OS == .Windows {
 		titlebar_apply_all()
 		// one frame in the theme's background, then show it: no white window either
@@ -1444,10 +1501,16 @@ gui_main :: proc(files: []string) {
 	if S.layout != .Waves_Top do app.layout = S.layout
 	app.split = f32(pref_f64("split", f64(S.split)))
 	opened := false
-	for f in files {
-		if open_file(f) do opened = true
+	if viewer.on {
+		app.show_waves = true
+		for f in files do if viewer_open_file(f) do opened = true
+		if viewer.linked && S.w_popout_fullscreen do rl.ToggleBorderlessWindowed()
+	} else {
+		for f in files {
+			if open_file(f) do opened = true
+		}
+		if !opened && S.reopen_files do for f in pref_list("open-files") do if file_exists(f) do open_file(f)
 	}
-	if !opened && S.reopen_files do for f in pref_list("open-files") do if file_exists(f) do open_file(f)
 	if len(app.docs) == 0 {
 		doc_new()
 		// only a datasheet sheet opened: its editor stays in front
@@ -1461,7 +1524,11 @@ gui_main :: proc(files: []string) {
 	test_actions := os.get_env("SPICY_ACTIONS", context.allocator)
 	raw_background = true // the window keeps drawing while a big raw file is read
 	for !app.quit {
-		if rl.WindowShouldClose() && !app.quitting do request_quit()
+		if rl.WindowShouldClose() && !app.quitting {
+			// a schematic's waveform window closed: its waveforms go back into its window
+			if viewer.linked do viewer_dock()
+			else do request_quit()
+		}
 		if app.quit do break
 		// a raw file's vectors that were not read (more than the free memory) or that took more
 		// than half of it: said in the frame after (raw.odin)
@@ -1473,6 +1540,16 @@ gui_main :: proc(files: []string) {
 		if raw_busy() do idle_redraw_at(rl.GetTime() + 0.1)
 		idle_wait() // sleeps while nothing happens; checks the config files
 		raw_results_poll()
+		if viewer.on do viewer_poll()
+		else {
+			wave_links_poll()
+			// files dropped on the window: schematics opened, results in the waveform viewer
+			if rl.IsFileDropped() {
+				files := rl.LoadDroppedFiles()
+				for i in 0 ..< int(files.count) do open_file(string(files.paths[i]))
+				rl.UnloadDroppedFiles(files)
+			}
+		}
 		for d in app.docs {
 			if run_poll(&d.run) do on_run_done(d)
 			// the results written so far, drawn as they come
@@ -1491,12 +1568,15 @@ gui_main :: proc(files: []string) {
 		sw, sh := screen_w(), screen_h()
 		full := Rect{0, 0, sw, sh}
 		mb := cut_top(&full, fs() + 12)
-		if S.toolbar do draw_toolbar(cut_top(&full, fs() + 18))
-		tabs_r := cut_top(&full, fs() + 14)
+		if S.toolbar && !viewer.on do draw_toolbar(cut_top(&full, fs() + 18))
+		// the waveform viewer: a tab per results file (a schematic's: its waveforms only)
+		show_tabs := !viewer.linked || len(app.docs) > 1
+		tabs_r := cut_top(&full, fs() + 14) if show_tabs else Rect{}
 		sb := Rect{}
 		if S.statusbar do sb = cut_bottom(&full, fs() + 10)
-		draw_main(full)
-		draw_tabs(tabs_r)
+		if viewer.on do draw_viewer(full)
+		else do draw_main(full)
+		if show_tabs do draw_tabs(tabs_r)
 		if S.statusbar do draw_statusbar(sb)
 		draw_menubar(mb)
 		draw_dialog()
@@ -1522,11 +1602,13 @@ gui_main :: proc(files: []string) {
 		busy := false
 		for d in app.docs do if d.run.state == .Running do busy = true
 		if raw_busy() do busy = true // the screenshot when the results are read
+		if viewer.waiting || (viewer.linked && !viewer.opened) do busy = true // a schematic's results to come
+		if wave_links_acting() do busy = true // actions run in a waveform window
 		if busy && frames > 20 do frames = 20
 		if test_ev_frame == -1 && frames == 22 do test_ev_frame = 0
 		if test_events_pending() && frames > 25 do frames = 25 // the screenshot after the last event
 		if len(shot) > 0 && frames == 29 do for p in popouts {
-			p.shot = strings.concatenate({strings.trim_suffix(shot, ".png"), "-waves.png" if p.kind == .Waves else "-parts.png"})
+			p.shot = strings.concatenate({strings.trim_suffix(shot, ".png"), "-parts.png"})
 		}
 		if len(shot) > 0 && frames == 30 {
 			img := rl.LoadImageFromScreen()
@@ -1536,7 +1618,8 @@ gui_main :: proc(files: []string) {
 		}
 	}
 	import_many_quit() // the symbols of the files an import of many has copied so far
-	popouts_shutdown() // remembers the waveform window's place
+	popouts_shutdown() // remembers the parts window's place
+	wave_links_shutdown() // the waveform windows of the schematics
 	// request_quit saved the session before closing the tabs; only the popout places are new
 	if app.quitting do prefs_save()
 	else do save_session()
@@ -1629,9 +1712,11 @@ import_model_apply :: proc(d: ^Doc, path: string, repair: bool) {
 // A test hook of SPICY_ACTIONS (or a menu action by its name).
 test_action :: proc(a: string) {
 	switch {
-	case strings.has_prefix(a, "trace:"): wave_add_trace(&doc().wave, a[6:], false)
-	case strings.has_prefix(a, "pane:"): wave_add_trace(&doc().wave, a[5:], true)
-	case strings.has_prefix(a, "fft:"): wave_add_fft(&doc().wave, a[4:])
+	case strings.has_prefix(a, "trace:"): doc_add_trace(doc(), a[6:], false)
+	case strings.has_prefix(a, "pane:"): doc_add_trace(doc(), a[5:], true)
+	case strings.has_prefix(a, "fft:"):
+		wave_add_fft(&doc().wave, a[4:])
+		if l := wave_link_of(doc().id); l != nil do link_send(l.to, "fft", a[4:])
 	case strings.has_prefix(a, "import:"): // File › Import SPICE model… of a file
 		import_model(doc(), a[7:])
 	case strings.has_prefix(a, "edit:"): // open the editor of a part by name
@@ -1678,8 +1763,11 @@ test_action :: proc(a: string) {
 		} else do log.warnf("SPICY_ACTIONS: unknown key %s", a[4:])
 	case strings.has_prefix(a, "menu:"): // menu:View/UI scale/150 %: picks a menu item as a click does
 		test_menu_pick(a[5:])
-	case strings.has_prefix(a, "in-waves:"): // run inside the waveform window
-		for p in popouts do if p.kind == .Waves do p.test_action = strings.clone(a[9:])
+	case strings.has_prefix(a, "in-waves:"): // run inside the waveform window (its process)
+		for l in wave_links {
+			l.acting += 1
+			link_send(l.to, "action", a[9:])
+		}
 	case strings.has_prefix(a, "in-parts:"): // run inside the parts window (in-parts:models:Diodes/Zener)
 		for p in popouts do if p.kind == .Parts do p.test_action = strings.clone(a[9:])
 	case: run_action(a)
