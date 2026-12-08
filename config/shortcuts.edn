@@ -22,6 +22,7 @@
  :file/new            "Ctrl+N"
  :file/open           "Ctrl+O"
  :file/import-model   nil              ; File › Import SPICE model…
+ :file/import-veriloga nil             ; File › Import Verilog-A device…
  :file/save           "Ctrl+S"
  :file/save-as        "Ctrl+Shift+S"
  :file/close          "Ctrl+W"

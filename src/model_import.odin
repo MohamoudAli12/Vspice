@@ -20,8 +20,10 @@ Import_Result :: struct {
 	prefix:   string, // their names' start, "<stem>__"
 }
 
-// Where an import puts its copy: models/<name>.lib ("DMT10H003SPSWQ.spice.txt" → DMT10H003SPSWQ.lib).
+// Where an import puts its copy: models/<name>.lib ("DMT10H003SPSWQ.spice.txt" → DMT10H003SPSWQ.lib);
+// a Verilog-A file's, models/<name>.va.
 import_dest :: proc(src: string) -> string {
+	if va_file(src) do return path_join(user_models_dir(), tcat(stem_name(src), ".va"))
 	// without its model-file extensions: "Zener Diodes.spice.txt" is "Zener Diodes.lib", and
 	// a dot in the name stays ("Schottky (Less than .5A).spice.txt")
 	stem := base_name(src)
@@ -115,6 +117,7 @@ import_model_file :: proc(src: string, repair := false, batch: ^Import_Batch = n
 		return res, false
 	}
 	text = cr_only_lines(text)
+	if va_text(text) do return import_va_text(src, text, batch)
 	if repair {
 		fixed, rep := model_repair(text, import_dest(src))
 		if len(rep.fixes) > 0 {
@@ -140,27 +143,45 @@ import_model_file :: proc(src: string, repair := false, batch: ^Import_Batch = n
 	if !strings.contains(head, SPICY_REPO) do text = tcat(generated_line("*", from = base_name(src)), text)
 	os.make_directory_all(user_models_dir())
 	dst := import_dest(src)
-	stem := strings.trim_suffix(base_name(dst), ".lib")
 	if !write_text(dst, text) {
 		res.message = tcat("cannot write ", dst)
 		return res, false
 	}
 	res.file = dst
+	if !import_symbols(&res, entries[:], text, dst, prefix, batch) do return res, false
+	log.infof("imported %s: %d subcircuit(s), %d model(s)", src, len(res.symbols), len(res.models))
+	return res, true
+}
+
+// The symbols of an imported file's subcircuits or Verilog-A modules (entries), into
+// symbols/imported.edn or the batch; res gets their names and the file's models.
+@(private = "file")
+import_symbols :: proc(res: ^Import_Result, entries: []Lib_Entry, text, dst, prefix: string, batch: ^Import_Batch) -> bool {
+	stem := stem_name(dst)
 	// symbols for the subcircuits, except the building blocks of other parts (subckts_not_parts:
 	// the stages of a vendor op-amp model, and the blocks a vendor's file has and its part does
 	// not use), helpers named "$…" and encrypted ones; symbols an earlier import made for those
 	// are removed
-	called := subckts_not_parts(entries[:], text, dst)
+	called := subckts_not_parts(entries, text, dst)
 	sym_texts := make([dynamic]string, context.temp_allocator)
 	helpers := make([dynamic]string, context.temp_allocator)
 	made := make([dynamic]string, context.temp_allocator)
 	for &e in entries {
-		if !e.subckt {
+		if !entry_has_ports(&e) {
 			// a building block's model ("<stem>__dx") is no model to choose
 			if !strings.has_prefix(e.name, lower(prefix)) do append(&res.models, entry_display_name(&e))
 			continue
 		}
 		name := entry_display_name(&e)
+		// a Verilog-A module named as one of spicy's own symbols ("opamp"): the symbol
+		// "<name>_va", which does not replace spicy's; its parts' value is still the module
+		value := ""
+		if entry_is_va(&e) {
+			if b := symbol_find_index(name); b != nil && symbol_is_builtin(b) {
+				value = name
+				name = tcat(name, "_va")
+			}
+		}
 		// no tile either for a helper named "$$arbsourceARB1" (LTspice's, its calls commented
 		// out) or an encrypted subcircuit (only PSpice reads it: Diodes' AL5814, BEHAV_* …)
 		if called[e.name] || strings.has_prefix(e.name, "$") || strings.contains(lower(e.text), "cdnenc") {
@@ -176,14 +197,14 @@ import_model_file :: proc(src: string, repair := false, batch: ^Import_Batch = n
 			c := Comp{value = name}
 			if _, err := subckt_pin_map(&e, old, &c); len(err) == 0 && !untouched_box(&e, old, name, stem) do continue
 		}
-		append(&sym_texts, auto_symbol(&e, name, stem))
+		append(&sym_texts, auto_symbol(&e, name, stem, value = value))
 		append(&made, name)
 	}
 	// a subcircuit an earlier import of this file had and the file no longer has (a datasheet
 	// model made again without its self-heating <name>_TH): its symbol taken out too, else a
 	// part of it is placed and finds no subcircuit
 	in_file := make(map[string]bool, context.temp_allocator)
-	for &e in entries do if e.subckt do in_file[lower(entry_display_name(&e))] = true
+	for &e in entries do if entry_has_ports(&e) do in_file[lower(entry_display_name(&e))] = true
 	for &sy in symbols {
 		if in_file[lower(sy.name)] || sy.category != "Imported" || !strings.has_suffix(sy.desc, tcat("(", stem, ")")) do continue
 		if !slice.contains(helpers[:], sy.name) do append(&helpers, sy.name)
@@ -201,10 +222,43 @@ import_model_file :: proc(src: string, repair := false, batch: ^Import_Batch = n
 		append(&names, ..helpers[:]) // named without a text: taken out of the file
 		if !imported_symbols_put(names[:], sym_texts[:]) {
 			res.message = "cannot write symbols/imported.edn"
-			return res, false
+			return false
 		}
 	}
-	log.infof("imported %s: %d subcircuit(s), %d model(s)", src, len(res.symbols), len(res.models))
+	return true
+}
+
+// A Verilog-A file's import: copied into models/ with the files it includes copied in (the
+// copy stands alone, as VACASK loads it from the netlist), and a symbol for each module.
+@(private = "file")
+import_va_text :: proc(src, text: string, batch: ^Import_Batch) -> (res: Import_Result, ok: bool) {
+	res.symbols = make([dynamic]string, context.temp_allocator)
+	res.models = make([dynamic]string, context.temp_allocator)
+	full, missing := va_inline_includes(text, dir_of(src))
+	if len(missing) > 0 {
+		res.message = fmt.tprintf("%s includes %s, not found beside it: put the file(s) there and import again", base_name(src), strings.join(missing, ", ", context.temp_allocator))
+		return res, false
+	}
+	entries := make([dynamic]Lib_Entry, context.temp_allocator)
+	{
+		context.allocator = context.temp_allocator
+		va_parse_into(&entries, full, .Library, src)
+	}
+	if len(entries) == 0 {
+		res.message = tcat(base_name(src), " has no Verilog-A module")
+		return res, false
+	}
+	head, _, _ := strings.partition(full, "\n")
+	if !strings.contains(head, SPICY_REPO) do full = tcat(generated_line("//", from = base_name(src)), full)
+	os.make_directory_all(user_models_dir())
+	dst := import_dest(src)
+	if !write_text(dst, full) {
+		res.message = tcat("cannot write ", dst)
+		return res, false
+	}
+	res.file = dst
+	if !import_symbols(&res, entries[:], full, dst, "", batch) do return res, false
+	log.infof("imported %s: %d Verilog-A module(s)", src, len(res.symbols))
 	return res, true
 }
 
@@ -231,7 +285,8 @@ untouched_box :: proc(e: ^Lib_Entry, old: ^Symbol, name, stem: string) -> bool {
 
 // The EDN of a symbol for a subcircuit.
 // box_only: the box, whatever device the subcircuit is (untouched_box).
-auto_symbol :: proc(e: ^Lib_Entry, name, file: string, box_only := false) -> string {
+// value: the part's value when it is not the symbol's name (a module named as a built-in symbol).
+auto_symbol :: proc(e: ^Lib_Entry, name, file: string, box_only := false, value := "") -> string {
 	// a known device with matching terminal names: that device's symbol
 	roles := make([dynamic]string, context.temp_allocator)
 	for p in e.pins do append(&roles, pin_role(p))
@@ -264,9 +319,9 @@ auto_symbol :: proc(e: ^Lib_Entry, name, file: string, box_only := false) -> str
 	if box_only do like = ""
 	// an op-amp's terminals: an op-amp, also when it is made of transistors
 	if len(like) == 0 && !box_only {
-		if t, ok := opamp_symbol(e, name, file); ok do return t
+		if t, ok := opamp_symbol(e, name, file, value); ok do return t
 	}
-	desc := fmt.tprintf("%s – %s subcircuit (%s)", name, what if len(what) > 0 else fmt.tprintf("%d-pin", len(e.ports)), file)
+	desc := fmt.tprintf("%s – %s %s (%s)", name, what if len(what) > 0 else fmt.tprintf("%d-pin", len(e.ports)), entry_noun(e), file)
 	b := strings.builder_make(context.temp_allocator)
 	strings.write_string(&b, " {:name ")
 	edn_quote(&b, name)
@@ -276,7 +331,7 @@ auto_symbol :: proc(e: ^Lib_Entry, name, file: string, box_only := false) -> str
 		strings.write_string(&b, " :desc ")
 		edn_quote(&b, desc)
 		strings.write_string(&b, " :category \"Imported\" :value ")
-		edn_quote(&b, name)
+		edn_quote(&b, value if len(value) > 0 else name)
 		strings.write_string(&b, "}")
 		return strings.to_string(b)
 	}
@@ -313,7 +368,7 @@ auto_symbol :: proc(e: ^Lib_Entry, name, file: string, box_only := false) -> str
 	strings.write_string(&b, " :desc ")
 	edn_quote(&b, desc)
 	strings.write_string(&b, " :category \"Imported\" :prefix \"X\" :editor :text :value ")
-	edn_quote(&b, name)
+	edn_quote(&b, value if len(value) > 0 else name)
 	strings.write_string(&b, "\n  :pins [")
 	spice := strings.builder_make(context.temp_allocator)
 	strings.write_string(&spice, "X{ref}")
@@ -377,7 +432,7 @@ auto_symbol :: proc(e: ^Lib_Entry, name, file: string, box_only := false) -> str
 // An op-amp triangle for a subcircuit whose terminals are two inputs and an output, with
 // or without the two supplies (nothing else); false for another subcircuit (the model
 // catalog asks so).
-opamp_symbol :: proc(e: ^Lib_Entry, name, file: string) -> (string, bool) {
+opamp_symbol :: proc(e: ^Lib_Entry, name, file: string, value := "") -> (string, bool) {
 	n := len(e.pins)
 	if n != 3 && n != 5 do return "", false
 	pin_name :: proc(k: string) -> string {
@@ -404,9 +459,9 @@ opamp_symbol :: proc(e: ^Lib_Entry, name, file: string) -> (string, bool) {
 	strings.write_string(&b, " {:name ")
 	edn_quote(&b, name)
 	strings.write_string(&b, " :desc ")
-	edn_quote(&b, fmt.tprintf("%s – %s subcircuit (%s)", name, "comparator" if e.comparator else "op-amp", file))
+	edn_quote(&b, fmt.tprintf("%s – %s %s (%s)", name, "comparator" if e.comparator else "op-amp", entry_noun(e), file))
 	strings.write_string(&b, " :category \"Imported\" :prefix \"U\" :editor :text :value ")
-	edn_quote(&b, name)
+	edn_quote(&b, value if len(value) > 0 else name)
 	strings.write_string(&b, "\n  :pins [{:name \"In-\" :at [-32 48]} {:name \"In+\" :at [-32 80]} {:name \"Out\" :at [32 64]}")
 	if supplies do strings.write_string(&b, " {:name \"V+\" :at [0 32]} {:name \"V-\" :at [0 96]}")
 	strings.write_string(&b, "]\n  :spice \"X{ref}")
@@ -424,6 +479,10 @@ opamp_symbol :: proc(e: ^Lib_Entry, name, file: string) -> (string, bool) {
 	}
 	return strings.to_string(b), true
 }
+
+// What an entry with ports is, in a symbol's description.
+@(private = "file")
+entry_noun :: proc(e: ^Lib_Entry) -> string {return "Verilog-A module" if entry_is_va(e) else "subcircuit"}
 
 // The comments a new imported.edn starts with.
 imported_symbols_head :: proc() -> string {

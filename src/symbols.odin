@@ -117,11 +117,16 @@ symbol_find :: proc(name: string) -> ^Symbol {
 
 user_symbols_dir :: proc() -> string {return path_join(data_dir(), "symbols")}
 
+// The source of spicy's own symbols (symbols/standard.edn, built in).
+SYMBOLS_BUILTIN :: "built-in symbols"
+
+symbol_is_builtin :: proc(s: ^Symbol) -> bool {return s.source == SYMBOLS_BUILTIN}
+
 symbols_load :: proc() {
 	clear(&symbols)
 	clear(&symbol_at)
 	symbols_gen += 1
-	parse_symbols(DEFAULT_SYMBOLS, "built-in symbols")
+	parse_symbols(DEFAULT_SYMBOLS, SYMBOLS_BUILTIN)
 	dirs := make([dynamic]string, context.temp_allocator)
 	ud := user_symbols_dir()
 	if !dir_exists(ud) {

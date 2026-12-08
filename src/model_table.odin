@@ -24,6 +24,7 @@ mt: struct {
 	title:     string,
 	sym:       string, // the part editor's symbol: its models only
 	family:    string, // placing: the family shown
+	builtin:   bool, // placing: spicy's own models (else the user's libraries')
 	rows:      [dynamic]Catalog_Row, // strings in the arena
 	shown:     [dynamic]int, // rows after the search and the kind, sorted
 	kinds:     [dynamic]string, // "All kinds", then those of the rows
@@ -48,9 +49,9 @@ mt: struct {
 }
 
 // From a device tile of the parts picker: the models of a family, the tile's kind selected.
-model_table_open_place :: proc(family, kind, search: string) {
+model_table_open_place :: proc(family, kind, search: string, builtin: bool) {
 	mt_reset()
-	mt.place = true
+	mt.place, mt.builtin = true, builtin
 	mt.family = strings.clone(family, mt_alloc())
 	mt.title = strings.concatenate({family, ": pick a model to place"}, mt_alloc())
 	set_str(&mt.search, search)
@@ -116,7 +117,7 @@ mt_load :: proc() {
 	if mt.place {
 		for &r in cat {
 			k := kind_def(r.kind)
-			if k != nil && k.family == mt.family && len(r.symbol) > 0 do add(r, a)
+			if k != nil && k.family == mt.family && len(r.symbol) > 0 && r.builtin == mt.builtin do add(r, a)
 		}
 	} else if sym := symbol_find(mt.sym); sym != nil {
 		context.allocator = context.temp_allocator // catalog_row's strings: add copies them
@@ -294,10 +295,11 @@ draw_model_table :: proc(d: ^Doc) {
 		kind := mt.kinds[mt.kind] if mt.kind < len(mt.kinds) else ""
 		sel_c, kind_c := strings.clone(sel, context.temp_allocator), strings.clone(kind, context.temp_allocator)
 		search := strings.clone(mt.search, context.temp_allocator)
+		builtin := mt.builtin
 		place, sym, family, title := mt.place, strings.clone(mt.sym, context.temp_allocator), strings.clone(mt.family, context.temp_allocator), strings.clone(mt.title, context.temp_allocator)
 		sort, desc := mt.sort, mt.desc
 		mt_reset()
-		mt.place, mt.sort, mt.desc = place, sort, desc
+		mt.place, mt.sort, mt.desc, mt.builtin = place, sort, desc, builtin
 		mt.sym, mt.family, mt.title = strings.clone(sym, mt_alloc()), strings.clone(family, mt_alloc()), strings.clone(title, mt_alloc())
 		set_str(&mt.search, search)
 		mt_load()

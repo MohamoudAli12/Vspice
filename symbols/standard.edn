@@ -582,6 +582,52 @@
              [:text 98 96 "Q" :size 11]
              [:line 98 88 106 88]]}
 
+ ;; ------------------------------------------------------------------ Verilog-A devices
+ ;; Modules in models/veriloga, run on VACASK only (it compiles them when it loads them; the
+ ;; parts picker shows them on its Verilog-A tab). The value is the module and the parameters
+ ;; that differ from its defaults ("va_opamp gbw=10Meg sr=5Meg"); the part dialog lists them.
+ ;; The pins meet the module's ports in the order of the :spice line.
+ {:name "va_opamp" :desc "Op-amp, Verilog-A (one pole, slew rate, output swing to the supplies)"
+  :category "Amplifiers" :prefix "U" :key nil
+  :value "va_opamp" :editor :text :probe :none
+  :pins [{:name "In-" :at [-32 -16]} {:name "In+" :at [-32 16]} {:name "V+" :at [0 -32]} {:name "V-" :at [0 32]}
+         {:name "Out" :at [32 0]}]
+  :spice "X{ref} {In+} {In-} {Out} {V+} {V-} {value}"
+  :vacask {:line "{ref} ({In+} {In-} {Out} {V+} {V-}) {value}"}
+  :ref-at [-40 -44] :value-at [8 48]
+  :graphics [[:poly -32 -32 32 0 -32 32 :body] [:line -26 -16 -18 -16] [:line -26 16 -18 16] [:line -22 12 -22 20]
+             [:line 0 -32 0 -16] [:line 0 16 0 32] [:text -14 -6 "VA" :size 8]]}
+
+ {:name "va_ntc" :desc "NTC thermistor, Verilog-A (B constant, warmed by its own power)"
+  :category "Passive" :prefix "R" :key nil
+  :value "va_ntc" :editor :text
+  :pins [{:name "A" :at [16 16]} {:name "B" :at [16 96]}]
+  :spice "X{ref} {A} {B} {value}"
+  :vacask {:line "{ref} ({A} {B}) {value}"}
+  :ref-at [40 44] :value-at [40 70]
+  :graphics [[:line 16 16 16 32] [:rect 6 32 26 80] [:line 16 80 16 96]
+             [:line 0 84 8 84 32 28] [:text 30 20 "-t" :size 9]]}
+
+ {:name "va_memristor" :desc "Memristor, Verilog-A (HP linear ion drift, Joglekar window)"
+  :category "Passive" :prefix "M" :key nil
+  :value "va_memristor" :editor :text
+  :pins [{:name "P" :at [16 16]} {:name "N" :at [16 96]}]
+  :spice "X{ref} {P} {N} {value}"
+  :vacask {:line "{ref} ({P} {N}) {value}"}
+  :ref-at [40 44] :value-at [40 70]
+  :graphics [[:line 16 16 16 32] [:rect 4 32 28 80] [:rect 4 72 28 80 :fill]
+             [:line 16 36 10 36 10 46 22 46 22 56 10 56 10 66 16 66 16 72] [:line 16 80 16 96]]}
+
+ {:name "va_solar_cell" :desc "Solar cell or panel, Verilog-A (one-diode model, irradiance g)"
+  :category "Sources" :prefix "U" :key nil
+  :value "va_solar_cell" :editor :text
+  :pins [{:name "P" :at [16 0]} {:name "N" :at [16 96]}]
+  :spice "X{ref} {P} {N} {value}"
+  :vacask {:line "{ref} ({P} {N}) {value}"}
+  :ref-at [52 34] :value-at [52 58]
+  :graphics [[:line 16 0 16 24] [:rect -8 24 40 72 :body] [:poly 4 40 28 40 16 58 :fill] [:line 4 58 28 58]
+             [:line 16 72 16 96] [:line -24 6 -8 22] [:line -14 22 -8 22 -8 16] [:line -36 18 -20 34] [:line -26 34 -20 34 -20 28]]}
+
  ;; ------------------------------------------------------------------ net flags (drawn by spicy)
  {:name "ground" :desc "Ground (net 0)" :category "Nets" :kind :ground :key "G"
   :pins [{:name "0" :at [0 0]}]

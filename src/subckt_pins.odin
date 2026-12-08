@@ -743,13 +743,16 @@ pin_list :: proc(sym: ^Symbol) -> string {
 	return strings.join(names[:], " ", context.temp_allocator)
 }
 
-// The subcircuit a part's value names, when the part becomes an X instance of it.
+// The subcircuit a part's value names, when the part becomes an X instance of it; or the
+// Verilog-A module it names.
 comp_subckt :: proc(c: ^Comp, sym: ^Symbol, local: []Lib_Entry) -> ^Lib_Entry {
 	if sym.kind != .Part do return nil
 	f := strings.fields(c.value, context.temp_allocator)
 	if len(f) == 0 do return nil
 	e := model_lookup(f[0], local)
-	if e == nil || !e.subckt do return nil
+	if !entry_has_ports(e) do return nil
+	// a Verilog-A module: always as one (VACASK only; the pins in its :spice line's order)
+	if entry_is_va(e) do return e
 	// a symbol whose own line already calls a subcircuit with as many pins keeps its line
 	t := strings.trim_space(sym.spice)
 	if len(t) > 0 && (t[0] == 'X' || t[0] == 'x') && len(template_pins(sym)) == len(e.ports) && len(comp_attr(c, "pinmap")) == 0 do return nil
@@ -759,7 +762,7 @@ comp_subckt :: proc(c: ^Comp, sym: ^Symbol, local: []Lib_Entry) -> ^Lib_Entry {
 // Whether a part with this symbol can use the model or subcircuit: a .model card of a type
 // the symbol takes, a subcircuit of its device (or with as many ports as it has pins).
 entry_fits_symbol :: proc(e: ^Lib_Entry, sym: ^Symbol) -> bool {
-	if !e.subckt {
+	if !entry_has_ports(e) {
 		// a VDMOS card is either channel ("pchan" in it, else N): only on the symbol of its
 		// channel (the nmos and pmos symbols both take VDMOS)
 		if upper(e.model_type) == "VDMOS" {
@@ -795,21 +798,30 @@ sym_dev_matches :: proc(sym: ^Symbol, dev: string) -> bool {
 	return false
 }
 
-Subckt_Param :: struct {
+Entry_Param :: struct {
 	name, def: string,
+	tip:       string, // what it is, with its unit ("" for a subcircuit's)
 }
 
 // The parameters of a subcircuit's .subckt line with their defaults ("params: a=1 b=2", or
-// "a=1" without "params:"), in their order.
-subckt_params :: proc(e: ^Lib_Entry) -> []Subckt_Param {
-	out := make([dynamic]Subckt_Param, context.temp_allocator)
+// "a=1" without "params:"), in their order; a Verilog-A module's from its declarations.
+entry_params :: proc(e: ^Lib_Entry) -> []Entry_Param {
+	out := make([dynamic]Entry_Param, context.temp_allocator)
+	if entry_is_va(e) {
+		for p in va_params(e) {
+			tip := p.desc
+			if len(p.units) > 0 do tip = tcat(tip, " [", p.units, "]") if len(tip) > 0 else tcat("[", p.units, "]")
+			append(&out, Entry_Param{p.name, p.def, tip})
+		}
+		return out[:]
+	}
 	if e == nil || !e.subckt do return out[:]
 	lines := spice_lines(e.text)
 	for l in lines {
 		if !strings.has_prefix(lower(l), ".subckt") do continue
 		f := strings.fields(replace_parens(l), context.temp_allocator)
 		for i := 2; i + 2 < len(f); i += 1 do if f[i + 1] == "=" {
-			append(&out, Subckt_Param{f[i], strings.trim(f[i + 2], "{}")})
+			append(&out, Entry_Param{f[i], strings.trim(f[i + 2], "{}"), ""})
 			i += 2
 		}
 		break

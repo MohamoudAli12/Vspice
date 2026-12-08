@@ -348,7 +348,7 @@ vacask_inst_value :: proc(v: string, local: []Lib_Entry) -> string {
 	// a subcircuit's parameters as reals (vacask_param_value)
 	e := model_lookup(f[0], local) if len(f) > 0 else nil
 	val :: proc(x: string, sub: bool) -> string {return vacask_param_value(x) if sub else vacask_value(x)}
-	sub := e != nil && e.subckt
+	sub := entry_has_ports(e)
 	for i := 0; i < len(f); i += 1 {
 		w := f[i]
 		if is_params_keyword(w) do continue // VACASK has none

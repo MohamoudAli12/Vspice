@@ -21,7 +21,7 @@ is_netlist_ext :: proc(path: string) -> bool {
 is_circuit_netlist :: proc(text: string) -> bool {
 	// encrypted libraries ("<Encrypted Library>") and other binary files: their bytes
 	// can look like element lines
-	if len(unreadable_library(text)) > 0 do return false
+	if len(unreadable_library(text)) > 0 || va_text(text) do return false
 	lines := spice_lines(text)
 	// a file with models or subcircuits and no analysis is a library, even when a vendor's label
 	// line ("SDM2U30CSP Spice Model v1.0 …") or a misspelt ".SUBCKET" looks like an element

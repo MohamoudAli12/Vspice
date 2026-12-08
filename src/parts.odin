@@ -6,14 +6,14 @@ import "core:slice"
 import "core:strings"
 
 // The parts picker: every symbol drawn in a grid, grouped by category, with its name and
-// shortcut under it. It lives in a window of its own (Place › Part…), or in a dialog when
+// shortcut under it; on a tab of their own, the Verilog-A devices (they run on VACASK only). It lives in a window of its own (Place › Part…), or in a dialog when
 // no window can be made. The models of the libraries are tiles by kind in their device's
 // group ("Zener, 751 models" under Diodes): a click opens the model table, to pick one by its
 // ratings. The symbols imports made for them are not tiles of their own.
 
 // Categories in this order; any other category comes after them, alphabetically.
 @(private = "file")
-CATEGORY_ORDER := [?]string{"Passive", "Sources", "Diodes", "Transistors", "Amplifiers", "Digital", "Nets", "Imported"}
+CATEGORY_ORDER := [?]string{"Passive", "Sources", "Diodes", "Transistors", "Amplifiers", "Digital", "Nets", "Subcircuits", "Imported"}
 
 @(private = "file")
 category_rank :: proc(c: string) -> int {
@@ -23,6 +23,20 @@ category_rank :: proc(c: string) -> int {
 
 @(private = "file")
 parts_search: string
+
+// The picker's tabs: spicy's own parts, the user's (imported models, their symbols), and the
+// Verilog-A devices (VACASK only), built-in or imported.
+Parts_Tab :: enum u8 {Builtin, Imported, Veriloga}
+@(private = "file")
+PARTS_TABS := [Parts_Tab]string{.Builtin = "Built-in", .Imported = "Imported", .Veriloga = "Verilog-A (VACASK)"}
+@(private = "file")
+parts_tab: int
+
+// The tab a symbol is shown on.
+symbol_parts_tab :: proc(s: ^Symbol) -> Parts_Tab {
+	if symbol_is_va(s) do return .Veriloga
+	return .Builtin if symbol_is_builtin(s) else .Imported
+}
 
 // The short name shown under a symbol: its description up to " (" ("Voltage source").
 part_short_name :: proc(s: ^Symbol) -> string {
@@ -40,12 +54,18 @@ parts_panel :: proc(r: Rect, d: ^Doc) -> (picked: bool) {
 	sr := cut_top(&b, fs() + 12)
 	live_field("parts.search", sr, &parts_search, "search: name, description, category, key …")
 	cut_top(&b, 8 * ui_scale)
+	tr := cut_top(&b, fs() + 12)
+	segmented("parts.tab", Rect{tr.x, tr.y, min(tr.w, 520 * ui_scale), tr.h}, slice.enumerated_array(&PARTS_TABS), &parts_tab)
+	cut_top(&b, 8 * ui_scale)
+	tab := Parts_Tab(parts_tab)
+	va := tab == .Veriloga
 	// buttons at the bottom
 	bot := cut_bottom(&b, fs() + 14)
 	cut_bottom(&b, 8 * ui_scale)
-	if button("parts.import", cut_left(&bot, text_w("Import SPICE model…") + 30), "Import SPICE model…") {
+	imp := "Import Verilog-A…" if va else "Import SPICE model…"
+	if button("parts.import", cut_left(&bot, text_w(imp) + 30), imp, tip = "Import a Verilog-A file (.va): a part for each module, run on VACASK" if va else "") {
 		app.import_for = -1
-		dialog_open(.Import_Model)
+		dialog_open(.Import_Veriloga if va else .Import_Model)
 	}
 	cut_left(&bot, 6)
 	if button("parts.newsym", cut_left(&bot, text_w("New symbol…") + 30), "New symbol…") do symed_open(nil)
@@ -60,7 +80,7 @@ parts_panel :: proc(r: Rect, d: ^Doc) -> (picked: bool) {
 	}
 
 	// the symbols that match, by category: built again only when something changed
-	parts_list_update(lower(strings.trim_space(parts_search)))
+	parts_list_update(lower(strings.trim_space(parts_search)), tab)
 	list := parts_cache.list[:]
 
 	// grid: cells as wide as fit, at least ~110 px (scaled)
@@ -106,7 +126,12 @@ parts_panel :: proc(r: Rect, d: ^Doc) -> (picked: bool) {
 		}
 		y += gh
 	}
-	if len(list) == 0 do text_in({b.x, y, b.w, fs() * 2}, "No part matches the search.", th.muted, 1)
+	if len(list) == 0 {
+		t := "No part matches the search."
+		if len(parts_search) == 0 && tab == .Veriloga do t = "No Verilog-A devices: import a .va file (Import Verilog-A…)."
+		if len(parts_search) == 0 && tab == .Imported do t = "Nothing imported yet: import a model file (Import SPICE model…) or make a symbol (New symbol…)."
+		text_in({b.x, y, b.w, fs() * 2}, t, th.muted, 1)
+	}
 	scroll_end("parts.grid", b, y + sc - b.y + 8)
 	return
 }
@@ -118,6 +143,7 @@ Part_Entry :: struct {
 	cat:   string, // the group it is in
 	kind:  string, // a tile of the models of a kind ("" for a symbol)
 	count: int, // a kind's tile: its models (that match the search)
+	builtin: bool, // a kind's tile: of spicy's own models (else the user's)
 }
 
 @(private = "file")
@@ -131,7 +157,9 @@ Part_Group :: struct {
 parts_cache: struct {
 	gen, agen: int,
 	cgen:      int, // the model catalog's
+	mgen:      int, // the model library's (which values are Verilog-A modules)
 	q:         string,
+	tab:       Parts_Tab,
 	built:     bool,
 	list:      [dynamic]Part_Entry,
 	groups:    [dynamic]Part_Group,
@@ -139,11 +167,11 @@ parts_cache: struct {
 }
 
 @(private = "file")
-parts_list_update :: proc(q: string) {
+parts_list_update :: proc(q: string, tab: Parts_Tab) {
 	pc := &parts_cache
 	cgen := catalog_gen()
-	if pc.built && pc.gen == symbols_gen && pc.agen == actions_gen && pc.cgen == cgen && pc.q == q do return
-	pc.built, pc.gen, pc.agen, pc.cgen = true, symbols_gen, actions_gen, cgen
+	if pc.built && pc.gen == symbols_gen && pc.agen == actions_gen && pc.cgen == cgen && pc.q == q && pc.tab == tab && pc.mgen == models_gen do return
+	pc.built, pc.gen, pc.agen, pc.cgen, pc.tab, pc.mgen = true, symbols_gen, actions_gen, cgen, tab, models_gen
 	delete(pc.q)
 	pc.q = strings.clone(q)
 	for k in pc.keys do delete(k)
@@ -161,26 +189,31 @@ parts_list_update :: proc(q: string) {
 	for &r in rows do if len(r.symbol) > 0 do in_tiles[r.symbol] = true
 	for s in symbols_by_category() {
 		if s.category == "Imported" && in_tiles[s.name] do continue
+		if symbol_parts_tab(s) != tab do continue // another tab's
 		k := keys[s.name]
-		if len(q) == 0 || strings.contains(lower(s.name), q) || strings.contains(lower(s.desc), q) || strings.contains(lower(s.category), q) || lower(s.key) == q || lower(k) == q {
+		// the Imported tab is all imported: its imported subcircuits' group is "Subcircuits"
+		cat := "Subcircuits" if tab == .Imported && s.category == "Imported" else s.category
+		if len(q) == 0 || strings.contains(lower(s.name), q) || strings.contains(lower(s.desc), q) || strings.contains(lower(cat), q) || lower(s.key) == q || lower(k) == q {
 			kc := strings.clone(k)
 			append(&pc.keys, kc)
-			append(&pc.list, Part_Entry{s = s, key = kc, cat = s.category})
+			append(&pc.list, Part_Entry{s = s, key = kc, cat = cat})
 		}
 	}
 	// a tile per kind of model, after the group's symbols: with a search, the kinds with
-	// models it matches (by name or description), or all of a kind the search names
+	// models it matches (by name or description), or all of a kind the search names; spicy's
+	// own models on the built-in tab, the user's on the imported one
 	counts: [len(KINDS)]int
 	for &r in rows {
-		if len(r.symbol) == 0 do continue
+		if len(r.symbol) == 0 || tab == .Veriloga || r.builtin != (tab == .Builtin) do continue
 		ki := -1
 		for k, i in KINDS do if k.name == r.kind do ki = i
 		if ki < 0 do continue
 		kd := &KINDS[ki]
 		if len(q) == 0 || strings.contains(lower(r.name), q) || strings.contains(lower(r.desc), q) || strings.contains(lower(kd.name), q) || strings.contains(lower(kd.family), q) do counts[ki] += 1
 	}
-	for &k, i in KINDS do if counts[i] > 0 {
-		append(&pc.list, Part_Entry{s = symbol_find(k.symbol) if len(k.symbol) > 0 else nil, cat = k.family, kind = k.name, count = counts[i]})
+	// (the built-in subcircuits have symbols of their own: no Subcircuit tile on the built-in tab)
+	for &k, i in KINDS do if counts[i] > 0 && !(tab == .Builtin && k.device == "SUB") {
+		append(&pc.list, Part_Entry{s = symbol_find(k.symbol) if len(k.symbol) > 0 else nil, cat = k.family, kind = k.name, count = counts[i], builtin = tab == .Builtin})
 	}
 	// the categories in CATEGORY_ORDER, the rest after them (still alphabetical); in a
 	// category the symbols, then the kinds
@@ -276,12 +309,12 @@ kind_cell :: proc(e: ^Part_Entry, r: Rect) {
 	if h {
 		ui.hot = id
 		ui.cursor = .POINTING_HAND
-		tooltip(id, tcat(e.kind, " models of your libraries: click to pick one by its ratings"))
+		tooltip(id, tcat(e.kind, " models built into spicy" if e.builtin else " models of your libraries", ": click to pick one by its ratings"))
 		if ui.pressed[0] {
 			// a search for models goes with it; one that names the kind or group does not
 			q := strings.trim_space(parts_search)
 			if strings.contains(lower(e.kind), lower(q)) || strings.contains(lower(e.cat), lower(q)) do q = ""
-			model_table_open_place(e.cat, e.kind, q)
+			model_table_open_place(e.cat, e.kind, q, e.builtin)
 		}
 	}
 }

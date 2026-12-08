@@ -1,0 +1,31 @@
+// spicy's Verilog-A memristor: HP's linear ion drift (Strukov et al., 2008) with
+// Joglekar's window (runs on VACASK)
+`include "disciplines.vams"
+`include "constants.vams"
+
+module va_memristor(p, n);
+    inout p, n;
+    electrical p, n;
+    electrical w; // the state: the doped part of the film, 0 … 1 (as volts)
+
+    (*desc="Resistance, fully doped", units="Ohm", type="instance"*) parameter real ron = 100 from (0:inf);
+    (*desc="Resistance, undoped", units="Ohm", type="instance"*) parameter real roff = 16e3 from (0:inf);
+    (*desc="Resistance at the start", units="Ohm", type="instance"*) parameter real rinit = 11e3 from (0:inf);
+    (*desc="Film thickness", units="m", type="instance"*) parameter real d = 10e-9 from (0:inf);
+    (*desc="Dopant mobility", units="m^2/(V s)", type="instance"*) parameter real uv = 1e-14 from (0:inf);
+    (*desc="Window exponent (Joglekar)", type="instance"*) parameter integer pw = 1 from [1:inf);
+
+    real x0, x, r, i, win, k;
+
+    analog begin
+        x0 = (roff - rinit) / (roff - ron);
+        x = min(max(V(w), 0), 1);
+        r = ron * x + roff * (1 - x);
+        i = V(p, n) / r;
+        I(p, n) <+ i;
+        win = 1 - pow(2 * x - 1, 2 * pw);
+        k = uv * ron / (d * d);
+        // dx/dt = k i f(x); the slight pull to x0 only fixes the operating point (no current)
+        I(w) <+ ddt(V(w)) - k * i * win + 1e-9 * (V(w) - x0);
+    end
+endmodule

@@ -100,6 +100,7 @@ ACTION_INFO := [?]Action_Info {
 	{"wave/export-csv", "Export the waveforms as CSV…", .Global, false},
 	{"wave/next-plot", "Next analysis of the run", .Waves, false},
 	{"file/import-model", "Import a SPICE model file (makes symbols for its subcircuits)", .Global, false},
+	{"file/import-veriloga", "Import a Verilog-A file (.va): a part for each module, run on VACASK", .Global, false},
 	{"file/import-models", "Import many SPICE model files at once", .Global, false},
 	{"file/import-asc", "Import an LTspice schematic (.asc) as a schematic", .Global, false},
 	{"file/import-netlist", "Import a SPICE netlist as a schematic", .Global, false},

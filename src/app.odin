@@ -67,7 +67,7 @@ Drag :: struct {
 
 Dialog_Kind :: enum u8 {
 	None, Open, Save_As, Export_Netlist, Export_CSV, Part_Picker, Part_Edit, Label_Name, Text_Edit,
-	Sim_Command, Axes, Simulator_Pick, Text_View, Shortcuts, Confirm_Close, Message, About, Trace_Edit, Import_Model, Import_Models, Import_Many, Import_Asc, Import_Netlist, Pick_Program, Appearance, Diagnostics, Import_Repair, Model_Table, Pick_Datasheet, Datasheet_Picture, Datasheet_Save_As, Pdf_Options, Export_Pdf,
+	Sim_Command, Axes, Simulator_Pick, Text_View, Shortcuts, Confirm_Close, Message, About, Trace_Edit, Import_Model, Import_Veriloga, Import_Models, Import_Many, Import_Asc, Import_Netlist, Pick_Program, Appearance, Diagnostics, Import_Repair, Model_Table, Pick_Datasheet, Datasheet_Picture, Datasheet_Save_As, Pdf_Options, Export_Pdf,
 }
 
 App :: struct {
@@ -469,6 +469,9 @@ run_action :: proc(name: string) {
 	case "file/import-model":
 		app.import_for = -1
 		dialog_open(.Import_Model)
+	case "file/import-veriloga":
+		app.import_for = -1
+		dialog_open(.Import_Veriloga)
 	case "file/import-models":
 		app.import_for = -1
 		dialog_open(.Import_Models)
@@ -734,8 +737,8 @@ recent_labels :: proc() -> []string {
 }
 
 // File › Import ▸
-IMPORT_LABELS :: [?]string{"SPICE model…", "Multiple SPICE models…", "LTspice schematic (.asc)…", "SPICE netlist (.cir .net …)…"}
-IMPORT_ACTIONS :: [?]string{"file/import-model", "file/import-models", "file/import-asc", "file/import-netlist"}
+IMPORT_LABELS :: [?]string{"SPICE model…", "Verilog-A device (.va)…", "Multiple SPICE models…", "LTspice schematic (.asc)…", "SPICE netlist (.cir .net …)…"}
+IMPORT_ACTIONS :: [?]string{"file/import-model", "file/import-veriloga", "file/import-models", "file/import-asc", "file/import-netlist"}
 
 MENU_SCALES := [?]f32{0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3}
 
@@ -848,7 +851,7 @@ menu_entries :: proc(name: string) -> []Menu_Entry {
 		act(&items, "Select all", "edit/select-all"); act(&items, "Rotate", "edit/rotate"); act(&items, "Mirror", "edit/mirror"); act(&items, "Properties…", "edit/properties"); act(&items, "Datasheet", "edit/datasheet"); act(&items, "SPICE model", "edit/spice-model")
 	case "Place":
 		act(&items, "Part…", "place/component"); act(&items, "Wire", "place/wire"); act(&items, "Ground", "place/ground"); act(&items, "Net label…", "place/label")
-		act(&items, "SPICE directive…", "place/directive"); act(&items, "Comment…", "place/comment"); act(&items, "Import SPICE model…", "file/import-model"); act(&items, "Import multiple SPICE models…", "file/import-models"); act(&items, "Update models from the library", "file/update-models"); act(&items, "New symbol…", "symbol/new"); act(&items, "Model from datasheet…", "model/datasheet")
+		act(&items, "SPICE directive…", "place/directive"); act(&items, "Comment…", "place/comment"); act(&items, "Import SPICE model…", "file/import-model"); act(&items, "Import multiple SPICE models…", "file/import-models"); act(&items, "Import Verilog-A device…", "file/import-veriloga"); act(&items, "Update models from the library", "file/update-models"); act(&items, "New symbol…", "symbol/new"); act(&items, "Model from datasheet…", "model/datasheet")
 	case "View":
 		act(&items, "Fit to window", "view/fit"); act(&items, "Zoom in", "view/zoom-in"); act(&items, "Zoom out", "view/zoom-out")
 		sep(&items)
@@ -1049,7 +1052,7 @@ draw_toolbar :: proc(r: Rect) {
 			sym := symbol_find(it.name)
 			if sym == nil do continue // reported by the settings check (toolbar_unknown)
 			// spicy's own parts by their letter (R, C, D …), others by their short name
-			short := sym.prefix if len(sym.prefix) > 0 && sym.source == "built-in symbols" else sym.name
+			short := sym.prefix if len(sym.prefix) > 0 && symbol_is_builtin(sym) else sym.name
 			if sym.kind == .Ground {
 				if tb_part(&b, tcat("tb.p.", it.name), sym, "GND", ks(sym.desc, "place/ground"), d.tool == .Place && d.place_kind == .Ground) do run_action("place/ground")
 			} else if tb_part(&b, tcat("tb.p.", it.name), sym, short, ks(sym.desc, tcat("place/", it.name)), d.tool == .Place && d.place_kind == .Part && d.place_sym == it.name) {
@@ -1607,14 +1610,15 @@ import_model_apply :: proc(d: ^Doc, path: string, repair: bool) {
 				return
 			}
 		}
-		message("Import SPICE model", fmt.tprintf("Imported %s, but none of it (%s) fits %s.\nIt is in the part picker under Imported.", summary, strings.join(names[:], ", ", context.temp_allocator), c.ref))
+		message("Import SPICE model", fmt.tprintf("Imported %s, but none of it (%s) fits %s.\nIt is in the part picker, on the Imported tab.", summary, strings.join(names[:], ", ", context.temp_allocator), c.ref))
 		return
 	}
 	app.import_for = -1
 	if len(res.symbols) > 0 {
 		if sym := symbol_find(res.symbols[0]); sym != nil {
 			place_symbol(d, sym)
-			more := fmt.tprintf(" (+%d more in the part picker, Imported)", len(res.symbols) - 1) if len(res.symbols) > 1 else ""
+			tab := "Verilog-A tab" if va_file(res.file) else "Imported tab"
+			more := fmt.tprintf(" (+%d more in the part picker, %s)", len(res.symbols) - 1, tab) if len(res.symbols) > 1 else ""
 			status(tcat("imported ", summary, ": placing ", sym.name, more, " – click to place, Esc to stop"))
 			return
 		}
@@ -1642,9 +1646,9 @@ test_action :: proc(a: string) {
 			px, _ := parse_eng(a[k + 1:])
 			ui.scroll[id_of(a[7:k])] = f32(px)
 		}
-	case strings.has_prefix(a, "models:"): // models:Diodes/Zener: a kind's tile in the parts picker clicked
+	case strings.has_prefix(a, "models:"): // models:Diodes/Zener: a kind's tile of the built-in tab clicked
 		fk := strings.split_n(a[7:], "/", 2, context.temp_allocator)
-		if len(fk) == 2 do model_table_open_place(fk[0], fk[1], "")
+		if len(fk) == 2 do model_table_open_place(fk[0], fk[1], "", true)
 	case strings.has_prefix(a, "click:"), strings.has_prefix(a, "dblclick:"), strings.has_prefix(a, "rclick:"):
 		// a click, double- or right-click at x,y (fractions of the window) after the run
 		kind := Test_Event_Kind.Click

@@ -1,0 +1,40 @@
+;; spicy schematic (EDN): every built-in Verilog-A device (models/veriloga), run on VACASK
+;; by tests/cli_test.sh: an inverting amplifier (gain -10) and one (gain -20) clipping 0.5 V from the supplies,
+;; an NTC thermistor warmed by 10 V, a memristor and a solar panel into 5 ohms
+{:spicy-schematic 1
+ :components [{:symbol "voltage" :ref "VCC" :value "12" :at [0 0]}
+              {:symbol "voltage" :ref "VEE" :value "-12" :at [0 160]}
+              {:symbol "voltage" :ref "VIN" :value "SINE(0 1 1k)" :at [0 320]}
+              {:symbol "res" :ref "R1" :value "1k" :at [160 0]}
+              {:symbol "res" :ref "R2" :value "10k" :at [160 160]}
+              {:symbol "va_opamp" :ref "U1" :value "va_opamp" :at [400 96]}
+              {:symbol "res" :ref "R3" :value "1k" :at [160 320]}
+              {:symbol "res" :ref "R4" :value "20k" :at [160 480]}
+              {:symbol "va_opamp" :ref "U2" :value "va_opamp vsat=0.5 gbw=10Meg" :at [400 400]}
+              {:symbol "voltage" :ref "VT" :value "10" :at [0 640]}
+              {:symbol "va_ntc" :ref "RT1" :value "va_ntc" :at [160 640]}
+              {:symbol "voltage" :ref "VM" :value "SINE(0 1 1k)" :at [0 800]}
+              {:symbol "va_memristor" :ref "M1" :value "va_memristor" :at [160 800]}
+              {:symbol "va_solar_cell" :ref "PV1" :value "va_solar_cell g=800" :at [400 640]}
+              {:symbol "res" :ref "RL" :value "5" :at [560 640]}]
+ :wires []
+ :flags [{:name "vcc" :at [0 16]} {:name "0" :at [0 96]}
+         {:name "vee" :at [0 176]} {:name "0" :at [0 256]}
+         {:name "in" :at [0 336]} {:name "0" :at [0 416]}
+         {:name "in" :at [176 16]} {:name "m" :at [176 96]}
+         {:name "m" :at [176 176]} {:name "out" :at [176 256]}
+         {:name "m" :at [368 80]} {:name "0" :at [368 112]} {:name "vcc" :at [400 64]} {:name "vee" :at [400 128]} {:name "out" :at [432 96]}
+         {:name "in" :at [176 336]} {:name "m2" :at [176 416]}
+         {:name "m2" :at [176 496]} {:name "clip" :at [176 576]}
+         {:name "m2" :at [368 384]} {:name "0" :at [368 416]} {:name "vcc" :at [400 368]} {:name "vee" :at [400 432]} {:name "clip" :at [432 400]}
+         {:name "t" :at [0 656]} {:name "0" :at [0 736]}
+         {:name "t" :at [176 656]} {:name "0" :at [176 736]}
+         {:name "mm" :at [0 816]} {:name "0" :at [0 896]}
+         {:name "mm" :at [176 816]} {:name "0" :at [176 896]}
+         {:name "pv" :at [416 640]} {:name "0" :at [416 736]}
+         {:name "pv" :at [576 656]} {:name "0" :at [576 736]}]
+ :texts [{:at [640 0] :text ".tran 2m" :directive true}
+         {:at [640 32] :text ".meas tran gain_x10 PP V(out)" :directive true}
+         {:at [640 64] :text ".meas tran clip_max MAX V(clip)" :directive true}
+         {:at [640 96] :text ".meas tran ntc_i AVG I(VT)" :directive true}
+         {:at [640 128] :text ".meas tran pv_v AVG V(pv)" :directive true}]}

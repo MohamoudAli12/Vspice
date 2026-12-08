@@ -259,6 +259,7 @@ model_repair :: proc(text: string, replacing := "") -> (fixed: string, rep: Repa
 	context.allocator = context.temp_allocator
 	rep.fixes = make([dynamic]Repair_Item)
 	rep.checks = make([dynamic]Repair_Item)
+	if va_text(text) do return text, rep // Verilog-A: no SPICE to repair
 
 	L := repair_split(text, &rep)
 	L = repair_lines(L[:], &rep)

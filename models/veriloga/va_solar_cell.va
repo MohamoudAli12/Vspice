@@ -1,0 +1,28 @@
+// spicy's Verilog-A solar cell: the one-diode model, its photocurrent set by the
+// irradiance (runs on VACASK)
+`include "disciplines.vams"
+`include "constants.vams"
+
+module va_solar_cell(p, n);
+    inout p, n;
+    electrical p, n;
+    electrical j; // the junction, behind the series resistance
+
+    (*desc="Short-circuit current at 1000 W/m^2", units="A", type="instance"*) parameter real isc = 8 from [0:inf);
+    (*desc="Irradiance", units="W/m^2", type="instance"*) parameter real g = 1000 from [0:inf);
+    (*desc="Diode saturation current", units="A", type="instance"*) parameter real is = 1e-9 from (0:inf);
+    (*desc="Diode ideality factor", type="instance"*) parameter real nd = 1.3 from (0:inf);
+    (*desc="Cells in series", type="instance"*) parameter integer ns = 60 from [1:inf);
+    (*desc="Series resistance", units="Ohm", type="instance"*) parameter real rs = 0.3 from (0:inf);
+    (*desc="Shunt resistance", units="Ohm", type="instance"*) parameter real rsh = 300 from (0:inf);
+
+    real vt, vj;
+
+    analog begin
+        vt = $vt;
+        vj = V(j, n);
+        // the photocurrent out of p; the diode and the shunt across the junction
+        I(j, n) <+ -isc * g / 1000 + is * (limexp(vj / (nd * ns * vt)) - 1) + vj / rsh;
+        I(p, j) <+ V(p, j) / rs;
+    end
+endmodule

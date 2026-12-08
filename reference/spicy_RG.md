@@ -31,6 +31,7 @@ Contents
    - 6.4 Ferrite bead
    - 6.5 Current-controlled parts, transmission line, coupling, 4-pin MOSFETs
    - 6.6 Digital parts
+   - 6.7 Verilog-A devices
 7. Examples
 
 ---
@@ -1273,6 +1274,44 @@ inputs' values: for example, AND is a·b and XOR is a + b − 2·a·b. These are
 smooth in between, which helps the simulators converge. A flip-flop is a master latch, open
 while CLK is low, followed by a slave latch, open while it is high. Their thresholds lie 10 % of
 the swing apart, so the two latches are never open at once, even on a slow clock edge.
+
+### 6.7 Verilog-A devices
+
+A Verilog-A device is a module of a `.va` file. VACASK compiles it with OpenVAF when it loads
+it, so these parts run on VACASK only; on ngspice and Xyce each is an error naming it. The parts
+picker shows them on a tab of their own, *Verilog-A (VACASK)*, beside *Built-in* and *Imported*.
+
+spicy's own (`models/veriloga`):
+
+| Part | What it is | Pins | Parameters (defaults) |
+|---|---|---|---|
+| `va_opamp` | op-amp: one pole, slew rate, output swing to the supplies | In+, In-, Out, V+, V- | `avol` 1e5, `gbw` 1Meg, `sr` 1Meg (V/s), `vos` 0, `rin` 1e12, `rout` 50, `vsat` 0.1 (V from either supply), `iq` 1m |
+| `va_ntc` | NTC thermistor, warmed by its own power | A, B | `r25` 10k, `beta` 3950, `rth` 500 (K/W), `cth` 20m (J/K) |
+| `va_memristor` | memristor: HP's linear ion drift, Joglekar's window | P, N | `ron` 100, `roff` 16k, `rinit` 11k, `d` 10n, `uv` 1e-14, `pw` 1 |
+| `va_solar_cell` | solar cell or panel: one diode, photocurrent by irradiance | P, N | `isc` 8, `g` 1000 (W/m²), `is` 1n, `nd` 1.3, `ns` 60 (cells), `rs` 0.3, `rsh` 300 |
+
+A part's value is its module and the parameters that differ from the defaults, as for a
+subcircuit: `va_opamp gbw=10Meg sr=5Meg`. Numbers take SPICE's suffixes (`10Meg`, `5m`).
+
+**Importing.** *Import Verilog-A…* on the picker's Verilog-A tab, *File › Import › Verilog-A
+device*, or `spicy --import-model file.va` copies the file into the data folder's `models/` and
+makes a symbol for each module (a box with its ports as pins, or the op-amp triangle when they
+are an op-amp's), on the Verilog-A tab under Imported. The files it `` `include``s, other than
+OpenVAF's own `disciplines.vams` and `constants.vams`, are looked for beside it and copied into
+the copy, so the copy stands alone. A module named as one of spicy's symbols (`opamp`) gets the
+symbol `<name>_va`; its parts' value is still the module.
+
+**Parameters.** spicy reads each module's parameters, with their descriptions and units, through
+`` `define``, `` `ifdef`` and parameter macros (CMC models declare theirs so). The part's editor
+has a field for each; hover over its name for what it is. A parameter marked
+`(*type="instance"*)` goes on the part's own line; any other is a model parameter, and the
+parts that set the same ones share a model line (`model vbic_4t_et_cf_m1 vbic_4t_et_cf is=1e-16`).
+A name the module does not have is an error that lists the ones it has.
+
+**The netlist.** The module's file is loaded and embedded in the netlist (`load "va_ntc.va"`,
+`embed "va_ntc.va" <<<FILE … >>>FILE`), so the netlist stands alone. VACASK compiles a file
+once and again only when it changes. A schematic that is saved with its models embedded keeps a
+copy of the file too. VACASK reads module and parameter names in lower case.
 
 ## 7 Examples
 

@@ -21,6 +21,10 @@ netlist_spice :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, title: s
 		nodes := make([]string, len(sym.pins), context.temp_allocator)
 		for k in 0 ..< len(sym.pins) do nodes[k] = nl.nets.names[nl.nets.pin_net[ci][k]]
 		if e := comp_subckt(&c, sym, nl.local); e != nil {
+			if entry_is_va(e) {
+				append(&nl.errors, va_only_error(&c, e, sim))
+				continue
+			}
 			spice_subckt_instance(nl, &b, &c, sym, e, nodes)
 			continue
 		}
@@ -52,6 +56,7 @@ netlist_spice :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, title: s
 	cards, defaults := needed_models(s, defined, nl.local)
 	emitted := make(map[string]bool, 16, context.temp_allocator)
 	for e in cards {
+		if entry_is_va(e) do continue // (va_only_error)
 		write_card(&b, e.text)
 		emitted[e.name] = true
 	}
@@ -64,7 +69,7 @@ netlist_spice :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, title: s
 		n := pop(&queue)
 		if emitted[n] || defined[n] do continue
 		e := model_lookup(n, nl.local)
-		if e == nil do continue // (directives and .include files are in defined: they are in the netlist already)
+		if e == nil || entry_is_va(e) do continue // (directives and .include files are in defined: they are in the netlist already)
 		write_card(&b, e.text)
 		emitted[n] = true
 		card_refs(&queue, e.text)

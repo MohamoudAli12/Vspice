@@ -72,11 +72,11 @@ sch_embed :: proc(s: ^Schematic, base_dir: string) {
 		text, from, ok := find(n, includes[:], old_models[:])
 		if !ok do continue
 		append(&s.embedded, Embedded_Model{strings.clone(n), strings.clone(from), strings.clone(text)})
-		words(&queue, text)
+		if !va_text(text) do words(&queue, text) // (a Verilog-A file names no SPICE model)
 	}
 	// symbols that are not built in (and the symbols they are :like)
 	add_sym :: proc(s: ^Schematic, sym: ^Symbol) {
-		if sym == nil || sym.source == "built-in symbols" || len(sym.edn) == 0 do return
+		if sym == nil || symbol_is_builtin(sym) || len(sym.edn) == 0 do return
 		for t in s.embedded_sym do if t == sym.edn do return
 		if len(sym.like) > 0 do add_sym(s, symbol_find(sym.like)) // the base first
 		append(&s.embedded_sym, strings.clone(sym.edn))

@@ -1,0 +1,24 @@
+// spicy's Verilog-A NTC thermistor, warmed by its own power (runs on VACASK)
+`include "disciplines.vams"
+`include "constants.vams"
+
+module va_ntc(a, b);
+    inout a, b;
+    electrical a, b;
+    electrical dt; // its rise over the ambient temperature, in kelvin (as volts)
+
+    (*desc="Resistance at 25 °C", units="Ohm", type="instance"*) parameter real r25 = 10e3 from (0:inf);
+    (*desc="B constant (25/85 °C)", units="K", type="instance"*) parameter real beta = 3950 from (0:inf);
+    (*desc="Thermal resistance to the ambient (dissipation constant's inverse)", units="K/W", type="instance"*) parameter real rth = 500 from (0:inf);
+    (*desc="Heat capacity (thermal time constant / rth)", units="J/K", type="instance"*) parameter real cth = 0.02 from [0:inf);
+
+    real t, r, p;
+
+    analog begin
+        t = $temperature + V(dt);
+        r = r25 * exp(beta * (1 / t - 1 / 298.15));
+        I(a, b) <+ V(a, b) / r;
+        p = V(a, b) * V(a, b) / r;
+        I(dt) <+ V(dt) / rth + ddt(cth * V(dt)) - p;
+    end
+endmodule

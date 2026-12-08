@@ -912,7 +912,7 @@ part_params_test :: proc(t: ^testing.T) {
 	setup()
 	e := C.model_lookup("uopamp2", nil)
 	testing.expect(t, e != nil)
-	ps := C.subckt_params(e)
+	ps := C.entry_params(e)
 	testing.expect_value(t, len(ps), 13)
 	testing.expect(t, ps[3].name == "ilimit" && ps[3].def == "25m")
 	testing.expect(t, ps[11].name == "Rin" && ps[11].def == "500Meg")
@@ -926,6 +926,37 @@ part_params_test :: proc(t: ^testing.T) {
 	C.set_str(&dl.sp_vals[3], "")
 	testing.expect_value(t, C.part_params_value("uopamp2 Avol=1Meg GBW=10Meg Slew=500k"), "uopamp2 Avol=1Meg GBW=10Meg Slew=500k")
 	C.part_params_load(nil, "")
+}
+
+// Verilog-A: spicy's own modules are library entries with ports and parameters (desc, units,
+// instance or model); the preprocessor expands CMC-style macros and takes `ifdef branches
+@(test)
+veriloga_test :: proc(t: ^testing.T) {
+	setup()
+	e := C.model_lookup("va_opamp", nil)
+	testing.expect(t, C.entry_is_va(e))
+	testing.expect_value(t, len(e.ports), 5)
+	ps := C.entry_params(e)
+	testing.expect_value(t, len(ps), 8)
+	testing.expect(t, ps[1].name == "gbw" && ps[1].def == "1e6" && ps[1].tip == "Gain-bandwidth product [Hz]")
+	src := "`include \"disciplines.vams\"\n`define MPR(nam, def, des) (*desc=des*) parameter real nam = def;\n" +
+		"`define TWO\n`ifdef ONE\nmodule one(a); endmodule\n`elsif TWO\nmodule two(inout electrical a, b); /* a comment */\n" +
+		"  `MPR(rs, 10M, \"series, \\\"quoted\\\" resistance\")\n  (*type=\"instance\"*) parameter integer n = 2 from [1:inf), m = 3;\n" +
+		"  parameter string kind = \"x\";\nendmodule\n`else\nmodule three(a); endmodule\n`endif\n"
+	testing.expect(t, C.va_text(src))
+	mods := C.va_modules(C.va_preprocess(src))
+	testing.expect_value(t, len(mods), 1)
+	if len(mods) != 1 do return
+	m := mods[0]
+	testing.expect_value(t, m.name, "two")
+	testing.expect(t, len(m.ports) == 2 && m.ports[0] == "a" && m.ports[1] == "b")
+	testing.expect_value(t, len(m.params), 4)
+	if len(m.params) != 4 do return
+	testing.expect(t, m.params[0].name == "rs" && m.params[0].def == "10Meg" && !m.params[0].instance) // VA's M: mega
+	testing.expect(t, m.params[1].name == "n" && m.params[1].def == "2" && m.params[1].kind == .Integer && m.params[1].instance)
+	testing.expect(t, m.params[2].name == "m" && m.params[2].def == "3" && m.params[2].instance)
+	testing.expect(t, m.params[3].name == "kind" && m.params[3].kind == .String)
+	testing.expect(t, !C.va_text("* a SPICE library\n.model D D\n* endmodule in a comment\n"))
 }
 
 // A library with a .PARAM outside its subcircuits: the subcircuit gets it, in text the entry

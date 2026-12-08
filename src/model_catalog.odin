@@ -36,6 +36,7 @@ Catalog_Row :: struct {
 	desc:   string,
 	sheet:  string, // the datasheet the user gave it (a link or a file), "" for none
 	file:   string,
+	builtin: bool, // spicy's own (models/standard.lib), not the user's libraries
 	subckt: bool, // a subcircuit: the user may give it any kind (an op-amp of MOSFETs sorted as a MOSFET)
 	mine:   bit_set[Row_Field],
 	// what the file states (before what the user gave): the model table compares with it
@@ -67,7 +68,7 @@ KINDS := [?]Kind_Def {
 	{"Op-amp", "Amplifiers", "opamp", "OPAMP"},
 	{"Comparator", "Amplifiers", "opamp", "COMPARATOR"},
 	{"Switch", "Sources", "sw", "SW"},
-	{"Subcircuit", "Imported", "", "SUB"},
+	{"Subcircuit", "Subcircuits", "", "SUB"},
 }
 
 // The ratings a kind of device has (the others mean nothing for it).
@@ -201,6 +202,7 @@ catalog_row :: proc(e: ^Lib_Entry) -> (row: Catalog_Row, ok: bool) {
 	row.key = strings.clone(e.name)
 	row.file = strings.clone(base_name(e.file) if e.origin != .Builtin else "built-in")
 	row.subckt = e.subckt
+	row.builtin = e.origin == .Builtin
 	for &r in row.rating do r = math.nan_f64()
 	desc := ""
 	cat := ""
@@ -427,7 +429,7 @@ parse_number_plain :: proc(s: string) -> (f64, bool) {
 @(private = "file")
 card_values :: proc(e: ^Lib_Entry) -> map[string]string {
 	out := make(map[string]string, 16, context.temp_allocator)
-	if e.subckt do return out
+	if entry_has_ports(e) do return out
 	spaced, _ := strings.replace_all(replace_parens(e.text), "=", " = ", context.temp_allocator)
 	f := strings.fields(spaced, context.temp_allocator)
 	for i := 0; i + 2 < len(f); i += 1 {

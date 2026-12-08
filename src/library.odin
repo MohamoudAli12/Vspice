@@ -98,15 +98,20 @@ models_load :: proc() {
 	if d := user_models_dir(); dir_exists(d) {
 		_, names := list_dir(d, MODEL_EXTS)
 		for f in names do append(&files, model_lib_add(path_join(d, f), idx))
+		// imported Verilog-A devices (veriloga.odin)
+		_, vas := list_dir(d, VA_EXTS)
+		for f in vas do append(&files, model_lib_add(path_join(d, f), idx))
 	}
 	parse_lib(DEFAULT_MODELS_LIB, .Builtin)
+	for f in VA_BUILTIN do parse_lib(string(f.data), .Builtin, f.name)
 	// the index written again when a file was read in full, or one is gone
 	changed := len(files) != len(idx)
 	for f in files do if !f.from_index do changed = true
 	if changed do model_index_write(files[:])
 }
 
-// Reads the .model and .subckt cards of a SPICE library (continuation lines joined).
+// Reads the .model and .subckt cards of a SPICE library (continuation lines joined), or the
+// modules of a Verilog-A file.
 parse_lib :: proc(text: string, origin: Lib_Origin, file := "") {
 	n := len(model_lib)
 	parse_lib_into(&model_lib, text, origin, file)
@@ -119,6 +124,11 @@ lib_names_add :: proc(from: int) {
 }
 
 parse_lib_into :: proc(list: ^[dynamic]Lib_Entry, text: string, origin: Lib_Origin, file := "") {
+	// a Verilog-A file (imported, or a schematic's copy of one): its modules
+	if va_text(text) {
+		va_parse_into(list, text, origin, file)
+		return
+	}
 	lines := split_lines(text)
 	first := len(list^)
 	globals := make([dynamic][2]string, context.temp_allocator) // name, value of each .PARAM outside the subcircuits

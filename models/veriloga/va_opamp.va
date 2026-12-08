@@ -1,0 +1,42 @@
+// spicy's Verilog-A op-amp: one pole, slew rate, output swing to the supplies
+// (runs on VACASK, which compiles it with OpenVAF)
+`include "disciplines.vams"
+`include "constants.vams"
+
+module va_opamp(inp, inn, out, vp, vn);
+    inout inp, inn, out, vp, vn;
+    electrical inp, inn, out, vp, vn;
+    electrical x; // the integrator: the open-loop output before the swing limit
+
+    (*desc="Open-loop gain", type="instance"*) parameter real avol = 1e5 from (0:inf);
+    (*desc="Gain-bandwidth product", units="Hz", type="instance"*) parameter real gbw = 1e6 from (0:inf);
+    (*desc="Slew rate", units="V/s", type="instance"*) parameter real sr = 1e6 from (0:inf);
+    (*desc="Input offset voltage", units="V", type="instance"*) parameter real vos = 0;
+    (*desc="Input resistance", units="Ohm", type="instance"*) parameter real rin = 1e12 from (0:inf);
+    (*desc="Output resistance", units="Ohm", type="instance"*) parameter real rout = 50 from (0:inf);
+    (*desc="Output swing: how near the supplies the output gets", units="V", type="instance"*) parameter real vsat = 0.1 from [0:inf);
+    (*desc="Supply current", units="A", type="instance"*) parameter real iq = 1e-3 from [0:inf);
+
+    real rn, gm, cn, imax, vd, vhi, vlo, mid, span, u, vlim;
+
+    analog begin
+        // the pole at gbw/avol: gm into rn || cn, rn*gm = avol
+        rn = 1e6;
+        gm = avol / rn;
+        cn = avol / (2 * `M_PI * gbw * rn);
+        // the slew rate: the integrator's current at most sr*cn
+        imax = sr * cn;
+        vd = V(inp, inn) + vos;
+        I(x) <+ ddt(cn * V(x)) + V(x) / rn - imax * tanh(gm * vd / imax);
+        // the swing: a smooth limit at vsat from either supply
+        vhi = V(vp) - vsat;
+        vlo = V(vn) + vsat;
+        mid = (vhi + vlo) / 2;
+        span = max((vhi - vlo) / 2, 1e-3);
+        u = (V(x) - mid) / span;
+        vlim = mid + span * u / pow(1 + pow(u * u, 5), 0.1);
+        I(out) <+ (V(out) - vlim) / rout;
+        I(inp, inn) <+ V(inp, inn) / rin;
+        I(vp, vn) <+ iq;
+    end
+endmodule

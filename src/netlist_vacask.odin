@@ -32,6 +32,7 @@ Vacask_Build :: struct {
 	tran_stop:   f64, // the stop time of the longest .tran
 	param_lines: [dynamic]string, // the .param assignments ("ts=20u r=1k")
 	out:         Vacask_Out, // the translated subcircuits
+	va_files:    [dynamic][2]string, // the Verilog-A files the parts use: name, text (embedded)
 }
 
 netlist_vacask :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, title: string) -> string {
@@ -53,6 +54,7 @@ netlist_vacask :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, title: 
 	vb.spice_elems = make([dynamic]string, context.temp_allocator)
 	vb.elem_lines = make([dynamic]string, context.temp_allocator)
 	vb.param_lines = make([dynamic]string, context.temp_allocator)
+	vb.va_files = make([dynamic][2]string, context.temp_allocator)
 	vb.out = Vacask_Out{defs = strings.builder_make(context.temp_allocator), va = strings.builder_make(context.temp_allocator), loads = &vb.loads, models = &vb.models, dir_ic = &vb.dir_ic, dev_ic = &vb.dev_ic, done = make(map[string]bool, 8, context.temp_allocator), local = nl.local, funcs = make([dynamic]Spice_Func, context.temp_allocator)}
 	for l in directive_lines(s, sim, nl.temp) do if f, ok := spice_func_parse(l); ok do append(&vb.out.funcs, f)
 	vacask_parts(nl, s, sim, &vb)
@@ -148,10 +150,20 @@ vacask_parts :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, vb: ^Vaca
 				if i > 0 do strings.write_byte(&ln, ' ')
 				strings.write_string(&ln, nodes[k])
 			}
-			// the subcircuit and its parameters (as reals, without PARAMS:)
-			fmt.sbprintf(&ln, ") %s", vacask_inst_value(c.value, nl.local))
+			if entry_is_va(sub) {
+				// a Verilog-A module: its model and the instance's parameters
+				tail, verr := vacask_va_use(nl, vb, sub, c.value)
+				if len(verr) > 0 {
+					append(&nl.errors, fmt.tprintf("%s: %s", c.ref, verr))
+					continue
+				}
+				fmt.sbprintf(&ln, ") %s", tail)
+			} else {
+				// the subcircuit and its parameters (as reals, without PARAMS:)
+				fmt.sbprintf(&ln, ") %s", vacask_inst_value(c.value, nl.local))
+				append(&vb.sub_needed, sub)
+			}
 			line = strings.to_string(ln)
-			append(&vb.sub_needed, sub)
 		} else {
 			needs := make([dynamic]string, context.temp_allocator)
 			all, has_ni := nonideal_lines(nl, &c, sym, nodes, true, &needs)
@@ -500,6 +512,7 @@ vacask_models :: proc(nl: ^Netlist, s: ^Schematic, vb: ^Vacask_Build) {
 			vacask_subckt(nl, &vb.out, e)
 			continue
 		}
+		if entry_is_va(e) do continue // the parts' lines have them (vacask_va_use)
 		append(&all_cards, e.text)
 	}
 	for e in vb.sub_needed do vacask_subckt(nl, &vb.out, e)
@@ -616,6 +629,72 @@ vacask_control :: proc(b: ^strings.Builder, vb: ^Vacask_Build, ctrl_opts, ctrl_e
 	strings.write_string(b, "endc\n")
 	for l in vb.loads do if l == SPICY_VSW_FILE do fmt.sbprintf(b, "\nembed \"%s\" <<<FILE\n%s>>>FILE\n", SPICY_VSW_FILE, SPICY_VSW_VA)
 	if va := strings.to_string(vb.out.va); len(va) > 0 do fmt.sbprintf(b, "\nembed \"%s\" <<<FILE\n%s%s>>>FILE\n", SPICY_BS_FILE, SPICY_BS_HEAD, va)
+	for f in vb.va_files do fmt.sbprintf(b, "\nembed \"%s\" <<<FILE\n%s%s>>>FILE\n", f[0], f[1], "" if strings.has_suffix(f[1], "\n") else "\n")
+}
+
+// A part of Verilog-A module e, value its value ("va_opamp gbw=10Meg"): its file loaded (and
+// embedded: the netlist stands alone; VACASK compiles it once, while it is unchanged), the
+// model line its model parameters make, and the instance's tail: the model and the instance
+// parameters (those declared (*type="instance"*)). VACASK's names are lower case.
+@(private = "file")
+vacask_va_use :: proc(nl: ^Netlist, vb: ^Vacask_Build, e: ^Lib_Entry, value: string) -> (tail, err: string) {
+	entry_load(e)
+	params := va_params(e)
+	module := lower(e.name)
+	inst := make([dynamic]string, context.temp_allocator)
+	mod := make([dynamic]string, context.temp_allocator)
+	raw := strings.fields(value, context.temp_allocator)
+	f := strings.fields(vacask_inst_value(value, nl.local), context.temp_allocator)
+	for w in f[1:] {
+		eq := strings.index_byte(w, '=')
+		if eq <= 0 do return "", fmt.tprintf("\"%s\": a Verilog-A part's value is its module and name=value parameters", w)
+		k := w[:eq]
+		pi := -1
+		for p, i in params do if strings.equal_fold(p.name, k) do pi = i
+		if pi < 0 {
+			names := make([dynamic]string, context.temp_allocator)
+			for p in params do append(&names, p.name)
+			return "", fmt.tprintf("module %s has no parameter %s (it has: %s)", e.shown, k, strings.join(names[:], " ", context.temp_allocator) if len(names) > 0 else "none")
+		}
+		v := w[eq + 1:]
+		if params[pi].kind == .String {
+			// a text, as written in the value, in quotes
+			for r in raw do if req := strings.index_byte(r, '='); req > 0 && strings.equal_fold(r[:req], k) do v = r[req + 1:]
+			v = tcat("\"", strings.trim(v, "\"'"), "\"")
+		}
+		append(&inst if params[pi].instance else &mod, tcat(lower(params[pi].name), "=", v))
+	}
+	// the file, under its own name; another file of that name gets a number
+	text := e.text
+	name := base_name(e.file) if va_file(e.file) else tcat(module, ".va")
+	name = lower(name)
+	for k := 2; ; k += 1 {
+		clash := false
+		for x in vb.va_files do if x[0] == name && x[1] != text do clash = true
+		if !clash do break
+		name = fmt.tprintf("%s_%d.va", strings.trim_suffix(lower(base_name(e.file) if va_file(e.file) else module), ".va"), k)
+	}
+	have := false
+	for x in vb.va_files do if x[0] == name do have = true
+	if !have do append(&vb.va_files, [2]string{name, text})
+	add_unique(&vb.loads, name)
+	// the model: the module's own when the part sets no model parameter; else one per set
+	model := module
+	if len(mod) > 0 {
+		line_of :: proc(name, module: string, mod: []string) -> string {return fmt.tprintf("model %s %s %s", name, module, strings.join(mod, " ", context.temp_allocator))}
+		for k := 1; ; k += 1 {
+			model = fmt.tprintf("%s_m%d", module, k)
+			l := line_of(model, module, mod[:])
+			taken := false
+			for m in vb.models do if strings.has_prefix(m, tcat("model ", model, " ")) && m != l do taken = true
+			if !taken {
+				add_unique(&vb.models, l)
+				break
+			}
+		}
+	} else do add_unique(&vb.models, fmt.tprintf("model %s %s", module, module))
+	inject_at(&inst, 0, model)
+	return strings.join(inst[:], " ", context.temp_allocator), ""
 }
 
 // The pins of a part that get a VACASK sense source (two-pin parts: the first pin).

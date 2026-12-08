@@ -2231,6 +2231,32 @@ if command -v ngspice >/dev/null 2>&1; then
 	fi
 fi
 
+# Verilog-A devices (VACASK only): spicy's own, and an imported file with an `include, a model
+# parameter (on a model line), an instance one and a CMC-style parameter macro
+cp "$root/tests/veriloga_parts.edn" "$work/"
+check "va: instance line"      "$bin" --netlist "$work/veriloga_parts.edn" --sim vacask "u2 (0 m2 clip vcc vee) va_opamp vsat=0.5 gbw=10000000.0"
+check "va: loaded"             "$bin" --netlist "$work/veriloga_parts.edn" --sim vacask 'load "va_ntc.va"'
+check "va: embedded"           "$bin" --netlist "$work/veriloga_parts.edn" --sim vacask 'embed "va_opamp.va" <<<FILE'
+check "va: ngspice refuses"    "$bin" --netlist "$work/veriloga_parts.edn" "U1: va_opamp is a Verilog-A module, which only VACASK runs"
+mkdir -p "$work/va"
+printf '`define MPR(nam, def, des) (*desc=des*) parameter real nam = def;\n' >"$work/va/tmacros.vams"
+printf '`include "disciplines.vams"\n`include "tmacros.vams"\n// a test device\nmodule tdev(a, b);\n  inout a, b; electrical a, b;\n  `MPR(rs, 1k, "series resistance")\n  (*type="instance", desc="multiplier"*) parameter integer n = 1 from [1:10];\n  analog I(a, b) <+ V(a, b) * n / rs;\nendmodule\n' >"$work/va/tdev.va"
+check "va: import"             "$bin" --import-model "$work/va/tdev.va" "symbol   tdev"
+check_text "va: include copied in" "(copied in by spicy)" "$(cat "$data/models/tdev.va")"
+printf '{:spicy-schematic 1\n :components [{:symbol "voltage" :ref "V1" :value "1" :at [0 0]} {:symbol "tdev" :ref "X1" :value "tdev rs=2k n=2" :at [192 0]}]\n :wires []\n :flags [{:name "a" :at [0 16]} {:name "0" :at [0 96]} {:name "a" :at [160 32]} {:name "0" :at [320 32]}]\n :texts [{:at [0 160] :text ".op" :directive true}]}\n' >"$work/tdev.edn"
+check "va: model parameter"    "$bin" --netlist "$work/tdev.edn" --sim vacask "model tdev_m1 tdev rs=2000.0"
+check "va: instance parameter" "$bin" --netlist "$work/tdev.edn" --sim vacask "x1 (x1_a 0) tdev_m1 n=2.0"
+sed 's/n=2"/n=2 q=1"/' "$work/tdev.edn" >"$work/tdev_bad.edn"
+check "va: unknown parameter"  "$bin" --netlist "$work/tdev_bad.edn" --sim vacask "module tdev has no parameter q (it has: rs n)"
+if command -v vacask >/dev/null 2>&1; then
+	out=$("$bin" --text --run "$work/veriloga_parts.edn" --sim vacask 2>&1)
+	check_text "va: op-amp gain on vacask" "measure gain_x10 = 20 V" "$out"
+	check_text "va: op-amp swing on vacask" "measure clip_max = 11.47 V" "$out"
+	check_text "va: NTC self-heating on vacask" "measure ntc_i = -1.508 mA" "$out"
+	check_text "va: solar panel on vacask" "measure pv_v = 31.37 V" "$out"
+	check_text "va: imported device on vacask" "v1:flow(br)                  -1 mA" "$("$bin" --text --run "$work/tdev.edn" --sim vacask 2>&1)"
+fi
+
 if [ "$fails" -gt 0 ]; then
 	echo "$fails command-line test(s) failed"
 	exit 1

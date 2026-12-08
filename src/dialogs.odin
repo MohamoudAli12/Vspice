@@ -41,6 +41,7 @@ Dialog_State :: struct {
 	sp_keys:         [dynamic]string,
 	sp_defs:         [dynamic]string,
 	sp_vals:         [dynamic]string,
+	sp_tips:         [dynamic]string, // what each is (a Verilog-A module's desc and units)
 	directive:       bool,
 	label_at:        P,
 	label_place_now: bool,
@@ -71,7 +72,7 @@ dialog_open :: proc(k: Dialog_Kind) {
 	if p := cur_popout; p != nil && (p.kind == .Waves || k == .Model_Table || k == .Pick_Datasheet) do app.dlg_win = p.doc_id
 	dl.pick = 0
 	switch k {
-	case .Open, .Save_As, .Export_Netlist, .Export_CSV, .Export_Pdf, .Import_Model, .Import_Models, .Import_Asc, .Import_Netlist, .Pick_Program, .Pick_Datasheet, .Datasheet_Picture, .Datasheet_Save_As:
+	case .Open, .Save_As, .Export_Netlist, .Export_CSV, .Export_Pdf, .Import_Model, .Import_Veriloga, .Import_Models, .Import_Asc, .Import_Netlist, .Pick_Program, .Pick_Datasheet, .Datasheet_Picture, .Datasheet_Save_As:
 		clear(&dl.multi)
 		dl.multi_last = -1
 		start := pref_get("last-dir", "")
@@ -518,7 +519,7 @@ draw_dialog :: proc() {
 	d := doc()
 	switch dl.kind {
 	case .None:
-	case .Open, .Save_As, .Export_Netlist, .Export_CSV, .Export_Pdf, .Import_Model, .Import_Models, .Import_Asc, .Import_Netlist, .Pick_Program, .Pick_Datasheet, .Datasheet_Picture, .Datasheet_Save_As: draw_file_dialog(d)
+	case .Open, .Save_As, .Export_Netlist, .Export_CSV, .Export_Pdf, .Import_Model, .Import_Veriloga, .Import_Models, .Import_Asc, .Import_Netlist, .Pick_Program, .Pick_Datasheet, .Datasheet_Picture, .Datasheet_Save_As: draw_file_dialog(d)
 	case .Pdf_Options: draw_pdf_options(d)
 	case .Import_Many: draw_import_many()
 	case .Part_Picker: draw_part_picker(d)
@@ -564,6 +565,7 @@ draw_file_dialog :: proc(d: ^Doc) {
 	case .Export_CSV: t = "Export the waveforms as CSV"; exts = {"csv"}
 	case .Export_Pdf: t = "Export a PDF"; exts = {"pdf"}
 	case .Import_Model: t = "Import a SPICE model (.lib .mod .sub .cir .txt …)"; exts = MODEL_EXTS
+	case .Import_Veriloga: t = "Import a Verilog-A device (.va): its modules run on VACASK"; exts = VA_EXTS
 	case .Import_Models: t = "Import SPICE models: click files to pick them (Shift: a range, Ctrl+A: all)"; exts = MODEL_EXTS
 	case .Import_Asc: t = "Import an LTspice schematic (.asc)"; exts = {"asc"}
 	case .Import_Netlist: t = "Import a SPICE netlist as a schematic (.cir .net .sp …)"; exts = {"cir", "net", "sp", "spice", "ckt", "spi"}
@@ -671,7 +673,7 @@ draw_file_dialog :: proc(d: ^Doc) {
 	}
 	scroll_end("dlg.files", lr, f32(len(dirs) + len(files)) * ih)
 	if len(picked) > 0 do set_str(&dl.name, picked)
-	ok_label := "Open" if dl.kind == .Open else "Import" if dl.kind == .Import_Model || dl.kind == .Import_Asc || dl.kind == .Import_Netlist else "Use" if dl.kind == .Pick_Program || dl.kind == .Pick_Datasheet || dl.kind == .Datasheet_Picture else "Save"
+	ok_label := "Open" if dl.kind == .Open else "Import" if dl.kind == .Import_Model || dl.kind == .Import_Veriloga || dl.kind == .Import_Asc || dl.kind == .Import_Netlist else "Use" if dl.kind == .Pick_Program || dl.kind == .Pick_Datasheet || dl.kind == .Datasheet_Picture else "Save"
 	if multi do ok_label = fmt.tprintf("Import %d", len(dl.multi))
 	res := buttons(&bot, ok_label, true, len(dl.multi) > 0 if multi else len(dl.name) > 0)
 	if opened do res = 1
@@ -722,7 +724,7 @@ draw_file_dialog :: proc(d: ^Doc) {
 				if len(nl.errors) > 0 do message("Netlist problems", strings.join(nl.errors[:], "\n", context.temp_allocator))
 				else if write_text(p, nl.text) do status(tcat("netlist written to ", p))
 			}
-		case .Import_Model:
+		case .Import_Model, .Import_Veriloga:
 			import_model(d, p)
 		case .Pick_Program:
 			i := dl.idx
@@ -801,18 +803,20 @@ draw_part_edit :: proc(d: ^Doc) {
 	sp_entry: ^Lib_Entry
 	if sym != nil && !is_src && sym.kind == .Part {
 		if f := strings.fields(dl.value, context.temp_allocator); len(f) > 0 {
-			if e := model_lookup(f[0], local); e != nil && e.subckt && len(subckt_params(e)) > 0 do sp_entry = e
+			if e := model_lookup(f[0], local); entry_has_ports(e) && len(entry_params(e)) > 0 do sp_entry = e
 		}
 	}
 	if sp_entry == nil && len(dl.sp_model) > 0 do part_params_load(nil, "")
 	if sp_entry != nil && dl.sp_model != sp_entry.name do part_params_load(sp_entry, dl.value)
 	sp_rows := (len(dl.sp_keys) + 1) / 2
+	// many (a Verilog-A transistor's hundred): a few rows shown, the rest scrolled to
+	sp_shown := min(sp_rows, SP_ROWS_SHOWN)
 	h: f32 = 334 + f32(len(dl.attr_keys)) * 34
 	// a value of a name and parameters: whether the schematic shows them
 	_, named := value_named_params(dl.value)
 	named = named && !is_src
 	if named do h += 34
-	if sp_rows > 0 do h += f32(sp_rows + 1) * 34 + 6
+	if sp_rows > 0 do h += f32(sp_shown + 1) * 34 + 6
 	if is_src do h += 330
 	if len(from) > 0 do h += 34
 	if differs do h += 34
@@ -950,7 +954,7 @@ draw_part_edit :: proc(d: ^Doc) {
 				if sub.pins[i] != sub.ports[i] do pn = tcat(pn, " (", sub.pins[i], ")")
 				append(&parts, tcat(pn, " = ", sym.pins[k].name))
 			}
-			info = fmt.tprintf("Subcircuit %s from %s.\nPorts: %s", entry_display_name(sub), base_name(entry_from(sub)), strings.join(parts[:], ",  ", context.temp_allocator))
+			info = fmt.tprintf("%s %s from %s.\nPorts: %s", "Verilog-A module" if entry_is_va(sub) else "Subcircuit", entry_display_name(sub), base_name(entry_from(sub)), strings.join(parts[:], ",  ", context.temp_allocator))
 		}
 		draw_wrapped(info, cut_top(&b, fs() * 2.8), th.err if len(err) > 0 else th.muted, fs(0.9))
 		r = row(&b)
@@ -962,18 +966,25 @@ draw_part_edit :: proc(d: ^Doc) {
 		cut_top(&b, 6)
 		text_in(row(&b), fmt.tprintf("Parameters of %s (a value not in the line above is the model's default)", entry_display_name(sp_entry)), th.muted, 0, fs(0.9), 4)
 		changed := false
+		area := cut_top(&b, f32(sp_shown) * (fs() + 20))
+		sc := scroll_begin("dlg.sp.scroll", area) if sp_rows > sp_shown else 0
+		ab := Rect{area.x, area.y - sc, area.w - (12 * ui_scale if sp_rows > sp_shown else 0), f32(sp_rows) * (fs() + 20)}
 		for k in 0 ..< sp_rows {
-			r = row(&b)
+			r = row(&ab)
+			if r.y + r.h < area.y || r.y > area.y + area.h do continue // out of view
 			half := (r.w - 12) / 2
 			for col in 0 ..< 2 {
 				i := k * 2 + col
 				if i >= len(dl.sp_keys) do break
 				cell := cut_left(&r, half)
 				if col == 0 do cut_left(&r, 12)
+				lr := Rect{cell.x, cell.y, 110 * ui_scale, cell.h}
 				lab := label_col(&cell, dl.sp_keys[i], 110)
 				if text_field(tcat("dlg.sp", itoa(i)), lab, &dl.sp_vals[i], dl.sp_defs[i]) do changed = true
+				if i < len(dl.sp_tips) && len(dl.sp_tips[i]) > 0 && hover(lr) do tooltip(id_of(tcat("dlg.sptip", itoa(i))), dl.sp_tips[i])
 			}
 		}
+		if sp_rows > sp_shown do scroll_end("dlg.sp.scroll", area, f32(sp_rows) * (fs() + 20))
 		if changed do set_str(&dl.value, part_params_value(dl.value))
 	}
 	if len(params) > 0 {
@@ -1728,20 +1739,27 @@ draw_appearance :: proc() {
 	}
 }
 
-// The part dialog's parameter fields for subcircuit e: each parameter as value has it
+// Rows of parameter fields the part dialog shows at once (two to a row); more scroll.
+@(private = "file")
+SP_ROWS_SHOWN :: 8
+
+// The part dialog's parameter fields for subcircuit or Verilog-A module e: each parameter as value has it
 // ("uopamp2 Avol=2Meg"), else the subcircuit's default. e nil: none.
 part_params_load :: proc(e: ^Lib_Entry, value: string) {
 	dl := &app.dlg
 	for s in dl.sp_keys do delete(s)
 	for s in dl.sp_defs do delete(s)
 	for s in dl.sp_vals do delete(s)
+	for s in dl.sp_tips do delete(s)
+	clear(&dl.sp_tips)
 	clear(&dl.sp_keys)
 	clear(&dl.sp_defs)
 	clear(&dl.sp_vals)
 	set_str(&dl.sp_model, e.name if e != nil else "")
 	if e == nil do return
-	for p in subckt_params(e) {
+	for p in entry_params(e) {
 		v, has := value_field(value, p.name)
+		append(&dl.sp_tips, strings.clone(p.tip))
 		append(&dl.sp_keys, strings.clone(p.name))
 		append(&dl.sp_defs, strings.clone(p.def))
 		append(&dl.sp_vals, strings.clone(v if has else p.def))
