@@ -13,6 +13,7 @@ Netlist :: struct {
 	warnings: [dynamic]string,
 	nets:     Net_Info,
 	base_dir: string, // folder of the schematic (relative .include paths)
+	lua_files: string, // the schematic's copies of its Lua blocks' files, written out ("": none)
 	local:    []Lib_Entry, // models and subcircuits the schematic defines itself
 	ngbehavior: string, // ngspice compatibility mode the netlist needs ("psa": PSpice models), or ""
 	// Xyce: the netlist writes its results itself, with a .print … format=raw line (Xyce's -r
@@ -34,6 +35,7 @@ Netlist :: struct {
 netlist_build :: proc(s: ^Schematic, sim: ^Simulator_Def, title: string, base_dir := "", fra_point := 0, draw := Random_Run{}, temp := "") -> Netlist {
 	nl: Netlist
 	nl.base_dir = base_dir
+	nl.lua_files = lua_files_dir(s)
 	nl.temp = temp
 	nl.local = sch_models(s, sim, base_dir)
 	nl.errors = make([dynamic]string, context.temp_allocator)

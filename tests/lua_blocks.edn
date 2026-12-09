@@ -1,0 +1,26 @@
+;; spicy schematic (EDN): Lua blocks (tests/lua/*.lua), run on ngspice and VACASK by
+;; tests/cli_test.sh: a 1 V sine doubled by x2 (gain 3 on U2, set in its value), and a clock
+;; block of no inputs whose bool output toggles every 0.5 ms and whose int output counts it
+{:spicy-schematic 1
+ :components [{:symbol "voltage" :ref "VIN" :value "SINE(0 1 1k)" :at [0 0]}
+              {:symbol "x2" :ref "U1" :value "x2" :at [160 0]}
+              {:symbol "res" :ref "RL" :value "1k" :at [400 0]}
+              {:symbol "x2" :ref "U2" :value "x2 gain=3" :at [160 160]}
+              {:symbol "res" :ref "RL3" :value "1k" :at [400 160]}
+              {:symbol "clock" :ref "U3" :value "clock" :at [160 320]}
+              {:symbol "res" :ref "RQ" :value "1k" :at [400 320]}
+              {:symbol "res" :ref "RC" :value "1k" :at [560 320]}]
+ :wires []
+ :flags [{:name "in" :at [0 16]} {:name "0" :at [0 96]}
+         {:name "in" :at [128 32]} {:name "out" :at [288 32]}
+         {:name "out" :at [416 16]} {:name "0" :at [416 96]}
+         {:name "in" :at [128 192]} {:name "out3" :at [288 192]}
+         {:name "out3" :at [416 176]} {:name "0" :at [416 256]}
+         {:name "q" :at [288 352]} {:name "count" :at [288 384]}
+         {:name "q" :at [416 336]} {:name "0" :at [416 416]}
+         {:name "count" :at [576 336]} {:name "0" :at [576 416]}]
+ :texts [{:text ".tran 10u 2.2m" :directive true :at [0 480]}
+         {:text ".meas tran vout_max MAX V(out)" :directive true :at [0 520]}
+         {:text ".meas tran vout3_max MAX V(out3)" :directive true :at [0 560]}
+         {:text ".meas tran count_end FIND V(count) AT=2.2m" :directive true :at [0 600]}
+         {:text ".meas tran q_end FIND V(q) AT=2.2m" :directive true :at [0 640]}]}

@@ -2237,7 +2237,7 @@ cp "$root/tests/veriloga_parts.edn" "$work/"
 check "va: instance line"      "$bin" --netlist "$work/veriloga_parts.edn" --sim vacask "u2 (0 m2 clip vcc vee) va_opamp vsat=0.5 gbw=10000000.0"
 check "va: loaded"             "$bin" --netlist "$work/veriloga_parts.edn" --sim vacask 'load "va_ntc.va"'
 check "va: embedded"           "$bin" --netlist "$work/veriloga_parts.edn" --sim vacask 'embed "va_opamp.va" <<<FILE'
-check "va: ngspice refuses"    "$bin" --netlist "$work/veriloga_parts.edn" "U1: va_opamp is a Verilog-A module, which only VACASK runs"
+check "va: ngspice refuses"    "$bin" --netlist "$work/veriloga_parts.edn" "U1: va_opamp is a Verilog-A module, which runs on VACASK (ngspice cannot)"
 mkdir -p "$work/va"
 printf '`define MPR(nam, def, des) (*desc=des*) parameter real nam = def;\n' >"$work/va/tmacros.vams"
 printf '`include "disciplines.vams"\n`include "tmacros.vams"\n// a test device\nmodule tdev(a, b);\n  inout a, b; electrical a, b;\n  `MPR(rs, 1k, "series resistance")\n  (*type="instance", desc="multiplier"*) parameter integer n = 1 from [1:10];\n  analog I(a, b) <+ V(a, b) * n / rs;\nendmodule\n' >"$work/va/tdev.va"
@@ -2255,6 +2255,99 @@ if command -v vacask >/dev/null 2>&1; then
 	check_text "va: NTC self-heating on vacask" "measure ntc_i = -1.508 mA" "$out"
 	check_text "va: solar panel on vacask" "measure pv_v = 31.37 V" "$out"
 	check_text "va: imported device on vacask" "v1:flow(br)                  -1 mA" "$("$bin" --text --run "$work/tdev.edn" --sim vacask 2>&1)"
+fi
+
+# Lua blocks (ngspice and VACASK, through spicy's plugin): a gain block, a clock that keeps
+# state and lands on its edges (max_step), and blocks the check refuses: a program run, an
+# endless loop, a library reached by a name built at run time
+mkdir -p "$work/lua"
+cp "$root"/tests/lua/*.lua "$work/lua/"
+cp "$root/tests/lua_blocks.edn" "$work/"
+out=$("$bin" --import-model "$work/lua/x2.lua" 2>&1)
+if grep -q "built without the Lua plugin" <<<"$out"; then
+	echo "skip lua: this spicy has no Lua plugin (make plugin)"
+else
+	check_text "lua: import"        "symbol   x2" "$out"
+	check "lua: import clock"       "$bin" --import-model "$work/lua/clock.lua" "symbol   clock"
+	check_text "lua: inputs left, outputs right" ':pins [{:name "inp" :at [-32 32]} {:name "out" :at [128 32]} ]' "$(cat "$data/symbols/imported.edn")"
+	check "lua: ngspice instance"   "$bin" --netlist "$work/lua_blocks.edn" "NU1 in out 0 lua_x2 file="
+	check "lua: ngspice parameter"  "$bin" --netlist "$work/lua_blocks.edn" " p1=3"
+	check "lua: the models folder"  "$bin" --netlist "$work/lua_blocks.edn" " lib=\""
+	check "lua: ngspice model"      "$bin" --netlist "$work/lua_blocks.edn" ".model lua_clock spicy_lua_0_2"
+	check "lua: ngspice loads it"   "$bin" --netlist "$work/lua_blocks.edn" "pre_osdi "
+	check "lua: vacask parameter"   "$bin" --netlist "$work/lua_blocks.edn" --sim vacask " p1=3.0"
+	check "lua: vacask model"       "$bin" --netlist "$work/lua_blocks.edn" --sim vacask "model lua_clock spicy_lua_0_2"
+	check "lua: show its code"      "$bin" --spice-model "$work/lua_blocks.edn" U1 "/models/x2.lua"
+	check "lua: the code itself"    "$bin" --spice-model "$work/lua_blocks.edn" U1 "out.out = params.gain * inp.inp"
+	check "lua: xyce refuses"       "$bin" --netlist "$work/lua_blocks.edn" --sim xyce "U1: x2 is a Lua block, which runs on ngspice and VACASK (Xyce cannot)"
+	sed 's/"x2 gain=3"/"x2 gainx=3"/' "$work/lua_blocks.edn" >"$work/lua_bad.edn"
+	check "lua: unknown parameter"  "$bin" --netlist "$work/lua_bad.edn" "Lua block x2 has no parameter gainx (it has: gain)"
+	check "lua: no programs"        "$bin" --import-model "$work/lua/escape.lua" "line 4: os.execute is not available in a Lua block"
+	check "lua: endless loop"       "$bin" --import-model "$work/lua/loop.lua" "too many instructions in one call"
+	check "lua: no hidden os"       "$bin" --import-model "$work/lua/hidden.lua" "attempt to call a nil value (field 'execute')"
+	check "lua: no file outside"    "$bin" --import-model "$work/lua/outside.lua" "/etc/hostname is outside the schematic's folder and your models folder"
+	check "lua: no getenv"          "$bin" --import-model "$work/lua/getenv.lua" "line 4: os.getenv is not available"
+	# files and modules: shaper reads curve.csv beside the schematic (not there for the check at
+	# the import: no error) and requires interp, a module in the models folder
+	cp "$root/tests/lua/interp.lua" "$data/models/"
+	mkdir -p "$work/luafiles"
+	cp "$root/tests/lua_files.edn" "$root/tests/lua/curve.csv" "$work/luafiles/"
+	check "lua: import, data file later" "$bin" --import-model "$work/lua/shaper.lua" "symbol   shaper"
+	check "lua: the schematic's folder"  "$bin" --netlist "$work/luafiles/lua_files.edn" " dir=\""
+	# all of Lua for the user's own blocks (:lua-full-access), never for a schematic's copy
+	full="$work/cfg_full"
+	mkdir -p "$full"
+	echo '{:simulation {:lua-full-access true}}' >"$full/settings.edn"
+	check "lua: full access, own block" env SPICY_CONFIG_DIR="$full" "$bin" --import-model "$work/lua/getenv.lua" "symbol   getenv"
+	sed 's/"shaper"/"getenv"/g' "$work/luafiles/lua_files.edn" >"$work/luafiles/getenv.edn"
+	check "lua: full access, netlist"   env SPICY_CONFIG_DIR="$full" "$bin" --netlist "$work/luafiles/getenv.edn" "lua_getenv file="
+	env SPICY_CONFIG_DIR="$full" "$bin" --embed "$work/luafiles/getenv.edn" >/dev/null 2>&1
+	other="$work/cfg_other"
+	mkdir -p "$other"
+	echo '{:simulation {:lua-full-access true}}' >"$other/settings.edn"
+	check "lua: a schematic's copy stays sandboxed" env SPICY_CONFIG_DIR="$other" "$bin" --netlist "$work/luafiles/getenv.edn" "os.getenv is not available"
+	# the schematic keeps copies of the files and modules its blocks name: it runs without them
+	cp "$work/luafiles/lua_files.edn" "$work/luafiles/copied.edn"
+	"$bin" --embed "$work/luafiles/copied.edn" >/dev/null 2>&1
+	check_text "lua: module copied"    ':files [{:name "interp.lua" :from "your models folder"' "$(cat "$work/luafiles/copied.edn")"
+	check_text "lua: data file copied" '{:name "curve.csv" :from "the schematic'"'"'s folder"' "$(cat "$work/luafiles/copied.edn")"
+	mkdir -p "$work/elsewhere"
+	cp "$work/luafiles/copied.edn" "$work/elsewhere/"
+	check "lua: copies written out" env SPICY_CONFIG_DIR="$other" "$bin" --netlist "$work/elsewhere/copied.edn" " emb=\""
+	# the copies come first, as models do: a changed curve.csv beside the schematic is said, and
+	# used only with --update
+	mkdir -p "$work/shadow"
+	cp "$work/luafiles/copied.edn" "$work/shadow/"
+	printf 'x,y\n-1,0\n0,0\n1,5\n' >"$work/shadow/curve.csv"
+	cp "$work/shadow/copied.edn" "$work/shadow/updated.edn"
+	check "lua: a changed file differs"  "$bin" --embed "$work/shadow/copied.edn" "differs  curve.csv: the library here has another version"
+	check "lua: the copy is kept"        "$bin" --embed "$work/shadow/copied.edn" "file     curve.csv (from the schematic's folder)"
+	check_text "lua: the copy's text"    '0.5,2' "$(cat "$work/shadow/copied.edn")"
+	check "lua: --update takes the file" "$bin" --embed "$work/shadow/updated.edn" --update "updated  curve.csv (the library's version)"
+	check_text "lua: the new copy"       '1,5' "$(cat "$work/shadow/updated.edn")"
+	# all of Lua: relative paths are the schematic's folder (curve.csv read, log.txt written)
+	check "lua: full access, relative" env SPICY_CONFIG_DIR="$full" "$bin" --import-model "$work/lua/rel.lua" "symbol   rel"
+	sed 's/"shaper"/"rel"/g' "$work/luafiles/lua_files.edn" >"$work/luafiles/rel.edn"
+	for sim in ngspice vacask; do
+		command -v "$sim" >/dev/null 2>&1 || continue
+		out=$("$bin" --text --run "$work/lua_blocks.edn" --sim "$sim" 2>&1)
+		check_text "lua: sine doubled on $sim"   "measure vout_max = 2 V" "$out"
+		check_text "lua: gain=3 on $sim"         "measure vout3_max = 3 V" "$out"
+		check_text "lua: clock's count on $sim"  "measure count_end = 4 V" "$out"
+		check_text "lua: clock's q on $sim"      "measure q_end = 0 V" "$out"
+		out=$("$bin" --text --run "$work/luafiles/lua_files.edn" --sim "$sim" 2>&1)
+		check_text "lua: file and module on $sim" "measure vmin = 0 V" "$out"
+		grep -qE "measure vmax = (2\.99[0-9]|3) V" <<<"$out" && pass "lua: curve maps 1 V to 3 V on $sim" || { fail "lua: curve maps 1 V to 3 V on $sim"; grep measure <<<"$out"; }
+		out=$(env SPICY_CONFIG_DIR="$other" "$bin" --text --run "$work/elsewhere/copied.edn" --sim "$sim" 2>&1)
+		grep -qE "measure vmax = (2\.99[0-9]|3) V" <<<"$out" && pass "lua: copies run elsewhere on $sim" || { fail "lua: copies run elsewhere on $sim"; head -5 <<<"$out"; }
+		out=$("$bin" --text --run "$work/shadow/copied.edn" --sim "$sim" 2>&1)
+		grep -qE "measure vmax = (2\.99[0-9]|3) V" <<<"$out" && pass "lua: the copy first on $sim" || { fail "lua: the copy first on $sim"; grep measure <<<"$out"; }
+		out=$("$bin" --text --run "$work/shadow/updated.edn" --sim "$sim" 2>&1)
+		grep -qE "measure vmax = (4\.99[0-9]|5) V" <<<"$out" && pass "lua: the updated copy on $sim" || { fail "lua: the updated copy on $sim"; grep measure <<<"$out"; }
+		rm -f "$work/luafiles/log.txt"
+		env SPICY_CONFIG_DIR="$full" "$bin" --text --run "$work/luafiles/rel.edn" --sim "$sim" >/dev/null 2>&1
+		check_text "lua: full access writes beside the schematic on $sim" "lines 5" "$(cat "$work/luafiles/log.txt" 2>&1)"
+	done
 fi
 
 if [ "$fails" -gt 0 ]; then

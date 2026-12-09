@@ -751,8 +751,9 @@ comp_subckt :: proc(c: ^Comp, sym: ^Symbol, local: []Lib_Entry) -> ^Lib_Entry {
 	if len(f) == 0 do return nil
 	e := model_lookup(f[0], local)
 	if !entry_has_ports(e) do return nil
-	// a Verilog-A module: always as one (VACASK only; the pins in its :spice line's order)
-	if entry_is_va(e) do return e
+	// a device (a Verilog-A module, a Lua block): always as one (the pins in its :spice
+	// line's order)
+	if entry_is_device(e) do return e
 	// a symbol whose own line already calls a subcircuit with as many pins keeps its line
 	t := strings.trim_space(sym.spice)
 	if len(t) > 0 && (t[0] == 'X' || t[0] == 'x') && len(template_pins(sym)) == len(e.ports) && len(comp_attr(c, "pinmap")) == 0 do return nil
@@ -807,6 +808,7 @@ Entry_Param :: struct {
 // "a=1" without "params:"), in their order; a Verilog-A module's from its declarations.
 entry_params :: proc(e: ^Lib_Entry) -> []Entry_Param {
 	out := make([dynamic]Entry_Param, context.temp_allocator)
+	if entry_is_lua(e) do return lua_entry_params(e)
 	if entry_is_va(e) {
 		for p in va_params(e) {
 			tip := p.desc

@@ -15,6 +15,7 @@ Vacask_Build :: struct {
 	body:        strings.Builder, // the parts' lines
 	loads:       [dynamic]string, // the OSDI files: load "…"
 	models:      [dynamic]string, // the toplevel model lines
+	lua:         bool, // a Lua block: its outputs may jump, as an IF() source's (gear, no redo)
 	used:        [dynamic]string, // the symbols, in the order the parts use them
 	sub_needed:  [dynamic]^Lib_Entry, // the subcircuits the parts are
 	// initial conditions for the transient analysis (VACASK takes them there, not on the
@@ -158,6 +159,18 @@ vacask_parts :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, vb: ^Vaca
 					continue
 				}
 				fmt.sbprintf(&ln, ") %s", tail)
+			} else if entry_is_lua(sub) {
+				// a Lua block: the plugin's model, ground as its reference, its file and parameters
+				model, model_line, tail, lerr := lua_use(sub, c.value, true, nl)
+				if len(lerr) > 0 {
+					append(&nl.errors, fmt.tprintf("%s: %s", c.ref, lerr))
+					continue
+				}
+				plugin_path, _ := lua_plugin()
+				add_unique(&vb.loads, plugin_path)
+				vb.lua = true
+				add_unique(&vb.models, model_line)
+				fmt.sbprintf(&ln, " 0) %s %s", model, tail)
 			} else {
 				// the subcircuit and its parameters (as reals, without PARAMS:)
 				fmt.sbprintf(&ln, ") %s", vacask_inst_value(c.value, nl.local))
@@ -512,7 +525,7 @@ vacask_models :: proc(nl: ^Netlist, s: ^Schematic, vb: ^Vacask_Build) {
 			vacask_subckt(nl, &vb.out, e)
 			continue
 		}
-		if entry_is_va(e) do continue // the parts' lines have them (vacask_va_use)
+		if entry_is_device(e) do continue // the parts' lines have them (vacask_va_use, lua_use)
 		append(&all_cards, e.text)
 	}
 	for e in vb.sub_needed do vacask_subckt(nl, &vb.out, e)
@@ -612,8 +625,9 @@ vacask_control :: proc(b: ^strings.Builder, vb: ^Vacask_Build, ctrl_opts, ctrl_e
 	// RC) jump from 0 to 1: the local error at a jump is never small, and VACASK rejects step
 	// after step down to "Timestep too small" (Xyce likewise: xyce_fixups). Gear's method without
 	// rejecting on the local error (the step still follows it, and maxstep) runs the LMR50410
-	// within 2 % of ngspice.
-	if strings.contains(strings.to_string(vb.out.va), "spicy_if(") {
+	// within 2 % of ngspice. A Lua block's output jumps likewise (a bool's edge, a step's new
+	// value): its clock's edges stop VACASK at "Timestep too small" otherwise.
+	if strings.contains(strings.to_string(vb.out.va), "spicy_if(") || vb.lua {
 		set_option(&opts, "tran_method", "\"gear\"")
 		set_option(&opts, "tran_redofactor", "0")
 	}

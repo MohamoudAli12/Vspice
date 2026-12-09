@@ -21,9 +21,9 @@ Import_Result :: struct {
 }
 
 // Where an import puts its copy: models/<name>.lib ("DMT10H003SPSWQ.spice.txt" → DMT10H003SPSWQ.lib);
-// a Verilog-A file's, models/<name>.va.
+// a device's file, models/<name>.va or .lua.
 import_dest :: proc(src: string) -> string {
-	if va_file(src) do return path_join(user_models_dir(), tcat(stem_name(src), ".va"))
+	if k := device_kind_of_file(src); k != nil do return path_join(user_models_dir(), tcat(stem_name(src), ".", k.exts[0]))
 	// without its model-file extensions: "Zener Diodes.spice.txt" is "Zener Diodes.lib", and
 	// a dot in the name stays ("Schottky (Less than .5A).spice.txt")
 	stem := base_name(src)
@@ -117,7 +117,7 @@ import_model_file :: proc(src: string, repair := false, batch: ^Import_Batch = n
 		return res, false
 	}
 	text = cr_only_lines(text)
-	if va_text(text) do return import_va_text(src, text, batch)
+	if k := device_kind_of_text(text); k != nil do return import_device_text(src, text, k, batch)
 	if repair {
 		fixed, rep := model_repair(text, import_dest(src))
 		if len(rep.fixes) > 0 {
@@ -173,13 +173,13 @@ import_symbols :: proc(res: ^Import_Result, entries: []Lib_Entry, text, dst, pre
 			continue
 		}
 		name := entry_display_name(&e)
-		// a Verilog-A module named as one of spicy's own symbols ("opamp"): the symbol
-		// "<name>_va", which does not replace spicy's; its parts' value is still the module
+		// a device named as one of spicy's own symbols (a Verilog-A "opamp"): the symbol
+		// "<name>_va" (_lua), which does not replace spicy's; its parts' value is still the device
 		value := ""
-		if entry_is_va(&e) {
+		if k := device_kind_of_entry(&e); k != nil {
 			if b := symbol_find_index(name); b != nil && symbol_is_builtin(b) {
 				value = name
-				name = tcat(name, "_va")
+				name = tcat(name, "_", k.exts[0])
 			}
 		}
 		// no tile either for a helper named "$$arbsourceARB1" (LTspice's, its calls commented
@@ -228,37 +228,52 @@ import_symbols :: proc(res: ^Import_Result, entries: []Lib_Entry, text, dst, pre
 	return true
 }
 
-// A Verilog-A file's import: copied into models/ with the files it includes copied in (the
-// copy stands alone, as VACASK loads it from the netlist), and a symbol for each module.
+// A device's file imported (a Verilog-A file, a Lua block): copied into models/ (a Verilog-A
+// file with the files it includes copied in: the copy stands alone, as VACASK loads it from
+// the netlist), and a symbol for each module or block.
 @(private = "file")
-import_va_text :: proc(src, text: string, batch: ^Import_Batch) -> (res: Import_Result, ok: bool) {
+import_device_text :: proc(src, text: string, kind: ^Device_File_Kind, batch: ^Import_Batch) -> (res: Import_Result, ok: bool) {
 	res.symbols = make([dynamic]string, context.temp_allocator)
 	res.models = make([dynamic]string, context.temp_allocator)
-	full, missing := va_inline_includes(text, dir_of(src))
-	if len(missing) > 0 {
-		res.message = fmt.tprintf("%s includes %s, not found beside it: put the file(s) there and import again", base_name(src), strings.join(missing, ", ", context.temp_allocator))
-		return res, false
+	full := text
+	comment := kind.comment
+	if kind.type == VA_TYPE {
+		missing: []string
+		full, missing = va_inline_includes(text, dir_of(src))
+		if len(missing) > 0 {
+			res.message = fmt.tprintf("%s includes %s, not found beside it: put the file(s) there and import again", base_name(src), strings.join(missing, ", ", context.temp_allocator))
+			return res, false
+		}
+	} else if kind.type == LUA_TYPE {
+		lua_trust(text) // the user puts it in their models folder: their own (all of Lua with :lua-full-access)
+		if ch := lua_check(text, base_name(src)); len(ch.err) > 0 {
+			res.message = tcat(base_name(src), ": ", ch.err)
+			return res, false
+		}
 	}
 	entries := make([dynamic]Lib_Entry, context.temp_allocator)
 	{
 		context.allocator = context.temp_allocator
-		va_parse_into(&entries, full, .Library, src)
+		kind.parse_into(&entries, full, .Library, src)
 	}
 	if len(entries) == 0 {
-		res.message = tcat(base_name(src), " has no Verilog-A module")
+		res.message = tcat(base_name(src), " has no ", kind.noun)
 		return res, false
 	}
-	head, _, _ := strings.partition(full, "\n")
-	if !strings.contains(head, SPICY_REPO) do full = tcat(generated_line("//", from = base_name(src)), full)
-	os.make_directory_all(user_models_dir())
 	dst := import_dest(src)
-	if !write_text(dst, full) {
-		res.message = tcat("cannot write ", dst)
-		return res, false
+	// a file of the models folder (a Lua block saved in the editor) stays as the user wrote it
+	if abs_path(dst) != abs_path(src) {
+		head, _, _ := strings.partition(full, "\n")
+		if !strings.contains(head, SPICY_REPO) do full = tcat(generated_line(comment, from = base_name(src)), full)
+		os.make_directory_all(user_models_dir())
+		if !write_text(dst, full) {
+			res.message = tcat("cannot write ", dst)
+			return res, false
+		}
 	}
 	res.file = dst
 	if !import_symbols(&res, entries[:], full, dst, "", batch) do return res, false
-	log.infof("imported %s: %d Verilog-A module(s)", src, len(res.symbols))
+	log.infof("imported %s: %d %s(s)", src, len(res.symbols), kind.noun)
 	return res, true
 }
 
@@ -339,7 +354,11 @@ auto_symbol :: proc(e: ^Lib_Entry, name, file: string, box_only := false, value 
 	n := len(e.ports)
 	side := make([]u8, n, context.temp_allocator) // 'l' 'r' 't' 'b'
 	nl_, nr_, nt_, nb_ := 0, 0, 0, 0
+	// a Lua block says which are its inputs and outputs
+	known := lua_port_sides(e)
+	if len(known) == n do copy(side, known)
 	for p, i in e.pins {
+		if len(known) == n do break
 		l := lower(p)
 		switch {
 		case strings.contains(l, "out") || l == "o" || l == "q" || l == "y": side[i] = 'r'
@@ -482,7 +501,10 @@ opamp_symbol :: proc(e: ^Lib_Entry, name, file: string, value := "") -> (string,
 
 // What an entry with ports is, in a symbol's description.
 @(private = "file")
-entry_noun :: proc(e: ^Lib_Entry) -> string {return "Verilog-A module" if entry_is_va(e) else "subcircuit"}
+entry_noun :: proc(e: ^Lib_Entry) -> string {
+	if k := device_kind_of_entry(e); k != nil do return k.noun
+	return "subcircuit"
+}
 
 // The comments a new imported.edn starts with.
 imported_symbols_head :: proc() -> string {

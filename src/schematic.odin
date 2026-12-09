@@ -60,6 +60,9 @@ Schematic :: struct {
 	// so that the file simulates anywhere
 	embedded:     [dynamic]Embedded_Model,
 	embedded_sym: [dynamic]string, // EDN maps of the symbols of imported / own parts
+	// the files its Lua blocks read and the modules they require (name: the path the code gives,
+	// "curve.csv", "util/interp.lua"; from: the folder it was copied from)
+	embedded_files: [dynamic]Embedded_Model,
 }
 
 Embedded_Model :: struct {
@@ -81,7 +84,7 @@ sch_free :: proc(s: ^Schematic) {
 	delete(s.comps); delete(s.wires); delete(s.flags); delete(s.texts)
 	delete(s.simulator); delete(s.waves)
 	embedded_free(s)
-	delete(s.embedded); delete(s.embedded_sym)
+	delete(s.embedded); delete(s.embedded_sym); delete(s.embedded_files)
 	s^ = {}
 }
 
@@ -582,19 +585,28 @@ sch_to_edn :: proc(s: ^Schematic) -> string {
 	}
 	strings.write_string(&b, "]")
 	if len(s.waves) > 0 do fmt.sbprintf(&b, "\n :waves %s", s.waves)
-	if len(s.embedded) + len(s.embedded_sym) > 0 {
-		strings.write_string(&b, "\n ;; copies of the models and symbols this schematic uses, so that it simulates on any\n ;; computer with spicy (used before the models of the computer that opens it; refreshed on every save, keeping\n ;; the copies; :schematic :embed-models in settings.edn)")
-		strings.write_string(&b, "\n :embedded {:models [")
-		for e, i in s.embedded {
-			if i > 0 do strings.write_string(&b, "\n                     ")
-			fmt.sbprintf(&b, "{{:name %s :from %s\n                      :text %s}", edn_quoted(e.name), edn_quoted(e.from), edn_quoted(e.text))
+	if len(s.embedded) + len(s.embedded_sym) + len(s.embedded_files) > 0 {
+		strings.write_string(&b, "\n ;; copies of the models and symbols this schematic uses, so that it simulates on any\n ;; computer with spicy (used before the models of the computer that opens it; refreshed on every save, keeping\n ;; the copies; :schematic :embed-models in settings.edn); :files, the files and modules its Lua\n ;; blocks read (used where the computer has none of the name)")
+		copies :: proc(b: ^strings.Builder, list: []Embedded_Model) {
+			for e, i in list {
+				if i > 0 do strings.write_string(b, "\n                     ")
+				fmt.sbprintf(b, "{{:name %s :from %s\n                      :text %s}", edn_quoted(e.name), edn_quoted(e.from), edn_quoted(e.text))
+			}
 		}
+		strings.write_string(&b, "\n :embedded {:models [")
+		copies(&b, s.embedded[:])
 		strings.write_string(&b, "]\n            :symbols [")
 		for t, i in s.embedded_sym {
 			if i > 0 do strings.write_string(&b, "\n                      ")
 			strings.write_string(&b, t)
 		}
-		strings.write_string(&b, "]}")
+		strings.write_string(&b, "]")
+		if len(s.embedded_files) > 0 {
+			strings.write_string(&b, "\n            :files [")
+			copies(&b, s.embedded_files[:])
+			strings.write_string(&b, "]")
+		}
+		strings.write_string(&b, "}")
 	}
 	strings.write_string(&b, "}\n")
 	return strings.to_string(b)
@@ -664,7 +676,13 @@ sch_from_edn :: proc(text: string) -> (s: Schematic, err: string) {
 	}
 	s.embedded = make([dynamic]Embedded_Model)
 	s.embedded_sym = make([dynamic]string)
+	s.embedded_files = make([dynamic]Embedded_Model)
 	if ev, ok := edn_get(v, "embedded"); ok && ev.kind == .Map {
+		if fv, ok2 := edn_get(ev, "files"); ok2 && edn_is_coll(fv) {
+			for m in fv.items do if m.kind == .Map {
+				append(&s.embedded_files, Embedded_Model{strings.clone(edn_str(m, "name")), strings.clone(edn_str(m, "from")), strings.clone(edn_str(m, "text"))})
+			}
+		}
 		if mv, ok2 := edn_get(ev, "models"); ok2 && edn_is_coll(mv) {
 			for m in mv.items {
 				t := edn_str(m, "text")

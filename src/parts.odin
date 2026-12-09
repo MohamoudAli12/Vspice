@@ -6,7 +6,8 @@ import "core:slice"
 import "core:strings"
 
 // The parts picker: every symbol drawn in a grid, grouped by category, with its name and
-// shortcut under it; on a tab of their own, the Verilog-A devices (they run on VACASK only). It lives in a window of its own (Place › Part…), or in a dialog when
+// shortcut under it; on tabs of their own, the Verilog-A devices (they run on VACASK only) and
+// the Lua blocks (ngspice and VACASK). It lives in a window of its own (Place › Part…), or in a dialog when
 // no window can be made. The models of the libraries are tiles by kind in their device's
 // group ("Zener, 751 models" under Diodes): a click opens the model table, to pick one by its
 // ratings. The symbols imports made for them are not tiles of their own.
@@ -24,17 +25,20 @@ category_rank :: proc(c: string) -> int {
 @(private = "file")
 parts_search: string
 
-// The picker's tabs: spicy's own parts, the user's (imported models, their symbols), and the
-// Verilog-A devices (VACASK only), built-in or imported.
-Parts_Tab :: enum u8 {Builtin, Imported, Veriloga}
+// The picker's tabs: spicy's own parts, the user's (imported models, their symbols), the
+// Verilog-A devices (VACASK only), built-in or imported, and the Lua blocks.
+Parts_Tab :: enum u8 {Builtin, Imported, Veriloga, Lua}
 @(private = "file")
-PARTS_TABS := [Parts_Tab]string{.Builtin = "Built-in", .Imported = "Imported", .Veriloga = "Verilog-A (VACASK)"}
+PARTS_TABS := [Parts_Tab]string{.Builtin = "Built-in", .Imported = "Imported", .Veriloga = "Verilog-A (VACASK)", .Lua = "Lua blocks"}
 @(private = "file")
 parts_tab: int
 
+// A tab's name.
+parts_tab_name :: proc(t: Parts_Tab) -> string {return PARTS_TABS[t]}
+
 // The tab a symbol is shown on.
 symbol_parts_tab :: proc(s: ^Symbol) -> Parts_Tab {
-	if symbol_is_va(s) do return .Veriloga
+	if k := symbol_device_kind(s); k != nil do return k.tab
 	return .Builtin if symbol_is_builtin(s) else .Imported
 }
 
@@ -58,17 +62,23 @@ parts_panel :: proc(r: Rect, d: ^Doc) -> (picked: bool) {
 	segmented("parts.tab", Rect{tr.x, tr.y, min(tr.w, 520 * ui_scale), tr.h}, slice.enumerated_array(&PARTS_TABS), &parts_tab)
 	cut_top(&b, 8 * ui_scale)
 	tab := Parts_Tab(parts_tab)
-	va := tab == .Veriloga
 	// buttons at the bottom
 	bot := cut_bottom(&b, fs() + 14)
 	cut_bottom(&b, 8 * ui_scale)
-	imp := "Import Verilog-A…" if va else "Import SPICE model…"
-	if button("parts.import", cut_left(&bot, text_w(imp) + 30), imp, tip = "Import a Verilog-A file (.va): a part for each module, run on VACASK" if va else "") {
+	imp, imp_tip := "Import SPICE model…", ""
+	imp_dlg := Dialog_Kind.Import_Model
+	#partial switch tab {
+	case .Veriloga: imp, imp_tip, imp_dlg = "Import Verilog-A…", "Import a Verilog-A file (.va): a part for each module, run on VACASK", .Import_Veriloga
+	case .Lua: imp, imp_tip, imp_dlg = "Import Lua…", "Import a Lua block (.lua): a part that runs it on ngspice or VACASK", .Import_Lua
+	}
+	if button("parts.import", cut_left(&bot, text_w(imp) + 30), imp, tip = imp_tip) {
 		app.import_for = -1
-		dialog_open(.Import_Veriloga if va else .Import_Model)
+		dialog_open(imp_dlg)
 	}
 	cut_left(&bot, 6)
-	if button("parts.newsym", cut_left(&bot, text_w("New symbol…") + 30), "New symbol…") do symed_open(nil)
+	if tab == .Lua {
+		if button("parts.newlua", cut_left(&bot, text_w("New Lua block…") + 30), "New Lua block…", tip = "A part whose behaviour is Lua code: its symbol (inputs left, outputs right), then the code in your editor") do symed_lua_new()
+	} else if button("parts.newsym", cut_left(&bot, text_w("New symbol…") + 30), "New symbol…") do symed_open(nil)
 	if p := cur_popout; p != nil && p.kind == .Parts {
 		// in its own window: a way back into the main window (as loomer)
 		t := "Back into main window"
@@ -129,6 +139,7 @@ parts_panel :: proc(r: Rect, d: ^Doc) -> (picked: bool) {
 	if len(list) == 0 {
 		t := "No part matches the search."
 		if len(parts_search) == 0 && tab == .Veriloga do t = "No Verilog-A devices: import a .va file (Import Verilog-A…)."
+		if len(parts_search) == 0 && tab == .Lua do t = "No Lua blocks: make one (New Lua block…) or import a .lua file (Import Lua…)."
 		if len(parts_search) == 0 && tab == .Imported do t = "Nothing imported yet: import a model file (Import SPICE model…) or make a symbol (New symbol…)."
 		text_in({b.x, y, b.w, fs() * 2}, t, th.muted, 1)
 	}
@@ -204,7 +215,7 @@ parts_list_update :: proc(q: string, tab: Parts_Tab) {
 	// own models on the built-in tab, the user's on the imported one
 	counts: [len(KINDS)]int
 	for &r in rows {
-		if len(r.symbol) == 0 || tab == .Veriloga || r.builtin != (tab == .Builtin) do continue
+		if len(r.symbol) == 0 || tab == .Veriloga || tab == .Lua || r.builtin != (tab == .Builtin) do continue
 		ki := -1
 		for k, i in KINDS do if k.name == r.kind do ki = i
 		if ki < 0 do continue

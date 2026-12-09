@@ -11,6 +11,7 @@ netlist_spice :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, title: s
 	strings.write_string(&b, generated_line("*", version = true))
 	check_pins(nl, s)
 	used_syms := make([dynamic]string, context.temp_allocator) // in the order the parts use them
+	lua_models := make([dynamic]string, context.temp_allocator) // the Lua blocks' (lua_spice_lines)
 	for &c, ci in s.comps {
 		sym := symbol_find(c.sym)
 		if sym == nil {
@@ -21,8 +22,9 @@ netlist_spice :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, title: s
 		nodes := make([]string, len(sym.pins), context.temp_allocator)
 		for k in 0 ..< len(sym.pins) do nodes[k] = nl.nets.names[nl.nets.pin_net[ci][k]]
 		if e := comp_subckt(&c, sym, nl.local); e != nil {
-			if entry_is_va(e) {
-				append(&nl.errors, va_only_error(&c, e, sim))
+			if k := device_kind_of_entry(e); k != nil {
+				if !k.runs_on(sim) do append(&nl.errors, device_sim_error(&c, e, sim))
+				else if entry_is_lua(e) do lua_spice_instance(nl, &b, &c, sym, e, nodes, &lua_models)
 				continue
 			}
 			spice_subckt_instance(nl, &b, &c, sym, e, nodes)
@@ -46,6 +48,7 @@ netlist_spice :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, title: s
 			strings.write_byte(&b, '\n')
 		}
 	}
+	lua_spice_lines(&b, lua_models[:])
 	dl := directive_lines(s, sim, nl.temp)
 	defined := card_names(dl)
 	for &e in nl.local do if e.origin != .Embedded do defined[e.name] = true // in the directives or the files they include
@@ -56,7 +59,7 @@ netlist_spice :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, title: s
 	cards, defaults := needed_models(s, defined, nl.local)
 	emitted := make(map[string]bool, 16, context.temp_allocator)
 	for e in cards {
-		if entry_is_va(e) do continue // (va_only_error)
+		if entry_is_device(e) do continue // (their parts' lines: device_sim_error, lua_spice_instance)
 		write_card(&b, e.text)
 		emitted[e.name] = true
 	}
@@ -69,7 +72,7 @@ netlist_spice :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, title: s
 		n := pop(&queue)
 		if emitted[n] || defined[n] do continue
 		e := model_lookup(n, nl.local)
-		if e == nil || entry_is_va(e) do continue // (directives and .include files are in defined: they are in the netlist already)
+		if e == nil || entry_is_device(e) do continue // (directives and .include files are in defined: they are in the netlist already)
 		write_card(&b, e.text)
 		emitted[n] = true
 		card_refs(&queue, e.text)

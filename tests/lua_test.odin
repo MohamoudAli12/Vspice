@@ -1,0 +1,204 @@
+package spicy_tests
+
+import "core:log"
+import "core:os"
+import "core:strings"
+import "core:testing"
+import C "../src"
+import "../src/lua_plugin/lualex"
+
+// Lua blocks: what spicy reads of a block's text, the fields of a new block, and the
+// boilerplate it writes (which the plugin must find good: the check runs it).
+
+@(test)
+lua_text_known :: proc(t: ^testing.T) {
+	testing.expect(t, C.lua_text("block = { outputs = { {\"y\"} } }\nfunction step(t, inp, out, state, params) end\n"))
+	testing.expect(t, C.lua_text("block={}\nfunction step() end"))
+	testing.expect(t, !C.lua_text("function step() end"), "no block table")
+	testing.expect(t, !C.lua_text(".subckt block 1 2\nR1 1 2 1k\n.ends\n"), "SPICE")
+	testing.expect(t, !C.lua_text("module m(a); endmodule"), "Verilog-A")
+}
+
+@(test)
+lua_new_fields :: proc(t: ^testing.T) {
+	pins, err := C.lua_parse_pins("inp en:bool n:int", "inputs")
+	testing.expect_value(t, err, "")
+	testing.expect_value(t, len(pins), 3)
+	if len(pins) == 3 {
+		testing.expect_value(t, pins[0].type, "double")
+		testing.expect_value(t, pins[1].name, "en")
+		testing.expect_value(t, pins[1].type, "bool")
+		testing.expect_value(t, pins[2].type, "int")
+	}
+	_, e3 := C.lua_parse_pins("1x", "outputs")
+	testing.expect(t, strings.contains(e3, "1x is no name"), e3)
+	params, e4 := C.lua_parse_params("gain=2 on=true f=1k")
+	testing.expect_value(t, e4, "")
+	testing.expect_value(t, len(params), 3)
+	if len(params) == 3 do testing.expect_value(t, params[2][1], "1000") // as Lua writes it
+	_, e5 := C.lua_parse_params("mode=fast")
+	testing.expect(t, strings.contains(e5, "a number or true/false"), e5)
+}
+
+@(test)
+lua_boilerplate_checks :: proc(t: ^testing.T) {
+	setup()
+	if _, perr := C.lua_plugin(); len(perr) > 0 {
+		log.infof("skipped: %s", perr)
+		return
+	}
+	cases := [?]struct {
+		ins, outs, params: string,
+	}{{"inp", "out", ""}, {"inp", "out", "gain=2"}, {"a b:bool", "y:bool n:int z", "k=1 on=false"}, {"", "q:bool", "half=1m"}}
+	for c in cases {
+		ins, _ := C.lua_parse_pins(c.ins, "inputs")
+		outs, _ := C.lua_parse_pins(c.outs, "outputs")
+		params, _ := C.lua_parse_params(c.params)
+		text := C.lua_boilerplate("blk", ins, outs, params)
+		testing.expect(t, C.lua_text(text), "the boilerplate is known as a block")
+		ch := C.lua_check(text, "blk.lua")
+		testing.expectf(t, ch.err == "", "%v / %v / %v: %s", c.ins, c.outs, c.params, ch.err)
+		testing.expect_value(t, len(ch.inputs), len(ins))
+		testing.expect_value(t, len(ch.outputs), len(outs))
+		testing.expect_value(t, len(ch.params), len(params))
+	}
+	// what a new block is given wrong, the check of the block made of it says
+	bad := [?]struct {
+		ins, outs, params, want: string,
+	} {
+		{"a:float", "y", "", "\"double\", \"int\" or \"bool\", not \"float\""},
+		{"a", "", "", "a block needs an output"},
+		{"a", "a", "", "two pins are named a"},
+		{"a", "y", "a=1", "not a pin's name"},
+	}
+	for c in bad {
+		params, _ := C.lua_parse_params(c.params)
+		ins, _ := C.lua_parse_pins(c.ins, "inputs")
+		outs, _ := C.lua_parse_pins(c.outs, "outputs")
+		ch := C.lua_check(C.lua_boilerplate("blk", ins, outs, params), "blk.lua")
+		testing.expectf(t, strings.contains(ch.err, c.want), "%v / %v / %v: wanted %q, got %q", c.ins, c.outs, c.params, c.want, ch.err)
+	}
+}
+
+@(test)
+lua_check_refuses :: proc(t: ^testing.T) {
+	setup()
+	if _, perr := C.lua_plugin(); len(perr) > 0 {
+		log.infof("skipped: %s", perr)
+		return
+	}
+	refused := [?]struct {
+		text, want: string,
+	} {
+		{"block = { outputs = { {\"y\"} } }\nfunction step(t, i, o)\n  io.popen(\"ls\")\nend\n", "line 3: io.popen is not available"},
+		{"block = { outputs = { {\"y\"} } }\nfunction step(t, i, o)\n  o.y = string.dump(step)\nend\n", "dump is not available"},
+		{"block = { outputs = { {\"y\"} } }\nlocal f = load\nfunction step(t, i, o) o.y = 1 end\n", "load is not available"},
+		{"block = { outputs = { {\"y\"} } }\nfunction step(t, i, o)\n  local n = 0\n  while true do n = n + 1 end\nend\n", "too many instructions"},
+		{"block = { outputs = { {\"y\"} } }\nfunction step(t, i, o)\n  local x = string.rep(\"x\", 100000000)\nend\n", "not enough memory"},
+		{"block = { outputs = { {\"y\", \"float\"} } }\nfunction step(t, i, o) end\n", "\"double\", \"int\" or \"bool\""},
+		{"block = { inputs = { {\"a\"} } }\nfunction step(t, i, o) end\n", "a block needs an output"},
+		{"block = { outputs = { {\"y\"} } }\nfunction step(t, i, o) o.y = \"high\" end\n", "a number or a boolean is needed"},
+		{"block = { outputs = { {\"y\"} } }\n", "no function step"},
+	}
+	for r in refused {
+		ch := C.lua_check(r.text, "bad.lua")
+		testing.expectf(t, strings.contains(ch.err, r.want), "wanted %q, got %q", r.want, ch.err)
+	}
+	// a field named as a forbidden name is fine (state.load), and so are strings and comments
+	ok := C.lua_check("-- os.exit()\nblock = { outputs = { {\"y\"} } }\nfunction step(t, i, o, state)\n  state.load = \"io\"\n  o.y = 1\nend\n", "ok.lua")
+	testing.expect_value(t, ok.err, "")
+	// the clock is there; a data file the check does not have (beside the schematic) is a note
+	clock := C.lua_check("block = { outputs = { {\"y\"} } }\nfunction step(t, i, o) o.y = os.clock() + os.time() * 0 + #os.date(\"%Y\") * 0 end\n", "clock.lua")
+	testing.expect_value(t, clock.err, "")
+	data := C.lua_check("block = { outputs = { {\"y\"} } }\nfunction setup(s)\n  for l in io.lines(\"no_such_data.csv\") do end\nend\nfunction step(t, i, o) o.y = 1 end\n", "data.lua")
+	testing.expect_value(t, data.err, "")
+	testing.expect_value(t, len(data.outputs), 1)
+	testing.expect(t, strings.contains(data.note, "no_such_data.csv"), data.note)
+	// opened for writing: refused
+	w := C.lua_check("block = { outputs = { {\"y\"} } }\nfunction setup(s)\n  io.open(\"x.csv\", \"w\")\nend\nfunction step(t, i, o) o.y = 1 end\n", "w.lua")
+	testing.expect(t, strings.contains(w.err, "reading only"), w.err)
+}
+
+@(test)
+lua_module_changed :: proc(t: ^testing.T) {
+	setup()
+	if _, perr := C.lua_plugin(); len(perr) > 0 {
+		log.infof("skipped: %s", perr)
+		return
+	}
+	dir := C.user_models_dir()
+	os.make_directory_all(dir)
+	mod := C.path_join(dir, "unit_mod.lua")
+	defer os.remove(mod)
+	block := "local m = require(\"unit_mod\")\nblock = { outputs = { {\"y\"} } }\nfunction step(t, i, o) o.y = m.k end\n"
+	_ = os.write_entire_file(mod, transmute([]u8)string("return { k = 1 }\n"))
+	testing.expect_value(t, C.lua_check(block, "uses.lua").err, "")
+	// the module changed (broken): the same block checked again, and the module's error shown
+	_ = os.write_entire_file(mod, transmute([]u8)string("return { k = \n"))
+	bad := C.lua_check(block, "uses.lua")
+	testing.expect(t, strings.contains(bad.err, "unit_mod.lua"), bad.err)
+	// what a block names: modules and files, by strings
+	mods, files := C.lua_refs("local a = require \"util.interp\"\nfor l in io.lines(\"curve.csv\") do end\nlocal f = io.open('data/x.txt')\nmy_require(\"no\")\nlocal g = io.open(\"log.txt\", \"w\")\nlocal h = io.open(\"in.txt\", \"r\")\n")
+	testing.expect_value(t, len(mods), 1)
+	if len(mods) == 1 do testing.expect_value(t, mods[0], "util/interp.lua")
+	testing.expect_value(t, len(files), 3) // curve.csv, data/x.txt, in.txt: not log.txt, written
+	for f in files do testing.expect(t, f != "log.txt", "a file written is no file read")
+}
+
+// The code of a Lua text: comments and strings' contents blanked, the same length and lines.
+@(test)
+lua_code_masked :: proc(t: ^testing.T) {
+	src := "x = \"a{b\" -- c{\ny = [[\n{]] --[==[ z\n]==] w = 'q}'\n"
+	code := lualex.code(src, context.temp_allocator)
+	testing.expect_value(t, len(code), len(src))
+	testing.expect_value(t, strings.count(code, "\n"), strings.count(src, "\n"))
+	testing.expect_value(t, strings.count(code, "{"), 0)
+	testing.expect_value(t, strings.count(code, "}"), 0)
+	testing.expect(t, strings.contains(code, "w = '  '"), code)
+}
+
+// Pins drawn on a block's symbol go into its block table: added at the ends of its lists (a
+// list added when it has none), renamed with their uses, deleted, moved with their types;
+// nothing found in comments or strings.
+@(test)
+lua_pins_set :: proc(t: ^testing.T) {
+	W :: C.Lua_Pin_Want
+	keep_io := []W{{"inp", "inp"}}
+	cases := [?]struct {
+		text:          string,
+		inputs, outputs: []W,
+		want:          string,
+	} {
+		// added: the template's form
+		{"block = {\n  inputs  = { {\"inp\", \"double\"} },\n  outputs = { {\"out\", \"double\"} },\n}", {{"inp", "inp"}, {"a", ""}}, {{"out", "out"}, {"q", ""}}, "block = {\n  inputs  = { {\"inp\", \"double\"}, {\"a\", \"double\"} },\n  outputs = { {\"out\", \"double\"}, {\"q\", \"double\"} },\n}"},
+		// added: an empty list, a trailing comma, a plain name
+		{"block={inputs={}, outputs={\"out\",}}", {{"a", ""}}, {{"out", "out"}, {"q", ""}}, "block={inputs={ {\"a\", \"double\"} }, outputs={\"out\", {\"q\", \"double\"}}}"},
+		// added: no inputs list; a comment and a string that look like one
+		{"-- block = { inputs = {} }\ns = \"inputs = {\"\nblock = { outputs = { \"out\" } }", {{"a", ""}}, {{"out", "out"}}, "-- block = { inputs = {} }\ns = \"inputs = {\"\nblock = {\n  inputs = { {\"a\", \"double\"} }, outputs = { \"out\" } }"},
+		// a nested params table: the block's own inputs only
+		{"block = { params = { inputs = {} }, inputs = { \"i\" }, outputs = {\"o\"} }", {{"i", "i"}, {"a", ""}}, {{"o", "o"}}, "block = { params = { inputs = {} }, inputs = { \"i\", {\"a\", \"double\"} }, outputs = {\"o\"} }"},
+		// renamed, with its uses under step's own names, not other fields named so
+		{"block = { inputs = { {\"en\", \"bool\"} }, outputs = { \"y\" } }\nfunction step(t, i, o, s)\n  o.y = i.en and 1 or s.en -- i.en\nend", {{"enable", "en"}}, {{"y", "y"}}, "block = { inputs = { {\"enable\", \"bool\"} }, outputs = { \"y\" } }\nfunction step(t, i, o, s)\n  o.y = i.enable and 1 or s.en -- i.en\nend"},
+		// deleted (not used): first, middle, last
+		{"block = { inputs = { \"a\", \"b\", \"c\" }, outputs = { \"y\" } }", {{"b", "b"}}, {{"y", "y"}}, "block = { inputs = { \"b\" }, outputs = { \"y\" } }"},
+		// moved, with its type, to the end of the outputs
+		{"block = { inputs = { {\"a\", \"int\"}, \"b\" }, outputs = { \"y\" } }", {{"b", "b"}}, {{"y", "y"}, {"a", "a"}}, "block = { inputs = { \"b\" }, outputs = { \"y\", {\"a\", \"int\"} } }"},
+		// the same pins: the text as it is
+		{"block = { inputs = { \"inp\" }, outputs = { \"out\" } } -- x", keep_io, {{"out", "out"}}, "block = { inputs = { \"inp\" }, outputs = { \"out\" } } -- x"},
+	}
+	for c in cases {
+		got, err := C.lua_set_pins(c.text, c.inputs, c.outputs)
+		testing.expectf(t, err == "" && got == c.want, "%q:\ngot  %q (%s)\nwant %q", c.text, got, err, c.want)
+	}
+	_, err := C.lua_set_pins("x = 1", {{"a", ""}}, nil)
+	testing.expect(t, strings.contains(err, "no block"), err)
+	// deleted or moved while step uses it: refused, with the line
+	used := "block = { inputs = { \"a\", \"b\" }, outputs = { \"y\" } }\nfunction step(t, inp, out)\n  out.y = inp.a\nend"
+	_, e1 := C.lua_set_pins(used, {{"b", "b"}}, {{"y", "y"}})
+	testing.expect(t, strings.contains(e1, "a (deleted) is used as inp.a on line 3"), e1)
+	_, e2 := C.lua_set_pins(used, {{"b", "b"}}, {{"y", "y"}, {"a", "a"}})
+	testing.expect(t, strings.contains(e2, "a (now an output) is used as inp.a on line 3"), e2)
+	// b is not used: deleting it is fine
+	got, e3 := C.lua_set_pins(used, {{"a", "a"}}, {{"y", "y"}})
+	testing.expectf(t, e3 == "" && strings.has_prefix(got, "block = { inputs = { \"a\" }"), "%q %s", got, e3)
+}

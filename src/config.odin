@@ -208,11 +208,13 @@ read_config_file :: proc(name, default_text: string) -> (text: string, path: str
 	return default_text, path
 }
 
-// Watches config files and reloads them when they change on disk.
+// Watches config files and reloads them when they change on disk (reload; changed: with the
+// file's path, for files of a kind: the Lua blocks).
 Watched :: struct {
-	path:   string,
-	mtime:  i64,
-	reload: proc(),
+	path:    string,
+	mtime:   i64,
+	reload:  proc(),
+	changed: proc(path: string),
 }
 
 watched: [dynamic]Watched
@@ -223,7 +225,13 @@ watch_file :: proc(path: string, reload: proc()) {
 		w.mtime = file_mtime(path)
 		return
 	}
-	append(&watched, Watched{strings.clone(path), file_mtime(path), reload})
+	append(&watched, Watched{strings.clone(path), file_mtime(path), reload, nil})
+}
+
+// Watches a file whose change is handled with its path.
+watch_file_path :: proc(path: string, changed: proc(path: string)) {
+	for &w in watched do if w.path == path do return
+	append(&watched, Watched{strings.clone(path), file_mtime(path), nil, changed})
 }
 
 // Called every main-loop pass (also while idle); checks the files about twice a second.
@@ -236,7 +244,8 @@ watch_poll :: proc(now: f64) -> (reloaded: bool) {
 		if m != 0 && m != w.mtime {
 			w.mtime = m
 			log.infof("%s changed, reloading", w.path)
-			w.reload()
+			if w.reload != nil do w.reload()
+			else do w.changed(w.path)
 			reloaded = true
 		}
 	}

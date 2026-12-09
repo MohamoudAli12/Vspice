@@ -23,8 +23,9 @@ VA_STD_HEADERS := [?]string{"disciplines.vams", "constants.vams", "discipline.h"
 
 entry_is_va :: proc(e: ^Lib_Entry) -> bool {return e != nil && e.model_type == VA_TYPE}
 
-// A subcircuit or a Verilog-A module: an entry with ports, a part's pins meet them by name.
-entry_has_ports :: proc(e: ^Lib_Entry) -> bool {return e != nil && (e.subckt || entry_is_va(e))}
+// A subcircuit or a device (a Verilog-A module, a Lua block): an entry with ports, a part's
+// pins meet them by name.
+entry_has_ports :: proc(e: ^Lib_Entry) -> bool {return e != nil && (e.subckt || entry_is_device(e))}
 
 // Whether a file's text is Verilog-A (a module … endmodule), not SPICE.
 va_text :: proc(text: string) -> bool {
@@ -629,9 +630,4 @@ va_params :: proc(e: ^Lib_Entry) -> []Va_Param {
 	if cache == nil do cache = make(map[u64][]Va_Param)
 	cache[key] = found
 	return found
-}
-
-// A Verilog-A part in a netlist for a SPICE simulator.
-va_only_error :: proc(c: ^Comp, e: ^Lib_Entry, sim: ^Simulator_Def) -> string {
-	return fmt.tprintf("%s: %s is a Verilog-A module, which only VACASK runs (%s cannot). Correct: choose VACASK as the simulator", c.ref, e.shown, sim.name)
 }

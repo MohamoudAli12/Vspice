@@ -72,7 +72,7 @@ dialog_open :: proc(k: Dialog_Kind) {
 	if p := cur_popout; p != nil && (k == .Model_Table || k == .Pick_Datasheet) do app.dlg_win = p.doc_id
 	dl.pick = 0
 	switch k {
-	case .Open, .Open_Results, .Save_As, .Export_Netlist, .Export_CSV, .Export_Pdf, .Import_Model, .Import_Veriloga, .Import_Models, .Import_Asc, .Import_Netlist, .Pick_Program, .Pick_Datasheet, .Datasheet_Picture, .Datasheet_Save_As:
+	case .Open, .Open_Results, .Save_As, .Export_Netlist, .Export_CSV, .Export_Pdf, .Import_Model, .Import_Veriloga, .Import_Lua, .Import_Models, .Import_Asc, .Import_Netlist, .Pick_Program, .Pick_Datasheet, .Datasheet_Picture, .Datasheet_Save_As:
 		clear(&dl.multi)
 		dl.multi_last = -1
 		start := pref_get("last-dir", "")
@@ -519,7 +519,7 @@ draw_dialog :: proc() {
 	d := doc()
 	switch dl.kind {
 	case .None:
-	case .Open, .Open_Results, .Save_As, .Export_Netlist, .Export_CSV, .Export_Pdf, .Import_Model, .Import_Veriloga, .Import_Models, .Import_Asc, .Import_Netlist, .Pick_Program, .Pick_Datasheet, .Datasheet_Picture, .Datasheet_Save_As: draw_file_dialog(d)
+	case .Open, .Open_Results, .Save_As, .Export_Netlist, .Export_CSV, .Export_Pdf, .Import_Model, .Import_Veriloga, .Import_Lua, .Import_Models, .Import_Asc, .Import_Netlist, .Pick_Program, .Pick_Datasheet, .Datasheet_Picture, .Datasheet_Save_As: draw_file_dialog(d)
 	case .Pdf_Options: draw_pdf_options(d)
 	case .Import_Many: draw_import_many()
 	case .Part_Picker: draw_part_picker(d)
@@ -567,6 +567,7 @@ draw_file_dialog :: proc(d: ^Doc) {
 	case .Export_Pdf: t = "Export a PDF"; exts = {"pdf"}
 	case .Import_Model: t = "Import a SPICE model (.lib .mod .sub .cir .txt …)"; exts = MODEL_EXTS
 	case .Import_Veriloga: t = "Import a Verilog-A device (.va): its modules run on VACASK"; exts = VA_EXTS
+	case .Import_Lua: t = "Import a Lua block (.lua): it runs on ngspice and VACASK"; exts = LUA_EXTS
 	case .Import_Models: t = "Import SPICE models: click files to pick them (Shift: a range, Ctrl+A: all)"; exts = MODEL_EXTS
 	case .Import_Asc: t = "Import an LTspice schematic (.asc)"; exts = {"asc"}
 	case .Import_Netlist: t = "Import a SPICE netlist as a schematic (.cir .net .sp …)"; exts = {"cir", "net", "sp", "spice", "ckt", "spi"}
@@ -674,7 +675,7 @@ draw_file_dialog :: proc(d: ^Doc) {
 	}
 	scroll_end("dlg.files", lr, f32(len(dirs) + len(files)) * ih)
 	if len(picked) > 0 do set_str(&dl.name, picked)
-	ok_label := "Open" if dl.kind == .Open || dl.kind == .Open_Results else "Import" if dl.kind == .Import_Model || dl.kind == .Import_Veriloga || dl.kind == .Import_Asc || dl.kind == .Import_Netlist else "Use" if dl.kind == .Pick_Program || dl.kind == .Pick_Datasheet || dl.kind == .Datasheet_Picture else "Save"
+	ok_label := "Open" if dl.kind == .Open || dl.kind == .Open_Results else "Import" if dl.kind == .Import_Model || dl.kind == .Import_Veriloga || dl.kind == .Import_Lua || dl.kind == .Import_Asc || dl.kind == .Import_Netlist else "Use" if dl.kind == .Pick_Program || dl.kind == .Pick_Datasheet || dl.kind == .Datasheet_Picture else "Save"
 	if multi do ok_label = fmt.tprintf("Import %d", len(dl.multi))
 	res := buttons(&bot, ok_label, true, len(dl.multi) > 0 if multi else len(dl.name) > 0)
 	if opened do res = 1
@@ -728,7 +729,7 @@ draw_file_dialog :: proc(d: ^Doc) {
 				if len(nl.errors) > 0 do message("Netlist problems", strings.join(nl.errors[:], "\n", context.temp_allocator))
 				else if write_text(p, nl.text) do status(tcat("netlist written to ", p))
 			}
-		case .Import_Model, .Import_Veriloga:
+		case .Import_Model, .Import_Veriloga, .Import_Lua:
 			import_model(d, p)
 		case .Pick_Program:
 			i := dl.idx
@@ -839,6 +840,19 @@ draw_part_edit :: proc(d: ^Doc) {
 	models: []string
 	if sym != nil && !is_src && (len(sym.models) > 0 || sym.editor == .Model) do models = models_for_symbol(sym, local)
 	if sym != nil && !is_src && sym.kind == .Part {
+		// a Lua block: its code in the user's editor (saved, the part follows: lua_file_changed)
+		if f := strings.fields(dl.value, context.temp_allocator); len(f) > 0 {
+			if le := model_lookup(f[0], local); entry_is_lua(le) {
+				if button("dlg.lua", cut_right(&vr, text_w("Edit Lua…") + 24), "Edit Lua…") {
+					path, err := lua_block_file(le)
+					if len(err) == 0 do err = open_text_file(path)
+					if len(err) > 0 do message("Edit Lua", err)
+					else do status(tcat("editing ", path, ": save it and spicy checks it and updates the part"))
+				}
+				tooltip(id_of("dlg.lua"), "Open the block's Lua code in your editor (settings.edn :ui :editor, SPICY_EDITOR …)")
+				cut_right(&vr, 6)
+			}
+		}
 		if button("dlg.import", cut_right(&vr, text_w("Import…") + 24), "Import…") {
 			// a model file for this part: after the import the part uses it
 			app.import_for = dl.idx
@@ -892,7 +906,7 @@ draw_part_edit :: proc(d: ^Doc) {
 			if button("dlg.uselib", cut_right(&r, text_w(use_lib) + 24), use_lib) {
 				// the copy is forgotten; saving copies the library's version in its place
 				doc_push_undo(d)
-				switched := embedded_use_library(&d.sch, strings.fields(dl.value, context.temp_allocator)[0])
+				switched := embedded_use_library(&d.sch, strings.fields(dl.value, context.temp_allocator)[0], dir_of(d.path) if len(d.path) > 0 else "")
 				status(tcat(c.ref, ": the library's version of ", strings.join(switched, ", ", context.temp_allocator), " (saved in the schematic when you save it)"))
 			}
 			tooltip(id_of("dlg.uselib"), "Simulate with your library's version of this model in place of the copy saved in the schematic (Undo goes back)")
@@ -958,7 +972,14 @@ draw_part_edit :: proc(d: ^Doc) {
 				if sub.pins[i] != sub.ports[i] do pn = tcat(pn, " (", sub.pins[i], ")")
 				append(&parts, tcat(pn, " = ", sym.pins[k].name))
 			}
-			info = fmt.tprintf("%s %s from %s.\nPorts: %s", "Verilog-A module" if entry_is_va(sub) else "Subcircuit", entry_display_name(sub), base_name(entry_from(sub)), strings.join(parts[:], ",  ", context.temp_allocator))
+			k := device_kind_of_entry(sub)
+			info = fmt.tprintf("%s %s from %s.\nPorts: %s", k.noun if k != nil else "Subcircuit", entry_display_name(sub), base_name(entry_from(sub)), strings.join(parts[:], ",  ", context.temp_allocator))
+			if entry_is_lua(sub) {
+				entry_load(sub)
+				if ch := lua_check(sub.text, tcat(sub.shown, ".lua")); len(ch.err) > 0 {
+					info, err = ch.err, ch.err
+				}
+			}
 		}
 		draw_wrapped(info, cut_top(&b, fs() * 2.8), th.err if len(err) > 0 else th.muted, fs(0.9))
 		r = row(&b)

@@ -7,9 +7,11 @@ import "core:strings"
 
 embedded_free :: proc(s: ^Schematic) {
 	for e in s.embedded {delete(e.name); delete(e.from); delete(e.text)}
+	for e in s.embedded_files {delete(e.name); delete(e.from); delete(e.text)}
 	for t in s.embedded_sym do delete(t)
 	clear(&s.embedded)
 	clear(&s.embedded_sym)
+	clear(&s.embedded_files)
 }
 
 // Refreshes the copies (called before saving): the cards of every model and subcircuit the
@@ -23,8 +25,11 @@ sch_embed :: proc(s: ^Schematic, base_dir: string) {
 	for e in s.embedded do append(&old_models, Embedded_Model{strings.clone(e.name, context.temp_allocator), strings.clone(e.from, context.temp_allocator), strings.clone(e.text, context.temp_allocator)})
 	old_syms := make([dynamic]string, context.temp_allocator)
 	for t in s.embedded_sym do append(&old_syms, strings.clone(t, context.temp_allocator))
+	old_files := make([dynamic]Embedded_Model, context.temp_allocator)
+	for e in s.embedded_files do append(&old_files, Embedded_Model{strings.clone(e.name, context.temp_allocator), strings.clone(e.from, context.temp_allocator), strings.clone(e.text, context.temp_allocator)})
 	embedded_free(s)
 	if !S.embed_models do return
+	defer lua_embed_files(s, base_dir, old_files[:]) // after the models: the Lua blocks among them
 	includes := make([dynamic]Lib_Entry, context.temp_allocator)
 	defined_here := make(map[string]bool, 16, context.temp_allocator)
 	{
@@ -72,7 +77,7 @@ sch_embed :: proc(s: ^Schematic, base_dir: string) {
 		text, from, ok := find(n, includes[:], old_models[:])
 		if !ok do continue
 		append(&s.embedded, Embedded_Model{strings.clone(n), strings.clone(from), strings.clone(text)})
-		if !va_text(text) do words(&queue, text) // (a Verilog-A file names no SPICE model)
+		if !device_text(text) do words(&queue, text) // (a Verilog-A or Lua file names no SPICE model)
 	}
 	// symbols that are not built in (and the symbols they are :like)
 	add_sym :: proc(s: ^Schematic, sym: ^Symbol) {
@@ -153,28 +158,46 @@ drop_embedded :: proc(s: ^Schematic, lib_file: string) -> int {
 
 // Forgets the schematic's copy of a model or subcircuit (name in lower case).
 embedded_drop :: proc(s: ^Schematic, name: string) -> bool {
-	for e, i in s.embedded do if e.name == name {
+	return copies_drop(&s.embedded, name)
+}
+
+// Forgets a copy by its name (a model's, or a file's a Lua block names).
+copies_drop :: proc(copies: ^[dynamic]Embedded_Model, name: string) -> bool {
+	for e, i in copies do if e.name == name {
 		delete(e.name); delete(e.from); delete(e.text)
-		ordered_remove(&s.embedded, i)
+		ordered_remove(copies, i)
 		return true
 	}
 	return false
 }
 
 // The copies the schematic simulates with whose library here has another version (in the
-// order they are saved). local: sch_models' entries.
-embedded_differing :: proc(s: ^Schematic, local: []Lib_Entry) -> []string {
+// order they are saved): models, then the files its Lua blocks name (base_dir: the
+// schematic's folder). local: sch_models' entries.
+embedded_differing :: proc(s: ^Schematic, local: []Lib_Entry, base_dir: string) -> []string {
 	out := make([dynamic]string, context.temp_allocator)
 	for e in s.embedded do if _, differs := model_source(e.name, local); differs do append(&out, e.name)
+	for e in s.embedded_files do if lua_file_differs(e, base_dir) do append(&out, e.name)
 	return out[:]
 }
 
 // Uses the library's version of a model or subcircuit in place of the schematic's copy, and
 // of the cards that version uses whose copies differ too (a subcircuit and the models it
-// uses from outside it: never old and new together). Gives the names switched; the next
+// uses from outside it: never old and new together; a Lua block, the files it names). A file
+// a Lua block names (name as embedded_differing gives it) takes the folders' version (base_dir:
+// the schematic's folder), with the files a module names. Gives the names switched; the next
 // save (sch_embed) copies the library's versions.
-embedded_use_library :: proc(s: ^Schematic, name: string) -> []string {
+embedded_use_library :: proc(s: ^Schematic, name: string, base_dir: string) -> []string {
 	switched := make([dynamic]string, context.temp_allocator)
+	for e in s.embedded_files do if e.name == name {
+		if !lua_file_differs(e, base_dir) do return switched[:]
+		append(&switched, strings.clone(name, context.temp_allocator))
+		copies_drop(&s.embedded_files, name)
+		if strings.has_suffix(name, ".lua") {
+			if t, _, ok := lua_folder_file(name, base_dir); ok do append(&switched, ..lua_files_use_folders(s, base_dir, {t}))
+		}
+		return switched[:]
+	}
 	queue := make([dynamic]string, context.temp_allocator)
 	append(&queue, lower(name))
 	seen := make(map[string]bool, 16, context.temp_allocator)
@@ -187,6 +210,7 @@ embedded_use_library :: proc(s: ^Schematic, name: string) -> []string {
 		for e in s.embedded do if e.name == n && strings.trim_space(e.text) != strings.trim_space(l.text) {
 			append(&switched, strings.clone(n, context.temp_allocator))
 			embedded_drop(s, n)
+			if lua_text(l.text) do append(&switched, ..lua_files_use_folders(s, base_dir, {l.text}))
 			break
 		}
 		for w in strings.fields(replace_parens(l.text), context.temp_allocator) do append(&queue, lower(w))

@@ -3,6 +3,7 @@ package spicy
 import "core:fmt"
 import "core:math"
 import "core:strings"
+import "core:slice"
 import rl "vendor:raylib"
 
 // The schematic editor: drawing and mouse interaction.
@@ -940,7 +941,10 @@ interact_select :: proc(d: ^Doc, v: View, r: Rect, hit: Hit, msnap: P, mp: [2]f3
 		}
 		items: []string
 		switch hit.kind {
-		case .Comp: items = {"Edit…\tEnter", "Rotate\tCtrl+R", "Mirror\tCtrl+E", "Copy\tCtrl+C", "Delete\tDel", "-", "Probe current", "Probe voltages at the pins", "-", "Edit symbol…", "Reset name and value positions", "-", "Open datasheet", "Show SPICE model"}
+		case .Comp:
+			its := [?]string{"Edit…\tEnter", "Rotate\tCtrl+R", "Mirror\tCtrl+E", "Copy\tCtrl+C", "Delete\tDel", "-", "Probe current", "Probe voltages at the pins", "-", "Edit symbol…", "Reset name and value positions", "-", "Open datasheet", ""}
+			its[13] = comp_model_item(s, hit.idx, doc_sim(d), dir_of(d.path)) // Show SPICE model / Lua code
+			items = slice.clone(its[:], context.temp_allocator)
 		case .Wire: items = {"Probe voltage", "Name this net…", "-", "Delete\tDel"}
 		case .Flag: items = {"Rename…", "Rotate\tCtrl+R", "Delete\tDel"}
 		case .Text: items = {"Edit…\tEnter", "Delete\tDel"}
@@ -959,7 +963,7 @@ ctx_point: P
 
 // The right-click menu on the empty canvas: label and action ("-": a line between)
 @(private = "file")
-CANVAS_MENU := [?][2]string{{"Place part…", "place/component"}, {"Wire", "place/wire"}, {"Ground", "place/ground"}, {"Net label…", "place/label"}, {"SPICE directive…", "place/directive"}, {"Comment…", "place/comment"}, {"-", ""}, {"Paste", "edit/paste"}, {"Select all", "edit/select-all"}, {"Fit to window", "view/fit"}, {"-", ""}, {"Edit simulation command…", "sim/edit-command"}, {"Run", "sim/run"}}
+CANVAS_MENU := [?][2]string{{"Place part…", "place/component"}, {"Wire", "place/wire"}, {"Ground", "place/ground"}, {"Net label…", "place/label"}, {"SPICE directive…", "place/directive"}, {"Comment…", "place/comment"}, {"-", ""}, {"New Lua block…", "lua/new"}, {"Import Lua block…", "file/import-lua"}, {"-", ""}, {"Paste", "edit/paste"}, {"Select all", "edit/select-all"}, {"Fit to window", "view/fit"}, {"-", ""}, {"Edit simulation command…", "sim/edit-command"}, {"Run", "sim/run"}}
 move_base: Schematic
 
 hit_any_selected :: proc(s: ^Schematic) -> bool {return sel_count(s) > 0}

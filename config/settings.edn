@@ -120,6 +120,11 @@
   :default-models   true              ; add .model D D, NPN, PNP, NMOS, PMOS … when the netlist needs them
   :model-libraries  []                ; .lib / .mod files .include'd in every netlist (models/standard.lib is always available)
   :extra-lines      []                ; SPICE lines added to every netlist, e.g. [".options reltol=1e-4"]
+  :lua-full-access  false             ; your own Lua blocks (the data folder's models/, imported or made
+                                      ; there) use all of Lua: files anywhere, programs (os.execute),
+                                      ; load, any module. A block saved in a schematic you open stays in
+                                      ; the sandbox (it reads files only in the schematic's folder and
+                                      ; models/, runs no programs). Memory and instructions stay limited.
   :timeout          0}                ; seconds before a run is stopped, 0 = never
 
  ;; Simulators. {netlist} {raw} {log} {dir} in :command are replaced by paths; the command runs

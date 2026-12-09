@@ -9,6 +9,7 @@
 #   make test-unit    unit tests (tests/*.odin, `odin test`)
 #   make test-cli     end-to-end tests of the built binary (needs ngspice on the PATH)
 #   make test-gui     GUI smoke test on a virtual display (Linux, needs xvfb-run)
+#   make plugin       the Lua blocks' plugin (build/spicy_lua.osdi; spicy embeds it)
 #   make clean        remove the built binary
 
 PREFIX   ?= $(HOME)/.local
@@ -27,26 +28,44 @@ ODINFLAGS += -subsystem:windows
 ODINFLAGS += -resource:assets/spicy.rc
 endif
 
-SRC := $(wildcard src/*.odin) $(wildcard config/*.edn) symbols/standard.edn models/standard.lib assets/spicy.rc assets/spicy.ico $(wildcard assets/icons/*.png)
+SRC := $(wildcard src/*.odin) $(wildcard src/lua_plugin/lualex/*.odin) $(wildcard config/*.edn) symbols/standard.edn models/standard.lib assets/spicy.rc assets/spicy.ico $(wildcard assets/icons/*.png)
 
-.PHONY: all debug install uninstall clean test vet test-unit test-cli test-gui built
+# The Lua blocks' plugin: an OSDI library that ngspice and VACASK load (src/lua_plugin, with
+# Lua linked in), which spicy embeds and also asks to check a block. Linked here rather than
+# by odin: this Odin passes its start-up as -init,'_odin_entry_point' with the quotes, so
+# the linker drops it and the library's globals stay unset. Linux for now.
+PLUGIN     := build/spicy_lua.osdi
+PLUGIN_SRC := $(wildcard src/lua_plugin/*.odin) $(wildcard src/lua_plugin/lualex/*.odin)
+LUA_LIB    := $(shell odin root 2>/dev/null)/vendor/lua/5.4/linux/liblua54.a
+ifeq ($(shell uname -s 2>/dev/null),Linux)
+PLUGIN_DEP := $(PLUGIN)
+endif
+
+.PHONY: all debug install uninstall clean test vet test-unit test-cli test-gui built plugin
 
 all: spicy
 
-spicy: $(SRC) build/version
+spicy: $(SRC) $(PLUGIN_DEP) build/version
 	odin build src -out:spicy -o:speed -define:SPICY_VERSION=v$(VERSION) $(ODINFLAGS)
 	@echo "built $$(./spicy --version)"
+
+plugin: $(PLUGIN)
+
+$(PLUGIN): $(PLUGIN_SRC)
+	@mkdir -p build/lua_plugin
+	odin build src/lua_plugin -build-mode:shared -use-single-module -keep-temp-files -o:speed -out:build/lua_plugin/spicy_lua.osdi
+	clang -shared -o $@ build/lua_plugin/spicy_lua.o $(LUA_LIB) -Wl,-init,_odin_entry_point -Wl,-fini,_odin_exit_point -Wl,-z,now -lm -lc
 
 build/version: FORCE
 	@mkdir -p build
 	@if [ ! -e $@ ] || [ "$$(cat $@)" != '$(VERSION)' ]; then echo '$(VERSION)' > $@; fi
 
 built:
-	@if [ ! -e spicy ] || [ -n "$$(find $(SRC) -newer spicy)" ]; then \
+	@if [ ! -e spicy ] || [ -n "$$(find $(SRC) $(PLUGIN_SRC) -newer spicy)" ]; then \
 		$(MAKE) --no-print-directory spicy; \
 	fi
 
-debug:
+debug: $(PLUGIN_DEP)
 	odin build src -out:spicy -debug -define:SPICY_VERSION=v$(VERSION) $(ODINFLAGS)
 
 # Linux also gets a menu entry and icons, so launchers (rofi, GNOME, KDE) find
@@ -76,10 +95,11 @@ endif
 # The tests use a throw-away config folder (build/testcfg), never ~/.config/spicy.
 vet:
 	odin check src -vet
+	odin check src/lua_plugin -vet -no-entry-point
 	odin check src -vet -target:windows_amd64
 	odin check src -vet -target:darwin_arm64
 
-test-unit:
+test-unit: $(PLUGIN_DEP)
 	@mkdir -p build
 	SPICY_CONFIG_DIR=$(CURDIR)/build/testcfg odin test tests -define:ODIN_TEST_THREADS=1 -define:ODIN_TEST_TRACK_MEMORY=false -out:build/spicy-tests
 

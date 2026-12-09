@@ -6,7 +6,8 @@ import "core:strings"
 // Show SPICE model (a part's right-click menu, Edit › SPICE model): the card the netlist takes
 // for the part's value, found as the netlist finds it (the schematic's directives and .include
 // files, the copies saved in it, the libraries, spicy's defaults), with the models and
-// subcircuits it uses after it, in a text window.
+// subcircuits it uses after it, in a text window. A device's part (a Lua block, a Verilog-A
+// module: device_files.odin) shows its code: Show Lua code.
 
 // The text shown for part ci of s (a schematic in base_dir, simulated with sim), or why
 // there is none (msg).
@@ -23,6 +24,12 @@ comp_model_text :: proc(s: ^Schematic, ci: int, sim: ^Simulator_Def, base_dir: s
 	local := sch_models(s, sim, base_dir)
 	b := strings.builder_make(context.temp_allocator)
 	e := model_lookup(name, local)
+	if k := device_kind_of_entry(e); k != nil {
+		// its code alone: it uses no other card
+		from, _ := model_source(name, local)
+		if e.origin == .Library do from = e.file
+		return tcat(c.ref, ": the ", k.code, " of ", e.shown), tcat(k.comment, " ", e.shown, ", from ", from, "\n", strings.trim_space(e.text), "\n"), ""
+	}
 	if e != nil {
 		from, _ := model_source(name, local)
 		// a library's file by its name, its path on a line of its own
@@ -63,6 +70,13 @@ comp_model_text :: proc(s: ^Schematic, ci: int, sim: ^Simulator_Def, base_dir: s
 		return title, tcat("* ", f[0], ", spicy's default card", note, "\n", dm[1], "\n"), ""
 	}
 	return "", "", tcat(c.ref, ": model ", f[0], " not found (File › Import SPICE model…, or a .model / .include directive)")
+}
+
+// The right-click menu's item for part ci: Show SPICE model, or Show Lua code for a Lua block.
+comp_model_item :: proc(s: ^Schematic, ci: int, sim: ^Simulator_Def, base_dir: string) -> string {
+	f := strings.fields(s.comps[ci].value, context.temp_allocator)
+	if len(f) > 0 do if k := device_kind_of_entry(model_lookup(lower(f[0]), sch_models(s, sim, base_dir))); k != nil do return tcat("Show ", k.code)
+	return "Show SPICE model"
 }
 
 // Shows it in a text window; a status message says why not.

@@ -98,9 +98,14 @@ models_load :: proc() {
 	if d := user_models_dir(); dir_exists(d) {
 		_, names := list_dir(d, MODEL_EXTS)
 		for f in names do append(&files, model_lib_add(path_join(d, f), idx))
-		// imported Verilog-A devices (veriloga.odin)
-		_, vas := list_dir(d, VA_EXTS)
-		for f in vas do append(&files, model_lib_add(path_join(d, f), idx))
+		// imported devices: Verilog-A modules, Lua blocks (device_files.odin)
+		for k in DEVICE_FILE_KINDS {
+			_, devs := list_dir(d, k.exts)
+			for f in devs {
+				append(&files, model_lib_add(path_join(d, f), idx))
+				if k.changed != nil do watch_file_path(path_join(d, f), k.changed)
+			}
+		}
 	}
 	parse_lib(DEFAULT_MODELS_LIB, .Builtin)
 	for f in VA_BUILTIN do parse_lib(string(f.data), .Builtin, f.name)
@@ -124,11 +129,13 @@ lib_names_add :: proc(from: int) {
 }
 
 parse_lib_into :: proc(list: ^[dynamic]Lib_Entry, text: string, origin: Lib_Origin, file := "") {
-	// a Verilog-A file (imported, or a schematic's copy of one): its modules
-	if va_text(text) {
-		va_parse_into(list, text, origin, file)
+	// a device's file (imported, or a schematic's copy of one): its modules or block
+	if k := device_kind_of_text(text); k != nil {
+		k.parse_into(list, text, origin, file)
 		return
 	}
+	// a file of a device kind without a device (a Lua module, for require): no cards
+	if len(file) > 0 && device_kind_of_file(file) != nil do return
 	lines := split_lines(text)
 	first := len(list^)
 	globals := make([dynamic][2]string, context.temp_allocator) // name, value of each .PARAM outside the subcircuits

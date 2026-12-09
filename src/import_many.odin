@@ -83,10 +83,7 @@ import_many_finish :: proc() {
 	m.running, m.ended = false, true
 	if !import_batch_write(&m.batch) do append(&m.left_out, strings.clone("symbols/imported.edn: cannot write it (the symbols of the files above are missing)"))
 	if m.done > 0 {
-		models_load()
-		clear(&config_errors)
-		symbols_load()
-		app_settings_changed()
+		library_reload()
 	}
 	b := strings.builder_make(context.temp_allocator)
 	for l in m.left_out {

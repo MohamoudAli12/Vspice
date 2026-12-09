@@ -122,6 +122,7 @@ Settings :: struct {
 	w_popout_fullscreen: bool,
 	w_double_click: string,
 	embed_models: bool,
+	lua_full:     bool, // the user's own Lua blocks have all of Lua (:simulation :lua-full-access)
 	w_max_tooltip:    int,
 	w_fft_window:     int, // index into FFT_WINDOWS
 	w_fft_db:         bool,
@@ -418,6 +419,7 @@ settings_apply :: proc() {
 	s.w_popout_fullscreen = cfg_b("waveform", "pop-out-full-screen")
 	s.w_double_click = cfg_s("waveform", "double-click")
 	s.embed_models = cfg_b("schematic", "embed-models")
+	s.lua_full = cfg_b("simulation", "lua-full-access")
 	s.w_max_tooltip = int(cfg_f("waveform", "max-points-tooltip"))
 	{
 		name := cfg_s("waveform", "fft-window")

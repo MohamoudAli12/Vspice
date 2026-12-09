@@ -689,6 +689,14 @@ log_errors :: proc(text: string) -> string {
 			if len(out) >= 12 do break
 			continue
 		}
+		// spicy's Lua plugin failing (ngspice labels all its messages "OSDI(debug)"), once
+		if strings.contains(l, ": Lua block: ") {
+			t := strings.trim_space(l)
+			dup := false
+			for x in out do if x == t do dup = true
+			if !dup do append(&out, t)
+			continue
+		}
 		low := lower(l)
 		if strings.contains(low, "error") || strings.contains(low, "fatal") || strings.contains(low, "not found") || strings.contains(low, "failed") || strings.contains(low, "unknown") || strings.contains(low, "singular") || strings.contains(low, "too small") || strings.contains(low, "division by zero") {
 			append(&out, strings.trim_space(l))

@@ -1,0 +1,71 @@
+package spicy
+
+import "core:strings"
+
+// Files of devices that are no SPICE cards: Verilog-A modules (veriloga.odin) and Lua blocks
+// (lua_block.odin). Each kind's entries have ports, as a subcircuit has: a part's value names
+// one, its pins meet the ports by name, the part dialog edits its parameters, a schematic
+// keeps a copy of its file. What differs per kind is in this table; the library, the import,
+// the parts picker and the netlists ask it.
+
+Device_File_Kind :: struct {
+	type:       string, // the entries' model_type
+	exts:       []string, // the file extensions
+	noun:       string, // what one entry is called ("Verilog-A module")
+	code:       string, // what its text is called ("Verilog-A code": Show … in a part's menu)
+	comment:    string, // the language's line comment ("//")
+	tab:        Parts_Tab, // where its parts are in the parts picker
+	sims:       string, // the simulators that run it (for messages)
+	is_text:    proc(text: string) -> bool,
+	parse_into: proc(list: ^[dynamic]Lib_Entry, text: string, origin: Lib_Origin, file: string),
+	// whether a simulator runs it
+	runs_on:    proc(sim: ^Simulator_Def) -> bool,
+	// the user's files of the kind (in the models folder) are watched: changed is called when
+	// one is saved (nil: not watched)
+	changed:    proc(path: string),
+}
+
+DEVICE_FILE_KINDS := [?]Device_File_Kind {
+	{type = VA_TYPE, exts = VA_EXTS, noun = "Verilog-A module", code = "Verilog-A code", comment = "//", tab = .Veriloga, sims = "VACASK", is_text = va_text, parse_into = va_parse_into, runs_on = proc(sim: ^Simulator_Def) -> bool {return sim.dialect == .Vacask}},
+	{type = LUA_TYPE, exts = LUA_EXTS, noun = "Lua block", code = "Lua code", comment = "--", tab = .Lua, sims = "ngspice and VACASK", is_text = lua_text, parse_into = lua_parse_into, runs_on = lua_runs_on, changed = lua_file_changed},
+}
+
+// The kind of a file's text, nil for SPICE.
+device_kind_of_text :: proc(text: string) -> ^Device_File_Kind {
+	for &k in DEVICE_FILE_KINDS do if k.is_text(text) do return &k
+	return nil
+}
+
+// The kind of a file by its extension, nil for others.
+device_kind_of_file :: proc(path: string) -> ^Device_File_Kind {
+	ext := file_ext_lower(path)
+	for &k in DEVICE_FILE_KINDS do for x in k.exts do if ext == x do return &k
+	return nil
+}
+
+// The kind of a library entry, nil for a SPICE card or subcircuit.
+device_kind_of_entry :: proc(e: ^Lib_Entry) -> ^Device_File_Kind {
+	if e == nil do return nil
+	for &k in DEVICE_FILE_KINDS do if e.model_type == k.type do return &k
+	return nil
+}
+
+entry_is_device :: proc(e: ^Lib_Entry) -> bool {return device_kind_of_entry(e) != nil}
+
+// Whether a file's text is a device's (no SPICE in it).
+device_text :: proc(text: string) -> bool {return device_kind_of_text(text) != nil}
+
+// The kind of the device a part's symbol names (its value's first word), nil for others.
+symbol_device_kind :: proc(s: ^Symbol) -> ^Device_File_Kind {
+	if s.kind != .Part do return nil
+	f := strings.fields(s.value, context.temp_allocator)
+	if len(f) == 0 do return nil
+	return device_kind_of_entry(lib_find_index(f[0]))
+}
+
+// A part of a device a simulator does not run.
+device_sim_error :: proc(c: ^Comp, e: ^Lib_Entry, sim: ^Simulator_Def) -> string {
+	k := device_kind_of_entry(e)
+	choose, _ := strings.replace_all(k.sims, " and ", " or ", context.temp_allocator)
+	return strings.concatenate({c.ref, ": ", e.shown, " is a ", k.noun, ", which runs on ", k.sims, " (", sim.name, " cannot). Correct: choose ", choose, " as the simulator"}, context.temp_allocator)
+}

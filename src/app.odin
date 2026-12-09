@@ -67,7 +67,7 @@ Drag :: struct {
 
 Dialog_Kind :: enum u8 {
 	None, Open, Open_Results, Save_As, Export_Netlist, Export_CSV, Part_Picker, Part_Edit, Label_Name, Text_Edit,
-	Sim_Command, Axes, Simulator_Pick, Text_View, Shortcuts, Confirm_Close, Message, About, Trace_Edit, Import_Model, Import_Veriloga, Import_Models, Import_Many, Import_Asc, Import_Netlist, Pick_Program, Appearance, Diagnostics, Import_Repair, Model_Table, Pick_Datasheet, Datasheet_Picture, Datasheet_Save_As, Pdf_Options, Export_Pdf,
+	Sim_Command, Axes, Simulator_Pick, Text_View, Shortcuts, Confirm_Close, Message, About, Trace_Edit, Import_Model, Import_Veriloga, Import_Lua, Import_Models, Import_Many, Import_Asc, Import_Netlist, Pick_Program, Appearance, Diagnostics, Import_Repair, Model_Table, Pick_Datasheet, Datasheet_Picture, Datasheet_Save_As, Pdf_Options, Export_Pdf,
 }
 
 App :: struct {
@@ -262,8 +262,8 @@ open_file :: proc(path: string) -> bool {
 	// copies saved in it that the library here has other versions of: kept (they are what it
 	// was simulated with), but said, so that the part's editor can switch one
 	differ_note := ""
-	if differing := embedded_differing(&d.sch, sch_models(&d.sch, doc_sim(d), dir_of(p))); len(differing) > 0 {
-		differ_note = fmt.tprintf("%d saved model(s) differ from your library (%s): Place › Update models from the library, or a part's editor, switches to the library's version", len(differing), strings.join(differing, ", ", context.temp_allocator))
+	if differing := embedded_differing(&d.sch, sch_models(&d.sch, doc_sim(d), dir_of(p)), dir_of(p)); len(differing) > 0 {
+		differ_note = fmt.tprintf("%d saved model(s) or file(s) differ from your library (%s): Place › Update models from the library, or a part's editor, switches to the library's version", len(differing), strings.join(differing, ", ", context.temp_allocator))
 		log.info(differ_note)
 	}
 	if len(warnings) > 0 {
@@ -492,6 +492,11 @@ run_action :: proc(name: string) {
 	case "file/import-veriloga":
 		app.import_for = -1
 		dialog_open(.Import_Veriloga)
+	case "file/import-lua":
+		app.import_for = -1
+		dialog_open(.Import_Lua)
+	case "lua/new":
+		symed_lua_new()
 	case "file/import-models":
 		app.import_for = -1
 		dialog_open(.Import_Models)
@@ -502,14 +507,15 @@ run_action :: proc(name: string) {
 	case "file/update-models":
 		// as spicy --embed --update: the library's versions of the copies that differ
 		// (Undo goes back; saving keeps them)
-		differing := embedded_differing(&d.sch, sch_models(&d.sch, doc_sim(d), dir_of(d.path) if len(d.path) > 0 else ""))
+		base := dir_of(d.path) if len(d.path) > 0 else ""
+		differing := embedded_differing(&d.sch, sch_models(&d.sch, doc_sim(d), base), base)
 		if len(differing) == 0 {
 			status("the models saved in the schematic are the same as your library's")
 			break
 		}
 		doc_push_undo(d)
 		updated := make([dynamic]string, context.temp_allocator)
-		for n in differing do for u in embedded_use_library(&d.sch, n) do append(&updated, u)
+		for n in differing do for u in embedded_use_library(&d.sch, n, base) do append(&updated, u)
 		d.dirty = true
 		status(tcat("the library's version of ", strings.join(updated[:], ", ", context.temp_allocator), " (saved in the schematic when you save it)"))
 	case "file/save":
@@ -762,8 +768,8 @@ recent_labels :: proc() -> []string {
 }
 
 // File › Import ▸
-IMPORT_LABELS :: [?]string{"SPICE model…", "Verilog-A device (.va)…", "Multiple SPICE models…", "LTspice schematic (.asc)…", "SPICE netlist (.cir .net …)…"}
-IMPORT_ACTIONS :: [?]string{"file/import-model", "file/import-veriloga", "file/import-models", "file/import-asc", "file/import-netlist"}
+IMPORT_LABELS :: [?]string{"SPICE model…", "Verilog-A device (.va)…", "Lua block (.lua)…", "Multiple SPICE models…", "LTspice schematic (.asc)…", "SPICE netlist (.cir .net …)…"}
+IMPORT_ACTIONS :: [?]string{"file/import-model", "file/import-veriloga", "file/import-lua", "file/import-models", "file/import-asc", "file/import-netlist"}
 
 MENU_SCALES := [?]f32{0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3}
 
@@ -902,7 +908,7 @@ menu_entries :: proc(name: string) -> []Menu_Entry {
 		act(&items, "Select all", "edit/select-all"); act(&items, "Rotate", "edit/rotate"); act(&items, "Mirror", "edit/mirror"); act(&items, "Properties…", "edit/properties"); act(&items, "Datasheet", "edit/datasheet"); act(&items, "SPICE model", "edit/spice-model")
 	case "Place":
 		act(&items, "Part…", "place/component"); act(&items, "Wire", "place/wire"); act(&items, "Ground", "place/ground"); act(&items, "Net label…", "place/label")
-		act(&items, "SPICE directive…", "place/directive"); act(&items, "Comment…", "place/comment"); act(&items, "Import SPICE model…", "file/import-model"); act(&items, "Import multiple SPICE models…", "file/import-models"); act(&items, "Import Verilog-A device…", "file/import-veriloga"); act(&items, "Update models from the library", "file/update-models"); act(&items, "New symbol…", "symbol/new"); act(&items, "Model from datasheet…", "model/datasheet")
+		act(&items, "SPICE directive…", "place/directive"); act(&items, "Comment…", "place/comment"); act(&items, "Import SPICE model…", "file/import-model"); act(&items, "Import multiple SPICE models…", "file/import-models"); act(&items, "Import Verilog-A device…", "file/import-veriloga"); act(&items, "New Lua block…", "lua/new"); act(&items, "Import Lua block…", "file/import-lua"); act(&items, "Update models from the library", "file/update-models"); act(&items, "New symbol…", "symbol/new"); act(&items, "Model from datasheet…", "model/datasheet")
 	case "View":
 		act(&items, "Fit to window", "view/fit"); act(&items, "Zoom in", "view/zoom-in"); act(&items, "Zoom out", "view/zoom-out")
 		sep(&items)
@@ -1659,6 +1665,15 @@ import_model :: proc(d: ^Doc, path: string) {
 	import_model_apply(d, path, false)
 }
 
+// The libraries and symbols read again after a file of them changed (an import, a Lua block
+// saved), and what depends on them.
+library_reload :: proc() {
+	models_load()
+	clear(&config_errors)
+	symbols_load()
+	app_settings_changed()
+}
+
 // The import itself, the copy repaired or not.
 import_model_apply :: proc(d: ^Doc, path: string, repair: bool) {
 	res, ok := import_model_file(path, repair)
@@ -1666,10 +1681,7 @@ import_model_apply :: proc(d: ^Doc, path: string, repair: bool) {
 		message("Import SPICE model", res.message)
 		return
 	}
-	models_load()
-	clear(&config_errors)
-	symbols_load()
-	app_settings_changed()
+	library_reload()
 	names := make([dynamic]string, context.temp_allocator)
 	append(&names, ..res.symbols[:])
 	append(&names, ..res.models[:])
@@ -1700,7 +1712,8 @@ import_model_apply :: proc(d: ^Doc, path: string, repair: bool) {
 	if len(res.symbols) > 0 {
 		if sym := symbol_find(res.symbols[0]); sym != nil {
 			place_symbol(d, sym)
-			tab := "Verilog-A tab" if va_file(res.file) else "Imported tab"
+			k := device_kind_of_file(res.file)
+			tab := tcat(parts_tab_name(k.tab) if k != nil else "Imported", " tab")
 			more := fmt.tprintf(" (+%d more in the part picker, %s)", len(res.symbols) - 1, tab) if len(res.symbols) > 1 else ""
 			status(tcat("imported ", summary, ": placing ", sym.name, more, " – click to place, Esc to stop"))
 			return

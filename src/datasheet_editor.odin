@@ -282,10 +282,7 @@ make_model :: proc() {
 		set_msg(res.message, true)
 		return
 	}
-	models_load()
-	clear(&config_errors)
-	symbols_load()
-	app_settings_changed()
+	library_reload()
 	set_msg(tcat(strings.join(res.symbols[:], ", ", context.temp_allocator), " in the library (Place › Part…, Imported); ", base_name(lib_path())))
 }
 
