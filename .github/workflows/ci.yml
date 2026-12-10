@@ -23,6 +23,10 @@ concurrency:
 
 env:
   ODIN_RELEASE: dev-2026-09
+  # ngspice for the Linux tests, built from source: Ubuntu's (42) loads no OSDI 0.4 or later,
+  # as the Lua blocks' plugin is
+  NGSPICE: "47"
+  NGSPICE_SHA256: 894e649651f1838a14095e5a5439e7d3aa63e87ede14d283173fda4fcdef675f
 
 jobs:
   build:
@@ -56,7 +60,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libx11-dev xvfb xauth libgl1-mesa-dri fonts-dejavu-core ngspice
+          sudo apt-get install -y --no-install-recommends libx11-dev xvfb xauth libgl1-mesa-dri fonts-dejavu-core bison flex
 
       - name: Set up MSVC
         if: runner.os == 'Windows'
@@ -109,8 +113,33 @@ jobs:
           lipo -create -output spicy build/spicy-arm64 build/spicy-amd64
           lipo -info spicy
 
-      # ngspice for the command-line tests, also of Lua blocks (Linux: with the packages above);
-      # installed after the build, so its tools are not on PATH for it
+      # ngspice for the command-line tests, also of Lua blocks; installed after the build, so
+      # its tools are not on PATH for it. Linux: built from source once per version and runner
+      - name: ngspice cache (Linux)
+        if: runner.os == 'Linux'
+        id: ngspice-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/ngspice
+          key: ngspice-${{ env.NGSPICE }}-${{ matrix.name }}
+
+      - name: Build ngspice (Linux)
+        if: runner.os == 'Linux' && steps.ngspice-cache.outputs.cache-hit != 'true'
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL -o ngspice.tar.gz "https://sourceforge.net/projects/ngspice/files/ng-spice-rework/$NGSPICE/ngspice-$NGSPICE.tar.gz/download"
+          echo "$NGSPICE_SHA256  ngspice.tar.gz" | sha256sum -c -
+          tar xzf ngspice.tar.gz
+          cd "ngspice-$NGSPICE"
+          ./configure --prefix="$HOME/ngspice" --with-x=no --with-readline=no --disable-debug > configure.log
+          make -j"$(nproc)" > make.log
+          make install > /dev/null
+
+      - name: ngspice on PATH (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          echo "$HOME/ngspice/bin" >> "$GITHUB_PATH"
+
       - name: Install ngspice (macOS)
         if: runner.os == 'macOS'
         run: brew install ngspice
