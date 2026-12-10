@@ -243,6 +243,7 @@ run_setup :: proc(r: ^Run, sch: ^Schematic, doc_path: string, doc_id: int, sim: 
 	for w in nl.warnings do append(&r.warnings, strings.clone(w))
 	for e in nl.plot_traces do append(&r.plot_traces, strings.clone(e))
 	for e in nl.meas_lines do append(&r.meas_lines, strings.clone(e))
+	if nl.has_lua && sim_is_ngspice(sim) do if old := lua_ngspice_too_old(sim_version(sim)); len(old) > 0 do append(&nl.errors, old)
 	if len(nl.errors) > 0 {
 		r.state = .Failed
 		r.message = strings.clone(strings.join(nl.errors[:], "\n", context.temp_allocator))

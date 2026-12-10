@@ -11,6 +11,13 @@ import "../src/lua_plugin/lualex"
 // boilerplate it writes (which the plugin must find good: the check runs it).
 
 @(test)
+lua_ngspice_version :: proc(t: ^testing.T) {
+	testing.expect(t, strings.contains(C.lua_ngspice_too_old("ngspice-42"), "need ngspice 44 or later; this one is ngspice-42"))
+	testing.expect(t, strings.contains(C.lua_ngspice_too_old("ngspice-43"), "ngspice-43"))
+	for v in ([]string{"ngspice-44", "ngspice-47", "ngspice-100", "", "vacask 0.3.4", "ngspice-"}) do testing.expectf(t, C.lua_ngspice_too_old(v) == "", "%q", v)
+}
+
+@(test)
 lua_text_known :: proc(t: ^testing.T) {
 	testing.expect(t, C.lua_text("block = { outputs = { {\"y\"} } }\nfunction main(t, inp, out, state, params) end\n"))
 	testing.expect(t, C.lua_text("block={}\nfunction main() end"))

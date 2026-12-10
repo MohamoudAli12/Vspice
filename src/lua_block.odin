@@ -547,6 +547,21 @@ lua_spice_instance :: proc(nl: ^Netlist, b: ^strings.Builder, c: ^Comp, sym: ^Sy
 	fmt.sbprintf(b, " 0 %s %s\n", lower(tcat("lua_", e.shown)), tail)
 }
 
+// The first ngspice that loads the plugin: it is OSDI 0.5, and ngspice 43 and older take
+// OSDI 0.3 only (src/osdi/osdiregistry.c), saying no more than that it "couldn't be loaded".
+LUA_NGSPICE_MIN :: 44
+
+// Why the ngspice that says version (as sim_version has it: "ngspice-42") cannot run Lua
+// blocks; "" when it can, or when its version is not known (it then says so itself).
+lua_ngspice_too_old :: proc(version: string) -> string {
+	v := strings.trim_prefix(lower(version), "ngspice-")
+	if len(v) == len(version) do return ""
+	n := 0
+	for i := 0; i < len(v) && v[i] >= '0' && v[i] <= '9'; i += 1 do n = n * 10 + int(v[i] - '0')
+	if n == 0 || n >= LUA_NGSPICE_MIN do return ""
+	return fmt.tprintf("Lua blocks need ngspice %d or later; this one is %s (it cannot load their plugin). Install a newer ngspice, or run on VACASK.", LUA_NGSPICE_MIN, version)
+}
+
 // The lines a SPICE netlist with Lua blocks needs: their models, and the plugin loaded
 // before the circuit is read.
 lua_spice_lines :: proc(b: ^strings.Builder, models: []string) {

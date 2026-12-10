@@ -49,6 +49,7 @@ netlist_spice :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, title: s
 		}
 	}
 	lua_spice_lines(&b, lua_models[:])
+	nl.has_lua = len(lua_models) > 0
 	dl := directive_lines(s, sim, nl.temp)
 	defined := card_names(dl)
 	for &e in nl.local do if e.origin != .Embedded do defined[e.name] = true // in the directives or the files they include

@@ -14,6 +14,7 @@ Netlist :: struct {
 	nets:     Net_Info,
 	base_dir: string, // folder of the schematic (relative .include paths)
 	lua_files: string, // the schematic's copies of its Lua blocks' files, written out ("": none)
+	has_lua:  bool, // a SPICE netlist with Lua blocks (ngspice needs LUA_NGSPICE_MIN for them)
 	local:    []Lib_Entry, // models and subcircuits the schematic defines itself
 	ngbehavior: string, // ngspice compatibility mode the netlist needs ("psa": PSpice models), or ""
 	// Xyce: the netlist writes its results itself, with a .print … format=raw line (Xyce's -r
