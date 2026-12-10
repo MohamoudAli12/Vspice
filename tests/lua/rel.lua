@@ -8,4 +8,4 @@ function setup(state, params)
   f:close()
   state.n = n
 end
-function step(t, inp, out, state, params) out.y = state.n end
+function main(t, inp, out, state, params) out.y = state.n end

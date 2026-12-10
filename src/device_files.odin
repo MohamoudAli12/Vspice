@@ -55,6 +55,10 @@ entry_is_device :: proc(e: ^Lib_Entry) -> bool {return device_kind_of_entry(e) !
 // Whether a file's text is a device's (no SPICE in it).
 device_text :: proc(text: string) -> bool {return device_kind_of_text(text) != nil}
 
+// Whether a file is a device's (Verilog-A, a Lua block or module) by its name or its text:
+// never a SPICE circuit or library, so no SPICE checks or repairs.
+device_file :: proc(path, text: string) -> bool {return device_kind_of_file(path) != nil || device_text(text)}
+
 // The kind of the device a part's symbol names (its value's first word), nil for others.
 symbol_device_kind :: proc(s: ^Symbol) -> ^Device_File_Kind {
 	if s.kind != .Part do return nil

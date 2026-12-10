@@ -12,7 +12,7 @@ function setup(state, params)
   state.n = 0
 end
 
-function step(t, inp, out, state, params)
+function main(t, inp, out, state, params)
   if t >= state.next then
     state.q = not state.q
     state.n = state.n + 1

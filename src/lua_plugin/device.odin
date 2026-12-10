@@ -17,7 +17,7 @@ import "core:strings"
 // sets, in the order of their names (true: 1).
 //
 // An output drives its pin to the block's value through 1 mΩ (a Norton source of G = 1000 S
-// to ref): the value is what step computed from the inputs of the simulator's last iterate,
+// to ref): the value is what main computed from the inputs of the simulator's last iterate,
 // so a block is no algebraic loop's link with a derivative (QSPICE's blocks are not either).
 
 G_OUT :: 1e3

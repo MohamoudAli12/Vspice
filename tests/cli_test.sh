@@ -2241,6 +2241,9 @@ check "va: ngspice refuses"    "$bin" --netlist "$work/veriloga_parts.edn" "U1: 
 mkdir -p "$work/va"
 printf '`define MPR(nam, def, des) (*desc=des*) parameter real nam = def;\n' >"$work/va/tmacros.vams"
 printf '`include "disciplines.vams"\n`include "tmacros.vams"\n// a test device\nmodule tdev(a, b);\n  inout a, b; electrical a, b;\n  `MPR(rs, 1k, "series resistance")\n  (*type="instance", desc="multiplier"*) parameter integer n = 1 from [1:10];\n  analog I(a, b) <+ V(a, b) * n / rs;\nendmodule\n' >"$work/va/tdev.va"
+check "va: check-model clean"  "$bin" --check-model "$work/va/tdev.va" "no problems found"
+printf '`include "nope.vams"\nmodule m(a); inout a; endmodule\n' >"$work/va/noinc.va"
+check "va: check-model include" "$bin" --check-model "$work/va/noinc.va" "noinc.va includes nope.vams, not found beside it"
 check "va: import"             "$bin" --import-model "$work/va/tdev.va" "symbol   tdev"
 check_text "va: include copied in" "(copied in by spicy)" "$(cat "$data/models/tdev.va")"
 printf '{:spicy-schematic 1\n :components [{:symbol "voltage" :ref "V1" :value "1" :at [0 0]} {:symbol "tdev" :ref "X1" :value "tdev rs=2k n=2" :at [192 0]}]\n :wires []\n :flags [{:name "a" :at [0 16]} {:name "0" :at [0 96]} {:name "a" :at [160 32]} {:name "0" :at [320 32]}]\n :texts [{:at [0 160] :text ".op" :directive true}]}\n' >"$work/tdev.edn"
@@ -2287,12 +2290,23 @@ else
 	check "lua: no hidden os"       "$bin" --import-model "$work/lua/hidden.lua" "attempt to call a nil value (field 'execute')"
 	check "lua: no file outside"    "$bin" --import-model "$work/lua/outside.lua" "/etc/hostname is outside the schematic's folder and your models folder"
 	check "lua: no getenv"          "$bin" --import-model "$work/lua/getenv.lua" "line 4: os.getenv is not available"
+	# --check-model: the import's check, nothing imported
+	check "lua: check-model clean"  "$bin" --check-model "$work/lua/x2.lua" "no problems found"
+	check "lua: check-model fault"  "$bin" --check-model "$work/lua/escape.lua" "escape.lua: line 4: os.execute is not available"
+	"$bin" --check-model "$work/lua/escape.lua" >/dev/null 2>&1; [ $? = 1 ] && pass "lua: check-model exit 1 on a fault" || fail "lua: check-model exit 1 on a fault"
+	check "lua: check-model module" "$bin" --check-model "$work/lua/interp.lua" "no problems found: interp.lua is a Lua module (blocks require it as \"interp\")"
+	[ -e "$data/models/escape.lua" ] && fail "lua: check-model imports nothing" || pass "lua: check-model imports nothing"
 	# files and modules: shaper reads curve.csv beside the schematic (not there for the check at
 	# the import: no error) and requires interp, a module in the models folder
-	cp "$root/tests/lua/interp.lua" "$data/models/"
+	out=$("$bin" --import-model "$work/lua/interp.lua" 2>&1)
+	check_text "lua: import a module"     "module   interp (a Lua module: blocks require it as \"interp\")" "$out"
+	if grep -q "^symbol" <<<"$out"; then fail "lua: a module gets no symbol"; else pass "lua: a module gets no symbol"; fi
+	check_text "lua: the module copied"   "M.at" "$(cat "$data/models/interp.lua")"
 	mkdir -p "$work/luafiles"
 	cp "$root/tests/lua_files.edn" "$root/tests/lua/curve.csv" "$work/luafiles/"
 	check "lua: import, data file later" "$bin" --import-model "$work/lua/shaper.lua" "symbol   shaper"
+	check "lua: a module's users checked" "$bin" --import-model "$work/lua/interp.lua" "checked again: shaper"
+	check "lua: modules among many"      "$bin" --import-model "$work/lua/interp.lua" "$work/lua/x2.lua" "interp.lua: a Lua module (blocks require it as \"interp\")"
 	check "lua: the schematic's folder"  "$bin" --netlist "$work/luafiles/lua_files.edn" " dir=\""
 	# all of Lua for the user's own blocks (:lua-full-access), never for a schematic's copy
 	full="$work/cfg_full"

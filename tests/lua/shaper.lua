@@ -13,6 +13,6 @@ function setup(state, params)
   end
   state.started = os.clock()
 end
-function step(t, inp, out, state, params)
+function main(t, inp, out, state, params)
   out.vout = interp.at(state.curve, inp.vin)
 end

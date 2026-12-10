@@ -1682,6 +1682,14 @@ import_model_apply :: proc(d: ^Doc, path: string, repair: bool) {
 		return
 	}
 	library_reload()
+	if len(res.module) > 0 {
+		users, bad := lua_module_users(base_name(res.file))
+		msg := fmt.tprintf("imported the Lua module %s → %s: blocks require it as \"%s\"", base_name(path), res.file, res.module)
+		if len(users) > 0 do msg = tcat(msg, "; checked again: ", strings.join(users, ", ", context.temp_allocator))
+		if len(bad) > 0 do msg = tcat(msg, "; ", bad)
+		status(msg, len(bad) > 0)
+		return
+	}
 	names := make([dynamic]string, context.temp_allocator)
 	append(&names, ..res.symbols[:])
 	append(&names, ..res.models[:])

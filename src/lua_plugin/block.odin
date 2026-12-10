@@ -16,13 +16,13 @@ import lua "vendor:lua/5.4"
 //     params  = { gain = 2 },                   -- numbers or true/false; the part may set them
 //   }
 //   function setup(state, params) … end         -- optional: once, before the simulation
-//   function step(t, inp, out, state, params) … end   -- at each time point tried
+//   function main(t, inp, out, state, params) … end   -- at each time point tried
 //   function max_step(t, state, params) … end  -- optional: the longest next time step (s)
 //
 // Pins are voltages to the block's reference (ground): a double input is the voltage, an int
 // one the voltage rounded, a bool one true above 0.5 V; an output is driven to the value
-// (a bool: 1 V or 0 V). An output keeps its value until step sets it again. state keeps what
-// step wants between time points: the simulator may try a time point several times and
+// (a bool: 1 V or 0 V). An output keeps its value until main sets it again. state keeps what
+// main wants between time points: the simulator may try a time point several times and
 // reject it, and each try starts from the state of the last accepted point.
 
 MAX_PINS :: 16
@@ -74,7 +74,7 @@ Block :: struct {
 	name:      string, // the file's name, for messages
 	spec:      Spec,
 	ref_copy:  c.int,
-	ref_step:  c.int,
+	ref_main:  c.int,
 	ref_max:   c.int, // NOREF: no max_step
 	ref_param: c.int,
 	ref_inp:   c.int,
@@ -105,7 +105,7 @@ block_open :: proc(b: ^Block, text, name: string, values: []f64 = nil, given: []
 	if e := sandbox_run_text(&b.sb, text, name); len(e) > 0 do return e
 	if e := read_spec(b); len(e) > 0 do return fmt.tprintf("%s: %s", name, e)
 	b.spec_read = true
-	b.ref_step = global_ref(L, "step")
+	b.ref_main = global_ref(L, "main")
 	b.ref_max = global_ref(L, "max_step") if b.spec.has_max_step else lua.NOREF
 	// the parameters: the defaults, then the part's
 	lua.createtable(L, 0, c.int(len(b.spec.params)))
@@ -134,7 +134,7 @@ block_open :: proc(b: ^Block, text, name: string, values: []f64 = nil, given: []
 	b.ref_try = lua.NOREF
 	b.outs = make([]f64, len(b.spec.outputs))
 	b.max_step = math.inf_f64(1)
-	// (spicy's check of a trusted block runs none of its code but the file: setup and step may
+	// (spicy's check of a trusted block runs none of its code but the file: setup and main may
 	// write files or run programs, which only the simulation should do)
 	if b.spec.has_setup && !(b.sb.check && b.sb.full) {
 		lua.getglobal(L, "setup")
@@ -186,8 +186,8 @@ block_step :: proc(b: ^Block, t: f64, vin: []f64) -> (err: string) {
 		return e
 	}
 	b.ref_try = lua.L_ref(L, lua.REGISTRYINDEX)
-	// step(t, inp, out, state, params)
-	lua.rawgeti(L, lua.REGISTRYINDEX, lua.Integer(b.ref_step))
+	// main(t, inp, out, state, params)
+	lua.rawgeti(L, lua.REGISTRYINDEX, lua.Integer(b.ref_main))
 	lua.pushnumber(L, lua.Number(t))
 	lua.rawgeti(L, lua.REGISTRYINDEX, lua.Integer(b.ref_inp))
 	for p, i in b.spec.inputs {
@@ -225,7 +225,7 @@ block_step :: proc(b: ^Block, t: f64, vin: []f64) -> (err: string) {
 		case:
 			tn := string(lua.L_typename(L, -1))
 			lua.pop(L, 3)
-			return fmt.tprintf("%s: step set output %s to a %s (a number or a boolean is needed)", b.name, p.name, tn)
+			return fmt.tprintf("%s: main set output %s to a %s (a number or a boolean is needed)", b.name, p.name, tn)
 		}
 		lua.pop(L, 1)
 	}
@@ -330,7 +330,7 @@ read_spec :: proc(b: ^Block) -> string {
 		lua.pop(L, 1)
 		return t == c.int(lua.Type.FUNCTION)
 	}
-	if !is_fn(L, "step") do return "no function step(t, inp, out, state, params)"
+	if !is_fn(L, "main") do return "no function main(t, inp, out, state, params)"
 	s.has_setup = is_fn(L, "setup")
 	s.has_max_step = is_fn(L, "max_step")
 	return ""

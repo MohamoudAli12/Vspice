@@ -5,6 +5,6 @@ block = {
   params  = { gain = 2 },
 }
 
-function step(t, inp, out, state, params)
+function main(t, inp, out, state, params)
   out.out = params.gain * inp.inp
 end

@@ -34,10 +34,31 @@ cli_import_model :: proc(args: []string) {
 	if !ok do cli_fail(EXIT_FILE, "file", tcat("cannot read ", file))
 	if why := unreadable_library(text); len(why) > 0 do cli_fail(EXIT_PROBLEMS, "unreadable", tcat(file, why))
 	text = cr_only_lines(text)
-	if is_circuit_netlist(text) {
+	// a Verilog-A file, a Lua block or module: no circuit, no SPICE repairs; checked as its
+	// import checks it
+	device := device_file(file, text)
+	if device && check {
+		if lua_module_file(file, text) {
+			fmt.printfln("no problems found: %s is a Lua module (blocks require it as \"%s\"), checked with the blocks that require it", base_name(file), stem_name(file))
+			return
+		}
+		k := device_kind_of_text(text)
+		if k == nil {
+			fmt.printfln("%s has no %s", base_name(file), device_kind_of_file(file).noun)
+			os.exit(EXIT_PROBLEMS)
+		}
+		if _, _, why := device_file_check(file, text, k); len(why) > 0 {
+			fmt.println(why)
+			os.exit(EXIT_PROBLEMS)
+		}
+		fmt.println("no problems found")
+		return
+	}
+	if !device && is_circuit_netlist(text) {
 		cli_fail(EXIT_PROBLEMS, "not-a-library", fmt.tprintf("%s is a circuit, not a model library: open it (spicy %s) or run it (spicy --run %s)", file, file, file))
 	}
-	_, rep := model_repair(text, import_dest(file))
+	rep: Repair_Report
+	if !device do _, rep = model_repair(text, import_dest(file))
 	if check {
 		if len(rep.fixes) + len(rep.checks) == 0 {
 			fmt.println("no problems found")
@@ -53,6 +74,14 @@ cli_import_model :: proc(args: []string) {
 	res, imported := import_model_file(file, repair)
 	if !imported do cli_fail(EXIT_PROBLEMS, "import", res.message)
 	fmt.println("copied to", res.file)
+	if len(res.module) > 0 {
+		library_reload()
+		users, bad := lua_module_users(base_name(res.file))
+		fmt.printfln("module   %s (a Lua module: blocks require it as \"%s\")", res.module, res.module)
+		if len(users) > 0 do fmt.printfln("checked again: %s", strings.join(users, ", ", context.temp_allocator))
+		if len(bad) > 0 do cli_fail(EXIT_PROBLEMS, "lua", bad)
+		return
+	}
 	if res.repaired > 0 do fmt.printfln("repaired %d fault(s) in the copy (spicy --check-model %s lists them)", res.repaired, file)
 	if res.renamed > 0 do fmt.printfln("named %d subcircuit(s) and model(s) used inside its parts after the file (\"%s<name>\"): other libraries use the same names", res.renamed, res.prefix)
 	if len(rep.checks) > 0 do fmt.printfln("%d thing(s) to check yourself, not changed (spicy --check-model %s lists them)", len(rep.checks), file)
@@ -78,7 +107,8 @@ cli_import_many :: proc(files: []string, repair, as_is: bool) {
 		}
 		done += 1
 		symbols_made += len(res.symbols)
-		fmt.printfln("imported      %s: %d symbol(s), %d model(s)", file, len(res.symbols), len(res.models))
+		if len(res.module) > 0 do fmt.printfln("imported      %s: a Lua module (blocks require it as \"%s\")", file, res.module)
+		else do fmt.printfln("imported      %s: %d symbol(s), %d model(s)", file, len(res.symbols), len(res.models))
 	}
 	if !import_batch_write(&batch) do cli_fail(EXIT_FILE, "write", "cannot write symbols/imported.edn")
 	fmt.printfln("%d file(s) imported (%d symbol(s)), %d not", done, symbols_made, failed)

@@ -18,6 +18,7 @@ Import_Result :: struct {
 	repaired: int, // repairs made to the copy (model_repair)
 	renamed:  int, // building blocks named after the file (blocks_renamed)
 	prefix:   string, // their names' start, "<stem>__"
+	module:   string, // a Lua module copied in: the name blocks require it by
 }
 
 // Where an import puts its copy: models/<name>.lib ("DMT10H003SPSWQ.spice.txt" → DMT10H003SPSWQ.lib);
@@ -81,9 +82,9 @@ import_one_of_many :: proc(file: string, faults: Faults_Choice, batch: ^Import_B
 	switch {
 	case !ok: return res, "cannot read it"
 	case len(unreadable_library(text)) > 0: return res, strings.trim_left(unreadable_library(text), " ")
-	case is_circuit_netlist(cr_only_lines(text)): return res, "a circuit, not a model library"
+	case !device_file(file, text) && is_circuit_netlist(cr_only_lines(text)): return res, "a circuit, not a model library"
 	}
-	if faults == .Leave_Out {
+	if faults == .Leave_Out && !device_file(file, text) {
 		if _, rep := model_repair(cr_only_lines(text), import_dest(file)); len(rep.fixes) > 0 {
 			return res, fmt.tprintf("%d fault(s) spicy can repair", len(rep.fixes))
 		}
@@ -117,6 +118,7 @@ import_model_file :: proc(src: string, repair := false, batch: ^Import_Batch = n
 		return res, false
 	}
 	text = cr_only_lines(text)
+	if lua_module_file(src, text) do return import_lua_module(src, text)
 	if k := device_kind_of_text(text); k != nil do return import_device_text(src, text, k, batch)
 	if repair {
 		fixed, rep := model_repair(text, import_dest(src))
@@ -228,6 +230,46 @@ import_symbols :: proc(res: ^Import_Result, entries: []Lib_Entry, text, dst, pre
 	return true
 }
 
+// A device's file (a Verilog-A file, a Lua block) checked as its import checks it, for the
+// import and spicy --check-model: the text to copy (a Verilog-A file with the files it
+// includes copied in), its modules or blocks (temporary), or why it cannot be imported. A Lua
+// block is trusted, as the import puts it in the user's models folder (all of Lua with
+// :lua-full-access); trust is written out only with a netlist, so a check alone keeps none.
+device_file_check :: proc(src, text: string, kind: ^Device_File_Kind) -> (full: string, entries: []Lib_Entry, message: string) {
+	full = text
+	if kind.type == VA_TYPE {
+		missing: []string
+		full, missing = va_inline_includes(text, dir_of(src))
+		if len(missing) > 0 do return full, nil, fmt.tprintf("%s includes %s, not found beside it: put the file(s) there and import again", base_name(src), strings.join(missing, ", ", context.temp_allocator))
+	} else if kind.type == LUA_TYPE {
+		lua_trust(text)
+		if ch := lua_check(text, base_name(src)); len(ch.err) > 0 {
+			// the plugin's messages start with the file's name
+			return full, nil, ch.err if strings.has_prefix(ch.err, base_name(src)) else tcat(base_name(src), ": ", ch.err)
+		}
+	}
+	list := make([dynamic]Lib_Entry, context.temp_allocator)
+	{
+		context.allocator = context.temp_allocator
+		kind.parse_into(&list, full, .Library, src)
+	}
+	if len(list) == 0 do return full, nil, tcat(base_name(src), " has no ", kind.noun)
+	return full, list[:], ""
+}
+
+// A file's text copied into the models folder as dst, with spicy's generated line on top
+// (comment: how the file's language starts one): the text written, or why not. A file
+// already there (a Lua block saved in the editor) stays as the user wrote it.
+models_copy :: proc(src, dst, text, comment: string) -> (written, err: string) {
+	if abs_path(dst) == abs_path(src) do return text, ""
+	written = text
+	head, _, _ := strings.partition(text, "\n")
+	if !strings.contains(head, SPICY_REPO) do written = tcat(generated_line(comment, from = base_name(src)), text)
+	os.make_directory_all(user_models_dir())
+	if !write_text(dst, written) do return written, tcat("cannot write ", dst)
+	return written, ""
+}
+
 // A device's file imported (a Verilog-A file, a Lua block): copied into models/ (a Verilog-A
 // file with the files it includes copied in: the copy stands alone, as VACASK loads it from
 // the netlist), and a symbol for each module or block.
@@ -235,44 +277,19 @@ import_symbols :: proc(res: ^Import_Result, entries: []Lib_Entry, text, dst, pre
 import_device_text :: proc(src, text: string, kind: ^Device_File_Kind, batch: ^Import_Batch) -> (res: Import_Result, ok: bool) {
 	res.symbols = make([dynamic]string, context.temp_allocator)
 	res.models = make([dynamic]string, context.temp_allocator)
-	full := text
 	comment := kind.comment
-	if kind.type == VA_TYPE {
-		missing: []string
-		full, missing = va_inline_includes(text, dir_of(src))
-		if len(missing) > 0 {
-			res.message = fmt.tprintf("%s includes %s, not found beside it: put the file(s) there and import again", base_name(src), strings.join(missing, ", ", context.temp_allocator))
-			return res, false
-		}
-	} else if kind.type == LUA_TYPE {
-		lua_trust(text) // the user puts it in their models folder: their own (all of Lua with :lua-full-access)
-		if ch := lua_check(text, base_name(src)); len(ch.err) > 0 {
-			res.message = tcat(base_name(src), ": ", ch.err)
-			return res, false
-		}
-	}
-	entries := make([dynamic]Lib_Entry, context.temp_allocator)
-	{
-		context.allocator = context.temp_allocator
-		kind.parse_into(&entries, full, .Library, src)
-	}
-	if len(entries) == 0 {
-		res.message = tcat(base_name(src), " has no ", kind.noun)
+	full, entries, why := device_file_check(src, text, kind)
+	if len(why) > 0 {
+		res.message = why
 		return res, false
 	}
 	dst := import_dest(src)
-	// a file of the models folder (a Lua block saved in the editor) stays as the user wrote it
-	if abs_path(dst) != abs_path(src) {
-		head, _, _ := strings.partition(full, "\n")
-		if !strings.contains(head, SPICY_REPO) do full = tcat(generated_line(comment, from = base_name(src)), full)
-		os.make_directory_all(user_models_dir())
-		if !write_text(dst, full) {
-			res.message = tcat("cannot write ", dst)
-			return res, false
-		}
+	if full, why = models_copy(src, dst, full, comment); len(why) > 0 {
+		res.message = why
+		return res, false
 	}
 	res.file = dst
-	if !import_symbols(&res, entries[:], full, dst, "", batch) do return res, false
+	if !import_symbols(&res, entries, full, dst, "", batch) do return res, false
 	log.infof("imported %s: %d %s(s)", src, len(res.symbols), kind.noun)
 	return res, true
 }

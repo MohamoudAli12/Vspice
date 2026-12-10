@@ -12,8 +12,8 @@ import "core:strings"
 //   in <name> <type> / out <name> <type>
 //   param <name> <kind> <default>
 //   fn setup / fn max_step          (the optional functions it has)
-//   note <text>                     (a file it reads is not in lib: setup and step not run)
-// A trusted block (full) is only loaded: its setup and step are the simulation's to run.
+//   note <text>                     (a file it reads is not in lib: setup and main not run)
+// A trusted block (full) is only loaded: its setup and main are the simulation's to run.
 //   print <text>                    (what it printed)
 // dir, lib, emb: the folders of its files and modules (the schematic's, "" when there is none;
 // the user's models folder; the schematic's copies); full: a trusted block (all of Lua).

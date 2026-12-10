@@ -13,7 +13,7 @@ import "lua_plugin/lualex"
 
 // Lua blocks: a part whose behaviour is a Lua file, run by the simulator at each time point
 // (as QSPICE's C++ blocks are). The file declares the pins (inputs and outputs, typed double,
-// int or bool) and the parameters in a table named block, and has a step function; see
+// int or bool) and the parameters in a table named block, and has a main function; see
 // src/lua_plugin/block.odin for what the simulator calls.
 //
 // It runs in spicy's plugin, an OSDI library with Lua inside (src/lua_plugin): ngspice and
@@ -31,9 +31,9 @@ LUA_PLUGIN :: #load("../build/spicy_lua.osdi", string) or_else ""
 
 entry_is_lua :: proc(e: ^Lib_Entry) -> bool {return e != nil && e.model_type == LUA_TYPE}
 
-// Whether a file's text is a Lua block's: a line "block = …" and a function step.
+// Whether a file's text is a Lua block's: a line "block = …" (a module has none). A block
+// without its function main is still one: the check says what it lacks.
 lua_text :: proc(text: string) -> bool {
-	if !strings.contains(text, "function step") do return false
 	rest := text
 	for l in strings.split_lines_iterator(&rest) {
 		t := strings.trim_left_space(l)
@@ -666,13 +666,13 @@ lua_lists :: proc(text: string) -> (code: string, block: int, lists: [2]Lua_List
 	return
 }
 
-// The names step gives its inputs and outputs (function step(t, inp, out, …)).
+// The names main gives its inputs and outputs (function main(t, inp, out, …)).
 @(private = "file")
 lua_step_params :: proc(code: string) -> (inp, out: string) {
 	inp, out = "inp", "out"
-	k := strings.index(code, "function step")
+	k := strings.index(code, "function main")
 	if k < 0 do return
-	r := lua_skip_space(code, k + len("function step"))
+	r := lua_skip_space(code, k + len("function main"))
 	if r >= len(code) || code[r] != '(' do return
 	e := strings.index_byte(code[r:], ')')
 	if e < 0 do return
@@ -886,7 +886,7 @@ lua_parse_params :: proc(s: string) -> (params: [][2]string, err: string) {
 	return out[:], ""
 }
 
-// The text of a new block: its declaration, setup and step to fill in, and what may be used.
+// The text of a new block: its declaration, setup and main to fill in, and what may be used.
 lua_boilerplate :: proc(name: string, inputs, outputs: []Lua_New_Pin, params: [][2]string) -> string {
 	b := strings.builder_make(context.temp_allocator)
 	pin_list :: proc(b: ^strings.Builder, pins: []Lua_New_Pin) {
@@ -901,12 +901,12 @@ lua_boilerplate :: proc(name: string, inputs, outputs: []Lua_New_Pin, params: []
 	}
 	fmt.sbprintf(&b, "-- %s: a Lua block of spicy. Save the file: spicy checks it and updates the part.\n", name)
 	strings.write_string(&b, `--
--- The simulator (ngspice or VACASK) calls step at every time point it tries. Pins are
+-- The simulator (ngspice or VACASK) calls main at every time point it tries. Pins are
 -- voltages to ground, typed:
 --   "double"  the voltage
 --   "int"     the voltage rounded (an output: the number as volts)
 --   "bool"    an input is true above 0.5 V; an output is 1 V (true) or 0 V
--- An output keeps its value until step sets it again.
+-- An output keeps its value until main sets it again.
 -- Parameters are numbers or true/false; a part sets its own in its value
 -- (its name, then name=value: "<block> gain=3").
 --
@@ -933,7 +933,7 @@ end
 -- At each time point t (seconds). Read inp.<pin>, set out.<pin>. state keeps values
 -- between time points; when the simulator rejects a time point, state is again what it
 -- was at the last accepted one.
-function step(t, inp, out, state, params)
+function main(t, inp, out, state, params)
 `)
 	for o in outputs {
 		src := "0"
@@ -956,6 +956,42 @@ function step(t, inp, out, state, params)
 
 // ---- the user's blocks
 
+// ---- modules: Lua files without a block table, which blocks require
+
+// Whether a file is a Lua module: a .lua file without a table named block.
+lua_module_file :: proc(path, text: string) -> bool {
+	k := device_kind_of_file(path)
+	return k != nil && k.type == LUA_TYPE && !lua_text(text)
+}
+
+// A Lua module imported: copied into the models folder, where blocks require it ("interp.lua":
+// require "interp"). Not a part: no symbol. The blocks that require it: lua_module_users.
+import_lua_module :: proc(src, text: string) -> (res: Import_Result, ok: bool) {
+	res.symbols = make([dynamic]string, context.temp_allocator)
+	res.models = make([dynamic]string, context.temp_allocator)
+	dst := import_dest(src)
+	if _, why := models_copy(src, dst, text, "--"); len(why) > 0 {
+		res.message = why
+		return res, false
+	}
+	res.file, res.module = dst, stem_name(src)
+	return res, true
+}
+
+// The library's blocks that require a module (rel: its file's name, "interp.lua"), each
+// checked again: their names (temporary), and the first one's error.
+lua_module_users :: proc(rel: string) -> (users: []string, bad: string) {
+	list := make([dynamic]string, context.temp_allocator)
+	for &e in model_lib do if entry_is_lua(&e) {
+		entry_load(&e)
+		mods, _ := lua_refs(e.text)
+		if !slice.contains(mods, rel) do continue
+		append(&list, e.shown)
+		if ch := lua_check(e.text, lua_file_name(&e)); len(ch.err) > 0 && len(bad) == 0 do bad = tcat(e.shown, ": ", ch.err)
+	}
+	return list[:], bad
+}
+
 // A block's file in the models folder was saved: imported again (its part's symbol follows
 // its pins), and what the check found in the status line.
 lua_file_changed :: proc(path: string) {
@@ -965,15 +1001,7 @@ lua_file_changed :: proc(path: string) {
 		// a module (no block table): the blocks of the library that require it, checked again
 		library_reload()
 		rel := base_name(path)
-		users := make([dynamic]string, context.temp_allocator)
-		bad := ""
-		for &e in model_lib do if entry_is_lua(&e) {
-			entry_load(&e)
-			mods, _ := lua_refs(e.text)
-			if !slice.contains(mods, rel) do continue
-			append(&users, e.shown)
-			if ch := lua_check(e.text, lua_file_name(&e)); len(ch.err) > 0 && len(bad) == 0 do bad = tcat(e.shown, ": ", ch.err)
-		}
+		users, bad := lua_module_users(rel)
 		// the open schematic keeps its copy (what it was simulated with)
 		kept := ""
 		if d := doc(); d != nil do for e in d.sch.embedded_files do if e.name == rel && lua_file_differs(e, dir_of(d.path) if len(d.path) > 0 else "") {
