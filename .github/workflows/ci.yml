@@ -158,6 +158,33 @@ jobs:
         run: |
           echo "${{ steps.msys2.outputs.msys2-location }}\ucrt64\bin" >> "$GITHUB_PATH"
 
+      # TEMPORARY: why ngspice on Windows shows no version and takes no ngbehavior (to be removed)
+      - name: ngspice diagnostics (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          set +e
+          cd "$RUNNER_TEMP"; mkdir -p ngdiag; cd ngdiag
+          which ngspice ngspice_con || true
+          # the failing "pspice if() run" test's circuit: if() is PSpice's (ngbehavior=psa)
+          printf 'diag\nV1 a 0 2\nB1 b 0 V=if(V(a)>0.5,0.25,0)\n.control\nset\nop\nprint v(b)\n.endc\n.end\n' > diag.cir
+          echo "=== 0. without ngbehavior (should fail: if() unknown)"
+          ngspice_con -b diag.cir 2>&1 | tail -3
+          echo "=== 1. ngspice_con -v (to the terminal)"
+          ngspice_con -v; echo "exit $?"
+          echo "=== 2. ngspice_con -v > file"
+          ngspice_con -v > v.txt 2>&1; echo "exit $?"; cat v.txt; echo "(end of v.txt, $(wc -c < v.txt) bytes)"
+          echo "=== 3. -D ngbehavior=psa -b diag.cir"
+          ngspice_con -D ngbehavior=psa -b diag.cir 2>&1; echo "exit $?"
+          echo "=== 4. as spicy runs it: -D ngbehavior=psa -b -r diag.raw -o diag.log diag.cir"
+          ngspice_con -D ngbehavior=psa -b -r diag.raw -o diag.log diag.cir; echo "exit $?"; cat diag.log || true
+          echo "=== 5. .spiceinit in the folder with set ngbehavior=psa, no -D"
+          printf 'set ngbehavior=psa\n' > .spiceinit
+          ngspice_con -b diag.cir 2>&1; echo "exit $?"
+          rm -f .spiceinit
+          echo "=== 6. spinit: where ngspice looks"
+          ls "$(dirname "$(which ngspice_con)")/../share/ngspice/scripts" || true
+          echo "SPICE_SCRIPTS=${SPICE_SCRIPTS:-}"
+
       - name: Command-line tests
         run: tests/cli_test.sh "./spicy$EXE"
 
