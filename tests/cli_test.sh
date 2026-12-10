@@ -2288,7 +2288,12 @@ else
 	check "lua: no programs"        "$bin" --import-model "$work/lua/escape.lua" "line 4: os.execute is not available in a Lua block"
 	check "lua: endless loop"       "$bin" --import-model "$work/lua/loop.lua" "too many instructions in one call"
 	check "lua: no hidden os"       "$bin" --import-model "$work/lua/hidden.lua" "attempt to call a nil value (field 'execute')"
-	check "lua: no file outside"    "$bin" --import-model "$work/lua/outside.lua" "/etc/hostname is outside the schematic's folder and your models folder"
+	echo "not for blocks" >"$work/outside.txt"
+	# its path as the block names it: with "/" on Windows too (sed reads "\" as an escape)
+	outside="$work/outside.txt"
+	command -v cygpath >/dev/null 2>&1 && outside=$(cygpath -m "$outside")
+	sed "s|OUTSIDE|$outside|" "$root/tests/lua/outside.lua" >"$work/lua/outside.lua"
+	check "lua: no file outside"    "$bin" --import-model "$work/lua/outside.lua" "outside.txt is outside the schematic's folder and your models folder"
 	check "lua: no getenv"          "$bin" --import-model "$work/lua/getenv.lua" "line 4: os.getenv is not available"
 	# --check-model: the import's check, nothing imported
 	check "lua: check-model clean"  "$bin" --check-model "$work/lua/x2.lua" "no problems found"

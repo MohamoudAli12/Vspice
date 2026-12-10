@@ -1,5 +1,6 @@
 package spicy
 
+import "base:intrinsics"
 import "core:c/libc"
 import "core:fmt"
 import "core:log"
@@ -7,6 +8,8 @@ import "core:os"
 import "core:strconv"
 import "core:strings"
 import rl "vendor:raylib"
+
+_ :: libc // Windows calls none of it (src/crt.odin)
 
 // The waveform viewer in a process of its own (spicy --waves): a crash there, or a raw file it
 // cannot cope with, leaves the schematic running. It opens results files by itself (spicy
@@ -424,7 +427,9 @@ viewer_message :: proc(name, payload: string) {
 		// the test hook of a crash (in-waves:crash): the schematic's process must outlive it
 		if payload == "crash" {
 			log.warn("test hook: crashing the waveform viewer")
-			libc.raise(libc.SIGSEGV)
+			// no core:c/libc call on Windows (src/crt.odin): an illegal instruction there
+			when ODIN_OS == .Windows do intrinsics.trap()
+			else do libc.raise(libc.SIGSEGV)
 		}
 		test_action(payload)
 		link_send(os.stdout, "acted", "")
