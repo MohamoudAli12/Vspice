@@ -31,15 +31,12 @@ endif
 SRC := $(wildcard src/*.odin) $(wildcard src/lua_plugin/lualex/*.odin) $(wildcard config/*.edn) symbols/standard.edn models/standard.lib assets/spicy.rc assets/spicy.ico $(wildcard assets/icons/*.png)
 
 # The Lua blocks' plugin: an OSDI library that ngspice and VACASK load (src/lua_plugin, with
-# Lua linked in), which spicy embeds and also asks to check a block. Linked here rather than
-# by odin: this Odin passes its start-up as -init,'_odin_entry_point' with the quotes, so
-# the linker drops it and the library's globals stay unset. Linux for now.
+# Lua compiled in from src/lua_plugin/lua-5.4.9), which spicy embeds and also asks to check a
+# block. tools/build_plugin.sh builds it for this computer (CI runs it on each platform).
 PLUGIN     := build/spicy_lua.osdi
-PLUGIN_SRC := $(wildcard src/lua_plugin/*.odin) $(wildcard src/lua_plugin/lualex/*.odin)
-LUA_LIB    := $(shell odin root 2>/dev/null)/vendor/lua/5.4/linux/liblua54.a
-ifeq ($(shell uname -s 2>/dev/null),Linux)
+PLUGIN_SRC := $(wildcard src/lua_plugin/*.odin) $(wildcard src/lua_plugin/*/*.odin) src/lua_plugin/start.c \
+              $(wildcard src/lua_plugin/lua-5.4.9/src/*.[ch]) tools/build_plugin.sh
 PLUGIN_DEP := $(PLUGIN)
-endif
 
 .PHONY: all debug install uninstall clean test vet test-unit test-cli test-gui built plugin
 
@@ -52,9 +49,7 @@ spicy: $(SRC) $(PLUGIN_DEP) build/version
 plugin: $(PLUGIN)
 
 $(PLUGIN): $(PLUGIN_SRC)
-	@mkdir -p build/lua_plugin
-	odin build src/lua_plugin -build-mode:shared -use-single-module -keep-temp-files -o:speed -out:build/lua_plugin/spicy_lua.osdi
-	clang -shared -o $@ build/lua_plugin/spicy_lua.o $(LUA_LIB) -Wl,-init,_odin_entry_point -Wl,-fini,_odin_exit_point -Wl,-z,now -lm -lc
+	tools/build_plugin.sh
 
 build/version: FORCE
 	@mkdir -p build
@@ -98,6 +93,8 @@ vet:
 	odin check src/lua_plugin -vet -no-entry-point
 	odin check src -vet -target:windows_amd64
 	odin check src -vet -target:darwin_arm64
+	odin check src/lua_plugin -vet -no-entry-point -target:windows_amd64
+	odin check src/lua_plugin -vet -no-entry-point -target:darwin_arm64
 
 test-unit: $(PLUGIN_DEP)
 	@mkdir -p build

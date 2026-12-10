@@ -6,8 +6,7 @@ import "core:c/libc"
 import "core:fmt"
 import "core:os"
 import "core:strings"
-import "core:sys/posix"
-import lua "vendor:lua/5.4"
+import "lua"
 import "lualex"
 
 // The sandbox a Lua block runs in, in spicy (to check it) and in the simulator (to run it):
@@ -106,21 +105,11 @@ sb_print :: proc "c" (L: ^lua.State) -> c.int {
 	return 0
 }
 
-// The real path of a file or folder, "" when it is not there.
-@(private = "file")
-real_path :: proc(p: string) -> string {
-	if len(p) == 0 do return ""
-	r := posix.realpath(strings.clone_to_cstring(p, context.temp_allocator))
-	if r == nil do return ""
-	defer libc.free(rawptr(r))
-	return strings.clone(string(r))
-}
-
 // A file a trusted block opens (all of Lua): a relative path in the first folder that has it,
 // else (a new file) in the schematic's folder; an absolute one as it is.
 @(private = "file")
 resolve_full :: proc(sb: ^Sandbox, path: string) -> string {
-	if strings.has_prefix(path, "/") do return strings.clone(path)
+	if path_is_abs(path) do return strings.clone(path)
 	for r in sb.roots do if len(r) > 0 {
 		cnd := strings.concatenate({r, "/", path})
 		if os.exists(cnd) do return cnd
@@ -135,7 +124,7 @@ resolve_full :: proc(sb: ^Sandbox, path: string) -> string {
 sandbox_resolve :: proc(sb: ^Sandbox, path: string) -> (real: string, err: string, missing: bool) {
 	if sb.full do return resolve_full(sb, path), "", false
 	cands := make([dynamic]string, context.temp_allocator)
-	if strings.has_prefix(path, "/") do append(&cands, path)
+	if path_is_abs(path) do append(&cands, path)
 	else do for r in sb.roots do if len(r) > 0 do append(&cands, strings.concatenate({r, "/", path}, context.temp_allocator))
 	outside := false
 	for cnd in cands {

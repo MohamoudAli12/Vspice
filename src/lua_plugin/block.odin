@@ -5,7 +5,7 @@ import "core:fmt"
 import "core:math"
 import "core:slice"
 import "core:strings"
-import lua "vendor:lua/5.4"
+import "lua"
 
 // A Lua block: its file declares the pins and parameters in a table named block, and the
 // simulator calls its functions:

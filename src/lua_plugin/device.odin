@@ -339,32 +339,12 @@ trusted :: proc(text: string) -> bool {
 // The folder of the blocks' files: lua/ beside the folder this library is in.
 @(private = "file")
 scripts_dir :: proc() -> string {
-	when ODIN_OS != .Windows {
-		info: Dl_info
-		if dladdr(rawptr(dev_setup_instance), &info) != 0 && info.dli_fname != nil {
-			lib := string(info.dli_fname)
-			k := strings.last_index_byte(lib, '/')
-			dir := lib[:k] if k > 0 else "."
-			k = strings.last_index_byte(dir, '/')
-			return tcat(dir[:k] if k > 0 else ".", "/lua")
-		}
-	}
-	return "lua"
-}
-
-when ODIN_OS != .Windows {
-	foreign import libc_dl "system:c"
-	@(private = "file")
-	Dl_info :: struct {
-		dli_fname: cstring,
-		dli_fbase: rawptr,
-		dli_sname: cstring,
-		dli_saddr: rawptr,
-	}
-	@(private = "file", default_calling_convention = "c")
-	foreign libc_dl {
-		dladdr :: proc(addr: rawptr, info: ^Dl_info) -> c.int ---
-	}
+	lib := library_file(rawptr(dev_setup_instance))
+	if len(lib) == 0 do return "lua"
+	k := max(strings.last_index_byte(lib, '/'), strings.last_index_byte(lib, '\\'))
+	dir := lib[:k] if k > 0 else "."
+	k = max(strings.last_index_byte(dir, '/'), strings.last_index_byte(dir, '\\'))
+	return tcat(dir[:k] if k > 0 else ".", "/lua")
 }
 
 @(private = "file")
