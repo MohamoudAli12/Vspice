@@ -6,7 +6,9 @@
               {:symbol "res" :ref "RL" :value "1k" :at [416 64]}]
  :wires [[432 80 432 32] [288 32 432 32] [-16 32 -16 80] [128 32 -16 32]]
  :flags [{:name "0" :at [-16 160]}
-         {:name "0" :at [432 160]}]
+         {:name "0" :at [432 160]}
+         {:name "in" :at [-16 32]}
+         {:name "out" :at [432 32]}]
  :texts [{:at [0 200] :text ".tran 10u 3m" :directive true}
          {:at [0 240] :text ".plot V(in), V(out)" :directive true}
          {:at [0 280] :text ".meas tran vout_max MAX V(out)" :directive true}]
