@@ -626,7 +626,21 @@ find_program_now :: proc(cmd: string) -> (path: string, ok: bool) {
 	sep := ";" when ODIN_OS == .Windows else ":"
 	for d in strings.split(os.get_env("PATH", context.temp_allocator), sep, context.temp_allocator) {
 		if len(d) == 0 do continue
-		for e in exts do if p := path_join(d, tcat(c, e)); file_exists(p) && !dir_exists(p) do return p, true
+		for e in exts do if p := path_join(d, tcat(c, e)); file_exists(p) && !dir_exists(p) {
+			// Windows: the console build beside it, when the program has one
+			when ODIN_OS == .Windows {
+				for t in CONSOLE_TWINS do if strings.equal_fold(c, t[0]) {
+					if con := path_join(d, tcat(t[1], ".exe")); file_exists(con) do return con, true
+				}
+			}
+			return p, true
+		}
 	}
 	return c, false
 }
+
+// Programs whose Windows build is a GUI program, with the console build beside it that a
+// batch run needs: ngspice.exe opens a window of its own (and writes -v there, not to
+// stdout); ngspice_con.exe is the same simulator for a terminal. Used for a name on the PATH;
+// a path in settings.edn is run as written.
+CONSOLE_TWINS :: [?][2]string{{"ngspice", "ngspice_con"}}

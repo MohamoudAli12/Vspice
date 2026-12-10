@@ -2280,7 +2280,7 @@ else
 	check "lua: ngspice loads it"   "$bin" --netlist "$work/lua_blocks.edn" "pre_osdi "
 	check "lua: vacask parameter"   "$bin" --netlist "$work/lua_blocks.edn" --sim vacask " p1=3.0"
 	check "lua: vacask model"       "$bin" --netlist "$work/lua_blocks.edn" --sim vacask "model lua_clock spicy_lua_0_2"
-	check "lua: show its code"      "$bin" --spice-model "$work/lua_blocks.edn" U1 "/models/x2.lua"
+	check "lua: show its code"      "$bin" --spice-model "$work/lua_blocks.edn" U1 "from $(native "$data/models/x2.lua")"
 	check "lua: the code itself"    "$bin" --spice-model "$work/lua_blocks.edn" U1 "out.out = params.gain * inp.inp"
 	check "lua: xyce refuses"       "$bin" --netlist "$work/lua_blocks.edn" --sim xyce "U1: x2 is a Lua block, which runs on ngspice and VACASK (Xyce cannot)"
 	sed 's/"x2 gain=3"/"x2 gainx=3"/' "$work/lua_blocks.edn" >"$work/lua_bad.edn"
