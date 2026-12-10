@@ -267,6 +267,13 @@ fmt_bytes :: proc(n: i64) -> string {return fmt_eng(f64(n), "B", 3)}
 // ---------------------------------------------------------------------------
 // Files & paths
 
+// A file created for a program spicy starts to write its output to (os.create, but the child
+// can use it: on Windows a file handle passes to a child only when it is inheritable, else
+// what the program writes is lost).
+create_for_child :: proc(path: string) -> (^os.File, os.Error) {
+	return os.open(path, {.Read, .Write, .Create, .Trunc, .Inheritable}, os.Permissions_Default_File)
+}
+
 read_text :: proc(path: string, allocator := context.allocator) -> (string, bool) {
 	data, err := os.read_entire_file_from_path(path, allocator)
 	return string(data), err == nil

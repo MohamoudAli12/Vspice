@@ -147,7 +147,7 @@ sim_version :: proc(sim: ^Simulator_Def) -> string {
 	version := ""
 	out := path_join(state_dir(), "sim-version.txt")
 	os.make_directory_all(state_dir())
-	if f, err := os.create(out); err == nil {
+	if f, err := create_for_child(out); err == nil {
 		p, perr := os.process_start({command = {prog, "-v"}, stdout = f, stderr = f})
 		if perr == nil {
 			// a program that does not know -v and waits instead is stopped
@@ -343,6 +343,9 @@ run_command :: proc(sim: ^Simulator_Def, nl: ^Netlist, st: ^Run_Step, dir: strin
 		if strings.has_prefix(x, "~/") do x = path_join(home_dir(), x[2:])
 		append(&cmd, x)
 	}
+	// the program as find_program finds it (shown in Diagnostics and PDFs): on Windows a name
+	// would be found by the system, which takes ngspice.exe, the GUI build, not ngspice_con
+	if len(cmd) > 0 do if p, ok := find_program(cmd[0]); ok do cmd[0] = p
 	// Xyce with a .print … format=raw line, or a noise-only netlist (its noise is in the
 	// _noise.dat file, and -r would only add the transfer function): no -r
 	if nl.xyce_print_raw || nl.xyce_noise_only {
@@ -381,7 +384,7 @@ run_launch :: proc(r: ^Run, k: int) {
 	os.remove(st.raw)
 	os.remove(tcat(st.netlist, "_noise.dat"))
 	os.remove(st.log_path)
-	out, oerr := os.create(st.out_path)
+	out, oerr := create_for_child(st.out_path)
 	if oerr == nil do st.out_file = out
 	log.infof("run: %s", strings.join(st.cmd[:], " ", context.temp_allocator))
 	p, err := os.process_start({command = st.cmd[:], working_dir = r.dir, stdout = st.out_file, stderr = st.out_file})
