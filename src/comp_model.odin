@@ -39,25 +39,26 @@ comp_model_text :: proc(s: ^Schematic, ci: int, sim: ^Simulator_Def, base_dir: s
 		strings.write_string(&b, strings.trim_space(e.text))
 		strings.write_byte(&b, '\n')
 		// what it uses (an X line's subcircuit, a device's model), each once
-		queue := make([dynamic]string, context.temp_allocator)
-		card_refs(&queue, e.text)
+		queue := make([dynamic]Card_Ref, context.temp_allocator)
+		card_uses(&queue, e.text, e.file)
 		seen := make(map[string]bool, 16, context.temp_allocator)
 		seen[name] = true
 		for k in card_names(split_lines(e.text)) do seen[k] = true // defined inside it
 		for len(queue) > 0 {
-			n := queue[0]
+			r := queue[0]
+			n := r.name
 			ordered_remove(&queue, 0)
 			if seen[n] do continue
 			seen[n] = true
-			u := model_lookup(n, local)
+			u := model_lookup(n, local, r.user)
 			if u == nil do continue
 			for k in card_names(split_lines(u.text)) do seen[k] = true
-			ufrom, _ := model_source(n, local)
+			ufrom, _ := model_source(n, local, r.user)
 			if u.origin == .Library do ufrom = base_name(u.file)
 			strings.write_string(&b, tcat("\n* used by it: ", entry_display_name(u), ", from ", ufrom, "\n"))
 			strings.write_string(&b, strings.trim_space(u.text))
 			strings.write_byte(&b, '\n')
-			card_refs(&queue, u.text)
+			card_uses(&queue, u.text, u.file)
 		}
 		return title, strings.to_string(b), ""
 	}

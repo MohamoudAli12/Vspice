@@ -1258,6 +1258,7 @@ Vacask_Out :: struct {
 	// and devices' IC= (used with uic)
 	dir_ic, dev_ic: ^[dynamic]string,
 	sub:    string, // the subcircuit being translated ("" at the top)
+	sub_file: string, // its file ("" at the top): where the names it uses are looked up from (model_lookup's user)
 	funcs:  [dynamic]Spice_Func, // the .func's in scope (VACASK has none: their bodies replace the calls)
 }
 
@@ -1265,9 +1266,9 @@ Vacask_Out :: struct {
 vacask_subckt :: proc(nl: ^Netlist, o: ^Vacask_Out, e: ^Lib_Entry) {
 	if o.done[e.name] do return
 	o.done[e.name] = true
-	outer := o.sub
-	o.sub = e.name
-	defer o.sub = outer
+	outer, outer_file := o.sub, o.sub_file
+	o.sub, o.sub_file = e.name, e.file
+	defer o.sub, o.sub_file = outer, outer_file
 	lines := spice_lines(e.text)
 	n_funcs := len(o.funcs)
 	defer resize(&o.funcs, n_funcs)
@@ -1453,15 +1454,15 @@ vacask_element :: proc(nl: ^Netlist, o: ^Vacask_Out, line_in: string, local_mode
 		return strings.join(out[:], " ", context.temp_allocator)
 	}
 	extra := tcat(" ", strings.join(kv[:], " ", context.temp_allocator)) if len(kv) > 0 else ""
-	is_model :: proc(n: string, local: map[string]bool) -> bool {
+	is_model :: proc(o: ^Vacask_Out, n: string, local: map[string]bool) -> bool {
 		if local[lower(n)] do return true
-		e := lib_find(n)
+		e := model_lookup(n, nil, o.sub_file) // (the libraries')
 		return e != nil && !e.subckt
 	}
 	// a library model used inside the subcircuit goes to the toplevel
 	need_model :: proc(nl: ^Netlist, o: ^Vacask_Out, n: string, local: map[string]bool) {
 		if local[lower(n)] do return
-		e := model_lookup(n, o.local)
+		e := model_lookup(n, o.local, o.sub_file)
 		if e == nil || e.subckt do return
 		lt_diode_warn(nl, e.text, "VACASK")
 		osdi, ml, err := vacask_model(e.text)
@@ -1504,7 +1505,7 @@ vacask_element :: proc(nl: ^Netlist, o: ^Vacask_Out, line_in: string, local_mode
 			extra = tcat(" ", strings.join(kv[:], " ", context.temp_allocator)) if len(kv) > 0 else ""
 		}
 		// "RD 10 1 Rmod1 1.02": a resistor with a .model RES (TC1, TC2): that model, then the value
-		if kind == 'r' && len(plain) > 3 && is_model(plain[2], local_models) {
+		if kind == 'r' && len(plain) > 3 && is_model(o, plain[2], local_models) {
 			need_model(nl, o, plain[2], local_models)
 			return tcat(vacask_model_resistor(name, vnode_name(plain[0]), vnode_name(plain[1]), plain[2], plain[3]), extra), ""
 		}
@@ -1515,7 +1516,7 @@ vacask_element :: proc(nl: ^Netlist, o: ^Vacask_Out, line_in: string, local_mode
 	case 'd', 'm', 'q', 'j':
 		// nodes, then the model; an optional area number after it
 		mi := -1
-		for x, i in plain do if i >= 2 && is_model(x, local_models) {mi = i; break}
+		for x, i in plain do if i >= 2 && is_model(o, x, local_models) {mi = i; break}
 		if mi < 0 do return "", fmt.tprintf("\"%s\": no known model", line)
 		need_model(nl, o, plain[mi], local_models)
 		s := fmt.tprintf("%s (%s) %s", name, nodes(plain[:mi]), vacask_name(plain[mi]))
@@ -1552,7 +1553,7 @@ vacask_element :: proc(nl: ^Netlist, o: ^Vacask_Out, line_in: string, local_mode
 	case 's':
 		// S<name> n+ n- nc+ nc- <SW or VSWITCH model>
 		if len(plain) < 5 do return "", fmt.tprintf("\"%s\": 4 nodes and a switch model needed", line)
-		if !is_model(plain[4], local_models) do return "", fmt.tprintf("\"%s\": no known model", line)
+		if !is_model(o, plain[4], local_models) do return "", fmt.tprintf("\"%s\": no known model", line)
 		need_model(nl, o, plain[4], local_models)
 		return fmt.tprintf("%s (%s) %s", name, nodes(plain[:4]), vacask_name(plain[4])), ""
 	case 'b':
@@ -1561,7 +1562,7 @@ vacask_element :: proc(nl: ^Netlist, o: ^Vacask_Out, line_in: string, local_mode
 		// W<name> n+ n- <V source> <CSW model>: the current through the source as a voltage
 		// (1 V per A, a CCVS into a node of its own) driving the switch, as an S switch's
 		if len(plain) < 4 do return "", fmt.tprintf("\"%s\": 2 nodes, a voltage source and a switch model needed", line)
-		if !is_model(plain[3], local_models) do return "", fmt.tprintf("\"%s\": no known model", line)
+		if !is_model(o, plain[3], local_models) do return "", fmt.tprintf("\"%s\": no known model", line)
 		need_model(nl, o, plain[3], local_models)
 		add_unique(o.models, "model ccvs ccvs")
 		ctl := tcat(name, "_i")
@@ -1594,7 +1595,7 @@ vacask_element :: proc(nl: ^Netlist, o: ^Vacask_Out, line_in: string, local_mode
 		}
 		if len(plain) < 2 do return "", fmt.tprintf("\"%s\": nodes and a subcircuit needed", line)
 		sub := plain[len(plain) - 1]
-		e := model_lookup(sub, o.local)
+		e := model_lookup(sub, o.local, o.sub_file)
 		if e == nil || !e.subckt do return "", fmt.tprintf("\"%s\": subcircuit %s not found", line, sub)
 		vacask_subckt(nl, o, e)
 		for p in subckt_self_params(e) do if !strings.contains(lower(extra), tcat(" ", p, "=")) do extra = tcat(extra, " ", p, "=", p)
@@ -1729,7 +1730,7 @@ vacask_subckt_ics :: proc(nl: ^Netlist, o: ^Vacask_Out, e: ^Lib_Entry, path: str
 				} else if !is_params_keyword(f[i]) do append(&plain, f[i])
 			}
 			if len(plain) < 2 do continue
-			sub := model_lookup(plain[len(plain) - 1], o.local)
+			sub := model_lookup(plain[len(plain) - 1], o.local, e.file)
 			if sub == nil || !sub.subckt do continue
 			sub_ports := make([]string, len(plain) - 1, context.temp_allocator)
 			for x, i in plain[:len(plain) - 1] do sub_ports[i] = ic_node(&sc, x)

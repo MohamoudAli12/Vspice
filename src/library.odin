@@ -69,7 +69,12 @@ entry_from :: proc(e: ^Lib_Entry) -> string {
 }
 
 model_lib: [dynamic]Lib_Entry
-lib_names: map[string]int // model_lib's first entry of each name (lib_find)
+lib_names: map[string]int // model_lib's first entry of each name (lib_find), a library file's inner ones not
+// A library file's inner entries (its building blocks: Lib_Entry.inner), by "<file's base
+// name>\x00<name>": found only from that file's cards (model_lookup's from), so that another
+// file's or the schematic's name never reaches them (TPS3703A4330-Q1_trans.lib's AND2 is not
+// Vspice's and2 gate)
+lib_inner: map[string]int
 
 MODEL_EXTS := []string{"lib", "mod", "sub", "subckt", "cir", "inc", "spice", "spi", "sp", "model", "txt", "ckt"}
 
@@ -83,6 +88,8 @@ user_models_dir :: proc() -> string {return path_join(data_dir(), "models")}
 models_load :: proc() {
 	models_gen += 1
 	clear(&lib_names)
+	for k in lib_inner do delete(k)
+	clear(&lib_inner)
 	for &e in model_lib do lib_entry_free(&e)
 	clear(&model_lib)
 	idx := model_index_read()
@@ -123,9 +130,34 @@ parse_lib :: proc(text: string, origin: Lib_Origin, file := "") {
 	lib_names_add(n)
 }
 
-// model_lib's entries from `from` on into lib_names (the first of a name is found).
+// model_lib's entries from `from` on into lib_names (the first of a name is found), a
+// library file's inner ones into lib_inner.
 lib_names_add :: proc(from: int) {
-	for i in from ..< len(model_lib) do if model_lib[i].name not_in lib_names do lib_names[model_lib[i].name] = i
+	for i in from ..< len(model_lib) {
+		e := &model_lib[i]
+		if lib_entry_private(e) {
+			k := inner_key(e.file, e.name)
+			if k not_in lib_inner do lib_inner[strings.clone(k)] = i
+		} else if e.name not_in lib_names do lib_names[e.name] = i
+	}
+}
+
+// Whether an entry is a library file's building block, which only that file's cards use.
+// Vspice's built-in models are all found by name: their blocks are named vspice_….
+lib_entry_private :: proc(e: ^Lib_Entry) -> bool {return e != nil && e.inner && e.origin == .Library}
+
+@(private = "file")
+inner_key :: proc(file, name: string) -> string {return tcat(base_name(file), "\x00", name)}
+
+// A building block (name in lower case) of the library file named file (a path, or the
+// base name an embedded copy keeps); nil when that file has none of that name.
+lib_find_inner :: proc(name, file: string) -> ^Lib_Entry {
+	if len(file) == 0 do return nil
+	i, ok := lib_inner[inner_key(file, name)]
+	if !ok || i >= len(model_lib) do return nil
+	e := &model_lib[i]
+	entry_load(e)
+	return e
 }
 
 parse_lib_into :: proc(list: ^[dynamic]Lib_Entry, text: string, origin: Lib_Origin, file := "") {
@@ -273,11 +305,31 @@ lib_find_index :: proc(name: string) -> ^Lib_Entry {
 // A model or subcircuit by name: the schematic's directives and .include files, then the
 // copies saved in the schematic (so a file simulates the same on every computer, whatever
 // versions the libraries there have), then the libraries. sch_models lists the embedded
-// copies after the rest.
-model_lookup :: proc(name: string, local: []Lib_Entry) -> ^Lib_Entry {
+// copies after the rest. user: the file of the card that names it (Lib_Entry.file; "" for a
+// part or a directive), whose building blocks it may be (lib_find_inner); no other card's
+// name reaches them, nor a schematic's copy of one (saved before they were kept apart:
+// TPS3703A4330-Q1_trans.lib's AND2 for the and2 gate) where that file is here to tell.
+model_lookup :: proc(name: string, local: []Lib_Entry, user := "") -> ^Lib_Entry {
 	n := lower(name)
-	for &e in local do if e.name == n do return &e
+	for &e in local do if e.name == n {
+		if e.origin == .Embedded && base_name(user) != e.file && lib_find_inner(n, e.file) != nil do continue
+		return &e
+	}
+	if e := lib_find_inner(n, user); e != nil do return e
 	return lib_find(name)
+}
+
+// A name a card uses (card_refs, or a word of it) and the file of that card ("" for a part or
+// a directive), to look it up from (model_lookup's user).
+Card_Ref :: struct {
+	name, user: string,
+}
+
+// The names a card's text uses, with user (its file) as where they are looked up from.
+card_uses :: proc(queue: ^[dynamic]Card_Ref, text, user: string) {
+	names := make([dynamic]string, context.temp_allocator)
+	card_refs(&names, text)
+	for n in names do append(queue, Card_Ref{n, user})
 }
 
 // Model names of a type (for the part editor).
@@ -301,12 +353,13 @@ entry_display_name :: proc(e: ^Lib_Entry) -> string {
 
 // Where a part's model comes from, for the part editor; "" when there is no such model.
 // differs: the library here has another version of it, which the copy in the schematic hides.
-model_source :: proc(name: string, local: []Lib_Entry) -> (from: string, differs: bool) {
-	e := model_lookup(name, local)
+// user: as for model_lookup (a copy of a building block: the file it was copied from).
+model_source :: proc(name: string, local: []Lib_Entry, user := "") -> (from: string, differs: bool) {
+	e := model_lookup(name, local, user)
 	if e == nil do return "", false
 	switch e.origin {
 	case .Embedded:
-		l := lib_find(name)
+		l := model_lookup(name, nil, e.file) // (a building block: of the file it was copied from)
 		return tcat("the copy saved in this schematic (", e.file, ")"), l != nil && strings.trim_space(l.text) != strings.trim_space(e.text)
 	case .Directive: return "a directive in this schematic", false
 	case .Builtin: return "Vspice's built-in models", false

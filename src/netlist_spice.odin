@@ -66,17 +66,18 @@ netlist_spice :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, title: s
 	}
 	// what those cards and the directives use in turn (the subcircuits and models inside a
 	// vendor's op-amp model …), each from the schematic's copies or the libraries
-	queue := make([dynamic]string, context.temp_allocator)
-	for e in cards do card_refs(&queue, e.text)
-	for l in dl do card_refs(&queue, l)
+	queue := make([dynamic]Card_Ref, context.temp_allocator)
+	for e in cards do card_uses(&queue, e.text, e.file)
+	for l in dl do card_uses(&queue, l, "")
 	for len(queue) > 0 {
-		n := pop(&queue)
+		r := pop(&queue)
+		n := r.name
 		if emitted[n] || defined[n] do continue
-		e := model_lookup(n, nl.local)
+		e := model_lookup(n, nl.local, r.user)
 		if e == nil || entry_is_device(e) do continue // (directives and .include files are in defined: they are in the netlist already)
 		write_card(&b, e.text)
 		emitted[n] = true
-		card_refs(&queue, e.text)
+		card_uses(&queue, e.text, e.file)
 	}
 	for d in defaults {
 		strings.write_string(&b, d)

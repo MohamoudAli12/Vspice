@@ -18,6 +18,7 @@ setup :: proc() {
 	C.symbol_at = {}
 	C.model_lib = {}
 	C.lib_names = {}
+	C.lib_inner = {}
 	C.config_errors = {}
 	C.watched = {}
 	C.raw_notes = {}
@@ -407,6 +408,40 @@ D1 2 1 DZ
 		d := C.lib_find("1n4148")
 		testing.expect(t, d != nil && d.origin == .Builtin)
 	}
+}
+
+// A library file's building blocks are its own: a block named as one of Vspice's models
+// (TPS3703A4330-Q1_trans.lib's AND2) is found from that file's cards alone, not for a part's
+// value, a directive or another file's card; a block nothing calls is not found at all. A
+// schematic's copy of one, saved before they were kept apart, goes the same way, and the next
+// save takes the right model in its place.
+@(test)
+library_blocks_stay_in_their_file :: proc(t: ^testing.T) {
+	setup()
+	C.models_load()
+	defer C.models_load()
+	lib := ".SUBCKT TPSX A Y\nX1 A A Y AND2\n.ENDS\n.SUBCKT AND2 A B Y\nR1 A Y 1\n.ENDS\n.SUBCKT NOR9 A Y\nR1 A Y 1\n.ENDS\n"
+	C.parse_lib(lib, .Library, "/x/TPSX.lib")
+	tpsx := C.lib_find("tpsx")
+	testing.expect(t, tpsx != nil && tpsx.origin == .Library, "the part is found by its name")
+	and2 := C.lib_find("and2")
+	testing.expect(t, and2 != nil && and2.origin == .Builtin, "a part's and2 is Vspice's gate")
+	testing.expect(t, C.lib_find("nor9") == nil, "a block nothing calls is no part")
+	own := C.model_lookup("AND2", nil, tpsx.file)
+	testing.expect(t, own != nil && own.origin == .Library && own.file == "/x/TPSX.lib", "the file's part finds its own AND2")
+	// the copies a schematic saved: its own AND2 for TPSX, the gate's and2 from the library
+	s: C.Schematic
+	defer C.embedded_free(&s)
+	append(&s.embedded, C.Embedded_Model{strings.clone("and2"), strings.clone("TPSX.lib"), strings.clone(".SUBCKT AND2 A B Y\nR1 A Y 1\n.ENDS")})
+	local := C.sch_models(&s, nil, "")
+	g := C.model_lookup("and2", local)
+	testing.expect(t, g != nil && g.origin == .Builtin, "a copy of the block is not the gate")
+	c := C.model_lookup("and2", local, tpsx.file)
+	testing.expect(t, c != nil && c.origin == .Embedded, "the file's part takes the copy")
+	append(&s.comps, C.Comp{value = strings.clone("and2")})
+	C.sch_embed(&s, "")
+	for e in s.embedded do testing.expectf(t, e.from != "TPSX.lib", "after a save, still the block's copy: %v", e)
+	testing.expectf(t, len(s.embedded) > 0 && s.embedded[0].name == "and2" && s.embedded[0].from == "Vspice built-in", "after a save: %v", s.embedded)
 }
 
 // Every item of the menu bar's menus does something: an action Vspice has, its own proc, or a
