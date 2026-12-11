@@ -24,6 +24,12 @@ make            # ./vspice
 make install    # into ~/.local/bin
 ```
 
+On FreeBSD, OpenBSD and NetBSD, Odin ships no raylib, so install the system's raylib
+(`pkg install raylib`, `pkg_add raylib` or `pkgin install raylib`) and build with GNU make
+(`gmake`, `gmake install`). It is linked from `/usr/local/lib` (`/usr/pkg/lib` on NetBSD); pass
+`RAYLIB_DIR=…` if yours is elsewhere. CI builds them for x86-64 (FreeBSD 15.1, OpenBSD 8.0,
+NetBSD 11.1); those binaries need the same raylib package installed.
+
 You also need a simulator: [ngspice](https://ngspice.sourceforge.io),
 [Xyce](https://xyce.sandia.gov) or [VACASK](https://codeberg.org/arpadbuermen/VACASK). Vspice
 finds it on your `PATH`; if it isn't there, tell Vspice where it is:
@@ -226,7 +232,7 @@ editor: the one set by `:ui :editor` or `VSPICE_EDITOR`, else one Vspice finds.
 
 ```sh
 make            # vspice, with the Lua blocks' plugin built in
-make vet        # static checks, also for the Windows and macOS targets
+make vet        # static checks, also for the Windows, macOS and BSD targets
 make test       # vet, unit tests and command-line tests
 make test-gui   # a smoke test of the window (uses xvfb-run when it is there)
 ```

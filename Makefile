@@ -1,11 +1,12 @@
 # Builds the single Vspice binary. Needs only the Odin compiler (raylib ships
-# with Odin's vendor collection and is linked statically).
+# with Odin's vendor collection and is linked statically). FreeBSD, OpenBSD and
+# NetBSD: GNU make (gmake) and the system's raylib package, see BSD below.
 #   make              optimised build  -> ./vspice
 #   make debug        debug build      -> ./vspice
 #   make install      build and install to ~/.local/bin (Linux: plus menu entry and icons)
 #   make uninstall    remove what install put there
 #   make test         vet + unit tests + command-line tests
-#   make vet          the compiler's checks for unused and shadowed names (all platforms)
+#   make vet          the compiler's checks for unused and shadowed names (all platforms, the BSDs too)
 #   make test-unit    unit tests (tests/*.odin, `odin test`)
 #   make test-cli     end-to-end tests of the built binary (needs ngspice on the PATH)
 #   make test-gui     GUI smoke test on a virtual display (Linux, needs xvfb-run)
@@ -28,6 +29,18 @@ ODINFLAGS += -subsystem:windows
 ODINFLAGS += -resource:assets/vspice.rc
 endif
 
+# FreeBSD, OpenBSD, NetBSD: Odin ships no raylib for them, so the system's is linked
+# (pkg install raylib / pkg_add raylib / pkgin install raylib). Vspice also calls GLFW
+# itself (src/idle.odin, src/popout.odin): when that raylib uses a separate GLFW
+# library rather than its own copy, GLFW is linked too.
+UNAME    := $(shell uname -s 2>/dev/null)
+ifneq ($(filter FreeBSD OpenBSD NetBSD,$(UNAME)),)
+RAYLIB_DIR ?= $(if $(filter NetBSD,$(UNAME)),/usr/pkg/lib,/usr/local/lib)
+RAYLIB_SO  := $(firstword $(wildcard $(RAYLIB_DIR)/libraylib.so*))
+RAYLIB_GLFW := $(if $(RAYLIB_SO),$(shell ldd $(RAYLIB_SO) 2>/dev/null | grep -q glfw && echo -lglfw),)
+LINKFLAGS := -extra-linker-flags:"-L$(RAYLIB_DIR) -Wl,-rpath,$(RAYLIB_DIR) $(RAYLIB_GLFW)"
+endif
+
 SRC := $(wildcard src/*.odin) $(wildcard src/lua_plugin/lualex/*.odin) $(wildcard config/*.edn) symbols/standard.edn models/standard.lib assets/vspice.rc assets/vspice.ico $(wildcard assets/icons/*.png)
 
 # The Lua blocks' plugin: an OSDI library that ngspice and VACASK load (src/lua_plugin, with
@@ -43,7 +56,7 @@ PLUGIN_DEP := $(PLUGIN)
 all: vspice
 
 vspice: $(SRC) $(PLUGIN_DEP) build/version
-	odin build src -out:vspice -o:speed -define:VSPICE_VERSION=v$(VERSION) $(ODINFLAGS)
+	odin build src -out:vspice -o:speed -define:VSPICE_VERSION=v$(VERSION) $(ODINFLAGS) $(LINKFLAGS)
 	@echo "built $$(./vspice --version)"
 
 plugin: $(PLUGIN)
@@ -61,44 +74,50 @@ built:
 	fi
 
 debug: $(PLUGIN_DEP)
-	odin build src -out:vspice -debug -define:VSPICE_VERSION=v$(VERSION) $(ODINFLAGS)
+	odin build src -out:vspice -debug -define:VSPICE_VERSION=v$(VERSION) $(ODINFLAGS) $(LINKFLAGS)
 
 # Linux also gets a menu entry and icons, so launchers (rofi, GNOME, KDE) find
 # Vspice. Only these exact files are written, and uninstall removes only them.
 DATADIR  ?= $(PREFIX)/share
 DESKTOP  := $(DATADIR)/applications/vspice.desktop
 ICONS    := $(foreach s,16 24 32 48 64 128 256 512,$(DATADIR)/icons/hicolor/$(s)x$(s)/apps/vspice.png)
-LINUX    := $(if $(filter Linux,$(shell uname -s 2>/dev/null)),yes,)
+# (the BSDs follow the same freedesktop rules)
+FREEDESKTOP := $(if $(filter Linux FreeBSD OpenBSD NetBSD,$(UNAME)),yes,)
+
+# $(call install_file,MODE,FROM,TO): the folder made first (the BSDs' install has no -D)
+install_file = mkdir -p "$(dir $(3))" && install -m $(1) "$(2)" "$(3)"
 
 install: built
-	install -Dm755 vspice $(BINDIR)/vspice
-ifeq ($(LINUX),yes)
-	@for f in $(ICONS); do s=$$(basename $$(dirname $$(dirname $$f))); install -Dm644 assets/icons/$${s%x*}.png $$f; done
+	$(call install_file,755,vspice,$(BINDIR)/vspice)
+ifeq ($(FREEDESKTOP),yes)
+	@for f in $(ICONS); do d=$$(dirname $$f); s=$$(basename $$(dirname $$d)); mkdir -p "$$d" && install -m 644 assets/icons/$${s%x*}.png "$$f"; done
 	@mkdir -p build
 	sed 's|^Exec=vspice|Exec=$(BINDIR)/vspice|' assets/vspice.desktop > build/vspice.desktop
-	install -Dm644 build/vspice.desktop $(DESKTOP)
+	$(call install_file,644,build/vspice.desktop,$(DESKTOP))
 	@echo "installed the menu entry $(DESKTOP) and icons under $(DATADIR)/icons/hicolor"
 endif
 	@echo "installed $$($(BINDIR)/vspice --version) to $(BINDIR)/vspice"
 
 uninstall:
 	rm -f $(BINDIR)/vspice
-ifeq ($(LINUX),yes)
+ifeq ($(FREEDESKTOP),yes)
 	rm -f $(DESKTOP) $(ICONS)
 endif
 
+# The other systems vet checks for, besides this one
+VET_TARGETS := windows_amd64 darwin_arm64 freebsd_amd64 freebsd_arm64 openbsd_amd64 netbsd_amd64 netbsd_arm64
+
 # The tests use a throw-away config folder (build/testcfg), never ~/.config/vspice.
 vet:
-	odin check src -vet
-	odin check src/lua_plugin -vet -no-entry-point
-	odin check src -vet -target:windows_amd64
-	odin check src -vet -target:darwin_arm64
-	odin check src/lua_plugin -vet -no-entry-point -target:windows_amd64
-	odin check src/lua_plugin -vet -no-entry-point -target:darwin_arm64
+	@for t in "" $(VET_TARGETS); do \
+		echo "odin check: $${t:-this system}"; \
+		odin check src -vet $${t:+-target:$$t} && \
+		odin check src/lua_plugin -vet -no-entry-point $${t:+-target:$$t} || exit 1; \
+	done
 
 test-unit: $(PLUGIN_DEP)
 	@mkdir -p build
-	VSPICE_CONFIG_DIR=$(CURDIR)/build/testcfg odin test tests -define:ODIN_TEST_THREADS=1 -define:ODIN_TEST_TRACK_MEMORY=false -out:build/vspice-tests
+	VSPICE_CONFIG_DIR=$(CURDIR)/build/testcfg odin test tests -define:ODIN_TEST_THREADS=1 -define:ODIN_TEST_TRACK_MEMORY=false -out:build/vspice-tests $(LINKFLAGS)
 
 test-cli: built
 	tests/cli_test.sh ./vspice
