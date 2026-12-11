@@ -39,15 +39,18 @@ endif
 UNAME    := $(shell uname -s 2>/dev/null)
 BSD_DIR  := build/bsd
 ifneq ($(filter FreeBSD OpenBSD NetBSD,$(UNAME)),)
-RAYLIB_VERSION := 6.0
-RAYLIB_SHA256  := 2b3ee1e2120c7a0796b33062c7e9a694dd8a8caa56a96319ac8c8ecf54a90d0b
-ODIN_RAYLIB    := $(shell sed -n 's/^VERSION :: "\(.*\)"$$/\1/p' "$$(odin root)/vendor/raylib/raylib.odin")
-ifneq ($(ODIN_RAYLIB),$(RAYLIB_VERSION))
-$(error Odin's raylib binding is version $(ODIN_RAYLIB), the Makefile builds $(RAYLIB_VERSION): update RAYLIB_VERSION and RAYLIB_SHA256)
+# the checksums of the raylib versions Odin's binding has had (6.0: dev-2026-09, 6.2: dev-2026-12)
+RAYLIB_SHA256_6.0 := 2b3ee1e2120c7a0796b33062c7e9a694dd8a8caa56a96319ac8c8ecf54a90d0b
+RAYLIB_SHA256_6.2 := df7a13129b1bec9e73a6962efff170beba310ee6eab8f94cd000b7316b4db5ee
+RAYLIB_VERSION := $(shell sed -n 's/^VERSION :: "\(.*\)"$$/\1/p' "$$(odin root)/vendor/raylib/raylib.odin")
+RAYLIB_SHA256  := $(RAYLIB_SHA256_$(RAYLIB_VERSION))
+ifeq ($(RAYLIB_SHA256),)
+$(error Odin's raylib binding is version $(RAYLIB_VERSION), which the Makefile has no checksum for: add RAYLIB_SHA256_$(RAYLIB_VERSION))
 endif
+RAYLIB_DIR := $(BSD_DIR)/raylib-$(RAYLIB_VERSION)
 X11_DIR  := $(if $(filter OpenBSD,$(UNAME)),/usr/X11R6/lib,$(if $(filter NetBSD,$(UNAME)),/usr/X11R7/lib,/usr/local/lib))
-BSD_LIBS := $(BSD_DIR)/libraylib.a $(if $(wildcard /usr/lib/libdl.*),,$(BSD_DIR)/libdl.a)
-LINKFLAGS := -extra-linker-flags:"-L$(CURDIR)/$(BSD_DIR) -L$(X11_DIR) -Wl,-rpath,$(X11_DIR) -lX11 -lpthread -lm"
+BSD_LIBS := $(RAYLIB_DIR)/libraylib.a $(if $(wildcard /usr/lib/libdl.*),,$(BSD_DIR)/libdl.a)
+LINKFLAGS := -extra-linker-flags:"-L$(CURDIR)/$(RAYLIB_DIR) -L$(CURDIR)/$(BSD_DIR) -L$(X11_DIR) -Wl,-rpath,$(X11_DIR) -lX11 -lpthread -lm"
 endif
 
 SRC := $(wildcard src/*.odin) $(wildcard src/lua_plugin/lualex/*.odin) $(wildcard config/*.edn) symbols/standard.edn models/standard.lib assets/vspice.rc assets/vspice.ico $(wildcard assets/icons/*.png)
@@ -74,8 +77,8 @@ plugin: $(PLUGIN)
 $(PLUGIN): $(PLUGIN_SRC)
 	tools/build_plugin.sh
 
-$(BSD_DIR)/libraylib.a: tools/build_raylib.sh tools/lib.sh
-	tools/build_raylib.sh $(RAYLIB_VERSION) $(RAYLIB_SHA256) $(BSD_DIR)
+$(RAYLIB_DIR)/libraylib.a: tools/build_raylib.sh tools/lib.sh
+	tools/build_raylib.sh $(RAYLIB_VERSION) $(RAYLIB_SHA256) $(RAYLIB_DIR)
 
 $(BSD_DIR)/libdl.a: tools/libdl_stub.sh
 	tools/libdl_stub.sh $(BSD_DIR)

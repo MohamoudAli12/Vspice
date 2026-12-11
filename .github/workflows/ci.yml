@@ -158,8 +158,8 @@ jobs:
   # FreeBSD, OpenBSD, NetBSD: GitHub has no runners for them, so each runs in a virtual
   # machine on Linux (cross-platform-actions, which copies the checkout in before each
   # step and back out after it). x86-64 only: arm64 would be emulated there, far slower.
-  # Odin is built from source at ODIN_RELEASE with the system's LLVM, and the Makefile
-  # builds raylib from source (Odin ships none for the BSDs, see the Makefile). The same steps as the
+  # Odin is built from source at ODIN_RELEASE (or the matrix's odin) with the system's LLVM,
+  # and the Makefile builds raylib from source (Odin ships none for the BSDs, see the Makefile). The same steps as the
   # other systems, through make: the plugin, unit tests, build, ngspice from source as on
   # Linux, command-line tests and package.
   bsd:
@@ -176,9 +176,11 @@ jobs:
             install: sudo pkg install -y git gmake bash curl bison flex llvm19 libX11 libXrandr libXinerama libXcursor libXi libXext xorgproto
           - name: openbsd-x86_64
             os: openbsd
-            # not 7.8 or later yet: they dropped __sF, which Odin before dev-2026-12 links
-            # stdout and stderr through (fixed in Odin's 5598075b1)
             version: "7.7"
+            # Odin before dev-2026-12 waits for child processes with the wrong waitid flags
+            # there (WEXITED, WNOWAIT), so a simulation never ends, and links stdout through
+            # __sF, which OpenBSD 7.8 dropped
+            odin: dev-2026-12
             # LLVM 19, the newest 7.7 has (16, 18, 19); the staff login class, whose data size
             # limit can be raised (the default's is too small for Odin)
             install: sudo pkg_add -I git gmake bash curl bison flex llvm%19 && sudo usermod -L staff runner
@@ -215,7 +217,7 @@ jobs:
       # checkout, so it is not copied back and forth
       - name: Build Odin
         run: |
-          git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$ODIN_RELEASE" https://github.com/odin-lang/Odin "$HOME/odin"
+          git -c advice.detachedHead=false clone --quiet --depth 1 --branch "${{ matrix.odin || env.ODIN_RELEASE }}" https://github.com/odin-lang/Odin "$HOME/odin"
           cd "$HOME/odin"
           ./build_odin.sh release
           ./odin version
