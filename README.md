@@ -5,16 +5,14 @@
 
 # Vspice
 
-A schematic editor and waveform viewer for **ngspice**, **Xyce** and **VACASK**, in one binary.
-Draw a circuit, press **F5**, and probe voltages and currents on the schematic. Symbols, models
-and default settings are built in, so the only other thing you need is a simulator.
+Vspice is a modern, fast, open-source, cross-platform simulation frontend for SPICE and Verilog-A, complete with built-in Lua scripting.
 
-And when a part is easier to write than to draw, write it in Lua: a
-[Lua block](#lua-blocks-parts-written-as-code) is a part whose behaviour is a few lines of code,
-running inside the simulator.
+Vspice uses [ngspice](https://ngspice.sourceforge.io),
+[Xyce](https://xyce.sandia.gov) or [VACASK](https://codeberg.org/arpadbuermen/VACASK) as the simulation engine.
 
-Vspice is for engineers who already know SPICE from LTspice or ngspice. These docs explain what
-Vspice does and how it differs, not SPICE itself.
+It is built both for engineers coming from tools like LTspice or QSPICE and for newcomers learning how to model analog circuits and build a strong mental model of how they work.
+
+I think you will enjoy using Vspice.
 
 ## Install
 
@@ -207,8 +205,6 @@ Each item links to the place it is described.
 | `1` / `2` / `M` | Cursor 1 / cursor 2 / marker |
 | `F1` | Every shortcut |
 
-In a text or number field, `Tab` keeps what you typed and moves to the next field, and a
-right-click gives Cut, Copy, Paste and Select all.
 
 ## Configuration
 
