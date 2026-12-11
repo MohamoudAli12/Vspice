@@ -25,7 +25,9 @@ fi
 fetch "https://sourceforge.net/projects/ngspice/files/ng-spice-rework/$version/ngspice-$version.tar.gz/download" "$sum" ngspice.tar.gz
 tar xzf ngspice.tar.gz
 cd "ngspice-$version"
-./configure --prefix="$prefix" --with-x=no --with-readline=no --disable-debug >configure.log ||
+# no OpenMP: OpenBSD's clang takes -fopenmp but the system has no omp.h, and the tests'
+# circuits are too small to gain from it
+./configure --prefix="$prefix" --with-x=no --with-readline=no --disable-debug --disable-openmp >configure.log ||
 	{ tail -40 configure.log; exit 1; }
 $make -j"$(cpu_count)" >make.log 2>&1 || { tail -40 make.log; exit 1; }
 $make install >/dev/null
