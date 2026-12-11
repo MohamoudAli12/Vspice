@@ -1,4 +1,4 @@
-package spicy
+package vspice
 
 import "core:fmt"
 import "core:log"
@@ -24,7 +24,7 @@ mt: struct {
 	title:     string,
 	sym:       string, // the part editor's symbol: its models only
 	family:    string, // placing: the family shown
-	builtin:   bool, // placing: spicy's own models (else the user's libraries')
+	builtin:   bool, // placing: Vspice's own models (else the user's libraries')
 	rows:      [dynamic]Catalog_Row, // strings in the arena
 	shown:     [dynamic]int, // rows after the search and the kind, sorted
 	kinds:     [dynamic]string, // "All kinds", then those of the rows
@@ -322,7 +322,7 @@ draw_model_table :: proc(d: ^Doc) {
 			mt.kind = 0
 			mt_load()
 		}
-		if hover(ar) do tooltip(id_of("mt.allkinds.tip"), tcat("Models of other kinds than a ", part_short_name(symbol_find(mt.sym)), "'s (spicy sorts the models into kinds by their names and descriptions: tick to see one sorted wrongly)") if symbol_find(mt.sym) != nil else "")
+		if hover(ar) do tooltip(id_of("mt.allkinds.tip"), tcat("Models of other kinds than a ", part_short_name(symbol_find(mt.sym)), "'s (Vspice sorts the models into kinds by their names and descriptions: tick to see one sorted wrongly)") if symbol_find(mt.sym) != nil else "")
 	}
 	live_field("dlg.search", top, &mt.search, "search: name, description, file …")
 	combo("mt.kind", kr, mt.kinds[:], &mt.kind)
@@ -559,7 +559,7 @@ mt_editor :: proc(r: Rect, row: ^Catalog_Row) -> (enter: bool) {
 	lab(&l1, "Kind")
 	kr := cut_left(&l1, kw)
 	if len(mt.ed_kinds) > 1 {
-		// the kind spicy found, marked: picking it again goes back to it
+		// the kind Vspice found, marked: picking it again goes back to it
 		shown := make([]string, len(mt.ed_kinds), context.temp_allocator)
 		for k, i in mt.ed_kinds do shown[i] = tcat(k, " (automatic)") if k == row.file_kind else k
 		combo("mt.ed.kind", kr, shown, &mt.ed_kind)

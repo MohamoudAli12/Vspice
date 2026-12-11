@@ -1,4 +1,4 @@
-package spicy
+package vspice
 
 import "core:fmt"
 import "core:strings"
@@ -7,8 +7,8 @@ import rl "vendor:raylib"
 
 // File › Import › Multiple SPICE models…: many model files at once. The files picked in the
 // file dialog (Import_Models) come here; the user says what to do with files that have faults
-// spicy can repair, then they are imported a few each frame (the window stays alive, Stop
-// stops), the symbols written once at the end, as spicy --import-model a.lib b.lib … does.
+// Vspice can repair, then they are imported a few each frame (the window stays alive, Stop
+// stops), the symbols written once at the end, as vspice --import-model a.lib b.lib … does.
 
 Import_Many :: struct {
 	files:          [dynamic]string,
@@ -105,13 +105,13 @@ draw_import_many :: proc() {
 	case !m.running && !m.ended:
 		// what to do with faults, then Import
 		ir := cut_top(&b, fs() * 3.2)
-		draw_wrapped("Each file is checked as when it is imported alone. A circuit, an encrypted or a binary file is left out. Files with faults spicy can repair (Xyce and VACASK stop at them):", ir, th.fg)
+		draw_wrapped("Each file is checked as when it is imported alone. A circuit, an encrypted or a binary file is left out. Files with faults Vspice can repair (Xyce and VACASK stop at them):", ir, th.fg)
 		cut_top(&b, 6)
 		CHOICES :: [?]string{"Leave them out", "Repair the copies", "Import as they are"}
 		names := CHOICES
 		segmented("dlg.many.faults", cut_top(&b, fs() + 14), names[:], &m.faults)
 		cut_top(&b, 10)
-		draw_wrapped("Repairing changes only the copy spicy keeps in its models folder, not your file. The part picker lists the new parts under Imported.", cut_top(&b, fs() * 2.4), th.muted)
+		draw_wrapped("Repairing changes only the copy Vspice keeps in its models folder, not your file. The part picker lists the new parts under Imported.", cut_top(&b, fs() * 2.4), th.muted)
 		cut_top(&b, 8)
 		// the files
 		fill_round(b, th.input, 4)

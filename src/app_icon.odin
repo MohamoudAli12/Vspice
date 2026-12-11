@@ -1,12 +1,12 @@
-package spicy
+package vspice
 
 import "core:c"
 import rl "vendor:raylib"
 
 // The program icon, built into the binary. Windows also gets it from the
-// resource in assets/spicy.rc (Explorer, the taskbar before a window opens);
-// macOS takes it as the Dock icon (app_icon_darwin.odin). The small sizes come
-// from assets/logo-small.svg, the larger ones from assets/logo.svg.
+// resource in assets/vspice.rc (Explorer, the taskbar before a window opens);
+// macOS takes it as the Dock icon (app_icon_darwin.odin). All sizes come
+// from assets/vspice-v.svg (rsvg-convert -w N -h N).
 @(private = "file")
 ICON_PNGS := [?][]u8 {
 	#load("../assets/icons/16.png"),

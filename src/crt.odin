@@ -1,8 +1,8 @@
-package spicy
+package vspice
 
 import "core:c/libc"
 
-// The few C runtime functions spicy calls directly (ported from loomer, src/crt.odin).
+// The few C runtime functions Vspice calls directly (ported from loomer, src/crt.odin).
 //
 // Windows: Odin's core:c/libc links the *static* C runtime (libucrt.lib), but the
 // raylib.lib shipped with Odin is built against the *DLL* runtime (ucrt.lib).

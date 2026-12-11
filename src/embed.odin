@@ -1,4 +1,4 @@
-package spicy
+package vspice
 
 import "core:strings"
 
@@ -16,7 +16,7 @@ embedded_free :: proc(s: ^Schematic) {
 
 // Refreshes the copies (called before saving): the cards of every model and subcircuit the
 // parts and directives use (from .include files, imported models, :model-libraries and
-// spicy's own models), with the cards those use in turn; and the symbols that are not built
+// Vspice's own models), with the cards those use in turn; and the symbols that are not built
 // in. A copy the schematic already has is kept as it is, even when the library here has
 // another version: it is what the schematic was simulated with (Import… on a part replaces
 // it, drop_embedded). Copies no longer used are dropped.
@@ -47,15 +47,15 @@ sch_embed :: proc(s: ^Schematic, base_dir: string) {
 		}
 	}
 	// the schematic's .include files; else the copy it has (whatever the library here has
-	// now); else the library, spicy's built-in models and default cards included
+	// now); else the library, Vspice's built-in models and default cards included
 	find :: proc(name: string, includes: []Lib_Entry, old: []Embedded_Model) -> (text, from: string, ok: bool) {
 		for &e in includes do if e.name == name do return e.text, base_name(e.file), true
 		for e in old do if e.name == name && !builtin_here(e.name, e.from) do return e.text, e.from, true
 		if e := lib_find(name); e != nil {
-			if e.origin == .Builtin do return e.text, "spicy built-in", true
+			if e.origin == .Builtin do return e.text, "Vspice built-in", true
 			return e.text, base_name(e.file), true
 		}
-		for d in DEFAULT_MODEL_CARDS do if d[0] == name do return d[1], "spicy default", true
+		for d in DEFAULT_MODEL_CARDS do if d[0] == name do return d[1], "Vspice default", true
 		return "", "", false
 	}
 	// names used: part values, every word of the directives, and (transitively) the words of
@@ -123,8 +123,8 @@ sch_embed :: proc(s: ^Schematic, base_dir: string) {
 }
 
 // The embedded cards that this schematic falls back on (a model nothing else here defines).
-// A copy of one of spicy's own models is not used where this spicy has the model: a fix to
-// spicy's models reaches the schematics saved before it (sch_embed refreshes the copy).
+// A copy of one of Vspice's own models is not used where this Vspice has the model: a fix to
+// Vspice's models reaches the schematics saved before it (sch_embed refreshes the copy).
 embedded_entries :: proc(s: ^Schematic, out: ^[dynamic]Lib_Entry) {
 	context.allocator = context.temp_allocator
 	for e in s.embedded {
@@ -134,7 +134,7 @@ embedded_entries :: proc(s: ^Schematic, out: ^[dynamic]Lib_Entry) {
 }
 
 builtin_here :: proc(name, from: string) -> bool {
-	if from != "spicy built-in" do return false
+	if from != "Vspice built-in" do return false
 	b := lib_find(name)
 	return b != nil && b.origin == .Builtin
 }

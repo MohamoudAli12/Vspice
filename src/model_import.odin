@@ -1,4 +1,4 @@
-package spicy
+package vspice
 
 import "core:fmt"
 import "core:log"
@@ -72,7 +72,7 @@ Import_Batch :: struct {
 	names, texts: [dynamic]string, // heap
 }
 
-// What an import of many files does with a file that has faults spicy can repair.
+// What an import of many files does with a file that has faults Vspice can repair.
 Faults_Choice :: enum u8 {Leave_Out, Repair, As_Is}
 
 // One file of many: checked as an import of it alone is, then imported into the batch. why:
@@ -86,7 +86,7 @@ import_one_of_many :: proc(file: string, faults: Faults_Choice, batch: ^Import_B
 	}
 	if faults == .Leave_Out && !device_file(file, text) {
 		if _, rep := model_repair(cr_only_lines(text), import_dest(file)); len(rep.fixes) > 0 {
-			return res, fmt.tprintf("%d fault(s) spicy can repair", len(rep.fixes))
+			return res, fmt.tprintf("%d fault(s) Vspice can repair", len(rep.fixes))
 		}
 	}
 	imported: bool
@@ -140,9 +140,9 @@ import_model_file :: proc(src: string, repair := false, batch: ^Import_Batch = n
 		res.message = tcat(base_name(src), " has no .model or .subckt")
 		return res, false
 	}
-	// a file spicy copied before keeps its first line
+	// a file Vspice copied before keeps its first line
 	head, _, _ := strings.partition(text, "\n")
-	if !strings.contains(head, SPICY_REPO) do text = tcat(generated_line("*", from = base_name(src)), text)
+	if !strings.contains(head, VSPICE_REPO) do text = tcat(generated_line("*", from = base_name(src)), text)
 	os.make_directory_all(user_models_dir())
 	dst := import_dest(src)
 	if !write_text(dst, text) {
@@ -175,8 +175,8 @@ import_symbols :: proc(res: ^Import_Result, entries: []Lib_Entry, text, dst, pre
 			continue
 		}
 		name := entry_display_name(&e)
-		// a device named as one of spicy's own symbols (a Verilog-A "opamp"): the symbol
-		// "<name>_va" (_lua), which does not replace spicy's; its parts' value is still the device
+		// a device named as one of Vspice's own symbols (a Verilog-A "opamp"): the symbol
+		// "<name>_va" (_lua), which does not replace Vspice's; its parts' value is still the device
 		value := ""
 		if k := device_kind_of_entry(&e); k != nil {
 			if b := symbol_find_index(name); b != nil && symbol_is_builtin(b) {
@@ -231,7 +231,7 @@ import_symbols :: proc(res: ^Import_Result, entries: []Lib_Entry, text, dst, pre
 }
 
 // A device's file (a Verilog-A file, a Lua block) checked as its import checks it, for the
-// import and spicy --check-model: the text to copy (a Verilog-A file with the files it
+// import and vspice --check-model: the text to copy (a Verilog-A file with the files it
 // includes copied in), its modules or blocks (temporary), or why it cannot be imported. A Lua
 // block is trusted, as the import puts it in the user's models folder (all of Lua with
 // :lua-full-access); trust is written out only with a netlist, so a check alone keeps none.
@@ -257,14 +257,14 @@ device_file_check :: proc(src, text: string, kind: ^Device_File_Kind) -> (full: 
 	return full, list[:], ""
 }
 
-// A file's text copied into the models folder as dst, with spicy's generated line on top
+// A file's text copied into the models folder as dst, with Vspice's generated line on top
 // (comment: how the file's language starts one): the text written, or why not. A file
 // already there (a Lua block saved in the editor) stays as the user wrote it.
 models_copy :: proc(src, dst, text, comment: string) -> (written, err: string) {
 	if abs_path(dst) == abs_path(src) do return text, ""
 	written = text
 	head, _, _ := strings.partition(text, "\n")
-	if !strings.contains(head, SPICY_REPO) do written = tcat(generated_line(comment, from = base_name(src)), text)
+	if !strings.contains(head, VSPICE_REPO) do written = tcat(generated_line(comment, from = base_name(src)), text)
 	os.make_directory_all(user_models_dir())
 	if !write_text(dst, written) do return written, tcat("cannot write ", dst)
 	return written, ""
@@ -296,7 +296,7 @@ import_device_text :: proc(src, text: string, kind: ^Device_File_Kind, batch: ^I
 
 // Whether a symbol is the plain box an earlier import made, never edited: the box this import
 // would make with the same pin names is the same. Such a box gives way to a better symbol
-// (pins spicy can now name: a diode, a transistor).
+// (pins Vspice can now name: a diode, a transistor).
 @(private = "file")
 untouched_box :: proc(e: ^Lib_Entry, old: ^Symbol, name, stem: string) -> bool {
 	if len(old.like) > 0 || len(old.pins) != len(e.ports) do return false
@@ -304,7 +304,7 @@ untouched_box :: proc(e: ^Lib_Entry, old: ^Symbol, name, stem: string) -> bool {
 	pins := make([]string, len(old.pins), context.temp_allocator)
 	for p, k in old.pins do pins[k] = p.name
 	tmp.pins = pins
-	// the box as an import made it then (a device symbol spicy has now, the JFET's, aside)
+	// the box as an import made it then (a device symbol Vspice has now, the JFET's, aside)
 	box := auto_symbol(&tmp, name, stem, box_only = true)
 	v, err := edn_parse(box)
 	if len(err) > 0 do return false
@@ -334,7 +334,7 @@ auto_symbol :: proc(e: ^Lib_Entry, name, file: string, box_only := false, value 
 	switch e.dev {
 	case "NMOS", "PMOS":
 		if len(e.ports) == 3 && has(roles[:], "d", "g", "s") do like = lower(e.dev)
-		// a self-heating MOSFET (spicy's <name>_TH): its own symbol, with the thermal pins
+		// a self-heating MOSFET (Vspice's <name>_TH): its own symbol, with the thermal pins
 		if !box_only && len(e.ports) == 5 && has(roles[:], "d", "g", "s", "tj", "tc") do return mos_th_symbol(name, file, e.dev == "PMOS")
 		what = "N-channel MOSFET" if e.dev == "NMOS" else "P-channel MOSFET"
 	case "NPN", "PNP":
@@ -525,7 +525,7 @@ entry_noun :: proc(e: ^Lib_Entry) -> string {
 
 // The comments a new imported.edn starts with.
 imported_symbols_head :: proc() -> string {
-	return tcat(`;; Symbols spicy made for imported SPICE models (File › Import SPICE model…).
+	return tcat(`;; Symbols Vspice made for imported SPICE models (File › Import SPICE model…).
 ;; Edit them freely; importing a model again replaces its symbol. Same format as
 ;; symbols/standard.edn; :like "nmos" takes everything from that symbol except what is given.
 `, generated_line(";;"))

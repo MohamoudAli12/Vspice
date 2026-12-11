@@ -1,4 +1,4 @@
-// spicy's Verilog-A memristor: HP's linear ion drift (Strukov et al., 2008) with
+// Vspice's Verilog-A memristor: HP's linear ion drift (Strukov et al., 2008) with
 // Joglekar's window (runs on VACASK)
 `include "disciplines.vams"
 `include "constants.vams"

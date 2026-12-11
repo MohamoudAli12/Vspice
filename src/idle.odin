@@ -1,14 +1,14 @@
-package spicy
+package vspice
 
 import "core:c"
 import rl "vendor:raylib"
 
-// Idle: spicy draws frames only while something happens.
+// Idle: Vspice draws frames only while something happens.
 //
 // The toolkit is immediate mode, so a frame lays out and draws everything. Drawing 60 of
 // them a second while nobody touches the window wastes CPU, so the main loop calls
 // idle_wait before each frame. While there is input (in any window), a mouse button is held
-// or a simulation runs, it returns at once and spicy runs at the full frame rate. Otherwise
+// or a simulation runs, it returns at once and Vspice runs at the full frame rate. Otherwise
 // it sleeps in GLFW's event wait until
 //   - an event arrives in any window (input, resize, expose, focus …): it wakes at once,
 //   - a timer some widget asked for runs out (idle_redraw_at: tooltip delay, caret blink,

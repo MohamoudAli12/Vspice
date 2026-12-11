@@ -1,4 +1,4 @@
-package spicy
+package vspice
 
 import "core:fmt"
 import "core:log"
@@ -761,7 +761,7 @@ draw_part_picker :: proc(d: ^Doc) {
 	tr := b
 	tr.h = fs(1.25) + 8
 	sep := "Separate window"
-	if button("dlg.sepwin", cut_right(&tr, text_w(sep) + 30), sep, tip = "Show the parts in a window of their own that you can move to another screen and resize. spicy remembers where you put it.") {
+	if button("dlg.sepwin", cut_right(&tr, text_w(sep) + 30), sep, tip = "Show the parts in a window of their own that you can move to another screen and resize. Vspice remembers where you put it.") {
 		pref_put_bool("parts-own-window", true)
 		if parts_window_open() {
 			dialog_close()
@@ -847,9 +847,9 @@ draw_part_edit :: proc(d: ^Doc) {
 					path, err := lua_block_file(le)
 					if len(err) == 0 do err = open_text_file(path)
 					if len(err) > 0 do message("Edit Lua", err)
-					else do status(tcat("editing ", path, ": save it and spicy checks it and updates the part"))
+					else do status(tcat("editing ", path, ": save it and Vspice checks it and updates the part"))
 				}
-				tooltip(id_of("dlg.lua"), "Open the block's Lua code in your editor (settings.edn :ui :editor, SPICY_EDITOR …)")
+				tooltip(id_of("dlg.lua"), "Open the block's Lua code in your editor (settings.edn :ui :editor, VSPICE_EDITOR …)")
 				cut_right(&vr, 6)
 			}
 		}
@@ -1282,7 +1282,7 @@ draw_text_view :: proc() {
 	}
 }
 
-// A model file with faults (import_model): what spicy would repair and what the user should
+// A model file with faults (import_model): what Vspice would repair and what the user should
 // check, then Repair and import / Import as is / Cancel. Only the copy is repaired.
 @(private = "file")
 draw_import_repair :: proc(d: ^Doc) {
@@ -1291,9 +1291,9 @@ draw_import_repair :: proc(d: ^Doc) {
 	title(&b, dl.title)
 	intro: string
 	if app.import_fixes > 0 {
-		intro = fmt.tprintf("spicy found %d fault(s) it can repair. ngspice lets most of them through, sometimes silently losing a value; Xyce and VACASK stop at them. Repairing changes only the copy spicy keeps in its models folder, not %s.", app.import_fixes, base_name(app.import_path))
+		intro = fmt.tprintf("Vspice found %d fault(s) it can repair. ngspice lets most of them through, sometimes silently losing a value; Xyce and VACASK stop at them. Repairing changes only the copy Vspice keeps in its models folder, not %s.", app.import_fixes, base_name(app.import_path))
 	} else {
-		intro = "Nothing to repair, but some things spicy cannot decide for you. Check them in the datasheet; the file is imported unchanged."
+		intro = "Nothing to repair, but some things Vspice cannot decide for you. Check them in the datasheet; the file is imported unchanged."
 	}
 	if app.import_checks > 0 && app.import_fixes > 0 do intro = tcat(intro, fmt.tprintf(" %d other thing(s) are only listed, to check yourself.", app.import_checks))
 	ir := cut_top(&b, fs() * 4.2)
@@ -1437,14 +1437,14 @@ draw_message :: proc() {
 @(private = "file")
 draw_about :: proc() {
 	b := dialog_frame(620, 400)
-	title(&b, tcat("spicy ", SPICY_VERSION))
+	title(&b, tcat("vspice ", VSPICE_VERSION))
 	bot := cut_bottom(&b, fs() + 16)
 	selectable_begin("dlg.about.sel", b)
 	draw_wrapped(about_text(), b, th.fg)
 	selectable_end()
-	if button("dlg.repo", cut_left(&bot, 150 * ui_scale), "Open repository") && !open_external(SPICY_REPO) do status(tcat("cannot open ", SPICY_REPO), true)
+	if button("dlg.repo", cut_left(&bot, 150 * ui_scale), "Open repository") && !open_external(VSPICE_REPO) do status(tcat("cannot open ", VSPICE_REPO), true)
 	cut_left(&bot, 8)
-	if button("dlg.issue", cut_left(&bot, 150 * ui_scale), "Report an issue") && !open_external(SPICY_ISSUES) do status(tcat("cannot open ", SPICY_ISSUES), true)
+	if button("dlg.issue", cut_left(&bot, 150 * ui_scale), "Report an issue") && !open_external(VSPICE_ISSUES) do status(tcat("cannot open ", VSPICE_ISSUES), true)
 	if buttons(&bot, "Close", false) != 0 do dialog_close()
 }
 

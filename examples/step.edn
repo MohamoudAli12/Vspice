@@ -1,5 +1,5 @@
-;; spicy schematic (EDN)
-{:spicy-schematic 1
+;; Vspice schematic (EDN)
+{:vspice-schematic 1
  :components [{:symbol "voltage" :ref "V1" :value "PULSE(0 1 0 1n 1n 5u 10u)" :at [0 0]}
               {:symbol "res" :ref "R1" :value "{R}" :at [320 -48] :rot 90}
               {:symbol "cap" :ref "C1" :value "1n" :at [416 16]}]

@@ -1,4 +1,4 @@
-package spicy
+package vspice
 
 import "core:fmt"
 import "core:math"
@@ -426,7 +426,7 @@ sch_copy :: proc(d: ^Doc) {
 
 sch_paste_start :: proc(d: ^Doc, fallback: string) {
 	text := string(rl.GetClipboardText())
-	if !strings.contains(text, ":spicy-schematic") do text = fallback
+	if !strings.contains(text, ":vspice-schematic") do text = fallback
 	s, err := sch_from_edn(text)
 	if len(err) > 0 || (len(s.comps) + len(s.wires) + len(s.flags) + len(s.texts)) == 0 {
 		status("nothing to paste", true)

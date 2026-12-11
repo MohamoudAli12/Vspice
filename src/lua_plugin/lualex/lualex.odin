@@ -1,4 +1,4 @@
-// Lua source scanning shared by spicy (editing a block's text) and its Lua blocks' plugin
+// Lua source scanning shared by Vspice (editing a block's text) and its Lua blocks' plugin
 // (the sandbox's check of a text).
 package lualex
 

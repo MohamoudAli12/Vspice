@@ -3,7 +3,7 @@ package lua_plugin
 import "core:c"
 
 // OSDI, the interface through which ngspice and VACASK load compiled devices (OpenVAF's
-// output, and spicy's own plugins). Version 0.5: ngspice reads 0.4 and later, VACASK 0.4 and
+// output, and Vspice's own plugins). Version 0.5: ngspice reads 0.4 and later, VACASK 0.4 and
 // 0.5. The layout is the C header's, field for field.
 
 OSDI_VERSION_MAJOR :: 0

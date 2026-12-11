@@ -1,4 +1,4 @@
-package spicy
+package vspice
 
 import "core:fmt"
 import "core:log"
@@ -225,7 +225,7 @@ cfg_list :: proc(path: ..string) -> []string {
 	return out[:]
 }
 
-// A toolbar item: a button of spicy's (name: its keyword), a part (name: the symbol), an
+// A toolbar item: a button of Vspice's (name: its keyword), a part (name: the symbol), an
 // action with a label, or a separator.
 Toolbar_Item :: struct {
 	kind:        enum u8 {Button, Part, Action, Sep},
@@ -274,7 +274,7 @@ toolbar_apply :: proc(s: ^Settings) {
 				continue
 			}
 			if len(action_desc(a)) == 0 {
-				config_error(fmt.tprintf("settings.edn: :ui :toolbar: no action \"%s\" (spicy --list actions)", a))
+				config_error(fmt.tprintf("settings.edn: :ui :toolbar: no action \"%s\" (vspice --list actions)", a))
 				continue
 			}
 			l := edn_str(x, "label")

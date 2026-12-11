@@ -1,4 +1,4 @@
-package spicy
+package vspice
 
 import "core:log"
 import "core:os"
@@ -74,8 +74,8 @@ datasheet_open :: proc(ds, base_dir: string) -> string {
 	target, url := datasheet_target(ds, base_dir)
 	if len(target) == 0 do return "no datasheet: give one in the part's editor (Datasheet) or the model table"
 	if !url && !file_exists(target) do return tcat("datasheet not found: ", target)
-	// SPICY_OPEN_WITH: another program (the tests use one that notes what it was given)
-	if with := os.get_env("SPICY_OPEN_WITH", context.temp_allocator); len(with) > 0 {
+	// VSPICE_OPEN_WITH: another program (the tests use one that notes what it was given)
+	if with := os.get_env("VSPICE_OPEN_WITH", context.temp_allocator); len(with) > 0 {
 		command := []string{with, target}
 		when ODIN_OS == .Windows {
 			// a batch file runs only through the command interpreter (CreateProcess's documentation)

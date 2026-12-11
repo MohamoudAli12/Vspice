@@ -1,4 +1,4 @@
-package spicy
+package vspice
 
 import "core:fmt"
 import "core:log"
@@ -267,7 +267,7 @@ write_lib :: proc() -> bool {
 	return true
 }
 
-// Fit, save, write the library beside the sheet and add it to spicy's.
+// Fit, save, write the library beside the sheet and add it to Vspice's.
 @(private = "file")
 make_model :: proc() {
 	if !do_fit() do return
@@ -383,7 +383,7 @@ draw_bar :: proc(r: Rect) {
 	}
 	cut_left(&r, 6)
 	if editor_bar_end(.Datasheet, &r, "Ctrl+S: the sheet (.datasheet.edn)") do return
-	if bar_button(&r, "dsed.check", "Check on simulators", true, dsed.fit_ok, "Run the model on ngspice, Xyce and VACASK and compare each with spicy's own result") do set_str(&dsed.busy, "check")
+	if bar_button(&r, "dsed.check", "Check on simulators", true, dsed.fit_ok, "Run the model on ngspice, Xyce and VACASK and compare each with Vspice's own result") do set_str(&dsed.busy, "check")
 	if bar_button(&r, "dsed.make", "Make model", true, true, "Fit, save, write <name>.lib beside the sheet and add it to the library (with symbols)", th.accent) do set_str(&dsed.busy, "make")
 	if bar_button(&r, "dsed.fit", "Fit", true, true, "Fit the model to the values and curves") do do_fit()
 	dl := "Datasheet"
@@ -1023,7 +1023,7 @@ draw_curve_panel :: proc(r: Rect) {
 		if button("dsed.add.trace", ar, "Tracing", selected = dsed.trace, tip = "A click on a line follows it across the picture, to the axes' limits or until it is lost (where lines meet or cross)") do dsed.trace = true
 	}
 	hint := "Click the curve on the picture to add points (a few along a curve, its two ends for a straight line); drag to move, right-click to remove. Or type or paste \"x y\" lines (a CSV from WebPlotDigitizer)."
-	if dsed.tex_ok && dsed.trace do hint = "Click on a line in the picture: spicy follows it to the axes' limits. Check it where lines meet or cross; drag a point to move it, right-click to remove, click a part again to redo it. Or type or paste \"x y\" lines."
+	if dsed.tex_ok && dsed.trace do hint = "Click on a line in the picture: Vspice follows it to the axes' limits. Check it where lines meet or cross; drag a point to move it, right-click to remove, click a part again to redo it. Or type or paste \"x y\" lines."
 	hh := draw_wrapped(hint, {b.x, b.y, b.w, fs() * 4}, th.muted, fs(0.85))
 	cut_top(&b, hh + 6)
 	if dsed.pts_for != dsed.sel {

@@ -1,4 +1,4 @@
-package spicy
+package vspice
 
 import "core:fmt"
 import "core:strings"
@@ -6,7 +6,7 @@ import "core:strings"
 // LTspice models on the other simulators. LTspice's own libraries and many vendor files written
 // for it use what only LTspice reads: text parameters (mfg=OnSemi, type=silicon), the ideal
 // diode (D with Ron, Roff, Vfwd …) and functions such as uplim() or buf(). ngspice reads the
-// first two, and uplim / dnlim, in its LTspice compatibility mode ("lta", which spicy turns on
+// first two, and uplim / dnlim, in its LTspice compatibility mode ("lta", which Vspice turns on
 // as it does "psa" for PSpice models); without it, mfg= stops ngspice and the ideal diode is
 // a plain diode. Xyce and VACASK have no ideal diode, Xyce no VDMOS. What a simulator cannot
 // run is said before the run (netlist_build), and by --check-model.
@@ -17,7 +17,7 @@ import "core:strings"
 // The parameters of LTspice's ideal diode (a D model with any of them).
 LT_IDEAL_DIODE_PARAMS := []string{"ron", "roff", "vfwd", "vrev", "rrev", "epsilon", "revepsilon", "ilimit", "revilimit"}
 
-// LTspice functions of B sources and expressions that a simulator lacks, also after spicy's
+// LTspice functions of B sources and expressions that a simulator lacks, also after Vspice's
 // rewrites (spice_funcs.odin: buf(), hypot(), table(), u() … run on each, so they are not here).
 // ngspice: "lt" or "ps" for the compatibility mode that has it, "" for none. xyce, vacask: the
 // simulator has it (VACASK: in a B source, as a Verilog-A module).
@@ -301,15 +301,15 @@ lt_diode_warn :: proc(nl: ^Netlist, card, sim_name: string) {
 }
 
 // LTspice's instance parameters of R, C, L and V parts (from a SpiceLine: "10u Rser=5m
-// Lser=1n"), which no simulator here reads, as spicy's non-ideal values of the part (its
+// Lser=1n"), which no simulator here reads, as Vspice's non-ideal values of the part (its
 // ESR, ESL, … which every simulator runs). LTspice's equivalent circuits (its help, "C.
 // Capacitor" …): a capacitor is Rser, C and Lser in series, Rpar and Cpar across the whole;
 // an inductor Rser and L in series, Rpar and Cpar across the whole; a voltage source Rser in
-// series, Cpar across. spicy's leakage resistance is across the capacitance alone, not with
+// series, Cpar across. Vspice's leakage resistance is across the capacitance alone, not with
 // the ESR and ESL: a difference of Rser / Rpar (1e-9 for 1 mOhm and 1 MOhm).
 Lt_Inst_Param :: struct {
-	prefix:  u8, // the part's (spicy symbol's) prefix
-	lt, key: string, // LTspice's name (lower case), spicy's
+	prefix:  u8, // the part's (Vspice symbol's) prefix
+	lt, key: string, // LTspice's name (lower case), Vspice's
 }
 
 @(private = "file")
@@ -324,7 +324,7 @@ LT_INST_PARAMS := []Lt_Inst_Param {
 @(private = "file")
 LT_INST_NOTES := []string{"mfg", "pn", "type", "irms"}
 
-// LTspice parameters spicy has no element for: left out, with a warning.
+// LTspice parameters Vspice has no element for: left out, with a warning.
 @(private = "file")
 LT_INST_MISSING := []Lt_Inst_Param {
 	{'C', "cpar", "capacitance across a capacitor"},
@@ -359,7 +359,7 @@ value_words :: proc(v: string) -> []string {
 }
 
 // Moves LTspice's instance parameters out of the part's value into its non-ideal values
-// (and its notes); a warning for each one spicy cannot simulate. Parts with no non-ideal
+// (and its notes); a warning for each one Vspice cannot simulate. Parts with no non-ideal
 // values (subcircuits, diodes …) are left as they are.
 lt_instance_params :: proc(c: ^Comp, warnings: ^[dynamic]string) {
 	sym := symbol_find(c.sym)
@@ -377,7 +377,7 @@ lt_instance_params :: proc(c: ^Comp, warnings: ^[dynamic]string) {
 		val := strings.trim(strings.trim_space(w[eq + 1:]), "\"")
 		for p in LT_INST_MISSING do if p.prefix == prefix && p.lt == name {
 			if x, ok := parse_eng(val); !ok || x != 0 {
-				append(warnings, fmt.tprintf("%s: LTspice's %s left out (spicy has no %s)", c.ref, w, p.key))
+				append(warnings, fmt.tprintf("%s: LTspice's %s left out (Vspice has no %s)", c.ref, w, p.key))
 			}
 			changed = true
 			continue words
@@ -400,7 +400,7 @@ lt_instance_params :: proc(c: ^Comp, warnings: ^[dynamic]string) {
 // (top level only: not those in subcircuits). No simulator here has it: ngspice's
 // ".option ramptime" needs a build option (XSPICE_EXP) its usual builds lack, and is ignored
 // without it; Xyce's NOOP and VACASK's icmode="uic" start from zero with the sources at full
-// value. spicy writes each top-level source with a DC value as "DC v PWL(0 0 20u v)": the
+// value. Vspice writes each top-level source with a DC value as "DC v PWL(0 0 20u v)": the
 // transient starts at 0 and ramps as LTspice's (ngspice, Xyce and VACASK take the PWL's value
 // at t = 0), and an .op or .ac still sees v.
 LT_STARTUP_RAMP :: "20u"
@@ -464,7 +464,7 @@ startup_schematic :: proc(nl: ^Netlist, s: ^Schematic) -> ^Schematic {
 		if sym == nil || sym.editor != .Source do continue
 		v, ok, t0 := startup_value(c.value)
 		if ok do c.value = v
-		else if len(t0) > 0 do append(&nl.warnings, fmt.tprintf("%s: LTspice's startup would ramp it up from 0 too; spicy ramps DC sources only, so this one is %s from t = 0", c.ref, t0))
+		else if len(t0) > 0 do append(&nl.warnings, fmt.tprintf("%s: LTspice's startup would ramp it up from 0 too; Vspice ramps DC sources only, so this one is %s from t = 0", c.ref, t0))
 	}
 	return sw
 }

@@ -1,4 +1,4 @@
-package spicy
+package vspice
 
 import "core:fmt"
 import "core:math"
@@ -370,8 +370,8 @@ pdf_write :: proc(pages: []^Pdf_Page, title, subject: string) -> []u8 {
 	y, mo, d := time.date(now)
 	h, mi, s := time.clock(now)
 	obj(&out, &offsets, 7, fmt.tprintf(
-		"<< /Producer (spicy %s) /Creator %s%s%s /CreationDate (D:%04d%02d%02d%02d%02d%02dZ) >>",
-		SPICY_VERSION,
+		"<< /Producer (vspice %s) /Creator %s%s%s /CreationDate (D:%04d%02d%02d%02d%02d%02dZ) >>",
+		VSPICE_VERSION,
 		pdf_string(strings.trim_space(generated_line(""))),
 		tcat(" /Title ", pdf_string(title)) if len(title) > 0 else "",
 		tcat(" /Subject ", pdf_string(subject)) if len(subject) > 0 else "",

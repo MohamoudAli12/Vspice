@@ -1,4 +1,4 @@
-// spicy's Verilog-A solar cell: the one-diode model, its photocurrent set by the
+// Vspice's Verilog-A solar cell: the one-diode model, its photocurrent set by the
 // irradiance (runs on VACASK)
 `include "disciplines.vams"
 `include "constants.vams"

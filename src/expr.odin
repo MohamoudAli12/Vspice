@@ -1,4 +1,4 @@
-package spicy
+package vspice
 
 import "core:fmt"
 import "core:math"
@@ -489,7 +489,7 @@ probe_current :: proc(p: ^Parser, tag, ref: string) -> Expr_Val {
 		}
 	}
 	append(&cands, tcat("i(", ref, ")"), tcat("i(@", lower(ref), "[i", tag, "])"), tcat(lower(ref), ":flow(br)"), tcat(ref, "#branch"))
-	// VACASK: the sense source spicy puts at the first node of an R, C, L or D written in a directive
+	// VACASK: the sense source Vspice puts at the first node of an R, C, L or D written in a directive
 	append(&cands, tcat(sense_source(ref, "1"), ":flow(br)"))
 	found: ^Vec
 	found_name := ""
@@ -510,7 +510,7 @@ probe_current :: proc(p: ^Parser, tag, ref: string) -> Expr_Val {
 }
 
 // A part that is a P-channel MOSFET or JFET element (an M or J line with a PMOS, PJF or
-// VDMOS pchan model; not a subcircuit, whose currents come from spicy's sense sources).
+// VDMOS pchan model; not a subcircuit, whose currents come from Vspice's sense sources).
 p_channel_part :: proc(s: ^Schematic, ref: string) -> bool {
 	for &c in s.comps {
 		if !strings.equal_fold(c.ref, ref) do continue
@@ -626,7 +626,7 @@ current_vector_names :: proc(sim: ^Simulator_Def, c: ^Comp, sym: ^Symbol, tag: s
 			append(&out, probe_name(sim.current, ref, ref, sym.cur, pin), probe_name(sim.current, lref, lref, sym.cur, pin))
 			// ngspice's current source: i(@i1[current])
 			if !vk do append(&out, tcat("i(@", lower(el), "[current])"))
-			// a part that is a subcircuit instance: the sense source spicy puts at its pin (Xyce:
+			// a part that is a subcircuit instance: the sense source Vspice puts at its pin (Xyce:
 			// its branch)
 			if len(pin) > 0 {
 				sn := sense_source(c.ref, sym.pins[0].name)

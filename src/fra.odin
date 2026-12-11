@@ -1,4 +1,4 @@
-package spicy
+package vspice
 
 import "core:fmt"
 import "core:math"
@@ -8,7 +8,7 @@ import "core:strings"
 // (a switching power supply, which an .ac cannot linearise). The FRA part sits in series in the
 // loop, as a network analyser's injection transformer on the bench: its OUT pin to the side the
 // loop drives (the converter's output), its FB pin to the side that feeds back (the divider).
-// Normal runs see it as a 0 V source, a wire. With .fra, spicy runs one transient per frequency
+// Normal runs see it as a 0 V source, a wire. With .fra, Vspice runs one transient per frequency
 // (in parallel), each injecting a small sine from settle= on, and fits the sine out of the two
 // sides, V(OUT) = x and V(FB) = y (vy - vx is the injection): the loop gain is T = -x / y, as a
 // network analyser measures it. Crossover, phase margin and gain margin follow from it.

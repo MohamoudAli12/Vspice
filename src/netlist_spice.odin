@@ -1,4 +1,4 @@
-package spicy
+package vspice
 
 import "core:fmt"
 import "core:strings"
@@ -371,7 +371,7 @@ sim_is_ngspice :: proc(sim: ^Simulator_Def) -> bool {
 pspice_feature :: proc(text: string, base_dir := "", depth := 0) -> string {
 	for l in spice_cards(text) {
 		low := lower(l)
-		// the files it .include's (their paths are absolute in a netlist spicy wrote)
+		// the files it .include's (their paths are absolute in a netlist Vspice wrote)
 		if p, inc := include_path(l, base_dir); inc {
 			if depth < 4 {
 				if t, ok := read_text(p, context.temp_allocator); ok {

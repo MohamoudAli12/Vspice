@@ -1,4 +1,4 @@
-package spicy
+package vspice
 
 import "core:fmt"
 import "core:math"
@@ -7,10 +7,10 @@ import "core:math"
 // (ngspice, Xyce, VACASK, the ones installed) on the benches of a datasheet – transfer and
 // output curves, the body diode, the capacitances at three voltages, the gate charge (a
 // transient), IDSS, a hot transfer curve and the self-heating variant's junction
-// temperature – each compared with what spicy computed when fitting.
+// temperature – each compared with what Vspice computed when fitting.
 // They should agree within a fraction of a percent: what differs is a simulator's own.
 
-// Checks the library (made from the sheet's model) on each simulator spicy knows.
+// Checks the library (made from the sheet's model) on each simulator Vspice knows.
 mos_check :: proc(sh: ^Datasheet, lib: string, work: string) -> [dynamic]Check_Row {
 	rows := make([dynamic]Check_Row, context.temp_allocator)
 	m := mos_of(sh)
@@ -34,7 +34,7 @@ mos_check :: proc(sh: ^Datasheet, lib: string, work: string) -> [dynamic]Check_R
 	for &c in sh.curves do if c.kind == .Transfer && given(c.cond[.Tj]) && abs(c.cond[.Tj] - T_REF) > 10 do t_hot = c.cond[.Tj]
 	bv := m.bv if m.bv > 0 else 100
 	cap_v := []f64{1, 0.1 * bv, 0.75 * bv}
-	// The benches' test points (they compare spicy's model with the simulators', not with the
+	// The benches' test points (they compare Vspice's model with the simulators', not with the
 	// datasheet): the datasheet's conditions where it gives them, else the bench's own – the
 	// gate charge at half the breakdown voltage (else 10 V) and the current at which the
 	// channel's resistance is a tenth of a volt's drop at 10 V of gate (any point does).

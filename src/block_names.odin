@@ -1,11 +1,11 @@
-package spicy
+package vspice
 
 import "core:slice"
 import "core:strings"
 
 // A vendor's part is built from subcircuits and .model cards of its file (TI's TPS62480 calls
 // AND2_BASIC_GEN, COMPHYS_BASIC_GEN, D_D1 …), and other files use the same names for other
-// circuits (D_D1 in 670 of TI's files, 135 versions of it). spicy finds a subcircuit or model
+// circuits (D_D1 in 670 of TI's files, 135 versions of it). Vspice finds a subcircuit or model
 // by its name in all the libraries, so in an import those building blocks get the file's name
 // in front, "<stem>__AND2_BASIC_GEN": each part keeps its own. A building block is a subcircuit
 // or model at the file's top level that a subcircuit of the file uses; the parts (used by none,
@@ -224,7 +224,7 @@ blocks_renamed_as :: proc(text, stem: string) -> (string, int, string) {
 		if !dup do append(a, Put{r.span[0], new_prefix(r.key, subckts, prefix, mprefix)})
 	}
 	b := strings.builder_make(context.temp_allocator)
-	strings.write_string(&b, tcat("* spicy: ", itoa(renamed), " subcircuit(s) and model(s) used inside this file's parts named \"", prefix, "<name>\" (other libraries use the same names for other circuits)\n"))
+	strings.write_string(&b, tcat("* Vspice: ", itoa(renamed), " subcircuit(s) and model(s) used inside this file's parts named \"", prefix, "<name>\" (other libraries use the same names for other circuits)\n"))
 	for l, i in lines {
 		if xs, ok := at[i]; ok {
 			prev := 0

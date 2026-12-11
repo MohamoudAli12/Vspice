@@ -1,9 +1,9 @@
-package spicy
+package vspice
 
 import os "core:os"
 import win32 "core:sys/windows"
 
-// Windows: spicy is built as a GUI program (-subsystem:windows), so Windows opens no console
+// Windows: Vspice is built as a GUI program (-subsystem:windows), so Windows opens no console
 // window for it. Started from a terminal, it borrows that terminal for its output, so
 // --netlist, --run, --help … still print there. A pipe or a redirect (scripts, CI, agents)
 // is inherited as it is and needs nothing.
@@ -39,7 +39,7 @@ win_console_attach :: proc() {
 		SetStdHandle(win32.STD_ERROR_HANDLE, con)
 		os.stderr = f
 	}
-	// the terminal printed its prompt when spicy started (it does not wait for GUI
+	// the terminal printed its prompt when Vspice started (it does not wait for GUI
 	// programs): start the output on a line of its own
 	if len(os.args) > 1 do os.write_string(f, "\n")
 }

@@ -1,4 +1,4 @@
-package spicy
+package vspice
 
 import "core:bytes"
 import "core:fmt"

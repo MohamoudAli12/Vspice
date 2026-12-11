@@ -1,7 +1,7 @@
-;; spicy schematic (EDN): Lua blocks with files: shaper maps a 1 V sine through curve.csv
+;; Vspice schematic (EDN): Lua blocks with files: shaper maps a 1 V sine through curve.csv
 ;; (beside this file) with the module interp; getenv uses all of Lua (settings.edn
 ;; :simulation :lua-full-access)
-{:spicy-schematic 1
+{:vspice-schematic 1
  :components [{:symbol "voltage" :ref "VIN" :value "SINE(0 1 1k)" :at [0 0]}
               {:symbol "shaper" :ref "U1" :value "shaper" :at [160 0]}
               {:symbol "res" :ref "RL" :value "1k" :at [400 0]}]

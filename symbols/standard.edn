@@ -1,7 +1,7 @@
-;; spicy symbol library (EDN).
+;; Vspice symbol library (EDN).
 ;;
-;; spicy always has these symbols built in. Any .edn file in the symbols/ folder of the data
-;; folder (~/.local/share/spicy/symbols on Linux) or in a folder listed under
+;; Vspice always has these symbols built in. Any .edn file in the symbols/ folder of the data
+;; folder (~/.local/share/vspice/symbols on Linux) or in a folder listed under
 ;; :symbols {:folders […]} in settings.edn is read after them: a symbol with the same :name
 ;; replaces the built-in one, a new name adds a part. Files are reloaded when they change.
 ;;
@@ -40,21 +40,21 @@
 [
  ;; ------------------------------------------------------------------ passives
  {:name "res" :desc "Resistor" :category "Passive" :prefix "R" :key "R" :value "1k" :editor :text
-  :vacask {:line "{ref} ({A} {B}) spicy_r r={value}" :load ["spice/resistor.osdi"] :models ["model spicy_r sp_resistor"]}
+  :vacask {:line "{ref} ({A} {B}) vspice_r r={value}" :load ["spice/resistor.osdi"] :models ["model vspice_r sp_resistor"]}
   :pins [{:name "A" :at [16 16]} {:name "B" :at [16 96]}]
   :spice "{ref} {A} {B} {value}"
   :ref-at [36 44] :value-at [36 70]
   :graphics [[:line 16 16 16 28 4 32 28 40 4 48 28 56 4 64 28 72 4 80 16 84 16 96]]}
 
  {:name "cap" :desc "Capacitor" :category "Passive" :prefix "C" :key "C" :value "1u" :editor :text
-  :vacask {:line "{ref} ({A} {B}) spicy_c c={value}" :load ["spice/capacitor.osdi"] :models ["model spicy_c sp_capacitor"]}
+  :vacask {:line "{ref} ({A} {B}) vspice_c c={value}" :load ["spice/capacitor.osdi"] :models ["model vspice_c sp_capacitor"]}
   :pins [{:name "A" :at [16 0]} {:name "B" :at [16 64]}]
   :spice "{ref} {A} {B} {value}"
   :ref-at [36 22] :value-at [36 48]
   :graphics [[:line 16 0 16 26] [:line 0 26 32 26] [:line 0 38 32 38] [:line 16 38 16 64]]}
 
  {:name "polcap" :desc "Polarised capacitor" :category "Passive" :prefix "C" :key nil :value "100u" :editor :text
-  :vacask {:line "{ref} ({A} {B}) spicy_c c={value}" :load ["spice/capacitor.osdi"] :models ["model spicy_c sp_capacitor"]}
+  :vacask {:line "{ref} ({A} {B}) vspice_c c={value}" :load ["spice/capacitor.osdi"] :models ["model vspice_c sp_capacitor"]}
   :pins [{:name "A" :at [16 0]} {:name "B" :at [16 64]}]
   :spice "{ref} {A} {B} {value}"
   :ref-at [36 22] :value-at [36 48]
@@ -62,7 +62,7 @@
              [:line 2 12 10 12] [:line 6 8 6 16]]}
 
  {:name "ind" :desc "Inductor" :category "Passive" :prefix "L" :key "L" :value "10u" :editor :text
-  :vacask {:line "{ref} ({A} {B}) spicy_l l={value}" :load ["spice/inductor.osdi"] :models ["model spicy_l sp_inductor"]}
+  :vacask {:line "{ref} ({A} {B}) vspice_l l={value}" :load ["spice/inductor.osdi"] :models ["model vspice_l sp_inductor"]}
   :pins [{:name "A" :at [16 16]} {:name "B" :at [16 96]}]
   :spice "{ref} {A} {B} {value}"
   :ref-at [34 44] :value-at [34 70]
@@ -84,8 +84,8 @@
  ;; The dots mark the winding ends of the same polarity. Winding resistance: a resistor in series.
  {:name "xfmr" :desc "Transformer (2 windings)" :category "Passive" :prefix "T" :key "X"
   :value "Lp=1m Ls=1m k=0.999" :editor :text
-  :vacask {:line "l{ref}_p ({P1} {P2}) spicy_l l={Lp}\nl{ref}_s ({S1} {S2}) spicy_l l={Ls}\nk{ref} () mutual k={k} ind1=\"l{ref}_p\" ind2=\"l{ref}_s\""
-           :load ["spice/inductor.osdi"] :models ["model spicy_l sp_inductor" "model mutual mutual"]}
+  :vacask {:line "l{ref}_p ({P1} {P2}) vspice_l l={Lp}\nl{ref}_s ({S1} {S2}) vspice_l l={Ls}\nk{ref} () mutual k={k} ind1=\"l{ref}_p\" ind2=\"l{ref}_s\""
+           :load ["spice/inductor.osdi"] :models ["model vspice_l sp_inductor" "model mutual mutual"]}
   :pins [{:name "P1" :at [0 0] :element "L{ref}_P"} {:name "P2" :at [0 96] :element "L{ref}_P"}
          {:name "S1" :at [96 0] :element "L{ref}_S"} {:name "S2" :at [96 96] :element "L{ref}_S"}]
   :spice "L{ref}_P {P1} {P2} {Lp}\nL{ref}_S {S1} {S2} {Ls}\nK{ref} L{ref}_P L{ref}_S {k}"
@@ -99,8 +99,8 @@
 
  {:name "xfmr3" :desc "Transformer (3 windings: reset, centre tap, auxiliary …)" :category "Passive" :prefix "T"
   :key "Shift+X" :value "Lp=1m Ls=1m Lt=1m k=0.999" :editor :text
-  :vacask {:line "l{ref}_p ({P1} {P2}) spicy_l l={Lp}\nl{ref}_s ({S1} {S2}) spicy_l l={Ls}\nl{ref}_t ({T1} {T2}) spicy_l l={Lt}\nk{ref}_ps () mutual k={kps|k} ind1=\"l{ref}_p\" ind2=\"l{ref}_s\"\nk{ref}_pt () mutual k={kpt|k} ind1=\"l{ref}_p\" ind2=\"l{ref}_t\"\nk{ref}_st () mutual k={kst|k} ind1=\"l{ref}_s\" ind2=\"l{ref}_t\""
-           :load ["spice/inductor.osdi"] :models ["model spicy_l sp_inductor" "model mutual mutual"]}
+  :vacask {:line "l{ref}_p ({P1} {P2}) vspice_l l={Lp}\nl{ref}_s ({S1} {S2}) vspice_l l={Ls}\nl{ref}_t ({T1} {T2}) vspice_l l={Lt}\nk{ref}_ps () mutual k={kps|k} ind1=\"l{ref}_p\" ind2=\"l{ref}_s\"\nk{ref}_pt () mutual k={kpt|k} ind1=\"l{ref}_p\" ind2=\"l{ref}_t\"\nk{ref}_st () mutual k={kst|k} ind1=\"l{ref}_s\" ind2=\"l{ref}_t\""
+           :load ["spice/inductor.osdi"] :models ["model vspice_l sp_inductor" "model mutual mutual"]}
   :pins [{:name "P1" :at [0 64] :element "L{ref}_P"} {:name "P2" :at [0 160] :element "L{ref}_P"}
          {:name "S1" :at [96 0] :element "L{ref}_S"} {:name "S2" :at [96 96] :element "L{ref}_S"}
          {:name "T1" :at [96 128] :element "L{ref}_T"} {:name "T2" :at [96 224] :element "L{ref}_T"}]
@@ -359,14 +359,14 @@
 
  ;; ------------------------------------------------------------------ amplifiers
  {:name "opamp" :desc "Op-amp (single pole, 100 dB, 10 MHz GBW)" :category "Amplifiers" :prefix "U" :key "U"
-  :value "spicy_opamp" :editor :text :probe :none
+  :value "vspice_opamp" :editor :text :probe :none
   :vacask {:line "{ref} ({In+} {In-} {Out}) {value}" :load ["spice/resistor.osdi" "spice/capacitor.osdi"]
-           :models ["model spicy_r sp_resistor" "model spicy_c sp_capacitor" "model vccs vccs" "model vcvs vcvs"]
-           :defs "subckt spicy_opamp (inp inn out)\n  rin (inp inn) spicy_r r=10e6\n  g1 (0 int inp inn) vccs gain=1e-3\n  r1 (int 0) spicy_r r=100e6\n  c1 (int 0) spicy_c c=15.9e-12\n  e1 (out 0 int 0) vcvs gain=1\nends"}
+           :models ["model vspice_r sp_resistor" "model vspice_c sp_capacitor" "model vccs vccs" "model vcvs vcvs"]
+           :defs "subckt vspice_opamp (inp inn out)\n  rin (inp inn) vspice_r r=10e6\n  g1 (0 int inp inn) vccs gain=1e-3\n  r1 (int 0) vspice_r r=100e6\n  c1 (int 0) vspice_c c=15.9e-12\n  e1 (out 0 int 0) vcvs gain=1\nends"}
   :pins [{:name "In-" :at [-32 48]} {:name "In+" :at [-32 80]} {:name "Out" :at [32 64]}]
   :spice "X{ref} {In+} {In-} {Out} {value}"
   :ref-at [8 28] :value-at [8 104]
-  :defs ".subckt spicy_opamp inp inn out\nRin inp inn 10Meg\nG1 0 int inp inn 1m\nR1 int 0 100Meg\nC1 int 0 15.9p\nE1 out 0 int 0 1\n.ends spicy_opamp"
+  :defs ".subckt vspice_opamp inp inn out\nRin inp inn 10Meg\nG1 0 int inp inn 1m\nR1 int 0 100Meg\nC1 int 0 15.9p\nE1 out 0 int 0 1\n.ends vspice_opamp"
   :graphics [[:poly -32 32 32 64 -32 96 :body] [:line -26 48 -18 48] [:line -26 80 -18 80] [:line -22 76 -22 84]]}
 
  ;; universal op-amps (models/standard.lib): the value is the level (uopamp1, uopamp2, uopamp3)
@@ -628,7 +628,7 @@
   :graphics [[:line 16 0 16 24] [:rect -8 24 40 72 :body] [:poly 4 40 28 40 16 58 :fill] [:line 4 58 28 58]
              [:line 16 72 16 96] [:line -24 6 -8 22] [:line -14 22 -8 22 -8 16] [:line -36 18 -20 34] [:line -26 34 -20 34 -20 28]]}
 
- ;; ------------------------------------------------------------------ net flags (drawn by spicy)
+ ;; ------------------------------------------------------------------ net flags (drawn by Vspice)
  {:name "ground" :desc "Ground (net 0)" :category "Nets" :kind :ground :key "G"
   :pins [{:name "0" :at [0 0]}]
   ;; a short lead from the pin, then the triangle

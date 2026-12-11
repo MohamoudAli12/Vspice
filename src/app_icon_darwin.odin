@@ -1,10 +1,10 @@
-package spicy
+package vspice
 
 import "base:intrinsics"
 import NS "core:sys/darwin/Foundation"
 
 // The Dock icon. A bare binary has no app bundle to take it from, so it is
-// set at run time; it shows while spicy runs.
+// set at run time; it shows while Vspice runs.
 app_icon_dock :: proc(png: []u8) {
 	@(static) done: bool
 	if done do return

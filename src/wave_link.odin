@@ -1,4 +1,4 @@
-package spicy
+package vspice
 
 import "base:intrinsics"
 import "core:c/libc"
@@ -11,8 +11,8 @@ import rl "vendor:raylib"
 
 _ :: libc // Windows calls none of it (src/crt.odin)
 
-// The waveform viewer in a process of its own (spicy --waves): a crash there, or a raw file it
-// cannot cope with, leaves the schematic running. It opens results files by itself (spicy
+// The waveform viewer in a process of its own (vspice --waves): a crash there, or a raw file it
+// cannot cope with, leaves the schematic running. It opens results files by itself (Vspice
 // --waves out.raw data.csv), or shows a schematic's waveforms, started by it (--link): the
 // schematic sends it what it needs on its stdin, the viewer answers on its stdout.
 //
@@ -26,7 +26,7 @@ _ :: libc // Windows calls none of it (src/crt.odin)
 //     failed   why a run failed
 //     trace, pane, fft   an expression probed in the schematic
 //     action   a test hook's action, run inside the viewer
-//     close    the window is no longer wanted (docked, the tab closed, spicy quits); a viewer
+//     close    the window is no longer wanted (docked, the tab closed, Vspice quits); a viewer
 //              whose stdin ends without it (the schematic's process died) stays open
 //   viewer → schematic
 //     setup    the viewer's traces and panes (wave_save_setup): kept in the schematic's file
@@ -118,12 +118,12 @@ wave_link_of :: proc(doc_id: int) -> ^Wave_Link {
 // Whether d's waveforms are in a viewer process.
 waves_popped_out :: proc(d: ^Doc) -> bool {return d != nil && wave_link_of(d.id) != nil}
 
-// Starts spicy --waves with these arguments. linked: its stdin and stdout are pipes to this
+// Starts vspice --waves with these arguments. linked: its stdin and stdout are pipes to this
 // process (to, from). The test hooks go with it: its screenshot beside this one's (-waves.png).
 @(private = "file")
 viewer_start :: proc(args: []string, linked: bool) -> (p: os.Process, to, from: ^os.File, err: string) {
 	exe, eerr := os.get_executable_path(context.temp_allocator)
-	if eerr != nil do return {}, nil, nil, "cannot find spicy's own program to start the waveform window"
+	if eerr != nil do return {}, nil, nil, "cannot find Vspice's own program to start the waveform window"
 	cmd := make([dynamic]string, context.temp_allocator)
 	append(&cmd, exe, "--waves")
 	if linked do append(&cmd, "--link")
@@ -131,10 +131,10 @@ viewer_start :: proc(args: []string, linked: bool) -> (p: os.Process, to, from: 
 	env := make([dynamic]string, context.temp_allocator)
 	all, _ := os.environ(context.temp_allocator)
 	for e in all {
-		if strings.has_prefix(e, "SPICY_ACTIONS=") do continue
-		if strings.has_prefix(e, "SPICY_SCREENSHOT=") {
-			shot := e[len("SPICY_SCREENSHOT="):]
-			append(&env, tcat("SPICY_SCREENSHOT=", strings.trim_suffix(shot, ".png"), "-waves.png"))
+		if strings.has_prefix(e, "VSPICE_ACTIONS=") do continue
+		if strings.has_prefix(e, "VSPICE_SCREENSHOT=") {
+			shot := e[len("VSPICE_SCREENSHOT="):]
+			append(&env, tcat("VSPICE_SCREENSHOT=", strings.trim_suffix(shot, ".png"), "-waves.png"))
 			continue
 		}
 		append(&env, e)
@@ -202,7 +202,7 @@ wave_link_open :: proc(d: ^Doc) -> bool {
 	return true
 }
 
-// Ends d's viewer (the tab closed, spicy quits, the waveforms docked from the menu).
+// Ends d's viewer (the tab closed, Vspice quits, the waveforms docked from the menu).
 wave_link_close :: proc(l: ^Wave_Link) {
 	l.closing = true
 	if l.to != nil {
@@ -221,7 +221,7 @@ wave_links_acting :: proc() -> bool {
 // Every viewer told to end, waited for (a moment; the test hooks: until it has taken its screenshot).
 wave_links_shutdown :: proc() {
 	// the test hooks: a viewer ends by itself once it has taken its screenshot
-	if len(os.get_env("SPICY_SCREENSHOT", context.temp_allocator)) > 0 {
+	if len(os.get_env("VSPICE_SCREENSHOT", context.temp_allocator)) > 0 {
 		for l in wave_links do _, _ = os.process_wait(l.proc_, 60 * 1e9)
 	}
 	for l in wave_links do wave_link_close(l)
@@ -323,7 +323,7 @@ toggle_popout :: proc(d: ^Doc) {
 }
 
 // ---------------------------------------------------------------------------
-// The viewer's side (spicy --waves)
+// The viewer's side (vspice --waves)
 
 Viewer :: struct {
 	on:         bool, // this process is a waveform viewer
@@ -500,8 +500,8 @@ viewer_reload :: proc() {
 // The window's title: the schematic's, or the results file's.
 viewer_title :: proc() -> string {
 	d := doc()
-	if d == nil || len(d.path) == 0 do return "spicy waves"
-	return tcat("spicy waves – ", base_name(d.path))
+	if d == nil || len(d.path) == 0 do return "Vspice waves"
+	return tcat("Vspice waves – ", base_name(d.path))
 }
 
 // The viewer's window: the waveforms, all of it. Results files dropped on it are opened.

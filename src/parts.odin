@@ -1,4 +1,4 @@
-package spicy
+package vspice
 
 import "core:fmt"
 import "core:math"
@@ -25,7 +25,7 @@ category_rank :: proc(c: string) -> int {
 @(private = "file")
 parts_search: string
 
-// The picker's tabs: spicy's own parts, the user's (imported models, their symbols), the
+// The picker's tabs: Vspice's own parts, the user's (imported models, their symbols), the
 // Verilog-A devices (VACASK only), built-in or imported, and the Lua blocks.
 Parts_Tab :: enum u8 {Builtin, Imported, Veriloga, Lua}
 @(private = "file")
@@ -154,7 +154,7 @@ Part_Entry :: struct {
 	cat:   string, // the group it is in
 	kind:  string, // a tile of the models of a kind ("" for a symbol)
 	count: int, // a kind's tile: its models (that match the search)
-	builtin: bool, // a kind's tile: of spicy's own models (else the user's)
+	builtin: bool, // a kind's tile: of Vspice's own models (else the user's)
 }
 
 @(private = "file")
@@ -211,7 +211,7 @@ parts_list_update :: proc(q: string, tab: Parts_Tab) {
 		}
 	}
 	// a tile per kind of model, after the group's symbols: with a search, the kinds with
-	// models it matches (by name or description), or all of a kind the search names; spicy's
+	// models it matches (by name or description), or all of a kind the search names; Vspice's
 	// own models on the built-in tab, the user's on the imported one
 	counts: [len(KINDS)]int
 	for &r in rows {
@@ -320,7 +320,7 @@ kind_cell :: proc(e: ^Part_Entry, r: Rect) {
 	if h {
 		ui.hot = id
 		ui.cursor = .POINTING_HAND
-		tooltip(id, tcat(e.kind, " models built into spicy" if e.builtin else " models of your libraries", ": click to pick one by its ratings"))
+		tooltip(id, tcat(e.kind, " models built into Vspice" if e.builtin else " models of your libraries", ": click to pick one by its ratings"))
 		if ui.pressed[0] {
 			// a search for models goes with it; one that names the kind or group does not
 			q := strings.trim_space(parts_search)

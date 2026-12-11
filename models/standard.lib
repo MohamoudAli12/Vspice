@@ -1,10 +1,10 @@
-* spicy model library (generic models of common parts).
-* spicy copies the .model / .subckt cards a schematic uses into its netlist, so a part's
+* Vspice model library (generic models of common parts).
+* Vspice copies the .model / .subckt cards a schematic uses into its netlist, so a part's
 * value can simply be "1N4148" or "2N3904". These are approximations good for learning and
 * first checks: use the manufacturer's model for real design work. Add your own libraries
 * with :simulation {:model-libraries ["/path/to/my.lib"]} in settings.edn.
 
-* Kinds and ratings for spicy's model table, in the vendors' "*SRC=part;model;kind;…" form
+* Kinds and ratings for Vspice's model table, in the vendors' "*SRC=part;model;kind;…" form
 * (datasheet maximum ratings; the models above are approximations of these parts):
 *SRC=1N4148;1N4148;Diodes;Switching;  100V  0.200A  4.00ns   Small-signal switching diode
 *SRC=1N914;1N914;Diodes;Switching;  100V  0.200A  4.00ns   Small-signal switching diode
@@ -94,7 +94,7 @@ Cp n B {C}
 
 * Noise voltage at out, of density white*sqrt(1+corner/f): a 1k resistor's thermal noise, and
 * for 1/f one RC-filtered resistor per decade from 10 mHz to 1 MHz (within 0.3 dB of 1/f)
-.subckt spicy_noise out params: white=0 corner=0
+.subckt vspice_noise out params: white=0 corner=0
 .param g0={white/4.0709e-9} gk={white/4.0709e-9*sqrt(corner*1.4659)}
 Rw nw 0 1k
 R1 n1 0 1k
@@ -125,24 +125,24 @@ E6 s6 s7 n6 0 {gk*0.031622777}
 E7 s7 s8 n7 0 {gk*0.01}
 E8 s8 s9 n8 0 {gk*0.0031622777}
 E9 s9 0 n9 0 {gk*0.001}
-.ends spicy_noise
+.ends vspice_noise
 
 * the input of both levels: offset, Rin, noise; the difference to amplify is V(pe) - V(inn)
-.subckt spicy_uopamp_in inp inn pe params: Vos=0 en=0 enk=0 in=0 ink=0 Rin=500Meg
+.subckt vspice_uopamp_in inp inn pe params: Vos=0 en=0 enk=0 in=0 ink=0 Rin=500Meg
 Rin inp inn {Rin}
 Vos p1 inp {Vos}
-Xen nen spicy_noise white={en} corner={enk}
+Xen nen vspice_noise white={en} corner={enk}
 Een pe p1 nen 0 1
-Xinp ninp spicy_noise white={in} corner={ink}
+Xinp ninp vspice_noise white={in} corner={ink}
 Ginp 0 inp ninp 0 1
-Xinn ninn spicy_noise white={in} corner={ink}
+Xinn ninn vspice_noise white={in} corner={ink}
 Ginn 0 inn ninn 0 1
-.ends spicy_uopamp_in
+.ends vspice_uopamp_in
 
 .subckt uopamp1 inp inn vp vn out params: Avol=1Meg GBW=10Meg Slew=10Meg ilimit=25m rail=0
 + Vos=0 phimargin=45 en=0 enk=0 in=0 ink=0 Rin=500Meg
 * one pole: gm into R parallel C (int = the output)
-Xin inp inn pe spicy_uopamp_in Vos={Vos} en={en} enk={enk} in={in} ink={ink} Rin={Rin}
+Xin inp inn pe vspice_uopamp_in Vos={Vos} en={en} enk={enk} in={in} ink={ink} Rin={Rin}
 G1 0 int pe inn 1m
 Rint int 0 {Avol/1m}
 Cint int 0 {1m/(6.283185307*GBW)}
@@ -153,18 +153,18 @@ Rvn vn 0 1G
 .ends uopamp1
 
 * levels 2 and 3: c2 is the capacitance of the second pole's 1k RC (0: none, level 2)
-.subckt spicy_uopamp_core inp inn vp vn out params: Avol=1Meg GBW=10Meg Slew=10Meg ilimit=25m
+.subckt vspice_uopamp_core inp inn vp vn out params: Avol=1Meg GBW=10Meg Slew=10Meg ilimit=25m
 + rail=0 Vos=0 en=0 enk=0 in=0 ink=0 Rin=500Meg Rout=22.64 c2=0
 * sharp clamping diodes (about 1 mV drop)
-.model spicy_dclamp D(IS=1e-14 N=0.002)
-Xin inp inn pe spicy_uopamp_in Vos={Vos} en={en} enk={enk} in={in} ink={ink} Rin={Rin}
+.model vspice_dclamp D(IS=1e-14 N=0.002)
+Xin inp inn pe vspice_uopamp_in Vos={Vos} en={en} enk={enk} in={in} ink={ink} Rin={Rin}
 * the input difference scaled so that 10 V is the slew limit, clamped to +-10 V
 E1 e1 0 pe inn {62.83185307*GBW/Slew}
 R1 e1 e 100k
 Vc1 c1 0 10
-D1 e c1 spicy_dclamp
+D1 e c1 vspice_dclamp
 Vc2 c2 0 -10
-D2 c2 e spicy_dclamp
+D2 c2 e vspice_dclamp
 * at most 1 mA into 1m/Slew: the slew rate; the pole gives GBW, the resistor Avol
 G1 0 int e 0 0.1m
 Cint int 0 {1m/Slew}
@@ -172,10 +172,10 @@ Rint int 0 {Avol*Slew/(6.283185307*GBW)/1m}
 * the output swing: within rail of the supplies
 Ehi hi1 0 vp 0 1
 Vhi hi1 hi {rail}
-D3 int hi spicy_dclamp
+D3 int hi vspice_dclamp
 Elo lo1 0 vn 0 1
 Vlo lo lo1 {rail}
-D4 lo int spicy_dclamp
+D4 lo int vspice_dclamp
 * the second pole (level 3): int through a 1k RC, gain 1
 G2 0 p2 int 0 1m
 R2 p2 0 1k
@@ -184,27 +184,27 @@ C2 p2 0 {c2}
 Eo eo1 0 p2 out {10/(Rout*ilimit)}
 Ro eo1 eo 1Meg
 Vco1 co1 0 10
-Do1 eo co1 spicy_dclamp
+Do1 eo co1 vspice_dclamp
 Vco2 co2 0 -10
-Do2 co2 eo spicy_dclamp
+Do2 co2 eo vspice_dclamp
 Gout 0 out eo 0 {ilimit/10}
 * which supply gives it: V+ when sourcing, V- when sinking (eo's positive and negative parts);
 * the current goes back to ground there, so the output's own current is Gout's alone; eo
 * through a buffer, so that the clamps there do not load it
 Eb eb 0 eo 0 1
 Rp eb ep 1Meg
-Dp2 0 ep spicy_dclamp
+Dp2 0 ep vspice_dclamp
 Rn eb en 1Meg
-Dn1 en 0 spicy_dclamp
+Dn1 en 0 vspice_dclamp
 Gp vp 0 ep 0 {ilimit/10}
 Gn 0 vn en 0 {-ilimit/10}
 Rvp vp 0 1G
 Rvn vn 0 1G
-.ends spicy_uopamp_core
+.ends vspice_uopamp_core
 
 .subckt uopamp2 inp inn vp vn out params: Avol=1Meg GBW=10Meg Slew=10Meg ilimit=25m rail=0
 + Vos=0 phimargin=45 en=0 enk=0 in=0 ink=0 Rin=500Meg Rout=22.64
-Xc inp inn vp vn out spicy_uopamp_core Avol={Avol} GBW={GBW} Slew={Slew} ilimit={ilimit} rail={rail}
+Xc inp inn vp vn out vspice_uopamp_core Avol={Avol} GBW={GBW} Slew={Slew} ilimit={ilimit} rail={rail}
 + Vos={Vos} en={en} enk={enk} in={in} ink={ink} Rin={Rin} Rout={Rout} c2=0
 .ends uopamp2
 
@@ -212,7 +212,7 @@ Xc inp inn vp vn out spicy_uopamp_core Avol={Avol} GBW={GBW} Slew={Slew} ilimit=
 * the phase margin phimargin (degrees, below 90), at its crossover GBW*sin(phimargin)
 .subckt uopamp3 inp inn vp vn out params: Avol=1Meg GBW=10Meg Slew=10Meg ilimit=25m rail=0
 + Vos=0 phimargin=45 en=0 enk=0 in=0 ink=0 Rin=500Meg Rout=22.64
-Xc inp inn vp vn out spicy_uopamp_core Avol={Avol} GBW={GBW} Slew={Slew} ilimit={ilimit} rail={rail}
+Xc inp inn vp vn out vspice_uopamp_core Avol={Avol} GBW={GBW} Slew={Slew} ilimit={ilimit} rail={rail}
 + Vos={Vos} en={en} enk={enk} in={in} ink={ink} Rin={Rin} Rout={Rout}
 + c2={1/(6283.185307*GBW*sin(phimargin*0.01745329252)*tan(phimargin*0.01745329252))}
 .ends uopamp3
@@ -231,104 +231,104 @@ Xc inp inn vp vn out spicy_uopamp_core Avol={Avol} GBW={GBW} Slew={Slew} ilimit=
 
 * an input: the logic value of V(a) on lv, sharp around the threshold (vhigh+vlow)/2 shifted by
 * ofs*(vhigh-vlow)
-.subckt spicy_din a lv params: vhigh=5 vlow=0 ofs=0
+.subckt vspice_din a lv params: vhigh=5 vlow=0 ofs=0
 Rin a 0 1G
 B1 lv 0 V={0.5+0.5*tanh((V(a)-(vhigh+vlow)/2-ofs*(vhigh-vlow))*40/(vhigh-vlow))}
-.ends spicy_din
+.ends vspice_din
 
 * an output: the logic value lv (inverted for pol=-1) td later, on y (an RC whose middle it
 * crosses at td, made sharp again)
-.subckt spicy_dout lv y params: vhigh=5 vlow=0 td=10n pol=1
+.subckt vspice_dout lv y params: vhigh=5 vlow=0 td=10n pol=1
 R1 lv d 1k
 C1 d 0 {td/693.147}
 B1 y 0 V={vlow+(vhigh-vlow)*(0.5+0.5*tanh(20*pol*(V(d)-0.5)))}
-.ends spicy_dout
+.ends vspice_dout
 
 * a two-input gate: y = c0 + ca*a + cb*b + cab*a*b (every function of two inputs is one)
-.subckt spicy_gate2 a b y params: vhigh=5 vlow=0 td=10n c0=0 ca=0 cb=0 cab=0
-Xa a la spicy_din vhigh={vhigh} vlow={vlow}
-Xb b lb spicy_din vhigh={vhigh} vlow={vlow}
+.subckt vspice_gate2 a b y params: vhigh=5 vlow=0 td=10n c0=0 ca=0 cb=0 cab=0
+Xa a la vspice_din vhigh={vhigh} vlow={vlow}
+Xb b lb vspice_din vhigh={vhigh} vlow={vlow}
 B1 l 0 V={c0+ca*V(la)+cb*V(lb)+cab*V(la)*V(lb)}
-Xy l y spicy_dout vhigh={vhigh} vlow={vlow} td={td}
-.ends spicy_gate2
+Xy l y vspice_dout vhigh={vhigh} vlow={vlow} td={td}
+.ends vspice_gate2
 
 * a latch's state q (logic value): set by s, reset by r, else d while en is high, else held (the
 * held value pulled to 0 or 1, as a real latch's feedback does). Reset until 20*tau (the part's
 * td), so that it starts at 0: held, 0 and 1 would both be operating points.
-.subckt spicy_latch d en s r q params: tau=1n
+.subckt vspice_latch d en s r q params: tau=1n
 B1 q0 0 V={V(s)+(1-V(s))*(1-V(r))*(0.5+0.5*tanh((time-20*tau)/tau))*(V(en)*V(d)+(1-V(en))*(0.5+0.5*tanh(20*(V(q)-0.5))))}
 R1 q0 q 1k
 C1 q 0 {tau/1k}
-.ends spicy_latch
+.ends vspice_latch
 
 * an edge-triggered flip-flop: a master latch, open while CLK is low, then a slave, open while it
 * is high (their thresholds apart, so that they are never open together); the next state is
 * n1*x1 + nq*q + n1q*x1*q + n2q*x2*q of the inputs x1, x2 and the state q
-.subckt spicy_ff x1 x2 clk s r q qn params: vhigh=5 vlow=0 td=10n n1=0 nq=0 n1q=0 n2q=0
-X1 x1 l1 spicy_din vhigh={vhigh} vlow={vlow}
-X2 x2 l2 spicy_din vhigh={vhigh} vlow={vlow}
-Xs s ls spicy_din vhigh={vhigh} vlow={vlow}
-Xr r lr spicy_din vhigh={vhigh} vlow={vlow}
-Xce clk ce spicy_din vhigh={vhigh} vlow={vlow} ofs=-0.1
-Xcl clk cl spicy_din vhigh={vhigh} vlow={vlow} ofs=0.1
+.subckt vspice_ff x1 x2 clk s r q qn params: vhigh=5 vlow=0 td=10n n1=0 nq=0 n1q=0 n2q=0
+X1 x1 l1 vspice_din vhigh={vhigh} vlow={vlow}
+X2 x2 l2 vspice_din vhigh={vhigh} vlow={vlow}
+Xs s ls vspice_din vhigh={vhigh} vlow={vlow}
+Xr r lr vspice_din vhigh={vhigh} vlow={vlow}
+Xce clk ce vspice_din vhigh={vhigh} vlow={vlow} ofs=-0.1
+Xcl clk cl vspice_din vhigh={vhigh} vlow={vlow} ofs=0.1
 Bm men 0 V={1-V(ce)}
 Bn nx 0 V={n1*V(l1)+nq*V(st)+n1q*V(l1)*V(st)+n2q*V(l2)*V(st)}
-Xm nx men ls lr m spicy_latch tau={td/20}
-Xsl m cl ls lr st spicy_latch tau={td/20}
-Xq st q spicy_dout vhigh={vhigh} vlow={vlow} td={td}
-Xqn st qn spicy_dout vhigh={vhigh} vlow={vlow} td={td} pol=-1
-.ends spicy_ff
+Xm nx men ls lr m vspice_latch tau={td/20}
+Xsl m cl ls lr st vspice_latch tau={td/20}
+Xq st q vspice_dout vhigh={vhigh} vlow={vlow} td={td}
+Xqn st qn vspice_dout vhigh={vhigh} vlow={vlow} td={td} pol=-1
+.ends vspice_ff
 
 * gates (parts inv, buf, and2, nand2, or2, nor2, xor2, xnor2): inputs a b, output y
 .subckt inv a y params: vhigh=5 vlow=0 td=10n
-X1 a a y spicy_gate2 vhigh={vhigh} vlow={vlow} td={td} c0=1 ca=-1
+X1 a a y vspice_gate2 vhigh={vhigh} vlow={vlow} td={td} c0=1 ca=-1
 .ends inv
 .subckt buf a y params: vhigh=5 vlow=0 td=10n
-X1 a a y spicy_gate2 vhigh={vhigh} vlow={vlow} td={td} ca=1
+X1 a a y vspice_gate2 vhigh={vhigh} vlow={vlow} td={td} ca=1
 .ends buf
 .subckt and2 a b y params: vhigh=5 vlow=0 td=10n
-X1 a b y spicy_gate2 vhigh={vhigh} vlow={vlow} td={td} cab=1
+X1 a b y vspice_gate2 vhigh={vhigh} vlow={vlow} td={td} cab=1
 .ends and2
 .subckt nand2 a b y params: vhigh=5 vlow=0 td=10n
-X1 a b y spicy_gate2 vhigh={vhigh} vlow={vlow} td={td} c0=1 cab=-1
+X1 a b y vspice_gate2 vhigh={vhigh} vlow={vlow} td={td} c0=1 cab=-1
 .ends nand2
 .subckt or2 a b y params: vhigh=5 vlow=0 td=10n
-X1 a b y spicy_gate2 vhigh={vhigh} vlow={vlow} td={td} ca=1 cb=1 cab=-1
+X1 a b y vspice_gate2 vhigh={vhigh} vlow={vlow} td={td} ca=1 cb=1 cab=-1
 .ends or2
 .subckt nor2 a b y params: vhigh=5 vlow=0 td=10n
-X1 a b y spicy_gate2 vhigh={vhigh} vlow={vlow} td={td} c0=1 ca=-1 cb=-1 cab=1
+X1 a b y vspice_gate2 vhigh={vhigh} vlow={vlow} td={td} c0=1 ca=-1 cb=-1 cab=1
 .ends nor2
 .subckt xor2 a b y params: vhigh=5 vlow=0 td=10n
-X1 a b y spicy_gate2 vhigh={vhigh} vlow={vlow} td={td} ca=1 cb=1 cab=-2
+X1 a b y vspice_gate2 vhigh={vhigh} vlow={vlow} td={td} ca=1 cb=1 cab=-2
 .ends xor2
 .subckt xnor2 a b y params: vhigh=5 vlow=0 td=10n
-X1 a b y spicy_gate2 vhigh={vhigh} vlow={vlow} td={td} c0=1 ca=-1 cb=-1 cab=2
+X1 a b y vspice_gate2 vhigh={vhigh} vlow={vlow} td={td} c0=1 ca=-1 cb=-1 cab=2
 .ends xnor2
 
 * flip-flops (parts dff, tff, jkff): the inputs, CLK, S, R, then Q and its inverse QN
 .subckt dff d clk s r q qn params: vhigh=5 vlow=0 td=10n
-X1 d 0 clk s r q qn spicy_ff vhigh={vhigh} vlow={vlow} td={td} n1=1
+X1 d 0 clk s r q qn vspice_ff vhigh={vhigh} vlow={vlow} td={td} n1=1
 .ends dff
 .subckt tff t clk s r q qn params: vhigh=5 vlow=0 td=10n
-X1 t 0 clk s r q qn spicy_ff vhigh={vhigh} vlow={vlow} td={td} n1=1 nq=1 n1q=-2
+X1 t 0 clk s r q qn vspice_ff vhigh={vhigh} vlow={vlow} td={td} n1=1 nq=1 n1q=-2
 .ends tff
 .subckt jkff j k clk s r q qn params: vhigh=5 vlow=0 td=10n
-X1 j k clk s r q qn spicy_ff vhigh={vhigh} vlow={vlow} td={td} n1=1 nq=1 n1q=-1 n2q=-1
+X1 j k clk s r q qn vspice_ff vhigh={vhigh} vlow={vlow} td={td} n1=1 nq=1 n1q=-1 n2q=-1
 .ends jkff
 
 * latches (parts dlatch, srlatch): the D latch follows D while EN is high; the SR latch is set
 * by S, reset by R (S wins)
 .subckt dlatch d en q qn params: vhigh=5 vlow=0 td=10n
-Xd d ld spicy_din vhigh={vhigh} vlow={vlow}
-Xe en le spicy_din vhigh={vhigh} vlow={vlow}
-X1 ld le 0 0 st spicy_latch tau={td/20}
-Xq st q spicy_dout vhigh={vhigh} vlow={vlow} td={td}
-Xqn st qn spicy_dout vhigh={vhigh} vlow={vlow} td={td} pol=-1
+Xd d ld vspice_din vhigh={vhigh} vlow={vlow}
+Xe en le vspice_din vhigh={vhigh} vlow={vlow}
+X1 ld le 0 0 st vspice_latch tau={td/20}
+Xq st q vspice_dout vhigh={vhigh} vlow={vlow} td={td}
+Xqn st qn vspice_dout vhigh={vhigh} vlow={vlow} td={td} pol=-1
 .ends dlatch
 .subckt srlatch s r q qn params: vhigh=5 vlow=0 td=10n
-Xs s ls spicy_din vhigh={vhigh} vlow={vlow}
-Xr r lr spicy_din vhigh={vhigh} vlow={vlow}
-X1 0 0 ls lr st spicy_latch tau={td/20}
-Xq st q spicy_dout vhigh={vhigh} vlow={vlow} td={td}
-Xqn st qn spicy_dout vhigh={vhigh} vlow={vlow} td={td} pol=-1
+Xs s ls vspice_din vhigh={vhigh} vlow={vlow}
+Xr r lr vspice_din vhigh={vhigh} vlow={vlow}
+X1 0 0 ls lr st vspice_latch tau={td/20}
+Xq st q vspice_dout vhigh={vhigh} vlow={vlow} td={td}
+Xqn st qn vspice_dout vhigh={vhigh} vlow={vlow} td={td} pol=-1
 .ends srlatch

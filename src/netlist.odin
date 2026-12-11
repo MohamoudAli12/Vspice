@@ -1,4 +1,4 @@
-package spicy
+package vspice
 
 import "core:fmt"
 import "core:strings"
@@ -81,7 +81,7 @@ netlist_build :: proc(s: ^Schematic, sim: ^Simulator_Def, title: string, base_di
 			nl.text = braced_area_named(nl.text)
 			nl.text = bsim3_as_level8(nl.text)
 			// its compatibility modes for the whole netlist ("a": "ps" or "lt" alone only covers
-			// .include'd files, and spicy writes the models into the netlist): "psa" for PSpice
+			// .include'd files, and Vspice writes the models into the netlist): "psa" for PSpice
 			// models, "lta" for LTspice's, "ltpsa" for both
 			ps := pspice_feature(nl.text, base_dir)
 			if len(ps) == 0 do ps = pspice_func_feature(cards)
@@ -92,7 +92,7 @@ netlist_build :: proc(s: ^Schematic, sim: ^Simulator_Def, title: string, base_di
 				if len(ps) > 0 do why = tcat("PSpice models (", ps, ")")
 				if len(lt) > 0 do why = tcat(why, " and " if len(why) > 0 else "", "LTspice models (", lt, ")")
 				nl_ := strings.index_byte(nl.text, '\n')
-				note := fmt.tprintf("* %s: spicy runs ngspice -D ngbehavior=%s\n", why, nl.ngbehavior)
+				note := fmt.tprintf("* %s: Vspice runs ngspice -D ngbehavior=%s\n", why, nl.ngbehavior)
 				nl.text = tcat(nl.text[:nl_ + 1], note, nl.text[nl_ + 1:]) if nl_ >= 0 else tcat(note, nl.text)
 			}
 		}
@@ -144,7 +144,7 @@ directive_lines :: proc(s: ^Schematic, sim: ^Simulator_Def, temp := "") -> []str
 		body, ok := directive_for(t.text, sim)
 		if !ok do continue
 		for l in split_lines(body) {
-			if spicy_card_line(l) do continue // .plot, .meas, .step: for spicy, not the simulator
+			if vspice_card_line(l) do continue // .plot, .meas, .step: for Vspice, not the simulator
 			if tl, is := temp_line(l, temp); is {
 				if len(tl) > 0 do append(&out, tl)
 				continue
@@ -200,7 +200,7 @@ fill_template :: proc(nl: ^Netlist, tmpl: string, c: ^Comp, sym: ^Symbol, pin_no
 			// a model name ("DI_BC807-16"): as its model line names it
 			if vacask && model_lookup(strings.trim_space(c.value), nl.local) != nil do val = vacask_name(strings.trim_space(c.value))
 			// a subcircuit and its parameters ("uopamp2 Avol=1Meg GBW=10Meg"): VACASK's names are
-			// lower case, as spicy writes the subcircuit's parameters
+			// lower case, as Vspice writes the subcircuit's parameters
 			if vacask && strings.contains_rune(c.value, '=') do val = vacask_inst_value(c.value, nl.local)
 			// a diode's or a transistor's model and the words after it ("DA 3 M=2", "QN OFF"), as
 			// on a SPICE line in a subcircuit
@@ -560,7 +560,7 @@ check_models :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def) {
 	}
 }
 
-// The 0 V sources spicy puts in series with a pin to measure its current: the source
+// The 0 V sources Vspice puts in series with a pin to measure its current: the source
 // vsns_<ref>_<pin> runs from the pin's net to the node <ref>_<pin>, which the pin then
 // connects to (lower case, the pin name made an identifier by sanitize). The probe
 // templates of settings.edn ("vsns_{ref}_{pin}:flow(br)") name them the same way.

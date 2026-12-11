@@ -1,4 +1,4 @@
-package spicy
+package vspice
 
 import rl "vendor:raylib"
 

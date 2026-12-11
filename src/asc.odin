@@ -1,11 +1,11 @@
-package spicy
+package vspice
 
 import "core:fmt"
 import "core:strconv"
 import "core:strings"
 import "core:unicode/utf16"
 
-// LTspice .asc import. Parts of LTspice's standard library map to spicy symbols with the
+// LTspice .asc import. Parts of LTspice's standard library map to Vspice symbols with the
 // same pin positions; other symbols are kept as placeholders (drawn as "? name"), which stop a
 // run until they are replaced.
 
@@ -21,7 +21,7 @@ ASC_SYMBOLS := [?][2]string {
 }
 
 // LTspice draws pnp and pmos with the same pinout as npn and nmos (collector / drain at the
-// top); spicy's have the emitter / source at the top. Upside down they match pin for pin, so
+// top); Vspice's have the emitter / source at the top. Upside down they match pin for pin, so
 // these are placed flipped vertically about the middle of the part (y = ASC_FLIP_H / 2).
 ASC_FLIPPED := [?]string{"pnp", "pmos"}
 ASC_FLIP_H :: 96
@@ -95,7 +95,7 @@ asc_import :: proc(data: []u8) -> (s: Schematic, warnings: [dynamic]string, err:
 			o := f[4]
 			mirror := len(o) > 0 && o[0] == 'M'
 			deg, _ := strconv.parse_int(o[1:])
-			// LTspice's Mn rotates by n and then mirrors; spicy mirrors and then rotates, so a
+			// LTspice's Mn rotates by n and then mirrors; Vspice mirrors and then rotates, so a
 			// mirrored part turns the other way (M90 = mirror + 270, M270 = mirror + 90).
 			q := u8((deg / 90) % 4)
 			if mirror do q = (4 - q) % 4
@@ -158,12 +158,12 @@ asc_import :: proc(data: []u8) -> (s: Schematic, warnings: [dynamic]string, err:
 	names := make([dynamic]string, context.temp_allocator)
 	for k in skipped do append(&names, k)
 	sort_strings(names[:])
-	for k in names do append(&warnings, fmt.tprintf("%d × LTspice symbol \"%s\" is not in spicy's library: kept as a placeholder, and the circuit does not run until it is replaced", skipped[k], k))
+	for k in names do append(&warnings, fmt.tprintf("%d × LTspice symbol \"%s\" is not in Vspice's library: kept as a placeholder, and the circuit does not run until it is replaced", skipped[k], k))
 	wires_cleanup(&s)
 	return s, warnings, ""
 }
 
-// LTspice's universal op-amp levels: level.1, level.2 and level.3a are spicy's uopamp1, uopamp2
+// LTspice's universal op-amp levels: level.1, level.2 and level.3a are Vspice's uopamp1, uopamp2
 // and uopamp3; level.3b and level.4 are uopamp3 without the delay (3b) or the input
 // capacitance and output resistance (4) they add (a warning).
 @(private = "file")

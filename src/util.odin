@@ -1,4 +1,4 @@
-package spicy
+package vspice
 
 import "core:fmt"
 import "core:math"
@@ -233,10 +233,10 @@ Memory_Verdict :: enum {
 
 // Whether `need` more bytes can be taken, against the memory the computer has free (Linux's
 // MemAvailable, Windows' available physical memory). Ok, with free = -1, where that is not
-// known (macOS gives only its total). SPICY_FREE_MEMORY=<bytes> stands for it (tests).
+// known (macOS gives only its total). VSPICE_FREE_MEMORY=<bytes> stands for it (tests).
 memory_verdict :: proc(need: i64) -> (v: Memory_Verdict, free: i64) {
 	free = -1
-	if s := os.get_env("SPICY_FREE_MEMORY", context.temp_allocator); len(s) > 0 {
+	if s := os.get_env("VSPICE_FREE_MEMORY", context.temp_allocator); len(s) > 0 {
 		if x, ok := parse_eng(s); ok do free = i64(x)
 	} else if _, f, _, _, ok := si.ram_stats(); ok && f > 0 {
 		free = f
@@ -267,7 +267,7 @@ fmt_bytes :: proc(n: i64) -> string {return fmt_eng(f64(n), "B", 3)}
 // ---------------------------------------------------------------------------
 // Files & paths
 
-// A file created for a program spicy starts to write its output to (os.create, but the child
+// A file created for a program Vspice starts to write its output to (os.create, but the child
 // can use it: on Windows a file handle passes to a child only when it is inheritable, else
 // what the program writes is lost).
 create_for_child :: proc(path: string) -> (^os.File, os.Error) {

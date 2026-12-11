@@ -1,4 +1,4 @@
-# Tests and builds spicy on Linux, macOS and Windows.
+# Tests and builds Vspice on Linux, macOS and Windows.
 #
 #   every push / pull request: the Lua blocks' plugin, unit tests, build,
 #   command-line tests (with ngspice on every platform) and a GUI smoke test on
@@ -78,11 +78,11 @@ jobs:
           {
             echo "VERSION=$version"
             echo "EXE=$exe"
-            echo "PKG=spicy-$version-${{ matrix.name }}"
+            echo "PKG=vspice-$version-${{ matrix.name }}"
           } >> "$GITHUB_ENV"
           odin version
 
-      # the Lua blocks' plugin (build/spicy_lua.osdi), which spicy and its tests embed: Lua
+      # the Lua blocks' plugin (build/vspice_lua.osdi), which Vspice and its tests embed: Lua
       # compiled from src/lua_plugin/lua-5.4.9 with clang (Linux, macOS: both chips, one
       # universal file) or MSVC (Windows)
       - name: Plugin
@@ -91,27 +91,27 @@ jobs:
       - name: Unit tests
         run: |
           mkdir -p build
-          SPICY_CONFIG_DIR="$PWD/build/testcfg" odin test tests -define:ODIN_TEST_THREADS=1 -define:ODIN_TEST_TRACK_MEMORY=false -out:"build/spicy-tests$EXE"
+          VSPICE_CONFIG_DIR="$PWD/build/testcfg" odin test tests -define:ODIN_TEST_THREADS=1 -define:ODIN_TEST_TRACK_MEMORY=false -out:"build/vspice-tests$EXE"
 
       - name: Build
         if: runner.os == 'Linux'
-        run: odin build src -out:spicy -o:speed -define:SPICY_VERSION="v$VERSION"
+        run: odin build src -out:vspice -o:speed -define:VSPICE_VERSION="v$VERSION"
 
       # a GUI program: Windows opens no console window for it (it borrows the terminal it
-      # is started from, see src/win_console_windows.odin). The resource gives spicy.exe
-      # its icon in Explorer (assets/spicy.rc -> assets/spicy.ico, compiled with rc.exe).
+      # is started from, see src/win_console_windows.odin). The resource gives vspice.exe
+      # its icon in Explorer (assets/vspice.rc -> assets/vspice.ico, compiled with rc.exe).
       - name: Build (Windows)
         if: runner.os == 'Windows'
-        run: odin build src -out:spicy.exe -o:speed -subsystem:windows -resource:assets/spicy.rc -define:SPICY_VERSION="v$VERSION"
+        run: odin build src -out:vspice.exe -o:speed -subsystem:windows -resource:assets/vspice.rc -define:VSPICE_VERSION="v$VERSION"
 
       - name: Build (macOS universal)
         if: runner.os == 'macOS'
         run: |
           for arch in arm64 amd64; do
-            odin build src -out:"build/spicy-$arch" -o:speed -target:darwin_$arch -define:SPICY_VERSION="v$VERSION"
+            odin build src -out:"build/vspice-$arch" -o:speed -target:darwin_$arch -define:VSPICE_VERSION="v$VERSION"
           done
-          lipo -create -output spicy build/spicy-arm64 build/spicy-amd64
-          lipo -info spicy
+          lipo -create -output vspice build/vspice-arm64 build/vspice-amd64
+          lipo -info vspice
 
       # ngspice for the command-line tests, also of Lua blocks; installed after the build, so
       # its tools are not on PATH for it. Linux: built from source once per version and runner
@@ -159,17 +159,17 @@ jobs:
           echo "${{ steps.msys2.outputs.msys2-location }}\ucrt64\bin" >> "$GITHUB_PATH"
 
       - name: Command-line tests
-        run: tests/cli_test.sh "./spicy$EXE"
+        run: tests/cli_test.sh "./vspice$EXE"
 
       - name: GUI smoke test
         if: runner.os == 'Linux'
-        run: tests/gui_smoke.sh ./spicy
+        run: tests/gui_smoke.sh ./vspice
 
       - name: Package
         run: |
           mkdir -p "dist/$PKG"
           # symbols, models and default settings are built into the binary
-          cp "spicy$EXE" README.md "dist/$PKG/"
+          cp "vspice$EXE" README.md "dist/$PKG/"
           cp -r examples "dist/$PKG/"
           cd dist
           if [[ "$RUNNER_OS" == "Windows" ]]; then
@@ -182,7 +182,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: spicy-${{ matrix.name }}
+          name: vspice-${{ matrix.name }}
           path: dist/*
           if-no-files-found: error
 
@@ -196,7 +196,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          pattern: spicy-*
+          pattern: vspice-*
           path: dist
           merge-multiple: true
 
@@ -211,4 +211,4 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release create "$GITHUB_REF_NAME" dist/* \
-            --repo "$GITHUB_REPOSITORY" --title "spicy $GITHUB_REF_NAME" --generate-notes
+            --repo "$GITHUB_REPOSITORY" --title "vspice $GITHUB_REF_NAME" --generate-notes

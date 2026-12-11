@@ -1,4 +1,4 @@
-package spicy
+package vspice
 
 import "core:fmt"
 import "core:slice"
@@ -170,7 +170,7 @@ param_with_equals :: proc(rest: string) -> string {
 // The text of the .include'd files (.include / .inc; a ".lib file section" stays) in place of
 // their lines, recursively (to depth 4), each between "* from <file>" comments; a file that
 // cannot be read stays an .include (the simulator says so). For a simulator that must see the
-// cards spicy fixes for it (Xyce: indented lines, PSpice POLY and TABLE forms) or that stops at
+// cards Vspice fixes for it (Xyce: indented lines, PSpice POLY and TABLE forms) or that stops at
 // a card of the file (.ALIAS).
 inline_includes :: proc(text, base_dir: string, depth := 0) -> string {
 	b := strings.builder_make(context.temp_allocator)

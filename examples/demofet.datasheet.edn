@@ -1,5 +1,5 @@
-;; a MOSFET's datasheet values and curves (spicy: Place › Model from datasheet)
-{:spicy-datasheet 1
+;; a MOSFET's datasheet values and curves (Vspice: Place › Model from datasheet)
+{:vspice-datasheet 1
  :device :mosfet
  :name "DEMOFET"
  :polarity :n

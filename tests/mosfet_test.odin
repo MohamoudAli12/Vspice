@@ -1,4 +1,4 @@
-package spicy_tests
+package vspice_tests
 
 import "core:fmt"
 import "core:math"
@@ -6,7 +6,7 @@ import "core:strings"
 import "core:testing"
 import C "../src"
 
-// A datasheet made from a known model (curves computed by spicy's own equations): the fit
+// A datasheet made from a known model (curves computed by Vspice's own equations): the fit
 // finds the model again, every curve within a fraction of a percent.
 @(private = "file")
 truth :: proc(pchan := false) -> C.Mos_Model {
@@ -148,7 +148,7 @@ mosfet_points_joined_into_a_line :: proc(t: ^testing.T) {
 		prev = p[1]
 	}
 	// kept in the file
-	s, err := C.sheet_from_edn(`{:spicy-datasheet 1 :device :mosfet :name "J" :curves [{:kind :zth :join :straight :points [[1e-5 0.001] [0.1 1]]} {:kind :zth :points [[1e-5 0.001] [0.1 1]]}]}`)
+	s, err := C.sheet_from_edn(`{:vspice-datasheet 1 :device :mosfet :name "J" :curves [{:kind :zth :join :straight :points [[1e-5 0.001] [0.1 1]]} {:kind :zth :points [[1e-5 0.001] [0.1 1]]}]}`)
 	testing.expect(t, err == "", err)
 	testing.expect(t, s.curves[0].straight && !s.curves[1].straight)
 	text := C.sheet_to_edn(&s)
@@ -299,7 +299,7 @@ value_limits_bound_the_model :: proc(t: ^testing.T) {
 	s2, err := C.sheet_from_edn(C.sheet_to_edn(&s))
 	defer delete(s2.values)
 	testing.expectf(t, err == "" && len(s2.values) == 1 && s2.values[0].value[.Typ] == 0.041 && s2.values[0].value[.Max] == 0.06 && !C.value_has(s2.values[0], .Min), "%q %v", err, s2.values[:])
-	s3, err3 := C.sheet_from_edn(`{:spicy-datasheet 1 :device :mosfet :name "Y" :values [{:kind :vsd :value -1.0 :id -1.0}]}`)
+	s3, err3 := C.sheet_from_edn(`{:vspice-datasheet 1 :device :mosfet :name "Y" :values [{:kind :vsd :value -1.0 :id -1.0}]}`)
 	defer delete(s3.values)
 	testing.expectf(t, err3 == "" && len(s3.values) == 1 && s3.values[0].value[.Typ] == -1, "%q %v", err3, s3.values[:])
 }

@@ -1,4 +1,4 @@
-package spicy
+package vspice
 
 import "core:math"
 import "core:strings"

@@ -1,10 +1,10 @@
-package spicy
+package vspice
 
 import "core:fmt"
 import "core:math"
 import "core:strings"
 
-// A device's datasheet as spicy keeps it, to make the device's model from: its values (Vth,
+// A device's datasheet as Vspice keeps it, to make the device's model from: its values (Vth,
 // Rds(on), capacitances …, each with its test conditions) and its curves (points, with the
 // picture they were read from), saved as <name>.datasheet.edn (datasheet.odin: the datasheet
 // documents linked to parts). The device (Device_Def, at the
@@ -12,14 +12,14 @@ import "core:strings"
 // makes, fits, writes and checks its model. A part of the second polarity (P-channel …) is
 // given by magnitudes (Vth 2 V, not -2 V), its conditions too.
 //
-//   {:spicy-datasheet 1 :device :mosfet :name "XY100N04" :polarity :n :desc "40 V, 1.5 mΩ"
+//   {:vspice-datasheet 1 :device :mosfet :name "XY100N04" :polarity :n :desc "40 V, 1.5 mΩ"
 //    :datasheet "…pdf"
 //    :values [{:kind :vth :value 2.8 :id 250e-6} {:kind :rdson :value 1.5e-3 :vgs 10 :id 50} …]
 //    :curves [{:kind :transfer :vds 5 :tj 25 :points [[3 0.8] [4 20] …]
 //              :image {:file "transfer.png" :x [px val px val] :y [px val px val] :xlog false :ylog true}} …]
 //    :model {…}}   ; the last fit (the device's)
 //
-// (A {:spicy-mosfet 1 :channel :p …} file, as the first ones were, reads as a MOSFET's.)
+// (A {:vspice-mosfet 1 :channel :p …} file, as the first ones were, reads as a MOSFET's.)
 
 Sheet_Value_Kind :: enum u8 {Vth, Rdson, Gfs, Bvdss, Idss, Rg, Ciss, Coss, Crss, Qg, Qgs, Qgd, Vsd, Trr, Qrr, Rthjc}
 
@@ -264,17 +264,17 @@ num4 :: proc(v: Edn) -> (out: [4]f64) {
 sheet_from_edn :: proc(text: string) -> (s: Datasheet, err: string) {
 	m, perr := edn_parse(text, context.temp_allocator)
 	if len(perr) > 0 do return {}, perr
-	if m.kind != .Map do return {}, "not a spicy datasheet file (no :spicy-datasheet)"
+	if m.kind != .Map do return {}, "not a Vspice datasheet file (no :vspice-datasheet)"
 	switch {
-	case edn_has(m, "spicy-datasheet"):
+	case edn_has(m, "vspice-datasheet"):
 		d, ok := device_by_name(edn_str(m, "device"))
 		if !ok do return {}, tcat("unknown :device ", edn_str(m, "device"), " (", device_names(), ")")
 		s.device = d
 		s.p_type = edn_str(m, "polarity") == "p"
-	case edn_has(m, "spicy-mosfet"):
+	case edn_has(m, "vspice-mosfet"):
 		s.device = .Mosfet
 		s.p_type = edn_str(m, "channel") == "p"
-	case: return {}, "not a spicy datasheet file (no :spicy-datasheet)"
+	case: return {}, "not a Vspice datasheet file (no :vspice-datasheet)"
 	}
 	s.name = strings.clone(edn_str(m, "name"))
 	s.desc = strings.clone(edn_str(m, "desc"))
@@ -339,7 +339,7 @@ sheet_from_edn :: proc(text: string) -> (s: Datasheet, err: string) {
 
 sheet_to_edn :: proc(s: ^Datasheet) -> string {
 	m := emap()
-	emap_put(&m, "spicy-datasheet", ei(1))
+	emap_put(&m, "vspice-datasheet", ei(1))
 	emap_put(&m, "device", ek(device_def(s.device).name))
 	emap_put(&m, "name", es(s.name))
 	emap_put(&m, "polarity", ek("p" if s.p_type else "n"))
@@ -388,7 +388,7 @@ sheet_to_edn :: proc(s: ^Datasheet) -> string {
 @(private = "file")
 sheet_edn_text :: proc(m: Edn, device: string) -> string {
 	b := strings.builder_make(context.temp_allocator)
-	strings.write_string(&b, tcat(";; a ", device, "'s datasheet values and curves (spicy: Place › Model from datasheet)\n", generated_line(";;"), "{"))
+	strings.write_string(&b, tcat(";; a ", device, "'s datasheet values and curves (Vspice: Place › Model from datasheet)\n", generated_line(";;"), "{"))
 	for i := 0; i + 1 < len(m.items); i += 2 {
 		if i > 0 do strings.write_string(&b, "\n ")
 		edn_write(&b, m.items[i])

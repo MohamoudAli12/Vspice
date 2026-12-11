@@ -1,4 +1,4 @@
-package spicy
+package vspice
 
 import "base:runtime"
 import "core:c"
@@ -16,9 +16,9 @@ import "lua_plugin/lualex"
 // int or bool) and the parameters in a table named block, and has a main function; see
 // src/lua_plugin/block.odin for what the simulator calls.
 //
-// It runs in spicy's plugin, an OSDI library with Lua inside (src/lua_plugin): ngspice and
-// VACASK load it, spicy too, to check a block (the same sandbox and opening the simulator
-// uses). spicy embeds it and writes it to the state folder. A block is a library entry of type
+// It runs in Vspice's plugin, an OSDI library with Lua inside (src/lua_plugin): ngspice and
+// VACASK load it, Vspice too, to check a block (the same sandbox and opening the simulator
+// uses). Vspice embeds it and writes it to the state folder. A block is a library entry of type
 // LUA_TYPE with ports (its inputs, then its outputs), as a Verilog-A module is
 // (device_files.odin): imported files are in the data folder's models/, a schematic keeps a
 // copy of the ones it uses.
@@ -27,7 +27,7 @@ LUA_TYPE :: "LUA"
 LUA_EXTS := []string{"lua"}
 
 // The plugin as built (make plugin); empty in a build without it.
-LUA_PLUGIN :: #load("../build/spicy_lua.osdi", string) or_else ""
+LUA_PLUGIN :: #load("../build/vspice_lua.osdi", string) or_else ""
 
 entry_is_lua :: proc(e: ^Lib_Entry) -> bool {return e != nil && e.model_type == LUA_TYPE}
 
@@ -68,12 +68,12 @@ lua_plugin :: proc() -> (path, err: string) {
 	p.tried = true
 	context.allocator = runtime.heap_allocator()
 	if len(LUA_PLUGIN) == 0 {
-		p.err = "this spicy was built without the Lua plugin (make plugin, then make)"
+		p.err = "this Vspice was built without the Lua plugin (make plugin, then make)"
 		return p.path, p.err
 	}
 	h := hash.fnv64a(transmute([]u8)string(LUA_PLUGIN))
 	dir := path_join(state_dir(), "plugins")
-	name := fmt.tprintf("spicy_lua-%016x.osdi", h)
+	name := fmt.tprintf("vspice_lua-%016x.osdi", h)
 	p.path = strings.clone(path_join(dir, name))
 	if !file_exists(p.path) {
 		os.make_directory_all(dir)
@@ -84,7 +84,7 @@ lua_plugin :: proc() -> (path, err: string) {
 		}
 		// the older ones (a file a simulator has loaded stays until it ends)
 		_, old := list_dir(dir, {"osdi"})
-		for f in old do if f != name && strings.has_prefix(f, "spicy_lua-") do os.remove(path_join(dir, f))
+		for f in old do if f != name && strings.has_prefix(f, "vspice_lua-") do os.remove(path_join(dir, f))
 	}
 	if strings.contains_any(p.path, " \t\"") {
 		p.err = strings.clone(tcat("the state folder's path has a space or a quote, which ngspice cannot read in a netlist: ", p.path))
@@ -96,9 +96,9 @@ lua_plugin :: proc() -> (path, err: string) {
 		return p.path, p.err
 	}
 	p.lib = lib
-	sym, found := dynlib.symbol_address(lib, "spicy_lua_check")
+	sym, found := dynlib.symbol_address(lib, "vspice_lua_check")
 	if !found {
-		p.err = strings.clone(tcat(p.path, " has no spicy_lua_check"))
+		p.err = strings.clone(tcat(p.path, " has no vspice_lua_check"))
 		return p.path, p.err
 	}
 	p.check = auto_cast sym
@@ -143,7 +143,7 @@ lua_trust :: proc(text: string) {
 lua_is_trusted :: proc(text: string) -> bool {return S.lua_full && lua_trusted_texts[hash.fnv64a(transmute([]u8)text)]}
 
 // The trusted hashes for the plugin, in the state folder's lua/trusted (none without
-// :lua-full-access): only spicy writes it, so a netlist cannot give a block all of Lua.
+// :lua-full-access): only Vspice writes it, so a netlist cannot give a block all of Lua.
 @(private = "file")
 lua_trust_write :: proc() {
 	@(static) written: string
@@ -521,7 +521,7 @@ lua_use :: proc(e: ^Lib_Entry, value: string, vacask: bool, nl: ^Netlist) -> (mo
 		fmt.sbprintf(&b, " p%d=%s", pi + 1, x)
 	}
 	model = tcat("lua_", lower(e.shown))
-	desc := fmt.tprintf("spicy_lua_%d_%d", len(ch.inputs), len(ch.outputs))
+	desc := fmt.tprintf("vspice_lua_%d_%d", len(ch.inputs), len(ch.outputs))
 	model_line = fmt.tprintf("model %s %s", model, desc) if vacask else fmt.tprintf(".model %s %s", model, desc)
 	return model, model_line, strings.to_string(b), ""
 }
@@ -914,7 +914,7 @@ lua_boilerplate :: proc(name: string, inputs, outputs: []Lua_New_Pin, params: []
 		}
 		strings.write_string(b, " }" if len(pins) > 0 else "}")
 	}
-	fmt.sbprintf(&b, "-- %s: a Lua block of spicy. Save the file: spicy checks it and updates the part.\n", name)
+	fmt.sbprintf(&b, "-- %s: a Lua block of Vspice. Save the file: Vspice checks it and updates the part.\n", name)
 	strings.write_string(&b, `--
 -- The simulator (ngspice or VACASK) calls main at every time point it tries. Pins are
 -- voltages to ground, typed:
@@ -927,7 +927,7 @@ lua_boilerplate :: proc(name: string, inputs, outputs: []Lua_New_Pin, params: []
 --
 -- Available: math, string, table, utf8, print (to the simulator's log), the clock (os.clock,
 -- os.time, os.date), reading files (io.open, io.lines) and modules (require "name": name.lua)
--- in the schematic's folder and your models folder (spicy.dir, spicy.lib). Read data files
+-- in the schematic's folder and your models folder (vspice.dir, vspice.lib). Read data files
 -- in setup. Not available: other files, programs, load … (settings.edn :simulation
 -- :lua-full-access gives your own blocks all of Lua). A call may run up to 10 million
 -- instructions.

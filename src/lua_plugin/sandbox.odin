@@ -9,7 +9,7 @@ import "core:strings"
 import "lua"
 import "lualex"
 
-// The sandbox a Lua block runs in, in spicy (to check it) and in the simulator (to run it):
+// The sandbox a Lua block runs in, in Vspice (to check it) and in the simulator (to run it):
 // - Lua's base, math, string, table and utf8 libraries; of os only the clock (os.clock,
 //   os.time, os.date, os.difftime); of io only reading (io.open for "r", io.lines) files in
 //   its folders (the schematic's copies of its files, emb, first: what it was simulated with;
@@ -23,7 +23,7 @@ import "lualex"
 // A trusted block (full: the user's own, with settings.edn :simulation :lua-full-access) has
 // all of Lua, and the same limits of memory and instructions; its relative paths in io.open
 // and io.lines are looked for in the folders too (a new file: in dir). print writes to the
-// simulator's log; the global spicy = {dir =, lib =} names the folders.
+// simulator's log; the global Vspice = {dir =, lib =} names the folders.
 
 MEM_LIMIT :: 64 * 1024 * 1024
 STEP_BUDGET :: 10_000_000 // instructions per call of step / max_step
@@ -41,8 +41,8 @@ IO_ALLOWED := [?]string{"open", "lines"}
 WHY :: "a block reads files only in the schematic's folder and your models folder, and runs no programs or other code; settings.edn :simulation :lua-full-access lets your own blocks use all of Lua"
 
 // What check mode raises for a file that is not there (the check is not where the run is: a
-// data file beside the schematic is not found by spicy's check, and that is no error).
-MISSING :: "spicy: missing file "
+// data file beside the schematic is not found by Vspice's check, and that is no error).
+MISSING :: "Vspice: missing file "
 
 // Globals taken out of the base library.
 @(private = "file")
@@ -56,7 +56,7 @@ Sandbox :: struct {
 	user:   rawptr, // the owner's (a device instance)
 	// set before sandbox_init:
 	full:   bool, // all of Lua (a trusted block)
-	check:  bool, // spicy's check: a missing file raises MISSING
+	check:  bool, // Vspice's check: a missing file raises MISSING
 	dir:    string, // the schematic's folder ("": none)
 	lib:    string, // the user's models folder
 	emb:    string, // the schematic's copies of its blocks' files ("": none)
@@ -200,7 +200,7 @@ sb_require :: proc "c" (L: ^lua.State) -> c.int {
 		return raise(L, sb, fmt.tprintf("require: \"%s\" is no module name (letters, digits, _ and .)", name), false)
 	}
 	lua.settop(L, 1)
-	lua.getfield(L, lua.REGISTRYINDEX, "spicy.loaded")
+	lua.getfield(L, lua.REGISTRYINDEX, "vspice.loaded")
 	lua.getfield(L, 2, strings.clone_to_cstring(name, context.temp_allocator))
 	if !lua.isnil(L, -1) do return 1
 	lua.pop(L, 1)
@@ -208,7 +208,7 @@ sb_require :: proc "c" (L: ^lua.State) -> c.int {
 	file := strings.concatenate({rel, ".lua"}, context.temp_allocator)
 	real, err, missing := sandbox_resolve(sb, file)
 	if len(err) > 0 && missing && sb.check {
-		// spicy's check without the module (it is beside the schematic): a stand-in, whose
+		// Vspice's check without the module (it is beside the schematic): a stand-in, whose
 		// functions raise MISSING when called, so the block's declaration is still read
 		stand_in := `local msg = ...
 return setmetatable({}, {__index = function() return function() error(msg, 2) end end})`
@@ -243,13 +243,13 @@ sandbox_init :: proc(sb: ^Sandbox) -> bool {
 	(^^Sandbox)(lua.getextraspace(sb.L))^ = sb
 	L := sb.L
 	sb.roots = {real_path(sb.emb), real_path(sb.dir), real_path(sb.lib)} // the schematic's copies first (what it was simulated with)
-	// spicy = {dir =, lib =}
+	// Vspice = {dir =, lib =}
 	lua.createtable(L, 0, 2)
 	lua.pushstring(L, strings.clone_to_cstring(sb.dir, context.temp_allocator))
 	lua.setfield(L, -2, "dir")
 	lua.pushstring(L, strings.clone_to_cstring(sb.lib, context.temp_allocator))
 	lua.setfield(L, -2, "lib")
-	lua.setglobal(L, "spicy")
+	lua.setglobal(L, "vspice")
 	if sb.full {
 		lua.L_openlibs(L)
 		// modules from the folders first
@@ -315,7 +315,7 @@ sandbox_init :: proc(sb: ^Sandbox) -> bool {
 	lua.pop(L, 1)
 	// require: modules in the folders
 	lua.newtable(L)
-	lua.setfield(L, lua.REGISTRYINDEX, "spicy.loaded")
+	lua.setfield(L, lua.REGISTRYINDEX, "vspice.loaded")
 	lua.pushcfunction(L, sb_require)
 	lua.setglobal(L, "require")
 	lua.pushcfunction(L, sb_print)

@@ -1,6 +1,6 @@
-;; spicy schematic (EDN): the universal op-amps, inverting gain -10 on +-5 V supplies.
+;; Vspice schematic (EDN): the universal op-amps, inverting gain -10 on +-5 V supplies.
 ;; U1 (level 2, rail=0.5) clips at +-4.5 V and is slew-limited (0.5 V/us: the sine needs 0.75); U2 (level 1) is linear.
-{:spicy-schematic 1
+{:vspice-schematic 1
  :components [{:symbol "voltage" :ref "V1" :value "SIN(0 0.6 20k)" :at [0 0]}
               {:symbol "res" :ref "R1" :value "1k" :at [208 0] :rot 90}
               {:symbol "res" :ref "R2" :value "10k" :at [336 -48] :rot 90}

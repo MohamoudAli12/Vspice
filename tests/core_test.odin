@@ -1,4 +1,4 @@
-package spicy_tests
+package vspice_tests
 
 import "core:fmt"
 import "core:math"
@@ -10,8 +10,8 @@ import C "../src"
 
 // Settings, symbols and models from a throw-away config folder (never the user's).
 setup :: proc() {
-	if len(os.get_env("SPICY_CONFIG_DIR", context.temp_allocator)) == 0 {
-		os.set_env("SPICY_CONFIG_DIR", "build/testcfg")
+	if len(os.get_env("VSPICE_CONFIG_DIR", context.temp_allocator)) == 0 {
+		os.set_env("VSPICE_CONFIG_DIR", "build/testcfg")
 	}
 	// every test has its own allocator: start the globals afresh (never reuse a freed array)
 	C.symbols = {}
@@ -146,9 +146,9 @@ netlists :: proc(t: ^testing.T) {
 	testing.expect(t, strings.contains(ns.text, ".model SW SW("), ns.text)
 	nsv := C.netlist_build(&sw, vc, "sw")
 	testing.expect_value(t, len(nsv.errors), 0)
-	testing.expect(t, strings.contains(nsv.text, "load \"spicy_vsw.va\""), nsv.text)
-	testing.expect(t, strings.contains(nsv.text, "model sw spicy_vsw ron=1 roff=1000000 vt=0.5 vh=0"), nsv.text)
-	testing.expect(t, strings.contains(nsv.text, "embed \"spicy_vsw.va\" <<<FILE"), nsv.text)
+	testing.expect(t, strings.contains(nsv.text, "load \"vspice_vsw.va\""), nsv.text)
+	testing.expect(t, strings.contains(nsv.text, "model sw vspice_vsw ron=1 roff=1000000 vt=0.5 vh=0"), nsv.text)
+	testing.expect(t, strings.contains(nsv.text, "embed \"vspice_vsw.va\" <<<FILE"), nsv.text)
 	testing.expect(t, strings.contains(nsv.text, "s1 (s1_p s1_n s1_cp s1_cn) sw"), nsv.text)
 	// no ground: an error
 	s2 := one_resistor()
@@ -229,7 +229,7 @@ ltspice_import :: proc(t: ^testing.T) {
 	testing.expect(t, s.texts[0].directive)
 }
 
-// An LTspice symbol spicy does not have (a chip) is kept as a placeholder under its name (one
+// An LTspice symbol Vspice does not have (a chip) is kept as a placeholder under its name (one
 // "\\" for LTspice's two): the netlist refuses to run it, also once saved; its "? name" label
 // can be clicked (selected, moved, deleted).
 ASC_UNKNOWN :: `Version 4
@@ -409,7 +409,7 @@ D1 2 1 DZ
 	}
 }
 
-// Every item of the menu bar's menus does something: an action spicy has, its own proc, or a
+// Every item of the menu bar's menus does something: an action Vspice has, its own proc, or a
 // submenu. A line is all a "-" item is.
 @(test)
 menus_do_something :: proc(t: ^testing.T) {
@@ -443,7 +443,7 @@ symbol_defs_order :: proc(t: ^testing.T) {
 	names := []string{"d1", "d2", "d3", "d4", "d5", "d6", "d7", "d8"}
 	for n in names {
 		// (no fmt: it reads { as the start of an argument)
-		text := C.tcat(`{:name "`, n, `" :like "res" :defs "* defs `, n, `" :vacask {:line "{ref} ({A} {B}) spicy_r r={value}" :load ["spice/resistor.osdi"] :models ["model spicy_r sp_resistor"] :defs "// defs `, n, `"}}`)
+		text := C.tcat(`{:name "`, n, `" :like "res" :defs "* defs `, n, `" :vacask {:line "{ref} ({A} {B}) vspice_r r={value}" :load ["spice/resistor.osdi"] :models ["model vspice_r sp_resistor"] :defs "// defs `, n, `"}}`)
 		m, perr := C.edn_parse(text)
 		testing.expectf(t, perr == "", "%s: %s", text, perr)
 		sym, ok := C.symbol_from_edn(m, "test", "test")
@@ -452,7 +452,7 @@ symbol_defs_order :: proc(t: ^testing.T) {
 	}
 	// placed in the order d8, d7 … d1
 	b := strings.builder_make(context.temp_allocator)
-	strings.write_string(&b, `{:spicy-schematic 1 :components [`)
+	strings.write_string(&b, `{:vspice-schematic 1 :components [`)
 	for k in 0 ..< len(names) {
 		n := names[len(names) - 1 - k]
 		strings.write_string(&b, C.tcat(`{:symbol "`, n, `" :ref "R`, C.itoa(k + 1), `" :value "1k" :at [`, C.itoa(k * 128), ` 0]}`))
@@ -638,7 +638,7 @@ Q2 C2 B2 E2 QD
 // PSpice's op-amp macros with numbered ports: their roles from the comment over them, else in
 // PSpice's order, and only when the circuit shows them (an input pair at the two inputs, its
 // tail and loads at the supplies, the output apart). A comparator is one of its own, its roles
-// only from its comment; what a comment says spicy cannot read, or a circuit that is no op-amp,
+// only from its comment; what a comment says Vspice cannot read, or a circuit that is no op-amp,
 // keeps the numbers.
 @(test)
 opamp_numbered_ports :: proc(t: ^testing.T) {
@@ -683,7 +683,7 @@ RO1 9 %s 150
 		// a comparator's roles only from its comment
 		macro("CMPCONN", C.tcat("* TLC3702 VOLTAGE COMPARATOR MACROMODEL\n", pspice_head), "1 2 3 4 5", "1", "2", "3", "4", "5"),
 		macro("CMPNOTE", "* LOW POWER COMPARATOR", "1 2 3 4 5", "1", "2", "3", "4", "5"),
-		// a comment that speaks of the pins in a way spicy does not read: no guess
+		// a comment that speaks of the pins in a way Vspice does not read: no guess
 		macro("OAUNREAD", "* INPUTS ON 1 AND 2, THE NON-INVERTING ONE SECOND", "1 2 3 4 5", "1", "2", "3", "4", "5"),
 		// the "output" on the pair's drain: no op-amp
 		macro("NOTOA", "*", "1 2 3 4 5", "1", "2", "3", "4", "11"),
@@ -764,7 +764,7 @@ models_fit_their_symbol :: proc(t: ^testing.T) {
 	testing.expect(t, !C.kind_fits_symbol("Zener", diode))
 	testing.expect(t, C.kind_fits_symbol("Switching", diode))
 	testing.expect(t, C.kind_fits_symbol("LED", led))
-	testing.expect(t, C.kind_fits_symbol("D", zener)) // a model spicy has not sorted into a kind
+	testing.expect(t, C.kind_fits_symbol("D", zener)) // a model Vspice has not sorted into a kind
 }
 
 // .fra: the frequencies, the options and the errors with the correct syntax
@@ -928,7 +928,7 @@ part_params_test :: proc(t: ^testing.T) {
 	C.part_params_load(nil, "")
 }
 
-// Verilog-A: spicy's own modules are library entries with ports and parameters (desc, units,
+// Verilog-A: Vspice's own modules are library entries with ports and parameters (desc, units,
 // instance or model); the preprocessor expands CMC-style macros and takes `ifdef branches
 @(test)
 veriloga_test :: proc(t: ^testing.T) {
@@ -1161,7 +1161,7 @@ spice_expressions_test :: proc(t: ^testing.T) {
 
 @(test)
 // The waveform viewer's tables: CSV with a header, LTspice's text export of an AC analysis,
-// spicy's own Export CSV (magnitude and phase columns), and a table without a header.
+// Vspice's own Export CSV (magnitude and phase columns), and a table without a header.
 results_table_test :: proc(t: ^testing.T) {
 	setup()
 	p, err := C.results_table_parse("time,V(out),I(R1)\n0,0,1e-3\n1e-3,0.5,\"0.5e-3\"\n2e-3,0.75,0.25m\n", "t.csv")
@@ -1235,7 +1235,7 @@ link_message_test :: proc(t: ^testing.T) {
 }
 
 @(test)
-// Two spicy processes (a schematic's, a waveform viewer's) save prefs.edn: each writes what it
+// Two Vspice processes (a schematic's, a waveform viewer's) save prefs.edn: each writes what it
 // changed, and keeps what the other wrote since it read the file.
 prefs_merge_test :: proc(t: ^testing.T) {
 	setup()

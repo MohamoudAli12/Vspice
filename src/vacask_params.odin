@@ -1,4 +1,4 @@
-package spicy
+package vspice
 
 // The model parameters of VACASK's SPICE devices, aliases included (generated from the
 // device sources of VACASK 0.3.4, devices/spice/*.va, by tools/vacask_params.py: the

@@ -1,4 +1,4 @@
-package spicy
+package vspice
 
 import "core:fmt"
 import "core:slice"
@@ -131,7 +131,7 @@ Export :: struct {
 	pages:   [dynamic]^Pdf_Page,
 	paper:   [2]f32, // portrait: width, height
 	title:   string,
-	stamp:   string, // "spicy 0.9 · 2026-12-04 14:05 UTC"
+	stamp:   string, // "vspice 0.9 · 2026-12-04 14:05 UTC"
 	skipped: [dynamic]string, // parts asked for and not included, with why
 	// the text page being written, and where on it
 	text_pg: ^Pdf_Page,
@@ -150,7 +150,7 @@ page_new :: proc(e: ^Export, bg: Color) -> ^Pdf_Page {
 	return pg
 }
 
-// The header of a page: the schematic's name and, on the right, spicy and the date.
+// The header of a page: the schematic's name and, on the right, Vspice and the date.
 @(private = "file")
 page_header :: proc(e: ^Export, pg: ^Pdf_Page, fg, muted: Color) {
 	pdf_text(e.title, MARGIN, MARGIN - 4, 11, fg, .Bold)
@@ -442,7 +442,7 @@ pdf_export :: proc(d: ^Doc, o: Pdf_Options, list_skipped := false) -> (data: []u
 	now := time.now()
 	y, mo, dd := time.date(now)
 	h, mi, _ := time.clock(now)
-	e.stamp = fmt.tprintf("spicy %s  ·  %04d-%02d-%02d %02d:%02d UTC", SPICY_VERSION, y, int(mo), dd, h, mi)
+	e.stamp = fmt.tprintf("vspice %s  ·  %04d-%02d-%02d %02d:%02d UTC", VSPICE_VERSION, y, int(mo), dd, h, mi)
 	// drawn as on a screen at 100 %, in the export's colours
 	saved_theme, saved_scale := th, ui_scale
 	th, ui_scale = export_theme(o), 1

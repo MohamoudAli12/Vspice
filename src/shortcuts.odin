@@ -1,4 +1,4 @@
-package spicy
+package vspice
 
 import "core:fmt"
 import "core:strings"
@@ -108,7 +108,7 @@ ACTION_INFO := [?]Action_Info {
 	{"file/import-models", "Import many SPICE model files at once", .Global, false},
 	{"file/import-asc", "Import an LTspice schematic (.asc) as a schematic", .Global, false},
 	{"file/import-netlist", "Import a SPICE netlist as a schematic", .Global, false},
-	{"file/update-models", "Use your library's versions of the models (and Lua blocks' files) saved in the schematic that differ (as spicy --embed --update)", .Global, false},
+	{"file/update-models", "Use your library's versions of the models (and Lua blocks' files) saved in the schematic that differ (as vspice --embed --update)", .Global, false},
 	{"symbol/new", "New symbol (the symbol editor)", .Global, false},
 	{"model/datasheet", "A device's model from its datasheet's values and curves (the datasheet model editor)", .Global, false},
 	{"symbol/edit", "Edit the selected part's symbol", .Schematic, false},
@@ -118,7 +118,7 @@ ACTION_INFO := [?]Action_Info {
 	{"help/settings", "Open settings.edn", .Global, false},
 	{"help/config-folder", "Open the config folder", .Global, false},
 	{"help/diagnostics", "Diagnostics (versions, paths, environment)", .Global, false},
-	{"help/about", "About spicy", .Global, false},
+	{"help/about", "About Vspice", .Global, false},
 }
 
 @(private = "file")

@@ -1,4 +1,4 @@
-package spicy
+package vspice
 
 import "core:fmt"
 import "core:math"
@@ -25,7 +25,7 @@ import "core:time"
 // values that follow the temperature are behavioural sources of V(TJ); the body diode follows
 // it by a voltage in series (its forward voltage's temperature coefficient).
 //
-// spicy evaluates the same equations here (mos_dc, mos_caps, diode_*) to fit the datasheet:
+// Vspice evaluates the same equations here (mos_dc, mos_caps, diode_*) to fit the datasheet:
 // the level-3 channel's are ngspice's MOS3 (src/spicelib/devices/mos3/mos3load.c) with
 // GAMMA=0, no NSUB (no channel-length modulation but ETA), as are the diode's.
 

@@ -1,4 +1,4 @@
-package spicy
+package vspice
 
 import "core:fmt"
 import "core:strings"
@@ -143,7 +143,7 @@ xyce_is_table :: proc(low: string) -> bool {
 
 // The function of the translated tables: a ramp max(u, 0) with its corner rounded over
 // [-e, e] by a parabola, as ngspice rounds the corners of its tables.
-XYCE_RAMP_FUNC :: ".func spicy_ramp(u,e) {if(u < -e, 0, if(u > e, u, (u+e)*(u+e)/(4*e)))}"
+XYCE_RAMP_FUNC :: ".func vspice_ramp(u,e) {if(u < -e, 0, if(u > e, u, (u+e)*(u+e)/(4*e)))}"
 
 // An E or G source with a TABLE ("G1 a b TABLE {V(c,d)} ((x1,y1)(x2,y2)…)", PSpice's form, or
 // Xyce's "= (x1,y1) …") as a B source of the same curve (table_parse, table_corners). Xyce's
@@ -169,7 +169,7 @@ xyce_table :: proc(l: string) -> (out: string, ok: bool) {
 	}
 	b := strings.builder_make(context.temp_allocator)
 	fmt.sbprintf(&b, "B%s %s %s %s={{%.9g", f[0], f[1], f[2], "V" if lower(f[0])[0] == 'e' else "I", ys[0])
-	for c in table_corners(xs, ys) do fmt.sbprintf(&b, " + %.9g*spicy_ramp((%s)-(%.9g),%.9g)", c.dslope, expr, c.x, c.e)
+	for c in table_corners(xs, ys) do fmt.sbprintf(&b, " + %.9g*vspice_ramp((%s)-(%.9g),%.9g)", c.dslope, expr, c.x, c.e)
 	strings.write_string(&b, "}")
 	return strings.to_string(b), true
 }
@@ -177,7 +177,7 @@ xyce_table :: proc(l: string) -> (out: string, ok: bool) {
 // The expression and points of a table source, from what follows the word TABLE: "{V(c,d)}
 // ((x1,y1)(x2,y2)…)" (PSpice), "{expr} = (x1,y1) …" or "V(c,d) = …". The points are the
 // innermost (x,y) pairs, so stray brackets (vendor typos that PSpice and ngspice let through,
-// as in Microchip's MCP6021) do not matter. false: not a table spicy can read (no points, x
+// as in Microchip's MCP6021) do not matter. false: not a table Vspice can read (no points, x
 // not increasing).
 table_parse :: proc(text: string) -> (expr: string, xs, ys: []f64, ok: bool) {
 	rest := strings.trim_space(text)

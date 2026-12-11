@@ -1,5 +1,5 @@
 #+build !windows
-package spicy
+package vspice
 
 // Only Windows lets a program colour its title bar: see titlebar_windows.odin.
 titlebar_apply_all :: proc() {}

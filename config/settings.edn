@@ -1,4 +1,4 @@
-;; spicy settings (EDN). spicy reloads this file as soon as you save it.
+;; Vspice settings (EDN). Vspice reloads this file as soon as you save it.
 ;; Delete the file to get the defaults back. A setting you leave out keeps its default,
 ;; so this file can be as short as you like, e.g.  {:schematic {:grid-style :lines}}
 ;;
@@ -33,10 +33,10 @@
   :tooltips      true
   :tooltip-delay 0.5         ; seconds
   ;; the program Help > Settings, Themes and Shortcuts open their file with, e.g. "code -w",
-  ;; "gedit", "nvim" (a terminal editor runs in :terminal); nil = one spicy finds (the
-  ;; SPICY_EDITOR variable comes first)
+  ;; "gedit", "nvim" (a terminal editor runs in :terminal); nil = one Vspice finds (the
+  ;; VSPICE_EDITOR variable comes first)
   :editor        nil
-  :terminal      nil}        ; the terminal for a terminal editor or a folder, e.g. "wezterm"; nil = one spicy finds
+  :terminal      nil}        ; the terminal for a terminal editor or a folder, e.g. "wezterm"; nil = one Vspice finds
 
  ;; ---------------------------------------------------------------- schematic editor
  :schematic
@@ -112,7 +112,7 @@
   :output-dir       :beside-schematic ; a folder per schematic, named after it (test.edn: test/ with test.net,
                                       ; test.raw, test.log; fra/, mc/, step/ and vacask/ inside):
                                       ; :beside-schematic (next to the .edn), :state-folder, or in a folder
-                                      ; path such as "/tmp/spicy"
+                                      ; path such as "/tmp/vspice"
   :probe-after-run  true              ; after a run the mouse probes the schematic (Esc returns to editing)
   :run-on-save      false             ; run again every time the schematic is saved
   :load-last-results false            ; on opening a schematic, show its last run's results (from its run
@@ -129,7 +129,7 @@
 
  ;; Simulators. {netlist} {raw} {log} {dir} in :command are replaced by paths; the command runs
  ;; in {dir} (the run folder). The command may be a full path, e.g. "/opt/vacask/bin/vacask".
- ;;   :dialect   :spice (ngspice, Xyce, …) or :vacask (VACASK's own netlist language; spicy
+ ;;   :dialect   :spice (ngspice, Xyce, …) or :vacask (VACASK's own netlist language; Vspice
  ;;              translates parts, models, sources and .tran/.ac/.dc/.op/.param for it)
  ;;   :raw       :single (one raw file, {raw}) or :per-analysis (every *.raw file in {dir})
  ;;   :lines     extra lines for every netlist of this simulator
@@ -156,7 +156,7 @@
             :pin-current    "I{cur}({ref})"
             :source-current "I({ref})"}
   ;; VACASK (https://codeberg.org/arpadbuermen/VACASK). Device currents are measured with
-  ;; 0 V sense sources that spicy adds in series with the pins (:sense-currents).
+  ;; 0 V sense sources that Vspice adds in series with the pins (:sense-currents).
   :vacask  {:name           "VACASK"
             :dialect        :vacask
             :raw            :per-analysis

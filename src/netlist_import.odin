@@ -1,11 +1,11 @@
-package spicy
+package vspice
 
 import "core:fmt"
 import "core:strings"
 
 // SPICE netlists (.cir .net .sp …) opened as schematics: every element becomes a part, every
 // pin gets a short wire with a net label named after its node (ground for node 0), and the
-// dot commands (.model .tran .options .subckt …) go into one SPICE directive. Elements spicy
+// dot commands (.model .tran .options .subckt …) go into one SPICE directive. Elements Vspice
 // has no symbol for stay as netlist lines in that directive; their nodes still connect,
 // because the labels carry the original node names.
 
@@ -208,7 +208,7 @@ netlist_import :: proc(text: string) -> (s: Schematic, warnings: [dynamic]string
 		if p.sym == nil || nn == 0 || len(f) < nn + 1 {
 			append(&directives, t)
 			// K (coupled inductors) has no pins: a directive line is its place, as in LTspice
-			// F, H and W name the voltage source whose current controls them: spicy's parts have
+			// F, H and W name the voltage source whose current controls them: Vspice's parts have
 			// their own (between CP and CN), so the line stays as written, and runs as it is
 			if kind == 'f' || kind == 'h' || kind == 'w' do continue
 			if kind != 'k' do append(&warnings, fmt.tprintf("%s: kept as a netlist line in the directive (no symbol for it)", f[0]))
@@ -269,7 +269,7 @@ netlist_import :: proc(text: string) -> (s: Schematic, warnings: [dynamic]string
 	if len(directives) > 0 {
 		append(&s.texts, Text{pos = {0, snap(y + row_h + 48)}, text = strings.clone(strings.join(directives[:], "\n", context.temp_allocator)), directive = true})
 	}
-	if len(s.comps) == 0 do append(&warnings, "no elements spicy could draw: everything is in the directive")
+	if len(s.comps) == 0 do append(&warnings, "no elements Vspice could draw: everything is in the directive")
 	return s, warnings, ""
 }
 

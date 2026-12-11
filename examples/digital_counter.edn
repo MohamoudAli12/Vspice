@@ -1,6 +1,6 @@
-;; spicy schematic (EDN): a 3-bit ripple counter of T flip-flops (each toggles on the rising
+;; Vspice schematic (EDN): a 3-bit ripple counter of T flip-flops (each toggles on the rising
 ;; edge of the one before's QN), and an AND gate that is high on 3 and 7 (q0 and q1)
-{:spicy-schematic 1
+{:vspice-schematic 1
  :components [{:symbol "voltage" :ref "VCLK" :value "PULSE(0 5 100n 5n 5n 495n 1u)" :at [96 80]}
               {:symbol "voltage" :ref "VHI" :value "5" :at [96 272]}
               {:symbol "tff" :ref "U1" :value "tff" :at [192 0]}

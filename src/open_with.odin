@@ -1,14 +1,14 @@
-package spicy
+package vspice
 
 import "core:log"
 import "core:os"
 import "core:strings"
 
-// Opening spicy's text files (settings.edn, themes.edn …) and folders for the user. Windows
+// Opening Vspice's text files (settings.edn, themes.edn …) and folders for the user. Windows
 // and macOS have a program for each; on Linux xdg-open goes by the desktop's choice, and
 // without a desktop (a tiling window manager) that may be none, or a word processor for plain
-// text: nothing seems to happen. So on Linux spicy looks for a program itself:
-//   a text file: SPICY_EDITOR, :ui :editor of settings.edn, a text editor with a window (VS Code, Zed, gedit, Kate …), then
+// text: nothing seems to happen. So on Linux Vspice looks for a program itself:
+//   a text file: VSPICE_EDITOR, :ui :editor of settings.edn, a text editor with a window (VS Code, Zed, gedit, Kate …), then
 //     $VISUAL, $EDITOR, nvim, vim or nano in a terminal ($TERMINAL, WezTerm, kitty …);
 //   a folder: a file manager, else a terminal in the folder;
 // and xdg-open when it finds none. "" when a program was started, else why not.
@@ -29,7 +29,7 @@ start :: proc(cmd: []string) -> bool {
 	return true
 }
 
-// A command in a terminal window; cwd: the folder it starts in ("": as spicy's).
+// A command in a terminal window; cwd: the folder it starts in ("": as Vspice's).
 @(private = "file")
 in_terminal :: proc(cmd: []string, cwd := "") -> bool {
 	terms := make([dynamic]string, context.temp_allocator)
@@ -85,12 +85,12 @@ in_terminal :: proc(cmd: []string, cwd := "") -> bool {
 // A text file in an editor.
 open_text_file :: proc(path: string) -> string {
 	if !file_exists(path) do return tcat("not found: ", path)
-	if e := os.get_env("SPICY_EDITOR", context.temp_allocator); len(e) > 0 {
+	if e := os.get_env("VSPICE_EDITOR", context.temp_allocator); len(e) > 0 {
 		cmd := make([dynamic]string, context.temp_allocator)
 		append(&cmd, ..strings.fields(e, context.temp_allocator))
 		append(&cmd, path)
 		if start(cmd[:]) do return ""
-		return tcat("cannot run SPICY_EDITOR (", e, ")")
+		return tcat("cannot run VSPICE_EDITOR (", e, ")")
 	}
 	// :ui :editor of settings.edn: a terminal editor (nvim, emacs -nw …) in a terminal
 	if f := strings.fields(S.editor, context.temp_allocator); len(f) > 0 {
@@ -133,7 +133,7 @@ open_text_file :: proc(path: string) -> string {
 			if in_terminal(cmd[:], dir_name(path)) do return ""
 		}
 		if start({"xdg-open", path}) do return ""
-		return tcat("no text editor found to open ", path, " (set SPICY_EDITOR)")
+		return tcat("no text editor found to open ", path, " (set VSPICE_EDITOR)")
 	}
 }
 

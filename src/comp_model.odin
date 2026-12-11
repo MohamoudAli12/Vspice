@@ -1,11 +1,11 @@
-package spicy
+package vspice
 
 import "core:log"
 import "core:strings"
 
 // Show SPICE model (a part's right-click menu, Edit › SPICE model): the card the netlist takes
 // for the part's value, found as the netlist finds it (the schematic's directives and .include
-// files, the copies saved in it, the libraries, spicy's defaults), with the models and
+// files, the copies saved in it, the libraries, Vspice's defaults), with the models and
 // subcircuits it uses after it, in a text window. A device's part (a Lua block, a Verilog-A
 // module: device_files.odin) shows its code: Show Lua code.
 
@@ -67,7 +67,7 @@ comp_model_text :: proc(s: ^Schematic, ci: int, sim: ^Simulator_Def, base_dir: s
 	}
 	if sym.editor == .Model do for dm in DEFAULT_MODEL_CARDS do if dm[0] == name {
 		note := "" if S.default_models else " (off in the settings: the netlist does not have it)"
-		return title, tcat("* ", f[0], ", spicy's default card", note, "\n", dm[1], "\n"), ""
+		return title, tcat("* ", f[0], ", Vspice's default card", note, "\n", dm[1], "\n"), ""
 	}
 	return "", "", tcat(c.ref, ": model ", f[0], " not found (File › Import SPICE model…, or a .model / .include directive)")
 }

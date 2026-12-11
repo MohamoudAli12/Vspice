@@ -1,11 +1,11 @@
-package spicy
+package vspice
 
 import "core:fmt"
 import "core:strings"
 
 // A device model made from its datasheet, checked on the simulators: netlist lines (sources,
-// the part, an analysis) run on each simulator spicy knows, their results compared with
-// spicy's own (Check_Row, a line of the check's report). The devices' benches use these.
+// the part, an analysis) run on each simulator Vspice knows, their results compared with
+// Vspice's own (Check_Row, a line of the check's report). The devices' benches use these.
 
 Bench_Out :: struct {
 	x:      []f64,
@@ -101,9 +101,9 @@ check_rows_text :: proc(rows: []Check_Row) -> string {
 		if len(r.fail) > 0 {
 			strings.write_string(&b, fmt.tprintf("%-8s %-28s %s\n", r.sim, r.what, r.fail))
 		} else if r.unit == "%" {
-			strings.write_string(&b, fmt.tprintf("%-8s %-28s %.3g %% from spicy's\n", r.sim, r.what, r.err))
+			strings.write_string(&b, fmt.tprintf("%-8s %-28s %.3g %% from Vspice's\n", r.sim, r.what, r.err))
 		} else {
-			strings.write_string(&b, fmt.tprintf("%-8s %-28s %.3g %s from spicy's\n", r.sim, r.what, r.err, r.unit))
+			strings.write_string(&b, fmt.tprintf("%-8s %-28s %.3g %s from Vspice's\n", r.sim, r.what, r.err, r.unit))
 		}
 	}
 	return strings.to_string(b)

@@ -134,7 +134,7 @@ block_open :: proc(b: ^Block, text, name: string, values: []f64 = nil, given: []
 	b.ref_try = lua.NOREF
 	b.outs = make([]f64, len(b.spec.outputs))
 	b.max_step = math.inf_f64(1)
-	// (spicy's check of a trusted block runs none of its code but the file: setup and main may
+	// (Vspice's check of a trusted block runs none of its code but the file: setup and main may
 	// write files or run programs, which only the simulation should do)
 	if b.spec.has_setup && !(b.sb.check && b.sb.full) {
 		lua.getglobal(L, "setup")

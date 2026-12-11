@@ -19,7 +19,7 @@ for m in mods:
         if tg.lower() in model: model.add(al.lower())
     mn=re.search(r'module\s+(\w+)',t).group(1)
     out.append((mn,sorted(model)))
-print("package spicy\n")
+print("package vspice\n")
 print("// The model parameters of VACASK's SPICE devices, aliases included (generated from the")
 print("// device sources of VACASK 0.3.4, devices/spice/*.va, by tools/vacask_params.py: the")
 print("// parameters that are neither instance parameters nor text, as BSIM4's version is). A")

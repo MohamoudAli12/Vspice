@@ -1,12 +1,12 @@
-package spicy
+package vspice
 
 import "core:os"
 import "core:strconv"
 import "core:strings"
 
-// The model index: what spicy knows of each model library without its cards – the names,
+// The model index: what Vspice knows of each model library without its cards – the names,
 // kinds, ports and pins of its models and subcircuits, the file's size and time. Starting,
-// spicy reads it instead of every library (thousands of imported parts: 25 MB of cards), and
+// Vspice reads it instead of every library (thousands of imported parts: 25 MB of cards), and
 // a part's cards when they are first needed (entry_load). A file whose size or time differs
 // is read in full again, and the index written anew.
 //
@@ -17,7 +17,7 @@ import "core:strings"
 // (the number goes up when what it keeps is worked out differently: 4-5, op-amps of transistors no
 // longer sorted as transistors, PSpice's op-amps with numbered ports named In+ In- V+ V- Out; 6,
 // the blocks a vendor's file has and its part does not use are inner: subckts_not_parts)
-MODEL_INDEX_HEAD :: "spicy model index 6"
+MODEL_INDEX_HEAD :: "Vspice model index 6"
 
 Index_Entry :: struct {
 	name, shown, model_type, dev, src, cat: string,

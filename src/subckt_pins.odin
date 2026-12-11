@@ -1,4 +1,4 @@
-package spicy
+package vspice
 
 import "core:fmt"
 import "core:strings"
@@ -129,7 +129,7 @@ subckt_info :: proc(e: ^Lib_Entry, lines: []string, i: int) {
 	// an op-amp macro with numbered ports (PSpice's: In+ In- V+ V- Out): from the comment over it
 	// and its circuit, not from the numbers
 	if len(ports) == 5 && pins_are_ports(e) {
-		// PSpice's order only where nothing over it speaks of its pins: a comment spicy could not
+		// PSpice's order only where nothing over it speaks of its pins: a comment Vspice could not
 		// read ("-IN +IN …") may give another order, and the circuit shows which ports are the
 		// inputs but not which one inverts
 		order, found := opamp_comment_roles(lines[over:i])

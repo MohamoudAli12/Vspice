@@ -1,4 +1,4 @@
-package spicy
+package vspice
 
 import "base:runtime"
 import "core:fmt"
@@ -8,13 +8,13 @@ import "core:strings"
 // Verilog-A devices: modules in .va files, run on VACASK (it compiles them with OpenVAF when
 // it loads them). A module is a library entry of type VA_TYPE with ports, as a subcircuit is:
 // a part's value names it, its pins meet the ports by name, the part dialog edits its
-// parameters, and a schematic keeps a copy of its file. spicy's own are in models/veriloga;
+// parameters, and a schematic keeps a copy of its file. Vspice's own are in models/veriloga;
 // imported ones in the data folder's models/ (import_model_file).
 
 VA_TYPE :: "VA"
 VA_EXTS := []string{"va", "vams"}
 
-// spicy's own Verilog-A devices (their symbols are in symbols/standard.edn)
+// Vspice's own Verilog-A devices (their symbols are in symbols/standard.edn)
 VA_BUILTIN := #load_directory("../models/veriloga")
 
 // The headers OpenVAF has built in: never looked for beside the file.
@@ -63,7 +63,7 @@ va_parse_into :: proc(list: ^[dynamic]Lib_Entry, text: string, origin: Lib_Origi
 }
 
 // The `include lines of a Verilog-A file replaced by the files they name (from dir, the file's
-// folder), so that the copy spicy keeps stands alone; OpenVAF's own headers stay as they are.
+// folder), so that the copy Vspice keeps stands alone; OpenVAF's own headers stay as they are.
 // missing: the files not found (their lines stay).
 va_inline_includes :: proc(text, dir: string, depth := 0) -> (out: string, missing: []string) {
 	b := strings.builder_make(context.temp_allocator)
@@ -86,7 +86,7 @@ va_inline_includes :: proc(text, dir: string, depth := 0) -> (out: string, missi
 		}
 		sub, m2 := va_inline_includes(cr_only_lines(inc), dir_of(p), depth + 1)
 		append(&miss, ..m2)
-		fmt.sbprintf(&b, "// `include \"%s\" (copied in by spicy)\n%s", name, sub)
+		fmt.sbprintf(&b, "// `include \"%s\" (copied in by Vspice)\n%s", name, sub)
 		if !strings.has_suffix(sub, "\n") do strings.write_byte(&b, '\n')
 	}
 	return strings.to_string(b), miss[:]
@@ -109,7 +109,7 @@ va_std_header :: proc(name: string) -> bool {
 	return false
 }
 
-// ---- the preprocessor: comments out, `define / `ifdef … expanded (what spicy reads of a
+// ---- the preprocessor: comments out, `define / `ifdef … expanded (what Vspice reads of a
 // file: its modules, ports and parameters; CMC models declare their parameters with macros)
 
 @(private = "file")
@@ -193,7 +193,7 @@ va_preprocess :: proc(text: string) -> string {
 		case "endif":
 			if len(conds) > 0 do pop(&conds)
 		case "include", "timescale", "resetall", "default_discipline", "default_transition", "celldefine", "endcelldefine":
-		// nothing spicy reads
+		// nothing Vspice reads
 		case:
 			// a macro used at the start of a line (a CMC model's "`MPRnb(…)")
 			if active(conds[:]) {

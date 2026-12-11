@@ -1,4 +1,4 @@
-package spicy_tests
+package vspice_tests
 
 import os "core:os"
 import "core:strings"
@@ -7,7 +7,7 @@ import "core:time"
 import C "../src"
 
 // Raw files are read in two steps: the headers when a run finishes, a vector's values when they
-// are first needed, after a check of the free memory (SPICY_FREE_MEMORY stands for it here).
+// are first needed, after a check of the free memory (VSPICE_FREE_MEMORY stands for it here).
 
 // A binary raw file of a transient: time, v(out), i(v1), v(in) at 4 points (v(out) = 10 i,
 // i(v1) = -i, v(in) = 5), then an operating point (one point: v(out) = 7).
@@ -45,7 +45,7 @@ read_fresh :: proc(t: ^testing.T, data: []u8) -> [dynamic]C.Plot {
 @(test)
 raw_values_read_when_needed :: proc(t: ^testing.T) {
 	setup()
-	os.unset_env("SPICY_FREE_MEMORY")
+	os.unset_env("VSPICE_FREE_MEMORY")
 	plots := read_fresh(t, raw_binary())
 	testing.expect_value(t, len(plots), 2)
 	p := &plots[0]
@@ -76,10 +76,10 @@ raw_values_read_when_needed :: proc(t: ^testing.T) {
 @(test)
 raw_memory_check :: proc(t: ^testing.T) {
 	setup()
-	defer os.unset_env("SPICY_FREE_MEMORY")
+	defer os.unset_env("VSPICE_FREE_MEMORY")
 	ng := C.simulator_def("ngspice")
 	// v(out) and the time: 2 × 4 points × 8 bytes = 64 bytes
-	os.set_env("SPICY_FREE_MEMORY", "40")
+	os.set_env("VSPICE_FREE_MEMORY", "40")
 	plots := read_fresh(t, raw_binary())
 	p := &plots[0]
 	testing.expect(t, !C.plot_load_for(p, []string{"V(out)"}, nil, ng), "64 bytes were read with 40 free")
@@ -92,7 +92,7 @@ raw_memory_check :: proc(t: ^testing.T) {
 	testing.expect(t, strings.has_prefix(r.err, "Not loaded:"), r.err)
 	testing.expect_value(t, len(C.raw_notes_take()), 0)
 	// more than half of the free memory: read, with a warning
-	os.set_env("SPICY_FREE_MEMORY", "100")
+	os.set_env("VSPICE_FREE_MEMORY", "100")
 	plots = read_fresh(t, raw_binary())
 	p = &plots[0]
 	testing.expect(t, C.plot_load_for(p, []string{"V(out)"}, nil, ng))
@@ -101,7 +101,7 @@ raw_memory_check :: proc(t: ^testing.T) {
 	testing.expect_value(t, len(notes), 1)
 	if len(notes) == 1 do testing.expect(t, strings.has_prefix(notes[0], "Loaded time, v(out) of raw_test.raw: 64 B of memory, more than half of the 100 B"), notes[0])
 	// half or less: no warning
-	os.set_env("SPICY_FREE_MEMORY", "1000")
+	os.set_env("VSPICE_FREE_MEMORY", "1000")
 	testing.expect(t, C.plot_load_all(p))
 	testing.expect_value(t, len(C.raw_notes_take()), 0)
 }
@@ -110,7 +110,7 @@ raw_memory_check :: proc(t: ^testing.T) {
 @(test)
 raw_file_rewritten :: proc(t: ^testing.T) {
 	setup()
-	os.unset_env("SPICY_FREE_MEMORY")
+	os.unset_env("VSPICE_FREE_MEMORY")
 	plots := read_fresh(t, raw_binary())
 	data := raw_binary()
 	testing.expect(t, os.write_entire_file_from_bytes(RAW_PATH, data[:len(data) - 8]) == nil)
@@ -123,7 +123,7 @@ raw_file_rewritten :: proc(t: ^testing.T) {
 @(test)
 raw_ascii_file :: proc(t: ^testing.T) {
 	setup()
-	os.unset_env("SPICY_FREE_MEMORY")
+	os.unset_env("VSPICE_FREE_MEMORY")
 	text := strings.concatenate({RAW_ASCII, "\n", RAW_ASCII}, context.temp_allocator)
 	plots := read_fresh(t, transmute([]u8)text)
 	testing.expect_value(t, len(plots), 2)
@@ -137,7 +137,7 @@ raw_ascii_file :: proc(t: ^testing.T) {
 @(test)
 raw_points_not_said :: proc(t: ^testing.T) {
 	setup()
-	os.unset_env("SPICY_FREE_MEMORY")
+	os.unset_env("VSPICE_FREE_MEMORY")
 	text := string(raw_binary())
 	text = text[:strings.index(text[1:], "Title:") + 1] // the transient alone
 	text, _ = strings.replace(text, "No. Points: 4\n", "No. Points:                   \n", 1, context.temp_allocator)
@@ -154,7 +154,7 @@ raw_points_not_said :: proc(t: ^testing.T) {
 @(test)
 raw_background_read :: proc(t: ^testing.T) {
 	setup()
-	os.unset_env("SPICY_FREE_MEMORY")
+	os.unset_env("VSPICE_FREE_MEMORY")
 	C.raw_background, C.raw_quick = true, 0
 	defer {
 		// no reading left running (its arrays are this test's)
@@ -214,7 +214,7 @@ raw_wait :: proc() -> bool {
 @(test)
 raw_growing_file :: proc(t: ^testing.T) {
 	setup()
-	os.unset_env("SPICY_FREE_MEMORY")
+	os.unset_env("VSPICE_FREE_MEMORY")
 	full := string(raw_binary())
 	full = full[:strings.index(full[1:], "Title:") + 1] // the transient alone
 	header := full[:strings.index(full, "Binary:\n") + 8]

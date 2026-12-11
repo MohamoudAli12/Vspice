@@ -1,4 +1,4 @@
-package spicy
+package vspice
 
 import "base:runtime"
 import "core:fmt"
@@ -10,7 +10,7 @@ import "core:strings"
 // .step run with them (.step param run 1 100 1), each run with its own numbers.
 //   mc(x, y)   x·(1 ± y), uniform          flat(x)   −x … x, uniform
 //   gauss(x)   normal, mean 0, σ = x       wc(x, y)  x·(1 − y) or x·(1 + y): the worst cases
-// spicy draws the numbers and writes them into the netlist, so every simulator runs them. Each
+// Vspice draws the numbers and writes them into the netlist, so every simulator runs them. Each
 // place a function is written draws its own number (R1 {mc(1k,0.01)} and R2 {mc(1k,0.01)}
 // differ); a .param with one gives every part that uses it the same.
 // The draws depend on the run's .step value, not on the time: a run repeats, and
@@ -41,7 +41,7 @@ random_schematic :: proc(nl: ^Netlist, s: ^Schematic, rr: Random_Run) -> ^Schema
 	for c in s.comps do if has_random_call(c.value) do any_call = true
 	for t in s.texts do if t.directive && has_random_call(t.text) do any_call = true
 	if !any_call do return s
-	state := rand.create(transmute([]byte)tcat("spicy random ", rr.seed))
+	state := rand.create(transmute([]byte)tcat("Vspice random ", rr.seed))
 	d := Random_Draw{gen = rand.default_random_generator(&state), run = rr.run}
 	sr := new_clone(s^, context.temp_allocator)
 	sr.comps = make([dynamic]Comp, len(s.comps), context.temp_allocator)

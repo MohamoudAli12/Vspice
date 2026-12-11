@@ -1,4 +1,4 @@
-package spicy
+package vspice
 
 import "core:c"
 import "core:fmt"
@@ -204,7 +204,7 @@ cb_close :: proc "c" (w: rawptr) {
 	idle_note_input()
 	p := (^Popout)(glfwGetWindowUserPointer(w))
 	if p != nil do p.close = true
-	glfwSetWindowShouldClose(w, 0) // spicy closes it (docking the waveforms)
+	glfwSetWindowShouldClose(w, 0) // Vspice closes it (docking the waveforms)
 }
 
 @(private = "file")
@@ -243,7 +243,7 @@ doc_index :: proc(id: int) -> int {
 }
 
 @(private = "file")
-popout_title :: proc(p: ^Popout) -> cstring {return "Parts – spicy"}
+popout_title :: proc(p: ^Popout) -> cstring {return "Parts – Vspice"}
 
 // The rectangle overlaps a monitor's work area enough to be grabbed by its title bar.
 @(private = "file")
@@ -288,7 +288,7 @@ popout_create :: proc(kind: Popout_Kind, doc_id: int, geo_pref: string, dw, dh, 
 	k := ui_scale
 	w, h := c.int(dw * k), c.int(dh * k)
 	rlgl.DrawRenderBatchActive() // flush the main window's batch before switching contexts
-	win := glfwCreateWindow(w, h, "spicy", nil, main_win)
+	win := glfwCreateWindow(w, h, "vspice", nil, main_win)
 	if win == nil {
 		glfwMakeContextCurrent(main_win)
 		log.errorf("cannot create a window (%v)", kind)
@@ -390,7 +390,7 @@ popouts_shutdown :: proc() {
 	for len(popouts) > 0 do popout_close(popouts[0])
 }
 
-// Full screen: spicy's window (the waveform viewer's, in its process).
+// Full screen: Vspice's window (the waveform viewer's, in its process).
 toggle_fullscreen :: proc() {rl.ToggleBorderlessWindowed()}
 
 // Draws every pop-out window. Called once per main-loop iteration, after the main window's

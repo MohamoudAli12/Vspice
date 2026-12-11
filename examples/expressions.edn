@@ -1,5 +1,5 @@
-;; spicy schematic (EDN)
-{:spicy-schematic 1
+;; Vspice schematic (EDN)
+{:vspice-schematic 1
  :components [{:symbol "voltage" :ref "V1" :value "PULSE(0 1 0 1n 1n 5u 10u)" :at [0 0]}
               {:symbol "res" :ref "R1" :value "1k" :at [320 -48] :rot 90}
               {:symbol "cap" :ref "C1" :value "1n" :at [416 16]}]
@@ -24,8 +24,8 @@
          {:at [0 560] :text ".plot d(V(out)) * 1us, int(I(C1)) / 1nF" :directive true}]
  :waves {:plot "" :panes []}
  ;; copies of the models and symbols this schematic uses, so that it simulates on any
- ;; computer with spicy (used before the models of the computer that opens it; refreshed on every save, keeping
+ ;; computer with Vspice (used before the models of the computer that opens it; refreshed on every save, keeping
  ;; the copies; :schematic :embed-models in settings.edn)
- :embedded {:models [{:name "d" :from "spicy default"
+ :embedded {:models [{:name "d" :from "Vspice default"
                       :text ".model D D"}]
             :symbols []}}

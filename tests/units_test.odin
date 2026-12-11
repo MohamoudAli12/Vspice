@@ -1,4 +1,4 @@
-package spicy_tests
+package vspice_tests
 
 import "core:testing"
 import C "../src"

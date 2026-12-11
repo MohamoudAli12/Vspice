@@ -1,4 +1,4 @@
-package spicy
+package vspice
 
 import "core:fmt"
 import "core:strings"
@@ -104,7 +104,7 @@ repair_kind_text :: proc(k: Repair_Kind) -> string {
 	case .Constant_Name: return "BOLTZ and ECHARGE, which no simulator here defines (their values written in: 1.380649e-23, 1.602176634e-19)"
 	case .Nbv: return "diodes with BV but no NBV (NBV=1 added: PSpice's default; ngspice would take N and can stall)"
 	case .Type_Vs_Description: return "NPN/PNP cards whose description says the other type"
-	case .Differing_Duplicate: return "names defined more than once with different values (spicy uses the first)"
+	case .Differing_Duplicate: return "names defined more than once with different values (Vspice uses the first)"
 	case .Undefined_Model: return "models or subcircuits used but defined nowhere"
 	case .Double_Exponent: return "numbers with two exponents (\"TC1=1.42E-3e-3\": the first kept, as ngspice reads it; Xyce and VACASK stop)"
 	case .Implausible_Vj: return "junction potentials (VJ, VJE, VJC, VJS, PB) below 1 mV (4.441E-016 is a fitting tool's zero: the model may not converge)"
@@ -1145,7 +1145,7 @@ repair_numeric_names :: proc(L: []Rline, blocks: []Card_Block, drop: map[int]boo
 	}
 }
 
-// Stage 5: used but defined nowhere: at the top of the file, in the subcircuit itself, or in spicy's
+// Stage 5: used but defined nowhere: at the top of the file, in the subcircuit itself, or in Vspice's
 // libraries (a card inside another subcircuit does not count); a model for D, Q, M, J and a
 // subcircuit for X
 @(private = "file")
@@ -1272,7 +1272,7 @@ repair_report_text :: proc(rep: ^Repair_Report) -> string {
 		}
 		fmt.sbprintf(b, "\n")
 	}
-	section(&b, fmt.tprintf("Repairs spicy can make (%d):", len(rep.fixes)), rep.fixes[:])
+	section(&b, fmt.tprintf("Repairs Vspice can make (%d):", len(rep.fixes)), rep.fixes[:])
 	section(&b, fmt.tprintf("To check yourself (%d, not changed):", len(rep.checks)), rep.checks[:])
 	details :: proc(b: ^strings.Builder, head: string, items: []Repair_Item) {
 		if len(items) == 0 do return
@@ -1293,9 +1293,9 @@ repair_report_text :: proc(rep: ^Repair_Report) -> string {
 repair_header :: proc(rep: ^Repair_Report, src: string) -> string {
 	context.allocator = context.temp_allocator
 	b := strings.builder_make()
-	fmt.sbprintf(&b, "* Repaired by spicy when imported from %s (the original is unchanged):\n", base_name(src))
+	fmt.sbprintf(&b, "* Repaired by Vspice when imported from %s (the original is unchanged):\n", base_name(src))
 	for n, k in repair_counts(rep.fixes[:]) do if n > 0 do fmt.sbprintf(&b, "*   %d %s\n", n, repair_kind_text(k))
-	if len(rep.checks) > 0 do fmt.sbprintf(&b, "* Not changed, to check: %d (spicy --check-model on the original lists them)\n", len(rep.checks))
+	if len(rep.checks) > 0 do fmt.sbprintf(&b, "* Not changed, to check: %d (vspice --check-model on the original lists them)\n", len(rep.checks))
 	strings.write_string(&b, "*\n")
 	return strings.to_string(b)
 }

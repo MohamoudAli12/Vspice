@@ -1,4 +1,4 @@
-package spicy
+package vspice
 
 import "base:runtime"
 import "core:fmt"

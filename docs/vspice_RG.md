@@ -1,8 +1,8 @@
-# spicy reference guide
+# Vspice reference guide
 
-This guide describes what spicy adds to SPICE and how it behaves on each supported simulator:
+This guide describes what Vspice adds to SPICE and how it behaves on each supported simulator:
 ngspice, Xyce and VACASK. It is a reference: look things up here. For step-by-step recipes see
-the [how-to guides](spicy_howto.md); for an introduction see the [README](../README.md).
+the [how-to guides](vspice_howto.md); for an introduction see the [README](../README.md).
 
 Contents
 
@@ -36,21 +36,21 @@ Contents
 
 ## 1 Overview
 
-spicy reads the SPICE directives of a schematic: the text items whose *directive* flag is set.
-Most go to the simulator unchanged. Four are spicy's own and never reach the simulator:
+Vspice reads the SPICE directives of a schematic: the text items whose *directive* flag is set.
+Most go to the simulator unchanged. Four are Vspice's own and never reach the simulator:
 
-| Directive | Purpose | How spicy does it |
+| Directive | Purpose | How Vspice does it |
 |---|---|---|
 | `.plot` | Show traces after every run | In the waveform viewer |
 | `.meas` | Measure results | From the saved data |
 | `.step` | Sweep a parameter or the temperature | One simulator run per value |
 | `.fra` | Loop gain of a feedback loop | One transient run per frequency |
 
-spicy does these itself because the simulators' own versions differ or are missing, and one
+Vspice does these itself because the simulators' own versions differ or are missing, and one
 schematic should give the same results on all three. `.noise` is a simulator analysis, which
-spicy translates for each simulator so that the results have the same names everywhere.
+Vspice translates for each simulator so that the results have the same names everywhere.
 
-Before a run, spicy checks its own directives, the trace expressions, the analyses it
+Before a run, Vspice checks its own directives, the trace expressions, the analyses it
 translates, and the model features the circuit uses. A line with an error stops the run, and
 the message gives the correct form. Other directives go to the simulator, which reports its own
 errors.
@@ -99,7 +99,7 @@ A message names the problem and gives a correct form:
                       TARG EXPR VAL=v [RISE=n|FALL=n|CROSS=n]
 ```
 
-Measures the results of a run. spicy computes the measurements from the saved data instead of
+Measures the results of a run. Vspice computes the measurements from the saved data instead of
 using the simulator's `.meas`, so the same lines give the same results on every simulator. The
 results appear in the status bar, the simulator log, the viewer's **Measurements** table and the
 command line's output.
@@ -136,7 +136,7 @@ measurements are implemented but less tested than `tran`.
 .temp T1 T2 T3 …
 ```
 
-Runs the simulator once per value. spicy writes each run's netlist with the value set where the
+Runs the simulator once per value. Vspice writes each run's netlist with the value set where the
 netlist defines the parameter (`.param NAME=…` for ngspice and Xyce, `parameters` for VACASK),
 or adds the definition when there is none. The same line therefore works on all three
 simulators.
@@ -184,7 +184,7 @@ R1 … {mc(1k, tol)}
 .step param run 1 100 1
 ```
 
-spicy draws the numbers itself and writes them into each run's netlist. That is why the runs are
+Vspice draws the numbers itself and writes them into each run's netlist. That is why the runs are
 the same on every simulator, and the same each time:
 
 - Each place a function is written draws its own number, so two resistors of `{mc(1k,0.01)}`
@@ -213,14 +213,14 @@ trise over 50 runs: mean 2.192 µs, σ 92.8 ns (4.23 %), min 1.999 µs, max 2.39
 
 A noise analysis. `SOURCE` is the input source that input-referred noise relates to. The
 results are spectral densities in V/√Hz with the same names on every simulator (§4.2); show them
-with `.plot onoise_spectrum`. For `lin`, spicy converts the count for VACASK (which counts
+with `.plot onoise_spectrum`. For `lin`, Vspice converts the count for VACASK (which counts
 intervals) so that all three sweep the same frequencies.
 
 Per simulator:
 
 - **Xyce** runs only `.noise` from a netlist that has it: other analyses in the same schematic
-  are not run, and spicy warns. Keep noise in a schematic of its own, or use ngspice or VACASK.
-- **Reference node:** `V(out,ref)` works on ngspice only. Xyce rejects it, and spicy's VACASK
+  are not run, and Vspice warns. Keep noise in a schematic of its own, or use ngspice or VACASK.
+- **Reference node:** `V(out,ref)` works on ngspice only. Xyce rejects it, and Vspice's VACASK
   translation takes a single node; both are errors before the run.
 - With a current source as `SOURCE`, the input-referred values are in A/√Hz, though they are
   labelled V/√Hz.
@@ -241,8 +241,8 @@ linearise, but works on any loop.
 Place an **FRA injection** part (*Sources*) in series in the loop: **OUT** to the side the loop
 drives, **FB** to the side that feeds back. Without `.fra` it is a 0 V source, a wire.
 
-spicy runs one transient per frequency, in parallel, and leaves the schematic's other analyses
-out (with a warning). In each run the part injects a sine of `amp` from `settle` on. spicy skips
+Vspice runs one transient per frequency, in parallel, and leaves the schematic's other analyses
+out (with a warning). In each run the part injects a sine of `amp` from `settle` on. Vspice skips
 2 periods, then fits the sine over `cycles` periods on both sides of the part: a Hann-weighted
 least-squares fit of a sine plus a slow drift, which rejects switching ripple and an operating
 point still creeping. With `x = V(OUT)` and `y = V(FB)`:
@@ -256,15 +256,15 @@ loop_gain = −x / y
 | `amp=` | 10m | Amplitude of the injected sine (V) |
 | `settle=` | The stop time of the schematic's `.tran`, else 0 | When the injection starts: when the circuit has reached steady state |
 | `cycles=` | 5 | Periods measured per frequency |
-| `dtmax=` | None | Longest time step; spicy always limits it to 1/50 of the period |
+| `dtmax=` | None | Longest time step; Vspice always limits it to 1/50 of the period |
 | `uic`, `startup` | Off | As for `.tran` |
 
 `FSTART FSTOP` alone gives 10 points per decade.
 
 **Differences from LTspice.** LTspice keeps the settings on its FRA device and runs one long
-transient. In spicy everything is on the `.fra` line, the part has no settings, and the
+transient. In Vspice everything is on the `.fra` line, the part has no settings, and the
 frequencies run in parallel. `settle=` defaults to the existing `.tran`'s stop time, so a
-schematic that already shows its start-up needs only the `.fra` line. spicy computes the
+schematic that already shows its start-up needs only the `.fra` line. Vspice computes the
 crossover and margins itself (§4.4) and warns when the circuit is not in steady state.
 
 **Choosing `amp`.** The injection must be small next to the loop's signals but large next to the
@@ -392,7 +392,7 @@ when first needed, so a run that saved every node of a large circuit can still b
 Signals that need more memory than is free are not loaded, and a message says how much they
 need.
 
-Files spicy writes carry a line `generated by spicy … – https://github.com/MohamoudAli12/spicy`
+Files Vspice writes carry a line `generated by vspice … – https://github.com/MohamoudAli12/spicy`
 as a comment: netlists (with the version), schematics, datasheet sheets and model files it
 writes or copies. A PDF has it in its properties. CSV files have none, since CSV has no comments.
 
@@ -405,8 +405,8 @@ writes or copies. A PDF has it in its properties. CSV files have none, since CSV
 | `inoise_spectrum` | V/√Hz | Input-referred noise density |
 
 The names, units and plot name (*Noise Spectral Density Curves*) are the same on all three
-simulators. Xyce and VACASK give power densities, of which spicy takes the square root. VACASK
-gives no input-referred spectrum, so spicy computes it as the output spectrum over the gain.
+simulators. Xyce and VACASK give power densities, of which Vspice takes the square root. VACASK
+gives no input-referred spectrum, so Vspice computes it as the output spectrum over the gain.
 
 ### 4.3 Integrated noise
 
@@ -415,7 +415,7 @@ v(onoise_total) = sqrt( ∫ onoise_spectrum² df )
 v(inoise_total) = sqrt( ∫ inoise_spectrum² df )
 ```
 
-ngspice gives its own totals; for Xyce and VACASK spicy integrates the spectrum (trapezoidal
+ngspice gives its own totals; for Xyce and VACASK Vspice integrates the spectrum (trapezoidal
 rule). The integral uses the sweep's points only, so a coarse sweep gives a less accurate total,
 on ngspice too: use a fine sweep (`dec 50` or more) when the totals matter. The totals are in
 the viewer's **Values** table.
@@ -430,7 +430,7 @@ A `.fra` run has one plot, *Frequency Response Analysis*, shown as a Bode plot:
 | `loop_gain` | `−V(OUT)/V(FB)`, complex |
 | `v(<OUT net>)`, `v(<FB net>)` | The phasors of the two sides |
 
-spicy also gives three measurements:
+Vspice also gives three measurements:
 
 | Name | Value |
 |---|---|
@@ -443,7 +443,7 @@ Each frequency's transient stays in the `fra/` folder, not in the viewer.
 ### 4.5 The waveform window
 
 *View › Waveforms in their own window* (**Ctrl+Shift+W**) moves a schematic's waveforms into a
-window that is a separate process (`spicy --waves --link`). A crash there leaves the schematic
+window that is a separate process (`vspice --waves --link`). A crash there leaves the schematic
 running: it says so, keeps the traces, and does not draw them itself straight away, in case the
 same data would crash it too. If the schematic's process ends instead, the window stays open as
 a viewer of results files.
@@ -454,8 +454,8 @@ schematic. `:waveform :pop-out-full-screen true` opens the window full screen.
 
 ### 4.6 Results files
 
-`spicy --waves FILE …`, *File › Open results…* (**Ctrl+Shift+O**), or dropping a file on a
-spicy window opens results in a viewer, one tab per file:
+`vspice --waves FILE …`, *File › Open results…* (**Ctrl+Shift+O**), or dropping a file on a
+Vspice window opens results in a viewer, one tab per file:
 
 | File | What is read |
 |---|---|
@@ -467,7 +467,7 @@ semicolons, a comma is a decimal point. A first row that is not all numbers name
 Lines starting with `#` or `;` are skipped, and an empty cell is a gap. The sweep's name gives
 the analysis: `time` a transient, `freq…` (or a complex column) an AC analysis, anything else a
 DC sweep. Complex cells are read as LTspice exports them (`(-3dB,-45°)` or `(re,im)`) and as
-spicy's own CSV exports write them (`mag(X)`/`ph(X)` columns, or dB and `ph(X)`).
+Vspice's own CSV exports write them (`mag(X)`/`ph(X)` columns, or dB and `ph(X)`).
 
 A file opens with nothing plotted: pick signals from *Signals…* (again to remove), or type an
 expression with *+ Trace*. **F5** reads the file again and keeps the traces.
@@ -497,8 +497,8 @@ waveform page says so. The text uses the PDF standard fonts, so Ω is written Oh
 
 ## 5 Parts
 
-The parts picker (**F2**) lists every part, and `spicy --list models [kind]` every model with its
-ratings. This section covers the parts whose behaviour is spicy's own.
+The parts picker (**F2**) lists every part, and `vspice --list models [kind]` every model with its
+ratings. This section covers the parts whose behaviour is Vspice's own.
 
 ### 5.1 Part values and names
 
@@ -572,7 +572,7 @@ linear: a real bead's impedance falls with DC current, and this one's does not.
 | `coupling` | K, inductor coupling | `L1 L2 0.99`: inductors, then k | none |
 | `nmos4`, `pmos4` | M, MOSFET with its bulk | A model, as `nmos` | D, G, S, B |
 
-- **F, H, W.** In SPICE these name a voltage source whose current controls them. spicy's parts
+- **F, H, W.** In SPICE these name a voltage source whose current controls them. Vspice's parts
   have their own control: the current into CP and out of CN, through a 0 V source between them.
   Wire CP and CN in series with the branch to sense, as an ammeter. On a netlist import, F, H
   and W lines stay as written.
@@ -623,7 +623,7 @@ A Verilog-A device is a module of a `.va` file. VACASK compiles it with OpenVAF 
 so these parts run on VACASK only; on ngspice and Xyce each is an error that names VACASK. The
 parts picker has a tab for them.
 
-spicy's own (`models/veriloga`):
+Vspice's own (`models/veriloga`):
 
 | Part | What it is | Pins | Parameters (defaults) |
 |---|---|---|---|
@@ -634,7 +634,7 @@ spicy's own (`models/veriloga`):
 
 The value is the module and the parameters that differ: `va_opamp gbw=10Meg sr=5Meg`.
 
-- **Importing** (*File › Import › Verilog-A device…*, or `spicy --import-model file.va`) copies
+- **Importing** (*File › Import › Verilog-A device…*, or `vspice --import-model file.va`) copies
   the file into your models folder with the files it `` `include``s, so the copy stands alone,
   and makes a symbol for each module.
 - **Parameters** are read with their descriptions and units, through macros. A parameter marked
@@ -647,7 +647,7 @@ The value is the module and the parameters that differ: `va_opamp gbw=10Meg sr=5
 ### 5.7 Lua blocks
 
 A Lua block is a part whose behaviour is Lua code, like QSPICE's C++ blocks. It runs on ngspice
-and VACASK through spicy's OSDI plugin, which is built into spicy and written to its state
+and VACASK through Vspice's OSDI plugin, which is built into Vspice and written to its state
 folder for the simulator to load, on Linux, macOS and Windows. The plugin is OSDI 0.5, which
 ngspice loads from version 44 on: with an older ngspice a run with Lua blocks stops and says so.
 On Xyce a Lua part is an error.
@@ -679,12 +679,12 @@ function max_step(t, state, params) end        -- optional: the longest next ste
 | `params` | At most 16, numbers or `true`/`false`. A part sets them in its value: `amp gain=3` |
 | `state` | Kept between time points. When the simulator rejects a time point, `state` goes back to what it was at the last accepted one |
 | `print` | Writes to the simulator's log |
-| `spicy` | `spicy.dir` and `spicy.lib`: the schematic's folder and your models folder |
+| `vspice` | `vspice.dir` and `vspice.lib`: the schematic's folder and your models folder |
 
 `main` computes from the inputs of the simulator's last iterate, so a block is not part of an
 algebraic loop's derivative, as QSPICE's blocks are not either.
 
-**Checking.** spicy checks a block when it is imported, made or saved, and before every run,
+**Checking.** Vspice checks a block when it is imported, made or saved, and before every run,
 with the same sandbox the simulator uses; an error names the line. *Show Lua code* on the part's
 menu shows the code, and *Edit Lua…* in its editor opens the file.
 
@@ -713,13 +713,13 @@ available in a Lua block`) before the code runs.
 
 **Full access.** `:simulation :lua-full-access true` in `settings.edn` gives all of Lua to your
 own blocks: those in your models folder, made or imported there. The memory and instruction
-limits stay. spicy decides which code is yours by its text, recorded in its state folder; a
+limits stay. Vspice decides which code is yours by its text, recorded in its state folder; a
 netlist cannot ask for full access, and a block inside a schematic you open stays sandboxed
 unless the same code is in your models folder. Relative paths still look in the three folders
 first; a new file goes beside the schematic.
 
 **Files and modules.** A module is a `.lua` file without a `block` table. Importing one
-(*File › Import › Lua block…* or `spicy --import-model interp.lua`) copies it into your models
+(*File › Import › Lua block…* or `vspice --import-model interp.lua`) copies it into your models
 folder, where blocks `require` it (`require "interp"`), and checks again the blocks there that
 use it; it gets no symbol. The modules a block `require`s and the files it reads with `io.lines` or
 `io.open` are copied into the schematic when it is saved (§6.5), when their names are plain
@@ -733,12 +733,12 @@ not copied.
 ### 6.1 Importing models
 
 *File › Import › SPICE model…* (or *Multiple SPICE models…*, or
-`spicy --import-model a.lib b.lib … [--repair | --as-is]`) copies a model file into your models
+`vspice --import-model a.lib b.lib … [--repair | --as-is]`) copies a model file into your models
 folder and makes a symbol for each part in it. Your file is never changed.
 
 - **Names.** The parts keep their names. The building blocks a file's parts use get the file's
   name in front (`TPS62480_TRANS__AND2_BASIC_GEN`): vendors reuse block names across many files,
-  and spicy finds a subcircuit by its name in all of them.
+  and Vspice finds a subcircuit by its name in all of them.
 - **Which subcircuits are parts.** Only parts get a symbol. When the file is one part's (named
   after the file, or its `* Part:` line), its leftover blocks, test benches and test-board parts
   get none. A file of many parts keeps them all.
@@ -747,19 +747,19 @@ folder and makes a symbol for each part in it. Your file is never changed.
   PSpice's order, and only when the circuit confirms them. A JFET subcircuit gets the JFET
   symbol.
 - **Faults.** Some vendor files have faults that one simulator lets through and another stops
-  at. spicy lists them; with `--repair` (or *repair* in the window) it fixes them in its copy.
-  `spicy --check-model <file>` shows what it would do. An encrypted subcircuit, which only PSpice
+  at. Vspice lists them; with `--repair` (or *repair* in the window) it fixes them in its copy.
+  `vspice --check-model <file>` shows what it would do. An encrypted subcircuit, which only PSpice
   reads, gets no symbol, and a netlist that uses one stops with an error.
 - **Kinds and ratings.** Models are sorted by kind (Zener, N-MOSFET, Op-amp …) with their
-  ratings, from the vendor's `*SRC=` lines and the model's values. `spicy --model-info` adds what
+  ratings, from the vendor's `*SRC=` lines and the model's values. `vspice --model-info` adds what
   a file does not state, in `model-info.edn`; the file stays as it is.
 
-spicy keeps an index of the libraries and symbols in its state folder, so a large library starts
+Vspice keeps an index of the libraries and symbols in its state folder, so a large library starts
 as fast as a small one; a file that changed is read again.
 
 ### 6.2 PSpice and LTspice compatibility
 
-Vendor models are written for PSpice or LTspice. spicy writes each simulator a form it reads,
+Vendor models are written for PSpice or LTspice. Vspice writes each simulator a form it reads,
 and stops before the run at what a simulator cannot run, instead of letting it give a wrong
 result. Only what the circuit uses is checked.
 
@@ -787,10 +787,10 @@ itself is left alone.
 | `sdt()` | No (error) | Yes | Yes |
 | `idtmod()`, `rand()`, `random()`, `white()` | No (error) | No (error) | No (error) |
 
-Where there is a simple equivalent, the error gives it. `spicy --check-model` lists a library's
+Where there is a simple equivalent, the error gives it. `vspice --check-model` lists a library's
 ideal diodes, VDMOS models and LTspice functions under "To check yourself".
 
-**VACASK and behavioural sources.** VACASK has no behavioural sources, so spicy writes each one
+**VACASK and behavioural sources.** VACASK has no behavioural sources, so Vspice writes each one
 as a Verilog-A module embedded in the netlist. VACASK compiles it on the first run and keeps the
 result until the netlist changes.
 
@@ -806,7 +806,7 @@ every current regardless.
 
 An LTspice part's extras (its `SpiceLine`: `10u Rser=5m Lser=1n`) are read by no other
 simulator. An imported `.asc` file or netlist gives them to the part's non-ideal values, which
-spicy writes as elements around the part:
+Vspice writes as elements around the part:
 
 | LTspice | Capacitor | Inductor | Voltage source | Resistor |
 |---|---|---|---|---|
@@ -817,13 +817,13 @@ spicy writes as elements around the part:
 | `V`, `Ipk`, `pwr` | Voltage rating | Current rating | | Power rating, `tol` its tolerance |
 | `mfg`, `pn`, `type` | Kept with the part, not simulated | | | |
 
-LTspice puts a capacitor's `Rpar` across the whole part; spicy's leakage is across the
-capacitance alone. A parameter of 0 is left out. An LTspice symbol spicy has no equivalent for
+LTspice puts a capacitor's `Rpar` across the whole part; Vspice's leakage is across the
+capacitance alone. A parameter of 0 is left out. An LTspice symbol Vspice has no equivalent for
 is kept as a placeholder that names it.
 
 ### 6.4 Models from datasheets
 
-*File › Model from datasheet…* (or `spicy --datasheet-model`) fits a device's model to its
+*File › Model from datasheet…* (or `vspice --datasheet-model`) fits a device's model to its
 datasheet's values and curves, kept in a `.datasheet.edn` sheet and edited in its own tab. The
 device so far is the power MOSFET. Its library has two subcircuits that run unchanged on all
 three simulators:
@@ -844,7 +844,7 @@ read from a picture, the picture and its axis calibration. After a fit the model
 too.
 
 ```clojure
-{:spicy-datasheet 1 :device :mosfet
+{:vspice-datasheet 1 :device :mosfet
  :name "DEMOFET" :polarity :n :datasheet "demofet.pdf"
  :values [{:kind :vth :min 2.0 :typ 3.0 :max 4.0 :id 250e-6}
           {:kind :rdson :typ 11.5e-3 :max 14e-3 :vgs 10 :id 50}]
@@ -870,7 +870,7 @@ Where a curve is steep, its error is measured along x, not y. What the datasheet
 keeps a typical value, marked *assumed* in the report.
 
 **The check** (*Check on simulators*, `--check`) runs the model on each installed simulator and
-compares with spicy's own evaluation of the same equations.
+compares with Vspice's own evaluation of the same equations.
 
 Kept in the sheet but not fitted: Qg, Qgs, Qgd, IDSS and the gate-charge curve, since the
 capacitances set the gate charge. Trr and Qrr set the transit time only. Not modelled: leakage
@@ -886,13 +886,13 @@ With `:schematic :embed-models true` (the default), saving a schematic stores co
 
 **The copy comes first.** When the schematic is simulated, its copies are used before your
 library and folders. A schematic therefore gives the same result on every computer, and an
-update to your library does not silently change an old design. A copy of one of spicy's own
-models is the exception: it is used only where spicy lacks the model, so fixes to spicy's models
+update to your library does not silently change an old design. A copy of one of Vspice's own
+models is the exception: it is used only where Vspice lacks the model, so fixes to Vspice's models
 reach old files.
 
 **Taking your library's version.** Opening a schematic says which copies differ from your
 library. *File › Update models from the library* (all of them), *Use the library's version* in a
-part's editor (that one), or `spicy --embed file.edn --update` switches to your versions, with
+part's editor (that one), or `vspice --embed file.edn --update` switches to your versions, with
 what they use. The next save stores them.
 
 ---
@@ -904,7 +904,7 @@ what they use. The next save stores them.
 | `.plot`, `.meas`, `.step`, `.fra` | Yes | Yes | Yes |
 | `.noise` | Yes | Yes, but no other analysis in the same run | Yes |
 | `.noise` output `V(out,ref)` | Yes | No | No |
-| Integrated noise | Simulator's own | Computed by spicy | Computed by spicy |
+| Integrated noise | Simulator's own | Computed by vspice | Computed by vspice |
 | `.step` and `.fra` runs in parallel | Yes | Yes | No: one after another |
 | `.dc` of two sources | Yes | Yes | Yes |
 | `.nodeset`, `.ic`, `IC=` with `uic` | Yes | Yes | Yes |
@@ -918,7 +918,7 @@ lower case, and numbers are written as reals without units, because VACASK's `1/
 division and it stops at `5V`.
 
 **Functions** mean different things on different simulators: `log` is ln on one and log₁₀ on
-another, and `^` is XOR on Xyce. spicy keeps PSpice's and LTspice's meaning and writes each
+another, and `^` is XOR on Xyce. Vspice keeps PSpice's and LTspice's meaning and writes each
 simulator a form with that meaning, in `.param` lines, values and B sources:
 
 | Function | Meaning |
@@ -947,12 +947,12 @@ before the run, the same on each, since each would handle it differently. `.ac` 
 stop no lower than the start. `.dc` needs a source, start, stop and step, or a simulator's longer
 form.
 
-**Initial conditions in subcircuits.** VACASK has none inside a subcircuit, so spicy writes
+**Initial conditions in subcircuits.** VACASK has none inside a subcircuit, so Vspice writes
 each instance's `.ic` and `IC=` values on the analysis, by the node's path, with the
 subcircuit's parameters worked out for that instance. A device's `IC=` wins over an `.ic` on the
 same node, as in SPICE.
 
-**`.tran … startup`.** LTspice ramps the sources up over 20 µs; no simulator here can. spicy
+**`.tran … startup`.** LTspice ramps the sources up over 20 µs; no simulator here can. Vspice
 takes `startup` off the line and gives each DC source a 20 µs ramp, so the transient starts as
 in LTspice while `.op` and `.ac` still see the DC value. Time-varying sources stay as written,
 with a warning when they are not 0 at t = 0.
@@ -966,56 +966,56 @@ default tolerances; tighter `.options reltol` makes them agree.
 ## 8 Command line
 
 ```
-spicy [file.edn | file.asc …]              open schematics in the window (.asc: LTspice, imported)
-spicy --waves [file.raw | file.csv …]      the waveform viewer by itself (§4.6)
+vspice [file.edn | file.asc …]              open schematics in the window (.asc: LTspice, imported)
+vspice --waves [file.raw | file.csv …]      the waveform viewer by itself (§4.6)
 
 Simulating
-spicy --netlist <file> [--sim <id>]        print the netlist (id: ngspice, xyce, vacask, …)
-spicy --run <file> [--sim <id>] [--csv out.csv] [--points] [--edn | --json | --text]
-spicy --run <file> --trace 'EXPR' [--trace 'EXPR' …]
-spicy --check <file>                       problems that stop a run
-spicy --do <file> sim/load-results         the last run's results, as --run lists them
-spicy --do <file> file/export-pdf [out.pdf] [--sim <id>] [--parts PART,…] [--trace 'EXPR' …]
+vspice --netlist <file> [--sim <id>]        print the netlist (id: ngspice, xyce, vacask, …)
+vspice --run <file> [--sim <id>] [--csv out.csv] [--points] [--edn | --json | --text]
+vspice --run <file> --trace 'EXPR' [--trace 'EXPR' …]
+vspice --check <file>                       problems that stop a run
+vspice --do <file> sim/load-results         the last run's results, as --run lists them
+vspice --do <file> file/export-pdf [out.pdf] [--sim <id>] [--parts PART,…] [--trace 'EXPR' …]
       [--no-run | --last-results] [--theme] [--letter]
 
 Models and parts
-spicy --import-model <file> … [--repair | --as-is]
+vspice --import-model <file> … [--repair | --as-is]
                                            add model files (SPICE, Verilog-A, Lua)
-spicy --check-model <file>                 a model file's faults and what --repair would do
-spicy --import-asc <in.asc> <out.edn>      convert an LTspice schematic
-spicy --list models [kind]                 the models by kind, with their ratings
-spicy --list symbols|actions|simulators
-spicy --model-info <model> [field=value …] [--forget]
+vspice --check-model <file>                 a model file's faults and what --repair would do
+vspice --import-asc <in.asc> <out.edn>      convert an LTspice schematic
+vspice --list models [kind]                 the models by kind, with their ratings
+vspice --list symbols|actions|simulators
+vspice --model-info <model> [field=value …] [--forget]
                                            give a model what its file does not state
                                            (fields: kind V I P R T F desc datasheet)
-spicy --datasheet-model <name.datasheet.edn> [-o out.lib] [--import] [--check]
-spicy --spice-model <file.edn> <REF> [--sim <id>]
+vspice --datasheet-model <name.datasheet.edn> [-o out.lib] [--import] [--check]
+vspice --spice-model <file.edn> <REF> [--sim <id>]
                                            the SPICE model a part uses, and what that uses
-spicy --datasheet <file.edn> <REF> [--open]
+vspice --datasheet <file.edn> <REF> [--open]
                                            where a part's datasheet is (its own, else its model's)
-spicy --embed <file.edn> [--update]        store copies of what the schematic uses (§6.5)
+vspice --embed <file.edn> [--update]        store copies of what the schematic uses (§6.5)
 
 Editing a schematic (-o out.edn writes a copy instead of changing the file)
-spicy --new <file.edn> [--sim <id>] [--force]
-spicy --get <file> [REF]                   parts, pins and their nets, wires, labels, directives
-spicy --set <file> REF.FIELD=VALUE …       FIELD: value ref at=x,y rot=0..3 mirror=true|false,
+vspice --new <file.edn> [--sim <id>] [--force]
+vspice --get <file> [REF]                   parts, pins and their nets, wires, labels, directives
+vspice --set <file> REF.FIELD=VALUE …       FIELD: value ref at=x,y rot=0..3 mirror=true|false,
                                            show-params, datasheet, or a symbol's attribute;
                                            simulator=<id> for the schematic
-spicy --add <file> <symbol> [REF] [--value V] [--at x,y] [--rot N] [--mirror]
-spicy --add <file> ground|label [NAME] (--at x,y | --to REF.PIN)
-spicy --add <file> directive|comment "<text>" [--at x,y]
-spicy --add <file> wire x1,y1 x2,y2
-spicy --remove <file> REF|wire:N|label:N|directive:N|comment:N …
-spicy --connect <file> REF.PIN REF.PIN … [--net NAME]
-spicy --do <file> <action> [REF …]         a menu action: edit/rotate edit/mirror edit/delete
+vspice --add <file> <symbol> [REF] [--value V] [--at x,y] [--rot N] [--mirror]
+vspice --add <file> ground|label [NAME] (--at x,y | --to REF.PIN)
+vspice --add <file> directive|comment "<text>" [--at x,y]
+vspice --add <file> wire x1,y1 x2,y2
+vspice --remove <file> REF|wire:N|label:N|directive:N|comment:N …
+vspice --connect <file> REF.PIN REF.PIN … [--net NAME]
+vspice --do <file> <action> [REF …]         a menu action: edit/rotate edit/mirror edit/delete
                                            view/netlist sim/run file/export-netlist <out> …
 
 Setup
-spicy --set-program <simulator> <path>     the program a simulator runs (saved in settings.edn)
-spicy --paths                              where settings, symbols, models and logs live
-spicy --check-config                       problems in the settings, theme, shortcut and symbol files
-spicy --diagnostics                        versions, paths and environment, for bug reports
-spicy --version | --help
+vspice --set-program <simulator> <path>     the program a simulator runs (saved in settings.edn)
+vspice --paths                              where settings, symbols, models and logs live
+vspice --check-config                       problems in the settings, theme, shortcut and symbol files
+vspice --diagnostics                        versions, paths and environment, for bug reports
+vspice --version | --help
 ```
 
 **Output.** Queries and `--run` write EDN by default, JSON with `--json` and readable text with
@@ -1037,8 +1037,8 @@ schematic units, on a grid of 16.
 **Exit codes.** 0 ok; 1 problems found or the run failed; 2 usage; 3 a file error; 4 the
 simulator is missing.
 
-**Logging.** `--log-level debug|info|warning|error|fatal` (default info, or `SPICY_LOG`), `-v`
-(debug), `-q` (warning), `--log-file <path|none>` (or `SPICY_LOG_FILE`).
+**Logging.** `--log-level debug|info|warning|error|fatal` (default info, or `VSPICE_LOG`), `-v`
+(debug), `-q` (warning), `--log-file <path|none>` (or `VSPICE_LOG_FILE`).
 
-**Environment.** `SPICY_CONFIG_DIR` (the config folder), `SPICY_SCALE` (the UI scale),
-`SPICY_EDITOR` (the program that opens settings files and Lua code).
+**Environment.** `VSPICE_CONFIG_DIR` (the config folder), `VSPICE_SCALE` (the UI scale),
+`VSPICE_EDITOR` (the program that opens settings files and Lua code).

@@ -1,4 +1,4 @@
-;; spicy keyboard shortcuts (EDN). spicy reloads this file as soon as you save it.
+;; Vspice keyboard shortcuts (EDN). Vspice reloads this file as soon as you save it.
 ;; Delete the file to get the default keys back.
 ;;
 ;;   :action "Key"            one key

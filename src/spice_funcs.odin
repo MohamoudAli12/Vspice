@@ -1,4 +1,4 @@
-package spicy
+package vspice
 
 import "core:fmt"
 import "core:strings"
@@ -6,7 +6,7 @@ import "core:strings"
 // The functions of SPICE expressions (B sources, VALUE= sources, braced parameters) as each
 // simulator reads them. The same name means different things on different simulators, and each
 // lacks some of the others': found by running each function on ngspice 47, Xyce 7.10 and
-// VACASK 0.3.4 and comparing (the meaning spicy keeps is PSpice's and LTspice's, which is
+// VACASK 0.3.4 and comparing (the meaning Vspice keeps is PSpice's and LTspice's, which is
 // ngspice's where it has the function):
 //
 //   pwr(x,y)     |x|^y; ngspice's own keeps the sign of x (pwr(-2,2) = -4), in PSpice mode it
@@ -199,7 +199,7 @@ expr_funcs_rewritten :: proc(e: string, target: Func_Target, own: map[string]boo
 	return out
 }
 
-// Whether a netlist uses a function spicy rewrites for this simulator (and not its own .func of
+// Whether a netlist uses a function Vspice rewrites for this simulator (and not its own .func of
 // that name).
 funcs_to_rewrite :: proc(cards: []string, target: Func_Target) -> bool {
 	own := defined_funcs(cards)

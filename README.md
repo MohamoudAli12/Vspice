@@ -1,6 +1,6 @@
-<p align="center"><img src="assets/logo.png" alt="spicy logo: a dried red chilli" width="160"></p>
+<p align="center"><img src="assets/vspice.svg" alt="Vspice logo: a red V with an orbit, and the word spice" width="420"></p>
 
-# spicy
+# Vspice
 
 A schematic editor and waveform viewer for **ngspice**, **Xyce** and **VACASK**, in one binary.
 Draw a circuit, press **F5**, and probe voltages and currents on the schematic. Symbols, models
@@ -10,8 +10,8 @@ And when a part is easier to write than to draw, write it in Lua: a
 [Lua block](#lua-blocks-parts-written-as-code) is a part whose behaviour is a few lines of code,
 running inside the simulator.
 
-spicy is for engineers who already know SPICE from LTspice or ngspice. These docs explain what
-spicy does and how it differs, not SPICE itself.
+Vspice is for engineers who already know SPICE from LTspice or ngspice. These docs explain what
+Vspice does and how it differs, not SPICE itself.
 
 ## Install
 
@@ -20,23 +20,23 @@ page. To build from source you need only the [Odin](https://odin-lang.org) compi
 comes with it and is linked statically):
 
 ```sh
-make            # ./spicy
+make            # ./vspice
 make install    # into ~/.local/bin
 ```
 
 You also need a simulator: [ngspice](https://ngspice.sourceforge.io),
-[Xyce](https://xyce.sandia.gov) or [VACASK](https://codeberg.org/arpadbuermen/VACASK). spicy
-finds it on your `PATH`; if it isn't there, tell spicy where it is:
+[Xyce](https://xyce.sandia.gov) or [VACASK](https://codeberg.org/arpadbuermen/VACASK). Vspice
+finds it on your `PATH`; if it isn't there, tell Vspice where it is:
 
 ```sh
-spicy --set-program vacask /opt/vacask/bin/vacask
+vspice --set-program vacask /opt/vacask/bin/vacask
 ```
 
 ## Your first simulation
 
 This draws an RC low-pass filter, runs it, and measures its rise time. It takes a few minutes.
 
-1. Start `spicy`. An empty schematic opens.
+1. Start `vspice`. An empty schematic opens.
 2. Press **V** and click to place a voltage source. Press **Esc** to stop placing.
 3. Double-click the source and set its value to `PULSE(0 1 0 1n 1n 10u 20u)`.
 4. Press **R** and place a resistor to the right of the source. Set its value to `1k`.
@@ -60,7 +60,7 @@ This draws an RC low-pass filter, runs it, and measures its rise time. It takes 
 12. Save with **Ctrl+S** as `rc.edn`. Run it again without the window:
 
     ```sh
-    spicy --run rc.edn --text
+    vspice --run rc.edn --text
     ```
 
     The output lists the same `trise`, so a script or CI job can check a circuit.
@@ -73,7 +73,7 @@ Press **F7** and pick another simulator, then **F5** again: the same schematic a
 Some parts are easy to describe in code and hard to build from SPICE elements: a controller that
 samples its input at a fixed rate, a state machine, a lookup table read from a file, a digital
 filter. In SPICE they become a pile of behavioural sources, switches and capacitors holding
-state. In spicy they are a **Lua block**: a part with a symbol and pins, whose behaviour is a Lua
+state. In Vspice they are a **Lua block**: a part with a symbol and pins, whose behaviour is a Lua
 function, `main`, that the simulator calls at every time point.
 
 This block is a PI controller that samples its error input every 10 µs, as a microcontroller
@@ -112,7 +112,7 @@ Why this works well:
 - **It is a real part of the circuit.** Inputs are node voltages and outputs drive their nets.
   The block can set the simulator's next time step, so it never steps over an event. When the
   simulator rejects a time point, the block's `state` goes back with it.
-- **It runs inside the simulator.** spicy's OSDI plugin, built into spicy, loads the block
+- **It runs inside the simulator.** Vspice's OSDI plugin, built into Vspice, loads the block
   into ngspice or VACASK as a device. It is not a co-simulation: no second program, files or
   sockets between them.
 - **The symbol and the code stay in step.** *Place › New Lua block…* opens the symbol editor;
@@ -127,27 +127,27 @@ Why this works well:
   copied into the saved schematic.
 
 Lua blocks run on ngspice (44 or later) and VACASK, on Linux, macOS and Windows. To make one, see
-[Make a Lua block](reference/spicy_howto.md#make-a-lua-block); for every rule, see
-[Lua blocks](reference/spicy_RG.md#57-lua-blocks) in the reference guide.
+[Make a Lua block](docs/vspice_howto.md#make-a-lua-block); for every rule, see
+[Lua blocks](docs/vspice_RG.md#57-lua-blocks) in the reference guide.
 
-## How spicy differs from a plain SPICE front end
+## How Vspice differs from a plain SPICE front end
 
-- **The analysis directives you look at are spicy's own.** `.plot`, `.meas`, `.step` and `.fra`
-  are handled by spicy, not passed to the simulator. That is why one schematic gives the same
+- **The analysis directives you look at are Vspice's own.** `.plot`, `.meas`, `.step` and `.fra`
+  are handled by Vspice, not passed to the simulator. That is why one schematic gives the same
   plots and numbers on all three simulators, whose own versions of these commands differ or are
   missing.
-- **One schematic, three netlist dialects.** spicy writes each simulator's netlist from the
+- **One schematic, three netlist dialects.** Vspice writes each simulator's netlist from the
   schematic, translating what one simulator reads and another does not (PSpice and LTspice
   model forms, functions, VACASK's own language). What cannot be translated is an error before
   the run, not a wrong result after it.
 - **Errors are caught before the run.** Directives, expressions and model features are checked
   first, and each message gives the correct form.
-- **The simulator is a separate process.** A simulator that crashes or hangs cannot take spicy
+- **The simulator is a separate process.** A simulator that crashes or hangs cannot take Vspice
   down; a waveform window popped out is a process of its own too.
 - **A schematic carries its models.** A saved schematic keeps copies of the models, symbols and
   Lua files it uses, and uses those copies first, so it simulates the same on another computer.
   Your library's newer versions are used only when you ask for them.
-- **Settings are plain files that reload.** Everything configurable is an EDN file that spicy
+- **Settings are plain files that reload.** Everything configurable is an EDN file that Vspice
   rereads when you save it.
 
 ## What it can do
@@ -155,22 +155,22 @@ Lua blocks run on ngspice (44 or later) and VACASK, on Linux, macOS and Windows.
 Each item links to the place it is described.
 
 - **Analyses beyond the simulator's:** parameter, temperature and Monte Carlo sweeps
-  ([`.step`](reference/spicy_RG.md#23-step)), measurements
-  ([`.meas`](reference/spicy_RG.md#22-meas)), and a switching converter's loop gain and margins
-  ([`.fra`](reference/spicy_RG.md#26-fra-and-the-fra-part)).
-- **Waveforms:** probing on the schematic, [trace expressions](reference/spicy_RG.md#3-trace-expressions)
-  with units, cursors, FFT, Bode plots, a [window of its own](reference/spicy_RG.md#45-the-waveform-window),
-  and [results files](reference/spicy_RG.md#46-results-files) from other tools.
-- **Models:** [vendor libraries](reference/spicy_RG.md#61-importing-models) with symbols made
-  for them, [PSpice and LTspice models](reference/spicy_RG.md#62-pspice-and-ltspice-compatibility)
-  on every simulator, and [MOSFET models fitted to a datasheet](reference/spicy_RG.md#64-models-from-datasheets).
+  ([`.step`](docs/vspice_RG.md#23-step)), measurements
+  ([`.meas`](docs/vspice_RG.md#22-meas)), and a switching converter's loop gain and margins
+  ([`.fra`](docs/vspice_RG.md#26-fra-and-the-fra-part)).
+- **Waveforms:** probing on the schematic, [trace expressions](docs/vspice_RG.md#3-trace-expressions)
+  with units, cursors, FFT, Bode plots, a [window of its own](docs/vspice_RG.md#45-the-waveform-window),
+  and [results files](docs/vspice_RG.md#46-results-files) from other tools.
+- **Models:** [vendor libraries](docs/vspice_RG.md#61-importing-models) with symbols made
+  for them, [PSpice and LTspice models](docs/vspice_RG.md#62-pspice-and-ltspice-compatibility)
+  on every simulator, and [MOSFET models fitted to a datasheet](docs/vspice_RG.md#64-models-from-datasheets).
 - **Parts of your own:** [Lua blocks](#lua-blocks-parts-written-as-code) whose behaviour is
-  Lua code, [Verilog-A devices](reference/spicy_RG.md#56-verilog-a-devices) on VACASK, and
+  Lua code, [Verilog-A devices](docs/vspice_RG.md#56-verilog-a-devices) on VACASK, and
   symbols drawn in the symbol editor.
 - **LTspice schematics:** opened and simulated directly
-  ([how](reference/spicy_howto.md#open-an-ltspice-schematic)).
-- **Reports and scripts:** [PDF export](reference/spicy_RG.md#47-pdf-export) and a
-  [command line](reference/spicy_RG.md#8-command-line) that simulates, measures and edits
+  ([how](docs/vspice_howto.md#open-an-ltspice-schematic)).
+- **Reports and scripts:** [PDF export](docs/vspice_RG.md#47-pdf-export) and a
+  [command line](docs/vspice_RG.md#8-command-line) that simulates, measures and edits
   schematics without the window.
 
 ## Essential shortcuts
@@ -198,9 +198,9 @@ right-click gives Cut, Copy, Paste and Select all.
 
 ## Configuration
 
-Everything you can configure is plain [EDN](https://github.com/edn-format/edn), and spicy
+Everything you can configure is plain [EDN](https://github.com/edn-format/edn), and Vspice
 reloads a file as soon as you save it. A setting you leave out keeps its default, a typo is
-reported (also by `spicy --check-config`), and deleting a file restores its defaults. Each file
+reported (also by `vspice --check-config`), and deleting a file restores its defaults. Each file
 documents its own keys in comments.
 
 | File | What it controls |
@@ -210,14 +210,14 @@ documents its own keys in comments.
 | `shortcuts.edn` | Every keyboard shortcut |
 | `symbols/*.edn` | Your own symbols, which add to or replace the built-in ones |
 
-`spicy --paths` shows where these files live. *Help › Settings* opens `settings.edn` in your
-editor: the one set by `:ui :editor` or `SPICY_EDITOR`, else one spicy finds.
+`vspice --paths` shows where these files live. *Help › Settings* opens `settings.edn` in your
+editor: the one set by `:ui :editor` or `VSPICE_EDITOR`, else one Vspice finds.
 
 ## Where to go next
 
-- **[How-to guides](reference/spicy_howto.md):** recipes for common tasks, such as importing
+- **[How-to guides](docs/vspice_howto.md):** recipes for common tasks, such as importing
   a vendor model, measuring a loop's gain, making a Lua block and sharing a schematic.
-- **[Reference guide](reference/spicy_RG.md):** every directive, trace expression, built-in
+- **[Reference guide](docs/vspice_RG.md):** every directive, trace expression, built-in
   part and simulator difference, and the full command line.
 - **[`examples/`](examples/):** one schematic per feature, with comments explaining each line.
   They run on all three simulators.
@@ -225,19 +225,19 @@ editor: the one set by `:ui :editor` or `SPICY_EDITOR`, else one spicy finds.
 ## Developing
 
 ```sh
-make            # spicy, with the Lua blocks' plugin built in
+make            # vspice, with the Lua blocks' plugin built in
 make vet        # static checks, also for the Windows and macOS targets
 make test       # vet, unit tests and command-line tests
 make test-gui   # a smoke test of the window (uses xvfb-run when it is there)
 ```
 
-Set `SPICY_CONFIG_DIR` to a scratch folder when you run spicy or its tests by hand, so they
+Set `VSPICE_CONFIG_DIR` to a scratch folder when you run Vspice or its tests by hand, so they
 don't write into your own configuration.
 
 | Folder | What lives there |
 |---|---|
-| `src/` | spicy itself: one Odin package |
-| `src/lua_plugin/` | The OSDI plugin that runs Lua blocks inside ngspice and VACASK, with Lua 5.4 compiled in; built by `tools/build_plugin.sh` and embedded in spicy |
+| `src/` | Vspice itself: one Odin package |
+| `src/lua_plugin/` | The OSDI plugin that runs Lua blocks inside ngspice and VACASK, with Lua 5.4 compiled in; built by `tools/build_plugin.sh` and embedded in vspice |
 | `config/`, `symbols/`, `models/` | The defaults built into the binary |
 | `tests/` | Unit tests (`*_test.odin`), the command-line test script and the circuits they run |
 | `examples/` | The example schematics |

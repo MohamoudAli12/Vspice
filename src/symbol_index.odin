@@ -1,4 +1,4 @@
-package spicy
+package vspice
 
 import "core:os"
 import "core:strconv"
@@ -6,7 +6,7 @@ import "core:strings"
 
 // The symbol index: of each symbol file, what the parts picker lists of its symbols (name,
 // description, category, prefix, shortcut key, value, kind) and where each one's map is in
-// the file. Starting, spicy takes the symbols of an unchanged file from the index and reads a
+// the file. Starting, Vspice takes the symbols of an unchanged file from the index and reads a
 // symbol's map when it is first drawn or used (symbol_ready): thousands of imported symbols
 // start as fast as a few. A file with errors in it is read in full every time (its errors
 // are shown then).
@@ -15,7 +15,7 @@ import "core:strings"
 //   F  path  size  mtime
 //   S  name  desc  category  prefix  key  value  kind  offset  length  pins  models
 
-SYMBOL_INDEX_HEAD :: "spicy symbol index 2"
+SYMBOL_INDEX_HEAD :: "Vspice symbol index 2"
 
 @(private = "file")
 Sym_Index_Entry :: struct {

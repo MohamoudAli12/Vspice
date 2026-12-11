@@ -1,8 +1,8 @@
-# spicy how-to guides
+# Vspice how-to guides
 
 Each guide solves one task, step by step. The guides assume you have drawn and run a circuit
 before (the [README's first simulation](../README.md#your-first-simulation)). For the full
-details of a feature, follow the link to the [reference guide](spicy_RG.md).
+details of a feature, follow the link to the [reference guide](vspice_RG.md).
 
 - [Import a vendor model](#import-a-vendor-model)
 - [Open an LTspice schematic](#open-an-ltspice-schematic)
@@ -26,30 +26,30 @@ Goal: place a part from a manufacturer's `.lib` file.
 
 1. Choose *File › Import › SPICE model…* and pick the file. To import many files at once, use
    *Multiple SPICE models…* instead and select them in the list.
-2. If spicy finds faults it can repair, it asks what to do: repair them, import the file as it
-   is, or leave it out. Repairing changes only spicy's copy in your models folder, never your
-   file. To see the faults without importing, run `spicy --check-model <file>`.
-3. spicy makes a symbol for each part in the file; an op-amp or comparator gets the triangle.
+2. If Vspice finds faults it can repair, it asks what to do: repair them, import the file as it
+   is, or leave it out. Repairing changes only Vspice's copy in your models folder, never your
+   file. To see the faults without importing, run `vspice --check-model <file>`.
+3. Vspice makes a symbol for each part in the file; an op-amp or comparator gets the triangle.
    Things it cannot decide for you are listed, to check in the datasheet.
 4. Press **F2** and open the *Imported* tab. The parts are there, and the models are also
    sorted by kind (Zener, N-MOSFET, Op-amp …) with their ratings.
 
 You can also type a model's name as a part's value: a diode with the value `1N4148` uses that
-model. See [Importing models](spicy_RG.md#61-importing-models) and
-[PSpice and LTspice compatibility](spicy_RG.md#62-pspice-and-ltspice-compatibility).
+model. See [Importing models](vspice_RG.md#61-importing-models) and
+[PSpice and LTspice compatibility](vspice_RG.md#62-pspice-and-ltspice-compatibility).
 
 ## Open an LTspice schematic
 
 Goal: simulate an `.asc` file on ngspice, Xyce or VACASK.
 
-1. Open the `.asc` file with *File › Open…*, drop it on the window, or start `spicy file.asc`.
-   To convert it without the window: `spicy --import-asc in.asc out.edn`.
-2. Read the messages. An LTspice symbol spicy has no equivalent for is kept as a placeholder
+1. Open the `.asc` file with *File › Open…*, drop it on the window, or start `vspice file.asc`.
+   To convert it without the window: `vspice --import-asc in.asc out.edn`.
+2. Read the messages. An LTspice symbol Vspice has no equivalent for is kept as a placeholder
    that names it; replace it with a part.
 3. Press **F5**.
 
 A part's LTspice extras (`Rser=`, `Lser=`, `Rpar=` …) become its non-ideal values in its editor,
-which every simulator runs. See [LTspice instance parameters](spicy_RG.md#63-ltspice-instance-parameters).
+which every simulator runs. See [LTspice instance parameters](vspice_RG.md#63-ltspice-instance-parameters).
 
 ## Sweep a parameter or the temperature
 
@@ -68,7 +68,7 @@ Goal: see how a circuit changes with a part's value or the temperature.
 3. Press **F5**. Every run's traces are drawn in one plot, and the legend names each run's value
    in its colour. Each `.meas` gives one row per run.
 
-The same lines run on all three simulators. See [`.step`](spicy_RG.md#23-step).
+The same lines run on all three simulators. See [`.step`](vspice_RG.md#23-step).
 
 ## Run a Monte Carlo or worst-case analysis
 
@@ -88,7 +88,7 @@ Goal: see the spread of a result over part tolerances.
    runs.
 
 For the worst cases, use `wc(1k, tol)` and step `run` from 0 to 2^N − 1 for N parts. See
-[Monte Carlo and worst case](spicy_RG.md#24-monte-carlo-and-worst-case) and
+[Monte Carlo and worst case](vspice_RG.md#24-monte-carlo-and-worst-case) and
 `examples/monte_carlo.edn`.
 
 ## Measure a loop's gain and margins
@@ -101,12 +101,12 @@ switching converter's.
    top of the feedback divider). On its own, the part is a wire.
 2. Keep the `.tran` that shows the circuit starting up: the measurement starts at its stop time.
 3. Add `.fra 100 100k` (or use *Simulate › Edit simulation command › FRA*).
-4. Press **F5**. spicy runs one transient per frequency, in parallel, and shows `loop_gain` as a
+4. Press **F5**. Vspice runs one transient per frequency, in parallel, and shows `loop_gain` as a
    Bode plot. `fc`, `pm` and `gm` appear in the measurement table.
 5. If a warning says a frequency was not in steady state, raise `settle=`. If the curve of a
    switching converter is ragged, raise `amp=` (to 50m–200m) or lower `dtmax=`.
 
-See [`.fra` and the FRA part](spicy_RG.md#26-fra-and-the-fra-part) and `examples/fra_loop.edn`.
+See [`.fra` and the FRA part](vspice_RG.md#26-fra-and-the-fra-part) and `examples/fra_loop.edn`.
 
 ## Make a Lua block
 
@@ -118,7 +118,7 @@ Goal: a part whose behaviour you write in Lua, as QSPICE's C++ blocks. Lua block
 2. Give the block its name in the *Name* field. Add pins with the Pin tool (**P**): pins left of
    the box's middle become inputs, pins right of it outputs. To choose otherwise, select a pin
    and set its *Role*.
-3. Press *Save*. spicy writes the block's code into your models folder from a template and opens
+3. Press *Save*. Vspice writes the block's code into your models folder from a template and opens
    it in your editor.
 4. Write `main`, which the simulator calls at every time point:
 
@@ -130,13 +130,13 @@ Goal: a part whose behaviour you write in Lua, as QSPICE's C++ blocks. Lua block
 
    Declare a parameter in the code's `block` table (`params = { gain = 2 }`), and a pin's type
    there too (`{"en", "bool"}`).
-5. Save the file. spicy checks it at once and shows any error, with its line, in the status bar.
+5. Save the file. Vspice checks it at once and shows any error, with its line, in the status bar.
 6. Press **F2**, open the *Lua blocks* tab and place the block. Set its parameters in its value:
    `amp gain=3`.
 
 To add, rename or delete pins later, select the part and choose *Edit symbol…*, change the
 pins, and save: the code's `block` table follows. A deleted pin that `main` still uses is
-refused until you change the code. See [Lua blocks](spicy_RG.md#57-lua-blocks).
+refused until you change the code. See [Lua blocks](vspice_RG.md#57-lua-blocks).
 
 ## Give your own Lua blocks all of Lua
 
@@ -152,7 +152,7 @@ Goal: a block that writes files, runs programs or loads any module.
    relative path still means the schematic's folder first.
 
 A block that comes inside someone else's schematic stays in the sandbox, whatever this setting
-says. See [Sandbox and full access](spicy_RG.md#57-lua-blocks).
+says. See [Sandbox and full access](vspice_RG.md#57-lua-blocks).
 
 ## Share a schematic so it simulates the same elsewhere
 
@@ -163,10 +163,10 @@ Goal: send a schematic to someone, and have it give the same results there.
    the modules and data files its Lua blocks name.
 3. Send the `.edn` file.
 
-On the other computer, spicy uses the schematic's copies before its own library. When that
+On the other computer, Vspice uses the schematic's copies before its own library. When that
 library has a different version of a model, opening the file says so; *File › Update models
-from the library* (or `spicy --embed file.edn --update`) switches to the library's versions.
-See [Copies in the schematic](spicy_RG.md#65-copies-in-the-schematic).
+from the library* (or `vspice --embed file.edn --update`) switches to the library's versions.
+See [Copies in the schematic](vspice_RG.md#65-copies-in-the-schematic).
 
 ## Make a MOSFET model from its datasheet
 
@@ -176,15 +176,15 @@ Goal: a SPICE model of a power MOSFET that matches its datasheet, on every simul
 2. Type the datasheet's values with their test conditions: VGS(th), RDS(on), V(BR)DSS, the
    capacitances and so on.
 3. Add its curves. For each graph, save a screenshot of it and open it with *Load picture…*,
-   set each axis by clicking two known ticks, then click on a line: spicy traces it across the
+   set each axis by clicking two known ticks, then click on a line: Vspice traces it across the
    picture. *Add a line…* adds the next line of the same graph. You can also type or paste a
    curve's points.
 4. Press **Fit**. The report gives each curve's error and draws the model over the data.
-5. Press **Make model**. spicy writes `<name>.lib` beside the sheet and adds it to your library.
+5. Press **Make model**. Vspice writes `<name>.lib` beside the sheet and adds it to your library.
 6. Press **Check on simulators** to run the model on each installed simulator and compare.
 
-Without the window: `spicy --datasheet-model part.datasheet.edn --import --check`. See
-[Models from datasheets](spicy_RG.md#64-models-from-datasheets) and
+Without the window: `vspice --datasheet-model part.datasheet.edn --import --check`. See
+[Models from datasheets](vspice_RG.md#64-models-from-datasheets) and
 `examples/demofet.datasheet.edn`.
 
 ## Draw your own symbol
@@ -206,9 +206,9 @@ Goal: run a schematic from a script or a CI job and check its results.
 1. Run it and read the results:
 
    ```sh
-   spicy --run circuit.edn --text                 # readable
-   spicy --run circuit.edn --json                 # for a script
-   spicy --run circuit.edn --trace 'V(out)'       # the range and last value of an expression
+   vspice --run circuit.edn --text                 # readable
+   vspice --run circuit.edn --json                 # for a script
+   vspice --run circuit.edn --trace 'V(out)'       # the range and last value of an expression
    ```
 
    The `.meas` results are in the output. The exit code is 0 when the run worked and 1 when it
@@ -217,30 +217,30 @@ Goal: run a schematic from a script or a CI job and check its results.
 3. To make a report, write a PDF of the schematic and its waveforms:
 
    ```sh
-   spicy --do circuit.edn file/export-pdf report.pdf --trace 'V(out)'
+   vspice --do circuit.edn file/export-pdf report.pdf --trace 'V(out)'
    ```
 
-4. To check a schematic without running it, use `spicy --check circuit.edn`.
+4. To check a schematic without running it, use `vspice --check circuit.edn`.
 
-See [Command line](spicy_RG.md#8-command-line).
+See [Command line](vspice_RG.md#8-command-line).
 
 ## View results from other tools
 
-Goal: plot a `.raw` file or a CSV table that spicy did not make.
+Goal: plot a `.raw` file or a CSV table that Vspice did not make.
 
-1. Run `spicy --waves file.raw data.csv`, or choose *File › Open results…* (**Ctrl+Shift+O**),
-   or drop the file on a spicy window.
+1. Run `vspice --waves file.raw data.csv`, or choose *File › Open results…* (**Ctrl+Shift+O**),
+   or drop the file on a Vspice window.
 2. Open the *Signals…* list above the plot and pick the signals to plot; pick one again to
    remove it. *+ Trace* takes an expression of them, such as `db(V(out)/V(in))`.
 3. Press **F5** to read the file again after the other tool rewrites it.
 
-See [Results files](spicy_RG.md#46-results-files).
+See [Results files](vspice_RG.md#46-results-files).
 
 ## Use a simulator that is not on your PATH
 
-Goal: run a simulator installed somewhere spicy does not look.
+Goal: run a simulator installed somewhere Vspice does not look.
 
-1. Run `spicy --set-program vacask /opt/vacask/bin/vacask` (or `ngspice`, `xyce`). Or choose
+1. Run `vspice --set-program vacask /opt/vacask/bin/vacask` (or `ngspice`, `xyce`). Or choose
    *Simulate › Simulators and their programs…* and type the path there.
 2. Press **F7** and pick the simulator.
 

@@ -10,7 +10,7 @@ import "core:strconv"
 import "core:strings"
 
 // The OSDI device that runs a Lua block in ngspice and VACASK. One descriptor per pin count:
-// spicy_lua_<inputs>_<outputs>, with the terminals in1 … inN, out1 … outM, ref. The instance
+// vspice_lua_<inputs>_<outputs>, with the terminals in1 … inN, out1 … outM, ref. The instance
 // parameters: file (the block's .lua), inputs (the descriptor's input count, which the file
 // must still have: an instance's memory is laid out by it, and the simulator does not say
 // which descriptor an instance is of), and p1 … p16: the block's parameters that the part
@@ -46,7 +46,7 @@ Inst :: struct {
 	file:       cstring,
 	p:          [MAX_PARAMS]f64,
 	dir, lib:   cstring, // the folders' paths in hex (ngspice writes a text parameter in lower case)
-	emb:        cstring, // the schematic's copies of its blocks' files (spicy writes them), in hex
+	emb:        cstring, // the schematic's copies of its blocks' files (Vspice writes them), in hex
 	given:      u32,
 	collapsed:  [1]bool,
 	bound_step: f64,
@@ -144,7 +144,7 @@ descriptors_init :: proc "contextless" () {
 		for i in 0 ..< nin do inputs[i] = {u32(i), u32(ref)}
 		natures := make([]Osdi_Nature_Ref, ly.nodes)
 		osdi_descriptors[k] = Osdi_Descriptor {
-			name                             = fmt.caprintf("spicy_lua_%d_%d", nin, nout),
+			name                             = fmt.caprintf("vspice_lua_%d_%d", nin, nout),
 			num_nodes                        = u32(ly.nodes),
 			num_terminals                    = u32(ly.nodes),
 			nodes                            = raw_data(nodes),
@@ -274,8 +274,8 @@ dev_setup_instance :: proc "c" (handle, inst, model: rawptr, temperature: f64, n
 		fail(i, "a Lua block needs file=\"<its .lua file>\"")
 		return
 	}
-	// a name alone: in the lua folder beside the plugin's (spicy's state folder: plugins/ and
-	// lua/). ngspice writes a string parameter in lower case, so spicy puts no path there.
+	// a name alone: in the lua folder beside the plugin's (Vspice's state folder: plugins/ and
+	// lua/). ngspice writes a string parameter in lower case, so Vspice puts no path there.
 	if strings.index_any(file, "/\\") < 0 do file = tcat(scripts_dir(), "/", file)
 	text, err := os.read_entire_file(file, context.allocator)
 	if err != nil {
@@ -301,7 +301,7 @@ dev_setup_instance :: proc "c" (handle, inst, model: rawptr, temperature: f64, n
 		return
 	}
 	if i.given & 4 == 0 || int(i.inputs) != len(b.spec.inputs) || len(b.spec.inputs) + len(b.spec.outputs) + 1 != int(num_terminals) {
-		fail(i, fmt.tprintf("%s has %d inputs and %d outputs, and the netlist gives it %d pins (with ref) and inputs=%g: simulate again (spicy writes the netlist anew)", base(file), len(b.spec.inputs), len(b.spec.outputs), num_terminals, i.inputs))
+		fail(i, fmt.tprintf("%s has %d inputs and %d outputs, and the netlist gives it %d pins (with ref) and inputs=%g: simulate again (Vspice writes the netlist anew)", base(file), len(b.spec.inputs), len(b.spec.outputs), num_terminals, i.inputs))
 		block_close(b)
 		free(b)
 		return
@@ -323,7 +323,7 @@ unhex :: proc(h: cstring) -> string {
 	return string(out)
 }
 
-// Whether spicy trusts a block's text with all of Lua: its hash is in lua/trusted (spicy
+// Whether Vspice trusts a block's text with all of Lua: its hash is in lua/trusted (Vspice
 // writes it: the user's own blocks, with settings.edn :simulation :lua-full-access). A netlist
 // cannot ask for it.
 @(private = "file")

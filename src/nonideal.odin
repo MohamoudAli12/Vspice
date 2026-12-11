@@ -1,4 +1,4 @@
-package spicy
+package vspice
 
 import "core:fmt"
 import "core:math"
@@ -113,9 +113,9 @@ nonideal_lines :: proc(nl: ^Netlist, c: ^Comp, sym: ^Symbol, nodes: []string, va
 	}
 	elem :: proc(b: ^strings.Builder, kind: u8, ref, key, n1, n2, val: string, vacask: bool, needs: ^[dynamic]string) {
 		if vacask {
-			model, param, sym := "spicy_r", "r", "res"
-			if kind == 'L' do model, param, sym = "spicy_l", "l", "ind"
-			if kind == 'C' do model, param, sym = "spicy_c", "c", "cap"
+			model, param, sym := "vspice_r", "r", "res"
+			if kind == 'L' do model, param, sym = "vspice_l", "l", "ind"
+			if kind == 'C' do model, param, sym = "vspice_c", "c", "cap"
 			fmt.sbprintf(b, "%c%s_%s (%s %s) %s %s=%s\n", kind + ('a' - 'A'), lower(ref), key, n1, n2, model, param, vacask_value(val))
 			if needs != nil do append(needs, sym)
 		} else {

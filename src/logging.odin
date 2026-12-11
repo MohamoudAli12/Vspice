@@ -1,4 +1,4 @@
-package spicy
+package vspice
 
 import "base:runtime"
 import "core:c"
@@ -13,19 +13,19 @@ import rl "vendor:raylib"
 
 // Logging (ported from loomer, src/logging.odin).
 //
-// Every message goes to spicy.log in the state folder (appended, rotated to spicy.log.1 at
+// Every message goes to vspice.log in the state folder (appended, rotated to vspice.log.1 at
 // start-up when it grows past LOG_ROTATE_BYTES):
-//   Linux / BSD  $XDG_STATE_HOME/spicy/spicy.log  (default ~/.local/state/spicy/spicy.log;
-//                with SPICY_CONFIG_DIR its state/ subfolder)
-//   macOS        ~/Library/Logs/Spicy/spicy.log
-//   Windows      %LOCALAPPDATA%\Spicy\spicy.log
+//   Linux / BSD  $XDG_STATE_HOME/vspice/vspice.log  (default ~/.local/state/vspice/vspice.log;
+//                with VSPICE_CONFIG_DIR its state/ subfolder)
+//   macOS        ~/Library/Logs/Vspice/vspice.log
+//   Windows      %LOCALAPPDATA%\Vspice\vspice.log
 // Warnings and errors also go to stderr (everything with -v / --verbose).
 // The level is INFO unless changed with
 //   --log-level <debug|info|warning|error|fatal>, -v / --verbose (debug), -q / --quiet (warning)
-//   or the environment variable SPICY_LOG=<level>   (the command line wins)
-// --log-file <path|none> (or SPICY_LOG_FILE) moves or disables the file.
+//   or the environment variable VSPICE_LOG=<level>   (the command line wins)
+// --log-file <path|none> (or VSPICE_LOG_FILE) moves or disables the file.
 // raylib's own messages are routed through the same logger (its INFO lines at DEBUG).
-// `spicy --diagnostics` and Help ▸ Diagnostics show versions, paths and the environment.
+// `vspice --diagnostics` and Help ▸ Diagnostics show versions, paths and the environment.
 
 LOG_ROTATE_BYTES :: 2 * 1024 * 1024
 
@@ -76,11 +76,11 @@ default_log_dir :: proc() -> string {return state_dir()}
 // for a bad option ("" = ok). log_init then opens the file.
 log_parse_args :: proc(args: []string) -> (rest: []string, level: log.Level, file: string, err: string) {
 	level = log.Level.Info
-	if env := os.get_env("SPICY_LOG", context.temp_allocator); len(env) > 0 {
+	if env := os.get_env("VSPICE_LOG", context.temp_allocator); len(env) > 0 {
 		if l, ok := parse_log_level(env); ok do level = l
-		else do err = tcat("SPICY_LOG: unknown level \"", env, "\" (debug, info, warning, error, fatal)")
+		else do err = tcat("VSPICE_LOG: unknown level \"", env, "\" (debug, info, warning, error, fatal)")
 	}
-	file = os.get_env("SPICY_LOG_FILE", context.temp_allocator)
+	file = os.get_env("VSPICE_LOG_FILE", context.temp_allocator)
 
 	out := make([dynamic]string, 0, len(args), runtime.heap_allocator())
 	for i := 0; i < len(args); i += 1 {
@@ -116,7 +116,7 @@ log_init :: proc(level: log.Level, file: string) {
 	lg.level = level
 	lg.gpu_lines = make([dynamic]string, runtime.heap_allocator())
 	if file != "none" {
-		path := file if len(file) > 0 else path_join(default_log_dir(), "spicy.log")
+		path := file if len(file) > 0 else path_join(default_log_dir(), "vspice.log")
 		path = abs_path(path)
 		os.make_directory_all(dir_name(path))
 		if fi, e := os.stat(path, context.temp_allocator); e == nil && fi.size > LOG_ROTATE_BYTES {
@@ -171,7 +171,7 @@ log_proc :: proc(data: rawptr, level: log.Level, text: string, options: log.Opti
 	defer sync.mutex_unlock(&lg.mutex)
 	// Console: warnings and errors only (the command-line output stays clean), all of it when debugging.
 	if lg.level < .Info do fmt.eprintf("%s %-5s [%s] %s\n", clock, level_name(level), src_loc, msg)
-	else if level >= .Warning do fmt.eprintf("spicy %-5s %s\n", level_name(level), msg)
+	else if level >= .Warning do fmt.eprintf("vspice %-5s %s\n", level_name(level), msg)
 	if lg.file != nil {
 		os.write_string(lg.file, fmt.tprintf("%s %s %-5s [%s] %s\n", date, clock, level_name(level), src_loc, msg))
 		if level >= .Warning do os.flush(lg.file)

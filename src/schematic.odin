@@ -1,4 +1,4 @@
-package spicy
+package vspice
 
 import "core:fmt"
 import "core:math"
@@ -56,7 +56,7 @@ Schematic :: struct {
 	texts:     [dynamic]Text,
 	simulator: string, // per-schematic override ("" = settings)
 	waves:     string, // EDN text of the waveform setup (panes and traces)
-	// copies of what the schematic needs beyond a standard spicy (models.odin, sch_embed),
+	// copies of what the schematic needs beyond a standard vspice (models.odin, sch_embed),
 	// so that the file simulates anywhere
 	embedded:     [dynamic]Embedded_Model,
 	embedded_sym: [dynamic]string, // EDN maps of the symbols of imported / own parts
@@ -142,10 +142,10 @@ comp_xf :: proc(c: ^Comp, p: [2]f32) -> [2]f32 {return xform_f(c.pos, c.rot, c.m
 comp_pin :: proc(c: ^Comp, s: ^Symbol, i: int) -> P {return xform_p(c.pos, c.rot, c.mirror, s.pins[i].at)}
 
 // Rotated bounding box of a part (schematic units).
-// A part whose symbol spicy does not have (an LTspice chip, a symbol from elsewhere): the
+// A part whose symbol Vspice does not have (an LTspice chip, a symbol from elsewhere): the
 // circuit cannot be simulated without it.
 unknown_symbol_error :: proc(c: ^Comp) -> string {
-	return fmt.tprintf("%s: unknown symbol \"%s\": spicy has no symbol of that name, so the circuit cannot run with it. Correct: replace the part with one of spicy's (Parts…), or make the symbol (Place › New symbol…)", c.ref, c.sym)
+	return fmt.tprintf("%s: unknown symbol \"%s\": Vspice has no symbol of that name, so the circuit cannot run with it. Correct: replace the part with one of Vspice's (Parts…), or make the symbol (Place › New symbol…)", c.ref, c.sym)
 }
 
 // The box of a part with no symbol: its "? name" label (as sch_view draws it), so it can be
@@ -541,9 +541,9 @@ wires_orthogonalize :: proc(s: ^Schematic, moved_ends: map[P]bool) {
 
 sch_to_edn :: proc(s: ^Schematic) -> string {
 	b := strings.builder_make(context.temp_allocator)
-	strings.write_string(&b, ";; spicy schematic (EDN)\n")
+	strings.write_string(&b, ";; Vspice schematic (EDN)\n")
 	strings.write_string(&b, generated_line(";;"))
-	strings.write_string(&b, "{:spicy-schematic 1")
+	strings.write_string(&b, "{:vspice-schematic 1")
 	if len(s.simulator) > 0 do fmt.sbprintf(&b, "\n :simulator :%s", s.simulator)
 	strings.write_string(&b, "\n :components [")
 	for c, i in s.comps {
@@ -586,7 +586,7 @@ sch_to_edn :: proc(s: ^Schematic) -> string {
 	strings.write_string(&b, "]")
 	if len(s.waves) > 0 do fmt.sbprintf(&b, "\n :waves %s", s.waves)
 	if len(s.embedded) + len(s.embedded_sym) + len(s.embedded_files) > 0 {
-		strings.write_string(&b, "\n ;; copies of the models and symbols this schematic uses, so that it simulates on any\n ;; computer with spicy (used before the models of the computer that opens it; refreshed on every save, keeping\n ;; the copies; :schematic :embed-models in settings.edn); :files, the files and modules its Lua\n ;; blocks read (used where the computer has none of the name)")
+		strings.write_string(&b, "\n ;; copies of the models and symbols this schematic uses, so that it simulates on any\n ;; computer with Vspice (used before the models of the computer that opens it; refreshed on every save, keeping\n ;; the copies; :schematic :embed-models in settings.edn); :files, the files and modules its Lua\n ;; blocks read (used where the computer has none of the name)")
 		copies :: proc(b: ^strings.Builder, list: []Embedded_Model) {
 			for e, i in list {
 				if i > 0 do strings.write_string(b, "\n                     ")
@@ -630,7 +630,7 @@ edn_rot :: proc(m: Edn) -> u8 {
 sch_from_edn :: proc(text: string) -> (s: Schematic, err: string) {
 	v, perr := edn_parse(text, context.temp_allocator)
 	if len(perr) > 0 do return {}, perr
-	if v.kind != .Map || !edn_has(v, "spicy-schematic") do return {}, "not a spicy schematic (no :spicy-schematic key)"
+	if v.kind != .Map || !edn_has(v, "vspice-schematic") do return {}, "not a Vspice schematic (no :vspice-schematic key)"
 	s.comps = make([dynamic]Comp)
 	s.wires = make([dynamic]Wire)
 	s.flags = make([dynamic]Flag)

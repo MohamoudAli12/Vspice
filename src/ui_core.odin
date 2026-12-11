@@ -1,4 +1,4 @@
-package spicy
+package vspice
 
 import "core:math"
 import "core:strings"
@@ -369,7 +369,7 @@ Window_Input :: struct {
 
 win_input: ^Window_Input
 
-// test hooks (SPICY_ACTIONS click:x,y, dblclick:x,y, rclick:x,y, type:text, key:enter): played
+// test hooks (VSPICE_ACTIONS click:x,y, dblclick:x,y, rclick:x,y, type:text, key:enter): played
 // in turn after the run, through the same input as the mouse and keyboard
 Test_Event_Kind :: enum u8 {Click, Double, Right, Type, Key, Action}
 Test_Event :: struct {

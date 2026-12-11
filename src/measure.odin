@@ -1,11 +1,11 @@
-package spicy
+package vspice
 
 import "core:fmt"
 import "core:math"
 import "core:strings"
 
 // .meas: measurements on the results of a run, computed from the data. ngspice's own .meas
-// needs its control language and does not work with a raw file in batch mode, so spicy measures
+// needs its control language and does not work with a raw file in batch mode, so Vspice measures
 // itself, the same way for every simulator:
 //   .meas tran NAME MAX|MIN|AVG|RMS|PP|INTEG EXPR [FROM=x] [TO=x]
 //   .meas tran NAME FIND EXPR AT=x

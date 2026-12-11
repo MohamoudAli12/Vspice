@@ -1,7 +1,7 @@
-;; spicy schematic (EDN): every built-in Verilog-A device (models/veriloga), run on VACASK
+;; Vspice schematic (EDN): every built-in Verilog-A device (models/veriloga), run on VACASK
 ;; by tests/cli_test.sh: an inverting amplifier (gain -10) and one (gain -20) clipping 0.5 V from the supplies,
 ;; an NTC thermistor warmed by 10 V, a memristor and a solar panel into 5 ohms
-{:spicy-schematic 1
+{:vspice-schematic 1
  :components [{:symbol "voltage" :ref "VCC" :value "12" :at [0 0]}
               {:symbol "voltage" :ref "VEE" :value "-12" :at [0 160]}
               {:symbol "voltage" :ref "VIN" :value "SINE(0 1 1k)" :at [0 320]}

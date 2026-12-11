@@ -1,4 +1,4 @@
-// spicy's Verilog-A op-amp: one pole, slew rate, output swing to the supplies
+// Vspice's Verilog-A op-amp: one pole, slew rate, output swing to the supplies
 // (runs on VACASK, which compiles it with OpenVAF)
 `include "disciplines.vams"
 `include "constants.vams"

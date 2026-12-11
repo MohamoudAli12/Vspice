@@ -1,4 +1,4 @@
-// spicy's Verilog-A NTC thermistor, warmed by its own power (runs on VACASK)
+// Vspice's Verilog-A NTC thermistor, warmed by its own power (runs on VACASK)
 `include "disciplines.vams"
 `include "constants.vams"
 

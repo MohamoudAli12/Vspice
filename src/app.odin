@@ -1,4 +1,4 @@
-package spicy
+package vspice
 
 import "core:fmt"
 import "core:log"
@@ -219,7 +219,7 @@ open_file :: proc(path: string) -> bool {
 	if results_file(p) do return viewer_open_files({p})
 	// a device's datasheet sheet: the datasheet model editor
 	if file_ext_lower(p) == "edn" {
-		if head, ok := read_text(p, context.temp_allocator); ok && (strings.contains(head[:min(len(head), 400)], ":spicy-datasheet") || strings.contains(head[:min(len(head), 400)], ":spicy-mosfet")) {
+		if head, ok := read_text(p, context.temp_allocator); ok && (strings.contains(head[:min(len(head), 400)], ":vspice-datasheet") || strings.contains(head[:min(len(head), 400)], ":vspice-mosfet")) {
 			if dsed.active && dsed.path == p {
 				editor_tab_show(.Datasheet)
 				return true
@@ -450,7 +450,7 @@ on_run_done :: proc(d: ^Doc) {
 	r := &d.run
 	wave_link_run(d) // its waveform window, a process of its own
 	if r.state == .Failed {
-		// the simulator's log straight away, spicy's summary of the error above it (a run
+		// the simulator's log straight away, Vspice's summary of the error above it (a run
 		// stopped by hand, or one that never started, has no log to show)
 		if len(r.log_text) > 0 && !strings.contains(r.message, "stopped") {
 			show_text(tcat(r.sim_name, " failed – log"), tcat(r.message, "\n\n----- ", r.sim_name, " log -----\n\n", r.log_text))
@@ -505,7 +505,7 @@ run_action :: proc(name: string) {
 	case "file/import-netlist":
 		dialog_open(.Import_Netlist)
 	case "file/update-models":
-		// as spicy --embed --update: the library's versions of the copies that differ
+		// as vspice --embed --update: the library's versions of the copies that differ
 		// (Undo goes back; saving keeps them)
 		base := dir_of(d.path) if len(d.path) > 0 else ""
 		differing := embedded_differing(&d.sch, sch_models(&d.sch, doc_sim(d), base), base)
@@ -969,7 +969,7 @@ menu_entries :: proc(name: string) -> []Menu_Entry {
 		other(&items, "Symbols folder", open, user_symbols_dir())
 		act(&items, "Config folder", "help/config-folder")
 		sep(&items)
-		act(&items, "Diagnostics…", "help/diagnostics"); act(&items, "About spicy", "help/about")
+		act(&items, "Diagnostics…", "help/diagnostics"); act(&items, "About Vspice", "help/about")
 	}
 	return items[:]
 }
@@ -1109,7 +1109,7 @@ draw_toolbar :: proc(r: Rect) {
 		case .Part:
 			sym := symbol_find(it.name)
 			if sym == nil do continue // reported by the settings check (toolbar_unknown)
-			// spicy's own parts by their letter (R, C, D …), others by their short name
+			// Vspice's own parts by their letter (R, C, D …), others by their short name
 			short := sym.prefix if len(sym.prefix) > 0 && symbol_is_builtin(sym) else sym.name
 			if sym.kind == .Ground {
 				if tb_part(&b, tcat("tb.p.", it.name), sym, "GND", ks(sym.desc, "place/ground"), d.tool == .Place && d.place_kind == .Ground) do run_action("place/ground")
@@ -1287,7 +1287,7 @@ draw_statusbar :: proc(r: Rect) {
 	if sim := doc_sim(d); sim != nil && !(viewer.on && !viewer.linked) do right = sim.name
 	if d.run.state == .Done do right = tcat(right, "  ·  ", d.run.message) if len(right) > 0 else d.run.message
 	// the version in the lower-right corner, as in loomer
-	ver := tcat("spicy ", SPICY_VERSION)
+	ver := tcat("vspice ", VSPICE_VERSION)
 	vw := text_w(ver, fs(0.9)) + 20
 	text_in(r, ver, th.muted, 2, fs(0.9), 10)
 	line(r.x + r.w - vw, r.y + 4, r.x + r.w - vw, r.y + r.h - 4, th.border)
@@ -1435,9 +1435,9 @@ draw_main :: proc(r: Rect) {
 }
 
 // UI scale from the monitor: the larger of resolution/1080p and DPI/112 (as in zapped).
-// The scale when settings.edn has :scale :auto: SPICY_SCALE (1.5 or 150%), else from the monitor.
+// The scale when settings.edn has :scale :auto: VSPICE_SCALE (1.5 or 150%), else from the monitor.
 default_ui_scale :: proc() -> f32 {
-	if env := os.get_env("SPICY_SCALE", context.temp_allocator); len(env) > 0 {
+	if env := os.get_env("VSPICE_SCALE", context.temp_allocator); len(env) > 0 {
 		t := strings.trim_suffix(env, "%")
 		if v, ok := strconv.parse_f64(t); ok && v > 0 do return clamp(f32(v / 100 if strings.has_suffix(env, "%") else v), 0.5, 4)
 	}
@@ -1465,13 +1465,13 @@ gui_main :: proc(files: []string) {
 	// Windows: shown once the title bar has the theme's colours (below), never white first
 	when ODIN_OS == .Windows do flags += {.WINDOW_HIDDEN}
 	rl.SetConfigFlags(flags)
-	log.infof("spicy %s starting (%s/%s, log level %s%s)", SPICY_VERSION, ODIN_OS, ODIN_ARCH, level_name(log_level()), tcat(", log file ", log_file_path()) if len(log_file_path()) > 0 else "")
+	log.infof("vspice %s starting (%s/%s, log level %s%s)", VSPICE_VERSION, ODIN_OS, ODIN_ARCH, level_name(log_level()), tcat(", log file ", log_file_path()) if len(log_file_path()) > 0 else "")
 	rl.SetTraceLogLevel(.INFO) // its INFO lines go to the log at DEBUG (GPU details for the diagnostics)
 	w, h := i32(1400), i32(900)
 	if wv, ok := pref_value("window"); ok && edn_is_coll(wv) && len(wv.items) == 2 {
 		w, h = i32(edn_num(wv.items[0])), i32(edn_num(wv.items[1]))
 	}
-	if env := os.get_env("SPICY_WINDOW", context.temp_allocator); len(env) > 0 {
+	if env := os.get_env("VSPICE_WINDOW", context.temp_allocator); len(env) > 0 {
 		parts := strings.split(env, "x", context.temp_allocator)
 		if len(parts) == 2 {
 			a, _ := strconv.parse_int(parts[0])
@@ -1479,7 +1479,7 @@ gui_main :: proc(files: []string) {
 			if a > 200 && b > 200 do w, h = i32(a), i32(b)
 		}
 	}
-	rl.InitWindow(max(w, 640), max(h, 400), "spicy waves" if viewer.on else "spicy")
+	rl.InitWindow(max(w, 640), max(h, 400), "Vspice waves" if viewer.on else "Vspice")
 	rl.SetExitKey(.KEY_NULL)
 	rl.SetWindowMinSize(400 if viewer.on else 640, 250 if viewer.on else 400)
 	popouts_init()
@@ -1487,7 +1487,7 @@ gui_main :: proc(files: []string) {
 	if viewer.on do window_place(main_window(), "wave-window", i32(1100 * default_ui_scale()), i32(700 * default_ui_scale()), viewer.beside)
 	rl.SetTargetFPS(i32(S.fps))
 	// the test hooks count frames: no sleeping then
-	idle_init(len(os.get_env("SPICY_SCREENSHOT", context.temp_allocator)) == 0 && len(os.get_env("SPICY_ACTIONS", context.temp_allocator)) == 0)
+	idle_init(len(os.get_env("VSPICE_SCREENSHOT", context.temp_allocator)) == 0 && len(os.get_env("VSPICE_ACTIONS", context.temp_allocator)) == 0)
 	if !viewer.on && pref_bool("maximized") do rl.MaximizeWindow()
 	when ODIN_OS == .Windows {
 		titlebar_apply_all()
@@ -1525,9 +1525,9 @@ gui_main :: proc(files: []string) {
 	app.cur = len(app.docs) - 1 if opened else 0
 	if len(config_errors) > 0 || len(shortcut_errors) > 0 do app_on_settings_changed()
 	log.infof("GUI ready: %dx%d window, UI scale %.0f%%, theme %s, %d schematic(s)", rl.GetScreenWidth(), rl.GetScreenHeight(), ui_scale * 100, th.name, len(app.docs))
-	shot := os.get_env("SPICY_SCREENSHOT", context.allocator)
+	shot := os.get_env("VSPICE_SCREENSHOT", context.allocator)
 	frames := 0
-	test_actions := os.get_env("SPICY_ACTIONS", context.allocator)
+	test_actions := os.get_env("VSPICE_ACTIONS", context.allocator)
 	raw_background = true // the window keeps drawing while a big raw file is read
 	for !app.quit {
 		if rl.WindowShouldClose() && !app.quitting {
@@ -1593,7 +1593,7 @@ gui_main :: proc(files: []string) {
 		popouts_frame()
 		free_all(context.temp_allocator)
 		frames += 1
-		// test hook: SPICY_ACTIONS="sim/run;trace:V(out);trace:I(R1)" runs once at start
+		// test hook: VSPICE_ACTIONS="sim/run;trace:V(out);trace:I(R1)" runs once at start
 		if frames == 3 && len(test_actions) > 0 {
 			for a in strings.split(test_actions, ";", context.temp_allocator) {
 				// after a click or typing, an action waits its turn (file/save after an edit)
@@ -1730,7 +1730,7 @@ import_model_apply :: proc(d: ^Doc, path: string, repair: bool) {
 	message("Import SPICE model", fmt.tprintf("Imported %s.\nModels: %s\n\nThey are now offered in the model list of the matching parts (double-click a diode or transistor).", summary, strings.join(res.models[:], ", ", context.temp_allocator)))
 }
 
-// A test hook of SPICY_ACTIONS (or a menu action by its name).
+// A test hook of VSPICE_ACTIONS (or a menu action by its name).
 test_action :: proc(a: string) {
 	switch {
 	case strings.has_prefix(a, "trace:"): doc_add_trace(doc(), a[6:], false)
@@ -1781,7 +1781,7 @@ test_action :: proc(a: string) {
 		if k != .KEY_NULL {
 			append(&test_events, Test_Event{kind = .Key, key = k})
 			if test_ev_frame == -2 do test_ev_frame = -1
-		} else do log.warnf("SPICY_ACTIONS: unknown key %s", a[4:])
+		} else do log.warnf("VSPICE_ACTIONS: unknown key %s", a[4:])
 	case strings.has_prefix(a, "menu:"): // menu:View/UI scale/150 %: picks a menu item as a click does
 		test_menu_pick(a[5:])
 	case strings.has_prefix(a, "in-waves:"): // run inside the waveform window (its process)

@@ -1,4 +1,4 @@
-package spicy
+package vspice
 
 import "core:fmt"
 import "core:slice"
@@ -182,7 +182,7 @@ vacask_parts :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, vb: ^Vaca
 			all, has_ni := nonideal_lines(nl, &c, sym, nodes, true, &needs)
 			if !has_ni {
 				// a resistor with a .model RES ("RMOD 3k" or "3k RMOD"): that model, then the
-				// value (the template's spicy_r has no model)
+				// value (the template's vspice_r has no model)
 				if m, v, ok := resistor_model_value(sym, c.value); ok && len(nodes) == 2 {
 					all = vacask_model_resistor(element_name(c.ref, sym, true), nodes[0], nodes[1], m, v)
 				} else do all = fill_template(nl, sym.vacask.line, &c, sym, nodes, true)
@@ -243,9 +243,9 @@ vacask_device_ic :: proc(nl: ^Netlist, c: ^Comp, all: string, vb: ^Vacask_Build)
 			for w in strings.fields(dev_line, context.temp_allocator) {
 				if strings.has_prefix(lower(w), "ic=") {
 					v, ok := parse_eng(w[3:])
-					if strings.contains(dev_line, " spicy_c ") && ok && len(pa) > 0 {
+					if strings.contains(dev_line, " vspice_c ") && ok && len(pa) > 0 {
 						append(&vb.dev_ic, vacask_ic_entry(pa, pb, vacask_num(v)))
-					} else if strings.contains(dev_line, " spicy_l ") && ok {
+					} else if strings.contains(dev_line, " vspice_l ") && ok {
 						if v != 0 do append(&vb.dev_ic, fmt.tprintf("\"%s:flow(br)\", %s", strings.fields(dev_line, context.temp_allocator)[0], vacask_num(v)))
 					} else if !ok || v != 0 {
 						append(&nl.warnings, fmt.tprintf("%s: %s is not supported by VACASK and was left out", c.ref, w))
@@ -587,7 +587,7 @@ vacask_text :: proc(vb: ^Vacask_Build, sim: ^Simulator_Def, title: string) -> st
 	return strings.to_string(b)
 }
 
-// The control block: options (spicy's for subcircuits and switches, then the schematic's),
+// The control block: options (Vspice's for subcircuits and switches, then the schematic's),
 // the analyses; and the Verilog-A of the switch model and the behavioural sources after it.
 @(private = "file")
 vacask_control :: proc(b: ^strings.Builder, vb: ^Vacask_Build, ctrl_opts, ctrl_extra: []string) {
@@ -602,7 +602,7 @@ vacask_control :: proc(b: ^strings.Builder, vb: ^Vacask_Build, ctrl_opts, ctrl_e
 	}
 	opts := make([dynamic][2]string, context.temp_allocator)
 	// (a subcircuit's switches too: TI's LMR50410 has its power switches in subcircuits)
-	switches := strings.contains(strings.to_string(vb.body), " spicy_vsw") || strings.contains(strings.to_string(vb.out.defs), " spicy_vsw") || has_switch_model(vb.models[:])
+	switches := strings.contains(strings.to_string(vb.body), " vspice_vsw") || strings.contains(strings.to_string(vb.out.defs), " vspice_vsw") || has_switch_model(vb.models[:])
 	// translated SPICE subcircuits: converge on the solution only, as SPICE does (vendor
 	// models have milliohm parasitics whose KCL residual rounding exceeds abstol); likewise
 	// switches, whose off resistance (up to GΩ) leaves nodes almost floating
@@ -627,7 +627,7 @@ vacask_control :: proc(b: ^strings.Builder, vb: ^Vacask_Build, ctrl_opts, ctrl_e
 	// rejecting on the local error (the step still follows it, and maxstep) runs the LMR50410
 	// within 2 % of ngspice. A Lua block's output jumps likewise (a bool's edge, a step's new
 	// value): its clock's edges stop VACASK at "Timestep too small" otherwise.
-	if strings.contains(strings.to_string(vb.out.va), "spicy_if(") || vb.lua {
+	if strings.contains(strings.to_string(vb.out.va), "vspice_if(") || vb.lua {
 		set_option(&opts, "tran_method", "\"gear\"")
 		set_option(&opts, "tran_redofactor", "0")
 	}
@@ -641,8 +641,8 @@ vacask_control :: proc(b: ^strings.Builder, vb: ^Vacask_Build, ctrl_opts, ctrl_e
 	for c in vb.control do fmt.sbprintf(b, "  %s\n", vacask_ics_filled(c, vb))
 	for c in ctrl_extra do fmt.sbprintf(b, "  %s\n", c)
 	strings.write_string(b, "endc\n")
-	for l in vb.loads do if l == SPICY_VSW_FILE do fmt.sbprintf(b, "\nembed \"%s\" <<<FILE\n%s>>>FILE\n", SPICY_VSW_FILE, SPICY_VSW_VA)
-	if va := strings.to_string(vb.out.va); len(va) > 0 do fmt.sbprintf(b, "\nembed \"%s\" <<<FILE\n%s%s>>>FILE\n", SPICY_BS_FILE, SPICY_BS_HEAD, va)
+	for l in vb.loads do if l == VSPICE_VSW_FILE do fmt.sbprintf(b, "\nembed \"%s\" <<<FILE\n%s>>>FILE\n", VSPICE_VSW_FILE, VSPICE_VSW_VA)
+	if va := strings.to_string(vb.out.va); len(va) > 0 do fmt.sbprintf(b, "\nembed \"%s\" <<<FILE\n%s%s>>>FILE\n", VSPICE_BS_FILE, VSPICE_BS_HEAD, va)
 	for f in vb.va_files do fmt.sbprintf(b, "\nembed \"%s\" <<<FILE\n%s%s>>>FILE\n", f[0], f[1], "" if strings.has_suffix(f[1], "\n") else "\n")
 }
 
@@ -833,7 +833,7 @@ vacask_numbers :: proc(e_in: string) -> string {
 // or exponent as a 32-bit integer: 239680000000 (an NFS of 2.3968e11 as %g writes it) as
 // -838168576, 4294967296 as 0, and 1/2 as 0. Written as a real ("239680000000.0") from ten
 // digits on (from 1e9: none near 2^31 left an integer), and always when real (in an expression).
-// Every number spicy writes for VACASK comes through here (vacask_value, vacask_numbers).
+// Every number Vspice writes for VACASK comes through here (vacask_value, vacask_numbers).
 vacask_num :: proc(x: f64, real := false) -> string {
 	s := fmt.tprintf("%.12g", x)
 	if (real || abs(x) >= 1e9) && !strings.contains_any(s, ".en") do s = tcat(s, ".0")
@@ -1077,11 +1077,11 @@ vacask_model :: proc(card: string) -> (load: string, line: string, err: string) 
 		}
 	case "SW":
 		// no switch in VACASK: a Verilog-A one embedded in the netlist (compiled by VACASK)
-		osdi, module = SPICY_VSW_FILE, "spicy_vsw"
+		osdi, module = VSPICE_VSW_FILE, "vspice_vsw"
 	case "CSW":
 		// a current-controlled switch: the same one, its control the current as a voltage
 		// (1 V per A, the W element's CCVS): IT and IH as VT and VH
-		osdi, module = SPICY_VSW_FILE, "spicy_vsw"
+		osdi, module = VSPICE_VSW_FILE, "vspice_vsw"
 		it := 0.0
 		for &p in params {
 			switch p[0] {
@@ -1092,13 +1092,13 @@ vacask_model :: proc(card: string) -> (load: string, line: string, err: string) 
 			}
 		}
 		// without hysteresis the switch goes over within vw: 10 mV is no step for a current
-		// of mA at 1 V per A. The band of Xyce's ISWITCH as spicy writes it (xyce_model):
+		// of mA at 1 V per A. The band of Xyce's ISWITCH as Vspice writes it (xyce_model):
 		// 0.1 % of IT, at least 1 µA
 		append(&params, [2]string{"vw", vacask_num(2e-3 * max(abs(it), 1e-3), real = true)})
 	case "VSWITCH":
 		// PSpice: RON ROFF VON VOFF (on at VON, off at VOFF; VON < VOFF is a switch that is on
 		// at low voltages) → the same switch with vt halfway, vh half the band and its sense
-		osdi, module = SPICY_VSW_FILE, "spicy_vsw"
+		osdi, module = VSPICE_VSW_FILE, "vspice_vsw"
 		von, voff := 1.0, 0.0
 		kept := make([dynamic][2]string, context.temp_allocator)
 		for p in params {
@@ -1133,9 +1133,9 @@ vacask_model :: proc(card: string) -> (load: string, line: string, err: string) 
 	if typ != 0 do fmt.sbprintf(&b, " type=%d", typ)
 	dropped := make([dynamic]string, context.temp_allocator)
 	// as ngspice: a parameter the device does not have is left out (VACASK would stop),
-	// such as LTspice's mfg= and ratings (Vds, Ron, Qg …), and on spicy's switch LTspice's
+	// such as LTspice's mfg= and ratings (Vds, Ron, Qg …), and on Vspice's switch LTspice's
 	// ilimit, level, vser … (Diodes' gate drivers)
-	known := va_param_names(SPICY_VSW_VA) if module == "spicy_vsw" else vacask_model_params(module)
+	known := va_param_names(VSPICE_VSW_VA) if module == "vspice_vsw" else vacask_model_params(module)
 	for p in params {
 		if p[0] == "type" do continue
 		// level picks the VACASK module (mos1 … bsim4, jfet2): a parameter of the diode's only
@@ -1201,14 +1201,14 @@ vacask_pspice_only :: proc(module, p: string) -> bool {
 
 @(private = "file")
 has_switch_model :: proc(models: []string) -> bool {
-	for m in models do if strings.contains(m, "spicy_vsw") do return true
+	for m in models do if strings.contains(m, "vspice_vsw") do return true
 	return false
 }
 
-SPICY_VSW_FILE :: "spicy_vsw.va"
+VSPICE_VSW_FILE :: "vspice_vsw.va"
 
 // The parameter names of a Verilog-A module's source, from its "parameter <type> <name> = …"
-// lines (spicy's own modules: their sources are the only list).
+// lines (Vspice's own modules: their sources are the only list).
 va_param_names :: proc(src: string) -> []string {
 	names := make([dynamic]string, context.temp_allocator)
 	for l in split_lines(src) {
@@ -1224,11 +1224,11 @@ va_param_names :: proc(src: string) -> []string {
 // conductance moves smoothly (log scale) from 1/roff to 1/ron as V(cp,cn) passes vt, over
 // a band vh wide (10 mV when vh is 0); unlike SPICE it has no hysteresis. sense = -1: on
 // below vt (a PSpice VSWITCH with VON < VOFF).
-SPICY_VSW_VA :: `// spicy: voltage-controlled switch (SPICE SW model) for VACASK
+VSPICE_VSW_VA :: `// Vspice: voltage-controlled switch (SPICE SW model) for VACASK
 `+"`"+`include "constants.vams"
 `+"`"+`include "disciplines.vams"
 
-module spicy_vsw(p, n, cp, cn);
+module vspice_vsw(p, n, cp, cn);
     inout p, n, cp, cn;
     electrical p, n, cp, cn;
     parameter real ron = 1.0 from (0:inf);
@@ -1253,7 +1253,7 @@ Vacask_Out :: struct {
 	models: ^[dynamic]string, // toplevel model lines
 	done:   map[string]bool,
 	local:  []Lib_Entry,
-	va:     strings.Builder, // the modules of the behavioural sources (SPICY_BS_FILE)
+	va:     strings.Builder, // the modules of the behavioural sources (VSPICE_BS_FILE)
 	// the initial conditions inside subcircuits, per instance (vacask_subckt_ics): .ic lines,
 	// and devices' IC= (used with uic)
 	dir_ic, dev_ic: ^[dynamic]string,
@@ -1477,9 +1477,9 @@ vacask_element :: proc(nl: ^Netlist, o: ^Vacask_Out, line_in: string, local_mode
 	case 'r', 'c', 'l':
 		if len(plain) < 2 do return "", fmt.tprintf("\"%s\": two nodes needed", line)
 		val := plain[2] if len(plain) > 2 else ""
-		dev, par, osdi := "spicy_r", "r", "spice/resistor.osdi"
-		if kind == 'c' do dev, par, osdi = "spicy_c", "c", "spice/capacitor.osdi"
-		if kind == 'l' do dev, par, osdi = "spicy_l", "l", "spice/inductor.osdi"
+		dev, par, osdi := "vspice_r", "r", "spice/resistor.osdi"
+		if kind == 'c' do dev, par, osdi = "vspice_c", "c", "spice/capacitor.osdi"
+		if kind == 'l' do dev, par, osdi = "vspice_l", "l", "spice/inductor.osdi"
 		add_unique(o.loads, osdi)
 		{
 			// temperature coefficients (resistors, and capacitors and inductors: Diodes' AL8863
@@ -1570,8 +1570,8 @@ vacask_element :: proc(nl: ^Netlist, o: ^Vacask_Out, line_in: string, local_mode
 		// T<name> p1 n1 p2 n2 Z0= TD= (or F= NL=): VACASK's ideal line
 		if len(plain) < 4 do return "", fmt.tprintf("\"%s\": 4 nodes and Z0=, TD= needed", line)
 		add_unique(o.loads, "tline_ideal.osdi")
-		add_unique(o.models, "model spicy_tl tline_ideal")
-		return fmt.tprintf("%s (%s) spicy_tl%s", name, nodes(plain[:4]), extra), ""
+		add_unique(o.models, "model vspice_tl tline_ideal")
+		return fmt.tprintf("%s (%s) vspice_tl%s", name, nodes(plain[:4]), extra), ""
 	case 'k':
 		// K<name> L1 L2 [L3 …] k: each pair of the inductors coupled by k
 		if len(plain) < 3 do return "", fmt.tprintf("\"%s\": two inductors and a coupling factor needed", line)
@@ -1606,72 +1606,72 @@ vacask_element :: proc(nl: ^Netlist, o: ^Vacask_Out, line_in: string, local_mode
 // PSpice and ngspice behavioural sources as Verilog-A: VACASK has none of its own. Each
 // E/G POLY, TABLE or VALUE source and each B source becomes a module of its own (its
 // expression written into it), compiled by VACASK (OpenVAF) from the netlist's embedded
-// spicy_bs.va and kept by it as spicy_bs.osdi until the file changes. The module's terminals
+// vspice_bs.va and kept by it as vspice_bs.osdi until the file changes. The module's terminals
 // are the output pair and the nodes the expression reads; the parameters it reads (the
 // subcircuit's, .param) are module parameters, given on the instance.
-SPICY_BS_FILE :: "spicy_bs.va"
+VSPICE_BS_FILE :: "vspice_bs.va"
 
-SPICY_BS_HEAD :: "// spicy: behavioural sources (SPICE POLY / TABLE / VALUE / B) for VACASK\n`include \"disciplines.vams\"\n"
+VSPICE_BS_HEAD :: "// Vspice: behavioural sources (SPICE POLY / TABLE / VALUE / B) for VACASK\n`include \"disciplines.vams\"\n"
 
 // Helpers every module has: SPICE's functions VA lacks, and the rounded ramp of the tables
 // (table_corners).
 @(private = "file")
-SPICY_BS_FUNCS :: `  analog function real spicy_ramp; input u, e; real u, e;
-    spicy_ramp = u < -e ? 0.0 : (u > e ? u : (u + e) * (u + e) / (4.0 * e));
+VSPICE_BS_FUNCS :: `  analog function real vspice_ramp; input u, e; real u, e;
+    vspice_ramp = u < -e ? 0.0 : (u > e ? u : (u + e) * (u + e) / (4.0 * e));
   endfunction
-  analog function real spicy_if; input c, a, b; real c, a, b;
-    spicy_if = c != 0.0 ? a : b;
+  analog function real vspice_if; input c, a, b; real c, a, b;
+    vspice_if = c != 0.0 ? a : b;
   endfunction
-  analog function real spicy_limit; input x, a, b; real x, a, b;
-    spicy_limit = x < min(a, b) ? min(a, b) : (x > max(a, b) ? max(a, b) : x);
+  analog function real vspice_limit; input x, a, b; real x, a, b;
+    vspice_limit = x < min(a, b) ? min(a, b) : (x > max(a, b) ? max(a, b) : x);
   endfunction
-  analog function real spicy_sgn; input x; real x;
-    spicy_sgn = x > 0.0 ? 1.0 : (x < 0.0 ? -1.0 : 0.0);
+  analog function real vspice_sgn; input x; real x;
+    vspice_sgn = x > 0.0 ? 1.0 : (x < 0.0 ? -1.0 : 0.0);
   endfunction
-  analog function real spicy_stp; input x; real x;
-    spicy_stp = x > 0.0 ? 1.0 : 0.0;
+  analog function real vspice_stp; input x; real x;
+    vspice_stp = x > 0.0 ? 1.0 : 0.0;
   endfunction
-  analog function real spicy_uramp; input x; real x;
-    spicy_uramp = x > 0.0 ? x : 0.0;
+  analog function real vspice_uramp; input x; real x;
+    vspice_uramp = x > 0.0 ? x : 0.0;
   endfunction
-  analog function real spicy_hypot; input x, y; real x, y;
-    spicy_hypot = sqrt(x * x + y * y + 1e-30); // finite derivatives at 0 (where the operating point starts)
+  analog function real vspice_hypot; input x, y; real x, y;
+    vspice_hypot = sqrt(x * x + y * y + 1e-30); // finite derivatives at 0 (where the operating point starts)
   endfunction
-  analog function real spicy_sqrt; input x; real x;
-    spicy_sqrt = x > 0.0 ? sqrt(x) : 0.0; // a finite derivative at 0, where the operating point starts; Xyce's 0 below
+  analog function real vspice_sqrt; input x; real x;
+    vspice_sqrt = x > 0.0 ? sqrt(x) : 0.0; // a finite derivative at 0, where the operating point starts; Xyce's 0 below
   endfunction
-  analog function real spicy_u; input x; real x;
-    spicy_u = x > 0.0 ? 1.0 : (x < 0.0 ? 0.0 : 0.5); // ngspice's u(), 0.5 at 0
+  analog function real vspice_u; input x; real x;
+    vspice_u = x > 0.0 ? 1.0 : (x < 0.0 ? 0.0 : 0.5); // ngspice's u(), 0.5 at 0
   endfunction
-  analog function real spicy_ceil; input x; real x;
-    spicy_ceil = -floor(-x); // OpenVAF does not compile ceil()
+  analog function real vspice_ceil; input x; real x;
+    vspice_ceil = -floor(-x); // OpenVAF does not compile ceil()
   endfunction
-  analog function real spicy_int; input x; real x;
-    spicy_int = x < 0.0 ? -floor(-x) : floor(x);
+  analog function real vspice_int; input x; real x;
+    vspice_int = x < 0.0 ? -floor(-x) : floor(x);
   endfunction
-  analog function real spicy_fmod; input x, y; real x, y; real q;
+  analog function real vspice_fmod; input x, y; real x, y; real q;
     begin
       q = x / y; // C's: x less the whole y's in it, with x's sign
-      spicy_fmod = x - y * (q < 0.0 ? -floor(-q) : floor(q));
+      vspice_fmod = x - y * (q < 0.0 ? -floor(-q) : floor(q));
     end
   endfunction
-  analog function real spicy_round; input x; real x;
-    spicy_round = x < 0.0 ? -floor(0.5 - x) : floor(x + 0.5); // LTspice's: halves away from 0
+  analog function real vspice_round; input x; real x;
+    vspice_round = x < 0.0 ? -floor(0.5 - x) : floor(x + 0.5); // LTspice's: halves away from 0
   endfunction
-  analog function real spicy_nint; input x; real x; real r;
+  analog function real vspice_nint; input x; real x; real r;
     begin
       r = floor(x + 0.5); // ngspice's: halves to the even one
-      spicy_nint = (r - x == 0.5 && r / 2.0 != floor(r / 2.0)) ? r - 1.0 : r;
+      vspice_nint = (r - x == 0.5 && r / 2.0 != floor(r / 2.0)) ? r - 1.0 : r;
     end
   endfunction
-  analog function real spicy_buf; input x; real x;
-    spicy_buf = x > 0.5 ? 1.0 : 0.0; // LTspice's
+  analog function real vspice_buf; input x; real x;
+    vspice_buf = x > 0.5 ? 1.0 : 0.0; // LTspice's
   endfunction
-  analog function real spicy_inv; input x; real x;
-    spicy_inv = x > 0.5 ? 0.0 : 1.0;
+  analog function real vspice_inv; input x; real x;
+    vspice_inv = x > 0.5 ? 0.0 : 1.0;
   endfunction
-  analog function real spicy_pwrs; input x, y; real x, y;
-    spicy_pwrs = x > 0.0 ? pow(x, y) : (x < 0.0 ? -pow(-x, y) : 0.0);
+  analog function real vspice_pwrs; input x, y; real x, y;
+    vspice_pwrs = x > 0.0 ? pow(x, y) : (x < 0.0 ? -pow(-x, y) : 0.0);
   endfunction
 `
 
@@ -1681,7 +1681,7 @@ SPICY_BS_FUNCS :: `  analog function real spicy_ramp; input u, e; real u, e;
 // expression out: for this instance (path; its ports' nodes as the caller names them; the
 // parameters it is given, as numbers or expressions of numbers) and the instances inside it,
 // each value with the parameters replaced by theirs. .ic lines go to o.dir_ic, IC= to o.dev_ic
-// (used with uic); a value spicy cannot work out is left out, with a warning.
+// (used with uic); a value Vspice cannot work out is left out, with a warning.
 @(private = "file")
 vacask_subckt_ics :: proc(nl: ^Netlist, o: ^Vacask_Out, e: ^Lib_Entry, path: string, ports: []string, args: map[string]string, depth := 0) {
 	if depth > 30 || len(e.text) == 0 do return
@@ -1736,7 +1736,7 @@ vacask_subckt_ics :: proc(nl: ^Netlist, o: ^Vacask_Out, e: ^Lib_Entry, path: str
 			vacask_subckt_ics(nl, o, sub, tcat(path, ":", sanitize(lower(f[0]))), sub_ports, sub_args, depth + 1)
 		}
 	}
-	if len(sc.unknown) > 0 do add_unique(&nl.warnings, fmt.tprintf("VACASK: an initial condition in %s (subcircuit %s) left out: it uses %s, which spicy cannot work out", path, e.name, sc.unknown))
+	if len(sc.unknown) > 0 do add_unique(&nl.warnings, fmt.tprintf("VACASK: an initial condition in %s (subcircuit %s) left out: it uses %s, which Vspice cannot work out", path, e.name, sc.unknown))
 }
 
 // A subcircuit instance's parameters, for vacask_subckt_ics: as written (exprs), and worked out
@@ -1757,7 +1757,7 @@ ic_node :: proc(sc: ^Ic_Scope, n: string) -> string {
 }
 
 // A value of the subcircuit in VACASK form, its parameters replaced by numbers; "" when it uses
-// a name spicy cannot work out.
+// a name Vspice cannot work out.
 @(private = "file")
 ic_value :: proc(sc: ^Ic_Scope, v: string) -> string {
 	x := ic_closed(sc, v)
@@ -1909,8 +1909,8 @@ vacask_ics_filled :: proc(line: string, vb: ^Vacask_Build) -> string {
 // OpenVAF (VACASK's Verilog-A compiler) gives an analog function one set of variables for all
 // its calls: a call in an argument of a call of the same function overwrites that call's inputs
 // before it uses them. TI's flip-flops ("IF(V(clk) > 0.5, IF(V(d) > 0.5, 5, -5), 0)") then set
-// themselves with the clock low, and the LMR50410 never starts. Each call of a spicy_ function
-// is named by how deep it lies in calls of the same function (spicy_if, spicy_if_2 …: depth
+// themselves with the clock low, and the LMR50410 never starts. Each call of a vspice_ function
+// is named by how deep it lies in calls of the same function (vspice_if, vspice_if_2 …: depth
 // keeps the deepest); va_func_copies gives the module those copies.
 @(private = "file")
 va_calls_unnested :: proc(code: string, depth: ^map[string]int) -> string {
@@ -1924,7 +1924,7 @@ va_calls_unnested :: proc(code: string, depth: ^map[string]int) -> string {
 			w := code[i:j]
 			k := j
 			for k < len(code) && code[k] == ' ' do k += 1
-			if k < len(code) && code[k] == '(' && strings.has_prefix(w, "spicy_") {
+			if k < len(code) && code[k] == '(' && strings.has_prefix(w, "vspice_") {
 				d := 1
 				for f in open do if f == w do d += 1
 				if d > 1 {
@@ -1986,7 +1986,7 @@ Bs_Module :: struct {
 
 // The module's terminals are n0, n1 …: a parameter of such a name gets this prefix in it.
 @(private = "file")
-BS_PARAM_PREFIX :: "spicy_p_"
+BS_PARAM_PREFIX :: "vspice_p_"
 
 @(private = "file")
 bs_terminal_like :: proc(p: string) -> bool {
@@ -2070,18 +2070,18 @@ bs_expr :: proc(m: ^Bs_Module, e: string) -> (string, string) {
 			case "abs", "exp", "ln", "pow", "sin", "cos", "tan", "asin", "acos", "atan", "atan2",
 			     "sinh", "cosh", "tanh", "asinh", "acosh", "atanh", "min", "max", "floor", "ddt":
 				name = word
-			case "sqrt", "ceil", "int", "nint", "round", "pwrs", "u", "buf", "inv", "fmod": name = tcat("spicy_", word)
+			case "sqrt", "ceil", "int", "nint", "round", "pwrs", "u", "buf", "inv", "fmod": name = tcat("vspice_", word)
 			case "sdt", "idt": name = "idt" // LTspice's idt(x, ic) and Xyce's sdt(x) are VA's idt
 			case "absdelay", "delay": name = "absdelay" // LTspice's delay(x, td) is absdelay's
-			case "ternary_fcn": name = "spicy_if"
+			case "ternary_fcn": name = "vspice_if"
 			case "log": name = "ln" // SPICE's log is the natural one
 			case "log10": name = "log"
-			case "if": name = "spicy_if"
-			case "limit": name = "spicy_limit"
-			case "sgn", "sign": name = "spicy_sgn"
-			case "stp": name = "spicy_stp"
-			case "uramp": name = "spicy_uramp"
-			case "hypot": name = "spicy_hypot" // as VA's, but with finite derivatives at 0 0
+			case "if": name = "vspice_if"
+			case "limit": name = "vspice_limit"
+			case "sgn", "sign": name = "vspice_sgn"
+			case "stp": name = "vspice_stp"
+			case "uramp": name = "vspice_uramp"
+			case "hypot": name = "vspice_hypot" // as VA's, but with finite derivatives at 0 0
 			case "table":
 				// TABLE(x, x1, y1, x2, y2, …) in an expression (TI's REF7040: TABLE(TEMP, …)):
 				// the curve of an E TABLE, its points numbers
@@ -2097,7 +2097,7 @@ bs_expr :: proc(m: ^Bs_Module, e: string) -> (string, string) {
 					}
 					if close >= 0 do break
 				}
-				if close < 0 || len(commas) < 2 || len(commas) % 2 != 0 do return "", "a TABLE() spicy cannot read"
+				if close < 0 || len(commas) < 2 || len(commas) % 2 != 0 do return "", "a TABLE() Vspice cannot read"
 				u, err := bs_expr(m, t[k + 1:commas[0]])
 				if len(err) > 0 do return "", err
 				xs := make([dynamic]f64, context.temp_allocator)
@@ -2111,7 +2111,7 @@ bs_expr :: proc(m: ^Bs_Module, e: string) -> (string, string) {
 				}
 				for q in 1 ..< len(xs) do if xs[q] <= xs[q - 1] do return "", "a TABLE() whose x values do not rise"
 				fmt.sbprintf(&b, "(%s", vacask_num(ys[0]))
-				for c in table_corners(xs[:], ys[:]) do fmt.sbprintf(&b, " + %s*spicy_ramp((%s) - (%s), %s)", vacask_num(c.dslope), u, vacask_num(c.x), vacask_num(c.e))
+				for c in table_corners(xs[:], ys[:]) do fmt.sbprintf(&b, " + %s*vspice_ramp((%s) - (%s), %s)", vacask_num(c.dslope), u, vacask_num(c.x), vacask_num(c.e))
 				strings.write_string(&b, ")")
 				i = close + 1
 				continue
@@ -2189,12 +2189,12 @@ vacask_behavioural :: proc(o: ^Vacask_Out, line: string) -> (string, string) {
 		body = strings.join(terms[:], " + ", context.temp_allocator) if len(terms) > 0 else "0.0"
 	case strings.has_prefix(up, "TABLE"):
 		expr, xs, ys, ok := table_parse(rest[5:])
-		if !ok do return "", fmt.tprintf("\"%s\": a TABLE spicy cannot read", line)
+		if !ok do return "", fmt.tprintf("\"%s\": a TABLE Vspice cannot read", line)
 		u, err := bs_expr(&m, expr)
 		if len(err) > 0 do return "", fmt.tprintf("\"%s\": %s", line, err)
 		b := strings.builder_make(context.temp_allocator)
 		strings.write_string(&b, vacask_num(ys[0]))
-		for c in table_corners(xs, ys) do fmt.sbprintf(&b, " + %s*spicy_ramp(u - (%s), %s)", vacask_num(c.dslope), vacask_num(c.x), vacask_num(c.e))
+		for c in table_corners(xs, ys) do fmt.sbprintf(&b, " + %s*vspice_ramp(u - (%s), %s)", vacask_num(c.dslope), vacask_num(c.x), vacask_num(c.e))
 		body = strings.to_string(b)
 		body = tcat("@", u, "@", body) // the control expression, set apart (see below)
 	case strings.has_prefix(up, "VALUE"):
@@ -2214,7 +2214,7 @@ vacask_behavioural :: proc(o: ^Vacask_Out, line: string) -> (string, string) {
 		body = body[k + 1:]
 	}
 	name := sanitize(lower(f[0]))
-	module := tcat("spicy_bs_", vacask_name(o.sub if len(o.sub) > 0 else "top"), "_", name)
+	module := tcat("vspice_bs_", vacask_name(o.sub if len(o.sub) > 0 else "top"), "_", name)
 	ports := make([]string, len(m.nodes), context.temp_allocator)
 	for _, i in m.nodes do ports[i] = fmt.tprintf("n%d", i)
 	pl := strings.join(ports, ", ", context.temp_allocator)
@@ -2223,8 +2223,8 @@ vacask_behavioural :: proc(o: ^Vacask_Out, line: string) -> (string, string) {
 	for q in m.params do fmt.sbprintf(&o.va, "  (* type=\"instance\" *) parameter real %s = 0.0;\n", q)
 	depth := make(map[string]int, 4, context.temp_allocator)
 	pre, body = va_calls_unnested(pre, &depth), va_calls_unnested(body, &depth)
-	fmt.sbprintf(&o.va, "  real u;\n%s%s  analog begin\n%s    %s(%s,%s) <+ %s;\n  end\nendmodule\n", SPICY_BS_FUNCS, va_func_copies(SPICY_BS_FUNCS, depth), pre, "V" if voltage else "I", p, n, body)
-	add_unique(o.loads, SPICY_BS_FILE)
+	fmt.sbprintf(&o.va, "  real u;\n%s%s  analog begin\n%s    %s(%s,%s) <+ %s;\n  end\nendmodule\n", VSPICE_BS_FUNCS, va_func_copies(VSPICE_BS_FUNCS, depth), pre, "V" if voltage else "I", p, n, body)
+	add_unique(o.loads, VSPICE_BS_FILE)
 	add_unique(o.models, fmt.tprintf("model %s %s", module, module))
 	nodes := make([]string, len(m.nodes), context.temp_allocator)
 	for x, i in m.nodes do nodes[i] = vnode_name(x)

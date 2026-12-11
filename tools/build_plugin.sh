@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Builds the Lua blocks' plugin, build/spicy_lua.osdi: the OSDI library that ngspice and VACASK
-# load (src/lua_plugin) with Lua (src/lua_plugin/lua-5.4.9) compiled in, which spicy embeds.
+# Builds the Lua blocks' plugin, build/vspice_lua.osdi: the OSDI library that ngspice and VACASK
+# load (src/lua_plugin) with Lua (src/lua_plugin/lua-5.4.9) compiled in, which Vspice embeds.
 # make runs it, and so does CI on each platform.
 #
 #   tools/build_plugin.sh             for this computer (macOS: both chips, one universal file)
@@ -12,7 +12,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 LUA=src/lua_plugin/lua-5.4.9/src
-OUT=build/spicy_lua.osdi
+OUT=build/vspice_lua.osdi
 MACOS_MIN=11.0
 # Lua's own build defines, as its Makefile's per platform
 LUA_DEFS="-DLUA_COMPAT_5_3"
@@ -69,17 +69,17 @@ for target in "$@"; do
 		[ "$os" = darwin ] && odinflags+=("-minimum-os-version:$MACOS_MIN")
 		# Odin's object file is what counts: its own link (which loses the start-up, see
 		# start.c) may also fail, and is redone below
-		rm -f "$dir"/spicy_lua_odin*.o
+		rm -f "$dir"/vspice_lua_odin*.o
 		odin build src/lua_plugin -build-mode:shared -use-single-module -keep-temp-files -o:speed \
-			-target:"$target" "${odinflags[@]}" -out:"$dir/spicy_lua_odin.osdi" ||
+			-target:"$target" "${odinflags[@]}" -out:"$dir/vspice_lua_odin.osdi" ||
 			echo "build_plugin: odin's own link failed; linking its object file here"
-		obj=$(ls "$dir"/spicy_lua_odin*.o 2>/dev/null | head -1)
+		obj=$(ls "$dir"/vspice_lua_odin*.o 2>/dev/null | head -1)
 		[ -n "$obj" ] || { echo "build_plugin: odin wrote no object file" >&2; exit 1; }
 		clang $([ "$os" = darwin ] && echo "-arch $arch -mmacosx-version-min=$MACOS_MIN") -fPIC -c src/lua_plugin/start.c -o "$dir/start.o"
 		if [ "$os" = linux ]; then
-			clang -shared -o "$dir/spicy_lua.osdi" "$obj" "$dir/start.o" "$dir/liblua.a" -Wl,-z,now -lm -lc
+			clang -shared -o "$dir/vspice_lua.osdi" "$obj" "$dir/start.o" "$dir/liblua.a" -Wl,-z,now -lm -lc
 		else
-			clang -dynamiclib -arch "$arch" -mmacosx-version-min=$MACOS_MIN -o "$dir/spicy_lua.osdi" "$obj" "$dir/start.o" "$dir/liblua.a"
+			clang -dynamiclib -arch "$arch" -mmacosx-version-min=$MACOS_MIN -o "$dir/vspice_lua.osdi" "$obj" "$dir/start.o" "$dir/liblua.a"
 		fi
 		;;
 	windows)
@@ -95,12 +95,12 @@ for target in "$@"; do
 		cp "$dir/lua.lib" build/lua/lua.lib
 		# Odin's link is the final one here: its DllMain starts the runtime
 		odin build src/lua_plugin -build-mode:shared -use-single-module -o:speed \
-			-target:"$target" -out:"$dir/spicy_lua.dll"
-		cp "$dir/spicy_lua.dll" "$dir/spicy_lua.osdi"
+			-target:"$target" -out:"$dir/vspice_lua.dll"
+		cp "$dir/vspice_lua.dll" "$dir/vspice_lua.osdi"
 		;;
 	*) echo "build_plugin: unknown target $target" >&2; exit 1 ;;
 	esac
-	built+=("$dir/spicy_lua.osdi")
+	built+=("$dir/vspice_lua.osdi")
 done
 
 if [ ${#built[@]} -gt 1 ]; then

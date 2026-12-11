@@ -1,4 +1,4 @@
-package spicy
+package vspice
 
 import "core:fmt"
 import "core:log"
@@ -117,7 +117,7 @@ symbol_find :: proc(name: string) -> ^Symbol {
 
 user_symbols_dir :: proc() -> string {return path_join(data_dir(), "symbols")}
 
-// The source of spicy's own symbols (symbols/standard.edn, built in).
+// The source of Vspice's own symbols (symbols/standard.edn, built in).
 SYMBOLS_BUILTIN :: "built-in symbols"
 
 symbol_is_builtin :: proc(s: ^Symbol) -> bool {return s.source == SYMBOLS_BUILTIN}
@@ -139,7 +139,7 @@ symbols_load :: proc() {
 	defer symbol_index_end(&sx)
 	// the toolbar's parts (settings.edn) are symbols
 	defer for it in S.toolbar_items do if it.kind == .Part && symbol_find_index(it.name) == nil {
-		config_error(fmt.tprintf("settings.edn: :ui :toolbar: no symbol \"%s\" (spicy --list symbols)", it.name))
+		config_error(fmt.tprintf("settings.edn: :ui :toolbar: no symbol \"%s\" (vspice --list symbols)", it.name))
 	}
 	for d in dirs {
 		_, files := list_dir(d, {"edn"})
@@ -161,14 +161,14 @@ symbols_reload :: proc() {
 }
 
 MY_SYMBOLS_TEMPLATE :: `;; Your own symbols (EDN): a vector of symbol maps in the format of the built-in library
-;; (see the README, or symbols/standard.edn in the spicy sources). A symbol with the :name of
-;; a built-in one replaces it. spicy reloads this file when you save it. Example:
+;; (see the README, or symbols/standard.edn in the Vspice sources). A symbol with the :name of
+;; a built-in one replaces it. Vspice reloads this file when you save it. Example:
 ;;
 ;; [{:name "res" :desc "Resistor (box)" :category "Passive" :prefix "R" :key "R" :value "1k"
 ;;   :pins [{:name "A" :at [16 16]} {:name "B" :at [16 96]}]
 ;;   :spice "{ref} {A} {B} {value}"
-;;   :vacask {:line "{ref} ({A} {B}) spicy_r r={value}" :load ["spice/resistor.osdi"]
-;;            :models ["model spicy_r sp_resistor"]}
+;;   :vacask {:line "{ref} ({A} {B}) vspice_r r={value}" :load ["spice/resistor.osdi"]
+;;            :models ["model vspice_r sp_resistor"]}
 ;;   :ref-at [36 44] :value-at [36 70]
 ;;   :graphics [[:line 16 16 16 32] [:rect 6 32 26 80] [:line 16 80 16 96]]}]
 []
@@ -185,7 +185,7 @@ num_list :: proc(v: Edn, from: int) -> (out: [dynamic]f32, rest: int) {
 	return out, i
 }
 
-// The symbols a schematic carries that this spicy does not have (a file from someone else):
+// The symbols a schematic carries that this Vspice does not have (a file from someone else):
 // added under their own names; symbols of the same name here win.
 register_embedded_symbols :: proc(s: ^Schematic, path: string) {
 	for t in s.embedded_sym {

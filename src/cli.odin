@@ -1,4 +1,4 @@
-package spicy
+package vspice
 
 import "core:fmt"
 import "core:slice"
@@ -13,31 +13,31 @@ import "core:strings"
 
 CLI_HELP :: `editing and queries (output EDN; --json for JSON, --text for text; -o out.edn writes
 a copy instead of changing the file):
-  spicy --new <file.edn> [--sim ID] [--force]  an empty schematic
-  spicy --check <file>                     problems that stop a run (exit 1 when there are errors)
-  spicy --get <file> [REF]                 parts, pins and their nets, wires, labels, directives
-  spicy --set <file> REF.FIELD=VALUE …     FIELD: value ref at=x,y rot=0..3 mirror=true|false, or a
+  vspice --new <file.edn> [--sim ID] [--force]  an empty schematic
+  vspice --check <file>                     problems that stop a run (exit 1 when there are errors)
+  vspice --get <file> [REF]                 parts, pins and their nets, wires, labels, directives
+  vspice --set <file> REF.FIELD=VALUE …     FIELD: value ref at=x,y rot=0..3 mirror=true|false, or a
                                            template attribute; simulator=<id> for the schematic
-  spicy --add <file> <symbol> [REF] [--value V] [--at x,y] [--rot N] [--mirror]
-  spicy --add <file> ground|label [NAME] (--at x,y | --to REF.PIN)
-  spicy --add <file> directive|comment "<text>" [--at x,y]
-  spicy --add <file> wire x1,y1 x2,y2
-  spicy --remove <file> REF|wire:N|label:N|directive:N|comment:N …
-  spicy --connect <file> REF.PIN REF.PIN … [--net NAME]
+  vspice --add <file> <symbol> [REF] [--value V] [--at x,y] [--rot N] [--mirror]
+  vspice --add <file> ground|label [NAME] (--at x,y | --to REF.PIN)
+  vspice --add <file> directive|comment "<text>" [--at x,y]
+  vspice --add <file> wire x1,y1 x2,y2
+  vspice --remove <file> REF|wire:N|label:N|directive:N|comment:N …
+  vspice --connect <file> REF.PIN REF.PIN … [--net NAME]
                                            a wire when the pins line up with nothing between,
                                            else a net label on each pin
-  spicy --do <file> <action> [REF …]       a menu action without the GUI: edit/rotate edit/mirror
+  vspice --do <file> <action> [REF …]       a menu action without the GUI: edit/rotate edit/mirror
                                            edit/delete view/netlist sim/run file/export-netlist <out>
                                            sim/load-results (the last run's results, as --run lists
                                            them, without running again)
-  spicy --do <file> file/export-pdf [out.pdf] [--parts schematic,waveforms,…] [--trace EXPR]…
+  vspice --do <file> file/export-pdf [out.pdf] [--parts schematic,waveforms,…] [--trace EXPR]…
                                            [--no-run | --last-results] [--theme] [--letter]
                                            a PDF of the schematic and its waveforms (run first
                                            unless --no-run; --last-results: the last run's,
                                            without running again), by default in its results folder;
                                            parts: schematic waveforms simulation simulators
                                            measurements values parts netlist log
-  spicy --list symbols|actions|simulators
+  vspice --list symbols|actions|simulators
 pins: REF.NAME or REF.N (1 = the first pin); coordinates in schematic units (grid 16)
 exit codes: 0 ok, 1 problems found / run failed, 2 usage, 3 file error, 4 simulator missing
 `
@@ -94,7 +94,7 @@ cli_sim :: proc(sch: ^Schematic, args: []string) -> ^Simulator_Def {
 	for a, i in args do if a == "--sim" && i + 1 < len(args) do id = args[i + 1]
 	sim := simulator_def(id)
 	if sim == nil {
-		cli_fail(EXIT_USAGE, "usage", fmt.tprintf("unknown simulator \"%s\" (spicy --list simulators)", id))
+		cli_fail(EXIT_USAGE, "usage", fmt.tprintf("unknown simulator \"%s\" (vspice --list simulators)", id))
 	}
 	return sim
 }
@@ -111,7 +111,7 @@ cli_load :: proc(path: string) -> Schematic {
 cli_save :: proc(sch: ^Schematic, path: string, args: []string) -> string {
 	out := path
 	if o, ok := flag_value(args, "-o"); ok do out = o
-	if file_ext_lower(out) != "edn" do cli_fail(EXIT_USAGE, "usage", tcat("spicy saves schematics as .edn, not ", out, " (use -o out.edn)"))
+	if file_ext_lower(out) != "edn" do cli_fail(EXIT_USAGE, "usage", tcat("Vspice saves schematics as .edn, not ", out, " (use -o out.edn)"))
 	sch_embed(sch, dir_of(abs_path(out)))
 	if !write_text(out, sch_to_edn(sch)) do cli_fail(EXIT_FILE, "write", tcat("cannot write ", out))
 	return out
@@ -374,7 +374,7 @@ cli_add :: proc(path: string, args: []string) {
 			for &x in symbols do if strings.equal_fold(x.name, what) || strings.equal_fold(part_short_name(&x), what) do sym = &x
 			symbol_ready(sym)
 		}
-		if sym == nil do cli_fail(EXIT_PROBLEMS, "not-found", tcat("no symbol ", what, " (spicy --list symbols)"))
+		if sym == nil do cli_fail(EXIT_PROBLEMS, "not-found", tcat("no symbol ", what, " (vspice --list symbols)"))
 		if sym.kind == .Ground {
 			append(&s.flags, Flag{name = strings.clone("0"), pos = at})
 			added = "ground"
@@ -585,7 +585,7 @@ cli_do :: proc(path: string, args: []string) {
 		if len(pos) < 2 do cli_usage("--do <file> file/export-netlist <out.cir>")
 		s := cli_load(path)
 		sim := cli_sim(&s, args)
-		nl := netlist_build(&s, sim, tcat("spicy: ", base_name(path)), dir_of(abs_path(path)))
+		nl := netlist_build(&s, sim, tcat("Vspice: ", base_name(path)), dir_of(abs_path(path)))
 		if len(nl.errors) > 0 do cli_fail(EXIT_PROBLEMS, "netlist", "the netlist has errors", nl.errors[:])
 		if !write_text(pos[1], nl.text) do cli_fail(EXIT_FILE, "write", tcat("cannot write ", pos[1]))
 		em_begin(); em_map(); em_key("file"); em_str(pos[1]); em_key("warnings"); em_strs(nl.warnings[:]); em_map_end(); em_print()
@@ -615,7 +615,7 @@ cli_do :: proc(path: string, args: []string) {
 	known := false
 	for a in actions do if a.name == action do known = true
 	if known do cli_fail(EXIT_USAGE, "gui-only", tcat(action, " needs the GUI; without it: ", strings.join(HEADLESS_ACTIONS[:], " ", context.temp_allocator)))
-	cli_fail(EXIT_USAGE, "usage", tcat("unknown action ", action, " (spicy --list actions)"))
+	cli_fail(EXIT_USAGE, "usage", tcat("unknown action ", action, " (vspice --list actions)"))
 }
 
 // A model catalog row (--list models, --model-info).
@@ -712,7 +712,7 @@ cli_netlist_or_run :: proc(path: string, netlist_only: bool, args: []string, loa
 	sim := cli_sim(&s, args)
 	if netlist_only {
 		// the netlist even when it has errors (they go to stderr, exit 1)
-		nl := netlist_build(&s, sim, tcat("spicy: ", base_name(path)), dir_of(abs_path(path)))
+		nl := netlist_build(&s, sim, tcat("Vspice: ", base_name(path)), dir_of(abs_path(path)))
 		fmt.print(nl.text)
 		for x in nl.warnings do fmt.eprintln("warning:", x)
 		if len(nl.errors) > 0 do cli_fail(EXIT_PROBLEMS, "netlist", "the netlist has errors", nl.errors[:])
@@ -930,7 +930,7 @@ cli_main :: proc(args: []string) -> bool {
 // made from its datasheet values and curves (datasheet_model.odin): fitted, the fit saved in
 // the file, the library written (and imported, and checked on the simulators).
 cli_datasheet_model :: proc(args: []string) {
-	USAGE :: "usage: spicy --datasheet-model <name.datasheet.edn> [-o out.lib] [--import] [--check]"
+	USAGE :: "usage: vspice --datasheet-model <name.datasheet.edn> [-o out.lib] [--import] [--check]"
 	pos := positional(args[1:])
 	if len(pos) != 1 do cli_usage(USAGE)
 	path := pos[0]

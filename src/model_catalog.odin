@@ -1,4 +1,4 @@
-package spicy
+package vspice
 
 import "core:math"
 import "core:mem/virtual"
@@ -36,7 +36,7 @@ Catalog_Row :: struct {
 	desc:   string,
 	sheet:  string, // the datasheet the user gave it (a link or a file), "" for none
 	file:   string,
-	builtin: bool, // spicy's own (models/standard.lib), not the user's libraries
+	builtin: bool, // Vspice's own (models/standard.lib), not the user's libraries
 	subckt: bool, // a subcircuit: the user may give it any kind (an op-amp of MOSFETs sorted as a MOSFET)
 	mine:   bit_set[Row_Field],
 	// what the file states (before what the user gave): the model table compares with it
@@ -85,7 +85,7 @@ device_ratings :: proc(kind: string) -> bit_set[Rating] {
 
 // A model of this kind on a part with this symbol: a kind's models go on the symbols of their
 // kind (a zener's on the zener, not on the LED). A symbol no kind names (a vendor's own), or a
-// kind of no symbol (a model of the schematic spicy has not sorted): no objection.
+// kind of no symbol (a model of the schematic Vspice has not sorted): no objection.
 kind_fits_symbol :: proc(kind: string, sym: ^Symbol) -> bool {
 	k := kind_def(kind)
 	if k == nil || len(k.symbol) == 0 do return true
@@ -167,7 +167,7 @@ catalog_rows :: proc() -> []Catalog_Row {
 	return c.rows[:]
 }
 
-// A library entry as a row (strings in the context allocator); false: no kind spicy knows.
+// A library entry as a row (strings in the context allocator); false: no kind Vspice knows.
 // What a catalog row takes from an entry's cards, for the model index: its device
 // (entry_device) and the card's values for the ratings, "dev\x1fkey=value\x1f…".
 CATALOG_KEYS :: [?]string{"vrev", "bv", "iave", "ipk", "vceo", "icrating", "vds", "ron", "mfg", "type"}
@@ -556,7 +556,7 @@ model_info_put :: proc(key: string, mi: Model_Info) -> string {
 	for x in all do append(&keys, x)
 	sort_strings(keys[:])
 	b := strings.builder_make(context.temp_allocator)
-	strings.write_string(&b, ";; What you gave models in spicy's model table: kinds, ratings and datasheets the model\n;; files do not state (the files stay as they are). A key that is not there comes from the file.\n{")
+	strings.write_string(&b, ";; What you gave models in Vspice's model table: kinds, ratings and datasheets the model\n;; files do not state (the files stay as they are). A key that is not there comes from the file.\n{")
 	for x, i in keys {
 		m := all[x]
 		if i > 0 do strings.write_string(&b, "\n ")
@@ -588,7 +588,7 @@ model_info_put :: proc(key: string, mi: Model_Info) -> string {
 model_info_set :: proc(key: string, fields: map[string]string) -> string {
 	row: ^Catalog_Row
 	for &r in catalog_rows() do if r.key == lower(key) do row = &r
-	if row == nil do return tcat("no model ", key, " in the libraries (spicy --list models)")
+	if row == nil do return tcat("no model ", key, " in the libraries (vspice --list models)")
 	mi: Model_Info
 	if old, ok := model_info_load()[row.key]; ok do mi = old
 	else do for &x in mi.rating do x = math.nan_f64()

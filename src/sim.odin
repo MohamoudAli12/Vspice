@@ -1,4 +1,4 @@
-package spicy
+package vspice
 
 import "core:fmt"
 import "core:log"
@@ -7,7 +7,7 @@ import os "core:os"
 import "core:strings"
 import "core:time"
 
-// Runs a simulator as a separate process (a crash cannot take spicy down), then reads
+// Runs a simulator as a separate process (a crash cannot take Vspice down), then reads
 // the raw file(s) it wrote. A run with a .step directive runs the simulator once per step
 // value, a .fra once per frequency: several at a time, one per processor core (a simulator
 // that writes a raw file per analysis into the run folder: one after the other); the plots of
@@ -94,7 +94,7 @@ run_free :: proc(r: ^Run) {
 
 // Folder for the files of a run: one per schematic, named after it (test.edn: test/), beside
 // the schematic, in the state folder or in Settings.output_dir. VACASK runs in a vacask folder
-// inside it: it writes a raw file per analysis into its working folder, and spicy deletes those
+// inside it: it writes a raw file per analysis into its working folder, and Vspice deletes those
 // before each run, which would take the other simulators' raw files too.
 run_dir_for :: proc(doc_path: string, doc_id: int, dialect: Dialect) -> (dir, stem: string) {
 	stem = stem_name(doc_path) if len(doc_path) > 0 else fmt.tprintf("untitled-%d", doc_id)
@@ -113,7 +113,7 @@ run_dir_for :: proc(doc_path: string, doc_id: int, dialect: Dialect) -> (dir, st
 // The netlist of the schematic as its run builds it (stem: run_dir_for's); label: a .fra
 // point's, after the title.
 run_netlist :: proc(sch: ^Schematic, doc_path, stem: string, sim: ^Simulator_Def, label := "", fra_point := 0, draw := Random_Run{}, temp := "") -> Netlist {
-	title := tcat("spicy: ", base_name(doc_path if len(doc_path) > 0 else stem))
+	title := tcat("Vspice: ", base_name(doc_path if len(doc_path) > 0 else stem))
 	if len(label) > 0 do title = tcat(title, " ", label)
 	return netlist_build(sch, sim, title, dir_of(abs_path(doc_path)) if len(doc_path) > 0 else "", fra_point, draw, temp)
 }
@@ -563,7 +563,7 @@ run_collect :: proc(r: ^Run, k: int) {
 	}
 }
 
-// What spicy makes of the plots a simulator wrote (a run's, a raw file opened in the waveform
+// What Vspice makes of the plots a simulator wrote (a run's, a raw file opened in the waveform
 // viewer): the noise spectra's units and densities, and the integrated noise where the
 // simulator gives none (ngspice has its own, which is used).
 plots_tidy :: proc(out: ^[dynamic]Plot, dialect: Dialect) {
@@ -596,10 +596,10 @@ run_raw_files :: proc(r: ^Run, step: ^Run_Step) -> []string {
 	return files[:]
 }
 
-// A plot's names as spicy gives them, from the simulator's.
+// A plot's names as Vspice gives them, from the simulator's.
 @(private = "file")
 run_plot_names :: proc(r: ^Run, p: ^Plot) {
-	// VACASK's DC sweep (spicy's "analysis dcN op" in a sweep) is named "Operating Point"
+	// VACASK's DC sweep (Vspice's "analysis dcN op" in a sweep) is named "Operating Point"
 	if r.dialect == .Vacask && strings.has_prefix(base_name(p.file), "dc") && p.npoints > 1 && strings.contains(lower(p.name), "operating") {
 		delete(p.name)
 		p.name = strings.clone("DC transfer characteristic")
@@ -693,7 +693,7 @@ log_errors :: proc(text: string) -> string {
 			if len(out) >= 12 do break
 			continue
 		}
-		// spicy's Lua plugin failing (ngspice labels all its messages "OSDI(debug)"), once
+		// Vspice's Lua plugin failing (ngspice labels all its messages "OSDI(debug)"), once
 		if strings.contains(l, ": Lua block: ") {
 			t := strings.trim_space(l)
 			dup := false

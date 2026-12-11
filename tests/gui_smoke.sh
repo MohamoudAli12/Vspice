@@ -2,22 +2,22 @@
 # GUI smoke test (Linux): opens an example, runs it with ngspice, probes two
 # signals and saves a screenshot, on a virtual display when xvfb-run exists.
 #
-#   tests/gui_smoke.sh [path/to/spicy]
+#   tests/gui_smoke.sh [path/to/vspice]
 #   KEEP_SCREENSHOTS=1 keeps the work folder.
 set -u
-bin=${1:-./spicy}
+bin=${1:-./vspice}
 case "$bin" in /*) ;; *) bin="$PWD/$bin" ;; esac
 root=$(cd "$(dirname "$0")/.." && pwd)
 
 work=$(mktemp -d)
 [ -z "${KEEP_SCREENSHOTS:-}" ] && trap 'rm -rf "$work"' EXIT
-export SPICY_CONFIG_DIR="$work/cfg" SPICY_SCALE=1 SPICY_WINDOW=1400x900
+export VSPICE_CONFIG_DIR="$work/cfg" VSPICE_SCALE=1 VSPICE_WINDOW=1400x900
 cp "$root/examples/rc_lowpass.edn" "$work/"
 
 run() { # screenshot name, actions[, schematic]
 	local xvfb=()
 	command -v xvfb-run >/dev/null 2>&1 && xvfb=(xvfb-run -a -s "-screen 0 1600x1000x24")
-	SPICY_ACTIONS="$2" SPICY_SCREENSHOT="$work/$1.png" timeout 120 "${xvfb[@]}" "$bin" "${3:-$work/rc_lowpass.edn}" >>"$work/log.txt" 2>&1
+	VSPICE_ACTIONS="$2" VSPICE_SCREENSHOT="$work/$1.png" timeout 120 "${xvfb[@]}" "$bin" "${3:-$work/rc_lowpass.edn}" >>"$work/log.txt" 2>&1
 }
 
 run start ""
@@ -37,9 +37,9 @@ if command -v ngspice >/dev/null 2>&1; then
 		tail -20 "$work/log.txt"
 		exit 1
 	}
-	if ! grep -q "waveform viewer of rc_lowpass.edn stopped (it crashed" "$work/cfg/state/spicy.log" || [ ! -f "$work/crashed.png" ]; then
+	if ! grep -q "waveform viewer of rc_lowpass.edn stopped (it crashed" "$work/cfg/state/vspice.log" || [ ! -f "$work/crashed.png" ]; then
 		echo "FAIL: a crash of the waveform window was not noticed by the schematic's process"
-		grep -i "viewer\|crash" "$work/cfg/state/spicy.log" | tail -5
+		grep -i "viewer\|crash" "$work/cfg/state/vspice.log" | tail -5
 		exit 1
 	fi
 	# the spectrum of V(out) in a pane of its own
@@ -61,9 +61,9 @@ shots="$shots picker"
 run models "models:Diodes/Zener;dblclick:0.3,0.254"
 run choose "choose:D1"
 shots="$shots models choose"
-if ! grep -q "placing zener with the model 1N4733" "$work/cfg/state/spicy.log"; then
+if ! grep -q "placing zener with the model 1N4733" "$work/cfg/state/vspice.log"; then
 	echo "FAIL: a double-click on the model table's first Zener did not place a 1N4733"
-	grep -i "placing\|error" "$work/cfg/state/spicy.log" | tail -5
+	grep -i "placing\|error" "$work/cfg/state/vspice.log" | tail -5
 	exit 1
 fi
 # the waveform viewer by itself: a table (CSV) and an LTspice text export of an AC analysis
@@ -71,16 +71,16 @@ printf 'time,V(out),I(R1)\n0,0,1e-3\n1e-3,0.5,0.5e-3\n2e-3,0.75,0.25e-3\n3e-3,0.
 printf 'Freq.\tV(out)\n10\t(0dB,0\xc2\xb0)\n1000\t(-3.0103dB,-45\xc2\xb0)\n100000\t(-40dB,-89.4\xc2\xb0)\n' >"$work/ac.txt"
 xvfb=()
 command -v xvfb-run >/dev/null 2>&1 && xvfb=(xvfb-run -a -s "-screen 0 1600x1000x24")
-SPICY_SCREENSHOT="$work/viewer.png" timeout 120 "${xvfb[@]}" "$bin" --waves "$work/t.csv" "$work/ac.txt" >>"$work/log.txt" 2>&1
-if [ ! -f "$work/viewer.png" ] || ! grep -q "(waves) .*ac.txt: 1 plot" "$work/cfg/state/spicy.log"; then
-	echo "FAIL: spicy --waves did not open a CSV file and an LTspice text export"
-	grep -i "(waves)" "$work/cfg/state/spicy.log" | tail -5
+VSPICE_SCREENSHOT="$work/viewer.png" timeout 120 "${xvfb[@]}" "$bin" --waves "$work/t.csv" "$work/ac.txt" >>"$work/log.txt" 2>&1
+if [ ! -f "$work/viewer.png" ] || ! grep -q "(waves) .*ac.txt: 1 plot" "$work/cfg/state/vspice.log"; then
+	echo "FAIL: vspice --waves did not open a CSV file and an LTspice text export"
+	grep -i "(waves)" "$work/cfg/state/vspice.log" | tail -5
 	exit 1
 fi
 shots="$shots viewer"
 # two panes, then Remove (legend menu) of the second pane's only trace: the pane goes with it, in
 # the frame that still had the mouse over it (an index out of range once)
-SPICY_ACTIONS="trace:V(out);pane:I(R1);rclick:0.08,0.534;click:0.12,0.73" SPICY_SCREENSHOT="$work/viewer-remove.png" \
+VSPICE_ACTIONS="trace:V(out);pane:I(R1);rclick:0.08,0.534;click:0.12,0.73" VSPICE_SCREENSHOT="$work/viewer-remove.png" \
 	timeout 120 "${xvfb[@]}" "$bin" --waves "$work/t.csv" >>"$work/log.txt" 2>&1
 if [ ! -f "$work/viewer-remove.png" ] || grep -q "out of range" "$work/log.txt"; then
 	echo "FAIL: removing the last trace of a pane crashed the waveform viewer"
@@ -93,17 +93,17 @@ shots="$shots viewer-remove"
 run search "place/component;type:1N4742;click:0.307,0.33;dblclick:0.3,0.254"
 shots="$shots search"
 # Help › Settings (settings.edn): an editor, here a terminal one in a terminal (stand-ins that
-# note how they were started), and SPICY_EDITOR first when it is set
+# note how they were started), and VSPICE_EDITOR first when it is set
 if [ "$(uname)" = Linux ]; then
 	mkdir -p "$work/bin"
 	for p in wezterm nvim myedit; do printf '#!/bin/sh\necho "%s $*" >>"%s/calls.txt"\n' "$p" "$work" >"$work/bin/$p"; chmod +x "$work/bin/$p"; done
 	PATH="$work/bin:$PATH" run settings "help/settings"
-	SPICY_EDITOR="$work/bin/myedit -w" PATH="$work/bin:$PATH" run settings2 "help/settings"
+	VSPICE_EDITOR="$work/bin/myedit -w" PATH="$work/bin:$PATH" run settings2 "help/settings"
 	PATH="$work/bin:$PATH" run configdir "help/config-folder"
 	# :ui :editor of settings.edn, and a toolbar of the user's items
 	mkdir -p "$work/cfg2"
 	printf '{:ui {:editor "myedit --cfg" :toolbar [:open :sep "res" "njf" {:action "file/export-netlist" :label "Netlist"} :run]}}\n' >"$work/cfg2/settings.edn"
-	SPICY_CONFIG_DIR="$work/cfg2" PATH="$work/bin:$PATH" run toolbar "help/settings"
+	VSPICE_CONFIG_DIR="$work/cfg2" PATH="$work/bin:$PATH" run toolbar "help/settings"
 	shots="$shots toolbar"
 	sleep 1
 	if ! grep -q "^myedit --cfg .*/cfg2/settings.edn" "$work/calls.txt"; then
@@ -129,14 +129,14 @@ printf 'a circuit\nV1 1 0 1\nR1 1 0 1k\n.op\n.end\n' >"$work/libs/gc.cir"
 cp "$root/examples/rc_lowpass.edn" "$work/libs/"
 run importmany "menu:File/Import/Multiple SPICE models…;click:0.281,0.736;click:0.711,0.777;click:0.726,0.754" "$work/libs/rc_lowpass.edn"
 shots="$shots importmany"
-if [ ! -f "$work/cfg/data/models/ga.lib" ] || ! grep -q "Repaired by spicy" "$work/cfg/data/models/gf.lib" 2>/dev/null || [ -f "$work/cfg/data/models/gc.cir" ]; then
+if [ ! -f "$work/cfg/data/models/ga.lib" ] || ! grep -q "Repaired by Vspice" "$work/cfg/data/models/gf.lib" 2>/dev/null || [ -f "$work/cfg/data/models/gc.cir" ]; then
 	echo "FAIL: File › Import › Multiple SPICE models… did not import ga.lib and gf.lib (repaired) and leave out gc.cir"
 	ls "$work/cfg/data/models"
 	exit 1
 fi
-if ! grep -q "placing zener with the model 1N4742" "$work/cfg/state/spicy.log"; then
+if ! grep -q "placing zener with the model 1N4742" "$work/cfg/state/vspice.log"; then
 	echo "FAIL: typing 1N4742 into the parts search did not lead to a 1N4742 to place"
-	grep -i "placing\|error" "$work/cfg/state/spicy.log" | tail -5
+	grep -i "placing\|error" "$work/cfg/state/vspice.log" | tail -5
 	exit 1
 fi
 # the model table's editor: a rating and a datasheet link typed in and saved go to model-info.edn
@@ -149,7 +149,7 @@ if ! grep -qF '{"1n4742" {:I 0.2 :datasheet "https://example.com/1n4742.pdf"}}' 
 fi
 # Enter in the editor's datasheet field saves it, and does not place the model too (it did: the
 # Enter that ended the typing was Place's, and what was typed was lost)
-placed() { grep -c "placing zener with the model 1N4742" "$work/cfg/state/spicy.log"; }
+placed() { grep -c "placing zener with the model 1N4742" "$work/cfg/state/vspice.log"; }
 n=$(placed)
 run dsenter "place/component;type:1N4742;click:0.307,0.33;click:0.3,0.254;click:0.464,0.799;type:https://example.com/enter.pdf;key:enter"
 shots="$shots dsenter"
@@ -168,7 +168,7 @@ if ! grep -qF ':datasheet "https://example.com/place.pdf"' "$work/cfg/data/model
 fi
 # a datasheet: Browse… in D1's editor starts in the schematic's folder; its PDF picked, OK and
 # saved, it is kept relative to the schematic. Then Open datasheet in D1's menu opens it (with
-# the program SPICY_OPEN_WITH names: one that notes what it was given)
+# the program VSPICE_OPEN_WITH names: one that notes what it was given)
 mkdir -p "$work/ds"
 cp "$root/examples/rc_lowpass.edn" "$work/ds/g.edn"
 printf '%%PDF-1.4\n' >"$work/ds/d1.pdf"
@@ -181,7 +181,7 @@ if ! grep -qF ':attrs {"datasheet" "d1.pdf"}' "$work/ds/g.edn"; then
 fi
 printf '#!/bin/sh\necho "$1" >>"%s/opened.txt"\n' "$work" >"$work/openwith.sh"
 chmod +x "$work/openwith.sh"
-SPICY_OPEN_WITH="$work/openwith.sh" run dsopen "rclick:0.774,0.4;click:0.813,0.683" "$work/ds/g.edn"
+VSPICE_OPEN_WITH="$work/openwith.sh" run dsopen "rclick:0.774,0.4;click:0.813,0.683" "$work/ds/g.edn"
 shots="$shots dsopen"
 for _ in 1 2 3 4 5 6 7 8 9 10; do [ -s "$work/opened.txt" ] && break; sleep 0.1; done
 if ! grep -qx "$work/ds/d1.pdf" "$work/opened.txt" 2>/dev/null; then
@@ -191,20 +191,20 @@ fi
 # Show SPICE model in D1's menu: its card in the text window
 run spicemodel "rclick:0.774,0.4;click:0.813,0.709" "$work/ds/g.edn"
 shots="$shots spicemodel"
-if ! grep -q "showing D1: the SPICE model 1N4148" "$work/cfg/state/spicy.log"; then
+if ! grep -q "showing D1: the SPICE model 1N4148" "$work/cfg/state/vspice.log"; then
 	echo "FAIL: Show SPICE model in D1's menu did not show 1N4148's model"
-	grep -i "showing\|error" "$work/cfg/state/spicy.log" | tail -5
+	grep -i "showing\|error" "$work/cfg/state/vspice.log" | tail -5
 	exit 1
 fi
 # the parts in their own window: a group of models clicked there shows its model table there
 # (it was a dialog of the main window, which may be behind it), with the search to type in
 mkdir -p "$work/cfgp"
 printf '{:parts-own-window true}\n' >"$work/cfgp/prefs.edn"
-SPICY_CONFIG_DIR="$work/cfgp" run partsmodels "place/component;in-parts:models:Diodes/Zener"
+VSPICE_CONFIG_DIR="$work/cfgp" run partsmodels "place/component;in-parts:models:Diodes/Zener"
 shots="$shots partsmodels partsmodels-parts"
-if ! grep -q "the model table (Diodes: pick a model to place) in the parts window" "$work/cfgp/state/spicy.log"; then
+if ! grep -q "the model table (Diodes: pick a model to place) in the parts window" "$work/cfgp/state/vspice.log"; then
 	echo "FAIL: a group of models clicked in the parts window: its model table is not shown there"
-	grep -i "model table\|parts" "$work/cfgp/state/spicy.log" | tail -5
+	grep -i "model table\|parts" "$work/cfgp/state/vspice.log" | tail -5
 	exit 1
 fi
 # a run that fails in the simulator: its log shown straight away (it was a message pointing to
@@ -213,9 +213,9 @@ if command -v ngspice >/dev/null 2>&1; then
 	printf '* fails in ngspice\nV1 a 0 1\nR1 a b 1k\nD1 b 0 DX\n.model DX D(Is=1e-14 n=)\n.tran 1u 10u\n.end\n' >"$work/fail.cir"
 	run failed "sim/run" "$work/fail.cir"
 	shots="$shots failed"
-	if ! grep -q "shown: ngspice failed – log" "$work/cfg/state/spicy.log"; then
+	if ! grep -q "shown: ngspice failed – log" "$work/cfg/state/vspice.log"; then
 		echo "FAIL: a failed ngspice run did not show its log"
-		grep -i "shown\|fail" "$work/cfg/state/spicy.log" | tail -5
+		grep -i "shown\|fail" "$work/cfg/state/vspice.log" | tail -5
 		exit 1
 	fi
 fi
@@ -223,26 +223,26 @@ fi
 # the editor staying open
 run symtab "symbol/new;click:0.039,0.082"
 shots="$shots symtab"
-if ! grep -q "tab: rc_lowpass.edn (the symbol editor stays open in its tab)" "$work/cfg/state/spicy.log"; then
+if ! grep -q "tab: rc_lowpass.edn (the symbol editor stays open in its tab)" "$work/cfg/state/vspice.log"; then
 	echo "FAIL: the symbol editor is not in a tab of its own beside the schematic's"
-	grep -i "symbol editor\|tab:" "$work/cfg/state/spicy.log" | tail -5
+	grep -i "symbol editor\|tab:" "$work/cfg/state/vspice.log" | tail -5
 	exit 1
 fi
 # the datasheet model editor: a MOSFET's sheet opened in its tab, Fit clicked, then a curve
 cp "$root/examples/demofet.datasheet.edn" "$work/"
 run datasheet "click:0.763,0.112;click:0.089,0.211" "$work/demofet.datasheet.edn"
 shots="$shots datasheet"
-if ! grep -q "datasheet model editor: fitted DEMOFET, the worst curve 0.0 % RMS" "$work/cfg/state/spicy.log"; then
+if ! grep -q "datasheet model editor: fitted DEMOFET, the worst curve 0.0 % RMS" "$work/cfg/state/vspice.log"; then
 	echo "FAIL: the datasheet model editor did not open the sheet and fit it"
-	grep -i "datasheet" "$work/cfg/state/spicy.log" | tail -5
+	grep -i "datasheet" "$work/cfg/state/vspice.log" | tail -5
 	exit 1
 fi
 # its Start from searched (there are thousands of symbols): "opamp" typed, Use starts from the op-amp
 run symsearch "symbol/new;click:0.9,0.409;type:opamp;click:0.976,0.444"
 shots="$shots symsearch"
-if ! grep -q "symbol editor: started from opamp" "$work/cfg/state/spicy.log"; then
+if ! grep -q "symbol editor: started from opamp" "$work/cfg/state/vspice.log"; then
 	echo "FAIL: \"opamp\" typed in the symbol editor's Start from search, then Use: not started from the op-amp"
-	grep -i "symbol editor" "$work/cfg/state/spicy.log" | tail -5
+	grep -i "symbol editor" "$work/cfg/state/vspice.log" | tail -5
 	exit 1
 fi
 # menu items picked as a click picks them: an action, a submenu item (saved in settings.edn)
@@ -256,7 +256,7 @@ fi
 
 # File › Update models from the library: the library's versions of the copies that differ, saved
 cat >"$work/upd.edn" <<'EOS'
-{:spicy-schematic 1
+{:vspice-schematic 1
  :components [{:symbol "diode" :ref "D1" :value "1N4148" :at [0 0]}]
  :wires []
  :flags [{:name "0" :at [0 64]}]
@@ -274,7 +274,7 @@ fi
 # folder (pdf/pdf.pdf); the waveform page says the results are of the circuit before
 if command -v ngspice >/dev/null 2>&1; then
 	cp "$root/examples/rc_lowpass.edn" "$work/pdf.edn"
-	SPICY_CONFIG_DIR="$work/cfgpdf" SPICY_SCALE=1 run pdf "sim/run;trace:V(out);edit:R1;type:2.2k;key:enter;file/export-pdf;key:enter" "$work/pdf.edn"
+	VSPICE_CONFIG_DIR="$work/cfgpdf" VSPICE_SCALE=1 run pdf "sim/run;trace:V(out);edit:R1;type:2.2k;key:enter;file/export-pdf;key:enter" "$work/pdf.edn"
 	if [ "$(head -c 5 "$work/pdf/pdf.pdf" 2>/dev/null)" != "%PDF-" ]; then
 		echo "FAIL: File › Export PDF wrote no PDF in the results folder"
 		tail -20 "$work/log.txt"
@@ -289,7 +289,7 @@ fi
 # Tab saves a field and goes on to the next; a field's right-click menu copies (Name) and pastes
 # (Power rating)
 cp "$root/examples/rc_lowpass.edn" "$work/tabs.edn"
-SPICY_CONFIG_DIR="$work/cfgtab" SPICY_SCALE=1 run tabs "edit:R1;type:2.2k;key:tab;type:https://x.com/r.pdf;key:tab;type:5n;key:tab;rclick:0.55,0.284;click:0.57,0.327;rclick:0.55,0.518;click:0.57,0.587;click:0.676,0.749;file/save" "$work/tabs.edn"
+VSPICE_CONFIG_DIR="$work/cfgtab" VSPICE_SCALE=1 run tabs "edit:R1;type:2.2k;key:tab;type:https://x.com/r.pdf;key:tab;type:5n;key:tab;rclick:0.55,0.284;click:0.57,0.327;rclick:0.55,0.518;click:0.57,0.587;click:0.676,0.749;file/save" "$work/tabs.edn"
 shots="$shots tabs"
 if ! grep -q ':value "2.2k" .*:attrs {"lser" "5n" "pmax" "R1" "datasheet" "https://x.com/r.pdf"}' "$work/tabs.edn"; then
 	echo "FAIL: Tab and the fields' copy and paste: $(grep -o '{:symbol "res"[^}]*}' "$work/tabs.edn")"
@@ -300,12 +300,12 @@ fi
 # a subcircuit parameter's field emptied in the part dialog: the parameter out of the value
 # (the model's default again), the others kept; its own settings (an earlier run set the UI scale)
 cat >"$work/fb.edn" <<'EOS'
-{:spicy-schematic 1
+{:vspice-schematic 1
  :components [{:symbol "ferrite" :ref "FB1" :value "ferrite R=1k C=1p" :at [0 0]}]
  :flags [{:name "a" :at [16 16]} {:name "0" :at [16 96]}]}
 EOS
 # and "Show the parameters on the schematic" ticked: saved with the part
-SPICY_CONFIG_DIR="$work/cfgfb" run fbparam "edit:FB1;click:0.486,0.557;key:backspace;key:backspace;click:0.39,0.361;click:0.676,0.749;file/save" "$work/fb.edn"
+VSPICE_CONFIG_DIR="$work/cfgfb" run fbparam "edit:FB1;click:0.486,0.557;key:backspace;key:backspace;click:0.39,0.361;click:0.676,0.749;file/save" "$work/fb.edn"
 shots="$shots fbparam"
 if ! grep -q ':value "ferrite C=1p"' "$work/fb.edn"; then
 	echo "FAIL: an emptied parameter field did not take R=1k out of the value: $(grep -o ':value "[^"]*"' "$work/fb.edn")"
@@ -320,14 +320,14 @@ fi
 
 # File › Open recent: fb.edn (opened above, with cfgfb) opened from it, after rc_lowpass.edn
 # (the run's own): so it comes first in the list again; then the list cleared
-SPICY_CONFIG_DIR="$work/cfgfb" run recent "menu:File/Open recent/fb.edn"
+VSPICE_CONFIG_DIR="$work/cfgfb" run recent "menu:File/Open recent/fb.edn"
 shots="$shots recent"
 if ! grep -q ':recent \["[^"]*/fb.edn"' "$work/cfgfb/prefs.edn"; then
 	echo "FAIL: File › Open recent › fb.edn did not open it: $(grep -o ':recent \[[^]]*\]' "$work/cfgfb/prefs.edn")"
 	tail -20 "$work/log.txt"
 	exit 1
 fi
-SPICY_CONFIG_DIR="$work/cfgfb" run recentclear "menu:File/Open recent/Clear the list"
+VSPICE_CONFIG_DIR="$work/cfgfb" run recentclear "menu:File/Open recent/Clear the list"
 if ! grep -q ':recent \[\]' "$work/cfgfb/prefs.edn"; then
 	echo "FAIL: File › Open recent › Clear the list left $(grep -o ':recent \[[^]]*\]' "$work/cfgfb/prefs.edn")"
 	exit 1

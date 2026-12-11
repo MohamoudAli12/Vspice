@@ -1,4 +1,4 @@
-package spicy_tests
+package vspice_tests
 
 import "core:log"
 import "core:os"
@@ -7,7 +7,7 @@ import "core:testing"
 import C "../src"
 import "../src/lua_plugin/lualex"
 
-// Lua blocks: what spicy reads of a block's text, the fields of a new block, and the
+// Lua blocks: what Vspice reads of a block's text, the fields of a new block, and the
 // boilerplate it writes (which the plugin must find good: the check runs it).
 
 @(test)

@@ -1,4 +1,4 @@
-package spicy
+package vspice
 
 import "base:runtime"
 import "core:fmt"
@@ -9,31 +9,31 @@ import "core:strings"
 
 // Where things live (same layout as loomer and zapped):
 //
-//   config  $XDG_CONFIG_HOME/spicy   (~/.config/spicy)          prefs.edn settings.edn themes.edn shortcuts.edn
-//           ~/Library/Application Support/Spicy   (macOS)
-//           %APPDATA%\Spicy                       (Windows)
-//   data    $XDG_DATA_HOME/spicy     (~/.local/share/spicy)     symbols/  models/
+//   config  $XDG_CONFIG_HOME/vspice   (~/.config/vspice)          prefs.edn settings.edn themes.edn shortcuts.edn
+//           ~/Library/Application Support/Vspice   (macOS)
+//           %APPDATA%\Vspice                       (Windows)
+//   data    $XDG_DATA_HOME/vspice     (~/.local/share/vspice)     symbols/  models/
 //           (macOS / Windows: the config folder)
-//   state   $XDG_STATE_HOME/spicy    (~/.local/state/spicy)     spicy.log, runs of unsaved schematics
-//           ~/Library/Logs/Spicy, %LOCALAPPDATA%\Spicy
+//   state   $XDG_STATE_HOME/vspice    (~/.local/state/vspice)     vspice.log, runs of unsaved schematics
+//           ~/Library/Logs/Vspice, %LOCALAPPDATA%\Vspice
 //
-// prefs.edn is written by spicy (window, recent files, theme picked in the menu …).
+// prefs.edn is written by Vspice (window, recent files, theme picked in the menu …).
 // settings.edn, themes.edn and shortcuts.edn are for you: they are written with the
-// defaults on the first start (delete one to get the defaults back), and spicy reloads
+// defaults on the first start (delete one to get the defaults back), and Vspice reloads
 // them as soon as they change on disk.
 
 config_dir :: proc() -> string {
-	if d := os.get_env("SPICY_CONFIG_DIR", context.temp_allocator); len(d) > 0 do return d
+	if d := os.get_env("VSPICE_CONFIG_DIR", context.temp_allocator); len(d) > 0 do return d
 	when ODIN_OS == .Windows {
 		base := os.get_env("APPDATA", context.temp_allocator)
 		if len(base) == 0 do base = home_dir()
-		return path_join(base, "Spicy")
+		return path_join(base, "Vspice")
 	} else when ODIN_OS == .Darwin {
-		return path_join(home_dir(), "Library", "Application Support", "Spicy")
+		return path_join(home_dir(), "Library", "Application Support", "Vspice")
 	} else {
 		xdg := os.get_env("XDG_CONFIG_HOME", context.temp_allocator)
 		if len(xdg) == 0 || !is_abs(xdg) do xdg = path_join(home_dir(), ".config")
-		return path_join(xdg, "spicy")
+		return path_join(xdg, "vspice")
 	}
 }
 
@@ -41,36 +41,36 @@ data_dir :: proc() -> string {
 	when ODIN_OS == .Windows || ODIN_OS == .Darwin {
 		return config_dir()
 	} else {
-		if d := os.get_env("SPICY_CONFIG_DIR", context.temp_allocator); len(d) > 0 do return path_join(d, "data")
+		if d := os.get_env("VSPICE_CONFIG_DIR", context.temp_allocator); len(d) > 0 do return path_join(d, "data")
 		xdg := os.get_env("XDG_DATA_HOME", context.temp_allocator)
 		if len(xdg) == 0 || !is_abs(xdg) do xdg = path_join(home_dir(), ".local", "share")
-		return path_join(xdg, "spicy")
+		return path_join(xdg, "vspice")
 	}
 }
 
 state_dir :: proc() -> string {
 	// a test's own folder on every system (the model and symbol indexes are written here)
-	if d := os.get_env("SPICY_CONFIG_DIR", context.temp_allocator); len(d) > 0 do return path_join(d, "state")
+	if d := os.get_env("VSPICE_CONFIG_DIR", context.temp_allocator); len(d) > 0 do return path_join(d, "state")
 	when ODIN_OS == .Windows {
 		base := os.get_env("LOCALAPPDATA", context.temp_allocator)
 		if len(base) == 0 do base = config_dir()
-		return path_join(base, "Spicy")
+		return path_join(base, "Vspice")
 	} else when ODIN_OS == .Darwin {
-		return path_join(home_dir(), "Library", "Logs", "Spicy")
+		return path_join(home_dir(), "Library", "Logs", "Vspice")
 	} else {
 		xdg := os.get_env("XDG_STATE_HOME", context.temp_allocator)
 		if len(xdg) == 0 || !is_abs(xdg) do xdg = path_join(home_dir(), ".local", "state")
-		return path_join(xdg, "spicy")
+		return path_join(xdg, "vspice")
 	}
 }
 
 // ---------------------------------------------------------------------------
-// prefs.edn: state written by spicy (EDN map, values kept as EDN text).
+// prefs.edn: state written by Vspice (EDN map, values kept as EDN text).
 
 @(private = "file")
 prefs: map[string]string
 // the keys this process changed: saving writes them over the file as it is then, so that two
-// spicy processes (the schematic's, a waveform viewer's) do not undo each other's
+// Vspice processes (the schematic's, a waveform viewer's) do not undo each other's
 @(private = "file")
 prefs_changed: map[string]bool
 
@@ -109,7 +109,7 @@ prefs_load :: proc() {
 }
 
 prefs_save :: proc() {
-	// the file as it is now (another spicy process may have written it), with this one's changes
+	// the file as it is now (another Vspice process may have written it), with this one's changes
 	all := make(map[string]string, 64, context.temp_allocator)
 	if text, ok := read_text(prefs_path(), context.temp_allocator); ok {
 		if v, err := edn_parse(text, context.temp_allocator); len(err) == 0 && v.kind == .Map {
@@ -124,7 +124,7 @@ prefs_save :: proc() {
 	for k in all do append(&keys, k)
 	slice.sort(keys[:])
 	b := strings.builder_make(context.temp_allocator)
-	strings.write_string(&b, ";; spicy state (EDN), written by spicy. Your settings go in settings.edn.\n{")
+	strings.write_string(&b, ";; Vspice state (EDN), written by Vspice. Your settings go in settings.edn.\n{")
 	for k, i in keys {
 		if i > 0 do strings.write_string(&b, "\n ")
 		fmt.sbprintf(&b, ":%s %s", k, all[k])

@@ -1,10 +1,10 @@
 [Desktop Entry]
 Type=Application
-Name=spicy
+Name=Vspice
 GenericName=Circuit Simulator
 Comment=Schematic editor and waveform viewer for ngspice, Xyce and VACASK
-Exec=spicy %F
-Icon=spicy
+Exec=vspice %F
+Icon=vspice
 Terminal=false
 Categories=Development;Electronics;Engineering;
-StartupWMClass=spicy
+StartupWMClass=vspice

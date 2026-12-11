@@ -1,11 +1,11 @@
-package spicy
+package vspice
 
 import "core:fmt"
 import "core:slice"
 import "core:strings"
 
-// The model library: the .model and .subckt cards spicy finds by name (a part's value),
-// read from the libraries in settings.edn, the imported model files and spicy's built-in
+// The model library: the .model and .subckt cards Vspice finds by name (a part's value),
+// read from the libraries in settings.edn, the imported model files and Vspice's built-in
 // models, and the ones a schematic defines itself.
 
 DEFAULT_MODELS_LIB :: #load("../models/standard.lib", string)
@@ -34,7 +34,7 @@ Lib_Entry :: struct {
 // Where a library entry comes from.
 Lib_Origin :: enum u8 {
 	Library, // a model file: :model-libraries, an imported model, an .include'd file, a file being read
-	Builtin, // spicy's own models/standard.lib
+	Builtin, // Vspice's own models/standard.lib
 	Directive, // a .model or .subckt directive of the schematic (or of the netlist being imported)
 	Embedded, // the copy saved in the schematic
 }
@@ -76,7 +76,7 @@ MODEL_EXTS := []string{"lib", "mod", "sub", "subckt", "cir", "inc", "spice", "sp
 user_models_dir :: proc() -> string {return path_join(data_dir(), "models")}
 
 // The first entry of a name wins (lib_find): the libraries in settings.edn, then the imported
-// ones, then spicy's built-in models, so a manufacturer's BSS84 replaces the generic one.
+// ones, then Vspice's built-in models, so a manufacturer's BSS84 replaces the generic one.
 // A library file unchanged since the model index was written (model_index.odin) is taken
 // from the index, its cards read when first needed: starting takes about as long with
 // thousands of imported parts as with none.
@@ -309,7 +309,7 @@ model_source :: proc(name: string, local: []Lib_Entry) -> (from: string, differs
 		l := lib_find(name)
 		return tcat("the copy saved in this schematic (", e.file, ")"), l != nil && strings.trim_space(l.text) != strings.trim_space(e.text)
 	case .Directive: return "a directive in this schematic", false
-	case .Builtin: return "spicy's built-in models", false
+	case .Builtin: return "Vspice's built-in models", false
 	case .Library:
 	}
 	return e.file, false
@@ -529,7 +529,7 @@ test_benches_only :: proc(calls_per_caller: []int) -> bool {
 // belongs to its own maker's file. A file of parts (TI's Comparators.lib,
 // its parts built of no blocks; Diodes' tables) has no main part and keeps them all. Without a
 // named one, a part built from most of the file's subcircuits, which no other part uses,
-// is the main one (TI's LM5145-Q1_TRANS.lib and its LM3414Q1). spicy's own names for blocks
+// is the main one (TI's LM5145-Q1_TRANS.lib and its LM3414Q1). Vspice's own names for blocks
 // ("<file>__…", blocks_renamed) are blocks too.
 subckts_not_parts :: proc(entries: []Lib_Entry, text, file: string) -> map[string]bool {
 	out := subckts_called(entries)
@@ -554,7 +554,7 @@ subckts_not_parts :: proc(entries: []Lib_Entry, text, file: string) -> map[strin
 	for &e in entries do if e.subckt do in_file[e.name] = &e
 	roots := make([dynamic]^Lib_Entry, context.temp_allocator)
 	for &e in entries do if e.subckt && !out[e.name] do append(&roots, &e)
-	// spicy's names for blocks
+	// Vspice's names for blocks
 	for e in roots do if strings.has_prefix(e.name, prefix) do out[e.name] = true
 	// the subcircuits each root is built from (its calls, theirs …)
 	tree :: proc(e: ^Lib_Entry, in_file: map[string]^Lib_Entry) -> map[string]bool {

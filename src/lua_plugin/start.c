@@ -7,5 +7,5 @@
 extern void _odin_entry_point(void);
 extern void _odin_exit_point(void);
 
-__attribute__((constructor)) static void spicy_lua_start(void) { _odin_entry_point(); }
-__attribute__((destructor)) static void spicy_lua_end(void) { _odin_exit_point(); }
+__attribute__((constructor)) static void vspice_lua_start(void) { _odin_entry_point(); }
+__attribute__((destructor)) static void vspice_lua_end(void) { _odin_exit_point(); }
