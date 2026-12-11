@@ -31,9 +31,9 @@ gmake curl libX11 libXrandr libXinerama libXcursor libXi libXext xorgproto`). On
 needs more memory than the default login class allows a process: put your user in the `staff`
 class (`usermod -L staff you`, then log in again) and run `ulimit -d "$(ulimit -H -d)"` before
 building. CI builds and
-tests them for x86-64 (FreeBSD 15.1, OpenBSD 7.7, NetBSD 11.1). OpenBSD needs Odin dev-2026-12
-or later: older ones wait for child processes with the wrong flags there, so a simulation never
-ends (and link stdout through `__sF`, which OpenBSD 7.8 dropped).
+tests them for x86-64 (FreeBSD 15.1, OpenBSD 7.8, NetBSD 11.1). OpenBSD needs Odin dev-2026-12
+or later (older ones wait for child processes with the wrong flags there, so a simulation never
+ends), and so OpenBSD 7.8 or later (dev-2026-12 links stdout through `__stdout`, new in 7.8).
 
 You also need a simulator: [ngspice](https://ngspice.sourceforge.io),
 [Xyce](https://xyce.sandia.gov) or [VACASK](https://codeberg.org/arpadbuermen/VACASK). Vspice

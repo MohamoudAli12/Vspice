@@ -176,13 +176,15 @@ jobs:
             install: sudo pkg install -y git gmake bash curl bison flex llvm19 libX11 libXrandr libXinerama libXcursor libXi libXext xorgproto
           - name: openbsd-x86_64
             os: openbsd
-            version: "7.7"
+            # 7.8 or later: Odin dev-2026-12 links stdout through __stdout, which 7.8 brought
+            # (in place of __sF)
+            version: "7.8"
             # Odin before dev-2026-12 waits for child processes with the wrong waitid flags
-            # there (WEXITED, WNOWAIT), so a simulation never ends, and links stdout through
-            # __sF, which OpenBSD 7.8 dropped
+            # there (WEXITED, WNOWAIT), so a simulation never ends
             odin: dev-2026-12
-            # LLVM 19, the newest 7.7 has (16, 18, 19); the staff login class, whose data size
-            # limit can be raised (the default's is too small for Odin)
+            # LLVM 19 (7.8 has 19, 20, 21), compiled with the system's clang++: the package's
+            # own cannot load its libclang-cpp; the staff login class, whose data size limit
+            # can be raised (the default's is too small for Odin)
             install: sudo pkg_add -I git gmake bash curl bison flex llvm%19 && sudo usermod -L staff runner
           - name: netbsd-x86_64
             os: netbsd
