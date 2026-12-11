@@ -2209,7 +2209,7 @@ check "pdf: in the results folder" "$bin" --do "$work/step.edn" file/export-pdf 
 if [ -f "$work/step/step.pdf" ]; then pass "pdf: written in the results folder"; else fail "pdf: written in the results folder"; fi
 check "pdf: unknown part"        "$bin" --do "$work/step.edn" file/export-pdf "$work/x.pdf" --parts nonsense 'no part \"nonsense\"'
 check "pdf: not run"             "$bin" --do "$work/step.edn" file/export-pdf "$work/norun.pdf" --no-run "waveforms: no results yet"
-if [ "$(head -c 5 "$work/norun.pdf" 2>/dev/null)" = "%PDF-" ]; then pass "pdf: a PDF file"; else fail "pdf: a PDF file"; fi
+if [ "$(dd if="$work/norun.pdf" bs=5 count=1 2>/dev/null)" = "%PDF-" ]; then pass "pdf: a PDF file"; else fail "pdf: a PDF file"; fi
 printf '{:vspice-schematic 1}\n' >"$work/pdf_empty.edn"
 check "pdf: an empty schematic"  "$bin" --do "$work/pdf_empty.edn" file/export-pdf "$work/empty.pdf" "waveforms: the simulation failed: no analysis"
 if command -v ngspice >/dev/null 2>&1; then

@@ -70,6 +70,10 @@ for target in "$@"; do
 		cp "$dir/liblua.a" build/lua/liblua.a
 		odinflags=()
 		[ "$os" = darwin ] && odinflags+=("-minimum-os-version:$MACOS_MIN")
+		# OpenBSD's loader cannot dlopen a library with thread-local storage (its own clang
+		# emulates it); Odin's runtime and core have some, which become plain globals here.
+		# The plugin keeps no threads of its own, and is called from one thread at a time
+		[ "$os" = openbsd ] && odinflags+=("-no-thread-local")
 		# Odin's object file is what counts: its own link (which loses the start-up, see
 		# start.c) may also fail, and is redone below
 		rm -f "$dir"/vspice_lua_odin*.o
