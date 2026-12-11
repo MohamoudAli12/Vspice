@@ -27,7 +27,10 @@ make install    # into ~/.local/bin
 On FreeBSD, OpenBSD and NetBSD, build with GNU make (`gmake`, `gmake install`). Odin ships no
 raylib for them, so the first build downloads raylib's source at the version Odin's binding
 expects and builds it; that needs curl, clang and the X11 headers (on FreeBSD: `pkg install
-gmake curl libX11 libXrandr libXinerama libXcursor libXi libXext xorgproto`). CI builds and
+gmake curl libX11 libXrandr libXinerama libXcursor libXi libXext xorgproto`). On OpenBSD, Odin
+needs more memory than the default login class allows a process: put your user in the `staff`
+class (`usermod -L staff you`, then log in again) and run `ulimit -d "$(ulimit -H -d)"` before
+building. CI builds and
 tests them for x86-64 (FreeBSD 15.1, OpenBSD 8.0, NetBSD 11.1).
 
 You also need a simulator: [ngspice](https://ngspice.sourceforge.io),

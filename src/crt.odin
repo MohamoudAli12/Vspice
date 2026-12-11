@@ -32,7 +32,18 @@ when ODIN_OS == .Windows {
 	}
 } else {
 	crt_time :: proc "contextless" () -> libc.time_t {return libc.time(nil)}
-	crt_localtime :: proc "contextless" (t: ^libc.time_t) -> ^libc.tm {return libc.localtime(t)}
+	when ODIN_OS == .NetBSD {
+		// NetBSD's libc names its 64-bit localtime "__locatime50" (sic, <time.h>); Odin's
+		// core:c/libc asks for "__localtime50", which is not there
+		foreign import netbsd_libc "system:c"
+		@(default_calling_convention = "c")
+		foreign netbsd_libc {
+			@(link_name = "__locatime50") _crt_localtime :: proc(timer: ^libc.time_t) -> ^libc.tm ---
+		}
+		crt_localtime :: proc "contextless" (t: ^libc.time_t) -> ^libc.tm {return _crt_localtime(t)}
+	} else {
+		crt_localtime :: proc "contextless" (t: ^libc.time_t) -> ^libc.tm {return libc.localtime(t)}
+	}
 	crt_vsnprintf :: proc "contextless" (buf: []u8, format: cstring, args: ^libc.va_list) -> int {
 		return int(libc.vsnprintf(raw_data(buf), len(buf), format, args))
 	}

@@ -177,8 +177,9 @@ jobs:
           - name: openbsd-x86_64
             os: openbsd
             version: "8.0"
-            # the newest LLVM there is of those Odin takes
-            install: sudo pkg_add -I git gmake bash curl bison flex && for v in 21 20 19 18; do sudo pkg_add -I llvm%$v && break; done
+            # the newest LLVM there is of those Odin takes; the staff login class, whose data
+            # size limit can be raised (the default's, 512 MB, is too small for Odin)
+            install: sudo pkg_add -I git gmake bash curl bison flex && for v in 21 20 19 18; do sudo pkg_add -I llvm%$v && break; done && sudo usermod -L staff runner
           - name: netbsd-x86_64
             os: netbsd
             version: "11.1"
@@ -217,11 +218,17 @@ jobs:
           ./build_odin.sh release
           ./odin version
 
+      # Odin needs more memory than OpenBSD lets a process have at first: the soft data size
+      # limit raised to the hard one (no limit in the staff class)
       - name: Unit tests
-        run: PATH="$HOME/odin:$PATH" gmake test-unit
+        run: |
+          ulimit -d "$(ulimit -H -d)"
+          PATH="$HOME/odin:$PATH" gmake test-unit
 
       - name: Build
-        run: PATH="$HOME/odin:$PATH" gmake VERSION="$VERSION"
+        run: |
+          ulimit -d "$(ulimit -H -d)"
+          PATH="$HOME/odin:$PATH" gmake VERSION="$VERSION"
 
       # outside the checkout, as Odin; after the build, as on the other systems
       - name: Build ngspice
