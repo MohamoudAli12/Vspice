@@ -628,6 +628,62 @@
   :graphics [[:line 16 0 16 24] [:rect -8 24 40 72 :body] [:poly 4 40 28 40 16 58 :fill] [:line 4 58 28 58]
              [:line 16 72 16 96] [:line -24 6 -8 22] [:line -14 22 -8 22 -8 16] [:line -36 18 -20 34] [:line -26 34 -20 34 -20 28]]}
 
+ ;; From VA-Models (https://github.com/dwarning/VA-Models), under their own licences (in each
+ ;; file): the Hefner IGBT, Qucs' photodiode and phototransistor (GPL 2 or later), and the
+ ;; Angelov FETs (MIT).
+ {:name "va_igbt" :desc "IGBT, Verilog-A (Hefner's model: tail current, avalanche)"
+  :category "Transistors" :prefix "Q" :key nil
+  :value "va_igbt" :editor :text
+  :pins [{:name "C" :at [64 0]} {:name "G" :at [0 48]} {:name "E" :at [64 96]}]
+  :spice "X{ref} {C} {G} {E} {value}"
+  :vacask {:line "{ref} ({C} {G} {E}) {value}"}
+  :ref-at [72 40] :value-at [72 64]
+  :graphics [[:line 0 48 10 48] [:line 10 24 10 72] [:rect 18 16 22 80] [:line 20 34 64 10 64 0]
+             [:line 20 62 64 86 64 96] [:poly 58 83 45 82 50 72 :fill]]}
+
+ {:name "va_angelov" :desc "GaN or GaAs FET, Verilog-A (Angelov's model)"
+  :category "Transistors" :prefix "Q" :key nil
+  :value "va_angelov" :editor :text
+  :pins [{:name "D" :at [48 0]} {:name "G" :at [0 64]} {:name "S" :at [48 96]}]
+  :spice "X{ref} {D} {G} {S} {value}"
+  :vacask {:line "{ref} ({D} {G} {S}) {value}"}
+  :ref-at [60 40] :value-at [60 64]
+  :graphics [[:line 0 64 24 64] [:rect 22 20 26 76] [:line 24 32 48 32 48 0] [:line 24 64 48 64 48 96]]}
+
+ {:name "va_angelov_gan" :desc "GaN FET, Verilog-A (Angelov's model: thermal node T, RF node)"
+  :category "Transistors" :prefix "Q" :key nil
+  :value "va_angelov_gan" :editor :text
+  :pins [{:name "D" :at [48 0]} {:name "G" :at [0 64]} {:name "S" :at [48 96]} {:name "T" :at [0 96]}
+         {:name "RF" :at [0 32]}]
+  :spice "X{ref} {D} {G} {S} {T} {RF} {value}"
+  :vacask {:line "{ref} ({D} {G} {S} {T} {RF}) {value}"}
+  :ref-at [60 40] :value-at [60 64]
+  :graphics [[:line 0 64 24 64] [:rect 22 20 26 76] [:line 24 32 48 32 48 0] [:line 24 64 48 64 48 96]
+             [:line 0 96 12 96] [:text 4 82 "T" :size 9] [:line 0 32 12 32] [:text 0 18 "RF" :size 9]]}
+
+ {:name "va_photodiode" :desc "Photodiode, Verilog-A (pin Light: the optical power in W, as volts)"
+  :category "Diodes" :prefix "D" :key nil
+  :value "va_photodiode" :editor :text
+  :pins [{:name "A" :at [16 64]} {:name "K" :at [16 0]} {:name "Light" :at [-32 16]}]
+  :spice "X{ref} {A} {K} {Light} {value}"
+  :vacask {:line "{ref} ({A} {K} {Light}) {value}"}
+  :ref-at [38 22] :value-at [38 46]
+  :graphics [[:line 16 64 16 46] [:poly 0 46 32 46 16 18 :fill] [:line 0 18 32 18] [:line 16 18 16 0]
+             [:line -32 16 -16 16 -2 30] [:line -8 30 -2 30 -2 24] [:line -16 30 -4 42] [:line -10 42 -4 42 -4 36]]}
+
+ {:name "va_phototransistor" :desc "Phototransistor, Verilog-A (pins Light: power in W, Wavelength: nm, as volts)"
+  :category "Transistors" :prefix "Q" :key nil
+  :value "va_phototransistor" :editor :text
+  :pins [{:name "C" :at [64 0]} {:name "B" :at [0 48]} {:name "E" :at [64 96]} {:name "Light" :at [-32 16]}
+         {:name "Wavelength" :at [0 96]}]
+  :spice "X{ref} {C} {B} {E} {Light} {Wavelength} {value}"
+  :vacask {:line "{ref} ({C} {B} {E} {Light} {Wavelength}) {value}"}
+  :ref-at [72 40] :value-at [72 64]
+  :graphics [[:line 0 48 16 48] [:line 16 16 16 80] [:rect 14 16 18 80] [:line 16 34 64 10 64 0]
+             [:line 16 62 64 86 64 96] [:poly 58 83 45 82 50 72 :fill]
+             [:line -32 16 -20 16 -6 30] [:line -12 30 -6 30 -6 24] [:line -20 32 -8 44] [:line -14 44 -8 44 -8 38]
+             [:line 0 96 8 96 8 84] [:text 12 82 "nm" :size 9]]}
+
  ;; ------------------------------------------------------------------ net flags (drawn by Vspice)
  {:name "ground" :desc "Ground (net 0)" :category "Nets" :kind :ground :key "G"
   :pins [{:name "0" :at [0 0]}]

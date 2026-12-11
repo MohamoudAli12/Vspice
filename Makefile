@@ -13,6 +13,7 @@
 #
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
 # Builds the single Vspice binary. Needs only the Odin compiler (raylib ships
 # with Odin's vendor collection and is linked statically). FreeBSD, OpenBSD and
 # NetBSD: GNU make (gmake), curl, clang and the X11 headers, see BSD below.
@@ -68,7 +69,7 @@ BSD_LIBS := $(RAYLIB_DIR)/libraylib.a $(if $(wildcard /usr/lib/libdl.*),,$(BSD_D
 LINKFLAGS := -extra-linker-flags:"-L$(CURDIR)/$(RAYLIB_DIR) -L$(CURDIR)/$(BSD_DIR) -L$(X11_DIR) -Wl,-rpath,$(X11_DIR) -lX11 -lpthread -lm"
 endif
 
-SRC := $(wildcard src/*.odin) $(wildcard src/lua_plugin/lualex/*.odin) $(wildcard config/*.edn) symbols/standard.edn models/standard.lib assets/vspice.rc assets/vspice.ico $(wildcard assets/icons/*.png)
+SRC := $(wildcard src/*.odin) $(wildcard src/lua_plugin/lualex/*.odin) $(wildcard config/*.edn) symbols/standard.edn models/standard.lib $(wildcard models/veriloga/*.va) assets/vspice.rc assets/vspice.ico $(wildcard assets/icons/*.png)
 
 # The Lua blocks' plugin: an OSDI library that ngspice and VACASK load (src/lua_plugin, with
 # Lua compiled in from src/lua_plugin/lua-5.4.9), which Vspice embeds and also asks to check a

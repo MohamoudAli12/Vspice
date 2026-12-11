@@ -13,6 +13,7 @@
 //
 // You should have received a copy of the GNU Affero General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
 package vspice
 
 import "core:fmt"
@@ -620,8 +621,14 @@ vacask_control :: proc(b: ^strings.Builder, vb: ^Vacask_Build, ctrl_opts, ctrl_e
 	switches := strings.contains(strings.to_string(vb.body), " vspice_vsw") || strings.contains(strings.to_string(vb.out.defs), " vspice_vsw") || has_switch_model(vb.models[:])
 	// translated SPICE subcircuits: converge on the solution only, as SPICE does (vendor
 	// models have milliohm parasitics whose KCL residual rounding exceeds abstol); likewise
-	// switches, whose off resistance (up to GΩ) leaves nodes almost floating
-	if len(vb.out.done) > 0 || switches do set_option(&opts, "nr_residualcheck", "0")
+	// switches, whose off resistance (up to GΩ) leaves nodes almost floating; and Verilog-A
+	// devices, written for SPICE-like simulators: a model whose internal unknowns are no
+	// voltages (the Hefner IGBT's charge, mobility and carrier density) has residuals far
+	// from any current's abstol, and its first switching edge stops at "Timestep too small"
+	if len(vb.out.done) > 0 || switches || len(vb.va_files) > 0 do set_option(&opts, "nr_residualcheck", "0")
+	// such a model's state settles in more than 10 iterations at a hard edge (the IGBT turning
+	// on into a resistor: ngspice gives up there too)
+	if len(vb.va_files) > 0 do set_option(&opts, "tran_itl", "50")
 	if switches {
 		// Hard switching (power converters): at every switch edge diodes commutate and
 		// nodes with no capacitance (diode–transformer nodes) jump. VACASK's defaults then

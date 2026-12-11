@@ -13,6 +13,7 @@
 //
 // You should have received a copy of the GNU Affero General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
 package vspice_tests
 
 import "core:fmt"
@@ -989,7 +990,19 @@ veriloga_test :: proc(t: ^testing.T) {
 	ps := C.entry_params(e)
 	testing.expect_value(t, len(ps), 8)
 	testing.expect(t, ps[1].name == "gbw" && ps[1].def == "1e6" && ps[1].tip == "Gain-bandwidth product [Hz]")
-	src := "`include \"disciplines.vams\"\n`define MPR(nam, def, des) (*desc=des*) parameter real nam = def;\n" +
+	// the parts from VA-Models: on the picker's Verilog-A tab, a pin for each port
+	va_models := [?]struct {
+		name:  string,
+		ports: int,
+	}{{"va_igbt", 3}, {"va_angelov", 3}, {"va_angelov_gan", 5}, {"va_photodiode", 3}, {"va_phototransistor", 5}}
+	for m in va_models {
+		name, ports := m.name, m.ports
+		s := C.symbol_find(name)
+		testing.expectf(t, s != nil && C.symbol_is_va(s), "%s: no Verilog-A symbol", name)
+		if s == nil do continue
+		testing.expectf(t, len(s.pins) == ports && len(C.model_lookup(name, nil).ports) == ports, "%s: %d pins", name, len(s.pins))
+	}
+	src :="`include \"disciplines.vams\"\n`define MPR(nam, def, des) (*desc=des*) parameter real nam = def;\n" +
 		"`define TWO\n`ifdef ONE\nmodule one(a); endmodule\n`elsif TWO\nmodule two(inout electrical a, b); /* a comment */\n" +
 		"  `MPR(rs, 10M, \"series, \\\"quoted\\\" resistance\")\n  (*type=\"instance\"*) parameter integer n = 2 from [1:inf), m = 3;\n" +
 		"  parameter string kind = \"x\";\nendmodule\n`else\nmodule three(a); endmodule\n`endif\n"

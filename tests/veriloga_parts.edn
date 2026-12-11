@@ -1,6 +1,8 @@
 ;; Vspice schematic (EDN): every built-in Verilog-A device (models/veriloga), run on VACASK
 ;; by tests/cli_test.sh: an inverting amplifier (gain -10) and one (gain -20) clipping 0.5 V from the supplies,
-;; an NTC thermistor warmed by 10 V, a memristor and a solar panel into 5 ohms
+;; an NTC thermistor warmed by 10 V, a memristor and a solar panel into 5 ohms; an IGBT switching
+;; 10 ohms from 100 V, the Angelov FETs from 5 V through 20 ohms (the GaN one self-heating at
+;; 100 K/W: its t pin is the rise), a photodiode and a phototransistor lit with 1 mW from 5 V through 1k
 {:vspice-schematic 1
  :components [{:symbol "voltage" :ref "VCC" :value "12" :at [0 0]}
               {:symbol "voltage" :ref "VEE" :value "-12" :at [0 160]}
@@ -16,7 +18,25 @@
               {:symbol "voltage" :ref "VM" :value "SINE(0 1 1k)" :at [0 800]}
               {:symbol "va_memristor" :ref "M1" :value "va_memristor" :at [160 800]}
               {:symbol "va_solar_cell" :ref "PV1" :value "va_solar_cell g=800" :at [400 640]}
-              {:symbol "res" :ref "RL" :value "5" :at [560 640]}]
+              {:symbol "res" :ref "RL" :value "5" :at [560 640]}
+              {:symbol "voltage" :ref "VG" :value "PULSE(0 15 100u 1u 1u 500u 1m)" :at [896 0]}
+              {:symbol "res" :ref "RG" :value "10" :at [1008 0]}
+              {:symbol "voltage" :ref "VC" :value "100" :at [896 160]}
+              {:symbol "res" :ref "RC" :value "10" :at [1008 160]}
+              {:symbol "va_igbt" :ref "Q1" :value "va_igbt" :at [1104 160]}
+              {:symbol "voltage" :ref "VDA" :value "5" :at [896 400]}
+              {:symbol "res" :ref "RDA" :value "20" :at [1008 400]}
+              {:symbol "va_angelov" :ref "Q2" :value "va_angelov" :at [1104 400]}
+              {:symbol "voltage" :ref "VDG" :value "5" :at [896 560]}
+              {:symbol "res" :ref "RDG" :value "20" :at [1008 560]}
+              {:symbol "va_angelov_gan" :ref "Q3" :value "va_angelov_gan selft=1 rth=100" :at [1104 560]}
+              {:symbol "voltage" :ref "VL" :value "1m" :at [896 720]}
+              {:symbol "voltage" :ref "VB" :value "5" :at [1008 720]}
+              {:symbol "res" :ref "RPD" :value "1k" :at [1104 720]}
+              {:symbol "va_photodiode" :ref "D1" :value "va_photodiode" :at [1248 720]}
+              {:symbol "voltage" :ref "VW" :value "880" :at [896 880]}
+              {:symbol "res" :ref "RPT" :value "1k" :at [1008 880]}
+              {:symbol "va_phototransistor" :ref "Q4" :value "va_phototransistor" :at [1104 880]}]
  :wires []
  :flags [{:name "vcc" :at [0 16]} {:name "0" :at [0 96]}
          {:name "vee" :at [0 176]} {:name "0" :at [0 256]}
@@ -32,9 +52,28 @@
          {:name "mm" :at [0 816]} {:name "0" :at [0 896]}
          {:name "mm" :at [176 816]} {:name "0" :at [176 896]}
          {:name "pv" :at [416 640]} {:name "0" :at [416 736]}
-         {:name "pv" :at [576 656]} {:name "0" :at [576 736]}]
+         {:name "pv" :at [576 656]} {:name "0" :at [576 736]}
+         {:name "gd" :at [896 16]} {:name "0" :at [896 96]} {:name "gd" :at [1024 16]} {:name "gq" :at [1024 96]}
+         {:name "hv" :at [896 176]} {:name "0" :at [896 256]} {:name "hv" :at [1024 176]} {:name "cq" :at [1024 256]}
+         {:name "cq" :at [1168 160]} {:name "gq" :at [1104 208]} {:name "0" :at [1168 256]}
+         {:name "da" :at [896 416]} {:name "0" :at [896 496]} {:name "da" :at [1024 416]} {:name "dq" :at [1024 496]}
+         {:name "dq" :at [1152 400]} {:name "0" :at [1104 464]} {:name "0" :at [1152 496]}
+         {:name "dg" :at [896 576]} {:name "0" :at [896 656]} {:name "dg" :at [1024 576]} {:name "dgq" :at [1024 656]}
+         {:name "dgq" :at [1152 560]} {:name "0" :at [1104 624]} {:name "0" :at [1152 656]} {:name "tgan" :at [1104 656]} {:name "rfgan" :at [1104 592]}
+         {:name "light" :at [896 736]} {:name "0" :at [896 816]} {:name "vb" :at [1008 736]} {:name "0" :at [1008 816]}
+         {:name "vb" :at [1120 736]} {:name "pk" :at [1120 816]}
+         {:name "0" :at [1264 784]} {:name "pk" :at [1264 720]} {:name "light" :at [1216 736]}
+         {:name "wl" :at [896 896]} {:name "0" :at [896 976]} {:name "vb" :at [1024 896]} {:name "pc" :at [1024 976]}
+         {:name "pc" :at [1168 880]} {:name "pb" :at [1104 928]} {:name "0" :at [1168 976]} {:name "light" :at [1072 896]} {:name "wl" :at [1104 976]}]
  :texts [{:at [640 0] :text ".tran 2m" :directive true}
          {:at [640 32] :text ".meas tran gain_x10 PP V(out)" :directive true}
          {:at [640 64] :text ".meas tran clip_max MAX V(clip)" :directive true}
          {:at [640 96] :text ".meas tran ntc_i AVG I(VT)" :directive true}
-         {:at [640 128] :text ".meas tran pv_v AVG V(pv)" :directive true}]}
+         {:at [640 128] :text ".meas tran pv_v AVG V(pv)" :directive true}
+         {:at [640 160] :text ".meas tran igbt_on MIN V(cq)" :directive true}
+         {:at [640 192] :text ".meas tran igbt_off MAX V(cq)" :directive true}
+         {:at [640 224] :text ".meas tran hemt_v AVG V(dq)" :directive true}
+         {:at [640 256] :text ".meas tran gan_v AVG V(dgq)" :directive true}
+         {:at [640 288] :text ".meas tran gan_rise MAX V(tgan)" :directive true}
+         {:at [640 320] :text ".meas tran pd_v AVG V(pk)" :directive true}
+         {:at [640 352] :text ".meas tran pt_v AVG V(pc)" :directive true}]}

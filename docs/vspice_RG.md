@@ -632,6 +632,22 @@ Vspice's own (`models/veriloga`):
 | `va_memristor` | Memristor: HP's linear drift, Joglekar's window | P, N | `ron` 100, `roff` 16k, `rinit` 11k, `d` 10n, `uv` 1e-14, `pw` 1 |
 | `va_solar_cell` | Solar cell or panel | P, N | `isc` 8, `g` 1000, `is` 1n, `nd` 1.3, `ns` 60, `rs` 0.3, `rsh` 300 |
 
+From [VA-Models](https://github.com/dwarning/VA-Models), with their authors' licenses (the
+IGBT and the photo devices GPL 2 or later, the Angelov FETs MIT; each file's header says so):
+
+| Part | What it is | Pins | Parameters (defaults) |
+|---|---|---|---|
+| `va_igbt` | IGBT, Hefner's model: tail current, avalanche | C, G, E | `vt` 4.7, `kp` 0.38, `tau` 7.1u, `area` 1e-5 (m²), `wb` 90u, `agd` 5e-6 |
+| `va_angelov` | HEMT (GaAs), Angelov's model, self-heating | D, G, S | `ipk0` 0.05, `vpks` -0.2, `p1` 0.8, `lambda` 1m, `selft` 0, `rth` 1m, `cth` 100u |
+| `va_angelov_gan` | GaN HEMT, Angelov's model: trapping, self-heating | D, G, S, T, RF | as `va_angelov`; `cth` 1u. T: the temperature rise (V = K), with `selft=1` |
+| `va_photodiode` | Photodiode | A, K, Light | `responsivity` 0.5 (A/W), `lambda` 900 (nm), `is` 0.34p, `n` 1.35, `cj0` 60p, `bv` 60, `rsh` 500Meg |
+| `va_phototransistor` | NPN phototransistor: Gummel-Poon, spectral response | C, B, E, Light, Wavelength | `bf` 100, `is` 1e-10, `vaf` 100, `responsivity` 1.5 (A/W), `p0`…`p4` the response's polynomial |
+
+A Light pin's voltage is the optical power in watts; the phototransistor's Wavelength pin's
+the wavelength in nm. VACASK gets `nr_residualcheck=0` and `tran_itl=50` for Verilog-A
+devices, as SPICE does: the IGBT's internal state is charge, mobility and carrier density, not
+voltages, and settles in more iterations at a hard edge.
+
 The value is the module and the parameters that differ: `va_opamp gbw=10Meg sr=5Meg`.
 
 - **Importing** (*File › Import › Verilog-A device…*, or `vspice --import-model file.va`) copies

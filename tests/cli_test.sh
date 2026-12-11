@@ -14,6 +14,7 @@
 #
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
 # End-to-end tests of the Vspice binary from the command line: config check,
 # netlists for every simulator dialect, and real ngspice and Xyce runs (skipped
 # when the simulator is not installed). Uses a throw-away config folder.
@@ -2258,6 +2259,7 @@ fi
 # parameter (on a model line), an instance one and a CMC-style parameter macro
 cp "$root/tests/veriloga_parts.edn" "$work/"
 check "va: instance line"      "$bin" --netlist "$work/veriloga_parts.edn" --sim vacask "u2 (0 m2 clip vcc vee) va_opamp vsat=0.5 gbw=10000000.0"
+check "va: options for Verilog-A" "$bin" --netlist "$work/veriloga_parts.edn" --sim vacask "options nr_residualcheck=0 tran_itl=50"
 check "va: loaded"             "$bin" --netlist "$work/veriloga_parts.edn" --sim vacask 'load "va_ntc.va"'
 check "va: embedded"           "$bin" --netlist "$work/veriloga_parts.edn" --sim vacask 'embed "va_opamp.va" <<<FILE'
 check "va: ngspice refuses"    "$bin" --netlist "$work/veriloga_parts.edn" "U1: va_opamp is a Verilog-A module, which runs on VACASK (ngspice cannot)"
@@ -2280,6 +2282,12 @@ if command -v vacask >/dev/null 2>&1; then
 	check_text "va: op-amp swing on vacask" "measure clip_max = 11.47 V" "$out"
 	check_text "va: NTC self-heating on vacask" "measure ntc_i = -1.508 mA" "$out"
 	check_text "va: solar panel on vacask" "measure pv_v = 31.37 V" "$out"
+	check_text "va: IGBT on on vacask" "measure igbt_on = 2.306 V" "$out"
+	check_text "va: IGBT off on vacask" "measure igbt_off = 100 V" "$out"
+	check_text "va: Angelov HEMT on vacask" "measure hemt_v = 3.839 V" "$out"
+	check_text "va: Angelov GaN self-heating on vacask" "measure gan_rise = 21.76 V" "$out"
+	check_text "va: photodiode on vacask" "measure pd_v = 4.419 V" "$out"
+	check_text "va: phototransistor on vacask (the junction limiting)" "measure pt_v = 3.57 V" "$out"
 	check_text "va: imported device on vacask" "v1:flow(br)                  -1 mA" "$("$bin" --text --run "$work/tdev.edn" --sim vacask 2>&1)"
 fi
 
