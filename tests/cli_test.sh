@@ -2288,6 +2288,18 @@ if command -v vacask >/dev/null 2>&1; then
 	check_text "va: Angelov GaN self-heating on vacask" "measure gan_rise = 21.76 V" "$out"
 	check_text "va: photodiode on vacask" "measure pd_v = 4.419 V" "$out"
 	check_text "va: phototransistor on vacask (the junction limiting)" "measure pt_v = 3.57 V" "$out"
+	# the IGBT's DC curves: without its voltage limiting, every operating point with the gate on
+	# was a false one, a constant negative collector current
+	printf '%s\n' '{:vspice-schematic 1 :simulator :vacask' \
+		' :components [{:symbol "voltage" :ref "VX" :value "0" :at [0 0]}' \
+		'  {:symbol "voltage" :ref "VGE" :value "{vge}" :at [128 0]} {:symbol "va_igbt" :ref "Q1" :value "va_igbt" :at [288 0]}]' \
+		' :flags [{:name "0" :at [0 96]} {:name "vce" :at [0 16]} {:name "0" :at [128 96]} {:name "ge" :at [128 16]}' \
+		'  {:name "vce" :at [352 0]} {:name "ge" :at [288 48]} {:name "0" :at [352 96]}]' \
+		' :texts [{:at [0 192] :text ".dc VX 0 10 10m" :directive true}' \
+		'  {:at [0 224] :text ".step param vge list 6 7 8 9 10" :directive true}]}' >"$work/igbt_dc.edn"
+	out=$("$bin" --text --run "$work/igbt_dc.edn" 2>&1)
+	check_text "va: IGBT DC curve at Vge 6 V" "vsns_q1_c:flow(br)           1.343 A" "$out"
+	check_text "va: IGBT DC curve at Vge 10 V" "vsns_q1_c:flow(br)           11.46 A" "$out"
 	check_text "va: imported device on vacask" "v1:flow(br)                  -1 mA" "$("$bin" --text --run "$work/tdev.edn" --sim vacask 2>&1)"
 fi
 

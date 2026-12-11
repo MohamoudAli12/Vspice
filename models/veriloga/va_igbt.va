@@ -21,6 +21,10 @@
 // Modified 2023 Dietmar Warning https://github.com/dwarning/VA-Models
 // Changed for Vspice (2026-12-11), from VA-Models' code/IGBT/vacode/igbt3.va: the module named
 // va_igbt. Runs on VACASK. Pins: a (anode: the collector), g (gate), c (cathode: the emitter).
+// The terminal voltages are limited per Newton iteration ($limit) on every simulator but Xyce,
+// not on ngspice only: without it, any DC operating point with the gate on (ngspice's too, as
+// OpenVAF compiles it) is a false one, the internal base at ~1e13 V held by gmin and a constant
+// negative collector current.
 //
 
 `include "disciplines.vams"
@@ -241,23 +245,16 @@ module va_igbt (a, g, c);
 // model branch and node voltages
 //
 
-`ifdef __NGSPICE__
-        Vdg = $limit(V(b,g), "fetlim", 1.0);
-        Vgs = $limit(V(g,c), "fetlim", 1.0);
-        Veb = $limit(V(e,b), "pnjlim", vt, 0.6);
-        Vec = $limit(V(e,c), "pnjlim", vt, 0.6);
-`else
 `ifdef __XYCE__
         Vdg = $limit(V(b,g), "pnjlim_new", vt, 0.7);
         Vgs = $limit(V(g,c), "pnjlim_new", vt, 0.7);
         Veb = $limit(V(e,b), "pnjlim_new", vt, 0.7);
         Vec = $limit(V(e,c), "pnjlim_new", vt, 0.7);
 `else
-        Vdg = V(b,g);
-        Vgs = V(g,c);
-        Veb = V(e,b);
-        Vec = V(e,c);
-`endif
+        Vdg = $limit(V(b,g), "fetlim", 1.0);
+        Vgs = $limit(V(g,c), "fetlim", 1.0);
+        Veb = $limit(V(e,b), "pnjlim", vt, 0.6);
+        Vec = $limit(V(e,c), "pnjlim", vt, 0.6);
 `endif
         Vds = V(b,c);
         Vae = V(a,e);
