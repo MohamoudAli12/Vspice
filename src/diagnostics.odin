@@ -27,7 +27,7 @@ import rl "vendor:raylib"
 
 VSPICE_AUTHOR :: "Mohamoud Ali"
 VSPICE_LICENSE :: "GNU AGPL v3"
-VSPICE_REPO :: "https://github.com/MohamoudAli12/spicy"
+VSPICE_REPO :: "https://github.com/MohamoudAli12/Vspice"
 VSPICE_ISSUES :: VSPICE_REPO + "/issues"
 
 // The line the files Vspice writes carry, behind their format's comment mark (";;", "*", "//"):
