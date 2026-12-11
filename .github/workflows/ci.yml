@@ -1,8 +1,8 @@
-# Tests and builds Vspice on Linux, macOS and Windows.
+# Tests and builds Vspice on Linux, macOS, Windows, FreeBSD, OpenBSD and NetBSD.
 #
 #   every push / pull request: the Lua blocks' plugin, unit tests, build,
-#   command-line tests (with ngspice on every platform) and a GUI smoke test on
-#   Linux; the packaged binaries are kept as workflow artifacts.
+#   command-line tests (with ngspice on every platform) and a GUI smoke
+#   test on Linux; the packaged binaries are kept as workflow artifacts.
 #   a pushed release tag (year-month, e.g. 2026-11 or 2026-11a): additionally
 #   publishes the binaries as a GitHub release; the tag is the version.
 name: CI
@@ -23,8 +23,8 @@ concurrency:
 
 env:
   ODIN_RELEASE: dev-2026-09
-  # ngspice for the Linux tests, built from source: Ubuntu's (42) loads no OSDI 0.4 or later,
-  # as the Lua blocks' plugin is
+  # ngspice for the Linux and BSD tests, built from source (tools/build_ngspice.sh): Ubuntu's
+  # (42) loads no OSDI 0.4 or later, as the Lua blocks' plugin is, and the BSDs' vary
   NGSPICE: "47"
   NGSPICE_SHA256: 894e649651f1838a14095e5a5439e7d3aa63e87ede14d283173fda4fcdef675f
 
@@ -68,18 +68,7 @@ jobs:
 
       - name: Version and file names
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
-            version="$GITHUB_REF_NAME"
-          else
-            version="dev-${GITHUB_SHA::7}"
-          fi
-          exe=""
-          [[ "$RUNNER_OS" == "Windows" ]] && exe=".exe"
-          {
-            echo "VERSION=$version"
-            echo "EXE=$exe"
-            echo "PKG=vspice-$version-${{ matrix.name }}"
-          } >> "$GITHUB_ENV"
+          tools/ci_names.sh "${{ matrix.name }}"
           odin version
 
       # the Lua blocks' plugin (build/vspice_lua.osdi), which Vspice and its tests embed: Lua
@@ -125,15 +114,7 @@ jobs:
 
       - name: Build ngspice (Linux)
         if: runner.os == 'Linux' && steps.ngspice-cache.outputs.cache-hit != 'true'
-        run: |
-          cd "$RUNNER_TEMP"
-          curl -fsSL -o ngspice.tar.gz "https://sourceforge.net/projects/ngspice/files/ng-spice-rework/$NGSPICE/ngspice-$NGSPICE.tar.gz/download"
-          echo "$NGSPICE_SHA256  ngspice.tar.gz" | sha256sum -c -
-          tar xzf ngspice.tar.gz
-          cd "ngspice-$NGSPICE"
-          ./configure --prefix="$HOME/ngspice" --with-x=no --with-readline=no --disable-debug > configure.log
-          make -j"$(nproc)" > make.log
-          make install > /dev/null
+        run: tools/build_ngspice.sh "$NGSPICE" "$NGSPICE_SHA256" "$HOME/ngspice"
 
       - name: ngspice on PATH (Linux)
         if: runner.os == 'Linux'
@@ -166,19 +147,105 @@ jobs:
         run: tests/gui_smoke.sh ./vspice
 
       - name: Package
+        run: tools/package.sh "$PKG"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vspice-${{ matrix.name }}
+          path: dist/*
+          if-no-files-found: error
+
+  # FreeBSD, OpenBSD, NetBSD: GitHub has no runners for them, so each runs in a virtual
+  # machine on Linux (cross-platform-actions, which copies the checkout in before each
+  # step and back out after it). x86-64 only: arm64 would be emulated there, far slower.
+  # Odin is built from source at ODIN_RELEASE (or the matrix's odin) with the system's LLVM,
+  # and the Makefile builds raylib from source (Odin ships none for the BSDs, see the Makefile). The same steps as the
+  # other systems, through make: the plugin, unit tests, build, ngspice from source as on
+  # Linux, command-line tests and package.
+  bsd:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: freebsd-x86_64
+            os: freebsd
+            version: "15.1"
+            # the X11 libraries and headers raylib is built with (the others have X11 in the system)
+            install: sudo pkg install -y git gmake bash curl bison flex llvm19 libX11 libXrandr libXinerama libXcursor libXi libXext xorgproto
+          - name: openbsd-x86_64
+            os: openbsd
+            # 7.8 or later: Odin dev-2026-12 links stdout through __stdout, which 7.8 brought
+            # (in place of __sF)
+            version: "7.8"
+            # Odin before dev-2026-12 waits for child processes with the wrong waitid flags
+            # there (WEXITED, WNOWAIT), so a simulation never ends
+            odin: dev-2026-12
+            # LLVM 19 (7.8 has 19, 20, 21), compiled with the system's clang++: the package's
+            # own cannot load its libclang-cpp; the staff login class, whose data size limit
+            # can be raised (the default's is too small for Odin)
+            install: sudo pkg_add -I git gmake bash curl bison flex llvm%19 && sudo usermod -L staff runner
+          - name: netbsd-x86_64
+            os: netbsd
+            version: "11.1"
+            install: sudo pkgin -y install git gmake bash curl bison flex llvm clang
+    defaults:
+      run:
+        shell: cpa.sh {0}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Version and file names
+        shell: bash
+        run: tools/ci_names.sh "${{ matrix.name }}"
+
+      - name: Start ${{ matrix.os }} ${{ matrix.version }}
+        uses: cross-platform-actions/action@v1.8.0
+        with:
+          operating_system: ${{ matrix.os }}
+          version: ${{ matrix.version }}
+          architecture: x86-64
+          shell: sh
+          cpu_count: 4
+          memory: 8G
+          environment_variables: VERSION PKG ODIN_RELEASE NGSPICE NGSPICE_SHA256
+
+      - name: Install packages
+        run: ${{ matrix.install }}
+
+      # Odin's own build script, which finds llvm-config 17-22 on PATH (llvm-config19 on
+      # FreeBSD, llvm-config-19 on OpenBSD) and compiles with the system's clang++. Outside the
+      # checkout, so it is not copied back and forth
+      - name: Build Odin
         run: |
-          mkdir -p "dist/$PKG"
-          # symbols, models and default settings are built into the binary
-          cp "vspice$EXE" README.md "dist/$PKG/"
-          cp -r examples "dist/$PKG/"
-          cd dist
-          if [[ "$RUNNER_OS" == "Windows" ]]; then
-            7z a -tzip "$PKG.zip" "$PKG" > /dev/null
-          else
-            tar -czf "$PKG.tar.gz" "$PKG"
-          fi
-          rm -r "$PKG"
-          ls -l
+          git -c advice.detachedHead=false clone --quiet --depth 1 --branch "${{ matrix.odin || env.ODIN_RELEASE }}" https://github.com/odin-lang/Odin "$HOME/odin"
+          cd "$HOME/odin"
+          ./build_odin.sh release
+          ./odin version
+
+      # Odin needs more memory than OpenBSD lets a process have at first: the soft data size
+      # limit raised to the hard one (no limit in the staff class)
+      - name: Unit tests
+        run: |
+          ulimit -d "$(ulimit -H -d)"
+          PATH="$HOME/odin:$PATH" gmake test-unit
+
+      - name: Build
+        run: |
+          ulimit -d "$(ulimit -H -d)"
+          PATH="$HOME/odin:$PATH" gmake VERSION="$VERSION"
+
+      # outside the checkout, as Odin; after the build, as on the other systems
+      - name: Build ngspice
+        run: tools/build_ngspice.sh "$NGSPICE" "$NGSPICE_SHA256" "$HOME/ngspice"
+
+      - name: Command-line tests
+        timeout-minutes: 30
+        run: PATH="$HOME/ngspice/bin:$PATH" tests/cli_test.sh ./vspice
+
+      - name: Package
+        run: tools/package.sh "$PKG"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -188,7 +255,7 @@ jobs:
 
   release:
     name: GitHub release
-    needs: build
+    needs: [build, bsd]
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-24.04
     permissions:

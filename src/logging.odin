@@ -156,9 +156,9 @@ log_proc :: proc(data: rawptr, level: log.Level, text: string, options: log.Opti
 	ns := time.now()._nsec
 	t: libc.time_t = libc.time_t(ns / 1e9)
 	ms := int((ns / 1e6) % 1000)
-	tm := crt_localtime(&t)
+	tm: libc.tm
 	date, clock: string
-	if tm != nil {
+	if crt_localtime(&t, &tm) {
 		date = fmt.tprintf("%04d-%02d-%02d", int(tm.tm_year) + 1900, int(tm.tm_mon) + 1, int(tm.tm_mday))
 		clock = fmt.tprintf("%02d:%02d:%02d.%03d", int(tm.tm_hour), int(tm.tm_min), int(tm.tm_sec), ms)
 	}

@@ -24,6 +24,17 @@ make            # ./vspice
 make install    # into ~/.local/bin
 ```
 
+On FreeBSD, OpenBSD and NetBSD, build with GNU make (`gmake`, `gmake install`). Odin ships no
+raylib for them, so the first build downloads raylib's source at the version Odin's binding
+expects and builds it; that needs curl, clang and the X11 headers (on FreeBSD: `pkg install
+gmake curl libX11 libXrandr libXinerama libXcursor libXi libXext xorgproto`). On OpenBSD, Odin
+needs more memory than the default login class allows a process: put your user in the `staff`
+class (`usermod -L staff you`, then log in again) and run `ulimit -d "$(ulimit -H -d)"` before
+building. CI builds and
+tests them for x86-64 (FreeBSD 15.1, OpenBSD 7.8, NetBSD 11.1). OpenBSD needs Odin dev-2026-12
+or later (older ones wait for child processes with the wrong flags there, so a simulation never
+ends), and so OpenBSD 7.8 or later (dev-2026-12 links stdout through `__stdout`, new in 7.8).
+
 You also need a simulator: [ngspice](https://ngspice.sourceforge.io),
 [Xyce](https://xyce.sandia.gov) or [VACASK](https://codeberg.org/arpadbuermen/VACASK). Vspice
 finds it on your `PATH`; if it isn't there, tell Vspice where it is:
@@ -226,7 +237,7 @@ editor: the one set by `:ui :editor` or `VSPICE_EDITOR`, else one Vspice finds.
 
 ```sh
 make            # vspice, with the Lua blocks' plugin built in
-make vet        # static checks, also for the Windows and macOS targets
+make vet        # static checks, also for the Windows, macOS and BSD targets
 make test       # vet, unit tests and command-line tests
 make test-gui   # a smoke test of the window (uses xvfb-run when it is there)
 ```

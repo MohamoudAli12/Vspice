@@ -18,6 +18,8 @@ work=$(cd "$work" && pwd -P)
 if command -v cygpath >/dev/null 2>&1; then work=$(cygpath -m "$work"); fi
 trap 'rm -rf "$work"' EXIT
 export VSPICE_CONFIG_DIR="$work/cfg"
+# a simulator that hangs fails its test instead of stopping the whole run
+mkdir -p "$work/cfg" && echo '{:simulation {:timeout 120}}' >"$work/cfg/settings.edn"
 # a path as Vspice writes it: on Windows with "\" (it hands paths to Explorer and PDF viewers);
 # edn_path: in EDN, each "\" written "\\"
 native() { if command -v cygpath >/dev/null 2>&1; then cygpath -w "$1"; else printf '%s' "$1"; fi; }
@@ -82,7 +84,7 @@ for sim in ngspice:ngspice xyce:Xyce vacask:vacask; do
 	out=$("$bin" --text --run "$work/digital_parts.edn" --sim "${sim%%:*}" 2>&1)
 	n=$(grep -c "^measure [a-z0-9]*_is[01] = " <<<"$out")
 	bad=$(sed -n 's/^measure \([a-z0-9]*\)_is\([01]\) = \([^ ]*\) .*/\1 \2 \3/p' <<<"$out" | awk '$2 != $3 {printf "%s got %s; ", $1, $3}')
-	if [ "$n" = 38 ] && [ -z "$bad" ]; then pass "digital parts on ${sim%%:*}"; else fail "digital parts on ${sim%%:*} ($n of 38 measures; $bad)"; fi
+	if [ "$n" = 38 ] && [ -z "$bad" ]; then pass "digital parts on ${sim%%:*}"; else fail "digital parts on ${sim%%:*} ($n of 38 measures; $bad)"; tail -n 20 <<<"$out" | sed 's/^/     /'; fi
 done
 # LTspice's universal op-amps import pin for pin (a follower: In- on the output) with their level
 printf 'Version 4\nSHEET 1 880 680\nWIRE -32 -16 -32 -48\nWIRE -32 -48 32 -48\nWIRE 32 -48 32 0\nFLAG -32 16 in\nFLAG 0 -32 vp\nFLAG 0 32 vn\nFLAG 32 0 out\nSYMBOL OpAmps\\\\UniversalOpAmp2 0 0 R0\nSYMATTR InstName U1\nSYMATTR SpiceModel level.1\nSYMATTR Value2 Avol=100k GBW=1Meg\n' >"$work/uop.asc"
@@ -280,7 +282,9 @@ check "M 4 pins: element"    "$bin" --netlist "$work/mos4.edn" "M2 d2 g 0 vb NB"
 check "K: element"           "$bin" --netlist "$work/coupling.edn" "K1 L1 L2 0.999"
 check "K: vacask"            "$bin" --netlist "$work/coupling.edn" --sim vacask 'k1 () mutual k=0.999 ind1="l1" ind2="l2"'
 # three inductors: each pair (VACASK's mutual couples two)
-sed 's|{:symbol "coupling" :ref "K1" :value "L1 L2 0.999" :at \[0 192\]}|{:symbol "coupling" :ref "K1" :value "L1 L2 L3 0.9" :at [0 192]}\n              {:symbol "ind" :ref "L3" :value "1m" :at [288 0]}|' "$work/coupling.edn" >"$work/coupling3.edn"
+# a newline in a sed replacement: a \ at the end of the line (BSD sed reads \n as n)
+sed 's|{:symbol "coupling" :ref "K1" :value "L1 L2 0.999" :at \[0 192\]}|{:symbol "coupling" :ref "K1" :value "L1 L2 L3 0.9" :at [0 192]}\
+              {:symbol "ind" :ref "L3" :value "1m" :at [288 0]}|' "$work/coupling.edn" >"$work/coupling3.edn"
 check "K: three, SPICE"      "$bin" --netlist "$work/coupling3.edn" "K1 L1 L2 L3 0.9"
 check "K: three, pair 2-3"   "$bin" --netlist "$work/coupling3.edn" --sim vacask 'k1_2_3 () mutual k=0.9 ind1="l2" ind2="l3"'
 # Monte Carlo: mc() … drawn by Vspice into the netlist (no simulator reads LTspice's functions)
@@ -398,7 +402,9 @@ check "asc import"           "$bin" --import-asc "$work/imp.asc" "$work/imp.edn"
 check "asc import result"    cat "$work/imp.edn" ":symbol \"res\""
 # an LTspice symbol Vspice does not have (a chip): kept as a placeholder, so the run stops (it ran
 # without the chip, with results that mean nothing), also once saved as .edn
-sed 's/^TEXT 0 300 Left 2 !.op$/SYMBOL PowerProducts\\\\LT8648S 256 256 R0\nSYMATTR InstName U1\nTEXT 0 300 Left 2 !.op/' "$work/imp.asc" >"$work/chip.asc"
+sed 's/^TEXT 0 300 Left 2 !.op$/SYMBOL PowerProducts\\\\LT8648S 256 256 R0\
+SYMATTR InstName U1\
+TEXT 0 300 Left 2 !.op/' "$work/imp.asc" >"$work/chip.asc"
 check "chip: import warning"   "$bin" --import-asc "$work/chip.asc" "$work/chip.edn" '1 × LTspice symbol "PowerProducts\LT8648S" is not in Vspice'"'"'s library: kept as a placeholder'
 check "chip: kept"             cat "$work/chip.edn" ':symbol "PowerProducts\\LT8648S" :ref "U1"'
 check "chip: run stops"        "$bin" --run "$work/chip.asc" 'U1: unknown symbol \"PowerProducts\\LT8648S\": Vspice has no symbol of that name, so the circuit cannot run with it'
@@ -852,7 +858,8 @@ if "$bin" --netlist "$work/buck.cir" --sim vacask 2>&1 | grep -v "^ *analysis" |
 check "vacask cap ic on tran" "$bin" --netlist "$work/buck.cir" --sim vacask 'icmode="uic" ic={"c1_a", 0, "out", 0, "r1_a", 0}'
 check "vacask switch option" "$bin" --netlist "$work/buck.cir" --sim vacask "nr_residualcheck=0"
 check "vacask switching defaults" "$bin" --netlist "$work/buck.cir" --sim vacask 'tran_method="gear" tran_itl=50 tran_redofactor=10'
-sed 's/^\.end$/.options method=trap itl4=80 savecurrents\n.end/' "$work/buck.cir" >"$work/buck_opts.cir"
+sed 's/^\.end$/.options method=trap itl4=80 savecurrents\
+.end/' "$work/buck.cir" >"$work/buck_opts.cir"
 check "vacask .options translated" "$bin" --netlist "$work/buck_opts.cir" --sim vacask 'tran_method="trap" tran_itl=80'
 check "vacask .options unknown"    "$bin" --netlist "$work/buck_opts.cir" --sim vacask "no option like savecurrents"
 
@@ -2148,7 +2155,8 @@ grep -q "DEMOFET_TH" "$work/DEMOFET.lib" && fail "datasheet lib: no self-heating
 grep -q "TT=0)" "$work/DEMOFET.lib" && ! grep -q "^Brr " "$work/DEMOFET.lib" && pass "datasheet lib: no recovery without Qrr" || fail "datasheet lib: no recovery without Qrr"
 # with the datasheet's RthJC: the self-heating subcircuit
 mth="$work/demofet_th.datasheet.edn"
-sed 's/^ :values \[/ :values [{:kind :rthjc :typ 1.2}\n          /' "$mf" > "$mth"
+sed 's/^ :values \[/ :values [{:kind :rthjc :typ 1.2}\
+          /' "$mf" > "$mth"
 check "datasheet lib: self-heating" "$bin" --datasheet-model "$mth" -o "$work/DEMOFET_th.lib" "model written to"
 check "datasheet lib: _TH"      cat "$work/DEMOFET_th.lib" ".subckt DEMOFET_TH D G S TJ TC"
 # a part of the _TH symbol (its own X line, not a part whose value is a subcircuit): sense
@@ -2201,7 +2209,7 @@ check "pdf: in the results folder" "$bin" --do "$work/step.edn" file/export-pdf 
 if [ -f "$work/step/step.pdf" ]; then pass "pdf: written in the results folder"; else fail "pdf: written in the results folder"; fi
 check "pdf: unknown part"        "$bin" --do "$work/step.edn" file/export-pdf "$work/x.pdf" --parts nonsense 'no part \"nonsense\"'
 check "pdf: not run"             "$bin" --do "$work/step.edn" file/export-pdf "$work/norun.pdf" --no-run "waveforms: no results yet"
-if [ "$(head -c 5 "$work/norun.pdf" 2>/dev/null)" = "%PDF-" ]; then pass "pdf: a PDF file"; else fail "pdf: a PDF file"; fi
+if [ "$(dd if="$work/norun.pdf" bs=5 count=1 2>/dev/null)" = "%PDF-" ]; then pass "pdf: a PDF file"; else fail "pdf: a PDF file"; fi
 printf '{:vspice-schematic 1}\n' >"$work/pdf_empty.edn"
 check "pdf: an empty schematic"  "$bin" --do "$work/pdf_empty.edn" file/export-pdf "$work/empty.pdf" "waveforms: the simulation failed: no analysis"
 if command -v ngspice >/dev/null 2>&1; then

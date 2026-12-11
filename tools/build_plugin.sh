@@ -5,8 +5,9 @@
 #
 #   tools/build_plugin.sh             for this computer (macOS: both chips, one universal file)
 #   tools/build_plugin.sh TARGET …    linux_amd64 linux_arm64 darwin_arm64 darwin_amd64 windows_amd64
+#                                     freebsd_amd64 freebsd_arm64 openbsd_amd64 netbsd_amd64 netbsd_arm64
 #
-# Linux, macOS: clang and ar. Windows: MSVC's cl and lib on PATH (a Developer prompt, or
+# Linux, the BSDs, macOS: clang and ar. Windows: MSVC's cl and lib on PATH (a Developer prompt, or
 # ilammy/msvc-dev-cmd in CI), from Git Bash.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -19,10 +20,11 @@ LUA_DEFS="-DLUA_COMPAT_5_3"
 
 if [ $# -eq 0 ]; then
 	case "$(uname -s)" in
-	Linux)
+	Linux | FreeBSD | OpenBSD | NetBSD)
+		os=$(uname -s | tr '[:upper:]' '[:lower:]')
 		case "$(uname -m)" in
-		x86_64) set -- linux_amd64 ;;
-		aarch64 | arm64) set -- linux_arm64 ;;
+		x86_64 | amd64) set -- "${os}_amd64" ;;
+		aarch64 | arm64 | evbarm) set -- "${os}_arm64" ;;
 		*) echo "build_plugin: no target for $(uname -m)" >&2; exit 1 ;;
 		esac ;;
 	Darwin) set -- darwin_arm64 darwin_amd64 ;;
@@ -45,9 +47,10 @@ for target in "$@"; do
 	mkdir -p "$dir/lua" build/lua
 	echo "build_plugin: $target"
 	case $os in
-	linux | darwin)
+	linux | freebsd | openbsd | netbsd | darwin)
 		cflags="-O2 -fPIC $LUA_DEFS"
-		if [ "$os" = linux ]; then
+		if [ "$os" != darwin ]; then
+			# POSIX with dlopen: what Lua's Makefile gives Linux and the BSDs
 			cflags="$cflags -DLUA_USE_LINUX"
 		else
 			arch=arm64
@@ -67,6 +70,10 @@ for target in "$@"; do
 		cp "$dir/liblua.a" build/lua/liblua.a
 		odinflags=()
 		[ "$os" = darwin ] && odinflags+=("-minimum-os-version:$MACOS_MIN")
+		# OpenBSD's loader cannot dlopen a library with thread-local storage (its own clang
+		# emulates it); Odin's runtime and core have some, which become plain globals here.
+		# The plugin keeps no threads of its own, and is called from one thread at a time
+		[ "$os" = openbsd ] && odinflags+=("-no-thread-local")
 		# Odin's object file is what counts: its own link (which loses the start-up, see
 		# start.c) may also fail, and is redone below
 		rm -f "$dir"/vspice_lua_odin*.o
@@ -76,7 +83,7 @@ for target in "$@"; do
 		obj=$(ls "$dir"/vspice_lua_odin*.o 2>/dev/null | head -1)
 		[ -n "$obj" ] || { echo "build_plugin: odin wrote no object file" >&2; exit 1; }
 		clang $([ "$os" = darwin ] && echo "-arch $arch -mmacosx-version-min=$MACOS_MIN") -fPIC -c src/lua_plugin/start.c -o "$dir/start.o"
-		if [ "$os" = linux ]; then
+		if [ "$os" != darwin ]; then
 			clang -shared -o "$dir/vspice_lua.osdi" "$obj" "$dir/start.o" "$dir/liblua.a" -Wl,-z,now -lm -lc
 		else
 			clang -dynamiclib -arch "$arch" -mmacosx-version-min=$MACOS_MIN -o "$dir/vspice_lua.osdi" "$obj" "$dir/start.o" "$dir/liblua.a"
