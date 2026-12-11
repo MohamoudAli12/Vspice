@@ -237,6 +237,7 @@ jobs:
         run: tools/build_ngspice.sh "$NGSPICE" "$NGSPICE_SHA256" "$HOME/ngspice"
 
       - name: Command-line tests
+        timeout-minutes: 30
         run: PATH="$HOME/ngspice/bin:$PATH" tests/cli_test.sh ./vspice
 
       - name: Package
