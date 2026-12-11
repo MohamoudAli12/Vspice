@@ -1,17 +1,50 @@
 ;; Vspice schematic (EDN): a 3-bit ripple counter of T flip-flops (each toggles on the rising
 ;; edge of the one before's QN), and an AND gate that is high on 3 and 7 (q0 and q1)
 {:vspice-schematic 1
- :components [{:symbol "voltage" :ref "VCLK" :value "PULSE(0 5 100n 5n 5n 495n 1u)" :at [96 80]}
-              {:symbol "voltage" :ref "VHI" :value "5" :at [96 272]}
+ :components [{:symbol "voltage" :ref "VCLK" :value "PULSE(0 5 100n 5n 5n 495n 1u)" :at [96 96]}
+              {:symbol "voltage" :ref "VHI" :value "5" :at [96 336]}
               {:symbol "tff" :ref "U1" :value "tff" :at [192 0]}
               {:symbol "tff" :ref "U2" :value "tff" :at [448 0]}
               {:symbol "tff" :ref "U3" :value "tff" :at [704 0]}
-              {:symbol "and2" :ref "U4" :value "and2" :at [448 240]}]
- :wires [[96 96 192 96] [320 96 448 96] [576 96 704 96] [160 32 192 32] [416 32 448 32] [672 32 704 32]]
- :flags [{:name "0" :at [96 176]} {:name "0" :at [96 368]}
-         {:name "clk" :at [160 96]} {:name "hi" :at [96 288]}
-         {:name "hi" :at [160 32]} {:name "hi" :at [416 32]} {:name "hi" :at [672 32]}
-         {:name "q0" :at [320 32]} {:name "q1" :at [576 32]} {:name "q2" :at [832 32]}
-         {:name "q0" :at [448 256]} {:name "q1" :at [448 288]} {:name "q01" :at [544 272]}]
- :texts [{:at [192 400] :text ".tran 8u" :directive true}
-         {:at [192 430] :text ".plot V(clk), V(q0), V(q1), V(q2), V(q01)" :directive true}]}
+              {:symbol "and2" :ref "U4" :value "and2" :at [448 240] :ref-offset [11 0] :value-offset [33 7]}]
+ :wires [[96 96 192 96] [320 96 448 96] [576 96 704 96] [160 32 192 32]
+         [432 32 448 32] [688 32 704 32] [96 352 96 336] [448 288 416 288]
+         [448 256 416 256] [544 272 560 272] [832 32 848 32] [576 32 592 32]
+         [96 96 96 112] [96 192 96 208]]
+ :flags [{:name "0" :at [96 208]}
+         {:name "0" :at [96 432]}
+         {:name "clk" :at [96 96] :rot 270}
+         {:name "hi" :at [96 336] :rot 270}
+         {:name "hi" :at [160 32] :rot 180}
+         {:name "hi" :at [432 32] :rot 180}
+         {:name "hi" :at [688 32] :rot 180}
+         {:name "q0" :at [320 32]}
+         {:name "q1" :at [592 32]}
+         {:name "q2" :at [848 32]}
+         {:name "q0" :at [416 256] :rot 180}
+         {:name "q1" :at [416 288] :rot 180}
+         {:name "q01" :at [560 272]}]
+ :texts [{:at [304 432] :text ".tran 8u" :directive true}
+         {:at [304 464] :text ".plot V(clk), V(q0), V(q1), V(q2), V(q01)" :directive true}]
+ :waves {:plot "tran" :panes [["V(clk)"] ["V(q0)"] ["V(q1)"] ["V(q2)"] ["V(q01)"]]}
+ ;; copies of the models and symbols this schematic uses, so that it simulates on any
+ ;; computer with Vspice (used before the models of the computer that opens it; refreshed on every save, keeping
+ ;; the copies; :schematic :embed-models in settings.edn); :files, the files and modules its Lua
+ ;; blocks read (used where the computer has none of the name)
+ :embedded {:models [{:name "and2" :from "Vspice built-in"
+                      :text ".subckt and2 a b y params: vhigh=5 vlow=0 td=10n\nX1 a b y vspice_gate2 vhigh={vhigh} vlow={vlow} td={td} cab=1\n.ends and2"}
+                     {:name "vspice_gate2" :from "Vspice built-in"
+                      :text ".subckt vspice_gate2 a b y params: vhigh=5 vlow=0 td=10n c0=0 ca=0 cb=0 cab=0\nXa a la vspice_din vhigh={vhigh} vlow={vlow}\nXb b lb vspice_din vhigh={vhigh} vlow={vlow}\nB1 l 0 V={c0+ca*V(la)+cb*V(lb)+cab*V(la)*V(lb)}\nXy l y vspice_dout vhigh={vhigh} vlow={vlow} td={td}\n.ends vspice_gate2"}
+                     {:name "vspice_dout" :from "Vspice built-in"
+                      :text ".subckt vspice_dout lv y params: vhigh=5 vlow=0 td=10n pol=1\nR1 lv d 1k\nC1 d 0 {td/693.147}\nB1 y 0 V={vlow+(vhigh-vlow)*(0.5+0.5*tanh(20*pol*(V(d)-0.5)))}\n.ends vspice_dout"}
+                     {:name "d" :from "Vspice default"
+                      :text ".model D D"}
+                     {:name "vspice_din" :from "Vspice built-in"
+                      :text ".subckt vspice_din a lv params: vhigh=5 vlow=0 ofs=0\nRin a 0 1G\nB1 lv 0 V={0.5+0.5*tanh((V(a)-(vhigh+vlow)/2-ofs*(vhigh-vlow))*40/(vhigh-vlow))}\n.ends vspice_din"}
+                     {:name "tff" :from "Vspice built-in"
+                      :text ".subckt tff t clk s r q qn params: vhigh=5 vlow=0 td=10n\nX1 t 0 clk s r q qn vspice_ff vhigh={vhigh} vlow={vlow} td={td} n1=1 nq=1 n1q=-2\n.ends tff"}
+                     {:name "vspice_ff" :from "Vspice built-in"
+                      :text ".subckt vspice_ff x1 x2 clk s r q qn params: vhigh=5 vlow=0 td=10n n1=0 nq=0 n1q=0 n2q=0\nX1 x1 l1 vspice_din vhigh={vhigh} vlow={vlow}\nX2 x2 l2 vspice_din vhigh={vhigh} vlow={vlow}\nXs s ls vspice_din vhigh={vhigh} vlow={vlow}\nXr r lr vspice_din vhigh={vhigh} vlow={vlow}\nXce clk ce vspice_din vhigh={vhigh} vlow={vlow} ofs=-0.1\nXcl clk cl vspice_din vhigh={vhigh} vlow={vlow} ofs=0.1\nBm men 0 V={1-V(ce)}\nBn nx 0 V={n1*V(l1)+nq*V(st)+n1q*V(l1)*V(st)+n2q*V(l2)*V(st)}\nXm nx men ls lr m vspice_latch tau={td/20}\nXsl m cl ls lr st vspice_latch tau={td/20}\nXq st q vspice_dout vhigh={vhigh} vlow={vlow} td={td}\nXqn st qn vspice_dout vhigh={vhigh} vlow={vlow} td={td} pol=-1\n.ends vspice_ff"}
+                     {:name "vspice_latch" :from "Vspice built-in"
+                      :text ".subckt vspice_latch d en s r q params: tau=1n\nB1 q0 0 V={V(s)+(1-V(s))*(1-V(r))*(0.5+0.5*tanh((time-20*tau)/tau))*(V(en)*V(d)+(1-V(en))*(0.5+0.5*tanh(20*(V(q)-0.5))))}\nR1 q0 q 1k\nC1 q 0 {tau/1k}\n.ends vspice_latch"}]
+            :symbols []}}
