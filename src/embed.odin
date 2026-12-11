@@ -37,12 +37,15 @@ embedded_free :: proc(s: ^Schematic) {
 // another version: it is what the schematic was simulated with (Import… on a part replaces
 // it, drop_embedded). Copies no longer used are dropped.
 sch_embed :: proc(s: ^Schematic, base_dir: string) {
-	old_models := make([dynamic]Embedded_Model, context.temp_allocator)
-	for e in s.embedded do append(&old_models, Embedded_Model{strings.clone(e.name, context.temp_allocator), strings.clone(e.from, context.temp_allocator), strings.clone(e.text, context.temp_allocator)})
+	copies_clone :: proc(list: []Embedded_Model) -> []Embedded_Model {
+		out := make([]Embedded_Model, len(list), context.temp_allocator)
+		for e, i in list do out[i] = {strings.clone(e.name, context.temp_allocator), strings.clone(e.from, context.temp_allocator), strings.clone(e.text, context.temp_allocator), e.pinned}
+		return out
+	}
+	old_models := copies_clone(s.embedded[:])
 	old_syms := make([dynamic]string, context.temp_allocator)
 	for t in s.embedded_sym do append(&old_syms, strings.clone(t, context.temp_allocator))
-	old_files := make([dynamic]Embedded_Model, context.temp_allocator)
-	for e in s.embedded_files do append(&old_files, Embedded_Model{strings.clone(e.name, context.temp_allocator), strings.clone(e.from, context.temp_allocator), strings.clone(e.text, context.temp_allocator)})
+	old_files := copies_clone(s.embedded_files[:])
 	embedded_free(s)
 	if !S.embed_models do return
 	defer lua_embed_files(s, base_dir, old_files[:]) // after the models: the Lua blocks among them
@@ -69,39 +72,64 @@ sch_embed :: proc(s: ^Schematic, base_dir: string) {
 	// copy of one (a copy taken for another name before is dropped, and the name found again)
 	find :: proc(name, user: string, includes: []Lib_Entry, old: []Embedded_Model) -> (text, from: string, ok: bool) {
 		for &e in includes do if e.name == name do return e.text, base_name(e.file), true
-		for e in old do if e.name == name && !builtin_here(e.name, e.from) {
+		for e in old do if e.name == name && !e.pinned && !builtin_here(e.name, e.from) {
 			if e.from != user && lib_find_inner(name, e.from) != nil do continue
 			return e.text, e.from, true
 		}
 		if e := lib_find_inner(name, user); e != nil do return e.text, base_name(e.file), true
 		if e := lib_find(name); e != nil {
-			if e.origin == .Builtin do return e.text, "Vspice built-in", true
+			if e.origin == .Builtin do return e.text, FROM_BUILTIN, true
 			return e.text, base_name(e.file), true
 		}
-		for d in DEFAULT_MODEL_CARDS do if d[0] == name do return d[1], "Vspice default", true
+		for d in DEFAULT_MODEL_CARDS do if d[0] == name do return d[1], FROM_DEFAULT, true
 		return "", "", false
+	}
+	// a part's that names its library (Comp.lib): the copy of that library's model it has,
+	// else the library's
+	find_in :: proc(name, lib: string, old: []Embedded_Model) -> (text: string, ok: bool) {
+		for e in old do if e.name == name && e.from == lib do return e.text, true
+		if e := lib_find_in(name, lib); e != nil do return e.text, true
+		return "", false
 	}
 	// names used: part values, every word of the directives, and (transitively) the words of
 	// the cards taken, each with the file of the card naming it
 	queue := make([dynamic]Card_Ref, context.temp_allocator)
 	for c in s.comps {
 		f := strings.fields(c.value, context.temp_allocator)
-		if len(f) > 0 do append(&queue, Card_Ref{lower(f[0]), ""})
+		if len(f) > 0 && len(c.lib) == 0 do append(&queue, Card_Ref{lower(f[0]), ""})
 	}
 	words :: proc(queue: ^[dynamic]Card_Ref, text, user: string) {
 		for w in strings.fields(replace_parens(text), context.temp_allocator) do append(queue, Card_Ref{lower(w), user})
 	}
 	for t in s.texts do if t.directive do words(&queue, t.text, "")
 	seen := make(map[string]bool, 32, context.temp_allocator)
-	for len(queue) > 0 {
-		u := pop(&queue)
-		n := u.name
-		if seen[n] || defined_here[n] do continue
-		text, from, ok := find(n, u.user, includes[:], old_models[:])
-		if !ok do continue
-		seen[n] = true
-		append(&s.embedded, Embedded_Model{strings.clone(n), strings.clone(from), strings.clone(text)})
-		if !device_text(text) do words(&queue, text, from) // (a Verilog-A or Lua file names no SPICE model)
+	pinned_done := false
+	for {
+		for len(queue) > 0 {
+			u := pop(&queue)
+			n := u.name
+			if seen[n] || defined_here[n] do continue
+			text, from, ok := find(n, u.user, includes[:], old_models[:])
+			if !ok do continue
+			seen[n] = true
+			append(&s.embedded, Embedded_Model{strings.clone(n), strings.clone(from), strings.clone(text), false})
+			if !device_text(text) do words(&queue, text, from) // (a Verilog-A or Lua file names no SPICE model)
+		}
+		if pinned_done do break
+		// the models of the parts that name their library, after those found by name: a copy
+		// of its own (pinned) where the name finds another, with the cards it uses
+		pinned_done = true
+		for c in s.comps {
+			n := value_name(c.value)
+			if len(n) == 0 || len(c.lib) == 0 do continue
+			have := false
+			for e in s.embedded do if e.name == n && e.from == c.lib do have = true
+			if have do continue
+			text, ok := find_in(n, c.lib, old_models)
+			if !ok do continue // (the run says it is missing: check_models)
+			append(&s.embedded, Embedded_Model{strings.clone(n), strings.clone(c.lib), strings.clone(text), true})
+			if !device_text(text) do words(&queue, text, c.lib)
+		}
 	}
 	// symbols that are not built in (and the symbols they are :like)
 	add_sym :: proc(s: ^Schematic, sym: ^Symbol) {
@@ -149,16 +177,23 @@ sch_embed :: proc(s: ^Schematic, base_dir: string) {
 // The embedded cards that this schematic falls back on (a model nothing else here defines).
 // A copy of one of Vspice's own models is not used where this Vspice has the model: a fix to
 // Vspice's models reaches the schematics saved before it (sch_embed refreshes the copy).
+// A pinned copy (for the parts that name its library) is found for them alone (Lib_Entry.pinned).
 embedded_entries :: proc(s: ^Schematic, out: ^[dynamic]Lib_Entry) {
 	context.allocator = context.temp_allocator
 	for e in s.embedded {
 		if builtin_here(e.name, e.from) do continue
+		n := len(out)
 		parse_lib_into(out, e.text, .Embedded, e.from)
+		for &x in out[n:] do x.pinned = e.pinned
 	}
 }
 
+// Where a copy of one of Vspice's own models, or of a default card, is from (Embedded_Model.from).
+FROM_BUILTIN :: "Vspice built-in"
+FROM_DEFAULT :: "Vspice default"
+
 builtin_here :: proc(name, from: string) -> bool {
-	if from != "Vspice built-in" do return false
+	if from != FROM_BUILTIN do return false
 	b := lib_find(name)
 	return b != nil && b.origin == .Builtin
 }
@@ -188,20 +223,52 @@ embedded_drop :: proc(s: ^Schematic, name: string) -> bool {
 // Forgets a copy by its name (a model's, or a file's a Lua block names).
 copies_drop :: proc(copies: ^[dynamic]Embedded_Model, name: string) -> bool {
 	for e, i in copies do if e.name == name {
-		delete(e.name); delete(e.from); delete(e.text)
-		ordered_remove(copies, i)
+		copy_remove(copies, i)
 		return true
 	}
 	return false
 }
 
+copy_remove :: proc(copies: ^[dynamic]Embedded_Model, i: int) {
+	e := copies[i]
+	delete(e.name); delete(e.from); delete(e.text)
+	ordered_remove(copies, i)
+}
+
+// The library's version of a schematic's copy: the model of the name in the file it was
+// copied from (from); else (a building block, one of Vspice's own) the one the name finds from
+// user (model_lookup's). A pinned copy has only its file's.
+copy_in_library :: proc(name, from: string, pinned: bool, user: string) -> ^Lib_Entry {
+	if l := lib_find_in(name, from); l != nil do return l
+	return nil if pinned else model_lookup(name, nil, user)
+}
+
+// A copy by its name and, for a pinned one (for the parts that name its library), the library.
+Copy_Ref :: struct {
+	name, lib: string, // lib: a pinned copy's, else ""
+}
+
+// As a message names it: "bss84", "bss84 (Diodes_MOSFETs.lib)".
+copy_ref_text :: proc(r: Copy_Ref) -> string {
+	return r.name if len(r.lib) == 0 else tcat(r.name, " (", r.lib, ")")
+}
+
+copy_refs_text :: proc(refs: []Copy_Ref) -> string {
+	out := make([]string, len(refs), context.temp_allocator)
+	for r, i in refs do out[i] = copy_ref_text(r)
+	return strings.join(out, ", ", context.temp_allocator)
+}
+
 // The copies the schematic simulates with whose library here has another version (in the
 // order they are saved): models, then the files its Lua blocks name (base_dir: the
 // schematic's folder). local: sch_models' entries.
-embedded_differing :: proc(s: ^Schematic, local: []Lib_Entry, base_dir: string) -> []string {
-	out := make([dynamic]string, context.temp_allocator)
-	for e in s.embedded do if _, differs := model_source(e.name, local, e.from); differs do append(&out, e.name)
-	for e in s.embedded_files do if lua_file_differs(e, base_dir) do append(&out, e.name)
+embedded_differing :: proc(s: ^Schematic, local: []Lib_Entry, base_dir: string) -> []Copy_Ref {
+	out := make([dynamic]Copy_Ref, context.temp_allocator)
+	for e in s.embedded {
+		lib := e.from if e.pinned else ""
+		if _, differs := model_source(e.name, local, e.from, lib); differs do append(&out, Copy_Ref{e.name, lib})
+	}
+	for e in s.embedded_files do if lua_file_differs(e, base_dir) do append(&out, Copy_Ref{e.name, ""})
 	return out[:]
 }
 
@@ -209,9 +276,10 @@ embedded_differing :: proc(s: ^Schematic, local: []Lib_Entry, base_dir: string) 
 // of the cards that version uses whose copies differ too (a subcircuit and the models it
 // uses from outside it: never old and new together; a Lua block, the files it names). A file
 // a Lua block names (name as embedded_differing gives it) takes the folders' version (base_dir:
-// the schematic's folder), with the files a module names. Gives the names switched; the next
-// save (sch_embed) copies the library's versions.
-embedded_use_library :: proc(s: ^Schematic, name: string, base_dir: string) -> []string {
+// the schematic's folder), with the files a module names. lib: the library of a pinned copy
+// (Copy_Ref.lib), "" for the copy the name finds. Gives the names switched; the next save
+// (sch_embed) copies the library's versions.
+embedded_use_library :: proc(s: ^Schematic, name: string, base_dir: string, lib := "") -> []string {
 	switched := make([dynamic]string, context.temp_allocator)
 	for e in s.embedded_files do if e.name == name {
 		if !lua_file_differs(e, base_dir) do return switched[:]
@@ -222,24 +290,37 @@ embedded_use_library :: proc(s: ^Schematic, name: string, base_dir: string) -> [
 		}
 		return switched[:]
 	}
+	// the copy, and the cards its library version uses (found by name from that file)
 	queue := make([dynamic]Card_Ref, context.temp_allocator)
 	append(&queue, Card_Ref{lower(name), ""})
-	for e in s.embedded do if e.name == lower(name) do queue[0].user = e.from // (a building block: of its file)
+	first := true
 	seen := make(map[string]bool, 16, context.temp_allocator)
 	for len(queue) > 0 {
 		r := pop(&queue)
 		n := r.name
 		if seen[n] do continue
 		seen[n] = true
-		l := model_lookup(n, nil, r.user) // (the library's: no local cards)
-		if l == nil do continue
-		for e in s.embedded do if e.name == n && strings.trim_space(e.text) != strings.trim_space(l.text) {
-			append(&switched, strings.clone(n, context.temp_allocator))
-			embedded_drop(s, n)
-			if lua_text(l.text) do append(&switched, ..lua_files_use_folders(s, base_dir, {l.text}))
+		at := -1
+		for e, i in s.embedded do if e.name == n && (e.from == lib if first && len(lib) > 0 else !e.pinned) {
+			at = i
 			break
 		}
-		for w in strings.fields(replace_parens(l.text), context.temp_allocator) do append(&queue, Card_Ref{lower(w), l.file})
+		first = false
+		// (no local cards: the library's)
+		l := model_lookup(n, nil, r.user)
+		if at >= 0 {
+			c := s.embedded[at]
+			l = copy_in_library(n, c.from, c.pinned, r.user if len(r.user) > 0 else c.from)
+		}
+		if l == nil do continue
+		text := strings.clone(l.text, context.temp_allocator)
+		file := strings.clone(l.file, context.temp_allocator)
+		if at >= 0 && strings.trim_space(s.embedded[at].text) != strings.trim_space(text) {
+			append(&switched, strings.clone(n, context.temp_allocator))
+			copy_remove(&s.embedded, at)
+			if lua_text(text) do append(&switched, ..lua_files_use_folders(s, base_dir, {text}))
+		}
+		for w in strings.fields(replace_parens(text), context.temp_allocator) do append(&queue, Card_Ref{lower(w), file})
 	}
 	return switched[:]
 }

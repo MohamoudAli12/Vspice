@@ -35,6 +35,29 @@ Import_Result :: struct {
 	renamed:  int, // building blocks named after the file (blocks_renamed)
 	prefix:   string, // their names' start, "<stem>__"
 	module:   string, // a Lua module copied in: the name blocks require it by
+	// its parts whose names Vspice's models or another library have too, "BSS84 (built-in)":
+	// both are kept, a part takes the one picked (Comp.lib)
+	clashes:  [dynamic]string,
+}
+
+// The names of an import's parts (entries, of the file dst) that another library or Vspice's
+// own models have too, each with where the other is.
+@(private = "file")
+import_clashes :: proc(entries: []Lib_Entry, dst: string) -> [dynamic]string {
+	out := make([dynamic]string, context.temp_allocator)
+	for &e in entries {
+		if e.inner do continue
+		o := lib_find_index(e.name)
+		if o == nil || (o.origin == .Library && base_name(o.file) == base_name(dst)) do continue
+		append(&out, tcat(entry_display_name(&e), " (", "built-in" if o.origin == .Builtin else base_name(o.file), ")"))
+	}
+	return out
+}
+
+// The clashes as the import's message says them ("" for none).
+import_clashes_text :: proc(res: ^Import_Result) -> string {
+	if len(res.clashes) == 0 do return ""
+	return tcat("also in another library: ", strings.join(res.clashes[:], ", ", context.temp_allocator), " – both are kept; a part uses the one picked in Choose model… (the file column)")
 }
 
 // Where an import puts its copy: models/<name>.lib ("DMT10H003SPSWQ.spice.txt" → DMT10H003SPSWQ.lib);
@@ -166,6 +189,7 @@ import_model_file :: proc(src: string, repair := false, batch: ^Import_Batch = n
 		return res, false
 	}
 	res.file = dst
+	res.clashes = import_clashes(entries[:], dst)
 	if !import_symbols(&res, entries[:], text, dst, prefix, batch) do return res, false
 	log.infof("imported %s: %d subcircuit(s), %d model(s)", src, len(res.symbols), len(res.models))
 	return res, true

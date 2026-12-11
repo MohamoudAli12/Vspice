@@ -52,6 +52,7 @@ Catalog_Row :: struct {
 	desc:   string,
 	sheet:  string, // the datasheet the user gave it (a link or a file), "" for none
 	file:   string,
+	lib:    string, // what a part with this model names as its library (Comp.lib, entry_lib)
 	builtin: bool, // Vspice's own (models/standard.lib), not the user's libraries
 	subckt: bool, // a subcircuit: the user may give it any kind (an op-amp of MOSFETs sorted as a MOSFET)
 	mine:   bit_set[Row_Field],
@@ -169,10 +170,12 @@ catalog_rows :: proc() -> []Catalog_Row {
 	info := model_info_load()
 	context.allocator = virtual.arena_allocator(&c.arena)
 	seen := make(map[string]bool, 1024, context.temp_allocator)
-	// what a file's subcircuits use is part of them, not a part of its own (e.inner)
+	// every library's model of a name, each a row: a part takes the one picked (Comp.lib).
+	// What a file's subcircuits use is part of them, not a part of its own (e.inner)
 	for &e in model_lib {
-		if seen[e.name] do continue // the first of a name is the one used (lib_find)
-		seen[e.name] = true
+		k := tcat(e.name, "\x00", entry_lib(&e))
+		if seen[k] do continue // (a file's second card of a name: SPICE takes the first)
+		seen[k] = true
 		if e.inner do continue
 		row, ok := catalog_row(&e)
 		if !ok do continue
@@ -217,6 +220,7 @@ catalog_row :: proc(e: ^Lib_Entry) -> (row: Catalog_Row, ok: bool) {
 	row.name = strings.clone(entry_display_name(e))
 	row.key = strings.clone(e.name)
 	row.file = strings.clone(base_name(e.file) if e.origin != .Builtin else "built-in")
+	row.lib = strings.clone(entry_lib(e))
 	row.subckt = e.subckt
 	row.builtin = e.origin == .Builtin
 	for &r in row.rating do r = math.nan_f64()

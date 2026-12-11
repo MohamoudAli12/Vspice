@@ -35,6 +35,7 @@ setup :: proc() {
 	C.model_lib = {}
 	C.lib_names = {}
 	C.lib_inner = {}
+	C.lib_files = {}
 	C.config_errors = {}
 	C.watched = {}
 	C.raw_notes = {}
@@ -448,7 +449,7 @@ library_blocks_stay_in_their_file :: proc(t: ^testing.T) {
 	// the copies a schematic saved: its own AND2 for TPSX, the gate's and2 from the library
 	s: C.Schematic
 	defer C.embedded_free(&s)
-	append(&s.embedded, C.Embedded_Model{strings.clone("and2"), strings.clone("TPSX.lib"), strings.clone(".SUBCKT AND2 A B Y\nR1 A Y 1\n.ENDS")})
+	append(&s.embedded, C.Embedded_Model{name = strings.clone("and2"), from = strings.clone("TPSX.lib"), text = strings.clone(".SUBCKT AND2 A B Y\nR1 A Y 1\n.ENDS")})
 	local := C.sch_models(&s, nil, "")
 	g := C.model_lookup("and2", local)
 	testing.expect(t, g != nil && g.origin == .Builtin, "a copy of the block is not the gate")
@@ -458,6 +459,74 @@ library_blocks_stay_in_their_file :: proc(t: ^testing.T) {
 	C.sch_embed(&s, "")
 	for e in s.embedded do testing.expectf(t, e.from != "TPSX.lib", "after a save, still the block's copy: %v", e)
 	testing.expectf(t, len(s.embedded) > 0 && s.embedded[0].name == "and2" && s.embedded[0].from == "Vspice built-in", "after a save: %v", s.embedded)
+}
+
+// A library's model of a name Vspice's models have too (Diodes' subcircuit BSS84 beside the
+// built-in PMOS BSS84) never takes the name: a part has the library's when it names that
+// library (Comp.lib, picked in the model table), and both run in one netlist. A P-channel
+// part's pin currents (ngspice gives them out of the pin, Vspice into it) are turned round
+// by the model the part runs: the PMOS, not the subcircuit, whose currents need no turning.
+@(test)
+library_models_picked :: proc(t: ^testing.T) {
+	setup()
+	LIB :: "unit_Diodes_MOSFETs.lib"
+	dir := C.user_models_dir()
+	os.make_directory_all(dir)
+	file := C.path_join(dir, LIB)
+	_ = os.write_entire_file(file, transmute([]u8)string(".SUBCKT BSS84 D G S\nR1 D S 1\n.ENDS\n"))
+	C.models_load()
+	defer C.models_load()
+	defer os.remove(file)
+	b := C.lib_find("bss84")
+	testing.expect(t, b != nil && b.origin == .Builtin, "the name finds the built-in model")
+	l := C.lib_find_in("BSS84", LIB)
+	testing.expect(t, l != nil && l.subckt, "the library's BSS84 is there too")
+	edn := `{:vspice-schematic 1 :components [{:symbol "pmos" :ref "M1" :value "BSS84" :at [0 0]}
+		{:symbol "pmos" :ref "M2" :value "BSS84" :lib "unit_Diodes_MOSFETs.lib" :at [200 0]}]}`
+	s, _ := C.sch_from_edn(edn)
+	defer C.sch_free(&s)
+	testing.expect(t, C.p_channel_part(&s, nil, "M1"), "M1: the built-in PMOS, a P-channel part")
+	testing.expect(t, !C.p_channel_part(&s, nil, "M2"), "M2: the library's subcircuit, no turning")
+	ng := C.simulator_def("ngspice")
+	nl := C.netlist_build(&s, ng, "pick")
+	low := strings.to_lower(nl.text, context.temp_allocator)
+	testing.expectf(t, strings.contains(low, "\n.model bss84 pmos"), "the built-in model, by its name:\n%s", nl.text)
+	testing.expectf(t, strings.contains(low, "\n.subckt unit_diodes_mosfets__bss84 d g s"), "the library's, named after the file:\n%s", nl.text)
+	testing.expectf(t, strings.contains(low, " unit_diodes_mosfets__bss84\n"), "M2 calls it:\n%s", nl.text)
+
+	// saved: a copy for each, the library's for the parts that name it
+	C.sch_embed(&s, "")
+	pinned, builtin := false, false
+	for e in s.embedded {
+		if e.name == "bss84" && e.from == LIB do pinned = e.pinned
+		if e.name == "bss84" && e.from == C.FROM_BUILTIN do builtin = !e.pinned
+	}
+	testing.expectf(t, pinned && builtin, "the copies: %v", s.embedded)
+	s2, _ := C.sch_from_edn(C.sch_to_edn(&s))
+	defer C.sch_free(&s2)
+	testing.expect_value(t, s2.comps[1].lib, LIB)
+	// elsewhere, without the file: the copy
+	os.remove(file)
+	C.models_load()
+	testing.expect(t, !C.p_channel_part(&s2, nil, "M2"), "the saved copy of the library's subcircuit")
+	nl2 := C.netlist_build(&s2, ng, "pick")
+	testing.expectf(t, strings.contains(strings.to_lower(nl2.text, context.temp_allocator), "\n.subckt unit_diodes_mosfets__bss84 d g s"), "the copy runs:\n%s", nl2.text)
+	// nor that: an error, never the built-in in its place
+	C.embedded_free(&s2)
+	nl3 := C.netlist_build(&s2, ng, "pick")
+	found := false
+	for e in nl3.errors do if strings.contains(e, "M2: model BSS84 of unit_Diodes_MOSFETs.lib not found") do found = true
+	testing.expectf(t, found, "M2's model missing: %v", nl3.errors)
+	// a value of another name typed: no longer the library's
+	C.comp_set_value(&s2.comps[1], "BSS138")
+	testing.expect_value(t, s2.comps[1].lib, "")
+
+	// a schematic saved before parts named their library keeps the copy it ran with
+	s3: C.Schematic
+	defer C.embedded_free(&s3)
+	append(&s3.comps, C.Comp{ref = strings.clone("M3"), value = strings.clone("BSS84")})
+	append(&s3.embedded, C.Embedded_Model{name = strings.clone("bss84"), from = strings.clone(LIB), text = strings.clone(".SUBCKT BSS84 D G S\nR1 D S 1\n.ENDS")})
+	testing.expect(t, !C.p_channel_part(&s3, nil, "M3"), "its saved subcircuit")
 }
 
 // Every item of the menu bar's menus does something: an action Vspice has, its own proc, or a
@@ -532,13 +601,13 @@ embedded_vs_library :: proc(t: ^testing.T) {
 	lib := ".SUBCKT TSW a b\nD1 a b DX\nR1 a b RY\n.ENDS\n.MODEL DX D(IS=2n)\n.MODEL DOTHER D(IS=5n)\n"
 	C.parse_lib(lib, .Library, "new.lib")
 	s: C.Schematic
-	append(&s.embedded, C.Embedded_Model{strings.clone("tsw"), strings.clone("new.lib"), strings.clone(".SUBCKT TSW a b\nD1 a b DX\n.ENDS")})
-	append(&s.embedded, C.Embedded_Model{strings.clone("dx"), strings.clone("new.lib"), strings.clone(".MODEL DX D(IS=1n)")})
-	append(&s.embedded, C.Embedded_Model{strings.clone("dother"), strings.clone("new.lib"), strings.clone(".MODEL DOTHER D(IS=1n)")})
-	append(&s.embedded, C.Embedded_Model{strings.clone("dsame"), strings.clone("mine.lib"), strings.clone(".MODEL DSAME D(IS=3n)")})
+	append(&s.embedded, C.Embedded_Model{name = strings.clone("tsw"), from = strings.clone("new.lib"), text = strings.clone(".SUBCKT TSW a b\nD1 a b DX\n.ENDS")})
+	append(&s.embedded, C.Embedded_Model{name = strings.clone("dx"), from = strings.clone("new.lib"), text = strings.clone(".MODEL DX D(IS=1n)")})
+	append(&s.embedded, C.Embedded_Model{name = strings.clone("dother"), from = strings.clone("new.lib"), text = strings.clone(".MODEL DOTHER D(IS=1n)")})
+	append(&s.embedded, C.Embedded_Model{name = strings.clone("dsame"), from = strings.clone("mine.lib"), text = strings.clone(".MODEL DSAME D(IS=3n)")})
 	defer C.embedded_free(&s)
 	differing := C.embedded_differing(&s, C.sch_models(&s, nil, ""), "")
-	testing.expectf(t, len(differing) == 3 && differing[0] == "tsw" && differing[1] == "dx" && differing[2] == "dother", "differing = %v", differing)
+	testing.expectf(t, len(differing) == 3 && differing[0].name == "tsw" && differing[1].name == "dx" && differing[2].name == "dother", "differing = %v", differing)
 	switched := C.embedded_use_library(&s, "TSW", "")
 	testing.expectf(t, len(switched) == 2 && switched[0] == "tsw" && switched[1] == "dx", "switched = %v", switched)
 	// left: dother (another model, not used by TSW) and dsame (not in the library)

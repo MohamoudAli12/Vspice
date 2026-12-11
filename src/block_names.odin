@@ -81,6 +81,25 @@ blocks_prefix :: proc(stem: string) -> string {
 	return tcat(prefix, "__")
 }
 
+// A .model card or a .subckt block under another name: its first card's name, and its .ends
+// line's where that repeats it.
+card_named :: proc(text, name: string) -> string {
+	lines := split_lines(text)
+	out := make([]string, len(lines), context.temp_allocator)
+	old := ""
+	for l, i in lines {
+		out[i] = l
+		t := lower(strings.trim_left_space(l))
+		sp := card_spans(l)
+		if len(sp) < 2 do continue
+		w := lower(l[sp[1][0]:sp[1][1]])
+		first := len(old) == 0 && (strings.has_prefix(t, ".model") || strings.has_prefix(t, ".subckt"))
+		if first do old = w
+		if first || (strings.has_prefix(t, ".ends") && w == old) do out[i] = tcat(l[:sp[1][0]], name, l[sp[1][1]:])
+	}
+	return strings.join(out, "\n", context.temp_allocator)
+}
+
 // The text with its building blocks named "<stem>__<name>", and how many were renamed.
 blocks_renamed :: proc(text, stem: string) -> (string, int) {
 	out, n, _ := blocks_renamed_as(text, stem)

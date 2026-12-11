@@ -1702,12 +1702,18 @@ check "repaired: own model"  cat "$zen" "D1 1 2 TVCQ"
 symf="$imported"
 check "zener: A C pins"      grep -A1 '{:name "DI_DZA"' "$symf" ':like "diode"'
 check "TVS: pins from circuit" grep '{:name "DLK"' "$symf" ':like "diode"'
-# an imported model takes the place of the built-in one of the same name
+# an imported model of a built-in one's name never takes its place: a part has it when it
+# names the library (:lib), both in one netlist; the import says so
 printf '%s\n' '.model 2N3904 NPN(IS=1e-14 BF=123)' >"$work/my3904.lib"
-"$bin" --import-model "$work/my3904.lib" >/dev/null 2>&1
-printf '%s\n' '{:vspice-schematic 1 :components [{:symbol "npn" :ref "Q1" :value "2N3904" :at [0 0]}]' \
+check "import: name clash said" "$bin" --import-model "$work/my3904.lib" "2N3904 (built-in) – both are kept"
+printf '%s\n' '{:vspice-schematic 1 :components [{:symbol "npn" :ref "Q1" :value "2N3904" :at [0 0]}' \
+	' {:symbol "npn" :ref "Q2" :value "2N3904" :at [208 0]}]' \
 	' :texts [{:at [0 200] :text ".op" :directive true}]}' >"$work/q3904.edn"
-check "imported beats built-in" "$bin" --netlist "$work/q3904.edn" "BF=123"
+"$bin" --netlist "$work/q3904.edn" 2>&1 | grep -q "BF=123" && fail "built-in kept by name" || pass "built-in kept by name"
+"$bin" --set "$work/q3904.edn" Q2.lib=my3904.lib >/dev/null 2>&1
+check "picked library's model" "$bin" --netlist "$work/q3904.edn" ".model my3904__2N3904 NPN(IS=1e-14 BF=123)"
+check "its part uses it" "$bin" --netlist "$work/q3904.edn" "Q2 N002 N004 N006 my3904__2N3904"
+check "the built-in beside it" "$bin" --netlist "$work/q3904.edn" ".model 2N3904 NPN(IS=1e-14 VAF=100"
 # VACASK: SPICE element lines in a directive, a resistor model (TC1/TC2) and a PSpice VSWITCH
 # (VON < VOFF: on at low voltages) in a subcircuit, PSpice-only parameters left out
 cat >"$work/vsub.lib" <<'EOF'

@@ -34,6 +34,10 @@ Comp :: struct {
 	sym:    string,
 	ref:    string,
 	value:  string,
+	// the library file (base name) of the model the value names, when picked from one: that
+	// file's model, never another of the name (model_find); "" for the model the name finds
+	// (Vspice's own, the schematic's directives)
+	lib:    string,
 	pos:    P,
 	rot:    u8, // quarter turns clockwise
 	mirror: bool,
@@ -85,16 +89,21 @@ Embedded_Model :: struct {
 	name: string, // lower case
 	from: string, // the file it was copied from (an .include's file name, or a library)
 	text: string, // the .model / .subckt card
+	// kept for the parts that name its library (Comp.lib) alone: their copy of a name that
+	// finds another model (Lib_Entry.pinned)
+	pinned: bool,
 }
 
 is_ground :: proc(f: Flag) -> bool {return f.name == "0"}
 
+comp_free :: proc(c: ^Comp) {
+	delete(c.sym); delete(c.ref); delete(c.value); delete(c.lib)
+	for a in c.attrs {delete(a.key); delete(a.val)}
+	delete(c.attrs)
+}
+
 sch_free :: proc(s: ^Schematic) {
-	for &c in s.comps {
-		delete(c.sym); delete(c.ref); delete(c.value)
-		for a in c.attrs {delete(a.key); delete(a.val)}
-		delete(c.attrs)
-	}
+	for &c in s.comps do comp_free(&c)
 	for f in s.flags do delete(f.name)
 	for t in s.texts do delete(t.text)
 	delete(s.comps); delete(s.wires); delete(s.flags); delete(s.texts)
@@ -109,9 +118,23 @@ comp_clone :: proc(c: Comp) -> Comp {
 	r.sym = strings.clone(c.sym)
 	r.ref = strings.clone(c.ref)
 	r.value = strings.clone(c.value)
+	r.lib = strings.clone(c.lib)
 	r.attrs = make([dynamic]Attr)
 	for a in c.attrs do append(&r.attrs, Attr{strings.clone(a.key), strings.clone(a.val)})
 	return r
+}
+
+// A part's new value; one of another model name than before no longer names the library the
+// old one was picked from (Comp.lib).
+comp_set_value :: proc(c: ^Comp, v: string) {
+	if value_name(c.value) != value_name(v) do set_str(&c.lib, "")
+	set_str(&c.value, v)
+}
+
+// A value's model name (its first word), lower case; "" for none.
+value_name :: proc(v: string) -> string {
+	f := strings.fields(v, context.temp_allocator)
+	return lower(f[0]) if len(f) > 0 else ""
 }
 
 comp_attr :: proc(c: ^Comp, key: string) -> string {
@@ -564,7 +587,9 @@ sch_to_edn :: proc(s: ^Schematic) -> string {
 	strings.write_string(&b, "\n :components [")
 	for c, i in s.comps {
 		if i > 0 do strings.write_string(&b, "\n              ")
-		fmt.sbprintf(&b, "{{:symbol %s :ref %s :value %s :at [%d %d]", edn_quoted(c.sym), edn_quoted(c.ref), edn_quoted(c.value), c.pos.x, c.pos.y)
+		fmt.sbprintf(&b, "{{:symbol %s :ref %s :value %s", edn_quoted(c.sym), edn_quoted(c.ref), edn_quoted(c.value))
+		if len(c.lib) > 0 do fmt.sbprintf(&b, " :lib %s", edn_quoted(c.lib))
+		fmt.sbprintf(&b, " :at [%d %d]", c.pos.x, c.pos.y)
 		if c.rot != 0 do fmt.sbprintf(&b, " :rot %d", int(c.rot) * 90)
 		if c.mirror do strings.write_string(&b, " :mirror true")
 		if c.show_params do strings.write_string(&b, " :show-params true")
@@ -606,7 +631,9 @@ sch_to_edn :: proc(s: ^Schematic) -> string {
 		copies :: proc(b: ^strings.Builder, list: []Embedded_Model) {
 			for e, i in list {
 				if i > 0 do strings.write_string(b, "\n                     ")
-				fmt.sbprintf(b, "{{:name %s :from %s\n                      :text %s}", edn_quoted(e.name), edn_quoted(e.from), edn_quoted(e.text))
+				fmt.sbprintf(b, "{{:name %s :from %s", edn_quoted(e.name), edn_quoted(e.from))
+				if e.pinned do strings.write_string(b, " :pinned true")
+				fmt.sbprintf(b, "\n                      :text %s}", edn_quoted(e.text))
 			}
 		}
 		strings.write_string(&b, "\n :embedded {:models [")
@@ -658,6 +685,7 @@ sch_from_edn :: proc(text: string) -> (s: Schematic, err: string) {
 				sym = strings.clone(edn_str(m, "symbol")),
 				ref = strings.clone(edn_str(m, "ref")),
 				value = strings.clone(edn_str(m, "value")),
+				lib = strings.clone(edn_str(m, "lib")),
 				pos = edn_p(m, "at"),
 				rot = edn_rot(m),
 				mirror = edn_bool(m, "mirror"),
@@ -696,14 +724,14 @@ sch_from_edn :: proc(text: string) -> (s: Schematic, err: string) {
 	if ev, ok := edn_get(v, "embedded"); ok && ev.kind == .Map {
 		if fv, ok2 := edn_get(ev, "files"); ok2 && edn_is_coll(fv) {
 			for m in fv.items do if m.kind == .Map {
-				append(&s.embedded_files, Embedded_Model{strings.clone(edn_str(m, "name")), strings.clone(edn_str(m, "from")), strings.clone(edn_str(m, "text"))})
+				append(&s.embedded_files, Embedded_Model{name = strings.clone(edn_str(m, "name")), from = strings.clone(edn_str(m, "from")), text = strings.clone(edn_str(m, "text"))})
 			}
 		}
 		if mv, ok2 := edn_get(ev, "models"); ok2 && edn_is_coll(mv) {
 			for m in mv.items {
 				t := edn_str(m, "text")
 				if len(t) == 0 do continue
-				append(&s.embedded, Embedded_Model{strings.clone(lower(edn_str(m, "name"))), strings.clone(edn_str(m, "from")), strings.clone(t)})
+				append(&s.embedded, Embedded_Model{strings.clone(lower(edn_str(m, "name"))), strings.clone(edn_str(m, "from")), strings.clone(t), edn_bool(m, "pinned")})
 			}
 		}
 		if sv, ok2 := edn_get(ev, "symbols"); ok2 && edn_is_coll(sv) {

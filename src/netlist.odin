@@ -65,8 +65,10 @@ netlist_build :: proc(s: ^Schematic, sim: ^Simulator_Def, title: string, base_di
 	meas_check(&nl, s)
 	step_check(&nl, sim, card_lines(s, sim, ".step"), card_lines(s, sim, ".temp"))
 	analysis_check(&nl, s, sim)
+	// the parts that name their library: its model, under a name of its own where needed
+	sl := pinned_schematic(&nl, s)
 	// the FRA part a 0 V source; with a .fra the transient of one frequency
-	sf := fra_schematic(&nl, s, sim, fra_point)
+	sf := fra_schematic(&nl, sl, sim, fra_point)
 	// LTspice's .tran … startup: the sources ramped up in a copy of the schematic
 	sw0 := startup_schematic(&nl, sf) if tran_startup(sf, sim) else sf
 	// mc(), gauss() …: their numbers drawn
@@ -502,13 +504,57 @@ card_refs :: proc(queue: ^[dynamic]string, text: string) {
 	}
 }
 
+// The parts that name their library (Comp.lib) whose model's name finds another model (a
+// manufacturer's BSS84 beside Vspice's): SPICE knows a model by its name alone, so theirs is
+// written under the library's name in front, as an import names a file's building blocks
+// ("diodes_mosfets__bss84"), in a copy of the schematic; nl.local gets the renamed card.
+// The schematic itself when no part needs it.
+pinned_schematic :: proc(nl: ^Netlist, s: ^Schematic) -> ^Schematic {
+	local := make([dynamic]Lib_Entry, context.temp_allocator)
+	sr: ^Schematic
+	for &c, i in s.comps {
+		name := value_name(c.value)
+		if len(c.lib) == 0 || len(name) == 0 do continue
+		e := model_find(name, c.lib, nl.local)
+		if e == nil do continue // (check_models: not found)
+		b := model_lookup(name, nl.local)
+		if b == e || (b != nil && entry_lib(b) == entry_lib(e) && strings.trim_space(b.text) == strings.trim_space(e.text)) do continue
+		if entry_is_device(e) {
+			append(&nl.errors, fmt.tprintf("%s: %s of %s has the name of another model, and a netlist tells devices apart by their names alone: rename the module in its file", c.ref, entry_display_name(e), c.lib))
+			continue
+		}
+		renamed := tcat(blocks_prefix(stem_name(c.lib)), entry_display_name(e))
+		have := false
+		for x in local do if x.name == lower(renamed) do have = true
+		if !have {
+			x := e^
+			x.name, x.shown, x.text = lower(renamed), renamed, card_named(e.text, renamed)
+			x.origin, x.pinned = .Embedded, false // (a card to write: not one the directives have)
+			append(&local, x)
+		}
+		if sr == nil {
+			sr = new_clone(s^, context.temp_allocator)
+			sr.comps = make([dynamic]Comp, len(s.comps), context.temp_allocator)
+			copy(sr.comps[:], s.comps[:])
+		}
+		// the name replaced, its parameters kept
+		v := strings.trim_space(c.value)
+		sp := strings.index_any(v, " \t")
+		sr.comps[i].value = tcat(renamed, v[sp:] if sp >= 0 else "")
+	}
+	if sr == nil do return s
+	append(&local, ..nl.local)
+	nl.local = local[:]
+	return sr
+}
+
 // A transistor whose model is of the other polarity than its symbol (an N-channel MOSFET on
 // the P-channel symbol, an NPN on the PNP …): the simulator goes by the model, so the part
 // works the other way round from what the drawing shows. "" when it fits (or is no transistor).
-model_polarity_error :: proc(c: ^Comp, sym: ^Symbol, name: string, local: []Lib_Entry) -> string {
+model_polarity_error :: proc(c: ^Comp, sym: ^Symbol, local: []Lib_Entry) -> string {
 	POLAR :: [?]string{"NPN", "PNP", "NMOS", "PMOS", "NJF", "PJF"}
 	NAMES :: [?]string{"an NPN transistor", "a PNP transistor", "an N-channel MOSFET", "a P-channel MOSFET", "an N-channel JFET", "a P-channel JFET"}
-	e := model_lookup(name, local)
+	e := comp_entry(c, local)
 	if e == nil do return ""
 	dev := e.dev if e.subckt else upper(e.model_type)
 	if dev == "VDMOS" do dev = "PMOS" if strings.contains(lower(e.text), "pchan") else "NMOS"
@@ -560,7 +606,14 @@ check_models :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def) {
 			continue
 		}
 		name := lower(f[0])
-		if err := model_polarity_error(&c, sym, name, nl.local); len(err) > 0 do append(&nl.errors, err)
+		if err := model_polarity_error(&c, sym, nl.local); len(err) > 0 do append(&nl.errors, err)
+		if len(c.lib) > 0 {
+			// that library's model, nothing else of the name
+			if comp_entry(&c, nl.local) == nil {
+				append(&nl.errors, fmt.tprintf("%s: model %s of %s not found – the file is not in your libraries and the schematic has no copy of it: import it (File › Import SPICE model…), or choose another model (Choose model…)", c.ref, f[0], c.lib))
+			}
+			continue
+		}
 		if defined[name] || lib_find_index(name) != nil do continue
 		if card_names(split_lines(sym.defs), vacask = true)[name] || card_names(split_lines(sym.vacask.defs), vacask = true)[name] do continue
 		if S.default_models && sym.editor == .Model {

@@ -99,6 +99,7 @@ cli_import_model :: proc(args: []string) {
 		return
 	}
 	if res.repaired > 0 do fmt.printfln("repaired %d fault(s) in the copy (vspice --check-model %s lists them)", res.repaired, file)
+	if c := import_clashes_text(&res); len(c) > 0 do fmt.println(c)
 	if res.renamed > 0 do fmt.printfln("named %d subcircuit(s) and model(s) used inside its parts after the file (\"%s<name>\"): other libraries use the same names", res.renamed, res.prefix)
 	if len(rep.checks) > 0 do fmt.printfln("%d thing(s) to check yourself, not changed (vspice --check-model %s lists them)", len(rep.checks), file)
 	for n in res.symbols do fmt.println("symbol  ", n)
@@ -146,9 +147,9 @@ cli_embed :: proc(args: []string) {
 	if len(err) > 0 do cli_fail(EXIT_FILE, "parse", err)
 	differing := embedded_differing(&sch, sch_models(&sch, cli_sim(&sch, args), dir_of(p)), dir_of(p))
 	if update {
-		for n in differing do for u in embedded_use_library(&sch, n, dir_of(p)) do fmt.printfln("updated  %s (the library's version)", u)
+		for n in differing do for u in embedded_use_library(&sch, n.name, dir_of(p), n.lib) do fmt.printfln("updated  %s (the library's version)", u)
 	} else {
-		for n in differing do fmt.printfln("differs  %s: the library here has another version (--update uses it)", n)
+		for n in differing do fmt.printfln("differs  %s: the library here has another version (--update uses it)", copy_ref_text(n))
 	}
 	sch_embed(&sch, dir_of(p))
 	if !write_text(p, sch_to_edn(&sch)) do cli_fail(EXIT_FILE, "write", tcat("cannot write ", p))

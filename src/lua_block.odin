@@ -306,7 +306,7 @@ lua_embed_files :: proc(s: ^Schematic, base_dir: string, old: []Embedded_Model) 
 		for o in ctx.old do if o.name == rel do return o.text, o.from, true
 		return lua_folder_file(rel, ctx.base_dir)
 	}
-	for r in lua_ref_walk(texts[:], true, find, &ctx) do append(&s.embedded_files, Embedded_Model{strings.clone(r.rel), strings.clone(r.from), strings.clone(r.text)})
+	for r in lua_ref_walk(texts[:], true, find, &ctx) do append(&s.embedded_files, Embedded_Model{name = strings.clone(r.rel), from = strings.clone(r.from), text = strings.clone(r.text)})
 }
 
 // Whether the folders here have another version of a file the schematic keeps a copy of.

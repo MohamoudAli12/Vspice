@@ -39,15 +39,15 @@ comp_model_text :: proc(s: ^Schematic, ci: int, sim: ^Simulator_Def, base_dir: s
 	title = tcat(c.ref, ": the SPICE model ", f[0])
 	local := sch_models(s, sim, base_dir)
 	b := strings.builder_make(context.temp_allocator)
-	e := model_lookup(name, local)
+	e := comp_entry(c, local)
 	if k := device_kind_of_entry(e); k != nil {
 		// its code alone: it uses no other card
-		from, _ := model_source(name, local)
+		from, _ := model_source(name, local, lib = c.lib)
 		if e.origin == .Library do from = e.file
 		return tcat(c.ref, ": the ", k.code, " of ", e.shown), tcat(k.comment, " ", e.shown, ", from ", from, "\n", strings.trim_space(e.text), "\n"), ""
 	}
 	if e != nil {
-		from, _ := model_source(name, local)
+		from, _ := model_source(name, local, lib = c.lib)
 		// a library's file by its name, its path on a line of its own
 		if e.origin == .Library do from = base_name(e.file)
 		strings.write_string(&b, tcat("* ", f[0], ", from ", from, "\n"))
@@ -79,6 +79,7 @@ comp_model_text :: proc(s: ^Schematic, ci: int, sim: ^Simulator_Def, base_dir: s
 		return title, strings.to_string(b), ""
 	}
 	// the symbol's own definition
+	if len(c.lib) > 0 do return "", "", tcat(c.ref, ": model ", f[0], " of ", c.lib, " not found (the file is not here, and the schematic has no copy of it)")
 	if card_names(split_lines(sym.defs))[name] {
 		return title, tcat("* ", f[0], ", defined by the symbol ", sym.name, "\n", strings.trim_space(sym.defs), "\n"), ""
 	}
@@ -91,8 +92,7 @@ comp_model_text :: proc(s: ^Schematic, ci: int, sim: ^Simulator_Def, base_dir: s
 
 // The right-click menu's item for part ci: Show SPICE model, or Show Lua code for a Lua block.
 comp_model_item :: proc(s: ^Schematic, ci: int, sim: ^Simulator_Def, base_dir: string) -> string {
-	f := strings.fields(s.comps[ci].value, context.temp_allocator)
-	if len(f) > 0 do if k := device_kind_of_entry(model_lookup(lower(f[0]), sch_models(s, sim, base_dir))); k != nil do return tcat("Show ", k.code)
+	if k := device_kind_of_entry(comp_entry(&s.comps[ci], sch_models(s, sim, base_dir))); k != nil do return tcat("Show ", k.code)
 	return "Show SPICE model"
 }
 

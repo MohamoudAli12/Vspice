@@ -755,6 +755,16 @@ folder and makes a symbol for each part in it. Your file is never changed.
 - **Names.** The parts keep their names. The building blocks a file's parts use get the file's
   name in front (`TPS62480_TRANS__AND2_BASIC_GEN`): vendors reuse block names across many files,
   and Vspice finds a subcircuit by its name in all of them.
+- **A name in two libraries.** A part named like one of Vspice's own models, or like a part of
+  another library (Diodes' subcircuit BSS84 beside the built-in PMOS BSS84), never takes its
+  place; the import lists such names. Both are in *Choose model…* (the *File* column says
+  which is which), and a part keeps the library it was picked from (`:lib` in the schematic;
+  placing an imported part's symbol picks its file). A part whose value is typed by hand, or
+  that names no library, gets the model its name finds: the schematic's directives, then
+  Vspice's own models, then the libraries in `:model-libraries`, then the imported ones. When
+  two libraries' models of one name run in one netlist, the picked one is written with its
+  file's name in front (`Diodes_MOSFETs__BSS84`). A part whose library is gone, with no copy in
+  the schematic, stops the run with an error; another model of the name never stands in.
 - **Which subcircuits are parts.** Only parts get a symbol. When the file is one part's (named
   after the file, or its `* Part:` line), its leftover blocks, test benches and test-board parts
   get none. A file of many parts keeps them all.
@@ -1015,9 +1025,10 @@ Editing a schematic (-o out.edn writes a copy instead of changing the file)
 vspice --new <file.edn> [--sim <id>] [--force]
 vspice --get <file> [REF]                   parts, pins and their nets, wires, labels, directives
 vspice --set <file> REF.FIELD=VALUE …       FIELD: value ref at=x,y rot=0..3 mirror=true|false,
-                                           show-params, datasheet, or a symbol's attribute;
+                                           show-params, datasheet, lib (the library file of
+                                           the value's model, §6.1), or a symbol's attribute;
                                            simulator=<id> for the schematic
-vspice --add <file> <symbol> [REF] [--value V] [--at x,y] [--rot N] [--mirror]
+vspice --add <file> <symbol> [REF] [--value V] [--lib FILE] [--at x,y] [--rot N] [--mirror]
 vspice --add <file> ground|label [NAME] (--at x,y | --to REF.PIN)
 vspice --add <file> directive|comment "<text>" [--at x,y]
 vspice --add <file> wire x1,y1 x2,y2

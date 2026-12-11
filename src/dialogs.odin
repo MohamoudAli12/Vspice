@@ -38,6 +38,9 @@ Dialog_State :: struct {
 	// part / label / text
 	idx:             int,
 	ref, value:      string,
+	// the library of the value's model (Comp.lib) while the value names lib_name: another name
+	// typed is the one that name finds (dlg_lib)
+	lib, lib_name:   string,
 	show_params:     bool, // the part's parameters written on the schematic
 	attr_keys:       [dynamic]string,
 	attr_vals:       [dynamic]string,
@@ -180,12 +183,25 @@ show_log :: proc(d: ^Doc) {
 	show_text(tcat(d.run.sim_name, " log"), d.run.log_text)
 }
 
+// The part editor's value's model is from lib (Comp.lib).
+dlg_set_lib :: proc(value, lib: string) {
+	set_str(&app.dlg.lib, lib)
+	set_str(&app.dlg.lib_name, value_name(value))
+}
+
+// The library of the part editor's value's model: "" once another name is typed.
+dlg_lib :: proc() -> string {
+	dl := &app.dlg
+	return dl.lib if value_name(dl.value) == dl.lib_name else ""
+}
+
 dialog_part :: proc(d: ^Doc, ci: int) {
 	dl := &app.dlg
 	c := &d.sch.comps[ci]
 	dl.idx = ci
 	set_str(&dl.ref, c.ref)
 	set_str(&dl.value, c.value)
+	dlg_set_lib(c.value, c.lib)
 	dl.show_params = c.show_params
 	for s in dl.attr_keys do delete(s)
 	for s in dl.attr_vals do delete(s)
@@ -811,6 +827,7 @@ draw_part_edit :: proc(d: ^Doc) {
 	if sym != nil && !is_src {
 		tc := c^
 		tc.value = dl.value
+		tc.lib = dlg_lib()
 		tc.attrs = make([dynamic]Attr, context.temp_allocator)
 		if len(strings.trim_space(dl.pinmap)) > 0 do append(&tc.attrs, Attr{"pinmap", dl.pinmap})
 		sub = comp_subckt(&tc, sym, local)
@@ -818,13 +835,16 @@ draw_part_edit :: proc(d: ^Doc) {
 	// where the model comes from
 	from, differs := "", false
 	if sym != nil && !is_src && sym.kind == .Part {
-		if f := strings.fields(dl.value, context.temp_allocator); len(f) > 0 do from, differs = model_source(f[0], local)
+		if f := strings.fields(dl.value, context.temp_allocator); len(f) > 0 {
+			from, differs = model_source(f[0], local, lib = dlg_lib())
+			if len(from) == 0 && len(dlg_lib()) > 0 do from = tcat("not found: ", dlg_lib(), " is not here, and the schematic has no copy")
+		}
 	}
 	// the parameters of the subcircuit the value names: loaded again when it names another
 	sp_entry: ^Lib_Entry
 	if sym != nil && !is_src && sym.kind == .Part {
 		if f := strings.fields(dl.value, context.temp_allocator); len(f) > 0 {
-			if e := model_lookup(f[0], local); entry_has_ports(e) && len(entry_params(e)) > 0 do sp_entry = e
+			if e := model_find(f[0], dlg_lib(), local); entry_has_ports(e) && len(entry_params(e)) > 0 do sp_entry = e
 		}
 	}
 	if sp_entry == nil && len(dl.sp_model) > 0 do part_params_load(nil, "")
@@ -858,7 +878,7 @@ draw_part_edit :: proc(d: ^Doc) {
 	if sym != nil && !is_src && sym.kind == .Part {
 		// a Lua block: its code in the user's editor (saved, the part follows: lua_file_changed)
 		if f := strings.fields(dl.value, context.temp_allocator); len(f) > 0 {
-			if le := model_lookup(f[0], local); entry_is_lua(le) {
+			if le := model_find(f[0], dlg_lib(), local); entry_is_lua(le) {
 				if button("dlg.lua", cut_right(&vr, text_w("Edit Lua…") + 24), "Edit Lua…") {
 					path, err := lua_block_file(le)
 					if len(err) == 0 do err = open_text_file(path)
@@ -880,6 +900,7 @@ draw_part_edit :: proc(d: ^Doc) {
 		if button("dlg.symbol", cut_right(&vr, text_w("Symbol…") + 24), "Symbol…") {
 			// apply what was typed first: the editor reads the part's value (its model)
 			set_str(&c.value, strings.trim_space(dl.value))
+			set_str(&c.lib, dlg_lib())
 			idx := dl.idx
 			dialog_close()
 			symed_open(sym, d, idx)
@@ -892,7 +913,7 @@ draw_part_edit :: proc(d: ^Doc) {
 		// the models it can use, in a table with their ratings
 		t := "Choose model…"
 		if button("dlg.model", cut_right(&vr, text_w(t) + 24), t, tip = fmt.tprintf("Pick one of the %d models this part can use, by kind and ratings", len(models))) {
-			model_table_open_part(sym, dl.ref, dl.value)
+			model_table_open_part(sym, dl.ref, dl.value, dlg_lib())
 			return
 		}
 		cut_right(&vr, 6)
@@ -922,7 +943,7 @@ draw_part_edit :: proc(d: ^Doc) {
 			if button("dlg.uselib", cut_right(&r, text_w(use_lib) + 24), use_lib) {
 				// the copy is forgotten; saving copies the library's version in its place
 				doc_push_undo(d)
-				switched := embedded_use_library(&d.sch, strings.fields(dl.value, context.temp_allocator)[0], dir_of(d.path) if len(d.path) > 0 else "")
+				switched := embedded_use_library(&d.sch, strings.fields(dl.value, context.temp_allocator)[0], dir_of(d.path) if len(d.path) > 0 else "", dlg_lib())
 				status(tcat(c.ref, ": the library's version of ", strings.join(switched, ", ", context.temp_allocator), " (saved in the schematic when you save it)"))
 			}
 			tooltip(id_of("dlg.uselib"), "Simulate with your library's version of this model in place of the copy saved in the schematic (Undo goes back)")
@@ -1057,6 +1078,7 @@ draw_part_edit :: proc(d: ^Doc) {
 		// Enter (or by the click on OK) was read after the value shown above was made
 		if is_src do set_str(&dl.value, source_build())
 		set_str(&c.value, strings.trim_space(dl.value))
+		set_str(&c.lib, dlg_lib())
 		c.show_params = dl.show_params
 		for k, i in dl.attr_keys do comp_set_attr(c, k, dl.attr_vals[i])
 		for p, i in params {

@@ -763,9 +763,7 @@ pin_list :: proc(sym: ^Symbol) -> string {
 // Verilog-A module it names.
 comp_subckt :: proc(c: ^Comp, sym: ^Symbol, local: []Lib_Entry) -> ^Lib_Entry {
 	if sym.kind != .Part do return nil
-	f := strings.fields(c.value, context.temp_allocator)
-	if len(f) == 0 do return nil
-	e := model_lookup(f[0], local)
+	e := comp_entry(c, local)
 	if !entry_has_ports(e) do return nil
 	// a device (a Verilog-A module, a Lua block): always as one (the pins in its :spice
 	// line's order)

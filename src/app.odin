@@ -48,6 +48,7 @@ Doc :: struct {
 	place_kind:  Place_Kind,
 	place_sym:   string,
 	place_value: string, // the value parts being placed get ("": the symbol's own)
+	place_lib:   string, // the library of place_value's model (Comp.lib)
 	place_rot:   u8,
 	place_mirror: bool,
 	place_text:  string, // label name or text
@@ -150,7 +151,7 @@ doc_free :: proc(d: ^Doc) {
 	for s in d.undo do delete(s)
 	for s in d.redo do delete(s)
 	delete(d.undo); delete(d.redo)
-	delete(d.path); delete(d.place_sym); delete(d.place_value); delete(d.place_text); delete(d.drag.base); delete(d.sim_override); delete(d.pdf_path)
+	delete(d.path); delete(d.place_sym); delete(d.place_value); delete(d.place_lib); delete(d.place_text); delete(d.drag.base); delete(d.sim_override); delete(d.pdf_path)
 	wave_free(&d.wave)
 	free(d)
 }
@@ -279,7 +280,7 @@ open_file :: proc(path: string) -> bool {
 	// was simulated with), but said, so that the part's editor can switch one
 	differ_note := ""
 	if differing := embedded_differing(&d.sch, sch_models(&d.sch, doc_sim(d), dir_of(p)), dir_of(p)); len(differing) > 0 {
-		differ_note = fmt.tprintf("%d saved model(s) or file(s) differ from your library (%s): Place › Update models from the library, or a part's editor, switches to the library's version", len(differing), strings.join(differing, ", ", context.temp_allocator))
+		differ_note = fmt.tprintf("%d saved model(s) or file(s) differ from your library (%s): Place › Update models from the library, or a part's editor, switches to the library's version", len(differing), copy_refs_text(differing))
 		log.info(differ_note)
 	}
 	if len(warnings) > 0 {
@@ -531,7 +532,7 @@ run_action :: proc(name: string) {
 		}
 		doc_push_undo(d)
 		updated := make([dynamic]string, context.temp_allocator)
-		for n in differing do for u in embedded_use_library(&d.sch, n, base) do append(&updated, u)
+		for n in differing do for u in embedded_use_library(&d.sch, n.name, base, n.lib) do append(&updated, u)
 		d.dirty = true
 		status(tcat("the library's version of ", strings.join(updated[:], ", ", context.temp_allocator), " (saved in the schematic when you save it)"))
 	case "file/save":
@@ -714,9 +715,11 @@ run_action :: proc(name: string) {
 }
 
 // Places parts of a symbol with a model (picked in the model table).
-place_model :: proc(d: ^Doc, sym: ^Symbol, value: string) {
+// lib: the library file the model is from (Comp.lib), "" for one its name finds.
+place_model :: proc(d: ^Doc, sym: ^Symbol, value, lib: string) {
 	place_symbol(d, sym)
 	set_str(&d.place_value, value)
+	set_str(&d.place_lib, lib)
 	log.infof("placing %s with the model %s", sym.name, value)
 }
 
@@ -734,6 +737,7 @@ place_symbol :: proc(d: ^Doc, sym: ^Symbol) {
 	}
 	set_str(&d.place_sym, sym.name)
 	set_str(&d.place_value, "")
+	set_str(&d.place_lib, "")
 	d.place_rot = 0
 	d.place_mirror = false
 }
@@ -1711,6 +1715,7 @@ import_model_apply :: proc(d: ^Doc, path: string, repair: bool) {
 	append(&names, ..res.models[:])
 	summary := fmt.tprintf("%s → %s", base_name(path), res.file)
 	if res.repaired > 0 do summary = fmt.tprintf("%s, %d fault(s) repaired", summary, res.repaired)
+	if c := import_clashes_text(&res); len(c) > 0 do summary = tcat(summary, "; ", c)
 	// started from a part's editor: that part gets the model
 	if ci := app.import_for; ci >= 0 && ci < len(d.sch.comps) {
 		app.import_for = -1
@@ -1721,6 +1726,7 @@ import_model_apply :: proc(d: ^Doc, path: string, repair: bool) {
 			for n in names do for f in fits do if strings.equal_fold(n, f) {
 				doc_push_undo(d)
 				set_str(&c.value, f)
+				set_str(&c.lib, base_name(res.file)) // that file's model, whatever else has the name
 				// the imported file replaces the schematic's copies of the same names
 				replaced := drop_embedded(&d.sch, res.file)
 				dialog_part(d, ci)
@@ -1761,7 +1767,7 @@ test_action :: proc(a: string) {
 	case strings.has_prefix(a, "choose:"): // the model table of a part, as its editor's Choose model… opens it
 		for c, i in doc().sch.comps do if c.ref == a[7:] {
 			dialog_part(doc(), i)
-			if sym := symbol_find(c.sym); sym != nil do model_table_open_part(sym, c.ref, c.value)
+			if sym := symbol_find(c.sym); sym != nil do model_table_open_part(sym, c.ref, c.value, c.lib)
 		}
 	case strings.has_prefix(a, "scroll:"): // scroll:parts.grid:600: a list scrolled down by so many pixels
 		if k := strings.last_index_byte(a, ':'); k > 7 {

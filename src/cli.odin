@@ -32,9 +32,11 @@ a copy instead of changing the file):
   vspice --new <file.edn> [--sim ID] [--force]  an empty schematic
   vspice --check <file>                     problems that stop a run (exit 1 when there are errors)
   vspice --get <file> [REF]                 parts, pins and their nets, wires, labels, directives
-  vspice --set <file> REF.FIELD=VALUE …     FIELD: value ref at=x,y rot=0..3 mirror=true|false, or a
-                                           template attribute; simulator=<id> for the schematic
-  vspice --add <file> <symbol> [REF] [--value V] [--at x,y] [--rot N] [--mirror]
+  vspice --set <file> REF.FIELD=VALUE …     FIELD: value ref at=x,y rot=0..3 mirror=true|false, lib
+                                           (the library file the model is from: Diodes_MOSFETs.lib;
+                                           empty: the one its name finds), or a template
+                                           attribute; simulator=<id> for the schematic
+  vspice --add <file> <symbol> [REF] [--value V] [--lib FILE] [--at x,y] [--rot N] [--mirror]
   vspice --add <file> ground|label [NAME] (--at x,y | --to REF.PIN)
   vspice --add <file> directive|comment "<text>" [--at x,y]
   vspice --add <file> wire x1,y1 x2,y2
@@ -60,7 +62,7 @@ exit codes: 0 ok, 1 problems found / run failed, 2 usage, 3 file error, 4 simula
 
 // Value flags take the next argument.
 @(private = "file")
-VALUE_FLAGS :: [?]string{"--at", "--rot", "--value", "--net", "--to", "-o", "--sim", "--csv", "--trace", "--parts"}
+VALUE_FLAGS :: [?]string{"--at", "--rot", "--value", "--lib","--net", "--to", "-o", "--sim", "--csv", "--trace", "--parts"}
 
 @(private = "file")
 flag_value :: proc(args: []string, name: string) -> (string, bool) {
@@ -184,6 +186,7 @@ em_comp :: proc(s: ^Schematic, ni: ^Net_Info, ci: int) {
 	em_key("ref"); em_str(c.ref)
 	em_key("symbol"); em_str(c.sym)
 	em_key("value"); em_str(c.value)
+	if len(c.lib) > 0 {em_key("lib"); em_str(c.lib)}
 	if sym != nil {em_key("description"); em_str(sym.desc)}
 	em_key("at"); em_p(c.pos)
 	em_key("rot"); em_int(int(c.rot))
@@ -313,7 +316,8 @@ cli_set :: proc(path: string, args: []string) {
 		c := &s.comps[ci]
 		field := lhs[dot + 1:]
 		switch lower(field) {
-		case "value": set_str(&c.value, val)
+		case "value": comp_set_value(c, val)
+		case "lib": set_str(&c.lib, val)
 		case "ref", "name":
 			if j := find_comp(&s, val); j >= 0 && j != ci do cli_fail(EXIT_PROBLEMS, "exists", tcat("there is already a part ", val))
 			set_str(&c.ref, val)
@@ -399,8 +403,9 @@ cli_add :: proc(path: string, args: []string) {
 		ref := next_ref(&s, sym.prefix)
 		if len(pos) > 1 do ref = pos[1]
 		if find_comp(&s, ref) >= 0 do cli_fail(EXIT_PROBLEMS, "exists", tcat("there is already a part ", ref))
-		c := Comp{sym = strings.clone(sym.name), ref = strings.clone(ref), value = strings.clone(sym.value), pos = at, attrs = make([dynamic]Attr)}
-		if v, ok := flag_value(args, "--value"); ok do set_str(&c.value, v)
+		c := Comp{sym = strings.clone(sym.name), ref = strings.clone(ref), value = strings.clone(sym.value), lib = strings.clone(symbol_lib(sym)), pos = at, attrs = make([dynamic]Attr)}
+		if v, ok := flag_value(args, "--value"); ok do comp_set_value(&c, v)
+		if v, ok := flag_value(args, "--lib"); ok do set_str(&c.lib, v)
 		if v, ok := flag_value(args, "--rot"); ok {
 			n, _ := strconv.parse_int(v)
 			c.rot = u8(((n % 4) + 4) % 4)

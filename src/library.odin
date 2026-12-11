@@ -45,6 +45,9 @@ Lib_Entry :: struct {
 	src:   string, // the vendor's "*SRC=" line naming it, after the "=" ("" for none): kind and ratings
 	// its comments call it a comparator (an op-amp's pins, but no op-amp: subckt_info)
 	comparator: bool,
+	// a schematic's copy kept for the parts that name its library (Comp.lib): found for them
+	// alone (model_find), never by its name (model_lookup)
+	pinned: bool,
 }
 
 // Where a library entry comes from.
@@ -86,6 +89,9 @@ entry_from :: proc(e: ^Lib_Entry) -> string {
 
 model_lib: [dynamic]Lib_Entry
 lib_names: map[string]int // model_lib's first entry of each name (lib_find), a library file's inner ones not
+// Each library file's entries (not its inner ones), by "<file's base name>\x00<name>": what a
+// part that names its library (Comp.lib) uses (lib_find_in)
+lib_files: map[string]int
 // A library file's inner entries (its building blocks: Lib_Entry.inner), by "<file's base
 // name>\x00<name>": found only from that file's cards (model_lookup's from), so that another
 // file's or the schematic's name never reaches them (TPS3703A4330-Q1_trans.lib's AND2 is not
@@ -96,8 +102,10 @@ MODEL_EXTS := []string{"lib", "mod", "sub", "subckt", "cir", "inc", "spice", "sp
 
 user_models_dir :: proc() -> string {return path_join(data_dir(), "models")}
 
-// The first entry of a name wins (lib_find): the libraries in settings.edn, then the imported
-// ones, then Vspice's built-in models, so a manufacturer's BSS84 replaces the generic one.
+// The first entry of a name wins (lib_find): Vspice's built-in models, then the libraries in
+// settings.edn, then the imported ones. A library never takes a name from the built-ins nor
+// from a library before it: a manufacturer's BSS84 is a model of its own, which a part uses
+// when it names its library (Comp.lib: picked from the model table).
 // A library file unchanged since the model index was written (model_index.odin) is taken
 // from the index, its cards read when first needed: starting takes about as long with
 // thousands of imported parts as with none.
@@ -106,8 +114,12 @@ models_load :: proc() {
 	clear(&lib_names)
 	for k in lib_inner do delete(k)
 	clear(&lib_inner)
+	for k in lib_files do delete(k)
+	clear(&lib_files)
 	for &e in model_lib do lib_entry_free(&e)
 	clear(&model_lib)
+	parse_lib(DEFAULT_MODELS_LIB, .Builtin)
+	for f in VA_BUILTIN do parse_lib(string(f.data), .Builtin, f.name)
 	idx := model_index_read()
 	files := make([dynamic]Index_File, context.temp_allocator)
 	for p in S.model_libraries {
@@ -130,8 +142,6 @@ models_load :: proc() {
 			}
 		}
 	}
-	parse_lib(DEFAULT_MODELS_LIB, .Builtin)
-	for f in VA_BUILTIN do parse_lib(string(f.data), .Builtin, f.name)
 	// the index written again when a file was read in full, or one is gone
 	changed := len(files) != len(idx)
 	for f in files do if !f.from_index do changed = true
@@ -154,8 +164,36 @@ lib_names_add :: proc(from: int) {
 		if lib_entry_private(e) {
 			k := inner_key(e.file, e.name)
 			if k not_in lib_inner do lib_inner[strings.clone(k)] = i
-		} else if e.name not_in lib_names do lib_names[e.name] = i
+			continue
+		}
+		if e.name not_in lib_names do lib_names[e.name] = i
+		if e.origin == .Library {
+			k := inner_key(e.file, e.name)
+			if k not_in lib_files do lib_files[strings.clone(k)] = i
+		}
 	}
+}
+
+// The model or subcircuit of that name (any case) in the library file of that base name
+// (Comp.lib), not one of its building blocks; nil when that file has none of that name.
+lib_find_in :: proc(name, lib: string) -> ^Lib_Entry {
+	i, ok := lib_files[inner_key(lib, lower(name))]
+	if !ok || i >= len(model_lib) do return nil
+	e := &model_lib[i]
+	entry_load(e)
+	return e
+}
+
+// What a part picked with this entry names as its library (Comp.lib): a library file's base
+// name; "" for Vspice's own models and the schematic's directives, which its name finds.
+entry_lib :: proc(e: ^Lib_Entry) -> string {
+	if e == nil do return ""
+	switch e.origin {
+	case .Library: return base_name(e.file)
+	case .Embedded: if e.file != FROM_BUILTIN && e.file != FROM_DEFAULT do return e.file
+	case .Builtin, .Directive:
+	}
+	return ""
 }
 
 // Whether an entry is a library file's building block, which only that file's cards use.
@@ -327,12 +365,46 @@ lib_find_index :: proc(name: string) -> ^Lib_Entry {
 // TPS3703A4330-Q1_trans.lib's AND2 for the and2 gate) where that file is here to tell.
 model_lookup :: proc(name: string, local: []Lib_Entry, user := "") -> ^Lib_Entry {
 	n := lower(name)
-	for &e in local do if e.name == n {
+	for &e in local do if e.name == n && !e.pinned {
 		if e.origin == .Embedded && base_name(user) != e.file && lib_find_inner(n, e.file) != nil do continue
 		return &e
 	}
 	if e := lib_find_inner(n, user); e != nil do return e
 	return lib_find(name)
+}
+
+// A part's model: by its name (model_lookup) when the part names no library (lib ""); else
+// that library's: the schematic's copy of it (or an .include of that file), else the file
+// here (lib_find_in). Nothing else of the name stands in for it: nil when neither has it.
+model_find :: proc(name, lib: string, local: []Lib_Entry) -> ^Lib_Entry {
+	if len(lib) == 0 do return model_lookup(name, local)
+	n := lower(name)
+	for &e in local do if e.name == n && (e.origin == .Embedded || e.origin == .Library) && base_name(e.file) == lib do return &e
+	return lib_find_in(n, lib)
+}
+
+// The library a part placed with this symbol's own value names (Comp.lib): for a symbol made
+// by an import, the file it was made from (the one its description names: "… (Diodes_MOSFETs)"),
+// else the first library with the model; "" for other symbols, whose value Vspice's models
+// and the schematic's directives give.
+symbol_lib :: proc(sym: ^Symbol) -> string {
+	if sym == nil || !strings.has_suffix(sym.source, "imported.edn") do return ""
+	f := strings.fields(sym.value, context.temp_allocator)
+	if len(f) == 0 do return ""
+	n := lower(f[0])
+	first := ""
+	for &e in model_lib do if e.name == n && e.origin == .Library && !e.inner {
+		if strings.contains(sym.desc, tcat("(", stem_name(e.file), ")")) do return base_name(e.file)
+		if len(first) == 0 do first = base_name(e.file)
+	}
+	return first
+}
+
+// The model a part's value names (its first word), from the library the part names.
+comp_entry :: proc(c: ^Comp, local: []Lib_Entry) -> ^Lib_Entry {
+	f := strings.fields(c.value, context.temp_allocator)
+	if len(f) == 0 do return nil
+	return model_find(f[0], c.lib, local)
 }
 
 // A name a card uses (card_refs, or a word of it) and the file of that card ("" for a part or
@@ -369,13 +441,14 @@ entry_display_name :: proc(e: ^Lib_Entry) -> string {
 
 // Where a part's model comes from, for the part editor; "" when there is no such model.
 // differs: the library here has another version of it, which the copy in the schematic hides.
-// user: as for model_lookup (a copy of a building block: the file it was copied from).
-model_source :: proc(name: string, local: []Lib_Entry, user := "") -> (from: string, differs: bool) {
-	e := model_lookup(name, local, user)
+// user: as for model_lookup (a copy of a building block: the file it was copied from); lib:
+// the library the part names (model_find).
+model_source :: proc(name: string, local: []Lib_Entry, user := "", lib := "") -> (from: string, differs: bool) {
+	e := model_find(name, lib, local) if len(lib) > 0 else model_lookup(name, local, user)
 	if e == nil do return "", false
 	switch e.origin {
 	case .Embedded:
-		l := model_lookup(name, nil, e.file) // (a building block: of the file it was copied from)
+		l := copy_in_library(name, e.file, e.pinned, e.file)
 		return tcat("the copy saved in this schematic (", e.file, ")"), l != nil && strings.trim_space(l.text) != strings.trim_space(e.text)
 	case .Directive: return "a directive in this schematic", false
 	case .Builtin: return "Vspice's built-in models", false

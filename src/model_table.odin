@@ -48,7 +48,7 @@ mt: struct {
 	search:    string,
 	sort:      Col,
 	desc:      bool,
-	sel:       string, // the selected row's key
+	sel:       string, // the selected row's mt_row_id
 	gen:       int, // the catalog the rows were copied from
 	shown_for: string, // search, kind and sort the shown rows are for
 	all_kinds: bool, // the part editor's table: the models of other kinds of its device too
@@ -77,8 +77,13 @@ model_table_open_place :: proc(family, kind, search: string, builtin: bool) {
 	focus_field("dlg.search")
 }
 
+// A row by its model's name (lower case) and library (Catalog_Row.lib): a name may be in several.
+@(private = "file")
+mt_row_id :: proc(key, lib: string) -> string {return tcat(key, "\x00", lib)}
+
 // From a part's editor (app.dlg keeps its state): the models the part's symbol can use.
-model_table_open_part :: proc(sym: ^Symbol, ref, value: string) {
+// lib: the library of the value's model (Comp.lib).
+model_table_open_part :: proc(sym: ^Symbol, ref, value, lib: string) {
 	mt_reset()
 	mt.sym = strings.clone(sym.name, mt_alloc())
 	mt.title = strings.concatenate({ref, ": pick a model (", part_short_name(sym), ")"}, mt_alloc())
@@ -86,7 +91,7 @@ model_table_open_part :: proc(sym: ^Symbol, ref, value: string) {
 	set_str(&mt.search, "")
 	mt_load()
 	f := strings.fields(value, context.temp_allocator)
-	if len(f) > 0 do mt.sel = strings.clone(lower(f[0]), mt_alloc())
+	if len(f) > 0 do mt.sel = strings.clone(mt_row_id(lower(f[0]), lib), mt_alloc())
 	app.dlg.kind = .Model_Table
 	app.dlg.first_frame = true
 	focus_field("dlg.search")
@@ -124,7 +129,7 @@ mt_load :: proc() {
 	mt.gen = catalog_gen()
 	add :: proc(r: Catalog_Row, a: mem.Allocator) {
 		x := r
-		x.name = strings.clone(r.name, a); x.key = strings.clone(r.key, a); x.kind = strings.clone(r.kind, a)
+		x.name = strings.clone(r.name, a); x.key = strings.clone(r.key, a); x.lib = strings.clone(r.lib, a); x.kind = strings.clone(r.kind, a)
 		x.symbol = strings.clone(r.symbol, a); x.desc = strings.clone(r.desc, a); x.file = strings.clone(r.file, a)
 		x.sheet = strings.clone(r.sheet, a)
 		x.file_kind = strings.clone(r.file_kind, a); x.file_desc = strings.clone(r.file_desc, a)
@@ -138,16 +143,18 @@ mt_load :: proc() {
 	} else if sym := symbol_find(mt.sym); sym != nil {
 		context.allocator = context.temp_allocator // catalog_row's strings: add copies them
 		// the schematic's own models first (directives, saved copies), then the libraries
+		// (a name of each library: the built-in BSS84 and a manufacturer's are two rows)
 		by_key := make(map[string]int, len(cat), context.temp_allocator)
-		for &r, i in cat do by_key[r.key] = i
+		for &r, i in cat do by_key[mt_row_id(r.key, r.lib)] = i
 		seen := make(map[string]bool, 256, context.temp_allocator)
 		d := doc()
 		local := sch_models(&d.sch, doc_sim(d), dir_of(d.path)) if d != nil else nil
 		for list in ([?][]Lib_Entry{local, model_lib[:]}) {
 			for &e in list {
-				if seen[e.name] || !entry_fits_symbol(&e, sym) do continue
-				seen[e.name] = true
-				if i, ok := by_key[e.name]; ok {
+				id := mt_row_id(e.name, entry_lib(&e))
+				if seen[id] || !entry_fits_symbol(&e, sym) do continue
+				seen[id] = true
+				if i, ok := by_key[id]; ok {
 					// the schematic's copy of a library model: the kind, ratings and datasheet are
 					// the part's (the library row's, with what the user gave it), the copy is where
 					row := cat[i]
@@ -166,7 +173,7 @@ mt_load :: proc() {
 					if ok do continue
 				}
 				if !ok {
-					row = {name = entry_display_name(&e), key = e.name, kind = e.model_type if !e.subckt else "Subcircuit", subckt = e.subckt}
+					row = {name = entry_display_name(&e), key = e.name, lib = entry_lib(&e), kind = e.model_type if !e.subckt else "Subcircuit", subckt = e.subckt}
 					for &x in row.rating do x = math.nan_f64()
 					row.file_rating = row.rating
 					row.file_kind = row.kind
@@ -349,7 +356,7 @@ draw_model_table :: proc(d: ^Doc) {
 	cut_bottom(&b, 8)
 	// the editor of the selected model
 	sel_row: ^Catalog_Row
-	for &r in mt.rows do if r.key == mt.sel do sel_row = &r
+	for &r in mt.rows do if mt_row_id(r.key, r.lib) == mt.sel do sel_row = &r
 	ed := cut_bottom(&b, 3 * (fs() + 12) + 20)
 	cut_bottom(&b, 8)
 
@@ -434,7 +441,7 @@ draw_model_table :: proc(d: ^Doc) {
 	last := min(len(mt.shown) - 1, int((sc + lr.h) / ih))
 	if dl.first_frame && len(mt.sel) > 0 {
 		// opened scrolled to the selected model
-		for i, n in mt.shown do if mt.rows[i].key == mt.sel {
+		for i, n in mt.shown do if mt_row_id(mt.rows[i].key, mt.rows[i].lib) == mt.sel {
 			ui.scroll[id_of("mt.rows")] = max(0, f32(n) * ih - lr.h / 2)
 			break
 		}
@@ -443,12 +450,12 @@ draw_model_table :: proc(d: ^Doc) {
 		if n < 0 do break
 		r := &mt.rows[mt.shown[n]]
 		ir := Rect{lr.x, y + f32(n) * ih, lr.w - 12, ih}
-		selected := r.key == mt.sel
+		selected := mt_row_id(r.key, r.lib) == mt.sel
 		if selected do fill_round(ir, th.sel, 4)
 		if hover(ir) && hover(lr) {
 			if !selected do fill_round(ir, th.hover, 4)
 			if ui.pressed[0] {
-				mt.sel = strings.clone(r.key, mt_alloc())
+				mt.sel = strings.clone(mt_row_id(r.key, r.lib), mt_alloc())
 				if ui.double do picked = true
 			}
 		}
@@ -495,10 +502,11 @@ draw_model_table :: proc(d: ^Doc) {
 		if mt.place {
 			sym := symbol_find(sel_row.symbol)
 			dialog_close()
-			if sym != nil && d != nil do place_model(d, sym, sel_row.name)
+			if sym != nil && d != nil do place_model(d, sym, sel_row.name, sel_row.lib)
 			if cur_popout != nil do focus_main_window() // picked in the parts window: placed on the schematic
 		} else {
 			set_str(&dl.value, sel_row.name)
+			dlg_set_lib(sel_row.name, sel_row.lib)
 			mt_close()
 		}
 	}

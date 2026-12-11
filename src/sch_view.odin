@@ -388,10 +388,7 @@ sch_delete_selection :: proc(d: ^Doc) {
 	doc_push_undo(d)
 	s := &d.sch
 	for i := len(s.comps) - 1; i >= 0; i -= 1 do if s.comps[i].sel {
-		c := s.comps[i]
-		delete(c.sym); delete(c.ref); delete(c.value)
-		for a in c.attrs {delete(a.key); delete(a.val)}
-		delete(c.attrs)
+		comp_free(&s.comps[i])
 		ordered_remove(&s.comps, i)
 	}
 	for i := len(s.wires) - 1; i >= 0; i -= 1 do if s.wires[i].sel do ordered_remove(&s.wires, i)
@@ -1201,7 +1198,8 @@ interact_place :: proc(d: ^Doc, v: View, msnap: P, mp: [2]f32, over: bool) {
 			if d.place_kind == .Ground {
 				append(&s.flags, Flag{name = strings.clone("0"), pos = pos, rot = d.place_rot})
 			} else {
-				c := Comp{sym = strings.clone(sym.name), ref = strings.clone(next_ref(s, sym.prefix)), value = strings.clone(d.place_value if len(d.place_value) > 0 else sym.value), pos = pos, rot = d.place_rot, mirror = d.place_mirror, attrs = make([dynamic]Attr)}
+				own := len(d.place_value) == 0 // the symbol's own value
+				c := Comp{sym = strings.clone(sym.name), ref = strings.clone(next_ref(s, sym.prefix)), value = strings.clone(sym.value if own else d.place_value), lib = strings.clone(symbol_lib(sym) if own else d.place_lib), pos = pos, rot = d.place_rot, mirror = d.place_mirror, attrs = make([dynamic]Attr)}
 				append(&s.comps, c)
 				if S.cut_through do cut_wires_at_part(s, len(s.comps) - 1)
 			}
