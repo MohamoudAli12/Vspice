@@ -1,4 +1,20 @@
 #!/usr/bin/env python3
+# Vspice
+# Copyright (C) 2026 Mohamoud Ali
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
 # Writes src/vacask_params.odin: the model parameters of VACASK's SPICE devices, from the device
 # sources VACASK ships (src/vacask/devices/spice in a release, devices/spice in its repository).
 #
@@ -19,6 +35,10 @@ for m in mods:
         if tg.lower() in model: model.add(al.lower())
     mn=re.search(r'module\s+(\w+)',t).group(1)
     out.append((mn,sorted(model)))
+# the licence notice every source file of Vspice starts with (this script's own, as "//" lines)
+own=open(__file__).read().split("\n")
+notice=own[1:own.index("")]
+print("\n".join("//"+l[1:] for l in notice)+"\n")
 print("package vspice\n")
 print("// The model parameters of VACASK's SPICE devices, aliases included (generated from the")
 print("// device sources of VACASK 0.3.4, devices/spice/*.va, by tools/vacask_params.py: the")
