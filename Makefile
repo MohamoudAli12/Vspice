@@ -77,10 +77,8 @@ $(PLUGIN): $(PLUGIN_SRC)
 $(BSD_DIR)/libraylib.a: tools/build_raylib.sh tools/lib.sh
 	tools/build_raylib.sh $(RAYLIB_VERSION) $(RAYLIB_SHA256) $(BSD_DIR)
 
-$(BSD_DIR)/libdl.a:
-	@mkdir -p $(BSD_DIR)
-	echo 'static int vspice_no_libdl;' | cc -x c -c -o $(BSD_DIR)/no_libdl.o -
-	ar rcs $@ $(BSD_DIR)/no_libdl.o
+$(BSD_DIR)/libdl.a: tools/libdl_stub.sh
+	tools/libdl_stub.sh $(BSD_DIR)
 
 build/version: FORCE
 	@mkdir -p build

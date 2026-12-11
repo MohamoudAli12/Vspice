@@ -14,8 +14,14 @@ sum=${2:?$usage}
 prefix=${3:?$usage}
 make=$(gnu_make)
 
+tools=$(cd "$(dirname "$0")" && pwd)
 work=$(mktemp -d)
 cd "$work"
+# its link asks for -ldl, which NetBSD has not (dlopen is in its libc): an empty one
+if ! ls /usr/lib/libdl.* >/dev/null 2>&1; then
+	"$tools/libdl_stub.sh" "$work/stub"
+	export LDFLAGS="${LDFLAGS:-} -L$work/stub"
+fi
 fetch "https://sourceforge.net/projects/ngspice/files/ng-spice-rework/$version/ngspice-$version.tar.gz/download" "$sum" ngspice.tar.gz
 tar xzf ngspice.tar.gz
 cd "ngspice-$version"

@@ -176,7 +176,9 @@ jobs:
             install: sudo pkg install -y git gmake bash curl bison flex llvm19 libX11 libXrandr libXinerama libXcursor libXi libXext xorgproto
           - name: openbsd-x86_64
             os: openbsd
-            version: "8.0"
+            # not 8.0 yet: it dropped __sF, which Odin before dev-2026-12 links stdout and
+            # stderr through (fixed in Odin's 5598075b1)
+            version: "7.8"
             # the newest LLVM there is of those Odin takes; the staff login class, whose data
             # size limit can be raised (the default's, 512 MB, is too small for Odin)
             install: sudo pkg_add -I git gmake bash curl bison flex && for v in 21 20 19 18; do sudo pkg_add -I llvm%$v && break; done && sudo usermod -L staff runner
