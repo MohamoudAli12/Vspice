@@ -16,7 +16,7 @@ import "lua"
 //     params  = { gain = 2 },                   -- numbers or true/false; the part may set them
 //   }
 //   function setup(state, params) … end         -- optional: once, before the simulation
-//   function main(t, inp, out, state, params) … end   -- at each time point tried
+//   function main(t, input, output, state, params) … end   -- at each time point tried
 //   function max_step(t, state, params) … end  -- optional: the longest next time step (s)
 //
 // Pins are voltages to the block's reference (ground): a double input is the voltage, an int
@@ -186,7 +186,7 @@ block_step :: proc(b: ^Block, t: f64, vin: []f64) -> (err: string) {
 		return e
 	}
 	b.ref_try = lua.L_ref(L, lua.REGISTRYINDEX)
-	// main(t, inp, out, state, params)
+	// main(t, input, output, state, params)
 	lua.rawgeti(L, lua.REGISTRYINDEX, lua.Integer(b.ref_main))
 	lua.pushnumber(L, lua.Number(t))
 	lua.rawgeti(L, lua.REGISTRYINDEX, lua.Integer(b.ref_inp))
@@ -330,7 +330,7 @@ read_spec :: proc(b: ^Block) -> string {
 		lua.pop(L, 1)
 		return t == c.int(lua.Type.FUNCTION)
 	}
-	if !is_fn(L, "main") do return "no function main(t, inp, out, state, params)"
+	if !is_fn(L, "main") do return "no function main(t, input, output, state, params)"
 	s.has_setup = is_fn(L, "setup")
 	s.has_max_step = is_fn(L, "max_step")
 	return ""

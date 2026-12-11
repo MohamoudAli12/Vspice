@@ -123,8 +123,8 @@ Goal: a part whose behaviour you write in Lua, as QSPICE's C++ blocks. Lua block
 4. Write `main`, which the simulator calls at every time point:
 
    ```lua
-   function main(t, inp, out, state, params)
-     out.out = params.gain * inp.inp
+   function main(t, input, output, state, params)
+     output.out = params.gain * input.inp
    end
    ```
 

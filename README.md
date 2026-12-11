@@ -101,11 +101,11 @@ function setup(state, params)
   state.next, state.sum = 0, 0
 end
 
-function main(t, inp, out, state, params)
+function main(t, input, output, state, params)
   if t >= state.next then                       -- a sample
-    state.sum = state.sum + params.ki * inp.err * params.ts
-    local u = params.kp * inp.err + state.sum
-    out.duty = math.min(math.max(u, 0), 1)      -- clamp to 0…1
+    state.sum = state.sum + params.ki * input.err * params.ts
+    local u = params.kp * input.err + state.sum
+    output.duty = math.min(math.max(u, 0), 1)   -- clamp to 0…1
     state.next = state.next + params.ts
   end
 end

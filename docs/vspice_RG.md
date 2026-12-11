@@ -663,8 +663,8 @@ block = {
 }
 
 function setup(state, params) end              -- optional: once, before the run
-function main(t, inp, out, state, params)      -- at every time point tried
-  out.out = inp.en and params.gain * inp.inp or 0
+function main(t, input, output, state, params)  -- at every time point tried
+  output.out = input.en and params.gain * input.inp or 0
 end
 function max_step(t, state, params) end        -- optional: the longest next step (s)
 ```
@@ -690,7 +690,7 @@ menu shows the code, and *Edit Lua…* in its editor opens the file.
 
 **The symbol and the code stay in step.** Saving a Lua block's symbol in the symbol editor
 changes its `block` table: new pins are added as doubles, renamed pins are renamed with their
-uses in `main` (`inp.old` → `inp.new`), deleted pins are removed, and a pin whose *Role* changes
+uses in `main` (`input.old` → `input.new`), deleted pins are removed, and a pin whose *Role* changes
 moves between `inputs` and `outputs` with its type. While `main` still uses a deleted or moved
 pin, Save refuses and names the line.
 

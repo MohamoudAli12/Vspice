@@ -681,10 +681,11 @@ lua_lists :: proc(text: string) -> (code: string, block: int, lists: [2]Lua_List
 	return
 }
 
-// The names main gives its inputs and outputs (function main(t, inp, out, …)).
+// The names main gives its inputs and outputs (function main(t, input, output, …); older
+// blocks have inp and out).
 @(private = "file")
 lua_step_params :: proc(code: string) -> (inp, out: string) {
-	inp, out = "inp", "out"
+	inp, out = "input", "output"
 	k := strings.index(code, "function main")
 	if k < 0 do return
 	r := lua_skip_space(code, k + len("function main"))
@@ -734,9 +735,9 @@ lua_apply :: proc(text: string, edits: []Lua_Edit) -> string {
 }
 
 // A block's text with the pins of its block table's inputs and outputs as given: renamed
-// (with the code's uses, inp.old → inp.new), taken out, moved to the other list (with their
+// (with the code's uses, input.old → input.new), taken out, moved to the other list (with their
 // types) and added (as doubles) at the lists' ends; the rest of the text as it is. Refused
-// (err) while the code still uses a pin taken out or moved (inp.x for an x that is no longer
+// (err) while the code still uses a pin taken out or moved (input.x for an x that is no longer
 // an input).
 lua_set_pins :: proc(text: string, inputs, outputs: []Lua_Pin_Want) -> (res: string, err: string) {
 	want := [2][]Lua_Pin_Want{inputs, outputs}
@@ -836,7 +837,7 @@ lua_block_set_pins :: proc(e: ^Lib_Entry, inputs, outputs: []Lua_Pin_Want) -> (n
 	ROLE := [2]string{"input", "output"}
 	want := [2][]Lua_Pin_Want{inputs, outputs}
 	for l in 0 ..< 2 do for w in want[l] {
-		if !is_identifier(w.name) do return "", tcat("the pin ", w.name, ": letters, digits and _ (the code reads it as inp.", w.name, " or out.", w.name, ")")
+		if !is_identifier(w.name) do return "", tcat("the pin ", w.name, ": letters, digits and _ (the code reads it as input.", w.name, " or output.", w.name, ")")
 	}
 	text, read := read_text(path, context.temp_allocator)
 	if !read do return "", tcat("cannot read ", path)
@@ -873,7 +874,7 @@ Lua_New_Pin :: struct {
 }
 
 // Reads "inp a:bool n:int" into pins (double when no type is given); what: "inputs" or
-// "outputs", for the error. A pin's name must be one (it is written into the code: inp.<name>);
+// "outputs", for the error. A pin's name must be one (it is written into the code: input.<name>);
 // the rest (its type, names given twice …) is the plugin's to check, with the block made of
 // them (lua_new_block).
 lua_parse_pins :: proc(s, what: string) -> (pins: []Lua_New_Pin, err: string) {
@@ -945,19 +946,19 @@ block = {
 function setup(state, params)
 end
 
--- At each time point t (seconds). Read inp.<pin>, set out.<pin>. state keeps values
+-- At each time point t (seconds). Read input.<pin>, set output.<pin>. state keeps values
 -- between time points; when the simulator rejects a time point, state is again what it
 -- was at the last accepted one.
-function main(t, inp, out, state, params)
+function main(t, input, output, state, params)
 `)
 	for o in outputs {
 		src := "0"
 		for i in inputs do if i.type == o.type || (o.type == "double" && i.type != "bool") {
-			src = tcat("inp.", i.name)
+			src = tcat("input.", i.name)
 			break
 		}
 		if src == "0" && o.type == "bool" do src = "false"
-		fmt.sbprintf(&b, "  out.%s = %s\n", o.name, src)
+		fmt.sbprintf(&b, "  output.%s = %s\n", o.name, src)
 	}
 	strings.write_string(&b, `end
 
