@@ -24,11 +24,11 @@ make            # ./vspice
 make install    # into ~/.local/bin
 ```
 
-On FreeBSD, OpenBSD and NetBSD, Odin ships no raylib, so install the system's raylib
-(`pkg install raylib`, `pkg_add raylib` or `pkgin install raylib`) and build with GNU make
-(`gmake`, `gmake install`). It is linked from `/usr/local/lib` (`/usr/pkg/lib` on NetBSD); pass
-`RAYLIB_DIR=…` if yours is elsewhere. CI builds them for x86-64 (FreeBSD 15.1, OpenBSD 8.0,
-NetBSD 11.1); those binaries need the same raylib package installed.
+On FreeBSD, OpenBSD and NetBSD, build with GNU make (`gmake`, `gmake install`). Odin ships no
+raylib for them, so the first build downloads raylib's source at the version Odin's binding
+expects and builds it; that needs curl, clang and the X11 headers (on FreeBSD: `pkg install
+gmake curl libX11 libXrandr libXinerama libXcursor libXi libXext xorgproto`). CI builds and
+tests them for x86-64 (FreeBSD 15.1, OpenBSD 8.0, NetBSD 11.1).
 
 You also need a simulator: [ngspice](https://ngspice.sourceforge.io),
 [Xyce](https://xyce.sandia.gov) or [VACASK](https://codeberg.org/arpadbuermen/VACASK). Vspice

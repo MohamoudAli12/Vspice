@@ -1,6 +1,6 @@
 # Builds the single Vspice binary. Needs only the Odin compiler (raylib ships
 # with Odin's vendor collection and is linked statically). FreeBSD, OpenBSD and
-# NetBSD: GNU make (gmake) and the system's raylib package, see BSD below.
+# NetBSD: GNU make (gmake), curl, clang and the X11 headers, see BSD below.
 #   make              optimised build  -> ./vspice
 #   make debug        debug build      -> ./vspice
 #   make install      build and install to ~/.local/bin (Linux: plus menu entry and icons)
@@ -29,16 +29,25 @@ ODINFLAGS += -subsystem:windows
 ODINFLAGS += -resource:assets/vspice.rc
 endif
 
-# FreeBSD, OpenBSD, NetBSD: Odin ships no raylib for them, so the system's is linked
-# (pkg install raylib / pkg_add raylib / pkgin install raylib). Vspice also calls GLFW
-# itself (src/idle.odin, src/popout.odin): when that raylib uses a separate GLFW
-# library rather than its own copy, GLFW is linked too.
+# FreeBSD, OpenBSD, NetBSD: Odin ships no raylib for them (its binding asks the system
+# for one), and the systems' packages are another version and keep GLFW to themselves,
+# which Vspice calls too (src/idle.odin, src/popout.odin). So raylib is built here from
+# source, at the version of Odin's binding, as the static library Odin ships elsewhere
+# (tools/build_raylib.sh; needs curl, clang and the X11 headers), and linked with X11 as
+# Odin links its own. NetBSD (and any system without a libdl) gets an empty libdl.a for
+# Odin's core:sys/posix, which asks for one although dlopen is in libc there.
 UNAME    := $(shell uname -s 2>/dev/null)
+BSD_DIR  := build/bsd
 ifneq ($(filter FreeBSD OpenBSD NetBSD,$(UNAME)),)
-RAYLIB_DIR ?= $(if $(filter NetBSD,$(UNAME)),/usr/pkg/lib,/usr/local/lib)
-RAYLIB_SO  := $(firstword $(wildcard $(RAYLIB_DIR)/libraylib.so*))
-RAYLIB_GLFW := $(if $(RAYLIB_SO),$(shell ldd $(RAYLIB_SO) 2>/dev/null | grep -q glfw && echo -lglfw),)
-LINKFLAGS := -extra-linker-flags:"-L$(RAYLIB_DIR) -Wl,-rpath,$(RAYLIB_DIR) $(RAYLIB_GLFW)"
+RAYLIB_VERSION := 6.0
+RAYLIB_SHA256  := 2b3ee1e2120c7a0796b33062c7e9a694dd8a8caa56a96319ac8c8ecf54a90d0b
+ODIN_RAYLIB    := $(shell sed -n 's/^VERSION :: "\(.*\)"$$/\1/p' "$$(odin root)/vendor/raylib/raylib.odin")
+ifneq ($(ODIN_RAYLIB),$(RAYLIB_VERSION))
+$(error Odin's raylib binding is version $(ODIN_RAYLIB), the Makefile builds $(RAYLIB_VERSION): update RAYLIB_VERSION and RAYLIB_SHA256)
+endif
+X11_DIR  := $(if $(filter OpenBSD,$(UNAME)),/usr/X11R6/lib,$(if $(filter NetBSD,$(UNAME)),/usr/X11R7/lib,/usr/local/lib))
+BSD_LIBS := $(BSD_DIR)/libraylib.a $(if $(wildcard /usr/lib/libdl.*),,$(BSD_DIR)/libdl.a)
+LINKFLAGS := -extra-linker-flags:"-L$(CURDIR)/$(BSD_DIR) -L$(X11_DIR) -Wl,-rpath,$(X11_DIR) -lX11 -lpthread -lm"
 endif
 
 SRC := $(wildcard src/*.odin) $(wildcard src/lua_plugin/lualex/*.odin) $(wildcard config/*.edn) symbols/standard.edn models/standard.lib assets/vspice.rc assets/vspice.ico $(wildcard assets/icons/*.png)
@@ -49,13 +58,14 @@ SRC := $(wildcard src/*.odin) $(wildcard src/lua_plugin/lualex/*.odin) $(wildcar
 PLUGIN     := build/vspice_lua.osdi
 PLUGIN_SRC := $(wildcard src/lua_plugin/*.odin) $(wildcard src/lua_plugin/*/*.odin) src/lua_plugin/start.c \
               $(wildcard src/lua_plugin/lua-5.4.9/src/*.[ch]) tools/build_plugin.sh
-PLUGIN_DEP := $(PLUGIN)
+# what every build of Vspice or its tests needs first
+BUILD_DEP  := $(PLUGIN) $(BSD_LIBS)
 
 .PHONY: all debug install uninstall clean test vet test-unit test-cli test-gui built plugin
 
 all: vspice
 
-vspice: $(SRC) $(PLUGIN_DEP) build/version
+vspice: $(SRC) $(BUILD_DEP) build/version
 	odin build src -out:vspice -o:speed -define:VSPICE_VERSION=v$(VERSION) $(ODINFLAGS) $(LINKFLAGS)
 	@echo "built $$(./vspice --version)"
 
@@ -63,6 +73,14 @@ plugin: $(PLUGIN)
 
 $(PLUGIN): $(PLUGIN_SRC)
 	tools/build_plugin.sh
+
+$(BSD_DIR)/libraylib.a: tools/build_raylib.sh tools/lib.sh
+	tools/build_raylib.sh $(RAYLIB_VERSION) $(RAYLIB_SHA256) $(BSD_DIR)
+
+$(BSD_DIR)/libdl.a:
+	@mkdir -p $(BSD_DIR)
+	echo 'static int vspice_no_libdl;' | cc -x c -c -o $(BSD_DIR)/no_libdl.o -
+	ar rcs $@ $(BSD_DIR)/no_libdl.o
 
 build/version: FORCE
 	@mkdir -p build
@@ -73,7 +91,7 @@ built:
 		$(MAKE) --no-print-directory vspice; \
 	fi
 
-debug: $(PLUGIN_DEP)
+debug: $(BUILD_DEP)
 	odin build src -out:vspice -debug -define:VSPICE_VERSION=v$(VERSION) $(ODINFLAGS) $(LINKFLAGS)
 
 # Linux also gets a menu entry and icons, so launchers (rofi, GNOME, KDE) find
@@ -115,7 +133,7 @@ vet:
 		odin check src/lua_plugin -vet -no-entry-point $${t:+-target:$$t} || exit 1; \
 	done
 
-test-unit: $(PLUGIN_DEP)
+test-unit: $(BUILD_DEP)
 	@mkdir -p build
 	VSPICE_CONFIG_DIR=$(CURDIR)/build/testcfg odin test tests -define:ODIN_TEST_THREADS=1 -define:ODIN_TEST_TRACK_MEMORY=false -out:build/vspice-tests $(LINKFLAGS)
 

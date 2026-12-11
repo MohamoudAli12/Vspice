@@ -158,8 +158,8 @@ jobs:
   # FreeBSD, OpenBSD, NetBSD: GitHub has no runners for them, so each runs in a virtual
   # machine on Linux (cross-platform-actions, which copies the checkout in before each
   # step and back out after it). x86-64 only: arm64 would be emulated there, far slower.
-  # Odin is built from source at ODIN_RELEASE with the system's LLVM, and raylib is the
-  # system's package (Odin ships none for the BSDs, see the Makefile). The same steps as the
+  # Odin is built from source at ODIN_RELEASE with the system's LLVM, and the Makefile
+  # builds raylib from source (Odin ships none for the BSDs, see the Makefile). The same steps as the
   # other systems, through make: the plugin, unit tests, build, ngspice from source as on
   # Linux, command-line tests and package.
   bsd:
@@ -172,23 +172,20 @@ jobs:
           - name: freebsd-x86_64
             os: freebsd
             version: "15.1"
-            install: sudo pkg install -y git gmake bash curl bison flex llvm19 raylib
-            llvm_config: llvm-config19
+            # the X11 libraries and headers raylib is built with (the others have X11 in the system)
+            install: sudo pkg install -y git gmake bash curl bison flex llvm19 libX11 libXrandr libXinerama libXcursor libXi libXext xorgproto
           - name: openbsd-x86_64
             os: openbsd
             version: "8.0"
-            install: sudo pkg_add -I git gmake bash curl bison flex llvm%19 raylib
-            llvm_config: /usr/local/llvm19/bin/llvm-config
+            # the newest LLVM there is of those Odin takes
+            install: sudo pkg_add -I git gmake bash curl bison flex && for v in 21 20 19 18; do sudo pkg_add -I llvm%$v && break; done
           - name: netbsd-x86_64
             os: netbsd
             version: "11.1"
-            install: sudo pkgin -y install git gmake bash curl bison flex llvm clang raylib
-            llvm_config: llvm-config
+            install: sudo pkgin -y install git gmake bash curl bison flex llvm clang
     defaults:
       run:
         shell: cpa.sh {0}
-    env:
-      LLVM_CONFIG: ${{ matrix.llvm_config }}
     steps:
       - uses: actions/checkout@v5
 
@@ -205,17 +202,18 @@ jobs:
           shell: sh
           cpu_count: 4
           memory: 8G
-          environment_variables: LLVM_CONFIG VERSION PKG ODIN_RELEASE NGSPICE NGSPICE_SHA256
+          environment_variables: VERSION PKG ODIN_RELEASE NGSPICE NGSPICE_SHA256
 
       - name: Install packages
         run: ${{ matrix.install }}
 
-      # Odin's own build script, which takes LLVM 17-22; outside the checkout, so it is not
-      # copied back and forth with it
+      # Odin's own build script, which finds llvm-config 17-22 on PATH (OpenBSD keeps it in
+      # /usr/local/llvmNN/bin); outside the checkout, so it is not copied back and forth
       - name: Build Odin
         run: |
-          git clone --quiet --depth 1 --branch "$ODIN_RELEASE" https://github.com/odin-lang/Odin "$HOME/odin"
+          git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$ODIN_RELEASE" https://github.com/odin-lang/Odin "$HOME/odin"
           cd "$HOME/odin"
+          for d in /usr/local/llvm*/bin; do [ -d "$d" ] && PATH="$d:$PATH"; done
           ./build_odin.sh release
           ./odin version
 
