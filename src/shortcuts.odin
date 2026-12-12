@@ -134,6 +134,7 @@ ACTION_INFO := [?]Action_Info {
 	{"help/shortcuts", "Keyboard shortcuts", .Global, false},
 	{"help/settings", "Open settings.edn", .Global, false},
 	{"help/config-folder", "Open the config folder", .Global, false},
+	{"help/config-update", "Check the config files for new and old settings", .Global, false},
 	{"help/diagnostics", "Diagnostics (versions, paths, environment)", .Global, false},
 	{"help/about", "About Vspice", .Global, false},
 }

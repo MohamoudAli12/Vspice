@@ -84,7 +84,7 @@ Drag :: struct {
 
 Dialog_Kind :: enum u8 {
 	None, Open, Open_Results, Save_As, Export_Netlist, Export_CSV, Part_Picker, Part_Edit, Label_Name, Text_Edit,
-	Sim_Command, Axes, Simulator_Pick, Text_View, Shortcuts, Confirm_Close, Message, About, Trace_Edit, Import_Model, Import_Veriloga, Import_Lua, Import_Models, Import_Many, Import_Asc, Import_Netlist, Pick_Program, Appearance, Diagnostics, Import_Repair, Model_Table, Pick_Datasheet, Datasheet_Picture, Datasheet_Save_As, Pdf_Options, Export_Pdf,
+	Sim_Command, Axes, Simulator_Pick, Text_View, Shortcuts, Confirm_Close, Message, About, Trace_Edit, Import_Model, Import_Veriloga, Import_Lua, Import_Models, Import_Many, Import_Asc, Import_Netlist, Pick_Program, Appearance, Diagnostics, Import_Repair, Model_Table, Pick_Datasheet, Datasheet_Picture, Datasheet_Save_As, Pdf_Options, Export_Pdf, Config_Update,
 }
 
 App :: struct {
@@ -705,6 +705,8 @@ run_action :: proc(name: string) {
 		if e := open_text_file(settings_path); len(e) > 0 do message("Settings", e)
 	case "help/config-folder":
 		if e := open_folder(config_dir()); len(e) > 0 do message("Config folder", e)
+	case "help/config-update":
+		config_update_open()
 	case "help/diagnostics":
 		show_diagnostics()
 	case "help/about":
@@ -992,6 +994,7 @@ menu_entries :: proc(name: string) -> []Menu_Entry {
 		other(&items, "Shortcuts (shortcuts.edn)", open, shortcuts_file)
 		other(&items, "Symbols folder", open, user_symbols_dir())
 		act(&items, "Config folder", "help/config-folder")
+		act(&items, "Check for new settings…", "help/config-update")
 		sep(&items)
 		act(&items, "Diagnostics…", "help/diagnostics"); act(&items, "About Vspice", "help/about")
 	}
@@ -1587,6 +1590,8 @@ gui_main :: proc(files: []string) {
 	}
 	app.cur = len(app.docs) - 1 if opened else 0
 	if len(config_errors) > 0 || len(shortcut_errors) > 0 do app_on_settings_changed()
+	// the first start of a new version: settings, actions, themes the files lack or no longer need
+	if !viewer.on do config_update_check()
 	log.infof("GUI ready: %dx%d window, UI scale %.0f%%, theme %s, %d schematic(s)", rl.GetScreenWidth(), rl.GetScreenHeight(), ui_scale * 100, th.name, len(app.docs))
 	shot := os.get_env("VSPICE_SCREENSHOT", context.allocator)
 	frames := 0

@@ -17,6 +17,7 @@ details of a feature, follow the link to the [reference guide](vspice_RG.md).
 - [Simulate without the window](#simulate-without-the-window)
 - [View results from other tools](#view-results-from-other-tools)
 - [Use a simulator that is not on your PATH](#use-a-simulator-that-is-not-on-your-path)
+- [Get the new settings after an update](#get-the-new-settings-after-an-update)
 
 ---
 
@@ -248,3 +249,21 @@ Goal: run a simulator installed somewhere Vspice does not look.
 
 The program is saved in `settings.edn` under `:simulators`, where you can also add another
 SPICE-compatible simulator.
+
+## Get the new settings after an update
+
+Goal: see the settings, shortcuts and themes a new version of Vspice added, and drop the ones it
+no longer uses.
+
+Vspice writes `settings.edn`, `shortcuts.edn` and `themes.edn` once, at the first start. A
+setting your file lacks still works with its built-in value; it is just not in the file.
+
+1. Start the new version. If your files lack something it has, or keep something it dropped,
+   a dialog lists each change: *Add* with its default value and comment, *Remove* for an old
+   one. Built-in themes are added; a theme is removed only if it was built in and no longer is,
+   never one of your own.
+2. Untick what you want to leave as it is, then choose *Apply*. The files are edited in place:
+   your own values, lines and comments stay, and the old files are kept as `settings.edn.bak`,
+   `shortcuts.edn.bak` and `themes.edn.bak`. *Later* asks again at the next start.
+3. What you left unticked is not asked again. *Help › Check for new settings…* lists
+   everything, those too, at any time.
