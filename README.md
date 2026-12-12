@@ -1,6 +1,6 @@
 <p align="center"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="vspice.png">
-  <img src="vspice-light.png" alt="Vspice logo: a red V with an orbit, and the word spice" width="420">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/vspice.svg">
+  <img src="assets/vspice-light.svg" alt="Vspice logo: a red V with an orbit, and the word spice" width="420">
 </picture></p>
 
 # Vspice
