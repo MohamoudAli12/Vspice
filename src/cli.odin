@@ -485,7 +485,7 @@ cli_export_pdf :: proc(path, out: string, args: []string) {
 	d.path = path
 	d.sim_override = sim.id
 	wave_init(&d.wave)
-	wave_load_setup(&d.wave, d.sch.waves)
+	doc_waves_load(d, d.sch.waves)
 	if has_flag(args, "--last-results") {
 		run_load(&d.run, &d.sch, path, 0, sim)
 		if d.run.state == .Failed do cli_fail(EXIT_PROBLEMS, "run", d.run.message)

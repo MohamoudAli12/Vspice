@@ -140,21 +140,14 @@ draw_editor_tabs :: proc(r: Rect, x: ^f32) {
 		e := editor_def(k)
 		if !e.tab.active do continue
 		title := tcat(e.title(), " •" if e.tab.dirty else "")
-		xs := max(fs() + 4, 18)
-		w := min(text_w(title) + xs + 26 * ui_scale, 260 * ui_scale)
-		tr := Rect{x^, r.y + 3, w, r.h - 3}
-		sel := e.tab.shown
-		h := hover(tr)
-		tab_back(tr, sel, h)
-		text_in({tr.x, tr.y, tr.w - xs - 4, tr.h}, fit_text(title, tr.w - xs - 16 * ui_scale), th.fg if sel else th.muted, 0, 0, 10 * ui_scale)
-		xr := Rect{tr.x + tr.w - xs - 4, tr.y + (tr.h - xs) / 2, xs, xs}
-		if tool_button(tcat("tab.x.editor.", itoa(int(k))), xr, "×") || (h && ui.pressed[2]) {
+		switch tab_item(tcat("tab.editor.", itoa(int(k))), r, x, title, e.tab.shown, e.tip()) {
+		case .Close:
 			editor_request_close(k)
 			return
+		case .Open:
+			editor_tab_show(k)
+		case .None:
 		}
-		if h && ui.pressed[0] && !r_contains(xr, ui.mouse) do editor_tab_show(k)
-		if h do tooltip(id_of(tcat("tab.editor.", itoa(int(k)))), e.tip())
-		x^ += w + 2
 	}
 }
 

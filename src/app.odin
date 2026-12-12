@@ -65,7 +65,9 @@ Doc :: struct {
 	run:         Run,
 	sim_override: string,
 	pdf_path:    string, // where its PDF was exported to last ("": its results folder)
-	wave:        Wave_View,
+	wave:        Wave_View, // the waveforms of the shown tab (wave_tabs.odin)
+	wave_tabs:   [dynamic]Wave_Tab, // the waveform tabs (none: one); the shown one's view is in wave
+	wave_tab:    int,
 }
 
 Drag_Kind :: enum u8 {None, Pending, Move, Box, Pan, Comp_Text}
@@ -84,7 +86,7 @@ Drag :: struct {
 
 Dialog_Kind :: enum u8 {
 	None, Open, Open_Results, Save_As, Export_Netlist, Export_CSV, Part_Picker, Part_Edit, Label_Name, Text_Edit,
-	Sim_Command, Axes, Simulator_Pick, Text_View, Shortcuts, Confirm_Close, Message, About, Trace_Edit, Import_Model, Import_Veriloga, Import_Lua, Import_Models, Import_Many, Import_Asc, Import_Netlist, Pick_Program, Appearance, Diagnostics, Import_Repair, Model_Table, Pick_Datasheet, Datasheet_Picture, Datasheet_Save_As, Pdf_Options, Export_Pdf, Config_Update,
+	Sim_Command, Axes, Simulator_Pick, Text_View, Shortcuts, Confirm_Close, Message, About, Trace_Edit, Import_Model, Import_Veriloga, Import_Lua, Import_Models, Import_Many, Import_Asc, Import_Netlist, Pick_Program, Appearance, Diagnostics, Import_Repair, Model_Table, Pick_Datasheet, Datasheet_Picture, Datasheet_Save_As, Pdf_Options, Export_Pdf, Config_Update, Confirm,
 }
 
 App :: struct {
@@ -153,6 +155,7 @@ doc_free :: proc(d: ^Doc) {
 	delete(d.undo); delete(d.redo)
 	delete(d.path); delete(d.place_sym); delete(d.place_value); delete(d.place_lib); delete(d.place_text); delete(d.drag.base); delete(d.sim_override); delete(d.pdf_path)
 	wave_free(&d.wave)
+	wave_tabs_free(d)
 	free(d)
 }
 
@@ -272,7 +275,7 @@ open_file :: proc(path: string) -> bool {
 		d.path = strings.clone(p)
 	}
 	d.fitted = false
-	wave_load_setup(&d.wave, d.sch.waves)
+	doc_waves_load(d, d.sch.waves)
 	recent_add(p)
 	log.infof("opened %s%s", p, fmt.tprintf(" (%d warning(s))", len(warnings)) if len(warnings) > 0 else "")
 	for w in warnings do log.warn(w)
@@ -299,7 +302,7 @@ open_file :: proc(path: string) -> bool {
 }
 
 save_doc :: proc(d: ^Doc, path: string) -> bool {
-	set_str(&d.sch.waves, wave_save_setup(&d.wave))
+	set_str(&d.sch.waves, doc_waves_save(d))
 	sch_embed(&d.sch, dir_of(path))
 	if !write_text(path, sch_to_edn(&d.sch)) {
 		log.errorf("cannot write %s", path)
@@ -400,7 +403,7 @@ sim_run :: proc(d: ^Doc, how := Sim_Start.Run) {
 		return
 	}
 	if d.run.state == .Running do run_stop(&d.run)
-	set_str(&d.sch.waves, wave_save_setup(&d.wave))
+	set_str(&d.sch.waves, doc_waves_save(d))
 	if how != .Run {
 		stale := run_load(&d.run, &d.sch, d.path, d.id, sim)
 		if d.run.state == .Failed {
@@ -432,7 +435,7 @@ run_results :: proc(d: ^Doc) {
 	if !ratings_load(&d.run, &d.sch, sim) do loaded = false
 	d.run.results_waiting = !loaded && raw_busy()
 	if !d.run.results_waiting do run_checks(d)
-	wave_new_run(&d.wave, &d.run, &d.sch, sim, d.run.live_shown)
+	wave_tabs_new_run(d, d.run.live_shown)
 }
 
 run_checks :: proc(d: ^Doc) {
@@ -693,6 +696,19 @@ run_action :: proc(name: string) {
 		wave_add_marker_at_mouse(&d.wave)
 	case "wave/add-pane":
 		wave_add_pane(&d.wave)
+	case "wave/delete-pane":
+		wave_request_delete_pane(wave_menu_pane(&d.wave))
+	case "wave/split-pane":
+		wave_split_pane(&d.wave, wave_menu_pane(&d.wave))
+	case "wave/new-tab":
+		// the waveforms not open: opened, with their one tab; open: a second tab
+		if waves_card_shown(d) || waves_popped_out(d) || viewer.on do wave_tab_new(d)
+		else {
+			app.show_waves = true
+			wave_tabs_ensure(d)
+		}
+	case "wave/close-tab":
+		wave_request_close_tab(d.wave_tab)
 	case "wave/clear":
 		wave_clear(&d.wave)
 	case "wave/export-csv":
@@ -863,6 +879,7 @@ Menu_Entry :: struct {
 }
 
 MENUS := [?]string{"File", "Edit", "Place", "View", "Simulate", "Waveforms", "Help"}
+OPEN_RESULTS :: "Open results (.raw, .csv)…" // File › (the schematics' window and the viewer's)
 VIEWER_MENUS := [?]string{"File", "View", "Waveforms", "Help"}
 
 // The menu bar's menus: the waveform viewer has those of the waveforms.
@@ -882,14 +899,13 @@ menu_entries :: proc(name: string) -> []Menu_Entry {
 	sep :: proc(items: ^[dynamic]Menu_Entry) {append(items, Menu_Entry{item = "-"})}
 	if viewer.on do switch name {
 	case "File":
-		act(&items, "Open results…", "file/open-results"); act(&items, "Reload", "file/reload", enabled = len(d.path) > 0)
+		act(&items, OPEN_RESULTS, "file/open-results"); act(&items, "Reload", "file/reload", enabled = len(d.path) > 0)
 		sep(&items)
 		act(&items, "Export waveforms (CSV)…", "wave/export-csv")
 		sep(&items)
 		act(&items, "Close", "file/close"); act(&items, "Quit", "file/quit")
 		return items[:]
 	case "View":
-		if viewer.linked do act(&items, "Back into the schematic's window", "wave/pop-out")
 		act(&items, "Full screen", "view/full-screen")
 		sep(&items)
 		act(&items, "Appearance (scale, text size)…", "view/appearance")
@@ -903,7 +919,7 @@ menu_entries :: proc(name: string) -> []Menu_Entry {
 	}
 	switch name {
 	case "File":
-		act(&items, "New", "file/new"); act(&items, "Open…", "file/open"); act(&items, "Open results (.raw, .csv)…", "file/open-results")
+		act(&items, "New", "file/new"); act(&items, "Open…", "file/open"); act(&items, OPEN_RESULTS, "file/open-results")
 		append(&items, Menu_Entry{item = "Open recent\t▸", sub = proc(i: int) {
 			recent := pref_list("recent")
 			switch {
@@ -939,7 +955,7 @@ menu_entries :: proc(name: string) -> []Menu_Entry {
 		sep(&items)
 		act(&items, "Waveforms", "view/toggle-waves", checked = app.show_waves); act(&items, "Move the waveforms", "view/next-layout")
 		if S.parts_sidebar do act(&items, "Parts sidebar", "view/parts-sidebar", checked = pref_bool("parts-sidebar", true)) // (on in settings.edn)
-		act(&items, "Waveforms in their own window", "wave/pop-out", checked = waves_popped_out(d)); act(&items, "Full screen", "view/full-screen")
+		act(&items, "Full screen", "view/full-screen") // (the waveforms in their own window: the Waveforms menu)
 		sep(&items)
 		act(&items, "Netlist", "view/netlist"); act(&items, "Simulator log", "view/log")
 		sep(&items)
@@ -965,10 +981,14 @@ menu_entries :: proc(name: string) -> []Menu_Entry {
 		act(&items, "Simulators and their programs…", "sim/simulator")
 	case "Waveforms":
 		// the waveforms (view/fit fits whatever the mouse is over, here the menu)
-		fit := "Fit"
-		if ks := action_keys_text("view/fit"); len(ks) > 0 do fit = tcat(fit, "\t", ks)
-		other(&items, fit, proc(_: string) {wave_fit(&doc().wave)})
-		act(&items, "Previous zoom", "wave/zoom-back"); act(&items, "Add plot pane", "wave/add-pane"); act(&items, "Cursor 1", "wave/cursor1"); act(&items, "Cursor 2", "wave/cursor2")
+		other(&items, action_item("Fit", "view/fit"), proc(_: string) {wave_fit(&doc().wave)})
+		act(&items, "New waveform tab", "wave/new-tab")
+		act(&items, "Close waveform tab", "wave/close-tab")
+		sep(&items)
+		act(&items, "Previous zoom", "wave/zoom-back"); act(&items, "Add plot pane", "wave/add-pane")
+		act(&items, "Delete plot pane", "wave/delete-pane")
+		act(&items, "Split by trace", "wave/split-pane", enabled = wave_pane_stepped(&d.wave, wave_menu_pane(&d.wave)))
+		act(&items, "Cursor 1", "wave/cursor1"); act(&items, "Cursor 2", "wave/cursor2")
 		act(&items, "Marker at the mouse", "wave/marker"); act(&items, "Next analysis", "wave/next-plot")
 		sep(&items)
 		wp := wave_menu_pane(&d.wave)
@@ -1258,32 +1278,21 @@ draw_tabs :: proc(r: Rect, strip := true) {
 	x := r.x + CARD_GAP * ui_scale
 	for d, i in app.docs {
 		title := doc_title(d)
-		xs := max(fs() + 4, 18) // the close box, as big as the text
-		w := min(text_w(title) + xs + 26 * ui_scale, 260 * ui_scale)
-		tr := Rect{x, r.y + 3, w, r.h - 3}
 		sel := i == app.cur && !editor_tab_shown()
-		h := hover(tr)
-		tab_back(tr, sel, h, {} if strip else th.s_bg) // on the card: the schematic's colour
-		text_in({tr.x, tr.y, tr.w - xs - 4, tr.h}, fit_text(title, tr.w - xs - 16 * ui_scale), th.fg if sel else th.muted, 0, 0, 10 * ui_scale)
-		xr := Rect{tr.x + tr.w - xs - 4, tr.y + (tr.h - xs) / 2, xs, xs}
-		if tool_button(tcat("tab.x.", itoa(d.id)), xr, "×") {
+		// on the card: the schematic's colour
+		switch tab_item(tcat("tab.", itoa(d.id)), r, &x, title, sel, d.path if len(d.path) > 0 else "not saved yet", {} if strip else th.s_bg) {
+		case .Close:
 			request_close(i)
 			return
-		}
-		if h && ui.pressed[0] && !r_contains(xr, ui.mouse) {
+		case .Open:
 			app.cur = i
 			editor_tabs_leave(title)
+		case .None:
 		}
-		if h && ui.pressed[2] {
-			request_close(i)
-			return
-		}
-		if h do tooltip(id_of(tcat("tab", itoa(d.id))), d.path if len(d.path) > 0 else "not saved yet")
-		x += w + 2
 	}
 	draw_editor_tabs(r, &x)
 	if viewer.on {
-		if tool_button("tab.new", {x + 2, r.y + 3, r.h - 3, r.h - 3}, "+", true, false, "Open results (.raw, .csv)") do run_action("file/open-results")
+		if tool_button("tab.new", {x + 2, r.y + 3, r.h - 3, r.h - 3}, "+", true, false, with_keys(OPEN_RESULTS, "file/open-results")) do run_action("file/open-results")
 	} else if tool_button("tab.new", {x + 2, r.y + 3, r.h - 3, r.h - 3}, "+", true, false, "New schematic") do run_action("file/new")
 }
 
@@ -1336,10 +1345,8 @@ draw_main :: proc(rect: Rect) {
 		return
 	}
 	d := doc()
-	has_waves := app.show_waves && S.show_waves != .Never
+	has_waves := waves_card_shown(d)
 	popped := waves_popped_out(d)
-	if S.show_waves == .After_Run && len(d.run.plots) == 0 && len(d.wave.panes) <= 1 && wave_trace_count(&d.wave) == 0 do has_waves = false
-	if popped do has_waves = false // they are in their own window
 	// cards on the window's colour, CARD_GAP apart: the parts on the left, the schematic and
 	// its waveforms
 	g := CARD_GAP * ui_scale
@@ -1458,6 +1465,7 @@ draw_main :: proc(rect: Rect) {
 	}
 	draw_schematic(d, sr)
 	card_corners(sch_card)
+	id := d.id // (d itself is freed when its tab's × closes it)
 	{
 		fh := min(sch_head.h, fs() + 10)
 		fr := cut_right(&sch_head, text_w("Fit") + 22 * ui_scale)
@@ -1474,6 +1482,8 @@ draw_main :: proc(rect: Rect) {
 		draw_tabs(tabs, false)
 		pop_clip()
 	}
+	// (a tab's × may have just closed d: its waveforms are not drawn)
+	if doc_index(id) < 0 do return
 	if has_waves {
 		draw_waves(d, wr, wave_head)
 		card_corners(wave_card)
@@ -1488,6 +1498,15 @@ schematic_subtitle :: proc(d: ^Doc) -> string {
 }
 
 // The line under the waveform card's title: the run's state, what is plotted.
+// The waveforms' card in the main window: shown (View › Waveforms), unless settings.edn shows it
+// only after a run and there is nothing to show yet, or they are in their own window. (Tabs
+// made before a run, Waveforms › New waveform tab: shown, to probe into after it.)
+waves_card_shown :: proc(d: ^Doc) -> bool {
+	if !app.show_waves || S.show_waves == .Never || waves_popped_out(d) do return false
+	if S.show_waves == .After_Run && len(d.run.plots) == 0 && len(d.wave.panes) <= 1 && wave_trace_count(&d.wave) == 0 && len(d.wave_tabs) == 0 do return false
+	return true
+}
+
 waves_subtitle :: proc(d: ^Doc) -> string {
 	switch d.run.state {
 	case .Running: return "simulating …"
@@ -1632,7 +1651,7 @@ gui_main :: proc(files: []string) {
 			// the results written so far, drawn as they come
 			if appeared, changed := run_live(&d.run); appeared && !d.run.live_shown {
 				d.run.live_shown = true
-				wave_new_run(&d.wave, &d.run, &d.sch, doc_sim(d))
+				wave_tabs_new_run(d)
 				if S.show_waves != .Never do app.show_waves = true
 			} else if appeared || changed do d.wave.dirty = true
 			if d.run.state == .Running do idle_redraw_at(rl.GetTime() + 0.1) // the elapsed time

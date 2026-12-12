@@ -89,21 +89,28 @@ X_Axis :: struct {
 	drag_x1: f64,
 }
 
+// A cursor, a marker and the selection are on a run of their trace (trace_run): 0 the run the
+// trace shows, k ≥ 1 its other run t.runs[k-1] (a .step's vgs=4).
 Cursor :: struct {
 	on:    bool,
 	x:     f64,
 	pane:  int,
 	trace: int,
+	run:   int,
 }
 
 Marker :: struct {
 	pane, trace: int,
+	run:         int,
 	x:           f64,
 }
 
 Wave_Sel :: struct {
 	pane, trace: int,
+	run:         int,
 }
+
+SEL_NONE :: Wave_Sel{-1, -1, 0}
 
 Wave_Drag :: enum u8 {None, Zoom, Pan, Cursor1, Cursor2}
 
@@ -126,6 +133,8 @@ Wave_View :: struct {
 	sel:        Wave_Sel,
 	dirty:      bool,
 	next_color: int,
+	hover:      Wave_Sel, // the run under the mouse (pane -1: none), drawn thick
+	run_hidden: [dynamic]string, // the .step runs not shown, by their value ("vgs=4"; owned)
 	drag:       Wave_Drag,
 	drag_start: [2]f32,
 	drag_pane:  int,
@@ -143,7 +152,8 @@ wave_init :: proc(w: ^Wave_View) {
 	w.panes = make([dynamic]Pane)
 	append(&w.panes, Pane{auto_y = true})
 	w.auto_x = true
-	w.sel = {-1, -1}
+	w.sel = SEL_NONE
+	w.hover = SEL_NONE
 	w.plot_idx = -1
 	w.swapped = -1
 }
@@ -204,7 +214,7 @@ wave_add_fft :: proc(w: ^Wave_View, expr: string) {
 	append(&w.panes[pi].traces, Trace{expr = strings.clone(expr), color = w.next_color})
 	w.next_color += 1
 	w.active = pi
-	w.sel = {pi, 0}
+	w.sel = {pi, 0, 0}
 	w.dirty = true
 }
 
@@ -237,7 +247,7 @@ wave_clear_panes :: proc(w: ^Wave_View) {
 	clear(&w.panes)
 	clear(&w.markers)
 	w.cursors = {}
-	w.sel = {-1, -1}
+	w.sel = SEL_NONE
 }
 
 wave_free :: proc(w: ^Wave_View) {
@@ -246,6 +256,8 @@ wave_free :: proc(w: ^Wave_View) {
 	axis_free(&w.axis)
 	delete(w.plot_kind)
 	delete(w.markers)
+	for s in w.run_hidden do delete(s)
+	delete(w.run_hidden)
 }
 
 wave_mark_dirty :: proc(w: ^Wave_View) {w.dirty = true}
@@ -264,7 +276,7 @@ wave_clear :: proc(w: ^Wave_View) {
 	w.next_color = 0
 }
 
-wave_select_none :: proc(w: ^Wave_View) {w.sel = {-1, -1}}
+wave_select_none :: proc(w: ^Wave_View) {w.sel = SEL_NONE}
 
 is_current_expr :: proc(e: string) -> bool {
 	u := strings.trim_left(upper(e), "-+ ")
@@ -313,14 +325,14 @@ wave_add_trace :: proc(w: ^Wave_View, expr: string, new_pane: bool) {
 	}
 	p := &w.panes[pi]
 	for t, i in p.traces do if strings.equal_fold(t.expr, expr) {
-		w.sel = {pi, i}
+		w.sel = {pi, i, 0}
 		return
 	}
 	append(&p.traces, Trace{expr = strings.clone(expr), color = w.next_color})
 	w.next_color += 1
 	p.auto_y = true
 	w.active = pi
-	w.sel = {pi, len(p.traces) - 1}
+	w.sel = {pi, len(p.traces) - 1, 0}
 	w.dirty = true
 }
 
@@ -349,21 +361,81 @@ wave_delete_selected :: proc(w: ^Wave_View) {
 		else if c.trace > s.trace do c.trace -= 1
 	}
 	if len(p.traces) == 0 && (len(w.panes) > 1 || p.fft != nil) {
-		pane_free(p)
-		ordered_remove(&w.panes, s.pane)
-		if len(w.panes) == 0 do append(&w.panes, Pane{auto_y = true})
-		for i := len(w.markers) - 1; i >= 0; i -= 1 {
-			if w.markers[i].pane == s.pane do ordered_remove(&w.markers, i)
-			else if w.markers[i].pane > s.pane do w.markers[i].pane -= 1
-		}
-		for &c in w.cursors {
-			if c.pane == s.pane {c.pane = 0; c.trace = -1} else if c.pane > s.pane do c.pane -= 1
-		}
+		wave_delete_pane(w, s.pane)
+		return
 	}
-	p2 := clamp(s.pane, 0, len(w.panes) - 1)
+	w.active = s.pane
+	p.auto_y = true
+	w.sel = SEL_NONE
+}
+
+// Pane pi and its traces, markers and cursors taken away (the last pane: an empty one in its place).
+wave_delete_pane :: proc(w: ^Wave_View, pi: int) {
+	if pi < 0 || pi >= len(w.panes) do return
+	pane_free(&w.panes[pi])
+	ordered_remove(&w.panes, pi)
+	if len(w.panes) == 0 do append(&w.panes, Pane{auto_y = true})
+	for i := len(w.markers) - 1; i >= 0; i -= 1 {
+		if w.markers[i].pane == pi do ordered_remove(&w.markers, i)
+		else if w.markers[i].pane > pi do w.markers[i].pane -= 1
+	}
+	for &c in w.cursors {
+		if c.pane == pi {c.pane = 0; c.trace = -1} else if c.pane > pi do c.pane -= 1
+	}
+	p2 := clamp(pi, 0, len(w.panes) - 1)
 	w.active = p2
 	w.panes[p2].auto_y = true
-	w.sel = {-1, -1}
+	w.sel = SEL_NONE
+	w.dirty = true
+}
+
+// Pane pi's traces each in a pane of its own, after it (its first trace stays): a .step family
+// of curves per pane, named at their ends. Markers, cursors and the selection go with them.
+wave_split_pane :: proc(w: ^Wave_View, pi: int) {
+	if pi < 0 || pi >= len(w.panes) || w.panes[pi].fft != nil do return
+	n := len(w.panes[pi].traces)
+	if n < 2 do return
+	moved := w.panes[pi].traces[1:]
+	for k in 0 ..< len(moved) {
+		q := Pane{auto_y = true, log_y = w.panes[pi].log_y}
+		append(&q.traces, moved[k])
+		inject_at(&w.panes, pi + 1 + k, q)
+	}
+	resize(&w.panes[pi].traces, 1)
+	w.panes[pi].auto_y = true
+	// where pane pi's trace ti, or a later pane, is now
+	to :: proc(pane, trace, pi, n: int) -> (int, int) {
+		if pane > pi do return pane + n - 1, trace
+		if pane == pi && trace >= 1 do return pi + trace, 0
+		return pane, trace
+	}
+	for &m in w.markers do m.pane, m.trace = to(m.pane, m.trace, pi, n)
+	for &c in w.cursors do c.pane, c.trace = to(c.pane, c.trace, pi, n)
+	w.sel.pane, w.sel.trace = to(w.sel.pane, w.sel.trace, pi, n)
+	if w.active > pi do w.active += n - 1
+	w.dirty = true
+}
+
+// Whether pane pi has two or more traces with named .step runs (Split by trace is offered).
+wave_pane_stepped :: proc(w: ^Wave_View, pi: int) -> bool {
+	if pi < 0 || pi >= len(w.panes) do return false
+	n := 0
+	for &t in w.panes[pi].traces do if runs_named(&t) do n += 1
+	return n >= 2
+}
+
+// Delete pane pi of the shown waveforms, asked first when it has traces.
+wave_request_delete_pane :: proc(pi: int) {
+	@(static) pane: int
+	w := &doc().wave
+	if pi < 0 || pi >= len(w.panes) do return
+	n := len(w.panes[pi].traces)
+	if n == 0 {
+		wave_delete_pane(w, pi)
+		return
+	}
+	pane = pi
+	confirm("Delete the pane", fmt.tprintf("Delete pane %d and its %d trace%s?", pi + 1, n, "" if n == 1 else "s"), "Delete", proc() {wave_delete_pane(&doc().wave, pane)})
 }
 
 wave_fit :: proc(w: ^Wave_View) {
@@ -446,6 +518,7 @@ wave_toggle_cursor :: proc(w: ^Wave_View, k: int) {
 	c.on = true
 	c.pane = w.sel.pane if w.sel.pane >= 0 else w.active
 	c.trace = w.sel.trace if w.sel.pane >= 0 else (0 if c.pane < len(w.panes) && len(w.panes[c.pane].traces) > 0 else -1)
+	c.run = w.sel.run if w.sel.pane >= 0 else 0
 	c.x = math.nan_f64() // placed when the axis is known
 }
 
@@ -454,10 +527,9 @@ wave_mouse_pane := -1
 
 wave_add_marker_at_mouse :: proc(w: ^Wave_View) {
 	if wave_mouse_pane < 0 || wave_mouse_pane >= len(w.panes) do return
-	p := &w.panes[wave_mouse_pane]
-	if len(p.traces) == 0 do return
-	tr := w.sel.trace if w.sel.pane == wave_mouse_pane && w.sel.trace >= 0 else 0
-	append(&w.markers, Marker{pane = wave_mouse_pane, trace = tr, x = wave_mouse_x})
+	if len(w.panes[wave_mouse_pane].traces) == 0 do return
+	tr, run := wave_run_at_mouse(w, wave_mouse_pane)
+	wave_place(w, 0, wave_mouse_pane, tr, run, wave_mouse_x)
 }
 
 // The plots the viewer lists, by index into r.plots. With :step-runs :together, of a .step run's
@@ -514,7 +586,7 @@ wave_refit_plot_traces :: proc(w: ^Wave_View, r: ^Run, sch: ^Schematic, sim: ^Si
 			trace_free_data(&p.traces[i])
 			delete(p.traces[i].expr)
 			ordered_remove(&p.traces, i)
-			w.sel = {-1, -1}
+			w.sel = SEL_NONE
 		}
 	}
 	for e in r.plot_traces {
@@ -531,8 +603,8 @@ wave_is_plot_trace :: proc(r: ^Run, expr: string) -> bool {
 
 // Where the trace of expr is (not in a spectrum pane): {-1, -1} if it is not shown.
 wave_find_trace :: proc(w: ^Wave_View, expr: string) -> Wave_Sel {
-	for &p, pi in w.panes do if p.fft == nil do for t, ti in p.traces do if strings.equal_fold(t.expr, expr) do return {pi, ti}
-	return {-1, -1}
+	for &p, pi in w.panes do if p.fft == nil do for t, ti in p.traces do if strings.equal_fold(t.expr, expr) do return {pi, ti, 0}
+	return SEL_NONE
 }
 
 @(private = "file")
@@ -540,16 +612,24 @@ wave_trace_shown :: proc(w: ^Wave_View, expr: string) -> bool {return wave_find_
 
 // A run finished, or its first plots were written (run_live): show its results. shown: the run's
 // plots were shown while it ran (its traces, probed meanwhile, stay).
-wave_new_run :: proc(w: ^Wave_View, r: ^Run, sch: ^Schematic, sim: ^Simulator_Def, shown := false) {
-	w.table = TABLE_NONE
-	if !S.w_keep_traces && !shown do wave_clear(w)
-	// the same kind of analysis as before, else the first that is not an operating point
+// The plot of r to show in w: the same kind of analysis as before, else the first that is not
+// an operating point (-1: none).
+wave_plot_of_kind :: proc(w: ^Wave_View, r: ^Run) -> int {
 	idx := -1
 	if len(w.plot_kind) > 0 do for &p, i in r.plots do if plot_kind(&p) == w.plot_kind && plot_listed(&p) && idx < 0 do idx = i
 	if idx < 0 do for &p, i in r.plots do if plot_kind(&p) != "op" && plot_listed(&p) && idx < 0 do idx = i
 	if idx < 0 && len(r.plots) > 0 do idx = 0
+	return idx
+}
+
+// plot_traces: the traces of the .plot directives added (the shown tab's view; the others:
+// none, they are the user's own)
+wave_new_run :: proc(w: ^Wave_View, r: ^Run, sch: ^Schematic, sim: ^Simulator_Def, shown := false, plot_traces := true) {
+	w.table = TABLE_NONE
+	if !S.w_keep_traces && !shown do wave_clear(w)
+	idx := wave_plot_of_kind(w, r)
 	// .plot directives: the analysis they can be shown in
-	idx = plot_pick(r, sch, sim, idx)
+	if plot_traces do idx = plot_pick(r, sch, sim, idx)
 	kind_changed := idx >= 0 && plot_kind(&r.plots[idx]) != w.plot_kind
 	w.plot_idx = idx
 	if idx >= 0 do set_str(&w.plot_kind, plot_kind(&r.plots[idx]))
@@ -563,7 +643,7 @@ wave_new_run :: proc(w: ^Wave_View, r: ^Run, sch: ^Schematic, sim: ^Simulator_De
 		p.auto_y = true
 		if p.fft != nil do p.fft.ax.auto_x = true
 	}
-	wave_refit_plot_traces(w, r, sch, sim)
+	if plot_traces do wave_refit_plot_traces(w, r, sch, sim)
 }
 
 // Re-evaluates every trace against the current plot.
@@ -853,19 +933,79 @@ RUN_WIDTH :: 0.8
 // The colour of the j-th other run of a .step under trace t. With one such trace in the pane every
 // run gets a colour of its own, as LTspice draws a .step (the chosen run keeps the trace's colour,
 // the others take the rest of the palette in turn). With several whose runs differ, each run a
-// shade of its trace's colour, from lighter to darker: the runs stay apart and stay with their
+// shade of its trace's colour, from darker to lighter in the order of the step's values (the
+// trace's own run among them, as the legend's key): the runs stay apart and stay with their
 // trace. A trace the same in every run (the input source) is no other one.
 run_color :: proc(p: ^Pane, t: ^Trace, j: int) -> Color {
+	if runs_shaded(p) do return run_shade(trace_color(t.color), run_rank(t, j + 1), trace_run_count(t))
+	return trace_color(t.color + 1 + j %% (len(th.traces) - 1))
+}
+
+// Where run k of t (Cursor.run) comes in the order of the step's values: its plot's place
+// among its runs' plots.
+run_rank :: proc(t: ^Trace, k: int) -> int {
+	plot_of :: proc(t: ^Trace, k: int) -> int {return t.runs[k - 1].plot if k >= 1 && k <= len(t.runs) else t.plot}
+	n := 0
+	for o in 0 ..< trace_run_count(t) do if plot_of(t, o) < plot_of(t, k) do n += 1
+	return n
+}
+
+// Shade j of n of colour c, from darker (0) to lighter (n - 1).
+run_shade :: proc(c: Color, j, n: int) -> Color {
+	s := 2 * f32(j) / f32(max(n - 1, 1)) - 1 // −1 … 1
+	if s >= 0 do return mix(c, {255, 255, 255, 255}, 0.6 * s)
+	return mix(c, {0, 0, 0, 255}, -0.5 * s)
+}
+
+// Whether the pane's runs take shades of their trace's colour (several traces that vary), not
+// colours of their own (run_color).
+runs_shaded :: proc(p: ^Pane) -> bool {
 	stepped := 0
 	for &o in p.traces do if !o.hidden && o.varies do stepped += 1
-	n := len(th.traces)
-	if stepped > 1 || n < 2 {
-		c := trace_color(t.color)
-		s := 2 * f32(j) / f32(max(len(t.runs) - 1, 1)) - 1 // −1 … 1
-		if s >= 0 do return mix(c, {255, 255, 255, 255}, 0.6 * s)
-		return mix(c, {0, 0, 0, 255}, -0.5 * s)
-	}
-	return trace_color(t.color + 1 + j %% (n - 1))
+	return stepped > 1 || len(th.traces) < 2
+}
+
+// Run k of trace t (Cursor.run): 0 the run it shows, k ≥ 1 its other run t.runs[k-1]; one
+// the trace no longer has (fewer runs after a new one): the run it shows.
+trace_run :: proc(w: ^Wave_View, t: ^Trace, k: int) -> (x, y, ph: []f64, label: string) {
+	if k < 1 || k > len(t.runs) do return w.x, t.y, t.ph, t.label
+	c := &t.runs[k - 1]
+	return c.x, c.y, c.ph, c.label
+}
+
+trace_run_count :: proc(t: ^Trace) -> int {return 1 + len(t.runs)}
+
+trace_run_color :: proc(p: ^Pane, t: ^Trace, k: int) -> Color {
+	if k >= 1 && k <= len(t.runs) do return run_color(p, t, k - 1)
+	// its own run: the trace's colour, or its shade among its runs'
+	if len(t.runs) > 0 && runs_shaded(p) do return run_shade(trace_color(t.color), run_rank(t, 0), trace_run_count(t))
+	return trace_color(t.color)
+}
+
+// The value of run k of t at x.
+trace_run_at :: proc(w: ^Wave_View, t: ^Trace, k: int, x: f64) -> f64 {
+	rx, ry, _, _ := trace_run(w, t, k)
+	return interp(rx, ry, x)
+}
+
+// A run's name for the read-outs: "Id(M2) · vgs=4" (the trace's name when its runs are not named).
+trace_run_name :: proc(w: ^Wave_View, t: ^Trace, k: int) -> string {
+	_, _, _, lab := trace_run(w, t, k)
+	if !runs_named(t) || len(lab) == 0 do return t.expr
+	return tcat(t.expr, " · ", lab)
+}
+
+// Whether the runs of a .step's value are shown (the step key hides them).
+wave_run_shown :: proc(w: ^Wave_View, label: string) -> bool {
+	return len(label) == 0 || !slice.contains(w.run_hidden[:], label)
+}
+
+wave_run_toggle :: proc(w: ^Wave_View, label: string) {
+	if i, found := slice.linear_search(w.run_hidden[:], label); found {
+		delete(w.run_hidden[i])
+		ordered_remove(&w.run_hidden, i)
+	} else do append(&w.run_hidden, strings.clone(label))
+	for &p in w.panes do p.auto_y = true
 }
 
 trace_label :: proc(t: ^Trace) -> string {
@@ -1102,21 +1242,24 @@ ticks_lin :: proc(lo, hi: f64, n: int) -> []f64 {
 // none: a row of their own at the top of r.
 draw_waves :: proc(d: ^Doc, r: Rect, head := Rect{}) {
 	w := &d.wave
-	if w.dirty && (d.run.state != .Running || d.run.live_shown) do wave_eval(w, d) // (a run that goes: its results so far, run_live)
 	fsz := S.w_font_size * ui_scale
 	hdr, body := head, r
-	if head.w > 0 {
-		draw_wave_header(d, hdr, false)
+	if head.w <= 0 {
+		// header: analysis choice and buttons, a row of their own
+		hdr = Rect{r.x, r.y, r.w, fsz + 12}
+		body = Rect{r.x, r.y + hdr.h, r.w, r.h - hdr.h}
 	}
 	fill(r, th.w_bg)
 	push_clip(r)
 	defer pop_clip()
-	if head.w <= 0 {
-		// header: analysis choice and buttons
-		hdr = Rect{r.x, r.y, r.w, fsz + 12}
-		body = Rect{r.x, r.y + hdr.h, r.w, r.h - hdr.h}
-		draw_wave_header(d, hdr)
-	}
+	// the tabs first: the tab picked is the one evaluated and drawn
+	body = draw_wave_tabs(d, body)
+	if w.dirty && (d.run.state != .Running || d.run.live_shown) do wave_eval(w, d) // (a run that goes: its results so far, run_live)
+	if head.w > 0 {
+		pop_clip()
+		draw_wave_header(d, hdr, false) // (in the card's header, outside r)
+		push_clip(r)
+	} else do draw_wave_header(d, hdr)
 	if w.table != TABLE_NONE {
 		rows := wave_table_rows(&d.run, w.table)
 		if len(rows) > 0 {
@@ -1145,7 +1288,26 @@ draw_waves :: proc(d: ^Doc, r: Rect, head := Rect{}) {
 	paint_waves(d, body, fsz, true)
 	// cursor readout
 	if w.cursors[0].on || w.cursors[1].on do draw_cursor_box(w, body, fsz, true)
+	draw_pane_close(w)
 	wave_interact(d, w)
+}
+
+// A × at the top right of the pane under the mouse (two or more panes), in its legend's row
+// (paint_waves' leg_h): deletes it.
+@(private = "file")
+draw_pane_close :: proc(w: ^Wave_View) {
+	if len(w.panes) < 2 || w.drag != .None do return
+	leg: f32 = S.w_font_size * ui_scale + 8 if S.w_legend else 0
+	for p, pi in w.panes {
+		pr := p.rect
+		if !hover({pr.x, pr.y - leg, pr.w, pr.h + leg}) do continue
+		xs := leg - 4 if leg > 0 else fs() + 4
+		xr := Rect{pr.x + pr.w - xs, pr.y - leg + 2, xs, xs} if leg > 0 else Rect{pr.x + pr.w - xs - 4, pr.y + 4, xs, xs}
+		fill_round(xr, alpha(th.w_bg, 220), 4)
+		if hover(xr) do wave_box_grab = true // (the plot under it takes no click)
+		if tool_button(tcat("wave.pane.x.", itoa(pi)), xr, "", true, false, with_keys("Delete this pane", "wave/delete-pane"), th.w_text, .Cross) do wave_request_delete_pane(pi)
+		return
+	}
 }
 
 // The panes of the waveform viewer in body, with their axes, traces, legends, markers and
@@ -1159,6 +1321,13 @@ paint_waves :: proc(d: ^Doc, body: Rect, fsz: f32, live: bool) {
 	lm := fsz * 5.2
 	rm := fsz * 4.2 if bode && !split else fsz * 1.2
 	for &p in w.panes do if pane_axes(w, &p).dual do rm = fsz * 4.2
+	// room for the runs' names at their ends (draw_run_ends)
+	for pi in 0 ..< len(w.panes) do if t := run_ends_trace(w, pi); t >= 0 {
+		for k in 0 ..< trace_run_count(&w.panes[pi].traces[t]) {
+			_, _, _, lab := trace_run(w, &w.panes[pi].traces[t], k)
+			rm = max(rm, text_w(lab, fsz) + fsz * 1.4)
+		}
+	}
 	bm := fsz * 2.2
 	np := len(w.panes)
 	ph := (body.h - bm) / f32(np)
@@ -1293,32 +1462,37 @@ paint_waves :: proc(d: ^Doc, body: Rect, fsz: f32, live: bool) {
 		// traces
 		push_clip(plot)
 		lw := S.w_line_width // screen pixels, not scaled: thin clean traces as in zapped
+		focus := wave_focus(w, pi) if live else -1
 		for &t, ti in p.traces {
 			if t.hidden || t.y == nil do continue
-			col := trace_color(t.color)
-			wid := lw
-			if live && w.sel.pane == pi && w.sel.trace == ti do wid = S.w_line_hover
 			ty0, ty1, tlg := trace_y_range(p, axes, t)
-			// the other runs of a .step under it, fainter
-			for c, j in t.runs {
-				cc := run_color(p, &t, j)
-				polyline(trace_points(w, c.y, plot, ty0, ty1, tlg, c.x), wid * RUN_WIDTH, cc)
-				if c.ph != nil && bode && !split {
-					pp := trace_points(w, c.ph, plot, p.p0, p.p1, xs_in = c.x)
-					if S.w_phase_dashed do dash_line(pp, wid * RUN_WIDTH * 0.8, cc)
-					else do polyline(pp, wid * RUN_WIDTH * 0.8, cc)
+			named := runs_named(&t)
+			// another trace in focus: this one faded
+			faded := focus >= 0 && ti != focus && t.varies
+			// its runs: the other runs of a .step under it (thinner), then the one it shows
+			for k := trace_run_count(&t) - 1; k >= 0; k -= 1 {
+				rx, ry, rph, lab := trace_run(w, &t, k)
+				if !wave_run_shown(w, lab) do continue
+				col := trace_run_color(p, &t, k)
+				if faded do col = alpha(col, 90)
+				wid := lw if k == 0 else lw * RUN_WIDTH
+				// the selected run, and the one under the mouse: thick (no named runs: the trace's)
+				sel := w.sel.pane == pi && w.sel.trace == ti && (w.sel.run == k || !named)
+				hov := named && w.hover.pane == pi && w.hover.trace == ti && w.hover.run == k
+				if live && (sel || hov) do wid = S.w_line_hover
+				pts := trace_points(w, ry, plot, ty0, ty1, tlg, rx)
+				if len(pts) >= 2 do polyline(pts, wid, col)
+				else if len(pts) == 1 do disc(pts[0], wid, col)
+				if rph != nil && bode && !split {
+					pp := trace_points(w, rph, plot, p.p0, p.p1, xs_in = rx)
+					if S.w_phase_dashed do dash_line(pp, wid * 0.8, col)
+					else do polyline(pp, wid * 0.8, col)
 				}
-			}
-			pts := trace_points(w, t.y, plot, ty0, ty1, tlg)
-			if len(pts) >= 2 do polyline(pts, wid, col)
-			else if len(pts) == 1 do disc(pts[0], wid, col)
-			if t.ph != nil && bode && !split {
-				pp := trace_points(w, t.ph, plot, p.p0, p.p1)
-				if S.w_phase_dashed do dash_line(pp, wid * 0.8, col)
-				else do polyline(pp, wid * 0.8, col)
 			}
 		}
 		pop_clip()
+		// the runs of the trace in focus (or of the pane's one stepped trace) named at their ends
+		draw_run_ends(w, pi, plot, axes, fsz)
 		if phr.h > 0 do draw_phase_plot(w, p, phr, fsz, pi if live else -1)
 		// legend
 		if S.w_legend {
@@ -1337,16 +1511,19 @@ paint_waves :: proc(d: ^Doc, body: Rect, fsz: f32, live: bool) {
 		for mk in w.markers {
 			if mk.pane != pi || mk.trace < 0 || mk.trace >= len(p.traces) do continue
 			t := &p.traces[mk.trace]
-			if t.y == nil do continue
-			y := interp(w.x, t.y, mk.x)
+			_, _, _, rlab := trace_run(w, t, mk.run)
+			if t.y == nil || !wave_run_shown(w, rlab) do continue
+			y := trace_run_at(w, t, mk.run, mk.x)
 			sx := x_to_scr(w, plot, mk.x)
 			my0, my1, mlg := trace_y_range(p, axes, t^)
 			sy := y_to_scr(plot, y, my0, my1, mlg)
 			if sx < plot.x || sx > plot.x + plot.w do continue
-			col := trace_color(t.color)
+			col := trace_run_color(p, t, mk.run)
 			disc({sx, sy}, S.w_marker_radius * ui_scale, th.w_marker)
 			disc({sx, sy}, S.w_marker_radius * ui_scale * 0.55, col)
 			lab := fmt.tprintf("%s, %s", fmt_eng(mk.x, w.x_unit, 4), fmt_eng(y, t.unit, 4))
+			// on a .step's run: which one
+			if runs_named(t) do lab = tcat(trace_run_name(w, t, mk.run), " · ", lab)
 			lw2 := text_w(lab, fsz)
 			lx := sx + 8
 			if lx + lw2 > plot.x + plot.w do lx = sx - 8 - lw2
@@ -1370,7 +1547,7 @@ paint_waves :: proc(d: ^Doc, body: Rect, fsz: f32, live: bool) {
 			if phr.h > 0 do line(sx, phr.y, sx, phr.y + phr.h, col, 1.5 * ui_scale)
 			draw_text(fmt.tprintf("%d", k + 1), sx + 3, plot.y + 2, col, fsz)
 			if c.trace >= 0 && c.trace < len(p.traces) && p.traces[c.trace].y != nil {
-				y := interp(w.x, p.traces[c.trace].y, c.x)
+				y := trace_run_at(w, &p.traces[c.trace], c.run, c.x)
 				cy0, cy1, clg := trace_y_range(p, axes, p.traces[c.trace])
 				sy := y_to_scr(plot, y, cy0, cy1, clg)
 				line(plot.x, sy, plot.x + plot.w, sy, alpha(col, 110), 1)
@@ -1457,13 +1634,13 @@ x_ticks :: proc(w: ^Wave_View, plot: Rect, fsz: f32) -> []X_Tick {
 draw_legend :: proc(w: ^Wave_View, pi: int, r: Rect, fsz: f32, live: bool) {
 	p := &w.panes[pi]
 	axes := pane_axes(w, p)
+	focus := wave_focus(w, pi) if live else -1
 	x := r.x
 	for &t, ti in p.traces {
 		lab := t.expr
 		if axes.mixed && len(t.unit) > 0 do lab = tcat(lab, " [", t.unit, "]")
-		// its runs named in the key after it, else counted (a Monte Carlo's many)
-		key := runs_named(&t)
-		if len(t.runs) > 0 && !key do lab = fmt.tprintf("%s  (%d runs)", lab, len(t.runs) + 1)
+		// its runs named in the key after the traces, else counted (a Monte Carlo's many)
+		if len(t.runs) > 0 && !runs_named(&t) do lab = fmt.tprintf("%s  (%d runs)", lab, len(t.runs) + 1)
 		if len(t.err) > 0 do lab = tcat(t.expr, "  – ", t.err)
 		tw := text_w(lab, fsz) + 22
 		lr := Rect{x, r.y, tw, r.h}
@@ -1472,29 +1649,108 @@ draw_legend :: proc(w: ^Wave_View, pi: int, r: Rect, fsz: f32, live: bool) {
 		h := live && hover(lr)
 		if sel do fill_round(lr, alpha(col, 50), 3)
 		else if h do fill_round(lr, alpha(th.w_text, 25), 3)
+		// another trace in focus: this one faded, as its curves
+		tc := (th.err if len(t.err) > 0 else col) if !t.hidden else th.muted
+		if focus >= 0 && ti != focus && t.varies do tc = alpha(tc, 110)
 		fill({x + 4, r.y + r.h / 2 - 1.5, 12, 3}, col if !t.hidden else th.muted)
-		draw_text(lab, x + 20, r.y + (r.h - fsz) / 2, (th.err if len(t.err) > 0 else col) if !t.hidden else th.muted, fsz)
+		draw_text(lab, x + 20, r.y + (r.h - fsz) / 2, tc, fsz)
 		if h {
 			ui.hot = id_of(tcat("leg", itoa(pi), itoa(ti)))
 			ui.cursor = .POINTING_HAND
-			tooltip(ui.hot, "Click: select · Double-click: edit · Middle-click: hide · Right-click: menu")
+			tooltip(ui.hot, "Click: select (its .step runs: in focus, click again: all) · Double-click: edit · Middle-click: hide · Right-click: menu")
 			if ui.pressed[0] {
-				w.sel = {pi, ti}
+				// a second click on the one selected: none (the focus off)
+				w.sel = SEL_NONE if sel && !ui.double else Wave_Sel{pi, ti, 0}
 				w.active = pi
 				w.chosen = true
 				if ui.double do dialog_trace(doc(), pi, ti)
 			}
 			if ui.pressed[2] do t.hidden = !t.hidden
 			if ui.pressed[1] {
-				w.sel = {pi, ti}
-				legend_menu_sel = {pi, ti}
+				w.sel = {pi, ti, 0}
+				legend_menu_sel = {pi, ti, 0}
 				fft_item := "FFT" if wave_can_fft(w, pi) else "~FFT"
-				open_menu("wave.leg", ui.mouse.x, ui.mouse.y, {"Edit expression…", "Hide / show", "Move to a new pane", "Cursor 1 on this trace", "Cursor 2 on this trace", "-", "Remove", "-", fft_item})
+				open_menu("wave.leg", ui.mouse.x, ui.mouse.y, {"Edit expression…", "Hide / show", "Move to a new pane", "Cursor 1 on this trace", "Cursor 2 on this trace", "-", action_item("Remove", "wave/delete-trace"), "-", fft_item})
 			}
 		}
 		x += tw + 6
-		if key do x = draw_run_key(p, &t, x, r, fsz)
 		if x > r.x + r.w do break
+	}
+	// the .step's values once, after the traces: every trace has those runs
+	for &t in p.traces do if runs_named(&t) {
+		draw_run_key(w, pi, &t, x, r, fsz, live)
+		break
+	}
+}
+
+// A .step run's label split into the parameter and its value: "vgs=4" → "vgs", "4" (a label
+// of another form: no parameter, the whole label).
+run_label_parts :: proc(label: string) -> (param, value: string) {
+	if i := strings.index_byte(label, '='); i > 0 && !strings.contains_any(label, " ,") do return label[:i], label[i + 1:]
+	return "", label
+}
+
+// The parameter every run's label names ("vgs"), "" when they do not name one and the same.
+runs_param :: proc(keys: []Run_Key) -> string {
+	param := ""
+	if len(keys) > 0 do param, _ = run_label_parts(keys[0].label)
+	for k in keys do if p2, _ := run_label_parts(k.label); p2 != param do return ""
+	return param
+}
+
+// A run's value as the key and the tables show it: "4" under the parameter, else its label.
+run_key_value :: proc(label, param: string) -> string {
+	if len(param) == 0 do return label
+	_, v := run_label_parts(label)
+	return v
+}
+
+// The trace of pane pi whose runs are named at their ends: the one in focus, else the pane's
+// only trace with named runs; -1: none (nor when the right margin has an axis of its own).
+run_ends_trace :: proc(w: ^Wave_View, pi: int) -> int {
+	p := &w.panes[pi]
+	if p.fft != nil || pane_axes(w, p).dual || (w.complex && ac_bode() && S.w_ac_display != "bode-split") do return -1
+	if f := wave_focus(w, pi); f >= 0 do return f
+	only := -1
+	for &t, ti in p.traces do if runs_named(&t) {
+		if only >= 0 do return -1
+		only = ti
+	}
+	return only
+}
+
+// The names of the runs of run_ends_trace at the right of the plot, beside where each curve
+// leaves it, in its colour; moved apart when they would overlap.
+@(private = "file")
+draw_run_ends :: proc(w: ^Wave_View, pi: int, plot: Rect, axes: Pane_Axes, fsz: f32) {
+	ti := run_ends_trace(w, pi)
+	if ti < 0 do return
+	p := &w.panes[pi]
+	t := &p.traces[ti]
+	ty0, ty1, tlg := trace_y_range(p, axes, t^)
+	End :: struct {y, at: f32, lab: string, col: Color, k: int}
+	ends := make([dynamic]End, context.temp_allocator)
+	for k in 0 ..< trace_run_count(t) {
+		_, _, _, lab := trace_run(w, t, k)
+		if len(lab) == 0 || !wave_run_shown(w, lab) do continue
+		v := trace_run_at(w, t, k, w.x1)
+		if math.is_nan(v) do continue
+		at := clampf32(y_to_scr(plot, v, ty0, ty1, tlg), plot.y, plot.y + plot.h)
+		append(&ends, End{at, at, lab, trace_run_color(p, t, k), k})
+	}
+	// top to bottom, each at least a line below the one above, then back up if past the bottom
+	slice.sort_by(ends[:], proc(a, b: End) -> bool {return a.at < b.at})
+	gap := fsz + 2
+	for i in 1 ..< len(ends) do ends[i].y = max(ends[i].y, ends[i - 1].y + gap)
+	if n := len(ends); n > 0 && ends[n - 1].y > plot.y + plot.h {
+		ends[n - 1].y = plot.y + plot.h
+		for i := n - 2; i >= 0; i -= 1 do ends[i].y = min(ends[i].y, ends[i + 1].y - gap)
+	}
+	x := plot.x + plot.w
+	for e in ends {
+		line(x, e.at, x + fsz * 0.5, e.y, e.col, 1)
+		bold := (w.hover.pane == pi && w.hover.trace == ti && w.hover.run == e.k) || (w.sel.pane == pi && w.sel.trace == ti && w.sel.run == e.k)
+		draw_text(e.lab, x + fsz * 0.6, e.y - fsz / 2, e.col if bold else alpha(e.col, 220), fsz)
 	}
 }
 
@@ -1518,29 +1774,83 @@ Run_Key :: struct {
 // The runs of a .step trace, the trace's own among them, in the order of the values.
 run_keys :: proc(p: ^Pane, t: ^Trace) -> []Run_Key {
 	keys := make([dynamic]Run_Key, context.temp_allocator)
-	append(&keys, Run_Key{t.plot, t.label, trace_color(t.color), -1})
+	append(&keys, Run_Key{t.plot, t.label, trace_run_color(p, t, 0), -1})
 	for c, j in t.runs do append(&keys, Run_Key{c.plot, c.label, run_color(p, t, j), j})
 	slice.sort_by(keys[:], proc(a, b: Run_Key) -> bool {return a.plot < b.plot})
 	return keys[:]
 }
 
-// The key to a .step trace's runs: each run's value in its colour, in the order of the values
-// ("━ R=1k  ━ R=2.2k  ━ R=4.7k"). Gives the x after it.
+// The key to the .step's runs, once for every trace of the pane: the parameter, then each run's
+// value in the order of the values ("vgs  3  3.5  4  4.5  5"). Each in its colour when the runs
+// have colours of their own, else in a shade from light to dark, as their curves; a click hides
+// or shows that run in every trace.
 @(private = "file")
-draw_run_key :: proc(p: ^Pane, t: ^Trace, x0: f32, r: Rect, fsz: f32) -> f32 {
-	x := x0
-	for k in run_keys(p, t) {
+draw_run_key :: proc(w: ^Wave_View, pi: int, t: ^Trace, x0: f32, r: Rect, fsz: f32, live: bool) {
+	p := &w.panes[pi]
+	keys := run_keys(p, t)
+	x := x0 + 4
+	line(x, r.y + 3, x, r.y + r.h - 3, th.w_grid, 1)
+	x += 10
+	param := runs_param(keys)
+	if len(param) > 0 {
+		draw_text(param, x, r.y + (r.h - fsz) / 2, th.muted, fsz)
+		x += text_w(param, fsz) + 8
+	}
+	shaded := runs_shaded(p)
+	for k, i in keys {
 		if len(k.label) == 0 do continue
-		tw := text_w(k.label, fsz) + 20
-		if x + tw > r.x + r.w do break
-		fill({x + 2, r.y + r.h / 2 - 1.5, 12, 3}, k.col)
-		draw_text(k.label, x + 18, r.y + (r.h - fsz) / 2, k.col, fsz)
+		val := run_key_value(k.label, param)
+		tw := text_w(val, fsz) + 14
+		kr := Rect{x, r.y + 2, tw, r.h - 4}
+		if kr.x + kr.w > r.x + r.w do break
+		col := run_shade(th.w_text, i, len(keys)) if shaded else k.col
+		shown := wave_run_shown(w, k.label)
+		h := live && hover(kr)
+		fill_round(kr, alpha(col, 40 if shown else 0), 3)
+		stroke_round(kr, alpha(col, 200 if shown else 70), 3)
+		text_in(kr, val, th.w_text if shown else th.muted, 1, fsz)
+		if h {
+			ui.hot = id_of(tcat("legrun", itoa(pi), k.label))
+			ui.cursor = .POINTING_HAND
+			tooltip(ui.hot, tcat(k.label, ": click to ", "hide" if shown else "show", " this run in every trace"))
+			if ui.pressed[0] do wave_run_toggle(w, k.label)
+		}
 		x += tw + 4
 	}
-	return x + 6
 }
 
 legend_menu_sel: Wave_Sel
+
+// The values at x of the runs of t and of the pane's other traces with the same runs, as lines
+// of cells split by tabs: "vgs 3 3.5 4", then "Id(M1) 87 mA 228 mA 438 mA" for each trace, in
+// its colour. A trace's run of each value: the one with that label (the bode phase: not shown).
+@(private = "file")
+run_table :: proc(w: ^Wave_View, p: ^Pane, t: ^Trace, x: f64, lines: ^[dynamic]string, cols: ^[dynamic]Color) {
+	keys := run_keys(p, t)
+	param := runs_param(keys)
+	b := strings.builder_make(context.temp_allocator)
+	strings.write_string(&b, param if len(param) > 0 else "run")
+	for k in keys do fmt.sbprintf(&b, "\t%s", run_key_value(k.label, param))
+	append(lines, strings.to_string(b))
+	append(cols, th.muted)
+	for &u in p.traces {
+		if !runs_named(&u) || trace_run_count(&u) != len(keys) do continue
+		r := strings.builder_make(context.temp_allocator)
+		strings.write_string(&r, u.expr)
+		for k in keys {
+			v := math.nan_f64()
+			for j in 0 ..< trace_run_count(&u) {
+				if _, _, _, lab := trace_run(w, &u, j); lab == k.label {
+					v = trace_run_at(w, &u, j, x)
+					break
+				}
+			}
+			fmt.sbprintf(&r, "\t%s", fmt_eng(v, u.unit, 4))
+		}
+		append(lines, strings.to_string(r))
+		append(cols, trace_color(u.color))
+	}
+}
 
 draw_cursor_box :: proc(w: ^Wave_View, body: Rect, fsz: f32, live: bool) {
 	lines := make([dynamic]string, context.temp_allocator)
@@ -1563,25 +1873,17 @@ draw_cursor_box :: proc(w: ^Wave_View, body: Rect, fsz: f32, live: bool) {
 			p := &w.panes[c.pane]
 			t := &p.traces[c.trace]
 			if t.y != nil {
-				y = interp(w.x, t.y, c.x)
+				y = trace_run_at(w, t, c.run, c.x)
 				units[k] = t.unit
-				name = t.expr
-				named := runs_named(t)
-				if named && len(t.label) > 0 do name = tcat(name, " [", t.label, "]")
-				bode := t.ph != nil && ac_bode()
-				if bode {
-					ph := interp(w.x, t.ph, c.x)
-					append(&lines, fmt.tprintf("Cursor %d  %s:  %s   %s,  %.2f°", k + 1, name, fmt_eng(c.x, w.x_unit, 5), fmt_eng(y, t.unit, 5), ph))
+				name = trace_run_name(w, t, c.run)
+				rx, _, rph, _ := trace_run(w, t, c.run)
+				if rph != nil && ac_bode() {
+					append(&lines, fmt.tprintf("Cursor %d  %s:  %s   %s,  %.2f°", k + 1, name, fmt_eng(c.x, w.x_unit, 5), fmt_eng(y, t.unit, 5), interp(rx, rph, c.x)))
 				} else do append(&lines, fmt.tprintf("Cursor %d  %s:  %s   %s", k + 1, name, fmt_eng(c.x, w.x_unit, 5), fmt_eng(y, units[k], 5)))
 				append(&cols, ccol)
-				// the trace in the other runs of its .step at the same x, each in its colour
-				if named do for rk in run_keys(p, t) do if rk.run >= 0 {
-					rc := &t.runs[rk.run]
-					ry := interp(rc.x, rc.y, c.x)
-					if bode && rc.ph != nil do append(&lines, fmt.tprintf("    %s:  %s,  %.2f°", rk.label, fmt_eng(ry, t.unit, 5), interp(rc.x, rc.ph, c.x)))
-					else do append(&lines, fmt.tprintf("    %s:  %s", rk.label, fmt_eng(ry, t.unit, 5)))
-					append(&cols, rk.col)
-				}
+				// the .step's runs at the same x: a table, the step's values across and the
+				// pane's stepped traces down (lines of tab-separated cells, laid out below)
+				if runs_named(t) do run_table(w, p, t, c.x, &lines, &cols)
 				vals[k] = {c.x, y}
 				have[k] = true
 				continue
@@ -1607,22 +1909,39 @@ draw_cursor_box :: proc(w: ^Wave_View, body: Rect, fsz: f32, live: bool) {
 		}
 	}
 	if S.w_cursor_box != true {
-		status(strings.join(lines[:], "   |   ", context.temp_allocator))
+		st, _ := strings.replace_all(strings.join(lines[:], "   |   ", context.temp_allocator), "\t", "  ", context.temp_allocator)
+		status(st)
 		return
 	}
+	// the lines of tab-separated cells (run_table): columns, as wide as their widest cell
+	cgap := fsz * 1.2
+	colw := make([dynamic]f32, context.temp_allocator)
+	for l in lines do if strings.contains_rune(l, '\t') {
+		for cell, ci in strings.split(l, "\t", context.temp_allocator) {
+			if ci >= len(colw) do append(&colw, 0)
+			colw[ci] = max(colw[ci], text_w(cell, fsz))
+		}
+	}
+	tablew: f32 = 0
+	for cw in colw do tablew += cw + cgap
 	// width: as set by the user, else the widest line (at most 60% of the plots); the text wraps
 	pad: f32 = 8
 	bw: f32 = 0
 	if w.cbox_set && w.cbox_w > 0 {
 		bw = w.cbox_w
 	} else {
-		for l in lines do bw = max(bw, text_w(l, fsz))
-		bw = min(bw + 2 * pad, body.w * 0.6)
+		for l in lines do if !strings.contains_rune(l, '\t') do bw = max(bw, text_w(l, fsz))
+		bw = min(max(bw, tablew - cgap) + 2 * pad, max(body.w * 0.6, tablew + 2 * pad))
 	}
 	bw = clamp(bw, min(fsz * 8, body.w), max(body.w, fsz * 8))
 	Piece :: struct {text: string, line: int}
 	pieces := make([dynamic]Piece, context.temp_allocator)
 	for l, i in lines {
+		// a table's row: one piece, not wrapped
+		if strings.contains_rune(l, '\t') {
+			append(&pieces, Piece{l, i})
+			continue
+		}
 		ln := ""
 		// split at single spaces: the double spaces between the values stay
 		for word in strings.split(l, " ", context.temp_allocator) {
@@ -1674,7 +1993,20 @@ draw_cursor_box :: proc(w: ^Wave_View, body: Rect, fsz: f32, live: bool) {
 	fill_round(br, alpha(th.w_readout, 235), 4)
 	stroke_round(br, th.w_readout_border, 4)
 	for pc, k in pieces {
-		draw_text(pc.text, br.x + pad, br.y + 5 + f32(k) * (fsz + 4), cols[pc.line], fsz)
+		y := br.y + 5 + f32(k) * (fsz + 4)
+		if !strings.contains_rune(pc.text, '\t') {
+			draw_text(pc.text, br.x + pad, y, cols[pc.line], fsz)
+			continue
+		}
+		// the first cell to the left, the values right-aligned in their columns
+		// (the names in their trace's colour, the values in the text's; the header row muted)
+		vc := th.muted if cols[pc.line] == th.muted else th.w_text
+		cx := br.x + pad
+		for cell, ci in strings.split(pc.text, "\t", context.temp_allocator) {
+			if ci == 0 do draw_text(cell, cx, y, cols[pc.line], fsz)
+			else do draw_text(cell, cx + colw[ci] - text_w(cell, fsz), y, vc, fsz)
+			cx += colw[ci] + cgap
+		}
 	}
 	// the resize grip: three short diagonal lines (shapes, not a glyph the font may lack)
 	gc := alpha(th.w_text, 110)
@@ -1812,7 +2144,8 @@ draw_wave_header :: proc(d: ^Doc, r: Rect, bar := true) {
 			}
 			cut_left(&b, 6)
 		}
-	} else {
+	} else if bar {
+		// (in the card's header its subtitle says so)
 		text_in(cut_left(&b, 200 * ui_scale), "no results yet", th.muted, 0, fsz)
 	}
 	tbw :: proc(b: ^Rect, id, label, tip: string, sel := false) -> bool {
@@ -1824,16 +2157,19 @@ draw_wave_header :: proc(d: ^Doc, r: Rect, bar := true) {
 	if viewer.on {
 		if viewer.linked && tbw(&b, "wave.dock", "Dock", "Put the waveforms back into the schematic's window (or close this window)") do run_action("wave/pop-out")
 		fs_label := "Exit full screen" if rl.IsWindowState({.BORDERLESS_WINDOWED_MODE}) else "Full screen"
-		if tbw(&b, "wave.full", fs_label, tcat(fs_label, " (", action_keys_text("view/full-screen"), ")")) do run_action("view/full-screen")
+		if tbw(&b, "wave.full", fs_label, with_keys(fs_label, "view/full-screen")) do run_action("view/full-screen")
 	} else {
-		if tbw(&b, "wave.popout", "Pop out", tcat("Waveforms in their own window, for another monitor or full screen (", action_keys_text("wave/pop-out"), ")")) do run_action("wave/pop-out")
+		if tbw(&b, "wave.popout", "Pop out", with_keys("Waveforms in their own window, for another monitor or full screen", "wave/pop-out")) do run_action("wave/pop-out")
 	}
 	cut_right(&b, 8)
-	if tbw(&b, "wave.fit", "Fit", "Show everything (double-click the plot)") do wave_fit(w)
-	if tbw(&b, "wave.back", "Back", "Previous zoom (Backspace)") do wave_zoom_back(w)
-	if tbw(&b, "wave.c2", "C2", "Cursor 2 (key 2)", w.cursors[1].on) do wave_toggle_cursor(w, 1)
-	if tbw(&b, "wave.c1", "C1", "Cursor 1 (key 1)", w.cursors[0].on) do wave_toggle_cursor(w, 0)
-	if tbw(&b, "wave.pane", "+ Pane", "Add a plot pane (new probes go to the selected pane)") do wave_add_pane(w)
+	// (the keys in the tips: the actions', as shortcuts.edn has them)
+	if tbw(&b, "wave.fit", "Fit", with_keys("Show everything (or double-click the plot)", "view/fit")) do wave_fit(w)
+	if tbw(&b, "wave.back", "Back", with_keys("Previous zoom", "wave/zoom-back")) do run_action("wave/zoom-back")
+	if tbw(&b, "wave.c2", "C2", with_keys("Cursor 2", "wave/cursor2"), w.cursors[1].on) do run_action("wave/cursor2")
+	if tbw(&b, "wave.c1", "C1", with_keys("Cursor 1", "wave/cursor1"), w.cursors[0].on) do run_action("wave/cursor1")
+	if tbw(&b, "wave.pane", "+ Pane", with_keys("Add a plot pane (new probes go to the selected pane)", "wave/add-pane")) do run_action("wave/add-pane")
+	// a pane of several .step traces: each in a pane of its own
+	if wave_pane_stepped(w, wave_menu_pane(w)) && tbw(&b, "wave.split", "Split by trace", with_keys("Each trace of the selected pane in a pane of its own, its runs named at their ends", "wave/split-pane")) do run_action("wave/split-pane")
 	if tbw(&b, "wave.add", "+ Trace", "Add a trace by expression: V(out), I(R1), V(a,b), db(V(out)), V(out)*I(R1) …") do dialog_trace(d, -1, -1)
 	if w.complex {
 		modes := [?]string{"bode", "bode-split", "db", "magnitude", "phase", "real-imag"}
@@ -1881,6 +2217,7 @@ wave_interact :: proc(d: ^Doc, w: ^Wave_View) {
 				c.on = true
 				c.pane = s.pane
 				c.trace = s.trace
+				c.run = 0
 			case 6:
 				w.sel = s
 				wave_delete_selected(w)
@@ -1891,7 +2228,7 @@ wave_interact :: proc(d: ^Doc, w: ^Wave_View) {
 	}
 	if idx := menu_result("wave.dbl"); idx >= 0 {
 		switch idx {
-		case 0, 1, 2: wave_place(w, idx, wave_ctx_pane, wave_ctx_trace, wave_ctx_x)
+		case 0, 1, 2: wave_place(w, idx, wave_ctx_pane, wave_ctx_trace, wave_ctx_run, wave_ctx_x)
 		case 4: wave_fit(w)
 		}
 	}
@@ -1901,16 +2238,19 @@ wave_interact :: proc(d: ^Doc, w: ^Wave_View) {
 		case 1: wave_toggle_log_x(w, pn)
 		case 2: wave_toggle_log_y(w, pn)
 		case 3: wave_axes_dialog(d, pn)
+		case 5: wave_request_delete_pane(pn)
+		case 6: run_action("wave/new-tab")
 		}
 	} else if idx >= 0 {
 		switch idx {
 		case 0: wave_fit(w)
 		case 1: wave_zoom_back(w)
-		case 2: wave_add_marker_at_mouse_at(w, wave_ctx_pane, wave_ctx_x)
-		case 3: wave_toggle_cursor(w, 0)
-		case 4: wave_toggle_cursor(w, 1)
+		case 2: wave_place(w, 0, wave_ctx_pane, wave_ctx_trace, wave_ctx_run, wave_ctx_x)
+		case 3, 4: // on the run right-clicked (off again when it is on)
+			if w.cursors[idx - 3].on do w.cursors[idx - 3].on = false
+			else do wave_place(w, idx - 2, wave_ctx_pane, wave_ctx_trace, wave_ctx_run, wave_ctx_x)
 		case 6: dialog_trace(d, -1, -1)
-		case 7: wave_add_pane(w)
+		case 7: run_action("wave/add-pane")
 		case 8: if len(w.markers) > 0 do clear(&w.markers)
 		case 10: wave_clear(w)
 		case 11: dialog_open(.Export_CSV)
@@ -1960,18 +2300,15 @@ wave_interact :: proc(d: ^Doc, w: ^Wave_View) {
 			w.chosen = true
 			if ui.double {
 				// the trace nearest the mouse gets the marker / cursor
-				tr := wave_trace_near(w, pi, m.y, 24 * ui_scale)
-				if tr < 0 && w.sel.pane == pi do tr = w.sel.trace
-				if tr < 0 && len(w.panes[pi].traces) > 0 do tr = 0
-				wave_ctx_pane, wave_ctx_x, wave_ctx_trace = pi, wave_mouse_x, tr
+				tr, run := wave_ctx_pick(w, pi, m.y)
 				switch S.w_double_click {
-				case "marker": wave_place(w, 0, pi, tr, wave_mouse_x)
-				case "cursor": wave_place(w, 1 if w.cursors[0].on && !w.cursors[1].on else 2 if w.cursors[0].on else 1, pi, tr, wave_mouse_x)
+				case "marker": wave_place(w, 0, pi, tr, run, wave_mouse_x)
+				case "cursor": wave_place(w, 1 if w.cursors[0].on && !w.cursors[1].on else 2 if w.cursors[0].on else 1, pi, tr, run, wave_mouse_x)
 				case "fit": wave_fit(w)
 				case:
 					name := ""
-					if tr >= 0 do name = tcat("  (", w.panes[pi].traces[tr].expr, ")")
-					open_menu("wave.dbl", m.x, m.y, {tcat("Marker here", name, "\tM"), "Cursor 1 here\t1", "Cursor 2 here\t2", "-", "Fit\tF"})
+					if tr >= 0 do name = tcat("  (", trace_run_name(w, &w.panes[pi].traces[tr], run), ")")
+					open_menu("wave.dbl", m.x, m.y, {action_item(tcat("Marker here", name), "wave/marker"), action_item("Cursor 1 here", "wave/cursor1"), action_item("Cursor 2 here", "wave/cursor2"), "-", action_item("Fit", "view/fit")})
 				}
 			} else if near_cursor >= 0 {
 				w.drag = .Cursor1 if near_cursor == 0 else .Cursor2
@@ -1979,8 +2316,8 @@ wave_interact :: proc(d: ^Doc, w: ^Wave_View) {
 				w.drag = .Zoom
 				w.drag_start = m
 				w.drag_pane = pi
-				// click on a trace selects it
-				if bt := wave_trace_near(w, pi, m.y, 8 * ui_scale); bt >= 0 do w.sel = {pi, bt}
+				// click on a trace selects it (its run)
+				if bt, run := wave_trace_near(w, pi, m.y, 8 * ui_scale); bt >= 0 do w.sel = {pi, bt, run}
 			}
 		}
 		if ui.pressed[2] || (ui.pressed[0] && key_down(.SPACE)) {
@@ -1994,12 +2331,10 @@ wave_interact :: proc(d: ^Doc, w: ^Wave_View) {
 		if ui.pressed[1] {
 			w.active = pi
 			w.chosen = true
-			tr := wave_trace_near(w, pi, m.y, 24 * ui_scale)
-			if tr < 0 && w.sel.pane == pi do tr = w.sel.trace
-			if tr < 0 && len(w.panes[pi].traces) > 0 do tr = 0
-			wave_ctx_pane, wave_ctx_x, wave_ctx_trace = pi, wave_mouse_x, tr
+			tr, _ := wave_ctx_pick(w, pi, m.y)
 			items := make([dynamic]string, context.temp_allocator)
-			append(&items, "Fit\tF", "Previous zoom\tBackspace", "Marker here\tM", "Cursor 1\t1", "Cursor 2\t2", "-", "Add trace…", "Add pane\tCtrl+P", "Remove markers", "-", "Remove all traces", "Export CSV…", "-")
+			// (the keys: the actions', as shortcuts.edn has them)
+			append(&items, action_item("Fit", "view/fit"), action_item("Previous zoom", "wave/zoom-back"), action_item("Marker here", "wave/marker"), action_item("Cursor 1", "wave/cursor1"), action_item("Cursor 2", "wave/cursor2"), "-", "Add trace…", action_item("Add pane", "wave/add-pane"), "Remove markers", "-", action_item("Remove all traces", "wave/clear"), action_item("Export CSV…", "wave/export-csv"), "-")
 			if f := w.panes[pi].fft; f != nil {
 				ck :: proc(on: bool, s: string) -> string {return tcat("✓ " if on else "    ", s)}
 				// 13: title, 14 … 18: windows, 19: separator, 20 … 22: see the menu results above
@@ -2013,7 +2348,7 @@ wave_interact :: proc(d: ^Doc, w: ^Wave_View) {
 			}
 			// the axes: last, after a variable number of FFT items
 			wave_ctx_axes = len(items)
-			append(&items, "-", tcat("✓ " if w.log_x else "", "Logarithmic x axis"), tcat("✓ " if w.panes[pi].log_y else "", "Logarithmic y axis"), "Axes…")
+			append(&items, "-", tcat("✓ " if w.log_x else "", "Logarithmic x axis"), tcat("✓ " if w.panes[pi].log_y else "", "Logarithmic y axis"), "Axes…", "-", action_item("Delete pane", "wave/delete-pane"), action_item("New waveform tab", "wave/new-tab"))
 			open_menu("wave.ctx", m.x, m.y, items[:])
 		}
 		// wheel: zoom x about the mouse (Ctrl: y, Shift: pan)
@@ -2070,7 +2405,7 @@ wave_interact :: proc(d: ^Doc, w: ^Wave_View) {
 					for &q in w.panes do q.auto_y = true
 				}
 			} else if dx <= 3 && dy <= 3 {
-				if w.sel.pane != pane do w.sel = {-1, -1}
+				if w.sel.pane != pane do w.sel = SEL_NONE
 			}
 		}
 	case .Pan:
@@ -2114,7 +2449,11 @@ wave_interact :: proc(d: ^Doc, w: ^Wave_View) {
 		if !ui.down[0] do w.drag = .None
 	case .None:
 	}
-	// hover readout
+	// the run under the mouse (drawn thick in the next frame), and the hover readout
+	w.hover = SEL_NONE
+	if pi >= 0 && w.drag == .None && mouse_free() && near_cursor < 0 {
+		if ht, hr := wave_trace_near(w, pi, m.y, 12 * ui_scale); ht >= 0 do w.hover = {pi, ht, hr}
+	}
 	if pi >= 0 && w.drag == .None && S.w_hover_readout && mouse_free() && near_cursor < 0 {
 		wave_axis_swap(w, pi)
 		defer wave_axis_swap(w, pi)
@@ -2125,15 +2464,22 @@ wave_interact :: proc(d: ^Doc, w: ^Wave_View) {
 		sb := strings.builder_make(context.temp_allocator)
 		fmt.sbprintf(&sb, "%s", fmt_eng(wave_mouse_x, w.x_unit, 5))
 		n := 0
-		for t in p.traces {
+		for &t, ti in p.traces {
 			if t.y == nil || t.hidden do continue
 			if n >= S.w_max_tooltip do break
-			y := interp(w.x, t.y, wave_mouse_x)
+			// a trace whose .step runs are named: the run under the mouse, else none of its
+			// runs (they would be too many lines); the others: the run they show
+			run := 0
+			if runs_named(&t) {
+				if w.hover.trace != ti do continue
+				run = w.hover.run
+			}
+			y := trace_run_at(w, &t, run, wave_mouse_x)
 			hy0, hy1, hlg := trace_y_range(p, axes, t)
 			sy := y_to_scr(plot, y, hy0, hy1, hlg)
-			if sy >= plot.y && sy <= plot.y + plot.h do rl.DrawCircleV({m.x, sy}, 3.5 * ui_scale, rlc(trace_color(t.color)))
-			fmt.sbprintf(&sb, "\n%s = %s", t.expr, fmt_eng(y, t.unit, 5))
-			if t.ph != nil && ac_bode() do fmt.sbprintf(&sb, ", %.2f°", interp(w.x, t.ph, wave_mouse_x))
+			if sy >= plot.y && sy <= plot.y + plot.h do rl.DrawCircleV({m.x, sy}, 3.5 * ui_scale, rlc(trace_run_color(p, &t, run)))
+			fmt.sbprintf(&sb, "\n%s = %s", trace_run_name(w, &t, run), fmt_eng(y, t.unit, 5))
+			if rx, _, ph, _ := trace_run(w, &t, run); ph != nil && ac_bode() do fmt.sbprintf(&sb, ", %.2f°", interp(rx, ph, wave_mouse_x))
 			n += 1
 		}
 		// the y value under the mouse
@@ -2153,51 +2499,80 @@ wave_ctx_pane: int
 wave_ctx_axes := 1 << 20 // the right-click menu's index before its axis items
 wave_ctx_x: f64
 wave_ctx_trace := -1
+wave_ctx_run: int
 
-// The visible trace of a pane whose curve passes nearest the screen height y at the mouse's x
-// (within tol pixels), or -1.
-wave_trace_near :: proc(w: ^Wave_View, pane: int, y: f32, tol: f32) -> int {
-	if pane < 0 || pane >= len(w.panes) do return -1
+// The trace and run a double-click or right-click at screen height y in pane pi works on (the
+// one nearest, else the selected one, else the first), kept for the menu's pick.
+@(private = "file")
+wave_ctx_pick :: proc(w: ^Wave_View, pi: int, y: f32) -> (tr, run: int) {
+	tr, run = wave_trace_near(w, pi, y, 24 * ui_scale)
+	if tr < 0 && w.sel.pane == pi do tr, run = w.sel.trace, w.sel.run
+	if tr < 0 && len(w.panes[pi].traces) > 0 do tr, run = 0, 0
+	wave_ctx_pane, wave_ctx_x, wave_ctx_trace, wave_ctx_run = pi, wave_mouse_x, tr, run
+	return
+}
+
+// The visible trace of a pane, and its run (Cursor.run), whose curve passes nearest the screen
+// height y at the mouse's x (within tol pixels); trace -1: none. With a trace in focus
+// (wave_focus) the faded ones take no part.
+wave_trace_near :: proc(w: ^Wave_View, pane: int, y: f32, tol: f32) -> (trace, run: int) {
+	if pane < 0 || pane >= len(w.panes) do return -1, 0
 	p := &w.panes[pane]
 	plot := p.rect
 	axes := pane_axes(w, p)
-	best, bt := tol, -1
-	for t, ti in p.traces {
+	focus := wave_focus(w, pane)
+	best := tol
+	trace = -1
+	for &t, ti in p.traces {
 		ty0, ty1, tlg := trace_y_range(p, axes, t)
-		if t.y == nil || t.hidden || ty1 == ty0 do continue
-		v := interp(w.x, t.y, wave_mouse_x)
-		sy := y_to_scr(plot, v, ty0, ty1, tlg)
-		if abs(sy - y) < best {best = abs(sy - y); bt = ti}
+		if t.y == nil || t.hidden || ty1 == ty0 || (focus >= 0 && ti != focus && t.varies) do continue
+		for k in 0 ..< trace_run_count(&t) {
+			_, _, _, lab := trace_run(w, &t, k)
+			if !wave_run_shown(w, lab) do continue
+			sy := y_to_scr(plot, trace_run_at(w, &t, k, wave_mouse_x), ty0, ty1, tlg)
+			if abs(sy - y) < best {best = abs(sy - y); trace, run = ti, k}
+		}
 	}
-	return bt
+	return
 }
 
-// Puts a marker (what = 0) or cursor 1 / 2 (what = 1 / 2) on a trace at x.
-wave_place :: proc(w: ^Wave_View, what: int, pane, trace: int, x: f64) {
+// The trace of pane pi in focus: the selected one when its .step runs are named (the other
+// stepped traces fade, its runs are labelled at their ends); -1: none.
+wave_focus :: proc(w: ^Wave_View, pi: int) -> int {
+	if w.sel.pane != pi || pi < 0 || pi >= len(w.panes) || w.sel.trace < 0 || w.sel.trace >= len(w.panes[pi].traces) do return -1
+	return w.sel.trace if runs_named(&w.panes[pi].traces[w.sel.trace]) else -1
+}
+
+// Puts a marker (what = 0) or cursor 1 / 2 (what = 1 / 2) on a trace's run at x.
+wave_place :: proc(w: ^Wave_View, what: int, pane, trace, run: int, x: f64) {
 	if pane < 0 || pane >= len(w.panes) || trace < 0 || trace >= len(w.panes[pane].traces) do return
 	if what == 0 {
-		append(&w.markers, Marker{pane = pane, trace = trace, x = x})
+		append(&w.markers, Marker{pane = pane, trace = trace, run = run, x = x})
 		return
 	}
 	c := &w.cursors[what - 1]
 	c.on = true
 	c.pane = pane
 	c.trace = trace
+	c.run = run
 	c.x = x
-	w.sel = {pane, trace}
+	w.sel = {pane, trace, run}
 }
 
-wave_add_marker_at_mouse_at :: proc(w: ^Wave_View, pane: int, x: f64) {
-	if pane < 0 || pane >= len(w.panes) || len(w.panes[pane].traces) == 0 do return
-	tr := w.sel.trace if w.sel.pane == pane && w.sel.trace >= 0 else 0
-	append(&w.markers, Marker{pane = pane, trace = tr, x = x})
+// The run a marker or cursor at the mouse goes on in pane pi: the one under the mouse, else the
+// selected one, else the first trace's.
+wave_run_at_mouse :: proc(w: ^Wave_View, pi: int) -> (trace, run: int) {
+	if w.hover.pane == pi && w.hover.trace >= 0 do return w.hover.trace, w.hover.run
+	if w.sel.pane == pi && w.sel.trace >= 0 do return w.sel.trace, w.sel.run
+	return 0, 0
 }
 
 // ---------------------------------------------------------------------------
 // Saved with the schematic: {:plot "tran" :panes [["V(out)" "I(R1)"] ["V(in)"]]}. A spectrum
-// pane is a map: {:fft ["V(in)"] :t0 0 :t1 0 :window :hann :db true :log true}
+// pane is a map: {:fft ["V(in)"] :t0 0 :t1 0 :window :hann :db true :log true}. One view (a
+// tab: with its :name); the tabs of a schematic: doc_waves_save (wave_tabs.odin).
 
-wave_save_setup :: proc(w: ^Wave_View) -> string {
+wave_save_setup :: proc(w: ^Wave_View, name := "") -> string {
 	b := strings.builder_make(context.temp_allocator)
 	strings.write_string(&b, "{:plot ")
 	strings.write_string(&b, edn_quoted(w.plot_kind))
@@ -2227,6 +2602,7 @@ wave_save_setup :: proc(w: ^Wave_View) -> string {
 	strings.write_string(&b, "]")
 	if w.x_scale != 0 do fmt.sbprintf(&b, " :x-scale :%s", "linear" if w.x_scale == 1 else "log")
 	if w.x_step > 0 do fmt.sbprintf(&b, " :x-step %.12g", w.x_step)
+	if len(name) > 0 do fmt.sbprintf(&b, " :name %s", edn_quoted(name))
 	strings.write_string(&b, "}")
 	return strings.to_string(b)
 }

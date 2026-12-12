@@ -198,7 +198,7 @@ viewer_open_files :: proc(paths: []string) -> bool {
 @(private = "file")
 link_doc_map :: proc(d: ^Doc, results: bool) -> string {
 	sim := doc_sim(d)
-	return fmt.tprintf("{{:id %d :path %s :sim %s :sch %s :waves %s :results %v}}", d.id, edn_quoted(d.path), edn_quoted(sim.id if sim != nil else ""), edn_quoted(sch_to_edn(&d.sch)), edn_quoted(wave_save_setup(&d.wave)), results)
+	return fmt.tprintf("{{:id %d :path %s :sim %s :sch %s :waves %s :results %v}}", d.id, edn_quoted(d.path), edn_quoted(sim.id if sim != nil else ""), edn_quoted(sch_to_edn(&d.sch)), edn_quoted(doc_waves_save(d)), results)
 }
 
 // Moves d's waveforms into a viewer process. False (said) when it cannot be started.
@@ -287,7 +287,7 @@ wave_links_poll :: proc() {
 			case "setup":
 				if di >= 0 {
 					d := app.docs[di]
-					wave_load_setup(&d.wave, payload)
+					doc_waves_load(d, payload)
 					wave_mark_dirty(&d.wave)
 				}
 			case "dock":
@@ -316,7 +316,7 @@ wave_links_poll :: proc() {
 			log.errorf("the waveform viewer of %s stopped (%s)", doc_title(app.docs[di]), why)
 			// not drawn in this process straight away: what crashed the viewer could crash it too
 			app.show_waves = false
-			message("Waveform window", fmt.tprintf("The waveform window of %s stopped (%s). The schematic is not affected, and the traces are kept: View › Waveforms in their own window opens it again; View › Waveforms shows them in this window.", doc_title(app.docs[di]), why))
+			message("Waveform window", fmt.tprintf("The waveform window of %s stopped (%s). The schematic is not affected, and the traces are kept: Waveforms › In their own window opens it again; View › Waveforms shows them in this window.", doc_title(app.docs[di]), why))
 		} else {
 			log.infof("waveform viewer (pid %d) ended", l.proc_.pid)
 		}
@@ -385,7 +385,7 @@ viewer_poll :: proc() {
 	if viewer.opened && now - viewer.setup_at > 0.25 {
 		viewer.setup_at = now
 		if d := viewer_doc(); d != nil {
-			s := wave_save_setup(&d.wave)
+			s := doc_waves_save(d)
 			if s != viewer.sent_setup {
 				set_str(&viewer.sent_setup, s)
 				link_send(os.stdout, "setup", s)
@@ -424,8 +424,8 @@ viewer_message :: proc(name, payload: string) {
 		set_str(&d.sim_override, edn_str(v, "sim"))
 		viewer.id = int(edn_num(edn_get(v, "id") or_else Edn{}))
 		if name == "open" {
-			wave_load_setup(&d.wave, edn_str(v, "waves"))
-			set_str(&viewer.sent_setup, wave_save_setup(&d.wave))
+			doc_waves_load(d, edn_str(v, "waves"))
+			set_str(&viewer.sent_setup, doc_waves_save(d))
 			viewer.opened = true
 		}
 		viewer.waiting = false
@@ -471,7 +471,7 @@ viewer_load_run :: proc(d: ^Doc) {
 
 // The viewer of a schematic closed: its traces sent, the waveforms back into its window.
 viewer_dock :: proc() {
-	if d := viewer_doc(); d != nil && viewer.opened do link_send(os.stdout, "setup", wave_save_setup(&d.wave))
+	if d := viewer_doc(); d != nil && viewer.opened do link_send(os.stdout, "setup", doc_waves_save(d))
 	link_send(os.stdout, "dock", "")
 	request_quit()
 }

@@ -80,6 +80,10 @@
  :wave/cursor2        "2"
  :wave/marker         "M"              ; marker on the nearest trace at the mouse
  :wave/add-pane       "Ctrl+P"
+ :wave/delete-pane    nil              ; the selected pane (asked first when it has traces); also the × on a pane
+ :wave/split-pane     nil              ; each trace of the selected pane in a pane of its own (a .step's families)
+ :wave/new-tab        "Ctrl+T"         ; a new waveform tab: probes and + Trace plot into the shown tab
+ :wave/close-tab      nil
  :wave/clear          nil
  :wave/export-csv     nil
  :wave/next-plot      "Tab"            ; next analysis of the run (op, tran, ac …)

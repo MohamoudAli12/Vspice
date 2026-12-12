@@ -208,12 +208,7 @@ run_load :: proc(r: ^Run, sch: ^Schematic, doc_path: string, doc_id: int, sim: ^
 	if !ok do return
 	// the run's time: its first raw file's (a simulator writing a raw file per analysis: the folder's)
 	files := make([dynamic]string, context.temp_allocator)
-	if r.raw_files == .Per_Analysis {
-		_, fs := list_dir(r.dir, {"raw"})
-		for f in fs do append(&files, path_join(r.dir, f))
-	} else {
-		for &st in r.steps do if file_exists(st.raw) do append(&files, st.raw)
-	}
+	for &st in r.steps do append(&files, ..run_raw_files(r, &st))
 	if len(files) == 0 {
 		r.state = .Failed
 		set_str(&r.message, fmt.tprintf("%s has no results of an earlier %s run of this schematic. Run it once (Simulate › Run): its results can then be loaded without running again.", r.dir, r.sim_name))
@@ -397,6 +392,10 @@ run_launch :: proc(r: ^Run, k: int) {
 	if r.raw_files == .Per_Analysis {
 		_, files := list_dir(r.dir, {"raw"})
 		for f in files do os.remove(path_join(r.dir, f))
+		if dir := step_raw_dir(r, st); len(dir) > 0 {
+			_, kept := list_dir(dir, {"raw"})
+			for f in kept do os.remove(path_join(dir, f))
+		}
 	}
 	os.remove(st.raw)
 	os.remove(tcat(st.netlist, "_noise.dat"))
@@ -459,6 +458,7 @@ run_poll :: proc(r: ^Run) -> bool {
 		st.done = true
 		st.exit_code = ps.exit_code
 		if st.out_file != nil {os.close(st.out_file); st.out_file = nil}
+		step_raw_keep(r, &st)
 		run_collect(r, k)
 	}
 	pending := false
@@ -556,11 +556,8 @@ run_collect :: proc(r: ^Run, k: int) {
 	}
 	// the values the run itself uses: the one-point plots' (the operating point on the schematic,
 	// the table of values) and the noise spectra (their units, densities and totals). A curve's
-	// are read when it is shown (raw.odin).
-	// A simulator that writes a file per analysis into the run folder (VACASK) writes the same
-	// files again in the next step (a .step, Monte Carlo, worst case): a step's values are read now.
-	shared := r.raw_files == .Per_Analysis && len(r.steps) > 1
-	for &p in out do if shared || !plot_listed(&p) || plot_kind(&p) == "noise" do plot_load_all(&p)
+	// are read when it is shown (raw.odin; a step's own files: step_raw_keep).
+	for &p in out do if !plot_listed(&p) || plot_kind(&p) == "noise" do plot_load_all(&p)
 	// Xyce writes its noise analysis to a text file beside the netlist; VACASK's noise is a raw file
 	noise_file := tcat(step.netlist, "_noise.dat")
 	if file_exists(noise_file) {
@@ -598,14 +595,36 @@ plots_tidy :: proc(out: ^[dynamic]Plot, dialect: Dialect) {
 	}
 }
 
+// Where a step of several keeps the raw files of a simulator that writes one per analysis
+// into the run folder (VACASK: tran1.raw …): a folder of its own beside its netlist
+// (step/test.step1/tran1.raw), so the next step does not overwrite them and the run can be
+// loaded again (Load last results, a waveform window opening). "" for a run of one step.
+@(private = "file")
+step_raw_dir :: proc(r: ^Run, step: ^Run_Step) -> string {
+	if r.raw_files != .Per_Analysis || len(r.steps) < 2 do return ""
+	return strings.trim_suffix(step.raw, ".raw")
+}
+
+// A finished step's raw files moved from the run folder to its own (step_raw_dir).
+@(private = "file")
+step_raw_keep :: proc(r: ^Run, step: ^Run_Step) {
+	dir := step_raw_dir(r, step)
+	if len(dir) == 0 do return
+	os.make_directory_all(dir)
+	_, fs := list_dir(r.dir, {"raw"})
+	for f in fs do _ = os.rename(path_join(r.dir, f), path_join(dir, f))
+}
+
 // The raw files of a step: only this run's (a single-raw simulator runs in the schematic's
 // folder, where the raw files of other schematics may lie).
 @(private = "file")
 run_raw_files :: proc(r: ^Run, step: ^Run_Step) -> []string {
 	files := make([dynamic]string, context.temp_allocator)
 	if r.raw_files == .Per_Analysis {
-		_, fs := list_dir(r.dir, {"raw"})
-		for f in fs do append(&files, path_join(r.dir, f))
+		dir := step_raw_dir(r, step)
+		if len(dir) == 0 do dir = r.dir
+		_, fs := list_dir(dir, {"raw"})
+		for f in fs do append(&files, path_join(dir, f))
 	} else if file_exists(step.raw) {
 		append(&files, step.raw)
 	}

@@ -750,6 +750,27 @@ tab_back :: proc(r: Rect, open, hovered: bool, col: Color = {}) {
 	} else if hovered do fill_round(r, th.hover, 6)
 }
 
+Tab_Hit :: enum u8 {None, Open, Close}
+
+// A tab at x^ in the strip r: its title, a × to close it (closable), a tooltip; x^ moves past
+// it. Open: clicked; Close: its × or a middle click. col: the colour of the open tab.
+tab_item :: proc(id: string, r: Rect, x: ^f32, title: string, sel: bool, tip := "", col: Color = {}, closable := true) -> Tab_Hit {
+	xs := max(fs() + 4, 18) if closable else 0 // the close box, as big as the text
+	w := min(text_w(title) + xs + 26 * ui_scale, 260 * ui_scale)
+	tr := Rect{x^, r.y + 3, w, r.h - 3}
+	x^ += w + 2
+	h := hover(tr)
+	tab_back(tr, sel, h, col)
+	text_in({tr.x, tr.y, tr.w - xs - 4, tr.h}, fit_text(title, tr.w - xs - 16 * ui_scale), th.fg if sel else th.muted, 0, 0, 10 * ui_scale)
+	if h && len(tip) > 0 do tooltip(id_of(id), tip)
+	if closable {
+		xr := Rect{tr.x + tr.w - xs - 4, tr.y + (tr.h - xs) / 2, xs, xs}
+		if tool_button(tcat(id, ".x"), xr, "×") || (h && ui.pressed[2]) do return .Close
+		if h && ui.pressed[0] && !r_contains(xr, ui.mouse) do return .Open
+	} else if h && ui.pressed[0] do return .Open
+	return .None
+}
+
 // The height of a card's header: one row.
 card_header_h :: proc() -> f32 {return fs() + 12 * ui_scale}
 

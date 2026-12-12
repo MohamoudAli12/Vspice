@@ -76,6 +76,9 @@ Dialog_State :: struct {
 	ax_logx, ax_logy, ax_logx0: bool,
 	pdf:             Pdf_Options, // what goes into the PDF
 	pdf_path:        string, // and where (Export_Pdf: the picker of Browse…)
+	// a question (confirm): the OK button's label and what it does
+	ok_label:        string,
+	on_ok:           proc(),
 	first_frame:     bool,
 }
 
@@ -148,7 +151,7 @@ dialog_open :: proc(k: Dialog_Kind) {
 	case .Pdf_Options:
 		dl.pdf = pdf_options_load()
 		set_str(&dl.pdf_path, d.pdf_path if len(d.pdf_path) > 0 else pdf_default_path(d))
-	case .None, .Axes, .Part_Edit, .Text_Edit, .Text_View, .Shortcuts, .Confirm_Close, .Message, .About, .Diagnostics, .Trace_Edit, .Import_Repair, .Import_Many, .Model_Table, .Config_Update:
+	case .None, .Axes, .Part_Edit, .Text_Edit, .Text_View, .Shortcuts, .Confirm_Close, .Message, .About, .Diagnostics, .Trace_Edit, .Import_Repair, .Import_Many, .Model_Table, .Config_Update, .Confirm:
 	}
 }
 
@@ -156,6 +159,31 @@ message :: proc(title, text: string) {
 	set_str(&app.dlg.title, title)
 	set_str(&app.dlg.text, text)
 	dialog_open(.Message)
+}
+
+// A question: ok_label does on_ok, Cancel nothing (what on_ok works on: kept by its caller).
+confirm :: proc(title, text, ok_label: string, on_ok: proc()) {
+	set_str(&app.dlg.title, title)
+	set_str(&app.dlg.text, text)
+	set_str(&app.dlg.ok_label, ok_label)
+	app.dlg.on_ok = on_ok
+	dialog_open(.Confirm)
+}
+
+@(private = "file")
+draw_confirm :: proc() {
+	dl := &app.dlg
+	b := dialog_frame(520, 200)
+	title(&b, dl.title)
+	bot := cut_bottom(&b, fs() + 16)
+	draw_wrapped(dl.text, b, th.fg)
+	switch buttons(&bot, dl.ok_label) {
+	case 1:
+		dialog_close()
+		if dl.on_ok != nil do dl.on_ok()
+	case -1:
+		dialog_close()
+	}
 }
 
 show_text :: proc(title, text: string) {
@@ -566,6 +594,7 @@ draw_dialog :: proc() {
 	case .Shortcuts: draw_shortcuts()
 	case .Confirm_Close: draw_confirm_close(d)
 	case .Message: draw_message()
+	case .Confirm: draw_confirm()
 	case .About: draw_about()
 	case .Diagnostics: draw_diagnostics()
 	case .Trace_Edit: draw_trace_dialog(d)

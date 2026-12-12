@@ -153,10 +153,25 @@ simulators.
 
 **Display.** The runs are one entry in the analysis list ("Transient Analysis (50 runs)"), drawn
 in one plot: the first run on top in the trace's colour, the others under it in colours of their
-own. When a pane holds several traces that vary, each trace's runs are shades of its colour, so
-the runs stay with their trace. The legend names each run by its value; past 16 runs it counts
-them instead. A cursor reads every run. `:waveform :step-runs :separate` in `settings.edn` makes
-each run an entry of its own. Each `.meas` gives a row per run.
+own. When a pane holds several traces that vary, each trace's runs are shades of its colour, from
+dark to light in the order of the step's values, so the runs stay with their trace.
+
+- **Legend.** One entry per trace (*Id(M2)*), then the step's values
+  once for every trace (*vgs 3 3.5 4 4.5 5*). Click a value to hide or show its runs in every
+  trace. Past 16 runs the legend counts them instead.
+- **Focus.** Click a trace's entry, or one of its curves, to put it in focus: the other stepped
+  traces fade, and its runs are named at the right of the plot (*vgs=4*). Click the entry again
+  for all of them. A pane with one stepped trace always has the names.
+- **Runs.** The run under the mouse is drawn thick, and the read-out names it
+  (*Id(M2) · vgs=4 = 730 mA*). A marker (**M**, a double-click) and a cursor (**1**, **2**) go
+  on the run under the mouse, or on the one clicked last, and say which run they are on.
+- **Cursor read-out.** A table of every run at the cursor: the step's values across, the pane's
+  stepped traces down.
+- ***Split by trace*** (above the plots, or in the Waveforms menu, for a pane of two or more
+  stepped traces) puts each trace in a pane of its own, with its runs named.
+
+`:waveform :step-runs :separate` in `settings.edn` makes each run an entry of its own. Each
+`.meas` gives a row per run.
 
 ```
 .param R=1k
@@ -381,7 +396,11 @@ test/
   mc/       test.mc1.net …          Monte Carlo: a run per .step value
   step/     test.step1.net …        .step: a run per value
   vacask/   test.sim  tran1.raw  fra/  mc/  step/
+            step/test.step1.sim  step/test.step1/tran1.raw …
 ```
+
+VACASK names its raw files after the analyses (`tran1.raw`), so each run of several keeps them in
+a folder of its own, beside its netlist.
 
 *Simulate › Load last results* reads the last run back from this folder instead of running
 again, and says so if the circuit or simulator has changed since.
@@ -442,7 +461,20 @@ Each frequency's transient stays in the `fra/` folder, not in the viewer.
 
 ### 4.5 The waveform window
 
-*View › Waveforms in their own window* (**Ctrl+Shift+W**) moves a schematic's waveforms into a
+**Tabs.** The waveforms start with one tab, *Plot 1*, as a schematic does. *Waveforms › New
+waveform tab* (**Ctrl+T**, the + after the tabs, or *New waveform tab* in a pane's right-click
+menu) adds one; when the waveforms are not open yet, it opens them with their one tab. Each tab
+shows the same run with its own panes, traces, zoom, cursors and analysis (the transient in one,
+the AC in another). Probes and *+ Trace* plot into the tab that is shown. A tab's × or a middle
+click closes it, after asking when it has traces; closing the last one leaves an empty *Plot 1*,
+as closing the last schematic leaves an empty one.
+
+**Panes.** *+ Pane* (**Ctrl+P**) adds a pane. The × at the top right of the pane under the mouse
+deletes it (it shows when there are two or more). So do *Delete pane* in the pane's right-click
+menu and *Waveforms › Delete plot pane* for the selected pane. Each asks first when the pane has
+traces. The tabs and panes are saved with the schematic.
+
+*Waveforms › In their own window* (**Ctrl+Shift+W**, or *Pop out* above the plots) moves a schematic's waveforms into a
 window that is a separate process (`vspice --waves --link`). A crash there leaves the schematic
 running: it says so, keeps the traces, and does not draw them itself straight away, in case the
 same data would crash it too. If the schematic's process ends instead, the window stays open as
