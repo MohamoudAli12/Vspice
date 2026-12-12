@@ -143,12 +143,7 @@ parts_panel :: proc(r: Rect, d: ^Doc) -> (picked: bool) {
 			if k >= ns do row, c = sym_rows + (k - ns) / cols, (k - ns) % cols
 			cell := Rect{b.x + f32(c) * cw, y0 + f32(row) * ch, cw - gap, ch - gap}
 			if cell.y + cell.h < b.y || cell.y > b.y + b.h do continue // only what is in view
-			e := &list[g.start + k]
-			if len(e.kind) > 0 {
-				kind_cell(e, cell)
-			} else if part_cell(e.s, e.key, cell, d) {
-				picked = true
-			}
+			if part_cell(&list[g.start + k], cell, d) do picked = true
 		}
 		y += gh
 	}
@@ -256,92 +251,270 @@ parts_list_update :: proc(q: string, tab: Parts_Tab) {
 	}
 }
 
-// One cell: the symbol, its name and its shortcut. True when clicked (placing starts).
-@(private = "file")
-part_cell :: proc(s: ^Symbol, k: string, r: Rect, d: ^Doc) -> bool {
-	id := id_of(tcat("parts.", s.name))
-	h := hover(r)
-	placing := d != nil && d.tool == .Place && ((s.kind == .Part && d.place_kind == .Part && d.place_sym == s.name) || (s.kind == .Ground && d.place_kind == .Ground))
-	if placing do fill_round(r, mix(th.panel, th.accent, 0.25), 6)
-	else if h do fill_round(r, th.hover, 6)
-	if placing || h do stroke_round(r, th.accent if placing else th.border, 6)
-	// the symbol, fitted into the top of the cell
-	pad := 10 * ui_scale
-	sr := Rect{r.x + pad, r.y + pad, r.w - 2 * pad, 64 * ui_scale - pad}
+// A symbol fitted into r (nil, or one without graphics: a box with pins, as a subcircuit).
+draw_symbol_fit :: proc(s: ^Symbol, r: Rect, col: Color) {
 	symbol_ready(s) // its graphics (a symbol from the index has its name and kind only)
-	ext := s.hi - s.lo
-	if ext.x > 0 || ext.y > 0 {
-		z := min(sr.w / max(ext.x, 0.01), sr.h / max(ext.y, 0.01))
-		z = min(z, 12 * ui_scale) // small symbols (ground) do not fill the whole cell
-		v := View{r = sr, c = {sr.x + sr.w / 2, sr.y + sr.h / 2}, cam = (s.lo + s.hi) / 2, z = z}
-		push_clip(sr)
-		draw_symbol_gfx(v, s, {0, 0}, 0, false, th.fg if h || placing else mix(th.panel, th.fg, 0.85), max(1, 1.4 * ui_scale))
+	t := max(1, 1.4 * ui_scale)
+	if s != nil && (s.hi.x > s.lo.x || s.hi.y > s.lo.y) {
+		ext := s.hi - s.lo
+		// small symbols (ground) do not fill the whole cell
+		z := min(r.w / max(ext.x, 0.01), r.h / max(ext.y, 0.01), 12 * ui_scale)
+		v := View{r = r, c = {r.x + r.w / 2, r.y + r.h / 2}, cam = (s.lo + s.hi) / 2, z = z}
+		push_clip(r)
+		draw_symbol_gfx(v, s, {0, 0}, 0, false, col, t)
 		pop_clip()
+		return
 	}
-	// the name, and the shortcut under it
-	ny := r.y + 64 * ui_scale + 2
-	text_in({r.x, ny, r.w, fs() + 2}, fit_text(part_short_name(s), r.w - 8), th.fg, 1, 0, 0)
-	text_in({r.x, ny + fs() + 2, r.w, fs(0.9) + 2}, k if len(k) > 0 else "–", th.accent if len(k) > 0 else th.muted, 1, fs(0.85), 0)
-	if h {
-		ui.hot = id
-		ui.cursor = .POINTING_HAND
-		tooltip(id, tcat(s.desc, "\nclick: place it · right-click: edit the symbol"))
-		if ui.pressed[0] {
-			place_symbol(d, s)
-			return true
-		}
-		if ui.pressed[1] && s.kind == .Part do symed_open(s)
+	bw, bh := r.w * 0.5, r.h * 0.7
+	if s == nil do bw = min(bw, 40 * ui_scale)
+	box := Rect{r.x + (r.w - bw) / 2, r.y + (r.h - bh) / 2, bw, bh}
+	pin := min(8 * ui_scale, (r.w - bw) / 2)
+	stroke(box, col, t)
+	for k in 0 ..< 2 {
+		py := box.y + bh * (0.3 + 0.4 * f32(k))
+		line(box.x - pin, py, box.x, py, col, t)
+		line(box.x + bw, py, box.x + bw + pin, py, col, t)
 	}
-	return false
 }
 
-// A kind's tile: its generic symbol (a box for subcircuits), the kind and how many models.
-// A click opens the model table on that kind.
+// An entry's name: a symbol's short name, a kind's (the catch-all kind beside the Diode
+// symbol: not a second "Diode"); and what goes under or beside it: the shortcut, the models.
 @(private = "file")
-kind_cell :: proc(e: ^Part_Entry, r: Rect) {
-	id := id_of(tcat("parts.kind.", e.kind))
-	h := hover(r)
-	if h {
-		fill_round(r, th.hover, 6)
-		stroke_round(r, th.border, 6)
-	}
-	pad := 10 * ui_scale
-	sr := Rect{r.x + pad, r.y + pad, r.w - 2 * pad, 64 * ui_scale - pad}
-	col := th.fg if h else mix(th.panel, th.fg, 0.85)
-	symbol_ready(e.s)
-	if s := e.s; s != nil && (s.hi.x > s.lo.x || s.hi.y > s.lo.y) {
-		ext := s.hi - s.lo
-		z := min(sr.w / max(ext.x, 0.01), sr.h / max(ext.y, 0.01), 12 * ui_scale)
-		v := View{r = sr, c = {sr.x + sr.w / 2, sr.y + sr.h / 2}, cam = (s.lo + s.hi) / 2, z = z}
-		push_clip(sr)
-		draw_symbol_gfx(v, s, {0, 0}, 0, false, col, max(1, 1.4 * ui_scale))
-		pop_clip()
-	} else {
-		// a subcircuit: a box with pins
-		bw, bh := min(sr.w * 0.5, 40 * ui_scale), sr.h * 0.7
-		box := Rect{sr.x + (sr.w - bw) / 2, sr.y + (sr.h - bh) / 2, bw, bh}
-		stroke(box, col, max(1, 1.4 * ui_scale))
-		for k in 0 ..< 2 {
-			py := box.y + bh * (0.3 + 0.4 * f32(k))
-			line(box.x - 8 * ui_scale, py, box.x, py, col, max(1, 1.4 * ui_scale))
-			line(box.x + bw, py, box.x + bw + 8 * ui_scale, py, col, max(1, 1.4 * ui_scale))
-		}
-	}
-	ny := r.y + 64 * ui_scale + 2
-	// the catch-all kind beside the Diode symbol: not a second "Diode"
-	label := "Other diodes" if e.kind == "Diode" else e.kind
-	text_in({r.x, ny, r.w, fs() + 2}, fit_text(label, r.w - 8), th.fg, 1, 0, 0)
-	n := tcat(fmt.tprint(e.count), " model" if e.count == 1 else " models")
-	text_in({r.x, ny + fs() + 2, r.w, fs(0.9) + 2}, n, th.accent, 1, fs(0.85), 0)
-	if h {
-		ui.hot = id
-		ui.cursor = .POINTING_HAND
+entry_name :: proc(e: ^Part_Entry) -> string {
+	if len(e.kind) == 0 do return part_short_name(e.s)
+	return "Other diodes" if e.kind == "Diode" else e.kind
+}
+@(private = "file")
+entry_note :: proc(e: ^Part_Entry) -> (text: string, col: Color) {
+	if len(e.kind) > 0 do return tcat(fmt.tprint(e.count), " model" if e.count == 1 else " models"), th.accent
+	if len(e.key) > 0 do return e.key, th.accent
+	return "–", th.muted
+}
+
+// The entry's symbol is being placed in d.
+@(private = "file")
+entry_placing :: proc(e: ^Part_Entry, d: ^Doc) -> bool {
+	s := e.s
+	return len(e.kind) == 0 && d != nil && d.tool == .Place && ((s.kind == .Part && d.place_kind == .Part && d.place_sym == s.name) || (s.kind == .Ground && d.place_kind == .Ground))
+}
+
+// The mouse on an entry shown in r (the grid's cell, the sidebar's row): its tooltip; a click
+// places a symbol (picked) or opens the model table on a kind, a right-click edits a symbol.
+@(private = "file")
+entry_input :: proc(e: ^Part_Entry, r: Rect, d: ^Doc) -> (hovered, picked: bool) {
+	if !hover(r) do return
+	id := id_of(tcat("parts.kind.", e.kind) if len(e.kind) > 0 else tcat("parts.", e.s.name))
+	ui.hot = id
+	ui.cursor = .POINTING_HAND
+	if len(e.kind) > 0 {
 		tooltip(id, tcat(e.kind, " models built into Vspice" if e.builtin else " models of your libraries", ": click to pick one by its ratings"))
 		if ui.pressed[0] {
 			// a search for models goes with it; one that names the kind or group does not
 			q := strings.trim_space(parts_search)
 			if strings.contains(lower(e.kind), lower(q)) || strings.contains(lower(e.cat), lower(q)) do q = ""
 			model_table_open_place(e.cat, e.kind, q, e.builtin)
+		}
+		return true, false
+	}
+	tooltip(id, tcat(e.s.desc, "\nclick: place it · right-click: edit the symbol"))
+	if ui.pressed[0] {
+		place_symbol(d, e.s)
+		return true, true
+	}
+	if ui.pressed[1] && e.s.kind == .Part do symed_open(e.s)
+	return true, false
+}
+
+// One cell of the grid: the symbol (a kind's: its generic one, a box for subcircuits), its
+// name and its shortcut (a kind's: how many models). True when a symbol was picked.
+@(private = "file")
+part_cell :: proc(e: ^Part_Entry, r: Rect, d: ^Doc) -> bool {
+	h := hover(r)
+	placing := entry_placing(e, d)
+	if placing do fill_round(r, mix(th.panel, th.accent, 0.25), 6)
+	else if h do fill_round(r, th.hover, 6)
+	if placing || h do stroke_round(r, th.accent if placing else th.border, 6)
+	// the symbol, fitted into the top of the cell
+	pad := 10 * ui_scale
+	draw_symbol_fit(e.s, {r.x + pad, r.y + pad, r.w - 2 * pad, 64 * ui_scale - pad}, th.fg if h || placing else mix(th.panel, th.fg, 0.85))
+	// the name, and the shortcut under it
+	ny := r.y + 64 * ui_scale + 2
+	text_in({r.x, ny, r.w, fs() + 2}, fit_text(entry_name(e), r.w - 8), th.fg, 1, 0, 0)
+	note, ncol := entry_note(e)
+	text_in({r.x, ny + fs() + 2, r.w, fs(0.9) + 2}, note, ncol, 1, fs(0.85), 0)
+	_, picked := entry_input(e, r, d)
+	return picked
+}
+
+// The parts sidebar: on the left of the main window, a card with the picker's list (its
+// search and tabs) as rows, a section per category that folds, and the hovered part drawn
+// at the bottom; folded, a rail with a badge per category. F2 still opens the picker.
+@(private = "file")
+sidebar: struct {
+	folded:  map[string]bool, // the categories folded shut
+	jump:    string, // a category to scroll to (its badge on the rail was clicked)
+	preview: string, // the part last hovered: its symbol's name, or its kind
+}
+
+// A category's colour, from the theme's trace colours.
+@(private = "file")
+group_color :: proc(gi: int) -> Color {
+	return th.traces[gi % len(th.traces)] if len(th.traces) > 0 else th.accent
+}
+
+// A category's badge: its first part drawn on a tint of its colour.
+@(private = "file")
+group_badge :: proc(r: Rect, gi: int, hot: bool) {
+	col := group_color(gi)
+	g := parts_cache.groups[gi]
+	fill_round(r, mix(th.panel, col, 0.35 if hot else 0.22), r.w / 4 / ui_scale)
+	draw_symbol_fit(parts_cache.list[g.start].s, r_inset(r, r.w * 0.18), col)
+}
+
+@(private = "file")
+group_name :: proc(g: Part_Group) -> string {return g.cat if len(g.cat) > 0 else "Other"}
+
+// The sidebar, cut from the left of r; false when settings.edn turns it off (:ui :parts-sidebar).
+parts_sidebar :: proc(r: ^Rect, d: ^Doc) -> (shown: bool) {
+	if !S.parts_sidebar do return false
+	tab := Parts_Tab(parts_tab)
+	parts_list_update(lower(strings.trim_space(parts_search)), tab)
+	if !pref_bool("parts-sidebar", true) {
+		parts_rail(cut_left(r, fs() * 1.6 + 10 * ui_scale))
+		return true
+	}
+	cr := cut_left(r, clamp(r.w * 0.2, 210 * ui_scale, 300 * ui_scale))
+	card_panel(cr)
+	list := parts_cache.list[:]
+	b := cr
+	n := len(list)
+	head := card_header(&b, .Chip, th.ok, "Parts", fmt.tprintf("%d part%s · %s", n, "" if n == 1 else "s", PARTS_TABS[tab]))
+	if tool_button("dock.fold", cut_right(&head, head.h), "", true, false, with_keys("Fold the parts away", "view/parts-sidebar"), {}, .Left) do pref_put_bool("parts-sidebar", false)
+	b = r_inset(b, 5 * ui_scale)
+	live_field("dock.search", cut_top(&b, fs() + 9), &parts_search, "search parts")
+	cut_top(&b, 4 * ui_scale)
+	combo("dock.tab", cut_top(&b, fs() + 9), slice.enumerated_array(&PARTS_TABS), &parts_tab)
+	cut_top(&b, 4 * ui_scale)
+	// the hovered part, at the bottom
+	pv: Rect
+	if b.h > 380 * ui_scale {
+		pv = cut_bottom(&b, 110 * ui_scale)
+		cut_bottom(&b, 4 * ui_scale)
+	}
+	rh := fs() + 8 * ui_scale
+	hh := fs() + 10 * ui_scale
+	sc := scroll_begin("dock.list", b)
+	y := b.y - sc
+	in_view := r_contains(b, ui.mouse) // rows scrolled out are not clicked
+	for g, gi in parts_cache.groups {
+		cat := group_name(g)
+		if sidebar.jump == cat {
+			ui.scroll[id_of("dock.list")] = y + sc - b.y
+			delete(sidebar.jump)
+			sidebar.jump = ""
+		}
+		// the category's head: badge, name, count, chevron; a click folds it
+		hr := Rect{b.x, y, b.w - 10 * ui_scale, hh}
+		y += hh
+		folded := sidebar.folded[cat]
+		if hr.y + hr.h >= b.y && hr.y <= b.y + b.h {
+			hot := in_view && hover(hr)
+			bs := hh - 6 * ui_scale
+			group_badge({hr.x, hr.y + 3 * ui_scale, bs, bs}, gi, hot)
+			draw_text(fit_text(cat, hr.w - bs - 60 * ui_scale), hr.x + bs + 8 * ui_scale, hr.y + (hh - fs()) / 2, th.fg)
+			text_in({hr.x, hr.y, hr.w - fs(), hh}, itoa(g.count), th.muted, 2, fs(0.85))
+			draw_icon(.Right if folded else .Down, hr.x + hr.w - fs(0.5), hr.y + hh / 2, fs(0.6), th.muted)
+			if hot {
+				ui.cursor = .POINTING_HAND
+				if ui.pressed[0] {
+					ui.pressed[0] = false
+					if cat not_in sidebar.folded do sidebar.folded[strings.clone(cat)] = !folded
+					else do sidebar.folded[cat] = !folded
+				}
+			}
+		}
+		if folded do continue
+		for k in 0 ..< g.count {
+			row := Rect{b.x, y, b.w - 10 * ui_scale, rh}
+			y += rh
+			if row.y + row.h < b.y || row.y > b.y + b.h do continue // only what is in view
+			e := &list[g.start + k]
+			placing := entry_placing(e, d)
+			h := in_view && hover(row)
+			if placing do fill_round(row, mix(th.panel, th.accent, 0.25), 6)
+			else if h do fill_round(row, th.hover, 6)
+			note, ncol := entry_note(e)
+			nw := text_w(note, fs(0.85))
+			text_in({row.x, row.y, row.w - nw - 10 * ui_scale, rh}, fit_text(entry_name(e), row.w - nw - 28 * ui_scale), th.fg, 0, 0, 8 * ui_scale)
+			text_in(row, note, ncol, 2, fs(0.85), 8 * ui_scale)
+			if in_view {
+				if hovered, _ := entry_input(e, row, d); hovered {
+					key := e.kind if len(e.kind) > 0 else e.s.name
+					if key != sidebar.preview {
+						delete(sidebar.preview)
+						sidebar.preview = strings.clone(key)
+					}
+				}
+			}
+		}
+		y += 4 * ui_scale
+	}
+	if len(list) == 0 do text_in({b.x, y, b.w, fs() * 2}, "No part matches.", th.muted, 1)
+	scroll_end("dock.list", b, y + sc - b.y + 8)
+	if pv.h > 0 do parts_preview(pv)
+	return true
+}
+
+// The part last hovered in the sidebar: its symbol, name and description.
+@(private = "file")
+parts_preview :: proc(r: Rect) {
+	fill_round(r, mix(th.panel, th.bg, 0.5), CARD_RAD)
+	stroke_round(r, th.border, CARD_RAD)
+	e: ^Part_Entry
+	for &x in parts_cache.list do if (x.kind if len(x.kind) > 0 else x.s.name) == sidebar.preview {
+		e = &x
+		break
+	}
+	b := r_inset(r, 6 * ui_scale)
+	if e == nil {
+		draw_wrapped("Point at a part to see it here. Click it to place it.", b, th.muted)
+		return
+	}
+	tr := cut_bottom(&b, fs(0.85) + fs() + 6)
+	draw_symbol_fit(e.s, b, th.fg)
+	draw_text(fit_text(entry_name(e), tr.w), tr.x, tr.y, th.fg)
+	note, _ := entry_note(e)
+	desc := e.s.desc if len(e.kind) == 0 else tcat(e.cat, " · ", note)
+	draw_text(fit_text(desc, tr.w, fs(0.85)), tr.x, tr.y + fs() + 4, th.muted, fs(0.85))
+}
+
+// The folded sidebar: the button that opens it, and a badge per category (a click opens the
+// sidebar at that category).
+@(private = "file")
+parts_rail :: proc(r: Rect) {
+	card_panel(r)
+	b := r_inset(r, 4 * ui_scale)
+	bs := b.w
+	if tool_button("dock.open", cut_top(&b, bs), "", true, false, with_keys("Open the parts", "view/parts-sidebar"), {}, .Right) do pref_put_bool("parts-sidebar", true)
+	cut_top(&b, 4 * ui_scale)
+	for g, gi in parts_cache.groups {
+		if b.h < bs do break
+		br := cut_top(&b, bs)
+		cut_top(&b, 4 * ui_scale)
+		hot := hover(br)
+		group_badge(br, gi, hot)
+		if hot {
+			cat := group_name(g)
+			id := id_of(tcat("dock.rail.", cat))
+			ui.hot = id
+			ui.cursor = .POINTING_HAND
+			tooltip(id, tcat(cat, ": open the parts here"))
+			if ui.pressed[0] {
+				pref_put_bool("parts-sidebar", true)
+				delete(sidebar.jump)
+				sidebar.jump = strings.clone(cat)
+				if cat in sidebar.folded do sidebar.folded[cat] = false
+			}
 		}
 	}
 }

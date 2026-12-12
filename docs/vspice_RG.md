@@ -498,7 +498,12 @@ waveform page says so. The text uses the PDF standard fonts, so Ω is written Oh
 ## 5 Parts
 
 The parts picker (**F2**) lists every part, and `vspice --list models [kind]` every model with its
-ratings. This section covers the parts whose behaviour is Vspice's own.
+ratings. With `:parts-sidebar true` under `:ui` in settings.edn (it is off by default), a parts
+sidebar on the left of the window lists them too: a section per category
+(click its head to fold it), the same search and tabs as the picker, and the part under the
+mouse drawn at the bottom. Click a part to place it. The ‹ button (or *View › Parts sidebar*,
+**Ctrl+Shift+P**) folds the sidebar to a thin rail with a badge per category; click a badge to
+open the sidebar at that category. This section covers the parts whose behaviour is Vspice's own.
 
 ### 5.1 Part values and names
 

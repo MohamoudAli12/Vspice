@@ -80,6 +80,7 @@ Settings :: struct {
 	toolbar_items:    [dynamic]Toolbar_Item,
 	editor, terminal: string,
 	statusbar:        bool,
+	parts_sidebar:    bool,
 	antialias:        bool,
 	fps:              int,
 	vsync:            bool,
@@ -376,6 +377,7 @@ settings_apply :: proc() {
 	s.editor = cfg_s("ui", "editor")
 	s.terminal = cfg_s("ui", "terminal")
 	s.statusbar = cfg_b("ui", "statusbar")
+	s.parts_sidebar = cfg_b("ui", "parts-sidebar")
 	s.antialias = cfg_b("ui", "antialias")
 	s.fps = int(clampf(cfg_f("ui", "fps"), 10, 480))
 	s.vsync = cfg_b("ui", "vsync")

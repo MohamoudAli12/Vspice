@@ -646,7 +646,7 @@ button :: proc(id_s: string, r: Rect, text: string, enabled := true, primary := 
 
 // Icons drawn as shapes, not font characters: fonts lack many symbols (Segoe UI on Windows
 // has no ▶ ⚠ ✓), and raylib draws a missing character as "?".
-Icon :: enum {None, Play, Stop, Warn, Check, Cross, Up, Down, Left, Right}
+Icon :: enum {None, Play, Stop, Warn, Check, Cross, Up, Down, Left, Right, Wave, Resistor, Chip}
 
 // Draws an icon centred on (cx, cy), about s pixels tall.
 draw_icon :: proc(icon: Icon, cx, cy, s: f32, col: Color) {
@@ -674,7 +674,106 @@ draw_icon :: proc(icon: Icon, cx, cy, s: f32, col: Color) {
 		t := max(1.4, s * 0.14)
 		rl.DrawLineEx({cx - h * 0.6, cy - h * 0.6}, {cx + h * 0.6, cy + h * 0.6}, t, c)
 		rl.DrawLineEx({cx - h * 0.6, cy + h * 0.6}, {cx + h * 0.6, cy - h * 0.6}, t, c)
+	case .Wave:
+		// one period of a sine
+		t := max(1.4, s * 0.12)
+		N :: 16
+		pts: [N + 1][2]f32
+		for i in 0 ..= N {
+			a := f32(i) / N
+			pts[i] = {cx - h + 2 * h * a, cy - h * 0.6 * math.sin(a * 2 * math.PI)}
+		}
+		for i in 0 ..< N do rl.DrawLineEx(pts[i], pts[i + 1], t, c)
+	case .Resistor:
+		// a resistor's zigzag between its two leads
+		t := max(1.4, s * 0.12)
+		z := h * 0.6
+		p := [8][2]f32{{cx - h, cy}, {cx - h * 0.6, cy}, {cx - h * 0.45, cy - z}, {cx - h * 0.15, cy + z}, {cx + h * 0.15, cy - z}, {cx + h * 0.45, cy + z}, {cx + h * 0.6, cy}, {cx + h, cy}}
+		for i in 0 ..< 7 do rl.DrawLineEx(p[i], p[i + 1], t, c)
+	case .Chip:
+		// a package with two pins on each side
+		t := max(1.4, s * 0.12)
+		rl.DrawRectangleLinesEx({cx - h * 0.55, cy - h * 0.7, h * 1.1, h * 1.4}, t, c)
+		for k in 0 ..< 2 {
+			y := cy - h * 0.3 + f32(k) * h * 0.6
+			rl.DrawLineEx({cx - h, y}, {cx - h * 0.55, y}, t, c)
+			rl.DrawLineEx({cx + h * 0.55, y}, {cx + h, y}, t, c)
+		}
 	}
+}
+
+// Cards: rounded panels on the window's colour, a header with a badge (an icon on a tint of
+// its colour), a title, a quieter line under it and a rule; as KiPI's start screen and panels.
+CARD_RAD :: 6 // UI units
+CARD_GAP :: 3 // between cards and at the window's edges, UI units
+
+// A card's panel: filled and bordered.
+card_panel :: proc(r: Rect, col: Color = {}) {
+	fill_round(r, th.panel if col[3] == 0 else col, CARD_RAD)
+	stroke_round(r, th.border, CARD_RAD)
+}
+
+// After square content was drawn into a card's lower part (a schematic, a plot): its bottom
+// corners rounded again, outside them the window's colour, and the border over it.
+card_corners :: proc(r: Rect) {
+	q := snap_rect(r)
+	rr := min(CARD_RAD * ui_scale, q.w / 2, q.h / 2)
+	if rr <= 0.5 || pdf_out != nil do return
+	N :: 8
+	bg := rlc(th.bg)
+	for k in 0 ..< 2 {
+		// the bottom-left (arc from π/2 to π), then the bottom-right corner (0 to π/2): the
+		// square minus its quarter circle, as triangles from the corner point
+		cx := q.x + rr if k == 0 else q.x + q.w - rr
+		cy := q.y + q.h - rr
+		corner := [2]f32{q.x if k == 0 else q.x + q.w, q.y + q.h}
+		a := f32(math.PI / 2) if k == 0 else 0
+		for i in 0 ..< N {
+			a0 := a + f32(i) / N * math.PI / 2
+			a1 := a + f32(i + 1) / N * math.PI / 2
+			p0 := [2]f32{cx + rr * math.cos(a0), cy + rr * math.sin(a0)}
+			p1 := [2]f32{cx + rr * math.cos(a1), cy + rr * math.sin(a1)}
+			// both windings: raylib draws only one of them
+			rl.DrawTriangle(corner, p0, p1, bg)
+			rl.DrawTriangle(corner, p1, p0, bg)
+		}
+	}
+	stroke_round(r, th.border, CARD_RAD)
+}
+
+// A tab's background: the open one a small card (col: its colour, the panel's by default), a
+// hovered one shaded.
+tab_back :: proc(r: Rect, open, hovered: bool, col: Color = {}) {
+	if open {
+		fill_round(r, th.panel if col[3] == 0 else col, 6)
+		stroke_round(r, th.border, 6)
+	} else if hovered do fill_round(r, th.hover, 6)
+}
+
+// The height of a card's header: one row.
+card_header_h :: proc() -> f32 {return fs() + 12 * ui_scale}
+
+// A card's header, cut from the top of r: one row of the badge (icon on a tint of col), the
+// title and, beside it, the subtitle (quiet); a rule under it. The rest of the row, right of
+// the text, is for the card's buttons.
+card_header :: proc(r: ^Rect, icon: Icon, col: Color, title, subtitle: string) -> (rest: Rect) {
+	hr := cut_top(r, card_header_h())
+	line(hr.x + 1, hr.y + hr.h - 0.5, hr.x + hr.w - 1, hr.y + hr.h - 0.5, th.border)
+	b := Rect{hr.x + 5 * ui_scale, hr.y + 3 * ui_scale, hr.w - 10 * ui_scale, hr.h - 6 * ui_scale}
+	bs := min(b.h, 18 * ui_scale)
+	badge := Rect{b.x, b.y + (b.h - bs) / 2, bs, bs}
+	fill_round(badge, mix(th.panel, col, 0.22), bs / 4 / ui_scale)
+	draw_icon(icon, badge.x + bs / 2, badge.y + bs / 2, bs * 0.6, col)
+	cut_left(&b, bs + 6 * ui_scale)
+	if len(title) + len(subtitle) == 0 do return b
+	// the title, then the subtitle on the same baseline: together at most 45% of the row
+	room := max(b.w * 0.45, 80 * ui_scale)
+	tw := min(text_w(title), room)
+	sw := min(text_w(subtitle, fs(0.85)), room - tw - 8 * ui_scale) if len(subtitle) > 0 else 0
+	draw_text(fit_text(title, tw), b.x, b.y + (b.h - fs()) / 2, th.fg)
+	if sw > 0 do draw_text(fit_text(subtitle, sw, fs(0.85)), b.x + tw + 8 * ui_scale, b.y + (b.h - fs()) / 2 + fs() - fs(0.85) - 1, th.muted, fs(0.85))
+	cut_left(&b, tw + (sw + 8 * ui_scale if sw > 0 else 0) + 10 * ui_scale)
+	return b
 }
 
 // Menu text: a leading "✓ " is drawn as a check icon (the font may not have ✓).

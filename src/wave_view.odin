@@ -1098,17 +1098,25 @@ ticks_lin :: proc(lo, hi: f64, n: int) -> []f64 {
 	return out[:]
 }
 
-draw_waves :: proc(d: ^Doc, r: Rect) {
+// head: where the analysis choice and the buttons go, in a card's header (the main window);
+// none: a row of their own at the top of r.
+draw_waves :: proc(d: ^Doc, r: Rect, head := Rect{}) {
 	w := &d.wave
 	if w.dirty && (d.run.state != .Running || d.run.live_shown) do wave_eval(w, d) // (a run that goes: its results so far, run_live)
+	fsz := S.w_font_size * ui_scale
+	hdr, body := head, r
+	if head.w > 0 {
+		draw_wave_header(d, hdr, false)
+	}
 	fill(r, th.w_bg)
 	push_clip(r)
 	defer pop_clip()
-	fsz := S.w_font_size * ui_scale
-	// header: analysis choice and buttons
-	hdr := Rect{r.x, r.y, r.w, fsz + 12}
-	body := Rect{r.x, r.y + hdr.h, r.w, r.h - hdr.h}
-	draw_wave_header(d, hdr)
+	if head.w <= 0 {
+		// header: analysis choice and buttons
+		hdr = Rect{r.x, r.y, r.w, fsz + 12}
+		body = Rect{r.x, r.y + hdr.h, r.w, r.h - hdr.h}
+		draw_wave_header(d, hdr)
+	}
 	if w.table != TABLE_NONE {
 		rows := wave_table_rows(&d.run, w.table)
 		if len(rows) > 0 {
@@ -1733,10 +1741,13 @@ draw_meas_table :: proc(rows: []Meas_Row, body: Rect, fsz: f32) {
 	scroll_end("wave.table", area, f32(len(rows)) * rh + 8)
 }
 
-draw_wave_header :: proc(d: ^Doc, r: Rect) {
+// bar: drawn as a bar of its own (else on the card's header).
+draw_wave_header :: proc(d: ^Doc, r: Rect, bar := true) {
 	w := &d.wave
-	fill(r, mix(th.w_bg, th.bar, 0.6))
-	line(r.x, r.y + r.h - 1, r.x + r.w, r.y + r.h - 1, th.border)
+	if bar {
+		fill(r, mix(th.w_bg, th.bar, 0.6))
+		line(r.x, r.y + r.h - 1, r.x + r.w, r.y + r.h - 1, th.border)
+	}
 	b := r_inset(r, 2)
 	fsz := S.w_font_size * ui_scale
 	// analysis selector

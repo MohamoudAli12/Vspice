@@ -94,6 +94,7 @@ ACTION_INFO := [?]Action_Info {
 	{"view/zoom-in", "Zoom in", .Global, true},
 	{"view/zoom-out", "Zoom out", .Global, true},
 	{"view/toggle-waves", "Show / hide the waveforms", .Global, false},
+	{"view/parts-sidebar", "Open / fold the parts sidebar", .Global, false},
 	{"view/next-layout", "Move the waveforms (top, right, bottom, left)", .Global, false},
 	{"view/netlist", "Show the netlist", .Global, false},
 	{"view/log", "Show the simulator log", .Global, false},
@@ -211,6 +212,12 @@ action_keys_text :: proc(name: string) -> string {
 	a := action_find(name)
 	if a == nil || len(a.keys) == 0 do return ""
 	return chord_name(a.keys[0])
+}
+
+// A tooltip with the action's key after it: "Show the parts  (Ctrl+Shift+P)".
+with_keys :: proc(desc, action: string) -> string {
+	k := action_keys_text(action)
+	return tcat(desc, "  (", k, ")") if len(k) > 0 else desc
 }
 
 // A menu item: the label and, after a tab, the action's key ("Wire\tW"; the label alone

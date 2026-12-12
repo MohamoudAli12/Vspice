@@ -145,8 +145,7 @@ draw_editor_tabs :: proc(r: Rect, x: ^f32) {
 		tr := Rect{x^, r.y + 3, w, r.h - 3}
 		sel := e.tab.shown
 		h := hover(tr)
-		if sel do fill_round(tr, th.bg, 5)
-		else if h do fill_round(tr, th.hover, 5)
+		tab_back(tr, sel, h)
 		text_in({tr.x, tr.y, tr.w - xs - 4, tr.h}, fit_text(title, tr.w - xs - 16 * ui_scale), th.fg if sel else th.muted, 0, 0, 10 * ui_scale)
 		xr := Rect{tr.x + tr.w - xs - 4, tr.y + (tr.h - xs) / 2, xs, xs}
 		if tool_button(tcat("tab.x.editor.", itoa(int(k))), xr, "×") || (h && ui.pressed[2]) {

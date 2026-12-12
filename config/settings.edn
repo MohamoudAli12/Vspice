@@ -25,6 +25,7 @@
                   "res" "cap" "ind" "diode" "voltage" :parts :directive :sep
                   :sim-command :probe :simulator :run]
   :statusbar     true
+  :parts-sidebar false       ; the parts on the left of the window (a list to place them from; View > Parts sidebar folds it)
   :antialias     true        ; 4x MSAA for smooth lines (takes effect at the next start)
   :fps           60          ; frame rate limit
   :vsync         true

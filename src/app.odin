@@ -631,6 +631,9 @@ run_action :: proc(name: string) {
 	case "view/toggle-waves":
 		if waves_popped_out(d) do toggle_popout(d)
 		else do app.show_waves = !app.show_waves
+	case "view/parts-sidebar":
+		if !S.parts_sidebar do status("the parts sidebar is off: :parts-sidebar true under :ui in settings.edn (Help › Settings) turns it on")
+		else do pref_put_bool("parts-sidebar", !pref_bool("parts-sidebar", true))
 	case "wave/pop-out":
 		if viewer.on {
 			// the viewer of a schematic: back into its window
@@ -933,6 +936,7 @@ menu_entries :: proc(name: string) -> []Menu_Entry {
 		act(&items, "Fit to window", "view/fit"); act(&items, "Zoom in", "view/zoom-in"); act(&items, "Zoom out", "view/zoom-out")
 		sep(&items)
 		act(&items, "Waveforms", "view/toggle-waves", checked = app.show_waves); act(&items, "Move the waveforms", "view/next-layout")
+		if S.parts_sidebar do act(&items, "Parts sidebar", "view/parts-sidebar", checked = pref_bool("parts-sidebar", true)) // (on in settings.edn)
 		act(&items, "Waveforms in their own window", "wave/pop-out", checked = waves_popped_out(d)); act(&items, "Full screen", "view/full-screen")
 		sep(&items)
 		act(&items, "Netlist", "view/netlist"); act(&items, "Simulator log", "view/log")
@@ -1092,14 +1096,22 @@ draw_menubar :: proc(r: Rect) {
 	}
 }
 
+// The toolbar: a card under the menu bar (r has room for CARD_GAP above it and at the sides).
 draw_toolbar :: proc(r: Rect) {
-	fill(r, th.bar)
-	line(r.x, r.y + r.h - 1, r.x + r.w, r.y + r.h - 1, th.border)
+	g := CARD_GAP * ui_scale
+	cr := Rect{r.x + g, r.y + g, r.w - 2 * g, r.h - g}
+	card_panel(cr)
 	d := doc()
-	b := r_inset(r, 3)
+	b := r_inset(cr, 3)
+	b = {b.x + 4 * ui_scale, b.y, b.w - 8 * ui_scale, b.h}
 	h := b.h
 	tb :: proc(b: ^Rect, id, label, tip: string, enabled := true, selected := false, col: Color = {}, icon := Icon.None) -> bool {
 		w := max(text_w(label) + 18 + (fs(0.8) + (6 if len(label) > 0 else 0) if icon != .None else 0), b.h)
+		if w > b.w {
+			// no room: neither it nor the items after it (not drawn over each other)
+			b.w = 0
+			return false
+		}
 		r := cut_left(b, w)
 		cut_left(b, 2)
 		return tool_button(id, r, label, enabled, selected, tip, col, icon)
@@ -1108,10 +1120,7 @@ draw_toolbar :: proc(r: Rect) {
 		r := cut_left(b, 10)
 		line(r.x + 5, r.y + 4, r.x + 5, r.y + r.h - 4, th.border)
 	}
-	ks :: proc(desc, action: string) -> string {
-		k := action_keys_text(action)
-		return tcat(desc, "  (", k, ")") if len(k) > 0 else desc
-	}
+	ks :: with_keys
 	// the waveform pane, on the right: once there are results to show
 	if len(d.run.plots) > 0 && b.w > 260 {
 		// named for what a click does; as wide as the longer label, so it does not jump
@@ -1240,9 +1249,10 @@ tb_part :: proc(b: ^Rect, id: string, sym: ^Symbol, short, tip: string, selected
 	return clicked
 }
 
-draw_tabs :: proc(r: Rect) {
-	fill(r, th.bar)
-	x := r.x + 4
+// The tabs in r: a strip of its own on the window's colour (strip), or on a card's header.
+draw_tabs :: proc(r: Rect, strip := true) {
+	if strip do fill(r, th.bg) // the window's colour, as around the cards
+	x := r.x + CARD_GAP * ui_scale
 	for d, i in app.docs {
 		title := doc_title(d)
 		xs := max(fs() + 4, 18) // the close box, as big as the text
@@ -1250,8 +1260,7 @@ draw_tabs :: proc(r: Rect) {
 		tr := Rect{x, r.y + 3, w, r.h - 3}
 		sel := i == app.cur && !editor_tab_shown()
 		h := hover(tr)
-		if sel do fill_round(tr, th.bg, 5)
-		else if h do fill_round(tr, th.hover, 5)
+		tab_back(tr, sel, h, {} if strip else th.s_bg) // on the card: the schematic's colour
 		text_in({tr.x, tr.y, tr.w - xs - 4, tr.h}, fit_text(title, tr.w - xs - 16 * ui_scale), th.fg if sel else th.muted, 0, 0, 10 * ui_scale)
 		xr := Rect{tr.x + tr.w - xs - 4, tr.y + (tr.h - xs) / 2, xs, xs}
 		if tool_button(tcat("tab.x.", itoa(d.id)), xr, "×") {
@@ -1318,9 +1327,9 @@ draw_statusbar :: proc(r: Rect) {
 }
 
 // Split the main area between the schematic and the waveforms.
-draw_main :: proc(r: Rect) {
+draw_main :: proc(rect: Rect) {
 	if k, ok := editor_shown(); ok {
-		editor_def(k).draw(r)
+		editor_def(k).draw(rect)
 		return
 	}
 	d := doc()
@@ -1328,25 +1337,26 @@ draw_main :: proc(r: Rect) {
 	popped := waves_popped_out(d)
 	if S.show_waves == .After_Run && len(d.run.plots) == 0 && len(d.wave.panes) <= 1 && wave_trace_count(&d.wave) == 0 do has_waves = false
 	if popped do has_waves = false // they are in their own window
+	// cards on the window's colour, CARD_GAP apart: the parts on the left, the schematic and
+	// its waveforms
+	g := CARD_GAP * ui_scale
+	r := Rect{rect.x + g, rect.y + g / 2, rect.w - 2 * g, rect.h - g * 1.5}
+	if parts_sidebar(&r, d) do cut_left(&r, g)
 	sr, wr := r, Rect{}
 	div: Rect
 	vert_layout := app.layout == .Waves_Left || app.layout == .Waves_Right
-	collapse_btn: Rect
-	collapse_hot: bool
-	collapse_glyph: Icon
-	// collapsed waveform pane: a thin strip on its side that opens it again (as loomer's panes)
+	// collapsed waveform pane: a thin card on its side that opens it again (as loomer's panes)
 	if !has_waves && !popped && !app.show_waves && len(d.run.plots) > 0 {
-		t := fs() + 8
+		t := fs() + 10
 		strip: Rect
 		#partial switch app.layout {
-		case .Waves_Bottom: strip = cut_bottom(&sr, t)
-		case .Waves_Left: strip = cut_left(&sr, t)
-		case .Waves_Right: strip = cut_right(&sr, t)
-		case: strip = cut_top(&sr, t)
+		case .Waves_Bottom: strip = cut_bottom(&sr, t); cut_bottom(&sr, g)
+		case .Waves_Left: strip = cut_left(&sr, t); cut_left(&sr, g)
+		case .Waves_Right: strip = cut_right(&sr, t); cut_right(&sr, g)
+		case: strip = cut_top(&sr, t); cut_top(&sr, g)
 		}
 		hv := hover(strip)
-		fill(strip, th.hover if hv else th.bar)
-		stroke(strip, th.border)
+		card_panel(strip, th.hover if hv else th.panel)
 		icon: Icon
 		#partial switch app.layout {
 		case .Waves_Bottom: icon = .Up
@@ -1373,56 +1383,29 @@ draw_main :: proc(r: Rect) {
 	if has_waves {
 		k := app.split
 		#partial switch app.layout {
+		// the gap between the two cards is the divider that is dragged
 		case .Waves_Bottom:
 			h := r.h * k
-			sr = {r.x, r.y, r.w, r.h - h - 4}
-			div = {r.x, sr.y + sr.h, r.w, 4}
-			wr = {r.x, div.y + 4, r.w, h}
+			sr = {r.x, r.y, r.w, r.h - h - g}
+			div = {r.x, sr.y + sr.h, r.w, g}
+			wr = {r.x, div.y + g, r.w, h}
 		case .Waves_Left:
 			w := r.w * k
 			wr = {r.x, r.y, w, r.h}
-			div = {r.x + w, r.y, 4, r.h}
-			sr = {div.x + 4, r.y, r.w - w - 4, r.h}
+			div = {r.x + w, r.y, g, r.h}
+			sr = {div.x + g, r.y, r.w - w - g, r.h}
 		case .Waves_Right:
 			w := r.w * k
-			sr = {r.x, r.y, r.w - w - 4, r.h}
-			div = {sr.x + sr.w, r.y, 4, r.h}
-			wr = {div.x + 4, r.y, w, r.h}
+			sr = {r.x, r.y, r.w - w - g, r.h}
+			div = {sr.x + sr.w, r.y, g, r.h}
+			wr = {div.x + g, r.y, w, r.h}
 		case:
 			h := r.h * k
 			wr = {r.x, r.y, r.w, h}
-			div = {r.x, r.y + h, r.w, 4}
-			sr = {r.x, div.y + 4, r.w, r.h - h - 4}
+			div = {r.x, r.y + h, r.w, g}
+			sr = {r.x, div.y + g, r.w, r.h - h - g}
 		}
 		vertical := vert_layout
-		fill(div, th.border)
-		// a collapse button in the middle of the divider
-		{
-			bs := fs() + 4
-			cb := Rect{div.x + div.w / 2 - bs / 2, div.y + div.h / 2 - bs / 2, bs, bs}
-			if vertical do cb.h = bs * 1.6
-			else do cb.w = bs * 1.6
-			if vertical do cb.y = div.y + div.h / 2 - cb.h / 2
-			else do cb.x = div.x + div.w / 2 - cb.w / 2
-			chv := hover(cb)
-			collapse_btn, collapse_hot = cb, chv
-			glyph: Icon
-			#partial switch app.layout {
-			case .Waves_Bottom: glyph = .Down
-			case .Waves_Left: glyph = .Left
-			case .Waves_Right: glyph = .Right
-			case: glyph = .Up
-			}
-			collapse_glyph = glyph
-			if chv {
-				ui.cursor = .POINTING_HAND
-				tooltip(id_of("waves.collapse"), "Hide the waveforms")
-				if ui.pressed[0] {
-					ui.pressed[0] = false
-					run_action("view/toggle-waves")
-				}
-			}
-		}
 		if hover({div.x - 2, div.y - 2, div.w + 4, div.h + 4}) {
 			ui.cursor = .RESIZE_EW if vertical else .RESIZE_NS
 			if ui.pressed[0] do app.split_drag = true
@@ -1439,6 +1422,31 @@ draw_main :: proc(r: Rect) {
 			if !ui.down[0] do app.split_drag = false
 		}
 	}
+	// the cards: their headers cut off, the bodies inside the border
+	sch_card, wave_card := sr, wr
+	card_panel(sch_card)
+	// its header: the badge, then the schematics' tabs (no title: the tabs name them)
+	sch_head := card_header(&sr, .Resistor, th.s_value, "", "")
+	sr = {sr.x + 1, sr.y, sr.w - 2, sr.h - 1}
+	wave_head: Rect
+	if has_waves {
+		card_panel(wave_card)
+		wave_head = card_header(&wr, .Wave, th.accent, "Waveforms", waves_subtitle(d))
+		wr = {wr.x + 1, wr.y, wr.w - 2, wr.h - 1}
+		// the chevron that folds the pane away, at the header's right (as loomer's panes)
+		glyph: Icon
+		#partial switch app.layout {
+		case .Waves_Bottom: glyph = .Down
+		case .Waves_Left: glyph = .Left
+		case .Waves_Right: glyph = .Right
+		case: glyph = .Up
+		}
+		bs := wave_head.h
+		if tool_button("waves.collapse", cut_right(&wave_head, bs), "", true, false, with_keys("Hide the waveforms", "view/toggle-waves"), {}, glyph) do run_action("view/toggle-waves")
+		// the analysis choice and the buttons: a row in the header
+		rh := min(wave_head.h, S.w_font_size * ui_scale + 12)
+		wave_head = {wave_head.x, wave_head.y + (wave_head.h - rh) / 2, wave_head.w, rh}
+	}
 	app.sch_rect = sr
 	app.wave_rect = wr
 	if !app.split_drag && !ui.modal {
@@ -1446,12 +1454,47 @@ draw_main :: proc(r: Rect) {
 		else if r_contains(sr, ui.mouse) do app.hover_ctx = .Schematic
 	}
 	draw_schematic(d, sr)
-	if has_waves do draw_waves(d, wr)
-	if collapse_btn.w > 0 {
-		fill_round(collapse_btn, th.accent if collapse_hot else th.bar, 4)
-		stroke_round(collapse_btn, th.border, 4)
-		draw_icon(collapse_glyph, collapse_btn.x + collapse_btn.w / 2, collapse_btn.y + collapse_btn.h / 2, fs(0.6), th.accent_fg if collapse_hot else th.muted)
+	card_corners(sch_card)
+	{
+		fh := min(sch_head.h, fs() + 10)
+		fr := cut_right(&sch_head, text_w("Fit") + 22 * ui_scale)
+		fr = {fr.x, fr.y + (fr.h - fh) / 2, fr.w, fh}
+		if tool_button("sch.fit", fr, "Fit", true, false, with_keys("Fit the schematic in its card", "view/fit")) do run_action("view/fit")
+		// its parts and simulator, then the tabs in what is left
+		info := schematic_subtitle(d)
+		iw := min(text_w(info, fs(0.85)) + 16 * ui_scale, sch_head.w * 0.35)
+		text_in(cut_right(&sch_head, iw), fit_text(info, iw - 16 * ui_scale, fs(0.85)), th.muted, 2, fs(0.85), 8 * ui_scale)
+		// (draw_tabs starts CARD_GAP in: the first tab close to the badge; a tab is 3 px
+		// shorter than its strip)
+		tabs := Rect{sch_head.x - (CARD_GAP - 2) * ui_scale, sch_head.y - 2 * ui_scale, sch_head.w, sch_head.h + 3 * ui_scale}
+		push_clip(tabs)
+		draw_tabs(tabs, false)
+		pop_clip()
 	}
+	if has_waves {
+		draw_waves(d, wr, wave_head)
+		card_corners(wave_card)
+	}
+}
+
+// What the schematic card's header says of it (beside its tabs): its parts, its simulator.
+schematic_subtitle :: proc(d: ^Doc) -> string {
+	n := len(d.sch.comps)
+	sim := doc_sim(d)
+	return fmt.tprintf("%d part%s%s", n, "" if n == 1 else "s", tcat(" · ", sim.name) if sim != nil else "")
+}
+
+// The line under the waveform card's title: the run's state, what is plotted.
+waves_subtitle :: proc(d: ^Doc) -> string {
+	switch d.run.state {
+	case .Running: return "simulating …"
+	case .Failed: return "the run failed"
+	case .Done:
+		n := wave_trace_count(&d.wave)
+		return fmt.tprintf("%d trace%s · %s", n, "" if n == 1 else "s", d.run.sim_name)
+	case .Idle:
+	}
+	return "no results yet"
 }
 
 // UI scale from the monitor: the larger of resolution/1080p and DPI/112 (as in zapped).
@@ -1597,9 +1640,11 @@ gui_main :: proc(files: []string) {
 		sw, sh := screen_w(), screen_h()
 		full := Rect{0, 0, sw, sh}
 		mb := cut_top(&full, fs() + 12)
-		if S.toolbar && !viewer.on do draw_toolbar(cut_top(&full, fs() + 18))
+		if S.toolbar && !viewer.on do draw_toolbar(cut_top(&full, fs() + 18 + CARD_GAP * ui_scale))
 		// the waveform viewer: a tab per results file (a schematic's: its waveforms only)
-		show_tabs := !viewer.linked || len(app.docs) > 1
+		// (the main window's schematic tabs are in the schematic's card, draw_main; here while
+		// an editor tab is shown instead, to get back)
+		show_tabs := (!viewer.linked || len(app.docs) > 1) && (viewer.on || editor_tab_shown())
 		tabs_r := cut_top(&full, fs() + 14) if show_tabs else Rect{}
 		sb := Rect{}
 		if S.statusbar do sb = cut_bottom(&full, fs() + 10)

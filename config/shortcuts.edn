@@ -61,6 +61,7 @@
  :view/zoom-out       ["-" "Num-"]
  :view/toggle-waves   "Ctrl+B"
  :view/next-layout    "Ctrl+Shift+B"   ; waveforms top / right / bottom / left
+ :view/parts-sidebar  "Ctrl+Shift+P"   ; the parts on the left: open / folded
  :view/netlist        "Ctrl+Shift+N"
  :view/log            "Ctrl+L"
  :view/theme          nil
