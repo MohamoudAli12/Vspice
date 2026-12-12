@@ -25,7 +25,9 @@ details of a feature, follow the link to the [reference guide](vspice_RG.md).
 Goal: place a part from a manufacturer's `.lib` file.
 
 1. Choose *File › Import › SPICE model…* and pick the file. To import many files at once, use
-   *Multiple SPICE models…* instead and select them in the list.
+   *Multiple SPICE models…* instead and select them in the list. Or drop the files on the
+   Vspice window: model files (`.lib`, `.mod`, Verilog-A `.va`, Lua `.lua` …) are imported,
+   schematics (`.edn`, `.asc`) and circuit netlists are opened.
 2. If Vspice finds faults it can repair, it asks what to do: repair them, import the file as it
    is, or leave it out. Repairing changes only Vspice's copy in your models folder, never your
    file. To see the faults without importing, run `vspice --check-model <file>`.

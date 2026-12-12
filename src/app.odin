@@ -1569,11 +1569,14 @@ gui_main :: proc(files: []string) {
 		if viewer.on do viewer_poll()
 		else {
 			wave_links_poll()
-			// files dropped on the window: schematics opened, results in the waveform viewer
+			// files dropped on the window: schematics opened, models imported, results in the
+			// waveform viewer
 			if rl.IsFileDropped() {
 				files := rl.LoadDroppedFiles()
-				for i in 0 ..< int(files.count) do open_file(string(files.paths[i]))
+				paths := make([dynamic]string, context.temp_allocator)
+				for i in 0 ..< int(files.count) do append(&paths, strings.clone(string(files.paths[i]), context.temp_allocator))
 				rl.UnloadDroppedFiles(files)
+				open_dropped(paths[:])
 			}
 		}
 		for d in app.docs {
@@ -1683,6 +1686,41 @@ import_model :: proc(d: ^Doc, path: string) {
 		}
 	}
 	import_model_apply(d, path, false)
+}
+
+// A dropped file is a model to import (not a file to open): a Verilog-A or Lua file, or a
+// SPICE file of models that is not a circuit (.cir, .sp … are either). A .txt is a table
+// of results unless it defines models.
+@(private = "file")
+dropped_model :: proc(path: string) -> bool {
+	if device_kind_of_file(path) != nil do return true
+	ext := file_ext_lower(path)
+	model := false
+	for x in MODEL_EXTS do if ext == x do model = true
+	if !model do return false
+	text, ok := read_text(path, context.temp_allocator)
+	if !ok || len(unreadable_library(text)) > 0 do return true // the import says why not
+	text = cr_only_lines(text)
+	if is_circuit_netlist(text) do return false
+	if results_file(path) do return defines_models(spice_lines(text))
+	return true
+}
+
+// Files dropped on the window: schematics, netlists and results opened as File › Open opens
+// them; models imported as File › Import does: one file with its repair dialog, several as
+// Import multiple SPICE models.
+open_dropped :: proc(paths: []string) {
+	models := make([dynamic]string, context.temp_allocator)
+	for p in paths {
+		if dropped_model(p) do append(&models, p)
+		else do open_file(p)
+	}
+	app.import_for = -1
+	switch len(models) {
+	case 0:
+	case 1: if d := doc(); d != nil do import_model(d, models[0])
+	case: import_many_start(models[:])
+	}
 }
 
 // The libraries and symbols read again after a file of them changed (an import, a Lua block

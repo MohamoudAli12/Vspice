@@ -34,6 +34,15 @@ is_netlist_ext :: proc(path: string) -> bool {
 }
 
 // A circuit (element lines outside .subckt blocks), not just a model library.
+// The lines (spice_lines) define a model or a subcircuit.
+defines_models :: proc(lines: []string) -> bool {
+	for l in lines {
+		low := lower(l)
+		if strings.has_prefix(low, ".model") || strings.has_prefix(low, ".subckt") do return true
+	}
+	return false
+}
+
 is_circuit_netlist :: proc(text: string) -> bool {
 	// encrypted libraries ("<Encrypted Library>") and other binary files: their bytes
 	// can look like element lines
@@ -41,13 +50,11 @@ is_circuit_netlist :: proc(text: string) -> bool {
 	lines := spice_lines(text)
 	// a file with models or subcircuits and no analysis is a library, even when a vendor's label
 	// line ("SDM2U30CSP Spice Model v1.0 …") or a misspelt ".SUBCKET" looks like an element
-	defines, analysis := false, false
+	analysis := false
 	for l in lines {
-		low := lower(l)
-		if strings.has_prefix(low, ".model") || strings.has_prefix(low, ".subckt") do defines = true
-		if is_analysis_cmd(directive_cmd(low), {".tran", ".ac", ".dc", ".op", ".noise", ".tf", ".four", ".pz", ".sens", ".disto"}) do analysis = true
+		if is_analysis_cmd(directive_cmd(lower(l)), {".tran", ".ac", ".dc", ".op", ".noise", ".tf", ".four", ".pz", ".sens", ".disto"}) do analysis = true
 	}
-	if defines && !analysis do return false
+	if defines_models(lines) && !analysis do return false
 	depth := 0
 	for l, i in lines {
 		if i == 0 && l[0] == '*' do continue // the title
