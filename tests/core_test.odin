@@ -247,6 +247,35 @@ ltspice_import :: proc(t: ^testing.T) {
 	testing.expect(t, s.texts[0].directive)
 }
 
+// An AC-only source: LTspice writes Value "" (empty) after Value2 AC 1, or before it; a
+// waveform's Value keeps its Value2 behind it.
+ASC_AC :: `Version 4
+SHEET 1 880 680
+SYMBOL voltage 0 0 R0
+SYMATTR Value2 AC 1
+SYMATTR InstName V1
+SYMATTR Value ""
+SYMBOL voltage 200 0 R0
+SYMATTR InstName V2
+SYMATTR Value ""
+SYMATTR Value2 AC 1
+SYMBOL voltage 400 0 R0
+SYMATTR InstName V3
+SYMATTR Value SINE(0 1 1k)
+SYMATTR Value2 AC 1
+`
+
+@(test)
+ltspice_import_ac_only :: proc(t: ^testing.T) {
+	setup()
+	s, _, err := C.asc_import(transmute([]u8)string(ASC_AC))
+	testing.expect_value(t, err, "")
+	testing.expect_value(t, len(s.comps), 3)
+	testing.expect_value(t, s.comps[0].value, "AC 1")
+	testing.expect_value(t, s.comps[1].value, "AC 1")
+	testing.expect_value(t, s.comps[2].value, "SINE(0 1 1k) AC 1")
+}
+
 // An LTspice symbol Vspice does not have (a chip) is kept as a placeholder under its name (one
 // "\\" for LTspice's two): the netlist refuses to run it, also once saved; its "? name" label
 // can be clicked (selected, moved, deleted).

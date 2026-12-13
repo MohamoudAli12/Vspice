@@ -130,7 +130,12 @@ asc_import :: proc(data: []u8) -> (s: Schematic, warnings: [dynamic]string, err:
 			rest := strings.trim_space(line[strings.index(line, f[1]) + len(f[1]):])
 			switch f[1] {
 			case "InstName": set_str(&c.ref, rest)
-			case "Value": set_str(&c.value, rest)
+			case "Value":
+				// LTspice's "" is an empty value (an AC-only source: Value "" + Value2 AC 1); it
+				// can come after Value2/SpiceLine, whose text then stays behind it
+				if rest == `""` do rest = ""
+				if len(c.value) > 0 && len(rest) > 0 do rest = tcat(rest, " ", c.value)
+				if len(rest) > 0 do set_str(&c.value, rest)
 			case "SpiceModel":
 				// a universal op-amp's level (the model's name goes before the parameters below)
 				if strings.has_prefix(c.sym, "uopamp") do asc_uopamp_level(c, rest, &warnings)
