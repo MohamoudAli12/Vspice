@@ -1353,7 +1353,7 @@ draw_main :: proc(rect: Rect) {
 	r := Rect{rect.x + g, rect.y + g / 2, rect.w - 2 * g, rect.h - g * 1.5}
 	if parts_sidebar(&r, d) do cut_left(&r, g)
 	sr, wr := r, Rect{}
-	div: Rect
+	div, hide_btn: Rect
 	vert_layout := app.layout == .Waves_Left || app.layout == .Waves_Right
 	// collapsed waveform pane: a thin card on its side that opens it again (as loomer's panes)
 	if !has_waves && !popped && !app.show_waves && len(d.run.plots) > 0 {
@@ -1416,7 +1416,12 @@ draw_main :: proc(rect: Rect) {
 			sr = {r.x, div.y + g, r.w, r.h - h - g}
 		}
 		vertical := vert_layout
-		if hover({div.x - 2, div.y - 2, div.w + 4, div.h + 4}) {
+		// the button that hides the waveforms, in the middle of the divider (drawn last, over the cards)
+		bs := fs() + 4
+		hide_btn = Rect{div.x + div.w / 2 - bs / 2, div.y + div.h / 2 - bs / 2, bs, bs}
+		if vertical {hide_btn.h = bs * 1.6; hide_btn.y = div.y + div.h / 2 - hide_btn.h / 2}
+		else {hide_btn.w = bs * 1.6; hide_btn.x = div.x + div.w / 2 - hide_btn.w / 2}
+		if !hover(hide_btn) && hover({div.x - 2, div.y - 2, div.w + 4, div.h + 4}) {
 			ui.cursor = .RESIZE_EW if vertical else .RESIZE_NS
 			if ui.pressed[0] do app.split_drag = true
 		}
@@ -1443,16 +1448,6 @@ draw_main :: proc(rect: Rect) {
 		card_panel(wave_card)
 		wave_head = card_header(&wr, .Wave, th.accent, "Waveforms", waves_subtitle(d))
 		wr = {wr.x + 1, wr.y, wr.w - 2, wr.h - 1}
-		// the chevron that folds the pane away, at the header's right (as loomer's panes)
-		glyph: Icon
-		#partial switch app.layout {
-		case .Waves_Bottom: glyph = .Down
-		case .Waves_Left: glyph = .Left
-		case .Waves_Right: glyph = .Right
-		case: glyph = .Up
-		}
-		bs := wave_head.h
-		if tool_button("waves.collapse", cut_right(&wave_head, bs), "", true, false, with_keys("Hide the waveforms", "view/toggle-waves"), {}, glyph) do run_action("view/toggle-waves")
 		// the analysis choice and the buttons: a row in the header
 		rh := min(wave_head.h, S.w_font_size * ui_scale + 12)
 		wave_head = {wave_head.x, wave_head.y + (wave_head.h - rh) / 2, wave_head.w, rh}
@@ -1487,6 +1482,17 @@ draw_main :: proc(rect: Rect) {
 	if has_waves {
 		draw_waves(d, wr, wave_head)
 		card_corners(wave_card)
+		// the button that hides them, over the divider: its arrow points the way they fold
+		glyph: Icon
+		#partial switch app.layout {
+		case .Waves_Bottom: glyph = .Down
+		case .Waves_Left: glyph = .Left
+		case .Waves_Right: glyph = .Right
+		case: glyph = .Up
+		}
+		fill_round(hide_btn, th.bar)
+		stroke_round(hide_btn, th.border)
+		if tool_button("waves.collapse", hide_btn, "", true, false, with_keys("Hide the waveforms", "view/toggle-waves"), {}, glyph) do run_action("view/toggle-waves")
 	}
 }
 
