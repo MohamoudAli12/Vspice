@@ -987,7 +987,7 @@ menu_entries :: proc(name: string) -> []Menu_Entry {
 		sep(&items)
 		act(&items, "Previous zoom", "wave/zoom-back"); act(&items, "Add plot pane", "wave/add-pane")
 		act(&items, "Delete plot pane", "wave/delete-pane")
-		act(&items, "Split by trace", "wave/split-pane", enabled = wave_pane_stepped(&d.wave, wave_menu_pane(&d.wave)))
+		act(&items, "Split by trace", "wave/split-pane", enabled = wave_pane_splittable(&d.wave, wave_menu_pane(&d.wave)))
 		act(&items, "Cursor 1", "wave/cursor1"); act(&items, "Cursor 2", "wave/cursor2")
 		act(&items, "Marker at the mouse", "wave/marker"); act(&items, "Next analysis", "wave/next-plot")
 		sep(&items)

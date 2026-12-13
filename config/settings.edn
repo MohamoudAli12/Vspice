@@ -96,7 +96,6 @@
   :pop-out-full-screen false   ; the waveform window (Ctrl+Shift+W) starts full screen
   :double-click      :menu     ; double-click on a plot: :menu (marker / cursor 1 / cursor 2 / fit),
                                ; :marker, :cursor (cursor 1, then 2) or :fit
-  :max-points-tooltip 7        ; at most this many traces listed in the hover tooltip
   :dc-sweep-x-label  true
   ;; FFT (right-click a transient trace › FFT). These are the defaults for a new spectrum
   ;; pane; its right-click menu changes them for that pane.

@@ -389,8 +389,8 @@ wave_delete_pane :: proc(w: ^Wave_View, pi: int) {
 	w.dirty = true
 }
 
-// Pane pi's traces each in a pane of its own, after it (its first trace stays): a .step family
-// of curves per pane, named at their ends. Markers, cursors and the selection go with them.
+// Pane pi's traces each in a pane of its own, after it (its first trace stays): a .step trace's
+// family of curves per pane, named at their ends. Markers, cursors and the selection go with them.
 wave_split_pane :: proc(w: ^Wave_View, pi: int) {
 	if pi < 0 || pi >= len(w.panes) || w.panes[pi].fft != nil do return
 	n := len(w.panes[pi].traces)
@@ -416,12 +416,10 @@ wave_split_pane :: proc(w: ^Wave_View, pi: int) {
 	w.dirty = true
 }
 
-// Whether pane pi has two or more traces with named .step runs (Split by trace is offered).
-wave_pane_stepped :: proc(w: ^Wave_View, pi: int) -> bool {
-	if pi < 0 || pi >= len(w.panes) do return false
-	n := 0
-	for &t in w.panes[pi].traces do if runs_named(&t) do n += 1
-	return n >= 2
+// Whether pane pi can be split by trace (wave_split_pane): a plot pane with two or more traces,
+// .step families or not.
+wave_pane_splittable :: proc(w: ^Wave_View, pi: int) -> bool {
+	return pi >= 0 && pi < len(w.panes) && w.panes[pi].fft == nil && len(w.panes[pi].traces) >= 2
 }
 
 // Delete pane pi of the shown waveforms, asked first when it has traces.
@@ -1478,7 +1476,7 @@ paint_waves :: proc(d: ^Doc, body: Rect, fsz: f32, live: bool) {
 				wid := lw if k == 0 else lw * RUN_WIDTH
 				// the selected run, and the one under the mouse: thick (no named runs: the trace's)
 				sel := w.sel.pane == pi && w.sel.trace == ti && (w.sel.run == k || !named)
-				hov := named && w.hover.pane == pi && w.hover.trace == ti && w.hover.run == k
+				hov := w.hover.pane == pi && w.hover.trace == ti && (w.hover.run == k || !named)
 				if live && (sel || hov) do wid = S.w_line_hover
 				pts := trace_points(w, ry, plot, ty0, ty1, tlg, rx)
 				if len(pts) >= 2 do polyline(pts, wid, col)
@@ -2169,7 +2167,7 @@ draw_wave_header :: proc(d: ^Doc, r: Rect, bar := true) {
 	if tbw(&b, "wave.c1", "C1", with_keys("Cursor 1", "wave/cursor1"), w.cursors[0].on) do run_action("wave/cursor1")
 	if tbw(&b, "wave.pane", "+ Pane", with_keys("Add a plot pane (new probes go to the selected pane)", "wave/add-pane")) do run_action("wave/add-pane")
 	// a pane of several .step traces: each in a pane of its own
-	if wave_pane_stepped(w, wave_menu_pane(w)) && tbw(&b, "wave.split", "Split by trace", with_keys("Each trace of the selected pane in a pane of its own, its runs named at their ends", "wave/split-pane")) do run_action("wave/split-pane")
+	if wave_pane_splittable(w, wave_menu_pane(w)) && tbw(&b, "wave.split", "Split by trace", with_keys("Each trace of the selected pane in a pane of its own (a .step trace's runs named at their ends)", "wave/split-pane")) do run_action("wave/split-pane")
 	if tbw(&b, "wave.add", "+ Trace", "Add a trace by expression: V(out), I(R1), V(a,b), db(V(out)), V(out)*I(R1) …") do dialog_trace(d, -1, -1)
 	if w.complex {
 		modes := [?]string{"bode", "bode-split", "db", "magnitude", "phase", "real-imag"}
@@ -2463,24 +2461,16 @@ wave_interact :: proc(d: ^Doc, w: ^Wave_View) {
 		line(m.x, plot.y, m.x, plot.y + plot.h, alpha(th.w_hover, 120), 1)
 		sb := strings.builder_make(context.temp_allocator)
 		fmt.sbprintf(&sb, "%s", fmt_eng(wave_mouse_x, w.x_unit, 5))
-		n := 0
-		for &t, ti in p.traces {
-			if t.y == nil || t.hidden do continue
-			if n >= S.w_max_tooltip do break
-			// a trace whose .step runs are named: the run under the mouse, else none of its
-			// runs (they would be too many lines); the others: the run they show
-			run := 0
-			if runs_named(&t) {
-				if w.hover.trace != ti do continue
-				run = w.hover.run
-			}
-			y := trace_run_at(w, &t, run, wave_mouse_x)
-			hy0, hy1, hlg := trace_y_range(p, axes, t)
+		// only the run under the mouse (none: no trace's value)
+		if w.hover.pane == pi && w.hover.trace >= 0 && w.hover.trace < len(p.traces) {
+			t := &p.traces[w.hover.trace]
+			run := w.hover.run
+			y := trace_run_at(w, t, run, wave_mouse_x)
+			hy0, hy1, hlg := trace_y_range(p, axes, t^)
 			sy := y_to_scr(plot, y, hy0, hy1, hlg)
-			if sy >= plot.y && sy <= plot.y + plot.h do rl.DrawCircleV({m.x, sy}, 3.5 * ui_scale, rlc(trace_run_color(p, &t, run)))
-			fmt.sbprintf(&sb, "\n%s = %s", trace_run_name(w, &t, run), fmt_eng(y, t.unit, 5))
-			if rx, _, ph, _ := trace_run(w, &t, run); ph != nil && ac_bode() do fmt.sbprintf(&sb, ", %.2f°", interp(rx, ph, wave_mouse_x))
-			n += 1
+			if sy >= plot.y && sy <= plot.y + plot.h do rl.DrawCircleV({m.x, sy}, 3.5 * ui_scale, rlc(trace_run_color(p, t, run)))
+			fmt.sbprintf(&sb, "\n%s = %s", trace_run_name(w, t, run), fmt_eng(y, t.unit, 5))
+			if rx, _, ph, _ := trace_run(w, t, run); ph != nil && ac_bode() do fmt.sbprintf(&sb, ", %.2f°", interp(rx, ph, wave_mouse_x))
 		}
 		// the y value under the mouse
 		my := scr_to_y(plot, m.y, p.y0, p.y1, p.log_y)
