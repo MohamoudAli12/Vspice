@@ -571,7 +571,7 @@ vacask_models :: proc(nl: ^Netlist, s: ^Schematic, vb: ^Vacask_Build) {
 vacask_text :: proc(vb: ^Vacask_Build, sim: ^Simulator_Def, title: string) -> string {
 	b := strings.builder_make(context.temp_allocator)
 	fmt.sbprintf(&b, "%s\n%s\n", title, generated_line("//", version = true))
-	for l in vb.loads do fmt.sbprintf(&b, "load \"%s\"\n", l)
+	for l in vb.loads do fmt.sbprintf(&b, "load %s\n", vacask_quoted(l))
 	strings.write_byte(&b, '\n')
 	for p in vb.params do fmt.sbprintf(&b, "%s\n", p)
 	for m in vb.models do fmt.sbprintf(&b, "%s\n", m)
@@ -860,6 +860,19 @@ vacask_num :: proc(x: f64, real := false) -> string {
 	s := fmt.tprintf("%.12g", x)
 	if (real || abs(x) >= 1e9) && !strings.contains_any(s, ".en") do s = tcat(s, ".0")
 	return s
+}
+
+// A text as a VACASK string, in quotes. VACASK reads \x in one as x (lib/dfllexer.l): a
+// Windows path ("C:\Users\me\…") would lose its separators, so \ and " are escaped.
+vacask_quoted :: proc(s: string) -> string {
+	b := strings.builder_make(context.temp_allocator)
+	strings.write_byte(&b, '"')
+	for ch in transmute([]u8)s {
+		if ch == '\\' || ch == '"' do strings.write_byte(&b, '\\')
+		strings.write_byte(&b, ch)
+	}
+	strings.write_byte(&b, '"')
+	return strings.to_string(b)
 }
 
 // Model names for VACASK: lower case, and never starting with a digit ("1N4148" would read as 1n).
