@@ -37,23 +37,18 @@ Contents
 ## 1 Overview
 
 Vspice reads the SPICE directives of a schematic: the text items whose *directive* flag is set.
-Most go to the simulator unchanged. Four are Vspice's own and never reach the simulator:
+Most go to the simulator unchanged. Four are Vspice's own, and give the same results on every
+simulator:
 
-| Directive | Purpose | How Vspice does it |
-|---|---|---|
-| `.plot` | Show traces after every run | In the waveform viewer |
-| `.meas` | Measure results | From the saved data |
-| `.step` | Sweep a parameter or the temperature | One simulator run per value |
-| `.fra` | Loop gain of a feedback loop | One transient run per frequency |
+| Directive | Purpose |
+|---|---|
+| `.plot` | Show traces after every run |
+| `.meas` | Measure results |
+| `.step` | Sweep a parameter or the temperature |
+| `.fra` | Loop gain of a feedback loop |
 
-Vspice does these itself because the simulators' own versions differ or are missing, and one
-schematic should give the same results on all three. `.noise` is a simulator analysis, which
-Vspice translates for each simulator so that the results have the same names everywhere.
-
-Before a run, Vspice checks its own directives, the trace expressions, the analyses it
-translates, and the model features the circuit uses. A line with an error stops the run, and
-the message gives the correct form. Other directives go to the simulator, which reports its own
-errors.
+Vspice checks these, the trace expressions and the analyses before a run. A line with an error
+stops the run, and the message gives the correct form.
 
 ---
 
@@ -99,10 +94,8 @@ A message names the problem and gives a correct form:
                       TARG EXPR VAL=v [RISE=n|FALL=n|CROSS=n]
 ```
 
-Measures the results of a run. Vspice computes the measurements from the saved data instead of
-using the simulator's `.meas`, so the same lines give the same results on every simulator. The
-results appear in the status bar, the simulator log, the viewer's **Measurements** table and the
-command line's output.
+Measures the results of a run. The results appear in the status bar, the viewer's
+**Measurements** table and the command line's output.
 
 - `x` is the analysis's first vector: time for `tran`, frequency for `ac`, the sweep for `dc`.
 - `MAX`, `MIN`, `AVG`, `RMS`, `PP` (peak to peak) and `INTEG` (integral) are taken over the
@@ -121,8 +114,7 @@ command line's output.
 .meas tran tdelay TRIG V(in) VAL=0.5 RISE=1 TARG V(out) VAL=0.5 RISE=1
 ```
 
-Not supported: the `WHEN` and `DERIV` forms of the simulators' `.meas`. `ac` and `dc`
-measurements are implemented but less tested than `tran`.
+Not supported: the `WHEN` and `DERIV` forms.
 
 ### 2.3 `.step`
 
@@ -136,39 +128,25 @@ measurements are implemented but less tested than `tran`.
 .temp T1 T2 T3 …
 ```
 
-Runs the simulator once per value. Vspice writes each run's netlist with the value set where the
-netlist defines the parameter (`.param NAME=…` for ngspice and Xyce, `parameters` for VACASK),
-or adds the definition when there is none. The same line therefore works on all three
-simulators.
+Runs the simulator once per value.
 
-- `dec` and `oct` (LTspice's forms) give `POINTS` values per decade or octave.
-- `START STOP INCREMENT` includes `STOP` when the values reach it, and gives at most 500 values.
-  A `list` has no limit.
-- `temp` steps the temperature in °C. Each run's netlist sets it as the simulator reads it, and
-  it replaces any `.temp` of the schematic.
-- `.temp T` sets the temperature of a run without `.step`. A `.temp` with several values (as
-  PSpice and HSPICE read it) is a `.step temp list`.
-- A schematic has at most one `.step`.
-- Only parameters and the temperature are stepped, not devices, models or tables.
+- `dec` and `oct` give `POINTS` values per decade or octave.
+- `START STOP INCREMENT` gives at most 500 values. A `list` has no limit.
+- `temp` steps the temperature in °C, replacing any `.temp`.
+- `.temp T` sets the temperature without `.step`. A `.temp` with several values is a
+  `.step temp list`.
+- A schematic has at most one `.step`, and it steps parameters and the temperature only.
 
-**Display.** The runs are one entry in the analysis list ("Transient Analysis (50 runs)"), drawn
-in one plot: the first run on top in the trace's colour, the others under it in colours of their
-own. When a pane holds several traces that vary, each trace's runs are shades of its colour, from
-dark to light in the order of the step's values, so the runs stay with their trace.
+**Display.** All runs are one entry in the analysis list, drawn in one plot. Each trace's runs
+are shades of its colour.
 
-- **Legend.** One entry per trace (*Id(M2)*), then the step's values
-  once for every trace (*vgs 3 3.5 4 4.5 5*). Click a value to hide or show its runs in every
-  trace. Past 16 runs the legend counts them instead.
-- **Focus.** Click a trace's entry, or one of its curves, to put it in focus: the other stepped
-  traces fade, and its runs are named at the right of the plot (*vgs=4*). Click the entry again
-  for all of them. A pane with one stepped trace always has the names.
-- **Runs.** The run under the mouse is drawn thick, and the read-out names it
-  (*Id(M2) · vgs=4 = 730 mA*). A marker (**M**, a double-click) and a cursor (**1**, **2**) go
-  on the run under the mouse, or on the one clicked last, and say which run they are on.
-- **Cursor read-out.** A table of every run at the cursor: the step's values across, the pane's
-  stepped traces down.
-- ***Split by trace*** (above the plots, or in the Waveforms menu, for a pane of two or more
-  stepped traces) puts each trace in a pane of its own, with its runs named.
+- **Legend.** One entry per trace, then the step's values. Click a value to hide or show its
+  runs.
+- **Focus.** Click a trace or its legend entry to highlight it and label its runs.
+- **Hover.** The run under the mouse is highlighted and named in the readout. Markers and
+  cursors attach to it.
+- **Cursor readout.** A table of every run's value at the cursor.
+- **Split by trace.** Puts each stepped trace in a pane of its own.
 
 `:waveform :step-runs :separate` in `settings.edn` makes each run an entry of its own. Each
 `.meas` gives a row per run.
@@ -199,22 +177,15 @@ R1 … {mc(1k, tol)}
 .step param run 1 100 1
 ```
 
-Vspice draws the numbers itself and writes them into each run's netlist. That is why the runs are
-the same on every simulator, and the same each time:
+The runs are the same on every simulator and every time:
 
 - Each place a function is written draws its own number, so two resistors of `{mc(1k,0.01)}`
-  differ. A `.param` with a function gives every part that uses it the same number (matched
-  parts).
-- The numbers follow from the run's `.step` value: a run repeats with the same numbers, and
-  `run 101 200 1` draws different ones from `run 1 100 1`.
-- `wc`: the k-th `wc()` in the schematic is `x·(1 + y)` when bit k of the run number is set,
-  else `x·(1 − y)`. Runs 0 to 2^N − 1 cover every corner of N parts; run −1, or no `.step`, is
-  the nominal value.
-- Without `.step` the functions are drawn once.
-- ngspice's three-argument `gauss()` and a model's `mc=` are left as they are.
+  differ. A `.param` with a function gives every part that uses it the same number.
+- A run repeats with the same numbers; `run 101 200 1` draws different ones from `run 1 100 1`.
+- `wc`: runs 0 to 2^N − 1 cover every corner of N parts; run −1, or no `.step`, is the nominal
+  value.
 
-Every run's traces are drawn (§2.3). Each `.meas` also gets a **Monte Carlo** row over all
-runs:
+Each `.meas` also gets a **Monte Carlo** row over all runs:
 
 ```
 trise over 50 runs: mean 2.192 µs, σ 92.8 ns (4.23 %), min 1.999 µs, max 2.39 µs
@@ -228,17 +199,12 @@ trise over 50 runs: mean 2.192 µs, σ 92.8 ns (4.23 %), min 1.999 µs, max 2.39
 
 A noise analysis. `SOURCE` is the input source that input-referred noise relates to. The
 results are spectral densities in V/√Hz with the same names on every simulator (§4.2); show them
-with `.plot onoise_spectrum`. For `lin`, Vspice converts the count for VACASK (which counts
-intervals) so that all three sweep the same frequencies.
+with `.plot onoise_spectrum`.
 
-Per simulator:
-
-- **Xyce** runs only `.noise` from a netlist that has it: other analyses in the same schematic
-  are not run, and Vspice warns. Keep noise in a schematic of its own, or use ngspice or VACASK.
-- **Reference node:** `V(out,ref)` works on ngspice only. Xyce rejects it, and Vspice's VACASK
-  translation takes a single node; both are errors before the run.
-- With a current source as `SOURCE`, the input-referred values are in A/√Hz, though they are
-  labelled V/√Hz.
+- **Xyce** runs no other analysis in a schematic with `.noise`. Keep noise in a schematic of its
+  own, or use ngspice or VACASK.
+- `V(out,ref)` works on ngspice only.
+- With a current source as `SOURCE`, the input-referred values are in A/√Hz.
 
 ### 2.6 `.fra` and the FRA part
 
@@ -256,14 +222,12 @@ linearise, but works on any loop.
 Place an **FRA injection** part (*Sources*) in series in the loop: **OUT** to the side the loop
 drives, **FB** to the side that feeds back. Without `.fra` it is a 0 V source, a wire.
 
-Vspice runs one transient per frequency, in parallel, and leaves the schematic's other analyses
-out (with a warning). In each run the part injects a sine of `amp` from `settle` on. Vspice skips
-2 periods, then fits the sine over `cycles` periods on both sides of the part: a Hann-weighted
-least-squares fit of a sine plus a slow drift, which rejects switching ripple and an operating
-point still creeping. With `x = V(OUT)` and `y = V(FB)`:
+Vspice runs one transient per frequency; the schematic's other analyses are not run. The part
+injects a sine of `amp` from `settle` on, and Vspice measures it over `cycles` periods on both
+sides of the part:
 
 ```
-loop_gain = −x / y
+loop_gain = −V(OUT) / V(FB)
 ```
 
 | Option | Default | Meaning |
@@ -271,28 +235,19 @@ loop_gain = −x / y
 | `amp=` | 10m | Amplitude of the injected sine (V) |
 | `settle=` | The stop time of the schematic's `.tran`, else 0 | When the injection starts: when the circuit has reached steady state |
 | `cycles=` | 5 | Periods measured per frequency |
-| `dtmax=` | None | Longest time step; Vspice always limits it to 1/50 of the period |
+| `dtmax=` | 1/50 of the period | Longest time step |
 | `uic`, `startup` | Off | As for `.tran` |
 
 `FSTART FSTOP` alone gives 10 points per decade.
 
-**Differences from LTspice.** LTspice keeps the settings on its FRA device and runs one long
-transient. In Vspice everything is on the `.fra` line, the part has no settings, and the
-frequencies run in parallel. `settle=` defaults to the existing `.tran`'s stop time, so a
-schematic that already shows its start-up needs only the `.fra` line. Vspice computes the
-crossover and margins itself (§4.4) and warns when the circuit is not in steady state.
+**Choosing `amp`.** If a switching converter's curve is ragged, or flat where it should fall,
+raise `amp=` (50m–200m) or lower `dtmax=`.
 
-**Choosing `amp`.** The injection must be small next to the loop's signals but large next to the
-simulator's resolution. A simulator places a comparator's switching edge only to within a time
-step, so the duty-cycle modulation of a small injection can be lost. If a switching converter's
-curve is ragged, or flat where it should fall, raise `amp=` (50m–200m) or lower `dtmax=`.
+**Steady state.** A frequency that is not in steady state while it is measured is named in a
+warning. Raise `settle=`, or `cycles=` if the loop rings for long.
 
-**Steady state.** A frequency that drifts or rings by more than 20 % of the injection while it is
-measured is named in a warning. Raise `settle=` if the circuit has not finished starting up, or
-`cycles=` if a low phase margin makes the loop ring for long.
-
-A schematic has at most one `.fra` and one FRA part, and `.fra` cannot run with `.step`. On a
-linear loop `.fra` matches an `.ac` loop gain to about 0.1 dB and 0.1° (`examples/fra_loop.edn`).
+A schematic has at most one `.fra` and one FRA part, and `.fra` cannot run with `.step`. See
+`examples/fra_loop.edn`.
 
 ---
 
@@ -385,8 +340,7 @@ give it one: `I(R1) * 1kohm` is in V. As in SPICE, the scale factor comes first,
 ### 4.1 Run folders
 
 Each schematic's run files go in a folder named after it, beside it (`:simulation :output-dir`
-can move the folders). The runs of `.fra`, Monte Carlo and `.step` get folders of their own
-inside, and VACASK writes into `vacask/`:
+moves the folders):
 
 ```
 test.edn
@@ -399,21 +353,11 @@ test/
             step/test.step1.sim  step/test.step1/tran1.raw …
 ```
 
-VACASK names its raw files after the analyses (`tran1.raw`), so each run of several keeps them in
-a folder of its own, beside its netlist.
+*Simulate › Load last results* reads the last run back instead of running again, and says so if
+the circuit or simulator has changed since. `:simulation :load-last-results true` does it
+whenever a schematic opens.
 
-*Simulate › Load last results* reads the last run back from this folder instead of running
-again, and says so if the circuit or simulator has changed since.
-`:simulation :load-last-results true` does it whenever a schematic opens.
-
-**Big results.** Only the signals you plot, and those the `.meas` use, are read from a raw file,
-when first needed, so a run that saved every node of a large circuit can still be viewed.
-Signals that need more memory than is free are not loaded, and a message says how much they
-need.
-
-Files Vspice writes carry a line `generated by vspice … – https://github.com/MohamoudAli12/Vspice`
-as a comment: netlists (with the version), schematics, datasheet sheets and model files it
-writes or copies. A PDF has it in its properties. CSV files have none, since CSV has no comments.
+Only the signals you plot or measure are loaded, so large results can still be viewed.
 
 ### 4.2 Noise results
 
@@ -424,8 +368,7 @@ writes or copies. A PDF has it in its properties. CSV files have none, since CSV
 | `inoise_spectrum` | V/√Hz | Input-referred noise density |
 
 The names, units and plot name (*Noise Spectral Density Curves*) are the same on all three
-simulators. Xyce and VACASK give power densities, of which Vspice takes the square root. VACASK
-gives no input-referred spectrum, so Vspice computes it as the output spectrum over the gain.
+simulators.
 
 ### 4.3 Integrated noise
 
@@ -434,10 +377,8 @@ v(onoise_total) = sqrt( ∫ onoise_spectrum² df )
 v(inoise_total) = sqrt( ∫ inoise_spectrum² df )
 ```
 
-ngspice gives its own totals; for Xyce and VACASK Vspice integrates the spectrum (trapezoidal
-rule). The integral uses the sweep's points only, so a coarse sweep gives a less accurate total,
-on ngspice too: use a fine sweep (`dec 50` or more) when the totals matter. The totals are in
-the viewer's **Values** table.
+The totals are in the viewer's **Values** table. Use a fine sweep (`dec 50` or more) when they
+matter.
 
 ### 4.4 FRA results
 
@@ -461,28 +402,17 @@ Each frequency's transient stays in the `fra/` folder, not in the viewer.
 
 ### 4.5 The waveform window
 
-**Tabs.** The waveforms start with one tab, *Plot 1*, as a schematic does. *Waveforms › New
-waveform tab* (**Ctrl+T**, the + after the tabs, or *New waveform tab* in a pane's right-click
-menu) adds one; when the waveforms are not open yet, it opens them with their one tab. Each tab
-shows the same run with its own panes, traces, zoom, cursors and analysis (the transient in one,
-the AC in another). Probes and *+ Trace* plot into the tab that is shown. A tab's × or a middle
-click closes it, after asking when it has traces; closing the last one leaves an empty *Plot 1*,
-as closing the last schematic leaves an empty one.
+**Tabs.** *Waveforms › New waveform tab* (**Ctrl+T**, or the + after the tabs) adds a tab. Each
+tab shows the same run with its own panes, traces, zoom, cursors and analysis. Probes and
+*+ Trace* plot into the tab that is shown. A tab's × or a middle click closes it.
 
-**Panes.** *+ Pane* (**Ctrl+P**) adds a pane. The × at the top right of the pane under the mouse
-deletes it (it shows when there are two or more). So do *Delete pane* in the pane's right-click
-menu and *Waveforms › Delete plot pane* for the selected pane. Each asks first when the pane has
-traces. The tabs and panes are saved with the schematic.
+**Panes.** *+ Pane* (**Ctrl+P**) adds a pane; the × at a pane's top right deletes it. Tabs and
+panes are saved with the schematic.
 
-*Waveforms › In their own window* (**Ctrl+Shift+W**, or *Pop out* above the plots) moves a schematic's waveforms into a
-window that is a separate process (`vspice --waves --link`). A crash there leaves the schematic
-running: it says so, keeps the traces, and does not draw them itself straight away, in case the
-same data would crash it too. If the schematic's process ends instead, the window stays open as
-a viewer of results files.
-
-Probing in the schematic adds traces to the window, each run sends it the new results, and
-closing it (or *Dock*) puts the waveforms back. The traces and panes are saved with the
-schematic. `:waveform :pop-out-full-screen true` opens the window full screen.
+**Own window.** *Waveforms › In their own window* (**Ctrl+Shift+W**, or *Pop out* above the
+plots) moves the waveforms into a window of their own. Probing and runs update it, and closing
+it (or *Dock*) puts the waveforms back. `:waveform :pop-out-full-screen true` opens it full
+screen.
 
 ### 4.6 Results files
 
@@ -494,15 +424,12 @@ Vspice window opens results in a viewer, one tab per file:
 | `.raw` | Raw files of ngspice, Xyce, VACASK, and LTspice saved as ASCII |
 | `.csv` `.tsv` `.txt` | A table of numbers: one column per signal, the first the sweep |
 
-A table's separator is the first of tab, semicolon, comma or space that its first row has; with
-semicolons, a comma is a decimal point. A first row that is not all numbers names the columns.
-Lines starting with `#` or `;` are skipped, and an empty cell is a gap. The sweep's name gives
-the analysis: `time` a transient, `freq…` (or a complex column) an AC analysis, anything else a
-DC sweep. Complex cells are read as LTspice exports them (`(-3dB,-45°)` or `(re,im)`) and as
-Vspice's own CSV exports write them (`mag(X)`/`ph(X)` columns, or dB and `ph(X)`).
+A table's columns may be separated by tabs, semicolons, commas or spaces, and a header row names
+them. A first column named `time` is a transient, `freq…` an AC analysis, anything else a DC
+sweep. LTspice's complex exports are read.
 
-A file opens with nothing plotted: pick signals from *Signals…* (again to remove), or type an
-expression with *+ Trace*. **F5** reads the file again and keeps the traces.
+Pick signals from *Signals…*, or type an expression with *+ Trace*. **F5** reads the file again
+and keeps the traces.
 
 ### 4.7 PDF export
 
@@ -522,20 +449,16 @@ greyed, with the reason:
 | Simulator output | The simulator's log | No run yet |
 
 Pages are A4 or Letter, landscape, white or in the theme's colours. The PDF goes into the
-schematic's run folder by default (`test/test.pdf`). If the schematic changed after the run, the
-waveform page says so. The text uses the PDF standard fonts, so Ω is written Ohm and √ rt.
+schematic's run folder by default (`test/test.pdf`).
 
 ---
 
 ## 5 Parts
 
 The parts picker (**F2**) lists every part, and `vspice --list models [kind]` every model with its
-ratings. With `:parts-sidebar true` under `:ui` in settings.edn (it is off by default), a parts
-sidebar on the left of the window lists them too: a section per category
-(click its head to fold it), the same search and tabs as the picker, and the part under the
-mouse drawn at the bottom. Click a part to place it. The ‹ button (or *View › Parts sidebar*,
-**Ctrl+Shift+P**) folds the sidebar to a thin rail with a badge per category; click a badge to
-open the sidebar at that category. This section covers the parts whose behaviour is Vspice's own.
+ratings. `:ui :parts-sidebar true` in `settings.edn` adds a parts sidebar on the left of the
+window; *View › Parts sidebar* (**Ctrl+Shift+P**) folds it. This section covers the parts whose
+behaviour is Vspice's own.
 
 ### 5.1 Part values and names
 
@@ -544,16 +467,12 @@ open the sidebar at that category. This section covers the parts whose behaviour
 *Show the parameters on the schematic* is ticked. The netlist always has them. Any other value
 (`1k`, `PULSE(0 1 1u)`, `V=V(a)*2`) is shown whole.
 
-**Names.** SPICE takes an element's kind from the first letter of its name; LTspice does not. A
-part whose name does not start with its kind's letter gets that letter in front in a SPICE
-netlist (a current source `Loadstep` is `ILoadstep`). VACASK names are free, so there only a name
-that is one of its keywords gets the letter. `I(Loadstep)` finds the part either way.
+**Names.** A part may have any name (a current source `Loadstep`), and `I(Loadstep)` finds it.
 
 ### 5.2 Universal op-amps
 
-`uopamp1`, `uopamp2` and `uopamp3` (*Amplifiers*) have LTspice's universal op-amp parameters.
-They are subcircuits of linear elements and diodes only, so they run on all three simulators.
-Pins: In+, In−, V+, V−, Out. The value is the level and the parameters that differ from the
+`uopamp1`, `uopamp2` and `uopamp3` (*Amplifiers*) have LTspice's universal op-amp parameters,
+and run on all three simulators. Pins: In+, In−, V+, V−, Out. The value is the level and the parameters that differ from the
 defaults: `uopamp2 GBW=1Meg Slew=1Meg rail=0.05`.
 
 | Parameter | Default | Meaning | Levels |
@@ -576,10 +495,8 @@ defaults: `uopamp2 GBW=1Meg Slew=1Meg rail=0.05`.
 - **Level 3** is level 2 with a second pole at `GBW·sin(phimargin)·tan(phimargin)`, so a follower
   crosses 0 dB at `GBW·sin(phimargin)` with exactly `phimargin` of margin.
 
-The noise is exact at 27 °C and grows with √T. Its 1/f part is within 0.3 dB of 1/f from 0.05 Hz
-to 200 kHz. An imported LTspice `UniversalOpAmp2` becomes the matching level with its
-parameters; LTspice's `level.3b` and `level.4` import as level 3 without what they add, with a
-warning.
+An imported LTspice `UniversalOpAmp2` becomes the matching level with its parameters; its
+`level.3b` and `level.4` import as level 3, with a warning.
 
 ### 5.3 Ferrite bead
 
@@ -609,10 +526,8 @@ linear: a real bead's impedance falls with DC current, and this one's does not.
 | `coupling` | K, inductor coupling | `L1 L2 0.99`: inductors, then k | none |
 | `nmos4`, `pmos4` | M, MOSFET with its bulk | A model, as `nmos` | D, G, S, B |
 
-- **F, H, W.** In SPICE these name a voltage source whose current controls them. Vspice's parts
-  have their own control: the current into CP and out of CN, through a 0 V source between them.
-  Wire CP and CN in series with the branch to sense, as an ammeter. On a netlist import, F, H
-  and W lines stay as written.
+- **F, H, W** are controlled by the current into CP and out of CN: wire CP and CN in series with
+  the branch to sense, as an ammeter.
 - **W's model.** `.model CSW CSW(IT=1m IH=0 RON=1 ROFF=1Meg)` switches on above IT+IH and off
   below IT−IH.
 - **T** limits the time step to a fraction of TD.
@@ -622,8 +537,8 @@ linear: a real bead's impedance falls with DC current, and this one's does not.
 
 ### 5.5 Digital parts
 
-Gates, latches and flip-flops (*Digital*) built from behavioural sources, as LTspice's are, so
-they run on all three simulators and share nets with analog parts. The value is the name and the
+Gates, latches and flip-flops (*Digital*) that run on all three simulators and share nets with
+analog parts. The value is the name and the
 parameters that differ: `and2 vhigh=3.3 td=2n`.
 
 | Part | What it is | Pins |
@@ -647,18 +562,12 @@ parameters that differ: `and2 vhigh=3.3 td=2n`.
 - Outputs are ideal sources that change `td` after their inputs. A pulse shorter than `td` does
   not get through.
 - S and R act at once, whatever the clock does. They and QN may be left open.
-- Latches and flip-flops start reset and ignore their inputs until `td`. Otherwise a stored bit
-  would have two operating points, and each simulator could pick either.
-
-Inside, a logic value is a voltage from 0 to 1 and each gate is a smooth function exact at 0 and
-1 (AND is a·b), which helps convergence. A flip-flop is two latches whose thresholds are 10 %
-apart, so they are never open at once, even on a slow edge.
+- Latches and flip-flops start reset and ignore their inputs until `td`.
 
 ### 5.6 Verilog-A devices
 
-A Verilog-A device is a module of a `.va` file. VACASK compiles it with OpenVAF when it loads it,
-so these parts run on VACASK only; on ngspice and Xyce each is an error that names VACASK. The
-parts picker has a tab for them.
+A Verilog-A device is a module of a `.va` file. These parts run on VACASK only. The parts picker
+has a tab for them.
 
 Vspice's own (`models/veriloga`):
 
@@ -681,29 +590,19 @@ IGBT and the photo devices GPL 2 or later, the Angelov FETs MIT; each file's hea
 | `va_phototransistor` | NPN phototransistor: Gummel-Poon, spectral response | C, B, E, Light, Wavelength | `bf` 100, `is` 1e-10, `vaf` 100, `responsivity` 1.5 (A/W), `p0`…`p4` the response's polynomial |
 
 A Light pin's voltage is the optical power in watts; the phototransistor's Wavelength pin's
-the wavelength in nm. VACASK gets `nr_residualcheck=0` and `tran_itl=50` for Verilog-A
-devices, as SPICE does: the IGBT's internal state is charge, mobility and carrier density, not
-voltages, and settles in more iterations at a hard edge.
+the wavelength in nm.
 
 The value is the module and the parameters that differ: `va_opamp gbw=10Meg sr=5Meg`.
 
 - **Importing** (*File › Import › Verilog-A device…*, or `vspice --import-model file.va`) copies
-  the file into your models folder with the files it `` `include``s, so the copy stands alone,
-  and makes a symbol for each module.
-- **Parameters** are read with their descriptions and units, through macros. A parameter marked
-  `(*type="instance"*)` goes on the part's line; any other is a model parameter, and parts that
-  set the same ones share a model line. A name the module lacks is an error that lists the ones
-  it has.
-- **The netlist** embeds the file, so it stands alone. VACASK compiles it again only when it
-  changes. VACASK reads module and parameter names in lower case.
+  the file and the files it includes into your models folder, and makes a symbol for each module.
+- **Parameters** are read with their descriptions and units. A name the module lacks is an error
+  that lists the ones it has.
 
 ### 5.7 Lua blocks
 
 A Lua block is a part whose behaviour is Lua code, like QSPICE's C++ blocks. It runs on ngspice
-and VACASK through Vspice's OSDI plugin, which is built into Vspice and written to its state
-folder for the simulator to load, on Linux, macOS and Windows. The plugin is OSDI 0.5, which
-ngspice loads from version 44 on: with an older ngspice a run with Lua blocks stops and says so.
-On Xyce a Lua part is an error.
+44 or later and VACASK, on Linux, macOS and Windows; not on Xyce.
 
 **The code.** A block's file declares a table named `block` and the functions the simulator
 calls:
@@ -728,27 +627,21 @@ function max_step(t, state, params) end        -- optional: the longest next ste
 | `"double"` | The voltage |
 | `"int"` | Input: the voltage rounded. Output: the number as volts |
 | `"bool"` | Input: true above 0.5 V. Output: 1 V or 0 V |
-| Outputs | Driven through 1 mΩ, and keep their value until `main` sets them again |
+| Outputs | Keep their value until `main` sets them again |
 | `params` | At most 16, numbers or `true`/`false`. A part sets them in its value: `amp gain=3` |
 | `state` | Kept between time points. When the simulator rejects a time point, `state` goes back to what it was at the last accepted one |
 | `print` | Writes to the simulator's log |
 | `vspice` | `vspice.dir` and `vspice.lib`: the schematic's folder and your models folder |
 
-`main` computes from the inputs of the simulator's last iterate, so a block is not part of an
-algebraic loop's derivative, as QSPICE's blocks are not either.
+**Checking.** A block is checked when it is imported, made or saved, and before every run; an
+error names the line. *Show Lua code* on the part's menu shows the code, and *Edit Lua…* in its
+editor opens the file.
 
-**Checking.** Vspice checks a block when it is imported, made or saved, and before every run,
-with the same sandbox the simulator uses; an error names the line. *Show Lua code* on the part's
-menu shows the code, and *Edit Lua…* in its editor opens the file.
+**The symbol and the code stay in step.** Saving a Lua block's symbol updates its `block` table:
+new pins are added, renamed pins are renamed in `main` too, and deleted pins are removed. While
+`main` still uses a deleted pin, Save refuses and names the line.
 
-**The symbol and the code stay in step.** Saving a Lua block's symbol in the symbol editor
-changes its `block` table: new pins are added as doubles, renamed pins are renamed with their
-uses in `main` (`input.old` → `input.new`), deleted pins are removed, and a pin whose *Role* changes
-moves between `inputs` and `outputs` with its type. While `main` still uses a deleted or moved
-pin, Save refuses and names the line.
-
-**The sandbox.** A block may come inside a schematic someone sends you, so by default it runs
-in a sandbox:
+**The sandbox.** By default a block runs in a sandbox:
 
 - available: Lua's base, `math`, `string`, `table` and `utf8`; of `os` only the clock
   (`clock`, `time`, `date`, `difftime`); of `io` only reading (`io.open` for `"r"`, `io.lines`);
@@ -761,23 +654,16 @@ in a sandbox:
 - limits: 64 MiB of memory, 10 million instructions per call of `main` or `max_step`, and 100
   million for loading the file and `setup`. An endless loop stops with an error.
 
-A static check refuses the unavailable calls with their line (`line 4: os.execute is not
-available in a Lua block`) before the code runs.
+An unavailable call is an error that names its line.
 
 **Full access.** `:simulation :lua-full-access true` in `settings.edn` gives all of Lua to your
-own blocks: those in your models folder, made or imported there. The memory and instruction
-limits stay. Vspice decides which code is yours by its text, recorded in its state folder; a
-netlist cannot ask for full access, and a block inside a schematic you open stays sandboxed
-unless the same code is in your models folder. Relative paths still look in the three folders
-first; a new file goes beside the schematic.
+own blocks: those in your models folder. The memory and instruction limits stay. A block inside
+a schematic someone sends you stays sandboxed.
 
 **Files and modules.** A module is a `.lua` file without a `block` table. Importing one
 (*File › Import › Lua block…* or `vspice --import-model interp.lua`) copies it into your models
-folder, where blocks `require` it (`require "interp"`), and checks again the blocks there that
-use it; it gets no symbol. The modules a block `require`s and the files it reads with `io.lines` or
-`io.open` are copied into the schematic when it is saved (§6.5), when their names are plain
-strings in the code. Files the block writes are not copied. A file over 4 MiB, or not text, is
-not copied.
+folder, where blocks `require` it (`require "interp"`). The modules a block `require`s and the
+text files it reads are saved in the schematic (§6.5), up to 4 MiB each.
 
 ---
 
@@ -789,52 +675,27 @@ not copied.
 `vspice --import-model a.lib b.lib … [--repair | --as-is]`) copies a model file into your models
 folder and makes a symbol for each part in it. Your file is never changed.
 
-- **Names.** The parts keep their names. The building blocks a file's parts use get the file's
-  name in front (`TPS62480_TRANS__AND2_BASIC_GEN`): vendors reuse block names across many files,
-  and Vspice finds a subcircuit by its name in all of them.
-- **A name in two libraries.** A part named like one of Vspice's own models, or like a part of
-  another library (Diodes' subcircuit BSS84 beside the built-in PMOS BSS84), never takes its
-  place; the import lists such names. Both are in *Choose model…* (the *File* column says
-  which is which), and a part keeps the library it was picked from (`:lib` in the schematic;
-  placing an imported part's symbol picks its file). A part whose value is typed by hand, or
-  that names no library, gets the model its name finds: the schematic's directives, then
-  Vspice's own models, then the libraries in `:model-libraries`, then the imported ones. When
-  two libraries' models of one name run in one netlist, the picked one is written with its
-  file's name in front (`Diodes_MOSFETs__BSS84`). A part whose library is gone, with no copy in
-  the schematic, stops the run with an error; another model of the name never stands in.
-- **Which subcircuits are parts.** Only parts get a symbol. When the file is one part's (named
-  after the file, or its `* Part:` line), its leftover blocks, test benches and test-board parts
-  get none. A file of many parts keeps them all.
+- **A name in two libraries.** A part keeps the library it was picked from; *Choose model…* lists
+  every model of the name, with its file. A part whose value is typed by hand gets the model its
+  name finds: the schematic's directives, then Vspice's own models, then the libraries in
+  `:model-libraries`, then the imported ones.
+- **Which subcircuits are parts.** Only a file's parts get symbols, not its building blocks or
+  test benches.
 - **Pins.** A symbol's pins match the subcircuit's ports. An op-amp or comparator gets the
-  triangle, also with numbered ports: the roles come from a `* CONNECTIONS:` comment, else
-  PSpice's order, and only when the circuit confirms them. A JFET subcircuit gets the JFET
-  symbol.
-- **Faults.** Some vendor files have faults that one simulator lets through and another stops
-  at. Vspice lists them; with `--repair` (or *repair* in the window) it fixes them in its copy.
-  `vspice --check-model <file>` shows what it would do. An encrypted subcircuit, which only PSpice
-  reads, gets no symbol, and a netlist that uses one stops with an error.
+  triangle, and a JFET subcircuit the JFET symbol.
+- **Faults.** Vspice lists faults in vendor files; with `--repair` (or *repair* in the window) it
+  fixes them in its copy. `vspice --check-model <file>` shows what it would do. Encrypted
+  subcircuits are not supported.
 - **Kinds and ratings.** Models are sorted by kind (Zener, N-MOSFET, Op-amp …) with their
-  ratings, from the vendor's `*SRC=` lines and the model's values. `vspice --model-info` adds what
-  a file does not state, in `model-info.edn`; the file stays as it is.
-
-Vspice keeps an index of the libraries and symbols in its state folder, so a large library starts
-as fast as a small one; a file that changed is read again.
+  ratings. `vspice --model-info` adds what a file does not state.
 
 ### 6.2 PSpice and LTspice compatibility
 
-Vendor models are written for PSpice or LTspice. Vspice writes each simulator a form it reads,
-and stops before the run at what a simulator cannot run, instead of letting it give a wrong
-result. Only what the circuit uses is checked.
+Vendor models written for PSpice or LTspice run on every simulator, except for the features
+below. A feature a simulator cannot run stops the run before it starts.
 
-**ngspice's compatibility mode** is chosen for the whole netlist when it needs one, and the
-netlist's second line says so. A simulator command in `settings.edn` that sets `ngbehavior`
-itself is left alone.
-
-| The netlist has | Mode |
-|---|---|
-| PSpice: `VSWITCH`/`ISWITCH`, `TEMP` in expressions, `VALUE`/`TABLE`/`LAPLACE`/`FREQ` sources, `if()`, `int()` | `psa` |
-| LTspice: `mfg=` or a text `type=`, an ideal diode, `uplim()`, `dnlim()` and their `_tanh` forms | `lta` |
-| Both | `ltpsa` |
+ngspice's compatibility mode is set automatically; a simulator command in `settings.edn` that
+sets `ngbehavior` itself is left alone.
 
 **What each simulator runs:**
 
@@ -851,25 +712,14 @@ itself is left alone.
 | `idtmod()`, `rand()`, `random()`, `white()` | No (error) | No (error) | No (error) |
 
 Where there is a simple equivalent, the error gives it. `vspice --check-model` lists a library's
-ideal diodes, VDMOS models and LTspice functions under "To check yourself".
+features to check yourself.
 
-**VACASK and behavioural sources.** VACASK has no behavioural sources, so Vspice writes each one
-as a Verilog-A module embedded in the netlist. VACASK compiles it on the first run and keeps the
-result until the netlist changes.
-
-**Sharp tables.** PSpice `TABLE` sources used as near-ideal clamps (in many op-amp
-macromodels) are written for Xyce and VACASK with rounded corners, as ngspice rounds them,
-because Newton's method does not converge on a sharp corner.
-
-**`.save`** is written in each simulator's form, so `.save V(out) I(L1)` keeps a raw file small
-everywhere. With a `.save` list, `.options savecurrents` is left out for ngspice, since it saves
-every current regardless.
+**`.save V(out) I(L1)`** keeps the results small on every simulator.
 
 ### 6.3 LTspice instance parameters
 
-An LTspice part's extras (its `SpiceLine`: `10u Rser=5m Lser=1n`) are read by no other
-simulator. An imported `.asc` file or netlist gives them to the part's non-ideal values, which
-Vspice writes as elements around the part:
+An LTspice part's extras (`10u Rser=5m Lser=1n`) become the part's non-ideal values when an
+`.asc` file or netlist is imported, and run on every simulator:
 
 | LTspice | Capacitor | Inductor | Voltage source | Resistor |
 |---|---|---|---|---|
@@ -880,9 +730,7 @@ Vspice writes as elements around the part:
 | `V`, `Ipk`, `pwr` | Voltage rating | Current rating | | Power rating, `tol` its tolerance |
 | `mfg`, `pn`, `type` | Kept with the part, not simulated | | | |
 
-LTspice puts a capacitor's `Rpar` across the whole part; Vspice's leakage is across the
-capacitance alone. A parameter of 0 is left out. An LTspice symbol Vspice has no equivalent for
-is kept as a placeholder that names it.
+An LTspice symbol Vspice has no equivalent for is kept as a placeholder that names it.
 
 ### 6.4 Models from datasheets
 
@@ -947,11 +795,8 @@ With `:schematic :embed-models true` (the default), saving a schematic stores co
 - its symbols that are not built in;
 - its Lua blocks, and the modules and data files they name (§5.7).
 
-**The copy comes first.** When the schematic is simulated, its copies are used before your
-library and folders. A schematic therefore gives the same result on every computer, and an
-update to your library does not silently change an old design. A copy of one of Vspice's own
-models is the exception: it is used only where Vspice lacks the model, so fixes to Vspice's models
-reach old files.
+**The copy comes first.** The schematic's copies are used before your library, so it gives the
+same result on every computer, and an update to your library does not change an old design.
 
 **Taking your library's version.** Opening a schematic says which copies differ from your
 library. *File › Update models from the library* (all of them), *Use the library's version* in a
@@ -967,7 +812,6 @@ what they use. The next save stores them.
 | `.plot`, `.meas`, `.step`, `.fra` | Yes | Yes | Yes |
 | `.noise` | Yes | Yes, but no other analysis in the same run | Yes |
 | `.noise` output `V(out,ref)` | Yes | No | No |
-| Integrated noise | Simulator's own | Computed by vspice | Computed by vspice |
 | `.step` and `.fra` runs in parallel | Yes | Yes | No: one after another |
 | `.dc` of two sources | Yes | Yes | Yes |
 | `.nodeset`, `.ic`, `IC=` with `uic` | Yes | Yes | Yes |
@@ -975,14 +819,11 @@ what they use. The next save stores them.
 | Verilog-A devices | No | No | Yes |
 | Lua blocks | Yes | No | Yes |
 
-**Parameters and numbers.** LTspice's `.param Duty 0.46` (no `=`) is written `.param Duty=0.46`,
-and `1µ` as `1u`. For VACASK, whose names are case-sensitive, parameter names are written in
-lower case, and numbers are written as reals without units, because VACASK's `1/2` is integer
-division and it stops at `5V`.
+**Parameters and numbers.** LTspice's `.param Duty 0.46` (no `=`) and `1µ` work on every
+simulator.
 
-**Functions** mean different things on different simulators: `log` is ln on one and log₁₀ on
-another, and `^` is XOR on Xyce. Vspice keeps PSpice's and LTspice's meaning and writes each
-simulator a form with that meaning, in `.param` lines, values and B sources:
+**Functions** have PSpice's and LTspice's meaning on every simulator, in `.param` lines, values
+and B sources:
 
 | Function | Meaning |
 |---|---|
@@ -1004,25 +845,14 @@ simulator a form with that meaning, in `.param` lines, values and B sources:
 | `table(x, x1,y1, …)` | Piecewise linear, held at the ends |
 | `int(x)`, `ceil(x)` | Towards 0; up |
 
-**Analyses.** An `.ac`, `.noise` or `.dc` line missing what every simulator needs is an error
-before the run, the same on each, since each would handle it differently. `.ac` and `.noise` need
-`dec`, `oct` or `lin`, at least 1 point, a start frequency above 0 (0 allowed for `lin`) and a
-stop no lower than the start. `.dc` needs a source, start, stop and step, or a simulator's longer
-form.
+**Analyses.** `.ac` and `.noise` need `dec`, `oct` or `lin`, at least 1 point, a start frequency
+above 0 (0 allowed for `lin`) and a stop no lower than the start. `.dc` needs a source, start,
+stop and step.
 
-**Initial conditions in subcircuits.** VACASK has none inside a subcircuit, so Vspice writes
-each instance's `.ic` and `IC=` values on the analysis, by the node's path, with the
-subcircuit's parameters worked out for that instance. A device's `IC=` wins over an `.ic` on the
-same node, as in SPICE.
+**`.tran … startup`** ramps the DC sources up over 20 µs, as LTspice does.
 
-**`.tran … startup`.** LTspice ramps the sources up over 20 µs; no simulator here can. Vspice
-takes `startup` off the line and gives each DC source a 20 µs ramp, so the transient starts as
-in LTspice while `.op` and `.ac` still see the DC value. Time-varying sources stay as written,
-with a warning when they are not 0 at t = 0.
-
-**Why results can differ slightly.** Xyce's physical constants differ from ngspice's and
-VACASK's in the fifth digit, and internal nodes make results differ by up to about 3e-4 at the
-default tolerances; tighter `.options reltol` makes them agree.
+**Small differences.** Results can differ between simulators by up to about 3e-4 at the default
+tolerances; a tighter `.options reltol` makes them agree.
 
 ---
 

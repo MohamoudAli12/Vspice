@@ -25,16 +25,12 @@ make            # ./vspice
 make install    # into ~/.local/bin
 ```
 
-On FreeBSD, OpenBSD and NetBSD, build with GNU make (`gmake`, `gmake install`). Odin ships no
-raylib for them, so the first build downloads raylib's source at the version Odin's binding
-expects and builds it; that needs curl, clang and the X11 headers (on FreeBSD: `pkg install
-gmake curl libX11 libXrandr libXinerama libXcursor libXi libXext xorgproto`). On OpenBSD, Odin
-needs more memory than the default login class allows a process: put your user in the `staff`
-class (`usermod -L staff you`, then log in again) and run `ulimit -d "$(ulimit -H -d)"` before
-building. CI builds and
-tests them for x86-64 (FreeBSD 15.1, OpenBSD 7.8, NetBSD 11.1). OpenBSD needs Odin dev-2026-12
-or later (older ones wait for child processes with the wrong flags there, so a simulation never
-ends), and so OpenBSD 7.8 or later (dev-2026-12 links stdout through `__stdout`, new in 7.8).
+On FreeBSD, OpenBSD and NetBSD, build with GNU make (`gmake`, `gmake install`). The first build
+downloads and builds raylib, which needs curl, clang and the X11 headers (on FreeBSD: `pkg install
+gmake curl libX11 libXrandr libXinerama libXcursor libXi libXext xorgproto`). OpenBSD needs
+version 7.8 or later and Odin dev-2026-12 or later; before building, put your user in the
+`staff` login class (`usermod -L staff you`, then log in again) and run
+`ulimit -d "$(ulimit -H -d)"`.
 
 You also need a simulator: [ngspice](https://ngspice.sourceforge.io),
 [Xyce](https://xyce.sandia.gov) or [VACASK](https://codeberg.org/arpadbuermen/VACASK). Vspice
@@ -119,24 +115,16 @@ end
 Placed as `pi ki=4000`, it is wired like any other part, and its parameters are set in its
 value.
 
-Why this works well:
-
-- **It is a real part of the circuit.** Inputs are node voltages and outputs drive their nets.
-  The block can set the simulator's next time step, so it never steps over an event. When the
-  simulator rejects a time point, the block's `state` goes back with it.
-- **It runs inside the simulator.** Vspice's OSDI plugin, built into Vspice, loads the block
-  into ngspice or VACASK as a device. It is not a co-simulation: no second program, files or
-  sockets between them.
+- **It is a part of the circuit.** Inputs are node voltages and outputs drive their nets. The
+  block can limit the time step so it never steps over an event.
+- **It runs inside the simulator**, with no second program.
 - **The symbol and the code stay in step.** *Place › New Lua block…* opens the symbol editor;
-  saving it writes the code's pin list. Adding, renaming or deleting a pin later changes the
-  code too, renaming the pin where `main` uses it.
-- **It is checked as you write.** Saving the file checks it at once, and an error names its
-  line.
-- **It is safe to receive.** A block may come inside a schematic someone sends you, so it runs
-  in a sandbox: no programs, files read only from the schematic's and your models' folders,
-  limits on memory and run time. Your own blocks can have all of Lua when you turn that on.
-- **It travels with the schematic.** The code, and the modules and data files it reads, are
-  copied into the saved schematic.
+  adding, renaming or deleting a pin updates the code.
+- **It is checked on save**, and an error names its line.
+- **It is safe to receive.** Blocks run in a sandbox: no programs, files read only from the
+  schematic's and your models' folders, limits on memory and run time. Your own blocks can have
+  all of Lua when you turn that on.
+- **It travels with the schematic.** The code and the files it reads are saved in the schematic.
 
 Lua blocks run on ngspice (44 or later) and VACASK, on Linux, macOS and Windows. To make one, see
 [Make a Lua block](docs/vspice_howto.md#make-a-lua-block); for every rule, see
@@ -144,23 +132,14 @@ Lua blocks run on ngspice (44 or later) and VACASK, on Linux, macOS and Windows.
 
 ## How Vspice differs from a plain SPICE front end
 
-- **The analysis directives you look at are Vspice's own.** `.plot`, `.meas`, `.step` and `.fra`
-  are handled by Vspice, not passed to the simulator. That is why one schematic gives the same
-  plots and numbers on all three simulators, whose own versions of these commands differ or are
-  missing.
-- **One schematic, three netlist dialects.** Vspice writes each simulator's netlist from the
-  schematic, translating what one simulator reads and another does not (PSpice and LTspice
-  model forms, functions, VACASK's own language). What cannot be translated is an error before
-  the run, not a wrong result after it.
-- **Errors are caught before the run.** Directives, expressions and model features are checked
-  first, and each message gives the correct form.
-- **The simulator is a separate process.** A simulator that crashes or hangs cannot take Vspice
-  down; a waveform window popped out is a process of its own too.
-- **A schematic carries its models.** A saved schematic keeps copies of the models, symbols and
-  Lua files it uses, and uses those copies first, so it simulates the same on another computer.
-  Your library's newer versions are used only when you ask for them.
-- **Settings are plain files that reload.** Everything configurable is an EDN file that Vspice
-  rereads when you save it.
+- **The same results on every simulator.** `.plot`, `.meas`, `.step` and `.fra` are handled by
+  Vspice, so one schematic gives the same plots and numbers on ngspice, Xyce and VACASK.
+- **One schematic, three simulators.** Vspice writes each simulator's netlist, including PSpice
+  and LTspice models.
+- **Errors are caught before the run**, and each message gives the correct form.
+- **A crashing simulator can't take Vspice down.**
+- **A schematic carries its models**, so it simulates the same on another computer.
+- **Settings are plain files** that reload when you save them.
 
 ## What it can do
 

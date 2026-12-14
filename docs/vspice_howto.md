@@ -104,8 +104,8 @@ switching converter's.
    top of the feedback divider). On its own, the part is a wire.
 2. Keep the `.tran` that shows the circuit starting up: the measurement starts at its stop time.
 3. Add `.fra 100 100k` (or use *Simulate › Edit simulation command › FRA*).
-4. Press **F5**. Vspice runs one transient per frequency, in parallel, and shows `loop_gain` as a
-   Bode plot. `fc`, `pm` and `gm` appear in the measurement table.
+4. Press **F5**. Vspice shows `loop_gain` as a Bode plot, and `fc`, `pm` and `gm` in the
+   measurement table.
 5. If a warning says a frequency was not in steady state, raise `settle=`. If the curve of a
    switching converter is ragged, raise `amp=` (to 50m–200m) or lower `dtmax=`.
 
@@ -162,13 +162,11 @@ says. See [Sandbox and full access](vspice_RG.md#57-lua-blocks).
 Goal: send a schematic to someone, and have it give the same results there.
 
 1. Check that `:schematic :embed-models` is on in `settings.edn` (it is by default).
-2. Save the schematic. It now holds copies of the models, symbols and Lua blocks it uses, and of
-   the modules and data files its Lua blocks name.
+2. Save the schematic. It now holds copies of the models, symbols and Lua blocks it uses.
 3. Send the `.edn` file.
 
-On the other computer, Vspice uses the schematic's copies before its own library. When that
-library has a different version of a model, opening the file says so; *File › Update models
-from the library* (or `vspice --embed file.edn --update`) switches to the library's versions.
+When the other computer's library has a different version of a model, opening the file says so;
+*File › Update models from the library* switches to the library's versions.
 See [Copies in the schematic](vspice_RG.md#65-copies-in-the-schematic).
 
 ## Make a MOSFET model from its datasheet
@@ -255,15 +253,8 @@ SPICE-compatible simulator.
 Goal: see the settings, shortcuts and themes a new version of Vspice added, and drop the ones it
 no longer uses.
 
-Vspice writes `settings.edn`, `shortcuts.edn` and `themes.edn` once, at the first start. A
-setting your file lacks still works with its built-in value; it is just not in the file.
-
-1. Start the new version. If your files lack something it has, or keep something it dropped,
-   a dialog lists each change: *Add* with its default value and comment, *Remove* for an old
-   one. Built-in themes are added; a theme is removed only if it was built in and no longer is,
-   never one of your own.
-2. Untick what you want to leave as it is, then choose *Apply*. The files are edited in place:
-   your own values, lines and comments stay, and the old files are kept as `settings.edn.bak`,
-   `shortcuts.edn.bak` and `themes.edn.bak`. *Later* asks again at the next start.
-3. What you left unticked is not asked again. *Help › Check for new settings…* lists
-   everything, those too, at any time.
+1. Start the new version. If your files lack new settings or keep old ones, a dialog lists each
+   change to *Add* or *Remove*. Your own themes are never removed.
+2. Untick what you want to leave as it is, then choose *Apply*. Your own values and comments
+   stay, and the old files are kept as `.bak`. *Later* asks again at the next start.
+3. *Help › Check for new settings…* lists every change at any time.

@@ -1,0 +1,168 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+The format is based on [Keep a Changelog](https://keepachangelog.com/). Releases
+are tagged by year and month, with a letter for each release in the month
+(`2026-12a`, `2026-12b` …). Vspice was called spicy until 2026-12c.
+
+---
+
+## Unreleased
+
+### Added
+- Drop model files on the window to import them (db4c978)
+- Panes as cards, with a parts sidebar (69454ae)
+- Waveform tabs; delete a pane; mark and read `.step` runs (257f699)
+- Hover, readout and Split by trace for any traces (337fbc7)
+
+### Changed
+- Settings files are updated to the new version (47bdc7a)
+- Switching converter models with logic sources run on ngspice, Xyce and VACASK
+  (1bf22cf)
+- A failed operating point suggests adding `uic` (1bf22cf)
+
+### Fixed
+- Transformer winding currents on ngspice and Xyce (fee0508)
+- Lua blocks on VACASK on Windows (d0c1868)
+- VACASK uses a schematic's saved model copies (1bf22cf)
+- ngspice: PSpice BSIM3 MOSFET models (1bf22cf)
+- ngspice: `.ic` lines with spaces inside `V( )` (1bf22cf)
+- Xyce: capacitor and inductor `IC=` values without `uic` (1bf22cf)
+- Xyce: nested braces in PSpice expressions (1bf22cf)
+- LTspice import: AC-only sources (b5f16b6)
+- The hide-waveforms button position (48cc847)
+
+---
+
+## 2026-12c - 12 Dec 2026
+
+spicy is now Vspice. This release adds digital parts, Verilog-A devices and Lua
+blocks, and builds on FreeBSD, OpenBSD and NetBSD.
+
+### Added
+- Digital gates, latches and flip-flops (813f761)
+- Verilog-A devices on VACASK, five of them built in (7e2e713, 1ef759f)
+- Built-in, Imported and Verilog-A tabs in the parts picker (7e2e713)
+- Lua blocks: parts whose behaviour is Lua code, on ngspice and VACASK
+  (8020e09, a33bbb4, e12c98f)
+- Results files and CSV tables (63efb21)
+- FreeBSD, OpenBSD and NetBSD builds (946bc0e)
+- A how-to guide and a rewritten reference guide (0494922)
+
+### Changed
+- spicy renamed to Vspice, with a new logo (7177f3c, 6f08ac2)
+- License: AGPLv3 (deb0cbc)
+- The waveform viewer runs in its own process (63efb21)
+- A part keeps the library its model was picked from (eb51e96)
+
+### Fixed
+- Simulator output and ngspice runs on Windows (bf96dbb, 967cff9)
+- Verilog-A IGBT convergence (3326de0)
+
+---
+
+## 2026-12b - 06 Dec 2026
+
+### Changed
+- Results load in the background while the run goes (75085b0)
+- Importing a vendor file creates symbols only for its parts (b918849)
+
+### Fixed
+- PDF export page sizes and colours (c85eec7)
+- Simulator features that did not run on every simulator (f2e3aea)
+
+---
+
+## 2026-12a - 05 Dec 2026
+
+### Added
+- Universal op-amps `uopamp1/2/3` (aef0cb8)
+- Subcircuit parameters in the part dialog (aef0cb8)
+- Import many model files at once; JFET symbols; a configurable toolbar
+  (0bb6fd1)
+- MOSFET models fitted to a datasheet (81ea6ec)
+- Ferrite bead (2dc20e6)
+- F, H, W, T and K sources and 4-pin MOSFETs (1f27930)
+- Monte Carlo: `mc`, `flat`, `gauss` and `wc` (3abc57a)
+- `.temp` and `.step temp` (07a4a18)
+- PDF export of the schematic, waveforms and results (2fb70cb)
+- File › Open recent (a5e6148)
+- Cut, Copy, Paste and Select all in text fields (4b41b16)
+
+### Changed
+- Run files go in a folder per schematic (bf49d12)
+- The legend names each `.step` run (f09bd81)
+- Analysis lines are checked before a run (2dc20e6)
+
+### Fixed
+- Current source currents in `.ac` and on Xyce (fd479db)
+- `.tran` with a step of 0 on ngspice (cf507b3)
+- Op-amps sorted as transistors (514af72)
+- A slow status bar after Monte Carlo runs (ee303e5)
+
+---
+
+## 2026-11d - 30 Nov 2026
+
+### Added
+- `.fra`: loop gain measured in the time domain, with a Bode plot and margins
+  (5b83067)
+- A second y axis; log axes; tick spacing (2f92dca, 5b83067)
+- Non-ideal R, C, L and sources, and LTspice's `Rser=`, `Lser=`, `Rpar=`,
+  `Cpar=` (042097b, c27dad3)
+- Vendor model libraries repaired on import (9703d27)
+- A model table by kind, with ratings (210e538)
+- Choose model… lists the models that fit the part (a742184)
+- Datasheets for parts and models (05383e0)
+- A logo and app icon (806d653)
+- Drag a part's name and value (91f2653)
+
+### Changed
+- PSpice and LTspice models run on every simulator (9f5c685)
+- One command line for every command (a7349f5)
+- A failed run shows its log; the symbol editor opens in a tab (f37b892)
+
+### Fixed
+- `µ` in values, `.param` without `=`, and `.param` stop times (4ba1d9d,
+  32e3e24, 808e9b6)
+- VACASK: `SINE(…)` sources and VDMOS models (e9ed4ca, 1a14490)
+- `.options` read as `.op` (90e4b4b)
+- Stale `.step` results (2e51595)
+
+---
+
+## 2026-11c - 26 Nov 2026
+
+### Added
+- `.plot` (e4c5bde)
+- `.meas`, `.step` and `.noise` on all simulators; units; `if()`; a reference
+  guide (2cebc6c)
+
+### Fixed
+- LTspice import: mirrored parts, pnp and pmos pins, switches (df3eda1)
+- Windows: no console window; a themed title bar (5e569da, eeb494c)
+
+---
+
+## 2026-11b - 23 Nov 2026
+
+### Added
+- A command line for scripts and AI agents (7df5373)
+- A parts picker and selectable text (891f225)
+
+### Changed
+- Smoother wire dragging (7df5373)
+
+---
+
+## 2026-11a - 23 Nov 2026
+
+### Changed
+- New look, shared with loomer and zapped (f262e33)
+
+---
+
+## 2026-11 - 22 Nov 2026
+
+The first release, as spicy: a schematic editor and waveform viewer for
+ngspice, Xyce and VACASK (1b190ca).
