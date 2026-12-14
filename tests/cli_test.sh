@@ -1458,7 +1458,7 @@ check "\$ in a name kept"            "$bin" --netlist "$work/ti3.cir" 'VH4$TP_CC
 check ".IC V(n)=v"                   "$bin" --netlist "$work/ti3.cir" ".IC V(1P5)=0"
 check "xyce: DC= split"              "$bin" --netlist "$work/ti3.cir" --sim xyce "V1 a 0 DC 1"
 check "xyce: TABLE of a param"       "$bin" --netlist "$work/ti3.cir" --sim xyce "TABLE {V(C)} = (0,0) (1,{RG1})"
-check "ngspice: BSIM3 level 7 as 8"  "$bin" --netlist "$work/ti3.cir" ".MODEL MN NMOS LEVEL=8"
+check "ngspice: BSIM3 level 7 as 49" "$bin" --netlist "$work/ti3.cir" ".MODEL MN NMOS LEVEL=49"
 check "xyce: BSIM3 level 7 as 9"     "$bin" --netlist "$work/ti3.cir" --sim xyce ".MODEL MN NMOS LEVEL=9"
 check "vacask: DC= split"            "$bin" --netlist "$work/ti3.cir" --sim vacask "v1 (a 0) vsource dc=1"
 check "vacask: if() as ?:"           "$bin" --netlist "$work/ti3.cir" --sim vacask "parameters tt=((t<1.0) ? (1.0) : (t))"

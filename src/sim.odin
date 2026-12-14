@@ -518,6 +518,7 @@ run_finish :: proc(r: ^Run) {
 		msg := fmt.tprintf("%s finished (exit code %d) without results.", r.sim_name, last.exit_code)
 		if r.fra.on do msg = fmt.tprintf("%s: the FRA has no results at any frequency.", r.sim_name)
 		if len(r.errs) > 0 do msg = tcat(msg, "\n", strings.join(r.errs[:], "\n", context.temp_allocator))
+		if hint := op_failed_hint(r.log_text, r.net_text); len(hint) > 0 do msg = tcat(msg, "\n", hint)
 		tail := log_errors(r.log_text)
 		if len(tail) > 0 do msg = tcat(msg, "\n\n", tail)
 		set_str(&r.message, msg)
@@ -690,6 +691,20 @@ RUN_LIVE_EVERY :: 400 * time.Millisecond
 RUN_LIVE_BUDGET :: i64(24 << 20)
 
 // Lines of a simulator log that look like errors (or its last lines).
+// What to do when a transient's operating point failed (Xyce: "DC Operating Point Failed";
+// ngspice: "Finding the operating point for transient simulation failed"; VACASK: "Homotopy
+// failed", in a netlist with a transient analysis): UIC starts it from the
+// initial conditions without one (TI's LMR50410 runs then, on each). "" when the .tran has UIC
+// already, or the log says nothing of the kind.
+op_failed_hint :: proc(log, net: string) -> string {
+	spice := strings.contains(log, "DC Operating Point Failed") || strings.contains(log, "operating point for transient simulation failed")
+	// VACASK (coreop.h): its netlist's analysis lines, "analysis tran1 tran … icmode=\"uic\""
+	vacask := (strings.contains(log, "Homotopy failed, ") || strings.contains(log, "Initial OP analysis failed")) && strings.contains(net, " tran step=")
+	if !spice && !vacask do return ""
+	if tran_uic(net) || strings.contains(net, "icmode=\"uic\"") do return ""
+	return "The operating point could not be found: add uic to the .tran (\".tran 500u uic\") to start from the initial conditions without one."
+}
+
 log_errors :: proc(text: string) -> string {
 	lines := split_lines(text)
 	out := make([dynamic]string, context.temp_allocator)

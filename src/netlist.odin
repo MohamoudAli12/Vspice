@@ -94,10 +94,13 @@ netlist_build :: proc(s: ^Schematic, sim: ^Simulator_Def, title: string, base_di
 			nl.text = rcl_tc_split(nl.text)
 			nl.text = odd_subckt_names_renamed(nl.text)
 			nl.text = switch_defaults_added(nl.text)
+			nl.text = if_loops_delayed(nl.text)
+			nl.text = if_optran_added(nl.text, cards)
 			nl.text = param_tables_as_pwl(nl.text)
 			nl.text = func_spaces_closed(nl.text)
 			nl.text = braced_area_named(nl.text)
-			nl.text = bsim3_as_level8(nl.text)
+			nl.text = bsim3_as_level49(nl.text)
+			nl.text = ic_node_spaces_removed(nl.text)
 			// its compatibility modes for the whole netlist ("a": "ps" or "lt" alone only covers
 			// .include'd files, and Vspice writes the models into the netlist): "psa" for PSpice
 			// models, "lta" for LTspice's, "ltpsa" for both

@@ -33,7 +33,7 @@ xyce_fixups :: proc(text: string) -> string {
 	fx: Xyce_Fix
 	// .model and .options cards as one line each (their "+" continuation lines joined)
 	lines := make([dynamic]string, context.temp_allocator)
-	for raw in split_lines(text) {
+	for raw in split_lines(inner_braces_as_parens(text)) {
 		// Xyce skips a line that starts with a space without a word (vendor files indent the
 		// elements of their subcircuits: the op-amp was gone, and the run "worked"); PSpice's
 		// bracketed control pairs ("POLY (2) (3,0) (4,0)") in the form it reads
@@ -50,6 +50,7 @@ xyce_fixups :: proc(text: string) -> string {
 	}
 	b := strings.builder_make(context.temp_allocator)
 	in_mos := false // in a MOSFET's card: its "+" lines may hold its LEVEL
+	uic := tran_uic(text)
 	for l, i in lines {
 		low := lower(strings.trim_space(l))
 		if !strings.has_prefix(low, "+") {
@@ -67,9 +68,10 @@ xyce_fixups :: proc(text: string) -> string {
 			strings.write_string(&b, t)
 		case strings.has_prefix(low, ".subckt"): strings.write_string(&b, xyce_unique_ports(l))
 		case len(low) > 0 && low[0] == 'r': strings.write_string(&b, xyce_resistor_tc(l))
+		case !uic && len(low) > 0 && (low[0] == 'c' || low[0] == 'l'): strings.write_string(&b, xyce_ic_dropped(l))
 		case xyce_is_poly(low): strings.write_string(&b, xyce_poly(l))
 		case:
-			if len(low) > 0 && (low[0] == 'e' || low[0] == 'b') && (strings.contains(low, "if(") || strings.contains(low, "if (")) do fx.abm_if = true
+			if if_source_card(low) do fx.abm_if = true
 			strings.write_string(&b, l)
 		}
 		if i < len(lines) - 1 do strings.write_byte(&b, '\n')
@@ -95,13 +97,15 @@ xyce_fixups :: proc(text: string) -> string {
 	// depends on the solution and stops ("time step too small"). SMOOTHBSRC, Xyce's answer to
 	// it, puts a 1 ns RC after each behavioral source; and the trapezoidal rule still fails at
 	// those (the LMR50410 at 99 µs), Gear's method does not (within 1 % of ngspice's result, which
-	// steps over the jumps as they are). Not where the netlist chose its own.
+	// steps over the jumps as they are). Not where the netlist chose its own. And a step ceiling
+	// where the .tran sets none (IF_MAXSTEP).
 	if fx.abm_if {
 		low := lower(out)
 		if !strings.contains(low, "smoothbsrc") do out = xyce_option_add(out, "device", "smoothbsrc=1", "IF() sources (logic gates): their jumps smoothed")
 		own_method := false
 		for l in split_lines(low) do if strings.has_prefix(l, ".options timeint") && strings.contains(l, "method") do own_method = true
 		if !fx.own_timeint && !own_method do out = xyce_option_add(out, "timeint", "method=gear", "IF() sources: Gear's method (the trapezoidal rule fails at their jumps)")
+		out = tran_maxstep_set(out, IF_MAXSTEP)
 	}
 	return out
 }
@@ -262,6 +266,43 @@ table_corners :: proc(xs, ys: []f64) -> []Table_Corner {
 		prev = slope
 	}
 	return out[:]
+}
+
+// A capacitor's or inductor's line without its IC= ("C_HK_C1 0 VCC 1n IC=0 TC=0,0" →
+// "C_HK_C1 0 VCC 1n TC=0,0"), for a .tran without UIC. SPICE uses IC= only with UIC; Xyce
+// holds it in the operating point too, with a voltage source, and that conflicts with a
+// source on the node (TI's LMR50410: VCC at 5 V and a capacitor's IC=0 on it; two capacitors
+// in parallel with an IC= each): "Numerically singular matrix", "DC Operating Point Failed".
+@(private = "file")
+xyce_ic_dropped :: proc(l: string) -> string {
+	if !strings.contains(lower(l), "ic") do return l
+	f := strings.fields(l, context.temp_allocator)
+	kept := make([dynamic]string, 0, len(f), context.temp_allocator)
+	changed := false
+	for i := 0; i < len(f); i += 1 {
+		w := lower(f[i])
+		// "IC=0", "IC={a * b}", "IC = 0"
+		v := ""
+		if strings.has_prefix(w, "ic=") {
+			v = f[i][3:]
+		} else if w == "ic" && i + 2 < len(f) && f[i + 1] == "=" {
+			i += 2
+			v = f[i]
+		} else if w == "ic" && i + 1 < len(f) && strings.has_prefix(f[i + 1], "=") {
+			i += 1
+			v = f[i][1:]
+		} else {
+			append(&kept, f[i])
+			continue
+		}
+		changed = true
+		// a braced value with spaces in it: to its "}"
+		for strings.count(v, "{") > strings.count(v, "}") && i + 1 < len(f) {
+			i += 1
+			v = tcat(v, f[i])
+		}
+	}
+	return strings.join(kept[:], " ", context.temp_allocator) if changed else l
 }
 
 // A resistor's temperature coefficients written "TC 3.11M 4.51U" (PSpice lets the "=" out)

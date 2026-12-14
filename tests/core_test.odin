@@ -643,6 +643,25 @@ embedded_vs_library :: proc(t: ^testing.T) {
 	testing.expectf(t, len(s.embedded) == 2 && s.embedded[0].name == "dother" && s.embedded[1].name == "dsame", "left = %v", s.embedded)
 }
 
+// A schematic's saved copies are enough for VACASK: a diode in a saved subcircuit finds the
+// saved .model with no library that has it.
+@(test)
+embedded_only_vacask :: proc(t: ^testing.T) {
+	setup()
+	text := `{:vspice-schematic 1
+ :components [{:symbol "voltage" :ref "V1" :value "1" :at [0 0]}]
+ :flags [{:name "a" :at [0 16]} {:name "0" :at [0 96]}]
+ :texts [{:at [0 200] :text "X1 a 0 TSWQ\n.tran 1u 10u" :directive true}]
+ :embedded {:models [{:name "tswq" :from "nowhere.lib" :text ".SUBCKT TSWQ a b\nD1 a b DQX\n.ENDS"}
+                     {:name "dqx" :from "nowhere.lib" :text ".MODEL DQX D(IS=1n)"}]}}`
+	s, _ := C.sch_from_edn(text)
+	defer C.embedded_free(&s)
+	nv := C.netlist_build(&s, C.simulator_def("vacask"), "emb")
+	testing.expectf(t, len(nv.errors) == 0, "errors: %v", nv.errors)
+	testing.expect(t, strings.contains(nv.text, "model dqx sp_diode"), nv.text)
+	testing.expect(t, strings.contains(nv.text, "d1 (a b) dqx"), nv.text)
+}
+
 // The model catalog: ratings and kinds from a vendor's "*SRC=" line, the file's name or the
 // model's own values; the models a subcircuit uses are part of it, not rows of their own.
 @(test)
@@ -1418,4 +1437,135 @@ prefs_merge_test :: proc(t: ^testing.T) {
 	testing.expect(t, strings.contains(text, ":mine \"1\""))
 	testing.expect(t, strings.contains(text, ":theirs \"2\""))
 	testing.expect(t, strings.contains(text, ":new \"3\""))
+}
+
+// IF() sources reading each other's outputs (TI's LMR50410 one-shot) get an RC on their outputs
+// for ngspice; a gate with its own RC, a chain without a loop, and a loop on a capacitor do not.
+@(test)
+if_loops_delayed :: proc(t: ^testing.T) {
+	one_shot := ".subckt one_shot in out\ne_abm1 ch 0 value { if( v(in)>0.5 | v(out)>0.5,1,0) }\nr_r1 meas ch 100\nc_c1 0 meas 1n\ne_abm3 out 0 value { if( v(meas)<0.5 &\n+ v(ch)>0.5,1,0) }\n.ends one_shot"
+	want := ".subckt one_shot in out\ne_abm1 ch_rc 0 value { if( v(in)>0.5 | v(out)>0.5,1,0) }\nRe_abm1_rc ch_rc ch 1\nCe_abm1_rc ch 0 1p\nr_r1 meas ch 100\nc_c1 0 meas 1n\ne_abm3 out_rc 0 value { if( v(meas)<0.5 &\n+ v(ch)>0.5,1,0) }\nRe_abm3_rc out_rc out 1\nCe_abm3_rc out 0 1p\n.ends one_shot"
+	testing.expect_value(t, C.if_loops_delayed(one_shot), want)
+	kept := []string{
+		// a gate: its output through RINT onto CINT
+		".subckt and2 a b y\ne_abmgate yint 0 value {if(v(a) > 0.5 & v(b) > 0.5, 1, 0)}\nrint yint y 2\ncint y 0 1p\n.ends",
+		// a chain: b reads a, a does not read b
+		"e1 a 0 value {if(v(in) > 0.5, 1, 0)}\ne2 b 0 value {if(v(a) > 0.5, 1, 0)}",
+		// a loop whose nodes have capacitors
+		"e1 a 0 value {if(v(b) > 0.5, 0, 1)}\ne2 b 0 value {if(v(a) > 0.5, 1, 0)}\nc1 a 0 1p\nc2 b 0 1p",
+	}
+	for k in kept do testing.expect_value(t, C.if_loops_delayed(k), k)
+	// the same names in two subcircuits are two scopes: no loop across them
+	two := ".subckt p x\ne1 a 0 value {if(v(b) > 0.5, 1, 0)}\n.ends\n.subckt q y\ne2 b 0 value {if(v(a) > 0.5, 1, 0)}\n.ends"
+	testing.expect_value(t, C.if_loops_delayed(two), two)
+}
+
+// ngspice's transient operating point with 1 ns steps where IF() sources are (only used when the
+// usual one fails); not without them, nor where the netlist sets optran.
+@(test)
+if_optran_added :: proc(t: ^testing.T) {
+	net := "* t\ne1 y 0 value {if(v(a) > 0.5, 1, 0)}\n.tran 1u 10u\n.end"
+	testing.expect_value(t, C.if_optran_added(net, C.spice_cards(net)), "* t\ne1 y 0 value {if(v(a) > 0.5, 1, 0)}\n.tran 1u 10u\n.control\noptran 1 1 1 1n 10u 0\n.endc\n.end")
+	plain := "* t\nr1 a 0 1k\n.tran 1u 10u\n.end"
+	testing.expect_value(t, C.if_optran_added(plain, C.spice_cards(plain)), plain)
+	own := "* t\ne1 y 0 value {if(v(a) > 0.5, 1, 0)}\n.control\noptran 0 0 0 10n 10u 0\n.endc\n.end"
+	testing.expect_value(t, C.if_optran_added(own, C.spice_cards(own)), own)
+	// the IF() source in an .include'd file (in the cards only)
+	inc := "* t\n.include gates.lib\n.end"
+	testing.expect(t, strings.contains(C.if_optran_added(inc, []string{"* t", "e1 y 0 value {if(v(a) > 0.5, 1, 0)}"}), "optran"), "the included IF() source")
+}
+
+// Xyce holds a capacitor's IC= in the operating point (a voltage source): without UIC it is left
+// out, as SPICE uses it only with UIC; with UIC it stays.
+// PSpice's BSIM3 (LEVEL=7) is ngspice's 49 in either of its modes; its 8 (BSIM4 in PSpice's
+// mode) is left as it is. Xyce's BSIM3 is 9, from 7 or 8.
+@(test)
+bsim3_levels :: proc(t: ^testing.T) {
+	text := ".MODEL MA NMOS (\n+ LEVEL=7 VERSION=3.2 TOX=4e-8)\n.MODEL MB NMOS LEVEL=8\n.MODEL MC NMOS LEVEL=1\n"
+	ng := C.bsim3_as_level49(text)
+	testing.expect(t, strings.contains(ng, "+ LEVEL=49 VERSION=3.2"), ng)
+	testing.expect(t, strings.contains(ng, ".MODEL MB NMOS LEVEL=8"), ng)
+	testing.expect(t, strings.contains(ng, ".MODEL MC NMOS LEVEL=1"), ng)
+	testing.expect_value(t, C.bsim3_level("+ LEVEL=7 VERSION=3.2", "9"), "+ LEVEL=9 VERSION=3.2")
+	testing.expect_value(t, C.bsim3_level(".MODEL MB NMOS LEVEL=8", "9"), ".MODEL MB NMOS LEVEL=9")
+}
+
+// ngspice: no spaces inside V( ) of .IC and .NODESET (it stops at "v(x1.comp )=0"); other
+// lines as they are.
+@(test)
+ic_node_spaces :: proc(t: ^testing.T) {
+	text := ".IC         V(COMP )={SS*1.5}\n.NODESET V( a ) = 1 V(b)=2\nE1 y 0 VALUE {V(a )}"
+	testing.expect_value(t, C.ic_node_spaces_removed(text), ".IC         V(COMP)={SS*1.5}\n.NODESET V(a) = 1 V(b)=2\nE1 y 0 VALUE {V(a )}")
+}
+
+// Braces inside braces as parentheses (Xyce stops at "{ IF(…,0, {1u*(1+FS))} }", where the
+// inner braces cross the IF's parentheses; they still group: "{{a-0.1}/{b}}"), over a card's
+// "+" lines too; the outer braces, comments and other cards as they are.
+@(test)
+inner_braces :: proc(t: ^testing.T) {
+	text := "* {a {b}}\nG1 a 0 VALUE { IF(V(a) > 0.5,0, {1u*\n+  (1+ 4*FS))}    }\nR1 a 0 {R}\n.PARAM g={{a-0.1}/{b}}"
+	testing.expect_value(t, C.inner_braces_as_parens(text), "* {a {b}}\nG1 a 0 VALUE { IF(V(a) > 0.5,0, (1u*\n+  (1+ 4*FS)))    }\nR1 a 0 {R}\n.PARAM g={(a-0.1)/(b)}")
+	x := C.xyce_fixups(text)
+	testing.expect(t, strings.contains(x, "IF(V(a) > 0.5,0, (1u*"), x)
+}
+
+@(test)
+xyce_ic_without_uic :: proc(t: ^testing.T) {
+	net := "* t\nV1 VCC 0 5\nC_HK_C1 0 VCC 1n IC=0 TC=0,0\nC2 a 0 1p IC={MODE * VREF}\nL1 a b 1u ic = 1m\nR1 b 0 1k\n.tran 1u 10u\n.end"
+	out := C.xyce_fixups(net)
+	testing.expectf(t, !strings.contains(strings.to_lower(out, context.temp_allocator), "ic="), "an IC= is left: %s", out)
+	testing.expect(t, strings.contains(out, "C_HK_C1 0 VCC 1n TC=0,0") && strings.contains(out, "C2 a 0 1p\n") && strings.contains(out, "L1 a b 1u\n"), out)
+	uic, _ := strings.replace_all(net, ".tran 1u 10u", ".tran 1u 10u uic", context.temp_allocator)
+	testing.expect(t, strings.contains(C.xyce_fixups(uic), "C_HK_C1 0 VCC 1n IC=0 TC=0,0"), "IC= dropped with UIC")
+}
+
+// A failed operating point says to add uic, unless the .tran has it.
+@(test)
+op_failed_hint :: proc(t: ^testing.T) {
+	xy := "***** Beginning DC Operating Point Calculation...\nDC Operating Point Failed.  Exiting transient loop"
+	ng := "Error: Finding the operating point for transient simulation failed "
+	testing.expect(t, strings.contains(C.op_failed_hint(xy, "* t\n.tran 500u\n.end"), "uic"), "Xyce")
+	testing.expect(t, strings.contains(C.op_failed_hint(ng, "* t\n.tran 500n 500u\n.end"), "uic"), "ngspice")
+	testing.expect_value(t, C.op_failed_hint(xy, "* t\n.tran 500u uic\n.end"), "")
+	testing.expect_value(t, C.op_failed_hint("Timestep too small", "* t\n.tran 500u\n.end"), "")
+	// VACASK: in a transient only, and not with uic
+	vk := "Factorization failed, size=11, rank=6, zero pivot @ node 'n55'.\nHomotopy failed, 20 step(s) tried."
+	testing.expect(t, strings.contains(C.op_failed_hint(vk, "control\n  analysis tran1 tran step=1e-06 stop=0.001 maxstep=1e-06\nendc"), "uic"), "VACASK")
+	testing.expect_value(t, C.op_failed_hint(vk, "control\n  analysis tran1 tran step=1e-06 stop=0.001 maxstep=1e-06 icmode=\"uic\"\nendc"), "")
+	testing.expect_value(t, C.op_failed_hint(vk, "control\n  analysis op1 op\nendc"), "")
+}
+
+// A step ceiling on a .tran that has none (Xyce with IF() sources).
+@(test)
+tran_maxstep_set :: proc(t: ^testing.T) {
+	testing.expect_value(t, C.tran_maxstep_set("* t\n.tran 1u 1m uic\n.end", 5e-9), "* t\n.tran 1u 1m 0 5n uic\n.end")
+	testing.expect_value(t, C.tran_maxstep_set(".TRAN 1u 1m 10u", 5e-9), ".TRAN 1u 1m 10u 5n")
+	testing.expect_value(t, C.tran_maxstep_set(".tran 1u 1m 0 20n", 5e-9), ".tran 1u 1m 0 20n") // its own
+	testing.expect_value(t, C.tran_maxstep_set(".tran 1m", 5e-9), ".tran 1m")
+}
+
+// VACASK with IF() sources: the behavioural voltage sources as Xyce's SMOOTHBSRC (a latch's
+// operating point), divisors that never reach 0, and a step of 5 ns at most.
+@(test)
+vacask_if_logic :: proc(t: ^testing.T) {
+	setup()
+	build :: proc(directives: string) -> C.Netlist {
+		text := strings.concatenate({`{:vspice-schematic 1
+ :components [{:symbol "voltage" :ref "V1" :value "1" :at [0 0]}]
+ :flags [{:name "s" :at [0 16]} {:name "0" :at [0 96]}]
+ :texts [{:at [0 200] :text "`, directives, `" :directive true}]}`}, context.temp_allocator)
+		s, _ := C.sch_from_edn(text)
+		return C.netlist_build(&s, C.simulator_def("vacask"), "ifl")
+	}
+	nv := build(`E1 q 0 VALUE {IF(V(s) > 0.5, 1, V(q))}\nE2 f 0 VALUE {1/V(s) + V(s)/2 + 2/(1+V(s)/V(q))}\nR1 q 0 1k\nR2 f 0 1k\n.tran 1u 1m`)
+	testing.expectf(t, len(nv.errors) == 0, "errors: %v", nv.errors)
+	testing.expect(t, strings.contains(nv.text, "`define VSPICE_SMOOTH\n"), nv.text)
+	testing.expect(t, strings.contains(nv.text, "    I(n0,n1) <+ (V(n0,n1) - (vspice_if(V(n2)>0.5,1.0,V(n0))))/1e-3 + V(n0,n1)/1e6 + ddt(1e-6*V(n0,n1));"), nv.text)
+	// a guard in a guard: its own copy (va_calls_unnested); a number is no divisor to guard
+	testing.expect(t, strings.contains(nv.text, "V(n0,n1) <+ 1.0/vspice_nz(V(n2))+V(n2)/2.0+2.0/vspice_nz((1.0+V(n2)/vspice_nz_2(V(n3))));"), nv.text)
+	testing.expect(t, strings.contains(nv.text, "analysis tran1 tran step=1e-06 stop=0.001 maxstep=5e-09"), nv.text)
+	// without IF(): the ideal sources, the step as the maxstep
+	nv = build(`E2 f 0 VALUE {V(s)/2}\nR2 f 0 1k\n.tran 1u 1m`)
+	testing.expect(t, !strings.contains(nv.text, "`define VSPICE_SMOOTH"), nv.text)
+	testing.expect(t, strings.contains(nv.text, "maxstep=1e-06"), nv.text)
 }

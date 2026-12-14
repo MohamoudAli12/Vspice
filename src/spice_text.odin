@@ -560,6 +560,191 @@ switch_defaults_added :: proc(text: string) -> string {
 	return strings.join(out[:], "\n", context.temp_allocator)
 }
 
+// Whether a netlist's .tran starts without an operating point: UIC (or Xyce's NOOP) on it.
+tran_uic :: proc(text: string) -> bool {
+	for c in spice_cards(text) {
+		f := strings.fields(lower(c), context.temp_allocator)
+		if len(f) == 0 || f[0] != ".tran" do continue
+		for w in f[1:] do if w == "uic" || w == "noop" do return true
+	}
+	return false
+}
+
+// Whether a card (lower case) is an E or B source with IF() in its expression: a value that
+// jumps (PSpice's logic gates, "E_ABMGATE YINT 0 VALUE {IF(V(A) > 0.5, 1, 0)}").
+if_source_card :: proc(low: string) -> bool {
+	return len(low) > 0 && (low[0] == 'e' || low[0] == 'b') && (strings.contains(low, "if(") || strings.contains(low, "if ("))
+}
+
+// The longest time step through a netlist with IF() sources, when its .tran sets none. Xyce and
+// VACASK lengthen their steps by the local error alone where the logic sits still, and one long
+// step can leap over a whole pulse of it: TI's LMR36503 has the high side turned off by a ~10 ns
+// one-shot, and at a 21 ns step VACASK never saw it (the output went to the input, 10–15 V);
+// the LMR33620C on both never switched at all. At 5 ns all three simulators agree.
+IF_MAXSTEP :: 5e-9
+
+// The netlist with a step ceiling on each .tran that has none (its start time 0 when it gives
+// none either): ".tran 1u 1m uic" → ".tran 1u 1m 0 5e-09 uic". A .tran with only a stop time
+// is left as it is.
+tran_maxstep_set :: proc(text: string, maxstep: f64) -> string {
+	lines := split_lines(text)
+	out := make([dynamic]string, 0, len(lines), context.temp_allocator)
+	for l in lines {
+		f := strings.fields(l, context.temp_allocator)
+		if len(f) == 0 || lower(f[0]) != ".tran" {
+			append(&out, l)
+			continue
+		}
+		pos := make([dynamic]string, context.temp_allocator) // the numbers
+		words := make([dynamic]string, context.temp_allocator) // uic, noop
+		for w in f[1:] do append(&words if lower(w) == "uic" || lower(w) == "noop" else &pos, w)
+		if len(pos) < 2 || len(pos) > 3 {
+			append(&out, l)
+			continue
+		}
+		if len(pos) == 2 do append(&pos, "0")
+		append(&pos, fmt_spice(maxstep))
+		inject_at(&pos, 0, f[0])
+		append(&pos, ..words[:])
+		append(&out, strings.join(pos[:], " ", context.temp_allocator))
+	}
+	return strings.join(out[:], "\n", context.temp_allocator)
+}
+
+// The nodes an expression reads with V(a) and V(a,b), lower case.
+voltage_nodes :: proc(e: string) -> []string {
+	out := make([dynamic]string, context.temp_allocator)
+	for i := 0; i + 1 < len(e); i += 1 {
+		if (e[i] != 'v' && e[i] != 'V') || e[i + 1] != '(' do continue
+		if i > 0 && (is_ident_char(e[i - 1]) || e[i - 1] == '.' || e[i - 1] == '$') do continue
+		close := strings.index_byte(e[i + 2:], ')')
+		if close < 0 do break
+		for a in strings.split(e[i + 2:i + 2 + close], ",", context.temp_allocator) do append(&out, lower(strings.trim_space(a)))
+		i += 1 + close
+	}
+	return out[:]
+}
+
+// IF() sources that read each other's outputs with nothing between them (TI's LMR50410 one-shot:
+// "e_abm1 ch 0 value { if( v(in)>0.5 | v(out)>0.5,1,0) }" and "e_abm3 out 0 value { if( v(meas)<0.5
+// & v(ch)>0.5,1,0) }"): a loop of jumps without delay has two solutions at a jump, and ngspice
+// stops at it ("timestep too small", or its operating point fails). PSpice gets through them, and
+// Xyce with its SMOOTHBSRC (xyce_fixups). For ngspice, each such source not already on a
+// capacitor gets a 1 Ω, 1 pF RC on its output (1 ps: far below the delays of the models'
+// gates, which have their own RC); its output node keeps its name, after the RC.
+if_loops_delayed :: proc(text: string) -> string {
+	if !strings.contains(lower(text), "if") do return text
+	Src :: struct {
+		line:       int, // its first line
+		end:        int, // the line after its card
+		name, out:  string,
+		reads:      []string,
+	}
+	lines := split_lines(text)
+	trimmed :: proc(l: string) -> string {return strings.trim_space(l)}
+	// the cards of each scope (the top level, each .subckt), in order
+	Scope :: struct {
+		srcs: [dynamic]Src,
+		caps: map[string]bool, // nodes with a capacitor
+	}
+	scopes := make([dynamic]Scope, context.temp_allocator)
+	stack := make([dynamic]int, context.temp_allocator)
+	append(&scopes, Scope{srcs = make([dynamic]Src, context.temp_allocator), caps = make(map[string]bool, 8, context.temp_allocator)})
+	append(&stack, 0)
+	for k := 0; k < len(lines); {
+		t := trimmed(lines[k])
+		low := lower(t)
+		m := card_end(lines, k, trimmed)
+		switch {
+		case strings.has_prefix(low, ".subckt"):
+			append(&scopes, Scope{srcs = make([dynamic]Src, context.temp_allocator), caps = make(map[string]bool, 8, context.temp_allocator)})
+			append(&stack, len(scopes) - 1)
+		case strings.has_prefix(low, ".ends"):
+			if len(stack) > 1 do pop(&stack)
+		case len(low) > 0 && low[0] != '*' && low[0] != '.':
+			card := lower(strings.join(spice_cards(strings.join(lines[k:m], "\n", context.temp_allocator)), " ", context.temp_allocator))
+			f := strings.fields(card, context.temp_allocator)
+			sc := &scopes[stack[len(stack) - 1]]
+			if len(f) >= 3 && card[0] == 'c' {
+				sc.caps[f[1]] = true
+				sc.caps[f[2]] = true
+			} else if len(f) >= 4 && if_source_card(card) && f[2] == "0" && !strings.contains(f[1], "(") && !(card[0] == 'b' && strings.has_prefix(f[3], "i")) {
+				append(&sc.srcs, Src{line = k, end = m, name = f[0], out = f[1], reads = voltage_nodes(strings.join(f[3:], " ", context.temp_allocator))})
+			}
+		}
+		k = m
+	}
+	// the sources on a loop: one reaches itself through the sources reading its output
+	after := make(map[int][]string, 8, context.temp_allocator) // line → the RC lines after the card
+	at := make(map[int]string, 8, context.temp_allocator) // line → the card's first line, its output renamed
+	for &sc in scopes {
+		n := len(sc.srcs)
+		for s in 0 ..< n {
+			src := sc.srcs[s]
+			if src.out in sc.caps do continue
+			seen := make([]bool, n, context.temp_allocator)
+			todo := make([dynamic]int, context.temp_allocator)
+			append(&todo, s)
+			looped := false
+			for len(todo) > 0 && !looped {
+				a := pop(&todo)
+				for b in 0 ..< n {
+					if seen[b] || !slice.contains(sc.srcs[b].reads, sc.srcs[a].out) do continue
+					if b == s {
+						looped = true
+						break
+					}
+					seen[b] = true
+					append(&todo, b)
+				}
+			}
+			if !looped do continue
+			l := lines[src.line]
+			lead := len(l) - len(strings.trim_left_space(l))
+			f := strings.fields(l[lead:], context.temp_allocator)
+			if len(f) < 2 do continue
+			// the output (the card's second word) as <out>_rc, the RC to the node of that name
+			p := lead + len(f[0])
+			p += strings.index(l[p:], f[1])
+			inner := tcat(f[1], "_rc")
+			at[src.line] = tcat(l[:p], inner, l[p + len(f[1]):])
+			rc := make([]string, 2, context.temp_allocator)
+			rc[0] = fmt.tprintf("R%s_rc %s %s 1", src.name, inner, f[1])
+			rc[1] = fmt.tprintf("C%s_rc %s 0 1p", src.name, f[1])
+			after[src.end - 1] = rc
+		}
+	}
+	if len(at) == 0 do return text
+	out := make([dynamic]string, 0, len(lines) + 2 * len(at), context.temp_allocator)
+	for l, k in lines {
+		append(&out, at[k] if k in at else l)
+		if rc, ok := after[k]; ok do append(&out, ..rc)
+	}
+	return strings.join(out[:], "\n", context.temp_allocator)
+}
+
+// ngspice's operating point with IF() sources (PSpice's logic gates): when its iterations, gmin
+// and source stepping fail, it tries a transient from zero ("transient op", 10 ns steps over
+// 10 µs), and that stops too at the gates' jumps (TI's LMR50410 with ".tran 500u": "Transient op
+// failed, timestep too small"); with 1 ns steps it gets through. Only used where the usual
+// operating point fails, so a circuit that converges is not changed. cards: the netlist's, with
+// its .include'd files'. Not where the netlist sets optran itself.
+if_optran_added :: proc(text: string, cards: []string) -> string {
+	low := lower(text)
+	if strings.contains(low, "optran") do return text
+	has_if := false
+	for c in cards do if if_source_card(lower(c)) {has_if = true; break}
+	if !has_if do return text
+	block := ".control\noptran 1 1 1 1n 10u 0\n.endc\n"
+	// before the .end line
+	lines := split_lines(text)
+	for k := len(lines) - 1; k >= 0; k -= 1 {
+		if lower(strings.trim_space(lines[k])) != ".end" do continue
+		return tcat(strings.join(lines[:k], "\n", context.temp_allocator), "\n", block, strings.join(lines[k:], "\n", context.temp_allocator))
+	}
+	return tcat(text, "\n" if !strings.has_suffix(text, "\n") else "", block)
+}
+
 // "E_TAB n 0 TABLE {V(VLDO)} 200mV 1mV 1.4V {VREFCAP} 15.6V {VREFCAP+6mV}" (TI's TPS7H5020): a
 // TABLE with a parameter among its values, which ngspice's table model cannot read ("Bad real
 // value"), as a B source: "BE_TAB n 0 V = pwl(V(VLDO), 200mV, 1mV, 1.4V, {VREFCAP}, …)". pwl()
@@ -718,6 +903,75 @@ braced_area_named :: proc(text: string) -> string {
 	return strings.join(lines, "\n", context.temp_allocator)
 }
 
+// The braces inside braces of a netlist's expressions as parentheses, the outer ones kept:
+// PSpice lets them cross the parentheses ("VALUE { IF(V(D) > 0.5,0, {1u*" "+ (1+ 4*FASTSS))}
+// }", TI's LMR33620C: the IF's ")" in the inner braces), Xyce stops at that ("syntax error in
+// expression"); as parentheses they pair up again, and still group ("{{a-0.1}/{b}}" is
+// "{(a-0.1)/(b)}", not "a-0.1/b"). The depth runs on over a card's "+" lines; comment lines
+// are left as they are.
+inner_braces_as_parens :: proc(text: string) -> string {
+	if !strings.contains(text, "{") do return text
+	lines := split_lines(text)
+	changed := false
+	depth := 0
+	for &l in lines {
+		t := strings.trim_left_space(l)
+		if strings.has_prefix(t, "*") do continue
+		if !strings.contains_any(l, "{}") {
+			if !strings.has_prefix(t, "+") do depth = 0 // a new card: nothing left open
+			continue
+		}
+		if !strings.has_prefix(t, "+") do depth = 0
+		b := strings.builder_make(context.temp_allocator)
+		for i in 0 ..< len(l) {
+			c := l[i]
+			switch c {
+			case '{':
+				depth += 1
+				if depth > 1 do c = '('
+			case '}':
+				depth -= 1
+				if depth > 0 do c = ')'
+				depth = max(depth, 0)
+			}
+			strings.write_byte(&b, c)
+		}
+		if n := strings.to_string(b); n != l {
+			l = n
+			changed = true
+		}
+	}
+	if !changed do return text
+	return strings.join(lines, "\n", context.temp_allocator)
+}
+
+// ".IC V(COMP )={SS*1.5}" (TI's LM5158) as ".IC V(COMP)={SS*1.5}": in a subcircuit ngspice
+// writes the line again with the value worked out, "v(x1.comp )=0", and stops at it (".ic
+// syntax error"); spaces inside each V( ) of an .IC or .NODESET line go.
+ic_node_spaces_removed :: proc(text: string) -> string {
+	lines := split_lines(text)
+	changed := false
+	for &l in lines {
+		low := lower(strings.trim_left_space(l))
+		if !strings.has_prefix(low, ".ic") && !strings.has_prefix(low, ".nodeset") do continue
+		b := strings.builder_make(context.temp_allocator)
+		inside := false
+		for i in 0 ..< len(l) {
+			c := l[i]
+			if c == '(' && i > 0 && l[i - 1] | 0x20 == 'v' do inside = true
+			else if c == ')' do inside = false
+			if inside && (c == ' ' || c == '\t') do continue
+			strings.write_byte(&b, c)
+		}
+		if n := strings.to_string(b); n != l {
+			l = n
+			changed = true
+		}
+	}
+	if !changed do return text
+	return strings.join(lines, "\n", context.temp_allocator)
+}
+
 // A SPICE number: "1", ".25", "2.5e-3", "10u" (digits or a point first, then digits, a point,
 // an exponent or a scale letter).
 @(private = "file")
@@ -733,9 +987,9 @@ is_number_word :: proc(w: string) -> bool {
 }
 
 // BSIM3 as PSpice names it (LEVEL=7, TI's CSD MOSFETs) or ngspice (LEVEL=8) as `to`: Xyce's
-// is 9 (it has no 7 or 8: "no valid model card"); ngspice's 8 (in PSpice's mode it reads 7 as
-// "level=8 version=3.2.4", a model it then cannot find: "could not find a valid modelname").
-bsim3_level :: proc(l: string, to: string) -> string {
+// is 9 (it has no 7 or 8: "no valid model card"). only_7: PSpice's 7 alone (ngspice's 8 is
+// BSIM3 in its own mode but BSIM4 in PSpice's, as PSpice reads it: left to that).
+bsim3_level :: proc(l: string, to: string, only_7 := false) -> string {
 	low := lower(l)
 	for k := strings.index(low, "level"); k >= 0; {
 		j := k + 5
@@ -746,7 +1000,7 @@ bsim3_level :: proc(l: string, to: string) -> string {
 			e := j
 			for e < len(low) && low[e] >= '0' && low[e] <= '9' do e += 1
 			v := low[j:e]
-			if (v == "7" || v == "8") && v != to && (e == len(low) || !is_ident_char(low[e]) && low[e] != '.') do return tcat(l[:j], to, l[e:])
+			if (v == "7" || v == "8" && !only_7) && v != to && (e == len(low) || !is_ident_char(low[e]) && low[e] != '.') do return tcat(l[:j], to, l[e:])
 			return l
 		}
 		n := strings.index(low[k + 5:], "level")
@@ -755,8 +1009,10 @@ bsim3_level :: proc(l: string, to: string) -> string {
 	return l
 }
 
-// The MOSFET cards of a netlist (with their "+" lines) with BSIM3 as ngspice's LEVEL=8.
-bsim3_as_level8 :: proc(text: string) -> string {
+// The MOSFET cards of a netlist (with their "+" lines) with PSpice's BSIM3 (LEVEL=7) as
+// ngspice's LEVEL=49: BSIM3 in every mode of ngspice (its 8 is BSIM4 in PSpice's mode, the
+// one PSpice models run in; and 7 is nothing outside it).
+bsim3_as_level49 :: proc(text: string) -> string {
 	low_all := lower(text)
 	if !strings.contains(low_all, "level") do return text
 	lines := split_lines(text)
@@ -768,7 +1024,7 @@ bsim3_as_level8 :: proc(text: string) -> string {
 			in_mos = len(g) > 2 && g[0] == ".model" && (g[2] == "nmos" || g[2] == "pmos")
 		}
 		if !in_mos do continue
-		if n := bsim3_level(l, "8"); n != l {
+		if n := bsim3_level(l, "49", true); n != l {
 			l = n
 			changed = true
 		}

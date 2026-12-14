@@ -462,7 +462,7 @@ vacask_tran :: proc(nl: ^Netlist, f: []string, n: int, vb: ^Vacask_Build) -> str
 	a := fmt.tprintf("analysis tran%d tran step=%s stop=%s", n, vacask_value(pos[0]), vacask_value(pos[1]))
 	if len(pos) > 2 do a = tcat(a, " start=", vacask_value(pos[2]))
 	if len(pos) > 3 do a = tcat(a, " maxstep=", vacask_value(pos[3]))
-	else do a = tcat(a, " maxstep=", vacask_value(pos[0]))
+	else do a = tcat(a, MAXSTEP_MARK, vacask_value(pos[0])) // the step, or less (vacask_maxstep_filled)
 	if uic do a = tcat(a, " icmode=\"uic\"")
 	// the initial conditions: when the control block is written (vacask_ics_filled), as the
 	// subcircuits of the directives' X lines are translated after the analyses
@@ -649,7 +649,8 @@ vacask_control :: proc(b: ^strings.Builder, vb: ^Vacask_Build, ctrl_opts, ctrl_e
 	// rejecting on the local error (the step still follows it, and maxstep) runs the LMR50410
 	// within 2 % of ngspice. A Lua block's output jumps likewise (a bool's edge, a step's new
 	// value): its clock's edges stop VACASK at "Timestep too small" otherwise.
-	if strings.contains(strings.to_string(vb.out.va), "vspice_if(") || vb.lua {
+	if_logic := strings.contains(strings.to_string(vb.out.va), "vspice_if(")
+	if if_logic || vb.lua {
 		set_option(&opts, "tran_method", "\"gear\"")
 		set_option(&opts, "tran_redofactor", "0")
 	}
@@ -660,11 +661,12 @@ vacask_control :: proc(b: ^strings.Builder, vb: ^Vacask_Build, ctrl_opts, ctrl_e
 		strings.write_byte(b, '\n')
 	}
 	for c in ctrl_opts do fmt.sbprintf(b, "  %s\n", c)
-	for c in vb.control do fmt.sbprintf(b, "  %s\n", vacask_ics_filled(c, vb))
+	for c in vb.control do fmt.sbprintf(b, "  %s\n", vacask_ics_filled(vacask_maxstep_filled(c, if_logic), vb))
 	for c in ctrl_extra do fmt.sbprintf(b, "  %s\n", c)
 	strings.write_string(b, "endc\n")
 	for l in vb.loads do if l == VSPICE_VSW_FILE do fmt.sbprintf(b, "\nembed \"%s\" <<<FILE\n%s>>>FILE\n", VSPICE_VSW_FILE, VSPICE_VSW_VA)
-	if va := strings.to_string(vb.out.va); len(va) > 0 do fmt.sbprintf(b, "\nembed \"%s\" <<<FILE\n%s%s>>>FILE\n", VSPICE_BS_FILE, VSPICE_BS_HEAD, va)
+	// the behavioural voltage sources smoothed as Xyce's (BS_SMOOTH) with IF() sources among them
+	if va := strings.to_string(vb.out.va); len(va) > 0 do fmt.sbprintf(b, "\nembed \"%s\" <<<FILE\n%s%s%s>>>FILE\n", VSPICE_BS_FILE, VSPICE_BS_HEAD, BS_SMOOTH_DEFINE if if_logic else "", va)
 	for f in vb.va_files do fmt.sbprintf(b, "\nembed \"%s\" <<<FILE\n%s%s>>>FILE\n", f[0], f[1], "" if strings.has_suffix(f[1], "\n") else "\n")
 }
 
@@ -1491,7 +1493,8 @@ vacask_element :: proc(nl: ^Netlist, o: ^Vacask_Out, line_in: string, local_mode
 	extra := tcat(" ", strings.join(kv[:], " ", context.temp_allocator)) if len(kv) > 0 else ""
 	is_model :: proc(o: ^Vacask_Out, n: string, local: map[string]bool) -> bool {
 		if local[lower(n)] do return true
-		e := model_lookup(n, nil, o.sub_file) // (the libraries')
+		// the schematic's own models (its saved copies too: a file simulates without the library)
+		e := model_lookup(n, o.local, o.sub_file)
 		return e != nil && !e.subckt
 	}
 	// a library model used inside the subcircuit goes to the toplevel
@@ -1649,11 +1652,31 @@ VSPICE_BS_FILE :: "vspice_bs.va"
 
 VSPICE_BS_HEAD :: "// Vspice: behavioural sources (SPICE POLY / TABLE / VALUE / B) for VACASK\n`include \"disciplines.vams\"\n"
 
+// Xyce's SMOOTHBSRC (N_DEV_Bsrc.C), which Vspice sets there for netlists with IF() sources
+// (xyce_fixups): a behavioural voltage source is no ideal V = expr, but its Norton form, the
+// expression through 1 mΩ, with 1 MΩ and rcconst/1 mΩ (1 µF: 1 ns) across its output. The
+// 1 MΩ settles TI's SR latches, which hold their state as V(Q) through 1 Ω into a capacitor:
+// ideal, any V(Q) solves the operating point, and VACASK stops at a zero pivot (ngspice gets
+// through by its transient operating point only, optran). The modules have both forms; the
+// netlist's IF() sources choose (BS_SMOOTH_DEFINE): VACASK then runs what Xyce does.
+@(private = "file")
+BS_SMOOTH :: "VSPICE_SMOOTH"
+@(private = "file")
+BS_SMOOTH_DEFINE :: "`define VSPICE_SMOOTH\n"
+
+@(private = "file")
+bs_smoothed :: proc(p, n, body: string) -> string {
+	return fmt.tprintf("    I(%s,%s) <+ (V(%s,%s) - (%s))/1e-3 + V(%s,%s)/1e6 + ddt(1e-6*V(%s,%s));\n", p, n, p, n, body, p, n, p, n)
+}
+
 // Helpers every module has: SPICE's functions VA lacks, and the rounded ramp of the tables
 // (table_corners).
 @(private = "file")
 VSPICE_BS_FUNCS :: `  analog function real vspice_ramp; input u, e; real u, e;
     vspice_ramp = u < -e ? 0.0 : (u > e ? u : (u + e) * (u + e) / (4.0 * e));
+  endfunction
+  analog function real vspice_nz; input x; real x;
+    vspice_nz = x >= 0.0 ? x + 1e-32 : x - 1e-32; // a divisor never 0 (va_divisions_guarded)
   endfunction
   analog function real vspice_if; input c, a, b; real c, a, b;
     vspice_if = c != 0.0 ? a : b;
@@ -1868,6 +1891,24 @@ IC_MARK :: " \x01ic"
 @(private = "file")
 IC_UIC_MARK :: " \x01icuic"
 
+// The maxstep of an analysis line whose .tran gave none: its step, written when the control block
+// is, as whether the netlist has IF() sources is known only then.
+@(private = "file")
+MAXSTEP_MARK :: " \x01maxstep="
+
+// The analysis line with its own maxstep: the step, at most IF_MAXSTEP when if_logic.
+@(private = "file")
+vacask_maxstep_filled :: proc(line: string, if_logic: bool) -> string {
+	at := strings.index(line, MAXSTEP_MARK)
+	if at < 0 do return line
+	v0 := at + len(MAXSTEP_MARK)
+	end := strings.index_byte(line[v0:], ' ')
+	end = len(line) if end < 0 else v0 + end
+	v := line[v0:end]
+	if step, ok := parse_eng(v); if_logic && (!ok || step > IF_MAXSTEP) do v = vacask_num(IF_MAXSTEP)
+	return tcat(line[:at], " maxstep=", v, line[end:])
+}
+
 @(private = "file")
 vacask_ics_filled :: proc(line: string, vb: ^Vacask_Build) -> string {
 	uic := strings.has_suffix(line, IC_UIC_MARK)
@@ -1982,6 +2023,72 @@ va_calls_unnested :: proc(code: string, depth: ^map[string]int) -> string {
 		i += 1
 	}
 	return strings.to_string(b)
+}
+
+// Verilog-A code with each divisor that is no nonzero number as vspice_nz(divisor): a/b as
+// a/(b ± 1e-32), as ngspice's expressions divide. TI's oscillators divide by node voltages
+// ("1/V(FREQ)") that are 0 where the operating point starts: ngspice and Xyce carry on with a
+// huge value, VACASK stops at "Inf found in vector" (the LM5158).
+@(private = "file")
+va_divisions_guarded :: proc(code: string) -> string {
+	b := strings.builder_make(context.temp_allocator)
+	for i := 0; i < len(code); {
+		if code[i] != '/' {
+			strings.write_byte(&b, code[i])
+			i += 1
+			continue
+		}
+		end := va_operand_end(code, i + 1)
+		d := strings.trim_space(code[i + 1:end])
+		if v, ok := strconv.parse_f64(d); len(d) == 0 || ok && v != 0 do strings.write_string(&b, code[i:end])
+		else do fmt.sbprintf(&b, "/vspice_nz(%s)", va_divisions_guarded(d))
+		i = end
+	}
+	return strings.to_string(b)
+}
+
+// Past the operand of a Verilog-A operator at i: its signs, then a number, a (…), or a name with
+// its call's (…), and a power of it (**).
+@(private = "file")
+va_operand_end :: proc(s: string, i: int) -> int {
+	j := i
+	skip :: proc(s: string, j: int) -> int {
+		k := j
+		for k < len(s) && s[k] == ' ' do k += 1
+		return k
+	}
+	j = skip(s, j)
+	for j < len(s) && (s[j] == '-' || s[j] == '+' || s[j] == '!') do j = skip(s, j + 1)
+	switch {
+	case j >= len(s):
+		return i
+	case s[j] == '(':
+		e := match_paren(s, j)
+		if e < 0 do return i
+		j = e
+	case is_ident_start(s[j]) || s[j] == '$':
+		j += 1
+		for j < len(s) && (is_ident_char(s[j]) || s[j] == '$') do j += 1
+		if k := skip(s, j); k < len(s) && s[k] == '(' {
+			e := match_paren(s, k)
+			if e < 0 do return i
+			j = e
+		}
+	case s[j] >= '0' && s[j] <= '9' || s[j] == '.':
+		for j < len(s) && (s[j] >= '0' && s[j] <= '9' || s[j] == '.') do j += 1
+		if j < len(s) && (s[j] == 'e' || s[j] == 'E') {
+			k := j + 1
+			if k < len(s) && (s[k] == '-' || s[k] == '+') do k += 1
+			if k < len(s) && s[k] >= '0' && s[k] <= '9' {
+				j = k
+				for j < len(s) && s[j] >= '0' && s[j] <= '9' do j += 1
+			}
+		}
+	case:
+		return i
+	}
+	if k := skip(s, j); k + 1 < len(s) && s[k] == '*' && s[k + 1] == '*' do return va_operand_end(s, k + 2)
+	return j
 }
 
 // The copies of the functions of funcs that va_calls_unnested named: name_2 … name_<depth>.
@@ -2258,8 +2365,10 @@ vacask_behavioural :: proc(o: ^Vacask_Out, line: string) -> (string, string) {
 	// instance parameters: given on the instance line (a model parameter would go on the model line)
 	for q in m.params do fmt.sbprintf(&o.va, "  (* type=\"instance\" *) parameter real %s = 0.0;\n", q)
 	depth := make(map[string]int, 4, context.temp_allocator)
-	pre, body = va_calls_unnested(pre, &depth), va_calls_unnested(body, &depth)
-	fmt.sbprintf(&o.va, "  real u;\n%s%s  analog begin\n%s    %s(%s,%s) <+ %s;\n  end\nendmodule\n", VSPICE_BS_FUNCS, va_func_copies(VSPICE_BS_FUNCS, depth), pre, "V" if voltage else "I", p, n, body)
+	pre, body = va_calls_unnested(va_divisions_guarded(pre), &depth), va_calls_unnested(va_divisions_guarded(body), &depth)
+	out := fmt.tprintf("    %s(%s,%s) <+ %s;\n", "V" if voltage else "I", p, n, body)
+	if voltage && kind != 'v' do out = fmt.tprintf("`ifdef %s\n%s`else\n%s`endif\n", BS_SMOOTH, bs_smoothed(p, n, body), out)
+	fmt.sbprintf(&o.va, "  real u;\n%s%s  analog begin\n%s%s  end\nendmodule\n", VSPICE_BS_FUNCS, va_func_copies(VSPICE_BS_FUNCS, depth), pre, out)
 	add_unique(o.loads, VSPICE_BS_FILE)
 	add_unique(o.models, fmt.tprintf("model %s %s", module, module))
 	nodes := make([]string, len(m.nodes), context.temp_allocator)
