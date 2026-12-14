@@ -16,6 +16,7 @@
 
 package vspice_tests
 
+import "core:fmt"
 import os "core:os"
 import "core:strings"
 import "core:testing"
@@ -285,4 +286,32 @@ raw_growing_file :: proc(t: ^testing.T) {
 	testing.expect_value(t, r.err, "")
 	if len(r.re) == 2 do testing.expect_value(t, r.re[1], -1)
 	testing.expect_value(t, len(C.raw_notes_take()), 0)
+}
+
+// A transformer's pin currents are the current into the pin on every simulator: SPICE gives
+// the winding's (into P1, out of P2), VACASK the sense source's at each pin.
+@(test)
+transformer_pin_currents :: proc(t: ^testing.T) {
+	setup()
+	s, _ := C.sch_from_edn(`{:vspice-schematic 1 :components [{:symbol "xfmr" :ref "T1" :value "Lp=1m Ls=4m k=1" :at [0 0]}]}`)
+	defer C.sch_free(&s)
+	// each simulator's vectors (after time) and their values: 2 A into P1, 1 A out of S1
+	cases := [?]struct {sim, vars, vals: string} {
+		{"ngspice", "\t1\ti(@lt1_p[i])\tcurrent\n\t2\ti(@lt1_s[i])\tcurrent\n", "\t2\n\t-1\n"},
+		{"xyce", "\t1\tI(LT1_P)\tcurrent\n\t2\tI(LT1_S)\tcurrent\n", "\t2\n\t-1\n"},
+		{"vacask", "\t1\tvsns_t1_p1:flow(br)\tcurrent\n\t2\tvsns_t1_p2:flow(br)\tcurrent\n\t3\tvsns_t1_s1:flow(br)\tcurrent\n\t4\tvsns_t1_s2:flow(br)\tcurrent\n", "\t2\n\t-2\n\t-1\n\t1\n"},
+	}
+	for c in cases {
+		nv := strings.count(c.vars, "\n") + 1
+		raw := fmt.tprintf("Title: t\nDate: d\nPlotname: Transient Analysis\nFlags: real\nNo. Variables: %d\nNo. Points: 1\nVariables:\n\t0\ttime\ttime\n%sValues:\n0\t0\n%s", nv, c.vars, c.vals)
+		plots := read_fresh(t, transmute([]u8)raw)
+		if len(plots) != 1 do continue
+		p := &plots[0]
+		defer C.plot_free(p)
+		sim := C.simulator_def(c.sim)
+		for e in ([?]struct {x: string, want: f64}{{"I(T1)", 2}, {"IP1(T1)", 2}, {"IP2(T1)", -2}, {"IS1(T1)", -1}, {"IS2(T1)", 1}}) {
+			r := C.expr_eval(e.x, p, &s, sim)
+			testing.expectf(t, r.err == "" && len(r.re) == 1 && r.re[0] == e.want, "%s %s: %v %s, want %v", c.sim, e.x, r.re, r.err, e.want)
+		}
+	}
 }

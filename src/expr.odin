@@ -512,7 +512,11 @@ probe_current :: proc(p: ^Parser, tag, ref: string) -> Expr_Val {
 	for c in cands do if v := find_vec(p, c); v != nil {found, found_name = v, c; break}
 	// ngspice gives a P-channel MOSFET's or JFET's pin currents (@m1[id], @j1[is]) with the
 	// sign of the N-channel one: current out of the pin. Into the pin, as for every other part.
-	if found != nil && strings.has_prefix(found_name, "i(@") && p.ctx.sch != nil && p_channel_part(p.ctx.sch, p.ctx.sim, ref) {
+	// A winding's current (L1 of a transformer) flows into its first pin: out of its second
+	// (VACASK's sense source at that pin has the right sign already).
+	flip := found != nil && strings.has_prefix(found_name, "i(@") && p.ctx.sch != nil && p_channel_part(p.ctx.sch, p.ctx.sim, ref)
+	flip ||= found != nil && !strings.has_prefix(found_name, "vsns_") && element_second_pin(p.ctx.sch, ref, tag)
+	if flip {
 		val := vec_val(p, found)
 		for &x in val.v do x = -x
 		return val
@@ -545,6 +549,25 @@ p_channel_part :: proc(s: ^Schematic, sim: ^Simulator_Def, ref: string) -> bool 
 		switch upper(f[2]) {
 		case "PMOS", "PJF": return true
 		case "VDMOS": return strings.contains(lower(card), "pchan")
+		}
+		return false
+	}
+	return false
+}
+
+// Whether pin tag of part ref names an element (:element, a transformer's winding) whose
+// first pin is an earlier one: the element's current flows out of this pin.
+@(private = "file")
+element_second_pin :: proc(s: ^Schematic, ref, tag: string) -> bool {
+	if s == nil || len(tag) == 0 do return false
+	for &c in s.comps {
+		if !strings.equal_fold(c.ref, ref) do continue
+		sym := symbol_find(c.sym)
+		if sym == nil do return false
+		for pd, k in sym.pins {
+			if len(pd.element) == 0 || !(strings.equal_fold(pd.cur, tag) || strings.equal_fold(pd.name, tag)) do continue
+			for q in sym.pins[:k] do if q.element == pd.element do return true
+			return false
 		}
 		return false
 	}
