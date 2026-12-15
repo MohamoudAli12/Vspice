@@ -149,17 +149,38 @@ results_table_parse :: proc(text, path: string) -> (p: Plot, err: string) {
 	}
 	for k in 0 ..< n {
 		if used[k] do continue
-		v := Vec{name = strings.clone(names[k])}
-		u := guess_unit(names[k], "")
-		if k == 0 && strings.has_prefix(x, "freq") do u = "Hz"
+		name, u, mult := column_unit(names[k])
+		v := Vec{name = strings.clone(name)}
+		if len(u) == 0 do u = guess_unit(names[k], "")
+		if len(u) == 0 && k == 0 && strings.has_prefix(x, "freq") do u = "Hz"
 		v.unit = strings.clone(u)
 		v.re = make([]f64, npts)
-		copy(v.re, re[k][:])
+		for val, i in re[k] do v.re[i] = val * mult
 		if complex {
 			v.im = make([]f64, npts)
-			if cplx[k] do copy(v.im, im[k][:])
+			if cplx[k] do for val, i in im[k] do v.im[i] = val * mult
 		}
 		append(&p.vecs, v)
+	}
+	return
+}
+
+// A column's unit written in its header after its name, "Frequency (GHz)", "Vout (mV)": the
+// name without it, the base unit and the factor to it (Hz, 1e9). A unit that is not an SI one
+// with an optional prefix stays in the name ("|S11| (dB)"; "V(out)" has no space): unit "", 1.
+column_unit :: proc(header: string) -> (name, unit: string, mult: f64) {
+	name, mult = header, 1
+	h := strings.trim_space(header)
+	if !strings.has_suffix(h, ")") do return
+	open := strings.last_index(h, " (")
+	if open < 0 do return
+	inner := strings.trim_space(h[open + 2:len(h) - 1])
+	for base in ([]string{"Hz", "s", "V", "A", "W", "F", "H", "Ω"}) {
+		if !strings.has_suffix(inner, base) do continue
+		pre := inner[:len(inner) - len(base)]
+		m, n := si_prefix(pre, false)
+		if n != len(pre) do continue
+		return strings.trim_space(h[:open]), base, m
 	}
 	return
 }

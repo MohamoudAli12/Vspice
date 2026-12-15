@@ -1371,6 +1371,13 @@ results_table_test :: proc(t: ^testing.T) {
 	testing.expect(t, m.vecs[1].name == "v(out)" && near(m.vecs[1].im[0], 2, 1e-9) && math.abs(m.vecs[1].re[0]) < 1e-9)
 	testing.expect(t, m.vecs[2].name == "V(in)" && near(m.vecs[2].re[0], 10, 1e-9))
 
+	// a unit in the header, "Frequency (GHz)": the values in hertz; "(dB)" stays in the name
+	g, gerr := C.results_table_parse("Frequency (GHz),|S11| (dB),Vout (mV)\n22.125,-0.68,250\n", "s.csv")
+	testing.expect_value(t, gerr, "")
+	testing.expect(t, g.vecs[0].name == "Frequency" && g.vecs[0].unit == "Hz" && near(g.vecs[0].re[0], 22.125e9, 1))
+	testing.expect(t, g.vecs[1].name == "|S11| (dB)" && near(g.vecs[1].re[0], -0.68, 1e-12))
+	testing.expect(t, g.vecs[2].name == "Vout" && g.vecs[2].unit == "V" && near(g.vecs[2].re[0], 0.25, 1e-12))
+
 	// no header, semicolons, a missing cell
 	n, nerr := C.results_table_parse("# a comment\n0;1\n1;\n2;3\n", "n.csv")
 	testing.expect_value(t, nerr, "")
