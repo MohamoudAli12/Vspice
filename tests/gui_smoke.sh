@@ -261,11 +261,11 @@ if ! grep -q "symbol editor: started from opamp" "$work/cfg/state/vspice.log"; t
 	grep -i "symbol editor" "$work/cfg/state/vspice.log" | tail -5
 	exit 1
 fi
-# menu items picked as a click picks them: an action, a submenu item (saved in settings.edn)
-run menus "menu:View/Move the waveforms;menu:View/UI scale/150 %"
+# menu items picked as a click picks them: an action, a submenu item (saved in prefs.edn)
+run menus "menu:View/Move the waveforms;menu:View/Theme/Oscilloscope"
 shots="$shots menus"
-if ! grep -qE ':scale +1\.5 ' "$work/cfg/settings.edn"; then
-	echo "FAIL: View › UI scale › 150 % did not set :ui :scale 1.5"
+if ! grep -q '"Oscilloscope"' "$work/cfg/prefs.edn"; then
+	echo "FAIL: View › Theme › Oscilloscope did not save the theme in prefs.edn"
 	tail -20 "$work/log.txt"
 	exit 1
 fi

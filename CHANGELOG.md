@@ -20,6 +20,9 @@ are tagged by year and month, with a letter for each release in the month
 - Switching converter models with logic sources run on ngspice, Xyce and VACASK
   (1bf22cf)
 - A failed operating point suggests adding `uic` (1bf22cf)
+- Tidier menus: Place holds only what goes on the schematic, importing is all
+  under File › Import, and each menu is grouped; the UI scale is set in
+  View › Appearance…
 
 ### Fixed
 - Transformer winding currents on ngspice and Xyce (fee0508)

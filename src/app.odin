@@ -283,7 +283,7 @@ open_file :: proc(path: string) -> bool {
 	// was simulated with), but said, so that the part's editor can switch one
 	differ_note := ""
 	if differing := embedded_differing(&d.sch, sch_models(&d.sch, doc_sim(d), dir_of(p)), dir_of(p)); len(differing) > 0 {
-		differ_note = fmt.tprintf("%d saved model(s) or file(s) differ from your library (%s): Place › Update models from the library, or a part's editor, switches to the library's version", len(differing), copy_refs_text(differing))
+		differ_note = fmt.tprintf("%d saved model(s) or file(s) differ from your library (%s): File › Update models from the library, or a part's editor, switches to the library's version", len(differing), copy_refs_text(differing))
 		log.info(differ_note)
 	}
 	if len(warnings) > 0 {
@@ -785,10 +785,6 @@ menu_submenu :: proc(label: string) -> []string {
 	case "Import":
 		labels := IMPORT_LABELS
 		for l in labels do append(&items, l)
-	case "UI scale":
-		cur := S.scale
-		append(&items, tcat("✓ " if cur <= 0 else "   ", fmt.tprintf("Automatic (%d %%)", int(math.round(default_ui_scale() * 100)))))
-		for x in MENU_SCALES do append(&items, tcat("✓ " if abs(cur - x) < 0.001 else "   ", fmt.tprintf("%d %%", int(math.round(x * 100)))))
 	}
 	return items[:]
 }
@@ -809,19 +805,8 @@ recent_labels :: proc() -> []string {
 }
 
 // File › Import ▸
-IMPORT_LABELS :: [?]string{"SPICE model…", "Verilog-A device (.va)…", "Lua block (.lua)…", "Multiple SPICE models…", "LTspice schematic (.asc)…", "SPICE netlist (.cir .net …)…"}
-IMPORT_ACTIONS :: [?]string{"file/import-model", "file/import-veriloga", "file/import-lua", "file/import-models", "file/import-asc", "file/import-netlist"}
-
-MENU_SCALES := [?]f32{0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3}
-
-// UI scale from the View menu (0 = from the monitor); saved as :ui :scale in settings.edn.
-set_ui_scale :: proc(v: f32) {
-	S.scale = v
-	ui_scale = v if v > 0 else default_ui_scale()
-	for d in app.docs do wave_mark_dirty(&d.wave)
-	if err := settings_set("ui", "scale", ":auto" if v <= 0 else fmt.tprintf("%g", v)); len(err) > 0 do status(err, true)
-	else do status(fmt.tprintf("UI scale %d %%", int(math.round(ui_scale * 100))))
-}
+IMPORT_LABELS :: [?]string{"SPICE model…", "Multiple SPICE models…", "Verilog-A device (.va)…", "Lua block (.lua)…", "-", "LTspice schematic (.asc)…", "SPICE netlist (.cir .net …)…"}
+IMPORT_ACTIONS :: [?]string{"file/import-model", "file/import-models", "file/import-veriloga", "file/import-lua", "", "file/import-asc", "file/import-netlist"}
 
 pick_theme :: proc(name: string) {
 	pref_put("theme", name)
@@ -897,24 +882,21 @@ menu_entries :: proc(name: string) -> []Menu_Entry {
 		append(items, Menu_Entry{item = text, pick = pick, arg = arg})
 	}
 	sep :: proc(items: ^[dynamic]Menu_Entry) {append(items, Menu_Entry{item = "-"})}
+	// the end of both windows' View menus: the theme, and the scale and text sizes in one dialog
+	view_look :: proc(items: ^[dynamic]Menu_Entry) {
+		append(items, Menu_Entry{item = "Theme\t▸", sub = proc(i: int) {if i < len(themes) do pick_theme(themes[i].name)}})
+		act(items, "Appearance (scale, text size)…", "view/appearance")
+	}
 	if viewer.on do switch name {
 	case "File":
 		act(&items, OPEN_RESULTS, "file/open-results"); act(&items, "Reload", "file/reload", enabled = len(d.path) > 0)
-		sep(&items)
-		act(&items, "Export waveforms (CSV)…", "wave/export-csv")
 		sep(&items)
 		act(&items, "Close", "file/close"); act(&items, "Quit", "file/quit")
 		return items[:]
 	case "View":
 		act(&items, "Full screen", "view/full-screen")
 		sep(&items)
-		act(&items, "Appearance (scale, text size)…", "view/appearance")
-		sep(&items)
-		append(&items, Menu_Entry{item = "Theme\t▸", sub = proc(i: int) {if i < len(themes) do pick_theme(themes[i].name)}})
-		append(&items, Menu_Entry{item = "UI scale\t▸", sub = proc(i: int) {
-			if i == 0 do set_ui_scale(0)
-			else if i - 1 < len(MENU_SCALES) do set_ui_scale(MENU_SCALES[i - 1])
-		}})
+		view_look(&items)
 		return items[:]
 	}
 	switch name {
@@ -934,11 +916,12 @@ menu_entries :: proc(name: string) -> []Menu_Entry {
 		sep(&items)
 		append(&items, Menu_Entry{item = "Import\t▸", sub = proc(i: int) {
 			actions := IMPORT_ACTIONS
-			if i < len(actions) do run_action(actions[i])
+			if i < len(actions) && len(actions[i]) > 0 do run_action(actions[i])
 		}})
 		act(&items, "Update models from the library", "file/update-models"); act(&items, "Model from datasheet…", "model/datasheet")
 		sep(&items)
-		act(&items, "Export PDF…", "file/export-pdf"); act(&items, "Export netlist…", "file/export-netlist"); act(&items, "Export waveforms (CSV)…", "wave/export-csv")
+		// (the waveforms' CSV: Waveforms › Export CSV…)
+		act(&items, "Export PDF…", "file/export-pdf"); act(&items, "Export netlist…", "file/export-netlist")
 		sep(&items)
 		act(&items, "Close", "file/close"); act(&items, "Quit", "file/quit")
 	case "Edit":
@@ -946,10 +929,18 @@ menu_entries :: proc(name: string) -> []Menu_Entry {
 		sep(&items)
 		act(&items, "Cut", "edit/cut"); act(&items, "Copy", "edit/copy"); act(&items, "Paste", "edit/paste"); act(&items, "Duplicate", "edit/duplicate"); act(&items, "Delete", "edit/delete")
 		sep(&items)
-		act(&items, "Select all", "edit/select-all"); act(&items, "Rotate", "edit/rotate"); act(&items, "Mirror", "edit/mirror"); act(&items, "Properties…", "edit/properties"); act(&items, "Datasheet", "edit/datasheet"); act(&items, "SPICE model", "edit/spice-model")
+		act(&items, "Select all", "edit/select-all")
+		sep(&items)
+		act(&items, "Rotate", "edit/rotate"); act(&items, "Mirror", "edit/mirror")
+		sep(&items)
+		act(&items, "Properties…", "edit/properties"); act(&items, "Datasheet", "edit/datasheet"); act(&items, "SPICE model", "edit/spice-model")
 	case "Place":
+		// what goes on the schematic (importing models and files: File › Import)
 		act(&items, "Part…", "place/component"); act(&items, "Wire", "place/wire"); act(&items, "Ground", "place/ground"); act(&items, "Net label…", "place/label")
-		act(&items, "SPICE directive…", "place/directive"); act(&items, "Comment…", "place/comment"); act(&items, "Import SPICE model…", "file/import-model"); act(&items, "Import multiple SPICE models…", "file/import-models"); act(&items, "Import Verilog-A device…", "file/import-veriloga"); act(&items, "New Lua block…", "lua/new"); act(&items, "Import Lua block…", "file/import-lua"); act(&items, "Update models from the library", "file/update-models"); act(&items, "New symbol…", "symbol/new"); act(&items, "Model from datasheet…", "model/datasheet")
+		sep(&items)
+		act(&items, "SPICE directive…", "place/directive"); act(&items, "Comment…", "place/comment")
+		sep(&items)
+		act(&items, "New Lua block…", "lua/new"); act(&items, "New symbol…", "symbol/new")
 	case "View":
 		act(&items, "Fit to window", "view/fit"); act(&items, "Zoom in", "view/zoom-in"); act(&items, "Zoom out", "view/zoom-out")
 		sep(&items)
@@ -959,13 +950,7 @@ menu_entries :: proc(name: string) -> []Menu_Entry {
 		sep(&items)
 		act(&items, "Netlist", "view/netlist"); act(&items, "Simulator log", "view/log")
 		sep(&items)
-		act(&items, "Appearance (scale, text size)…", "view/appearance")
-		sep(&items)
-		append(&items, Menu_Entry{item = "Theme\t▸", sub = proc(i: int) {if i < len(themes) do pick_theme(themes[i].name)}})
-		append(&items, Menu_Entry{item = "UI scale\t▸", sub = proc(i: int) {
-			if i == 0 do set_ui_scale(0)
-			else if i - 1 < len(MENU_SCALES) do set_ui_scale(MENU_SCALES[i - 1])
-		}})
+		view_look(&items)
 	case "Simulate":
 		act(&items, "Run", "sim/run"); act(&items, "Stop", "sim/stop", enabled = d.run.state == .Running || raw_busy()); act(&items, "Load last results", "sim/load-results"); act(&items, "Edit simulation command…", "sim/edit-command")
 		sep(&items)
@@ -980,27 +965,28 @@ menu_entries :: proc(name: string) -> []Menu_Entry {
 		}
 		act(&items, "Simulators and their programs…", "sim/simulator")
 	case "Waveforms":
-		// the waveforms (view/fit fits whatever the mouse is over, here the menu)
-		other(&items, action_item("Fit", "view/fit"), proc(_: string) {wave_fit(&doc().wave)})
-		act(&items, "New waveform tab", "wave/new-tab")
-		act(&items, "Close waveform tab", "wave/close-tab")
-		sep(&items)
-		act(&items, "Previous zoom", "wave/zoom-back"); act(&items, "Add plot pane", "wave/add-pane")
-		act(&items, "Delete plot pane", "wave/delete-pane")
-		act(&items, "Split by trace", "wave/split-pane", enabled = wave_pane_splittable(&d.wave, wave_menu_pane(&d.wave)))
-		act(&items, "Cursor 1", "wave/cursor1"); act(&items, "Cursor 2", "wave/cursor2")
-		act(&items, "Marker at the mouse", "wave/marker"); act(&items, "Next analysis", "wave/next-plot")
-		sep(&items)
+		// traces, tabs, panes, the axes, cursors, then the window and the export
 		wp := wave_menu_pane(&d.wave)
+		other(&items, "Add trace…", proc(_: string) {dialog_trace(doc(), -1, -1)})
+		act(&items, "Remove all traces", "wave/clear")
+		act(&items, "Next analysis", "wave/next-plot")
+		sep(&items)
+		act(&items, "New waveform tab", "wave/new-tab"); act(&items, "Close waveform tab", "wave/close-tab")
+		act(&items, "Add plot pane", "wave/add-pane"); act(&items, "Delete plot pane", "wave/delete-pane")
+		act(&items, "Split by trace", "wave/split-pane", enabled = wave_pane_splittable(&d.wave, wp))
+		sep(&items)
+		// (view/fit fits whatever the mouse is over, here the menu)
+		other(&items, action_item("Fit", "view/fit"), proc(_: string) {wave_fit(&doc().wave)})
+		act(&items, "Previous zoom", "wave/zoom-back")
 		act(&items, "Logarithmic x axis", "wave/log-x", checked = d.wave.log_x)
 		act(&items, "Logarithmic y axis", "wave/log-y", checked = wp < len(d.wave.panes) && d.wave.panes[wp].log_y)
 		act(&items, "Axes…", "wave/axes")
 		sep(&items)
+		act(&items, "Cursor 1", "wave/cursor1"); act(&items, "Cursor 2", "wave/cursor2"); act(&items, "Marker at the mouse", "wave/marker")
+		sep(&items)
 		if viewer.linked do act(&items, "Back into the schematic's window", "wave/pop-out")
 		else if !viewer.on do act(&items, "In their own window", "wave/pop-out", checked = waves_popped_out(d))
-		sep(&items)
-		other(&items, "Add trace…", proc(_: string) {dialog_trace(doc(), -1, -1)})
-		act(&items, "Remove all traces", "wave/clear"); act(&items, "Export CSV…", "wave/export-csv")
+		act(&items, "Export CSV…", "wave/export-csv")
 	case "Help":
 		// the same layout as zapped's and loomer's Help menus
 		open :: proc(path: string) {

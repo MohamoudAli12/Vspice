@@ -23,7 +23,7 @@ import "core:slice"
 import "core:strings"
 import rl "vendor:raylib"
 
-// The datasheet model editor (Place › Model from datasheet…): a device's model made from its
+// The datasheet model editor (File › Model from datasheet…): a device's model made from its
 // datasheet (datasheet_model.odin: the sheet and the devices), in a tab beside the schematics
 // (editor_tab.odin). On the left the datasheet's values and its curves; in the middle the
 // selected curve – the picture of the datasheet's graph it was read from (digitize.odin), its

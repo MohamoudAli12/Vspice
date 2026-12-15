@@ -1037,7 +1037,7 @@ lua_file_changed :: proc(path: string) {
 		// the open schematic keeps its copy (what it was simulated with)
 		kept := ""
 		if d := doc(); d != nil do for e in d.sch.embedded_files do if e.name == rel && lua_file_differs(e, dir_of(d.path) if len(d.path) > 0 else "") {
-			kept = "; the schematic simulates with its saved copy until Place › Update models from the library"
+			kept = "; the schematic simulates with its saved copy until File › Update models from the library"
 		}
 		if len(bad) > 0 do status(tcat(rel, " saved; ", bad), true)
 		else if len(users) > 0 do status(tcat(rel, " saved: ", strings.join(users[:], ", ", context.temp_allocator), " checked again, good", kept))

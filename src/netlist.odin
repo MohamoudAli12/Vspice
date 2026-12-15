@@ -613,7 +613,7 @@ check_models :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def) {
 		if len(c.lib) > 0 {
 			// that library's model, nothing else of the name
 			if comp_entry(&c, nl.local) == nil {
-				append(&nl.errors, fmt.tprintf("%s: model %s of %s not found – the file is not in your libraries and the schematic has no copy of it: import it (File › Import SPICE model…), or choose another model (Choose model…)", c.ref, f[0], c.lib))
+				append(&nl.errors, fmt.tprintf("%s: model %s of %s not found – the file is not in your libraries and the schematic has no copy of it: import it (File › Import › SPICE model…), or choose another model (Choose model…)", c.ref, f[0], c.lib))
 			}
 			continue
 		}
@@ -626,8 +626,8 @@ check_models :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def) {
 		}
 		if reported[name] do continue
 		reported[name] = true
-		hint := "add it with File › Import SPICE model…, a .model / .subckt / .include directive, or :model-libraries in settings.edn"
-		if strings.has_suffix(sym.source, "imported.edn") do hint = fmt.tprintf("its model file is gone from %s; import it again with File › Import SPICE model…", user_models_dir())
+		hint := "add it with File › Import › SPICE model…, a .model / .subckt / .include directive, or :model-libraries in settings.edn"
+		if strings.has_suffix(sym.source, "imported.edn") do hint = fmt.tprintf("its model file is gone from %s; import it again with File › Import › SPICE model…", user_models_dir())
 		append(&nl.errors, fmt.tprintf("%s: model %s not found – %s", c.ref, f[0], hint))
 	}
 }

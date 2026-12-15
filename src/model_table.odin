@@ -482,7 +482,7 @@ draw_model_table :: proc(d: ^Doc) {
 		}
 	}
 	scroll_end("mt.rows", lr, f32(len(mt.shown)) * ih)
-	if len(mt.shown) == 0 do text_in({lr.x, lr.y + 8, lr.w, fs() * 2}, "No model matches." if len(mt.rows) > 0 else "No models: import a SPICE model file (File › Import SPICE model…).", th.muted, 1)
+	if len(mt.shown) == 0 do text_in({lr.x, lr.y + 8, lr.w, fs() * 2}, "No model matches." if len(mt.rows) > 0 else "No models: import a SPICE model file (File › Import › SPICE model…).", th.muted, 1)
 
 	ed_enter := mt_editor(ed, sel_row)
 

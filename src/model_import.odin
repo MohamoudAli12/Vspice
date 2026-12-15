@@ -565,7 +565,7 @@ entry_noun :: proc(e: ^Lib_Entry) -> string {
 
 // The comments a new imported.edn starts with.
 imported_symbols_head :: proc() -> string {
-	return tcat(`;; Symbols Vspice made for imported SPICE models (File › Import SPICE model…).
+	return tcat(`;; Symbols Vspice made for imported SPICE models (File › Import › SPICE model…).
 ;; Edit them freely; importing a model again replaces its symbol. Same format as
 ;; symbols/standard.edn; :like "nmos" takes everything from that symbol except what is given.
 `, generated_line(";;"))

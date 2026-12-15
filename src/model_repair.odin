@@ -20,7 +20,7 @@ import "core:fmt"
 import "core:strings"
 import "core:unicode/utf8"
 
-// Repairs of a vendor's SPICE model library at import (File › Import SPICE model…,
+// Repairs of a vendor's SPICE model library at import (File › Import › SPICE model…,
 // --import-model, --check-model): faults ngspice lets through, often silently losing a value,
 // and that stop Xyce and VACASK. Each has one right answer and is repaired when the user says
 // so; what would need a guess is only reported (Repair_Kind from Type_Vs_Description on).

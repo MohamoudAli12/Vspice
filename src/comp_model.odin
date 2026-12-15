@@ -87,7 +87,7 @@ comp_model_text :: proc(s: ^Schematic, ci: int, sim: ^Simulator_Def, base_dir: s
 		note := "" if S.default_models else " (off in the settings: the netlist does not have it)"
 		return title, tcat("* ", f[0], ", Vspice's default card", note, "\n", dm[1], "\n"), ""
 	}
-	return "", "", tcat(c.ref, ": model ", f[0], " not found (File › Import SPICE model…, or a .model / .include directive)")
+	return "", "", tcat(c.ref, ": model ", f[0], " not found (File › Import › SPICE model…, or a .model / .include directive)")
 }
 
 // The right-click menu's item for part ci: Show SPICE model, or Show Lua code for a Lua block.

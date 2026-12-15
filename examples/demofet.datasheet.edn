@@ -1,4 +1,4 @@
-;; a MOSFET's datasheet values and curves (Vspice: Place › Model from datasheet)
+;; a MOSFET's datasheet values and curves (Vspice: File › Model from datasheet)
 {:vspice-datasheet 1
  :device :mosfet
  :name "DEMOFET"
