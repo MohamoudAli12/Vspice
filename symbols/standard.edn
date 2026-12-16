@@ -684,6 +684,74 @@
              [:line -32 16 -20 16 -6 30] [:line -12 30 -6 30 -6 24] [:line -20 32 -8 44] [:line -14 44 -8 44 -8 38]
              [:line 0 96 8 96 8 84] [:text 12 82 "nm" :size 9]]}
 
+ ;; ------------------------------------------------------------------ Lua blocks
+ ;; Blocks in models/lua, run on ngspice and VACASK (the parts picker shows them on its Lua
+ ;; blocks tab). Inputs are voltages to ground, outputs ideal voltage sources. The value is the
+ ;; block and the parameters that differ ("lua_pwm freq=200k dead=50n"); the part dialog lists
+ ;; them. Inputs on the left, outputs on the right, in the block's order.
+ {:name "lua_pwm" :desc "PWM generator, Lua (high- and low-side outputs, dead time; duty 0 to 1 V)"
+  :category "Sources" :prefix "U" :key nil
+  :value "lua_pwm" :editor :text
+  :pins [{:name "duty" :at [-32 32]} {:name "hi" :at [128 16]} {:name "lo" :at [128 48]}]
+  :spice "X{ref} {duty} {hi} {lo} {value}"
+  :vacask {:line "{ref} ({duty} {hi} {lo}) {value}"}
+  :ref-at [104 84] :value-at [104 104]
+  :graphics [[:rect 0 0 96 64 :body] [:line -32 32 0 32] [:text 4 26 "duty" :size 9]
+             [:line 96 16 128 16] [:text 78 10 "hi" :size 9] [:line 96 48 128 48] [:text 78 42 "lo" :size 9]
+             [:line 38 44 38 22 48 22 48 44 62 44 62 22 72 22]]}
+
+ {:name "lua_pid" :desc "PID controller, Lua (discrete: sample rate, output limits, anti-windup)"
+  :category "Control" :prefix "U" :key nil
+  :value "lua_pid" :editor :text
+  :pins [{:name "ref" :at [-32 16]} {:name "fb" :at [-32 48]} {:name "out" :at [128 32]}]
+  :spice "X{ref} {ref} {fb} {out} {value}"
+  :vacask {:line "{ref} ({ref} {fb} {out}) {value}"}
+  :ref-at [104 84] :value-at [104 104]
+  :graphics [[:rect 0 0 96 64 :body] [:line -32 16 0 16] [:text 4 10 "ref" :size 9] [:line -32 48 0 48] [:text 4 42 "fb" :size 9]
+             [:line 96 32 128 32] [:text 71 26 "out" :size 9] [:text 36 26 "PID" :size 9]]}
+
+ {:name "lua_adc" :desc "ADC, Lua (bits, input range, sample rate; the code and its voltage)"
+  :category "Digital" :prefix "U" :key nil
+  :value "lua_adc" :editor :text
+  :pins [{:name "vin" :at [-32 32]} {:name "code" :at [128 16]} {:name "vq" :at [128 48]}]
+  :spice "X{ref} {vin} {code} {vq} {value}"
+  :vacask {:line "{ref} ({vin} {code} {vq}) {value}"}
+  :ref-at [104 84] :value-at [104 104]
+  :graphics [[:rect 0 0 96 64 :body] [:line -32 32 0 32] [:text 4 26 "vin" :size 9]
+             [:line 96 16 128 16] [:text 64 10 "code" :size 9] [:line 96 48 128 48] [:text 78 42 "vq" :size 9]
+             [:text 36 26 "ADC" :size 9]]}
+
+ {:name "lua_dac" :desc "DAC, Lua (bits, output range, optional zero-order hold)"
+  :category "Digital" :prefix "U" :key nil
+  :value "lua_dac" :editor :text
+  :pins [{:name "code" :at [-32 32]} {:name "vout" :at [128 32]}]
+  :spice "X{ref} {code} {vout} {value}"
+  :vacask {:line "{ref} ({code} {vout}) {value}"}
+  :ref-at [104 84] :value-at [104 104]
+  :graphics [[:rect 0 0 96 64 :body] [:line -32 32 0 32] [:text 4 26 "code" :size 9]
+             [:line 96 32 128 32] [:text 64 26 "vout" :size 9] [:text 36 46 "DAC" :size 9]]}
+
+ {:name "lua_rms" :desc "RMS and average meter, Lua (over each window, held)"
+  :category "Measurement" :prefix "U" :key nil
+  :value "lua_rms" :editor :text
+  :pins [{:name "vin" :at [-32 32]} {:name "rms" :at [128 16]} {:name "avg" :at [128 48]}]
+  :spice "X{ref} {vin} {rms} {avg} {value}"
+  :vacask {:line "{ref} ({vin} {rms} {avg}) {value}"}
+  :ref-at [104 84] :value-at [104 104]
+  :graphics [[:rect 0 0 96 64 :body] [:line -32 32 0 32] [:text 4 26 "vin" :size 9]
+             [:line 96 16 128 16] [:text 71 10 "rms" :size 9] [:line 96 48 128 48] [:text 71 42 "avg" :size 9]]}
+
+ {:name "lua_comparator" :desc "Comparator, Lua (hysteresis, delay, leading-edge blanking)"
+  :category "Amplifiers" :prefix "U" :key nil
+  :value "lua_comparator" :editor :text
+  :pins [{:name "inp" :at [-32 16]} {:name "inn" :at [-32 48]} {:name "blank" :at [-32 80]} {:name "out" :at [128 48]}]
+  :spice "X{ref} {inp} {inn} {blank} {out} {value}"
+  :vacask {:line "{ref} ({inp} {inn} {blank} {out}) {value}"}
+  :ref-at [104 116] :value-at [104 136]
+  :graphics [[:rect 0 0 96 96 :body] [:line -32 16 0 16] [:text 4 10 "inp" :size 9] [:line -32 48 0 48] [:text 4 42 "inn" :size 9]
+             [:line -32 80 0 80] [:text 4 74 "blank" :size 9] [:line 96 48 128 48] [:text 71 42 "out" :size 9]
+             [:line 52 84 52 64 82 64] [:line 46 84 76 84 76 64]]}
+
  ;; ------------------------------------------------------------------ net flags (drawn by Vspice)
  {:name "ground" :desc "Ground (net 0)" :category "Nets" :kind :ground :key "G"
   :pins [{:name "0" :at [0 0]}]

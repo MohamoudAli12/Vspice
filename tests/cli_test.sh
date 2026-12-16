@@ -2314,7 +2314,7 @@ fi
 # endless loop, a library reached by a name built at run time
 mkdir -p "$work/lua"
 cp "$root"/tests/lua/*.lua "$work/lua/"
-cp "$root/tests/lua_blocks.edn" "$work/"
+cp "$root/tests/lua_blocks.edn" "$root/tests/lua_builtin.edn" "$work/"
 out=$("$bin" --import-model "$work/lua/x2.lua" 2>&1)
 if grep -q "built without the Lua plugin" <<<"$out"; then
 	echo "skip lua: this Vspice has no Lua plugin (make plugin)"
@@ -2415,7 +2415,23 @@ else
 		rm -f "$work/luafiles/log.txt"
 		env VSPICE_CONFIG_DIR="$full" "$bin" --text --run "$work/luafiles/rel.edn" --sim "$sim" >/dev/null 2>&1
 		check_text "lua: full access writes beside the schematic on $sim" "lines 5" "$(cat "$work/luafiles/log.txt" 2>&1)"
+		# Vspice's own blocks (models/lua): each one's result
+		out=$("$bin" --text --run "$work/lua_builtin.edn" --sim "$sim" 2>&1)
+		check_text "lua_pwm: hi at 30 % on $sim"             "measure hi_avg = 300 mV" "$out"
+		check_text "lua_pwm: lo with dead time on $sim"      "measure lo_avg = 680 mV" "$out"
+		check_text "lua_rms: a sine's rms on $sim"           "measure rms_end = 707.1 mV" "$out"
+		grep -qE "measure avg_end = -?[0-9.]+ (nV|pV|fV|V)" <<<"$out" && pass "lua_rms: a sine's average 0 on $sim" || { fail "lua_rms: a sine's average 0 on $sim"; grep avg_end <<<"$out"; }
+		check_text "lua_adc: 0.53 V is code 8 on $sim"       "measure code_end = 8 V" "$out"
+		check_text "lua_adc: code 8 stands for 0.5 V on $sim" "measure vq_end = 500 mV" "$out"
+		check_text "lua_dac: code 8 is 0.5 V on $sim"        "measure dout_end = 500 mV" "$out"
+		grep -qE "measure fb_end = (999\.[0-9]+ mV|1 V|1\.000[0-9]* V)" <<<"$out" && pass "lua_pid: the loop settles at 1 V on $sim" || { fail "lua_pid: the loop settles at 1 V on $sim"; grep fb_end <<<"$out"; }
+		check_text "lua_comparator: still low within td on $sim" "measure cout_late = 0 V" "$out"
+		check_text "lua_comparator: high after td on $sim"   "measure cout_on = 1 V" "$out"
+		check_text "lua_comparator: blanked on $sim"         "measure cout_blank = 0 V" "$out"
+		check_text "lua_comparator: after the blanking on $sim" "measure cout_after = 1 V" "$out"
 	done
+	check "lua: a built-in block's instance" "$bin" --netlist "$work/lua_builtin.edn" "NU1 duty hi lo 0 lua_lua_pwm file="
+	check "lua: a built-in block's code"     "$bin" --spice-model "$work/lua_builtin.edn" U1 "lua_pwm, from Vspice's built-in models"
 fi
 
 if [ "$fails" -gt 0 ]; then

@@ -14,6 +14,8 @@ are tagged by year and month, with a letter for each release in the month
 - Panes as cards, with a parts sidebar (69454ae)
 - Waveform tabs; delete a pane; mark and read `.step` runs (257f699)
 - Hover, readout and Split by trace for any traces (337fbc7)
+- Built-in Lua blocks: PWM generator with dead time, discrete PID controller, ADC, DAC,
+  RMS/average meter, and comparator with hysteresis, delay and leading-edge blanking
 
 ### Changed
 - Settings files are updated to the new version (47bdc7a)

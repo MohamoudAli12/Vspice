@@ -36,11 +36,14 @@ import "lua_plugin/lualex"
 // VACASK load it, Vspice too, to check a block (the same sandbox and opening the simulator
 // uses). Vspice embeds it and writes it to the state folder. A block is a library entry of type
 // LUA_TYPE with ports (its inputs, then its outputs), as a Verilog-A module is
-// (device_files.odin): imported files are in the data folder's models/, a schematic keeps a
-// copy of the ones it uses.
+// (device_files.odin): Vspice's own are in models/lua, imported files in the data folder's
+// models/; a schematic keeps a copy of the ones it uses.
 
 LUA_TYPE :: "LUA"
 LUA_EXTS := []string{"lua"}
+
+// Vspice's own Lua blocks (their symbols are in symbols/standard.edn)
+LUA_BUILTIN := #load_directory("../models/lua")
 
 // The plugin as built (make plugin); empty in a build without it.
 LUA_PLUGIN :: #load("../build/vspice_lua.osdi", string) or_else ""

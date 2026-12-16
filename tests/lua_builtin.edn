@@ -1,0 +1,45 @@
+;; Vspice schematic (EDN): Vspice's own Lua blocks (models/lua), run on ngspice and VACASK by
+;; tests/cli_test.sh: a PWM at 30 % with 100 ns dead time; the RMS and average of a 1 V sine;
+;; 0.53 V through a 4-bit ADC and back through a DAC (code 8, 0.5 V); a PI loop holding an RC
+;; at 1 V; a comparator on the sine, 10 us late, blanked for 100 us after blk rises at 0.2 ms
+{:vspice-schematic 1
+ :components [{:symbol "voltage" :ref "VDUTY" :value "0.3" :at [0 0]}
+              {:symbol "lua_pwm" :ref "U1" :value "lua_pwm freq=100k dead=100n vhigh=1" :at [160 0]}
+              {:symbol "voltage" :ref "VS" :value "SINE(0 1 1k)" :at [0 208]}
+              {:symbol "lua_rms" :ref "U2" :value "lua_rms" :at [160 208]}
+              {:symbol "voltage" :ref "VA" :value "0.53" :at [0 400]}
+              {:symbol "lua_adc" :ref "U3" :value "lua_adc bits=4 fs=100k" :at [160 400]}
+              {:symbol "lua_dac" :ref "U4" :value "lua_dac bits=4" :at [400 400]}
+              {:symbol "voltage" :ref "VREF" :value "1" :at [0 608]}
+              {:symbol "lua_pid" :ref "U5" :value "lua_pid kp=0.5 ki=20k umax=5" :at [160 608]}
+              {:symbol "res" :ref "R1" :value "1k" :at [400 608]}
+              {:symbol "cap" :ref "C1" :value "100n" :at [560 608]}
+              {:symbol "voltage" :ref "VB" :value "PULSE(0 1 0.2m 1n 1n 0.2m 1m)" :at [0 800]}
+              {:symbol "lua_comparator" :ref "U6" :value "lua_comparator td=10u tblank=100u" :at [160 800]}]
+ :wires []
+ :flags [{:name "duty" :at [0 16]} {:name "0" :at [0 96]}
+         {:name "duty" :at [128 32]} {:name "hi" :at [288 16]} {:name "lo" :at [288 48]}
+         {:name "sin" :at [0 224]} {:name "0" :at [0 304]}
+         {:name "sin" :at [128 240]} {:name "rms" :at [288 224]} {:name "avg" :at [288 256]}
+         {:name "a" :at [0 416]} {:name "0" :at [0 496]}
+         {:name "a" :at [128 432]} {:name "code" :at [288 416]} {:name "vq" :at [288 448]}
+         {:name "code" :at [368 432]} {:name "dout" :at [528 432]}
+         {:name "ref" :at [0 624]} {:name "0" :at [0 704]}
+         {:name "ref" :at [128 624]} {:name "fb" :at [128 656]} {:name "u" :at [288 640]}
+         {:name "u" :at [416 624]} {:name "fb" :at [416 704]}
+         {:name "fb" :at [576 608]} {:name "0" :at [576 672]}
+         {:name "blk" :at [0 816]} {:name "0" :at [0 896]}
+         {:name "sin" :at [128 816]} {:name "0" :at [128 848]} {:name "blk" :at [128 880]} {:name "cout" :at [288 848]}]
+ :texts [{:text ".tran 0 3m 0 2u" :directive true :at [0 1008]}
+         {:text ".meas tran hi_avg AVG V(hi) FROM=1m TO=2m" :directive true :at [0 1040]}
+         {:text ".meas tran lo_avg AVG V(lo) FROM=1m TO=2m" :directive true :at [0 1072]}
+         {:text ".meas tran rms_end FIND V(rms) AT=2.5m" :directive true :at [0 1104]}
+         {:text ".meas tran avg_end FIND V(avg) AT=2.5m" :directive true :at [0 1136]}
+         {:text ".meas tran code_end FIND V(code) AT=1m" :directive true :at [0 1168]}
+         {:text ".meas tran vq_end FIND V(vq) AT=1m" :directive true :at [0 1200]}
+         {:text ".meas tran dout_end FIND V(dout) AT=1m" :directive true :at [0 1232]}
+         {:text ".meas tran fb_end FIND V(fb) AT=3m" :directive true :at [0 1264]}
+         {:text ".meas tran cout_late FIND V(cout) AT=1.005m" :directive true :at [0 1296]}
+         {:text ".meas tran cout_on FIND V(cout) AT=1.02m" :directive true :at [0 1328]}
+         {:text ".meas tran cout_blank FIND V(cout) AT=0.25m" :directive true :at [0 1360]}
+         {:text ".meas tran cout_after FIND V(cout) AT=0.35m" :directive true :at [0 1392]}]}

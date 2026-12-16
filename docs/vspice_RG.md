@@ -604,6 +604,21 @@ The value is the module and the parameters that differ: `va_opamp gbw=10Meg sr=5
 A Lua block is a part whose behaviour is Lua code, like QSPICE's C++ blocks. It runs on ngspice
 44 or later and VACASK, on Linux, macOS and Windows; not on Xyce.
 
+Vspice's own blocks are on the parts picker's *Lua blocks* tab. Inputs are voltages to ground,
+outputs ideal voltage sources. Set the parameters in the value: `lua_pwm freq=200k dead=50n`.
+
+| Part | What it is | Pins (in → out) | Parameters (defaults) |
+|---|---|---|---|
+| `lua_pwm` | PWM generator: high- and low-side outputs with dead time. `duty` is 0 to 1 V for 0 to 100 %, read at the start of each period | duty → hi, lo | `freq` 100k, `dead` 0, `tr` 10n, `vhigh` 5, `vlow` 0, `dmin` 0, `dmax` 1 |
+| `lua_pid` | Discrete PID controller on `ref - fb`, sampled at `fs` and held; output limits with anti-windup | ref, fb → out | `fs` 100k, `kp` 1, `ki` 0 (1/s), `kd` 0 (s), `umin` 0, `umax` 1, `u0` 0, `tr` 10n |
+| `lua_adc` | ADC with sample-and-hold: `code` 0 to 2^bits − 1, `vq` the voltage it stands for. `fs` 0: no sampling | vin → code, vq | `bits` 8, `vmin` 0, `vmax` 1, `fs` 1Meg, `tr` 10n |
+| `lua_dac` | DAC: `vout = vmin + code·(vmax − vmin)/2^bits`. `fs` above 0: a zero-order hold | code → vout | `bits` 8, `vmin` 0, `vmax` 1, `fs` 0, `tr` 10n |
+| `lua_rms` | RMS and average of `vin` over each window, held until the next | vin → rms, avg | `window` 1m |
+| `lua_comparator` | Comparator with hysteresis and delay. Leading-edge blanking: low for `tblank` after each rising edge of `blank` (tie it to ground when unused) | inp, inn, blank → out | `hyst` 0, `td` 0, `tr` 10n, `tblank` 0, `vhigh` 1, `vlow` 0 |
+
+`tr` is how long an output takes to change; the blocks make the simulator land on their edges
+and samples.
+
 **The code.** A block's file declares a table named `block` and the functions the simulator
 calls:
 

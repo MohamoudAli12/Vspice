@@ -16,6 +16,7 @@
 
 package vspice
 
+import "base:runtime"
 import "core:strings"
 
 // Files of devices that are no SPICE cards: Verilog-A modules (veriloga.odin) and Lua blocks
@@ -39,11 +40,13 @@ Device_File_Kind :: struct {
 	// the user's files of the kind (in the models folder) are watched: changed is called when
 	// one is saved (nil: not watched)
 	changed:    proc(path: string),
+	// Vspice's own files of the kind (models/veriloga, models/lua), built in
+	builtin:    proc() -> []runtime.Load_Directory_File,
 }
 
 DEVICE_FILE_KINDS := [?]Device_File_Kind {
-	{type = VA_TYPE, exts = VA_EXTS, noun = "Verilog-A module", code = "Verilog-A code", comment = "//", tab = .Veriloga, sims = "VACASK", is_text = va_text, parse_into = va_parse_into, runs_on = proc(sim: ^Simulator_Def) -> bool {return sim.dialect == .Vacask}},
-	{type = LUA_TYPE, exts = LUA_EXTS, noun = "Lua block", code = "Lua code", comment = "--", tab = .Lua, sims = "ngspice and VACASK", is_text = lua_text, parse_into = lua_parse_into, runs_on = lua_runs_on, changed = lua_file_changed},
+	{type = VA_TYPE, exts = VA_EXTS, noun = "Verilog-A module", code = "Verilog-A code", comment = "//", tab = .Veriloga, sims = "VACASK", is_text = va_text, parse_into = va_parse_into, runs_on = proc(sim: ^Simulator_Def) -> bool {return sim.dialect == .Vacask}, builtin = proc() -> []runtime.Load_Directory_File {return VA_BUILTIN}},
+	{type = LUA_TYPE, exts = LUA_EXTS, noun = "Lua block", code = "Lua code", comment = "--", tab = .Lua, sims = "ngspice and VACASK", is_text = lua_text, parse_into = lua_parse_into, runs_on = lua_runs_on, changed = lua_file_changed, builtin = proc() -> []runtime.Load_Directory_File {return LUA_BUILTIN}},
 }
 
 // The kind of a file's text, nil for SPICE.

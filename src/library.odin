@@ -119,7 +119,7 @@ models_load :: proc() {
 	for &e in model_lib do lib_entry_free(&e)
 	clear(&model_lib)
 	parse_lib(DEFAULT_MODELS_LIB, .Builtin)
-	for f in VA_BUILTIN do parse_lib(string(f.data), .Builtin, f.name)
+	for &k in DEVICE_FILE_KINDS do for f in k.builtin() do parse_lib(string(f.data), .Builtin, f.name)
 	idx := model_index_read()
 	files := make([dynamic]Index_File, context.temp_allocator)
 	for p in S.model_libraries {

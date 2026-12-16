@@ -69,7 +69,7 @@ BSD_LIBS := $(RAYLIB_DIR)/libraylib.a $(if $(wildcard /usr/lib/libdl.*),,$(BSD_D
 LINKFLAGS := -extra-linker-flags:"-L$(CURDIR)/$(RAYLIB_DIR) -L$(CURDIR)/$(BSD_DIR) -L$(X11_DIR) -Wl,-rpath,$(X11_DIR) -lX11 -lpthread -lm"
 endif
 
-SRC := $(wildcard src/*.odin) $(wildcard src/lua_plugin/lualex/*.odin) $(wildcard config/*.edn) symbols/standard.edn models/standard.lib $(wildcard models/veriloga/*.va) assets/vspice.rc assets/vspice.ico $(wildcard assets/icons/*.png)
+SRC := $(wildcard src/*.odin) $(wildcard src/lua_plugin/lualex/*.odin) $(wildcard config/*.edn) symbols/standard.edn models/standard.lib $(wildcard models/veriloga/*.va) $(wildcard models/lua/*.lua) assets/vspice.rc assets/vspice.ico $(wildcard assets/icons/*.png)
 
 # The Lua blocks' plugin: an OSDI library that ngspice and VACASK load (src/lua_plugin, with
 # Lua compiled in from src/lua_plugin/lua-5.4.9), which Vspice embeds and also asks to check a

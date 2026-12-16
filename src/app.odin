@@ -1903,7 +1903,7 @@ test_action :: proc(a: string) {
 			append(&test_events, Test_Event{kind = .Key, key = k})
 			if test_ev_frame == -2 do test_ev_frame = -1
 		} else do log.warnf("VSPICE_ACTIONS: unknown key %s", a[4:])
-	case strings.has_prefix(a, "menu:"): // menu:View/UI scale/150 %: picks a menu item as a click does
+	case strings.has_prefix(a, "menu:"): // menu:View/Theme/Dark: picks a menu item as a click does
 		test_menu_pick(a[5:])
 	case strings.has_prefix(a, "in-waves:"): // run inside the waveform window (its process)
 		for l in wave_links {
