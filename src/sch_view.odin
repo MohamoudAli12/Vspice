@@ -43,7 +43,9 @@ line_w :: proc(v: View, base: f32) -> f32 {return max(1, base * ui_scale * clamp
 // ---------------------------------------------------------------------------
 // Symbols
 
-draw_symbol_gfx :: proc(v: View, sym: ^Symbol, pos: P, rot: u8, mirror: bool, col: Color, lw: f32) {
+// phase_on: the part's phase option (Phase_Def) is on: its :phase-on graphics are drawn, else
+// its :phase-off ones.
+draw_symbol_gfx :: proc(v: View, sym: ^Symbol, pos: P, rot: u8, mirror: bool, col: Color, lw: f32, phase_on := false) {
 	symbol_ready(sym)
 	X :: proc(v: View, pos: P, rot: u8, mirror: bool, p: [2]f32) -> rl.Vector2 {
 		s := to_scr(v, xform_f(pos, rot, mirror, p))
@@ -51,6 +53,7 @@ draw_symbol_gfx :: proc(v: View, sym: ^Symbol, pos: P, rot: u8, mirror: bool, co
 	}
 	body := th.s_symbol_fill
 	for g in sym.gfx {
+		if g.phase == (.Off if phase_on else .On) do continue
 		switch g.kind {
 		case .Line:
 			if len(g.pts) == 2 && g.pts[0] == g.pts[1] do continue
@@ -801,7 +804,7 @@ paint_schematic :: proc(d: ^Doc, v: View, ni: ^Net_Info, hit_in: Hit, hover_in: 
 		col := th.s_symbol
 		if c.sel && live do col = th.s_select
 		else if hit.kind == .Comp && hit.idx == i && S.hover_highlight && (d.tool == .Select || d.tool == .Probe) do col = th.s_hover
-		draw_symbol_gfx(v, sym, c.pos, c.rot, c.mirror, col, lw)
+		draw_symbol_gfx(v, sym, c.pos, c.rot, c.mirror, col, lw, comp_phase_on(&c))
 		draw_comp_texts(v, &c, sym, th.s_ref if !(c.sel && live) else col, th.s_value if !(c.sel && live) else col)
 		if hover_net >= 0 do for k in 0 ..< len(sym.pins) do if ni.pin_net[i][k] == hover_net {
 			pp := to_scr(v, pf(comp_pin(&c, sym, k)))
@@ -1300,7 +1303,7 @@ interact_paste :: proc(d: ^Doc, v: View, msnap: P, over: bool) {
 		a, b := to_scr(v, pf(w.a + delta)), to_scr(v, pf(w.b + delta))
 		rl.DrawLineEx({a.x, a.y}, {b.x, b.y}, line_w(v, S.wire_width), rlc(col))
 	}
-	for c in p.comps do if sym := symbol_find(c.sym); sym != nil do draw_symbol_gfx(v, sym, c.pos + delta, c.rot, c.mirror, col, lw)
+	for &c in p.comps do if sym := symbol_find(c.sym); sym != nil do draw_symbol_gfx(v, sym, c.pos + delta, c.rot, c.mirror, col, lw, comp_phase_on(&c))
 	for f in p.flags {
 		g := f
 		g.pos += delta

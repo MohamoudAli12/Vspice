@@ -531,7 +531,8 @@ linear: a real bead's impedance falls with DC current, and this one's does not.
 | `h` | H, current-controlled voltage source | Gain (V/A) | P, N; CP, CN |
 | `csw` | W, current-controlled switch | A `CSW` model | P, N; CP, CN |
 | `tline` | T, lossless transmission line | `Z0=50 TD=1n` (or `F=`, `NL=`) | P1, N1; P2, N2 |
-| `coupling` | K, inductor coupling | `L1 L2 0.99`: inductors, then k | none |
+| `lcoupled` | Two coupled inductors | `Lp=10u Ls=10u k=0.99` | P1, P2; S1, S2 |
+| `coupling` | K, coupling of inductors placed on their own | `L1 L2 0.99`: inductors, then k | none |
 | `nmos4`, `pmos4` | M, MOSFET with its bulk | A model, as `nmos` | D, G, S, B |
 
 - **F, H, W** are controlled by the current into CP and out of CN: wire CP and CN in series with
@@ -540,7 +541,12 @@ linear: a real bead's impedance falls with DC current, and this one's does not.
   below IT−IH.
 - **T** limits the time step to a fraction of TD.
 - **K** has no pins: place it anywhere. It couples each pair of the inductors it names. A K line
-  in a directive works the same.
+  in a directive works the same. The coupled ends are each inductor's top pin; tick *Show the
+  phase dot* in an inductor's dialog to mark it.
+- **Phase.** In the coupled inductors' and the 2-winding transformer's dialog, *Out of phase*
+  reverses the second winding: its dot moves to the other end. In phase, two coupled inductors
+  in a pair of lines make a common-mode choke (they block current flowing the same way in both
+  lines); out of phase, a differential-mode choke.
 - **nmos4, pmos4** bring the bulk out on B, for the body effect. A VDMOS has no bulk.
 
 ### 5.5 Digital parts

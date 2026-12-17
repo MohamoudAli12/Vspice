@@ -288,6 +288,30 @@ raw_growing_file :: proc(t: ^testing.T) {
 	testing.expect_value(t, len(C.raw_notes_take()), 0)
 }
 
+// The phase option reverses the secondary: its two ends trade nodes in the netlist, its dot is
+// drawn at the other end, and its pin currents are still the current into each pin.
+@(test)
+transformer_out_of_phase :: proc(t: ^testing.T) {
+	setup()
+	s, _ := C.sch_from_edn(`{:vspice-schematic 1 :components [{:symbol "xfmr" :ref "T1" :value "Lp=1m Ls=4m k=1" :at [0 0] :attrs {"phase" "on"}}]
+		:flags [{:name "p1" :at [0 0]} {:name "p2" :at [0 96]} {:name "s1" :at [96 0]} {:name "s2" :at [96 96]}]}`)
+	defer C.sch_free(&s)
+	ng := C.simulator_def("ngspice")
+	nl := C.netlist_build(&s, ng, "x")
+	testing.expect(t, strings.contains(nl.text, "LT1_P p1 p2 1m"), nl.text)
+	testing.expect(t, strings.contains(nl.text, "LT1_S s2 s1 4m"), nl.text)
+	// SPICE's secondary current, into its first node (now S2): -1 A, so 1 A into S1
+	raw := "Title: t\nDate: d\nPlotname: Transient Analysis\nFlags: real\nNo. Variables: 3\nNo. Points: 1\nVariables:\n\t0\ttime\ttime\n\t1\ti(@lt1_p[i])\tcurrent\n\t2\ti(@lt1_s[i])\tcurrent\nValues:\n0\t0\n\t2\n\t-1\n"
+	plots := read_fresh(t, transmute([]u8)raw)
+	if len(plots) != 1 do return
+	p := &plots[0]
+	defer C.plot_free(p)
+	for e in ([?]struct {x: string, want: f64}{{"IP1(T1)", 2}, {"IP2(T1)", -2}, {"IS1(T1)", 1}, {"IS2(T1)", -1}}) {
+		r := C.expr_eval(e.x, p, &s, ng)
+		testing.expectf(t, r.err == "" && len(r.re) == 1 && r.re[0] == e.want, "%s: %v %s, want %v", e.x, r.re, r.err, e.want)
+	}
+}
+
 // A transformer's pin currents are the current into the pin on every simulator: SPICE gives
 // the winding's (into P1, out of P2), VACASK the sense source's at each pin.
 @(test)

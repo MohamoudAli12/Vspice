@@ -33,7 +33,11 @@
 ;;              [:circle cx cy r]     [:arc cx cy r from-deg to-deg]   (0° = right, 90° = down)
 ;;              [:poly x y x y … :fill]   closed polygon (:fill fills it with the line colour,
 ;;              :body with the symbol-fill colour)   [:text x y "+" :size 12]
-;;   :kind      :part (default), :ground, :label
+;;              :phase-on / :phase-off on an item: drawn only with the phase option on / off
+;;   :phase     {:label "Out of phase" :swap ["S1" "S2"]}: a checkbox in the part's dialog,
+;;              labelled so; on, the :phase-on graphics are drawn in place of the :phase-off
+;;              ones and the :swap pins trade nodes in the netlist (a winding reversed)
+;;   :kind     :part (default), :ground, :label
 ;;   :like      "nmos": start from that symbol (pins, graphics, netlist lines, models); the
 ;;              keys given replace its values. Imported models use it (symbols/imported.edn).
 
@@ -65,9 +69,11 @@
   :vacask {:line "{ref} ({A} {B}) vspice_l l={value}" :load ["spice/inductor.osdi"] :models ["model vspice_l sp_inductor"]}
   :pins [{:name "A" :at [16 16]} {:name "B" :at [16 96]}]
   :spice "{ref} {A} {B} {value}"
+  ;; the dot marks pin A, the end a K coupling takes as dotted: shown when coupled
+  :phase {:label "Show the phase dot (at the end a K coupling takes as dotted)"}
   :ref-at [34 44] :value-at [34 70]
   :graphics [[:line 16 16 16 24] [:arc 16 32 8 -90 90] [:arc 16 48 8 -90 90] [:arc 16 64 8 -90 90]
-             [:arc 16 80 8 -90 90] [:line 16 88 16 96]]}
+             [:arc 16 80 8 -90 90] [:line 16 88 16 96] [:circle 6 28 3 :fill :phase-on]]}
 
  ;; ferrite bead (models/standard.lib): the value is "ferrite" and the parameters that differ
  ;; from the defaults: Rdc L R C (Rdc in series with L, R and C in parallel)
@@ -89,13 +95,16 @@
   :pins [{:name "P1" :at [0 0] :element "L{ref}_P"} {:name "P2" :at [0 96] :element "L{ref}_P"}
          {:name "S1" :at [96 0] :element "L{ref}_S"} {:name "S2" :at [96 96] :element "L{ref}_S"}]
   :spice "L{ref}_P {P1} {P2} {Lp}\nL{ref}_S {S1} {S2} {Ls}\nK{ref} L{ref}_P L{ref}_S {k}"
+  ;; out of phase: the secondary wound the other way (its dot at S2), as an inverting winding
+  ;; or a differential-mode choke
+  :phase {:label "Out of phase (the second winding's dot at its other end)" :swap ["S1" "S2"]}
   :ref-at [108 34] :value-at [108 58]
   :graphics [[:line 0 0 32 0 32 16] [:arc 32 24 8 -90 90] [:arc 32 40 8 -90 90] [:arc 32 56 8 -90 90]
              [:arc 32 72 8 -90 90] [:line 32 80 32 96 0 96]
              [:line 45 10 45 86] [:line 51 10 51 86]
              [:line 96 0 64 0 64 16] [:arc 64 24 8 90 270] [:arc 64 40 8 90 270] [:arc 64 56 8 90 270]
              [:arc 64 72 8 90 270] [:line 64 80 64 96 96 96]
-             [:circle 21 16 3 :fill] [:circle 75 16 3 :fill]]}
+             [:circle 21 16 3 :fill] [:circle 75 16 3 :fill :phase-off] [:circle 75 80 3 :fill :phase-on]]}
 
  {:name "xfmr3" :desc "Transformer (3 windings: reset, centre tap, auxiliary …)" :category "Passive" :prefix "T"
   :key "Shift+X" :value "Lp=1m Ls=1m Lt=1m k=0.999" :editor :text
@@ -116,18 +125,30 @@
              [:arc 64 200 8 90 270] [:line 64 208 64 224 96 224]
              [:circle 21 80 3 :fill] [:circle 75 16 3 :fill] [:circle 75 144 3 :fill]]}
 
- ;; coupling of inductors (K), named in the value with the coupling factor: "L1 L2 0.99",
- ;; "L1 L2 L3 1" (each pair). No pins: placed anywhere, as LTspice's K directive.
- {:name "coupling" :desc "Inductor coupling (K): the inductors and k" :category "Passive" :prefix "K" :key nil
+ ;; two coupled inductors on one core, wired as two inductors (pins at their ends)
+ ;; (Lp, Ls: each inductance; k the coupling, 1 = ideal)
+ {:name "lcoupled" :like "xfmr" :desc "Coupled inductors (2, with k)" :category "Passive" :prefix "L"
+  :key nil :value "Lp=10u Ls=10u k=0.99"
+  :pins [{:name "P1" :at [16 0] :element "L{ref}_P"} {:name "P2" :at [16 96] :element "L{ref}_P"}
+         {:name "S1" :at [64 0] :element "L{ref}_S"} {:name "S2" :at [64 96] :element "L{ref}_S"}]
+  :ref-at [84 34] :value-at [84 58]
+  :graphics [[:line 16 0 16 16] [:arc 16 24 8 -90 90] [:arc 16 40 8 -90 90] [:arc 16 56 8 -90 90]
+             [:arc 16 72 8 -90 90] [:line 16 80 16 96]
+             [:line 64 0 64 16] [:arc 64 24 8 90 270] [:arc 64 40 8 90 270] [:arc 64 56 8 90 270]
+             [:arc 64 72 8 90 270] [:line 64 80 64 96]
+             [:line 37 10 37 86] [:line 43 10 43 86]
+             [:circle 4 16 3 :fill] [:circle 76 16 3 :fill :phase-off] [:circle 76 80 3 :fill :phase-on]]}
+
+ ;; coupling of inductors placed on their own (K), named in the value with the coupling
+ ;; factor: "L1 L2 0.99", "L1 L2 L3 1" (each pair). No pins: placed anywhere, as LTspice's K
+ ;; directive; drawn as a tag, not as windings, as nothing is wired to it.
+ {:name "coupling" :desc "Coupling of placed inductors (K: names them and k)" :category "Passive" :prefix "K" :key nil
   :value "L1 L2 1" :editor :text :probe :none
   :vacask {:line "{spice}"}
   :pins []
   :spice "{ref} {value}"
-  :ref-at [64 40] :value-at [64 64]
-  ;; two windings (as the inductor's) facing each other across a core, the inductor's size
-  :graphics [[:arc 8 24 8 -90 90] [:arc 8 40 8 -90 90] [:arc 8 56 8 -90 90] [:arc 8 72 8 -90 90]
-             [:line 25 12 25 84] [:line 31 12 31 84]
-             [:arc 48 24 8 90 270] [:arc 48 40 8 90 270] [:arc 48 56 8 90 270] [:arc 48 72 8 90 270]]}
+  :ref-at [72 8] :value-at [72 28]
+  :graphics [[:rect 0 0 64 32] [:line 12 6 12 26] [:line 18 6 18 26] [:text 30 16 "K" :size 16]]}
 
  ;; lossless transmission line (T): port 1 P1/N1, port 2 P2/N2; Z0= the characteristic
  ;; impedance, TD= the delay (or F= and NL=, its length in wavelengths at F)

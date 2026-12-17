@@ -1,0 +1,59 @@
+;; Vspice schematic (EDN)
+;; Chokes from coupled inductors (Lp = Ls = 1 mH, k = 0.999), one winding in each line of a
+;; pair. Each choke is tested twice: left, the lines driven differentially (a signal: VA, VB in
+;; antiphase); right, both lines driven together (common mode, like noise).
+;;
+;; Top, common-mode choke (L1, L2 in phase: both dots at the top). A signal's currents cancel
+;; in the core: only the leakage (about 1 µH) is left, so it passes up to ~8 MHz. Common-mode
+;; currents add (about 2 mH): cut above ~4 kHz. Pane 1: V(da,db) signal, V(ca) common mode.
+;;
+;; Bottom, differential-mode choke (L3, L4 out of phase: "Out of phase" ticked in their dialog,
+;; the second dot at the bottom). The reverse: the signal is cut above ~4 kHz and the common
+;; mode passes. Pane 2: V(xa,xb) signal, V(xc) common mode.
+;;
+;; Try k=0.9: more leakage, so a common-mode choke cuts the signal sooner.
+{:vspice-schematic 1
+ :components [{:symbol "voltage" :ref "VA" :value "AC 1" :at [0 0]}
+              {:symbol "voltage" :ref "VB" :value "AC 1 180" :at [0 160]}
+              {:symbol "lcoupled" :ref "L1" :value "Lp=1m Ls=1m k=0.999" :at [128 0]}
+              {:symbol "res" :ref "RA" :value "50" :at [128 112]}
+              {:symbol "res" :ref "RB" :value "50" :at [256 112]}
+              {:symbol "voltage" :ref "VC" :value "AC 1" :at [480 0]}
+              {:symbol "lcoupled" :ref "L2" :value "Lp=1m Ls=1m k=0.999" :at [608 0]}
+              {:symbol "res" :ref "RC" :value "50" :at [608 112]}
+              {:symbol "res" :ref "RD" :value "50" :at [736 112]}
+              {:symbol "voltage" :ref "VE" :value "AC 1" :at [0 352]}
+              {:symbol "voltage" :ref "VF" :value "AC 1 180" :at [0 512]}
+              {:symbol "lcoupled" :ref "L3" :value "Lp=1m Ls=1m k=0.999" :at [128 352] :attrs {"phase" "on"}}
+              {:symbol "res" :ref "RE" :value "50" :at [128 464]}
+              {:symbol "res" :ref "RF" :value "50" :at [256 464]}
+              {:symbol "voltage" :ref "VG" :value "AC 1" :at [480 352]}
+              {:symbol "lcoupled" :ref "L4" :value "Lp=1m Ls=1m k=0.999" :at [608 352] :attrs {"phase" "on"}}
+              {:symbol "res" :ref "RG" :value "50" :at [608 464]}
+              {:symbol "res" :ref "RH" :value "50" :at [736 464]}]
+ :wires [[144 96 144 128] [192 96 272 96] [272 96 272 128]
+         [624 96 624 128] [672 96 752 96] [752 96 752 128]
+         [144 448 144 480] [192 448 272 448] [272 448 272 480]
+         [624 448 624 480] [672 448 752 448] [752 448 752 480]]
+ :flags [{:name "0" :at [0 96]} {:name "0" :at [0 256]}
+         {:name "da_in" :at [0 16]} {:name "db_in" :at [0 176]}
+         {:name "da_in" :at [144 0]} {:name "db_in" :at [192 0]}
+         {:name "da" :at [144 128]} {:name "db" :at [272 128]}
+         {:name "0" :at [144 208]} {:name "0" :at [272 208]}
+         {:name "0" :at [480 96]}
+         {:name "c_in" :at [480 16]} {:name "c_in" :at [624 0]} {:name "c_in" :at [672 0]}
+         {:name "ca" :at [624 128]} {:name "cb" :at [752 128]}
+         {:name "0" :at [624 208]} {:name "0" :at [752 208]}
+         {:name "0" :at [0 448]} {:name "0" :at [0 608]}
+         {:name "xa_in" :at [0 368]} {:name "xb_in" :at [0 528]}
+         {:name "xa_in" :at [144 352]} {:name "xb_in" :at [192 352]}
+         {:name "xa" :at [144 480]} {:name "xb" :at [272 480]}
+         {:name "0" :at [144 560]} {:name "0" :at [272 560]}
+         {:name "0" :at [480 448]}
+         {:name "x_in" :at [480 368]} {:name "x_in" :at [624 352]} {:name "x_in" :at [672 352]}
+         {:name "xc" :at [624 480]} {:name "xd" :at [752 480]}
+         {:name "0" :at [624 560]} {:name "0" :at [752 560]}]
+ :texts [{:at [128 -64] :text "Common-mode choke (in phase)"}
+         {:at [128 288] :text "Differential-mode choke (out of phase)"}
+         {:at [0 672] :text ".ac dec 50 10 100Meg" :directive true}]
+ :waves {:plot "ac" :panes [["V(da,db)" "V(ca)"] ["V(xa,xb)" "V(xc)"]]}}

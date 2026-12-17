@@ -556,7 +556,8 @@ p_channel_part :: proc(s: ^Schematic, sim: ^Simulator_Def, ref: string) -> bool 
 }
 
 // Whether pin tag of part ref names an element (:element, a transformer's winding) whose
-// first pin is an earlier one: the element's current flows out of this pin.
+// first pin is an earlier one: the element's current flows out of this pin. A winding the
+// phase option reversed (Phase_Def.swap) the other way round.
 @(private = "file")
 element_second_pin :: proc(s: ^Schematic, ref, tag: string) -> bool {
 	if s == nil || len(tag) == 0 do return false
@@ -566,8 +567,11 @@ element_second_pin :: proc(s: ^Schematic, ref, tag: string) -> bool {
 		if sym == nil do return false
 		for pd, k in sym.pins {
 			if len(pd.element) == 0 || !(strings.equal_fold(pd.cur, tag) || strings.equal_fold(pd.name, tag)) do continue
-			for q in sym.pins[:k] do if q.element == pd.element do return true
-			return false
+			second := false
+			for q in sym.pins[:k] do if q.element == pd.element do second = true
+			sw := sym.phase.swap
+			if comp_phase_on(&c) && (pd.name == sw[0] || pd.name == sw[1]) do second = !second
+			return second
 		}
 		return false
 	}

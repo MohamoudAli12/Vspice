@@ -42,6 +42,7 @@ Dialog_State :: struct {
 	// typed is the one that name finds (dlg_lib)
 	lib, lib_name:   string,
 	show_params:     bool, // the part's parameters written on the schematic
+	phase_on:        bool, // the part's phase option (its symbol's :phase)
 	attr_keys:       [dynamic]string,
 	attr_vals:       [dynamic]string,
 	model_sel:       int,
@@ -87,6 +88,10 @@ dialog_open :: proc(k: Dialog_Kind) {
 	dl := &app.dlg
 	dl.kind = k
 	dl.first_frame = true
+	// The click that opened the dialog (a double-click on a part) is not a click in it: a button
+	// under the mouse must not take it.
+	ui.pressed[0] = false
+	ui.active = 0
 	// a dialog asked for in the parts window shows in the main one, but for the model table (a
 	// group of models clicked there) and its datasheet picker: the main window may be behind the
 	// parts window, or on another screen
@@ -231,6 +236,7 @@ dialog_part :: proc(d: ^Doc, ci: int) {
 	set_str(&dl.value, c.value)
 	dlg_set_lib(c.value, c.lib)
 	dl.show_params = c.show_params
+	dl.phase_on = comp_phase_on(c)
 	for s in dl.attr_keys do delete(s)
 	for s in dl.attr_vals do delete(s)
 	clear(&dl.attr_keys)
@@ -241,7 +247,7 @@ dialog_part :: proc(d: ^Doc, ci: int) {
 	params := nonideal_params(sym)
 	for &v, i in dl.ni_vals do set_str(&v, comp_attr(c, params[i].key) if i < len(params) else "")
 	attrs: for a in c.attrs {
-		if a.key == "pinmap" || a.key == "datasheet" do continue // their own fields
+		if a.key == "pinmap" || a.key == "datasheet" || a.key == "phase" do continue // their own fields
 		for p in params do if p.key == a.key do continue attrs // the non-ideal section
 		append(&dl.attr_keys, strings.clone(a.key))
 		append(&dl.attr_vals, strings.clone(a.val))
@@ -890,6 +896,7 @@ draw_part_edit :: proc(d: ^Doc) {
 	_, named := value_named_params(dl.value)
 	named = named && !is_src
 	if named do h += 34
+	if sym != nil && len(sym.phase.label) > 0 do h += 34
 	if sp_rows > 0 do h += f32(sp_shown + 1) * 34 + 6
 	if is_src do h += 330
 	if len(from) > 0 do h += 34
@@ -965,6 +972,11 @@ draw_part_edit :: proc(d: ^Doc) {
 		r = row(&b)
 		label_col(&r, "")
 		checkbox("dlg.showparams", r, "Show the parameters on the schematic (else the name alone)", &dl.show_params)
+	}
+	if sym != nil && len(sym.phase.label) > 0 {
+		r = row(&b)
+		label_col(&r, "")
+		checkbox("dlg.phase", r, sym.phase.label, &dl.phase_on)
 	}
 	if len(from) > 0 {
 		r = row(&b)
@@ -1114,6 +1126,8 @@ draw_part_edit :: proc(d: ^Doc) {
 		set_str(&c.value, strings.trim_space(dl.value))
 		set_str(&c.lib, dlg_lib())
 		c.show_params = dl.show_params
+		if dl.phase_on do comp_set_attr(c, "phase", "on")
+		else do comp_remove_attr(c, "phase")
 		for k, i in dl.attr_keys do comp_set_attr(c, k, dl.attr_vals[i])
 		for p, i in params {
 			v := strings.trim_space(dl.ni_vals[i])

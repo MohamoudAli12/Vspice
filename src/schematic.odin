@@ -142,6 +142,9 @@ comp_attr :: proc(c: ^Comp, key: string) -> string {
 	return ""
 }
 
+// The part's phase option (its symbol's :phase) is on.
+comp_phase_on :: proc(c: ^Comp) -> bool {return comp_attr(c, "phase") == "on"}
+
 comp_set_attr :: proc(c: ^Comp, key, val: string) {
 	for &a in c.attrs do if a.key == key {
 		set_str(&a.val, val)

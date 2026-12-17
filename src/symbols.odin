@@ -30,6 +30,18 @@ DEFAULT_SYMBOLS :: #load("../symbols/standard.edn", string)
 
 Gfx_Kind :: enum u8 {Line, Rect, Circle, Arc, Poly, Text}
 Gfx_Fill :: enum u8 {None, Line_Color, Body}
+// A graphics item drawn always, or only with the part's phase option on (:phase-on) or off
+// (:phase-off): a phase dot shown, or moved to a winding's other end.
+Gfx_Phase :: enum u8 {Any, On, Off}
+
+// A part's phase option (:phase {:label "…" :swap ["S1" "S2"]}), a checkbox in its dialog: on,
+// the :phase-on graphics are drawn in place of the :phase-off ones and the two pins of :swap
+// trade their nodes in the netlist (a winding the other way round). Kept as the attribute
+// "phase" "on".
+Phase_Def :: struct {
+	label: string, // "": no option
+	swap:  [2]string,
+}
 
 Gfx :: struct {
 	kind: Gfx_Kind,
@@ -39,6 +51,7 @@ Gfx :: struct {
 	fill: Gfx_Fill,
 	text: string,
 	size: f32,
+	phase: Gfx_Phase,
 }
 
 Pin_Def :: struct {
@@ -70,6 +83,7 @@ Symbol :: struct {
 	vacask:   Vacask_Def,
 	cur:      string,
 	probe:    Probe,
+	phase:    Phase_Def,
 	ref_at:   [2]f32,
 	value_at: [2]f32,
 	has_ref_at, has_value_at: bool,
@@ -281,6 +295,13 @@ symbol_from_edn :: proc(m: Edn, src, ctx_in: string) -> (s: Symbol, ok: bool) {
 	s.defs = str(m, "defs", "", s.defs, base)
 	s.cur = str(m, "cur", "", s.cur, base)
 	s.probe = keyword(m, "probe", PROBE_NAMES, s.probe, ctx)
+	if pv, has := edn_get(m, "phase"); has && pv.kind == .Map {
+		s.phase = {label = strings.clone(edn_str(pv, "label"))}
+		if sw, has_sw := edn_get(pv, "swap"); has_sw && edn_is_coll(sw) && len(sw.items) == 2 {
+			s.phase.swap = {strings.clone(sw.items[0].s), strings.clone(sw.items[1].s)}
+		}
+		if is_blank(s.phase.label) do config_error(tcat(ctx, ": :phase needs a :label"))
+	}
 	if base == nil || edn_has(m, "kind") {
 		switch edn_str(m, "kind", "part") {
 		case "ground": s.kind = .Ground
@@ -350,8 +371,11 @@ symbol_from_edn :: proc(m: Edn, src, ctx_in: string) -> (s: Symbol, ok: bool) {
 			fill := Gfx_Fill.None
 			text := ""
 			size: f32 = 12
+			phase := Gfx_Phase.Any
 			for k := rest; k < len(g.items); k += 1 {
 				it := g.items[k]
+				if it.kind == .Keyword && it.s == "phase-on" do phase = .On
+				if it.kind == .Keyword && it.s == "phase-off" do phase = .Off
 				if it.kind == .Keyword && it.s == "fill" do fill = .Line_Color
 				if it.kind == .Keyword && it.s == "body" do fill = .Body
 				if it.kind == .String do text = strings.clone(it.s)
@@ -385,6 +409,7 @@ symbol_from_edn :: proc(m: Edn, src, ctx_in: string) -> (s: Symbol, ok: bool) {
 				config_error(tcat(ctx, ": unknown graphics item :", kw))
 				continue
 			}
+			gi.phase = phase
 			append(&gfx, gi)
 		}
 	}
@@ -467,6 +492,18 @@ symbol_to_edn :: proc(s: ^Symbol) -> string {
 	}
 	q(&b, "cur", s.cur)
 	if s.probe != .Device do fmt.sbprintf(&b, " :probe :%s", PROBE_NAMES[s.probe])
+	if len(s.phase.label) > 0 {
+		strings.write_string(&b, "\n  :phase {:label ")
+		edn_quote(&b, s.phase.label)
+		if len(s.phase.swap[0]) > 0 {
+			strings.write_string(&b, " :swap [")
+			edn_quote(&b, s.phase.swap[0])
+			strings.write_byte(&b, ' ')
+			edn_quote(&b, s.phase.swap[1])
+			strings.write_string(&b, "]")
+		}
+		strings.write_string(&b, "}")
+	}
 	strings.write_string(&b, "\n  :pins [")
 	for p, i in s.pins {
 		if i > 0 do strings.write_string(&b, " ")
@@ -528,6 +565,10 @@ symbol_to_edn :: proc(s: ^Symbol) -> string {
 			fmt.sbprintf(&b, "[:text %s %s ", n(g.pts[0].x), n(g.pts[0].y))
 			edn_quote(&b, g.text)
 			fmt.sbprintf(&b, " :size %s]", n(g.size))
+		}
+		if g.phase != .Any {
+			strings.pop_byte(&b) // the item's "]"
+			strings.write_string(&b, " :phase-on]" if g.phase == .On else " :phase-off]")
 		}
 	}
 	strings.write_string(&b, "]}")

@@ -21,6 +21,11 @@ are tagged by year and month, with a letter for each release in the month
   opens the dialog)
 - Syntax hints while typing a directive or a part's value: `.tran`, `.ac`, `.meas` …
   and `PULSE(`, `SIN(`, `PWL(` … show their parameters, the one being typed lit
+- Coupled inductors as one part with four pins (Lp, Ls, k); the K coupling of separate
+  inductors is drawn as a tag
+- Phase dots: coupled inductors and the 2-winding transformer can be set out of phase in
+  their dialog (common-mode or differential-mode choke, inverting winding); an inductor can
+  show its phase dot
 
 ### Changed
 - Settings files are updated to the new version (47bdc7a)
@@ -32,6 +37,7 @@ are tagged by year and month, with a letter for each release in the month
   View › Appearance…
 
 ### Fixed
+- A double-click that opens a part's dialog no longer clicks the dialog button under the mouse
 - Transformer winding currents on ngspice and Xyce (fee0508)
 - Lua blocks on VACASK on Windows (d0c1868)
 - VACASK uses a schematic's saved model copies (1bf22cf)
