@@ -919,13 +919,26 @@ draw_part_edit :: proc(d: ^Doc) {
 		// a Lua block: its code in the user's editor (saved, the part follows: lua_file_changed)
 		if f := strings.fields(dl.value, context.temp_allocator); len(f) > 0 {
 			if le := model_find(f[0], dlg_lib(), local); entry_is_lua(le) {
+				builtin := device_is_builtin(f[0])
 				if button("dlg.lua", cut_right(&vr, text_w("Edit Lua…") + 24), "Edit Lua…") {
-					path, err := lua_block_file(le)
+					path, err, copied := "", "", ""
+					// a built-in block (or the schematic's copy of one) is not edited: a copy of
+					// it is, under its own name, and the part uses the copy
+					if builtin do path, copied, err = device_builtin_copy(f[0])
+					else do path, err = lua_block_file(le)
 					if len(err) == 0 do err = open_text_file(path)
+					if len(copied) > 0 {
+						rest := strings.trim_space(strings.trim_left_space(dl.value)[len(f[0]):])
+						set_str(&dl.value, tcat(copied, " ", rest) if len(rest) > 0 else copied)
+						dlg_set_lib(dl.value, "")
+					}
 					if len(err) > 0 do message("Edit Lua", err)
+					else if len(copied) > 0 do status(tcat(f[0], " is built in: editing a copy, ", copied, " (", path, "); OK makes this part use it"))
 					else do status(tcat("editing ", path, ": save it and Vspice checks it and updates the part"))
+					// the library was read again: this frame's entries are gone, the next draws anew
+					if len(copied) > 0 do return
 				}
-				tooltip(id_of("dlg.lua"), "Open the block's Lua code in your editor (settings.edn :ui :editor, VSPICE_EDITOR …)")
+				tooltip(id_of("dlg.lua"), "Open a copy of this built-in block's Lua code in your editor; the part then uses the copy" if builtin else "Open the block's Lua code in your editor (settings.edn :ui :editor, VSPICE_EDITOR …)")
 				cut_right(&vr, 6)
 			}
 		}

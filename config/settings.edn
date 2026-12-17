@@ -78,6 +78,7 @@
   :grid              true
   :grid-style        :dashed   ; :solid :dashed :dotted
   :minor-grid        false
+  :spare-window      true      ; keep a waveform window ready (hidden) once there are results: Waveforms › In their own window opens it at once
   :font-size         12
   :legend            :top      ; :top or :none (trace names above each pane)
   :hover-readout     true      ; vertical line and value of the nearest trace under the mouse

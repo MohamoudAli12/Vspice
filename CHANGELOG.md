@@ -28,6 +28,10 @@ are tagged by year and month, with a letter for each release in the month
   show its phase dot
 
 ### Changed
+- The waveform window opens at once: one is kept ready, hidden, once there are results
+  (`:spare-window` under `:waveform` in settings.edn), and it appears placed and drawn; the
+  waveforms stay in the schematic's window till it is on the screen; docking it puts them
+  back at once, without a gap
 - Settings files are updated to the new version (47bdc7a)
 - Switching converter models with logic sources run on ngspice, Xyce and VACASK
   (1bf22cf)
@@ -37,6 +41,11 @@ are tagged by year and month, with a letter for each release in the month
   View › Appearance…
 
 ### Fixed
+- The waveform window shows a run's results as they are written, as the schematic's window
+  does, and shows the results of schematics with imported models (it showed nothing for them)
+- A large schematic no longer freezes Vspice while its waveform window is busy
+- *Edit Lua…* on a built-in Lua block opens an editable copy of it (the part uses the copy),
+  and on a saved schematic opens the block's file from the models folder
 - Sharp text and lines on Windows with display scaling (125 %, 150 % …): the window is drawn
   in screen pixels, no longer stretched, and the UI is no longer scaled twice
 - Crisper text everywhere (`:font-gamma` in settings.edn sets how full it is) and lines and

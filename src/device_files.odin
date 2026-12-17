@@ -17,6 +17,8 @@
 package vspice
 
 import "base:runtime"
+import "core:fmt"
+import os "core:os"
 import "core:strings"
 
 // Files of devices that are no SPICE cards: Verilog-A modules (veriloga.odin) and Lua blocks
@@ -91,4 +93,31 @@ device_sim_error :: proc(c: ^Comp, e: ^Lib_Entry, sim: ^Simulator_Def) -> string
 	k := device_kind_of_entry(e)
 	choose, _ := strings.replace_all(k.sims, " and ", " or ", context.temp_allocator)
 	return strings.concatenate({c.ref, ": ", e.shown, " is a ", k.noun, ", which runs on ", k.sims, " (", sim.name, " cannot). Correct: choose ", choose, " as the simulator"}, context.temp_allocator)
+}
+
+// Whether a device of this name is one of Vspice's built-in files (models/lua …): not edited
+// in place, an editable copy is made (device_builtin_copy).
+device_is_builtin :: proc(name: string) -> bool {
+	e := lib_find_index(name)
+	return e != nil && e.origin == .Builtin && entry_is_device(e)
+}
+
+// An editable copy of a built-in device, in the models folder under a name of its own
+// ("lua_pwm_copy", "lua_pwm_copy2" …: a name the built-in one does not shadow), the library
+// read again: its path and name.
+device_builtin_copy :: proc(name: string) -> (path, copy_name, err: string) {
+	e := lib_find(name)
+	if e == nil || e.origin != .Builtin do return "", "", tcat(name, " is not built in")
+	k := device_kind_of_entry(e)
+	if k == nil do return "", "", tcat(name, " is not a device file")
+	dir := user_models_dir()
+	for i := 1; ; i += 1 {
+		copy_name = tcat(e.shown, "_copy") if i == 1 else fmt.tprintf("%s_copy%d", e.shown, i)
+		path = path_join(dir, tcat(copy_name, ".", k.exts[0]))
+		if !file_exists(path) && lib_find_index(copy_name) == nil do break
+	}
+	os.make_directory_all(dir)
+	if !write_text(path, e.text) do return "", "", tcat("cannot write ", path)
+	library_reload()
+	return path, copy_name, ""
 }

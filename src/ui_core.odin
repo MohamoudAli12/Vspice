@@ -415,7 +415,7 @@ win_input: ^Window_Input
 
 // test hooks (VSPICE_ACTIONS click:x,y, dblclick:x,y, rclick:x,y, type:text, key:enter): played
 // in turn after the run, through the same input as the mouse and keyboard
-Test_Event_Kind :: enum u8 {Click, Double, Right, Type, Key, Action}
+Test_Event_Kind :: enum u8 {Click, Double, Right, Type, Key, Action, Wait}
 Test_Event :: struct {
 	kind: Test_Event_Kind,
 	pos:  [2]f32, // fractions of the window
@@ -425,6 +425,7 @@ Test_Event :: struct {
 TEST_EVENT_FRAMES :: 6
 test_events: [dynamic]Test_Event
 test_ev_frame := -2 // -2 off, -1 waiting for the run, then the frame of the first event
+test_wait_until: f64 // a wait: event's end
 test_mouse: Maybe([2]f32) // after a click the mouse stays there (the screenshot shows its hover)
 test_key: rl.KeyboardKey // a key:… event: pressed for one frame
 
@@ -580,6 +581,9 @@ test_event_frame :: proc() {
 			}
 		case .Action:
 			if f == 0 do test_action(ev.text)
+		case .Wait: // wait:<seconds> (pos.x): the next events after that long
+			if f == 0 do test_wait_until = ui.time + f64(ev.pos.x)
+			else if ui.time < test_wait_until do return // held at its second frame till then
 		case .Click, .Double, .Right:
 			test_mouse = ev.pos
 			b := 1 if ev.kind == .Right else 0

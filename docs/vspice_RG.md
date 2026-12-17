@@ -633,6 +633,10 @@ outputs ideal voltage sources. Set the parameters in the value: `lua_pwm freq=20
 `tr` is how long an output takes to change; the blocks make the simulator land on their edges
 and samples.
 
+To change one of these blocks, click *Edit Lua…* in its part's dialog: Vspice writes a copy
+to your models folder under its own name (`lua_pwm_copy`), opens it in your editor, and the
+part uses the copy (with the parameters it had). The built-in block stays as it is.
+
 **The code.** A block's file declares a table named `block` and the functions the simulator
 calls:
 

@@ -1498,7 +1498,7 @@ schematic_subtitle :: proc(d: ^Doc) -> string {
 // only after a run and there is nothing to show yet, or they are in their own window. (Tabs
 // made before a run, Waveforms › New waveform tab: shown, to probe into after it.)
 waves_card_shown :: proc(d: ^Doc) -> bool {
-	if !app.show_waves || S.show_waves == .Never || waves_popped_out(d) do return false
+	if !app.show_waves || S.show_waves == .Never || waves_window_up(d) do return false
 	if S.show_waves == .After_Run && len(d.run.plots) == 0 && len(d.wave.panes) <= 1 && wave_trace_count(&d.wave) == 0 && len(d.wave_tabs) == 0 do return false
 	return true
 }
@@ -1549,7 +1549,9 @@ gui_main :: proc(files: []string) {
 	if S.antialias do flags += {.MSAA_4X_HINT}
 	if S.vsync do flags += {.VSYNC_HINT}
 	// Windows: shown once the title bar has the theme's colours (below), never white first
+	// a waveform viewer: everywhere, shown once placed and drawn (viewer_show_when_ready)
 	when ODIN_OS == .Windows do flags += {.WINDOW_HIDDEN}
+	else do if viewer.on do flags += {.WINDOW_HIDDEN}
 	rl.SetConfigFlags(flags)
 	log.infof("vspice %s starting (%s/%s, log level %s%s)", VSPICE_VERSION, ODIN_OS, ODIN_ARCH, level_name(log_level()), tcat(", log file ", log_file_path()) if len(log_file_path()) > 0 else "")
 	rl.SetTraceLogLevel(.INFO) // its INFO lines go to the log at DEBUG (GPU details for the diagnostics)
@@ -1590,7 +1592,7 @@ gui_main :: proc(files: []string) {
 		rl.BeginDrawing()
 		rl.ClearBackground(rlc(th.bg))
 		rl.EndDrawing()
-		rl.ClearWindowState({.WINDOW_HIDDEN})
+		if !viewer.on do rl.ClearWindowState({.WINDOW_HIDDEN})
 	}
 	ui_scale = S.scale if S.scale > 0 else default_ui_scale()
 	ui.submenu_fn = menu_submenu
@@ -1643,8 +1645,14 @@ gui_main :: proc(files: []string) {
 		if raw_busy() do idle_redraw_at(rl.GetTime() + 0.1)
 		idle_wait() // sleeps while nothing happens; checks the config files
 		raw_results_poll()
-		if viewer.on do viewer_poll()
-		else {
+		if viewer.on {
+			viewer_poll()
+			// a spare viewer, hidden till it is handed a schematic: nothing drawn, its pipe read
+			if viewer.linked && !viewer.opened && !app.quit {
+				free_all(context.temp_allocator)
+				continue
+			}
+		} else {
 			wave_links_poll()
 			// files dropped on the window: schematics opened, models imported, results in the
 			// waveform viewer
@@ -1661,6 +1669,7 @@ gui_main :: proc(files: []string) {
 			// the results written so far, drawn as they come
 			if appeared, changed := run_live(&d.run); appeared && !d.run.live_shown {
 				d.run.live_shown = true
+				log.debugf("%s: results shown while it runs", doc_title(d))
 				wave_tabs_new_run(d)
 				if S.show_waves != .Never do app.show_waves = true
 			} else if appeared || changed do d.wave.dirty = true
@@ -1693,6 +1702,7 @@ gui_main :: proc(files: []string) {
 		draw_tooltip()
 		ui_end_frame()
 		rl.EndDrawing()
+		if viewer.on do viewer_show_when_ready()
 		popouts_frame()
 		free_all(context.temp_allocator)
 		frames += 1
@@ -1700,7 +1710,7 @@ gui_main :: proc(files: []string) {
 		if frames == 3 && len(test_actions) > 0 {
 			for a in strings.split(test_actions, ";", context.temp_allocator) {
 				// after a click or typing, an action waits its turn (file/save after an edit)
-				is_event := strings.has_prefix(a, "click:") || strings.has_prefix(a, "dblclick:") || strings.has_prefix(a, "rclick:") || strings.has_prefix(a, "type:") || strings.has_prefix(a, "key:")
+				is_event := strings.has_prefix(a, "click:") || strings.has_prefix(a, "dblclick:") || strings.has_prefix(a, "rclick:") || strings.has_prefix(a, "type:") || strings.has_prefix(a, "key:") || strings.has_prefix(a, "wait:")
 				if !is_event && len(test_events) > 0 {
 					append(&test_events, Test_Event{kind = .Action, text = strings.clone(a)})
 					continue
@@ -1729,6 +1739,7 @@ gui_main :: proc(files: []string) {
 	import_many_quit() // the symbols of the files an import of many has copied so far
 	popouts_shutdown() // remembers the parts window's place
 	wave_links_shutdown() // the waveform windows of the schematics
+	if viewer.on do viewer_out_flush() // a viewer: its last messages to its schematic
 	// request_quit saved the session before closing the tabs; only the popout places are new
 	if app.quitting do prefs_save()
 	else do save_session()
@@ -1917,6 +1928,10 @@ test_action :: proc(a: string) {
 			append(&test_events, Test_Event{kind = .Key, key = k})
 			if test_ev_frame == -2 do test_ev_frame = -1
 		} else do log.warnf("VSPICE_ACTIONS: unknown key %s", a[4:])
+	case strings.has_prefix(a, "wait:"): // wait:1.5: the next events after that many seconds
+		secs, _ := strconv.parse_f64(a[5:])
+		append(&test_events, Test_Event{kind = .Wait, pos = {f32(secs), 0}})
+		if test_ev_frame == -2 do test_ev_frame = -1
 	case strings.has_prefix(a, "menu:"): // menu:View/Theme/Dark: picks a menu item as a click does
 		test_menu_pick(a[5:])
 	case strings.has_prefix(a, "in-waves:"): // run inside the waveform window (its process)

@@ -1098,5 +1098,7 @@ lua_new_block :: proc(name, inputs, outputs, params: string) -> string {
 lua_block_file :: proc(e: ^Lib_Entry) -> (path, err: string) {
 	if !entry_is_lua(e) do return "", "not a Lua block"
 	if e.origin == .Library && file_exists(e.file) do return e.file, ""
+	// the schematic's saved copy: the library's file of the block, when it is here
+	if l := lib_find_index(e.name); l != nil && l.origin == .Library && entry_is_lua(l) && file_exists(l.file) do return l.file, ""
 	return "", tcat(e.shown, " is the copy saved in the schematic (its file ", e.file, " is not in the library): import it (Import Lua…) to edit it")
 }

@@ -123,6 +123,7 @@ Settings :: struct {
 	w_grid_style:     string,
 	w_minor_grid:     bool,
 	w_font_size:      f32,
+	w_spare_window:   bool, // a waveform window kept ready, hidden: popping out is instant
 	w_legend:         bool,
 	w_hover_readout:  bool,
 	w_snap:           bool,
@@ -421,6 +422,7 @@ settings_apply :: proc() {
 	s.w_grid_style = cfg_s("waveform", "grid-style")
 	s.w_minor_grid = cfg_b("waveform", "minor-grid")
 	s.w_font_size = f32(clampf(cfg_f("waveform", "font-size"), 6, 40))
+	s.w_spare_window = cfg_b("waveform", "spare-window")
 	s.w_legend = cfg_s("waveform", "legend") != "none"
 	s.w_hover_readout = cfg_b("waveform", "hover-readout")
 	s.w_snap = cfg_b("waveform", "snap-to-trace")

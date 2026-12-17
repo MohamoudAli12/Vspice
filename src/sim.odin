@@ -78,6 +78,7 @@ Run :: struct {
 	results_waiting: bool,
 	live_at:    time.Tick, // run_live's last look at the raw files
 	live_shown: bool, // its plots were shown while it ran
+	watched:    bool, // the run of another process (the waveform window's schematic): its results followed as they are written (run_watch)
 }
 
 run_free :: proc(r: ^Run) {
@@ -228,6 +229,17 @@ run_load :: proc(r: ^Run, sch: ^Schematic, doc_path: string, doc_id: int, sim: ^
 	run_finish(r)
 	if r.state == .Done do set_str(&r.message, fmt.tprintf("%s: %d plot%s of the run of %s (loaded, not run again)", r.sim_name, len(r.plots), "" if len(r.plots) == 1 else "s", when_))
 	return
+}
+
+// A run going in another process (the schematic of a waveform window): r follows its files as
+// they are written (run_live), as the schematic's own window does; its end comes from that
+// process (run_load then). False when its netlist has errors.
+run_watch :: proc(r: ^Run, sch: ^Schematic, doc_path: string, doc_id: int, sim: ^Simulator_Def) -> bool {
+	if _, ok := run_setup(r, sch, doc_path, doc_id, sim, false); !ok do return false
+	r.state = .Running
+	r.watched = true
+	r.started = time.tick_now()
+	return true
 }
 
 // What a run and a load (run_load) share: r afresh, the netlist built, and a step per simulator
@@ -450,6 +462,7 @@ run_log_add :: proc(r: ^Run, header, text: string) {
 run_poll :: proc(r: ^Run) -> bool {
 	if r.state != .Running do return false
 	r.elapsed = time.duration_seconds(time.tick_since(r.started))
+	if r.watched do return false // it ends when its process says so
 	for &st, k in r.steps {
 		if !st.running do continue
 		ps, err := os.process_wait(st.proc_, 0)
@@ -657,7 +670,7 @@ run_live :: proc(r: ^Run) -> (appeared, changed: bool) {
 	if time.tick_since(r.live_at) < RUN_LIVE_EVERY do return
 	r.live_at = time.tick_now()
 	st := &r.steps[0]
-	if !st.running do return
+	if !st.running && !r.watched do return
 	for f in run_raw_files(r, st) {
 		known := make([dynamic]^Plot, context.temp_allocator)
 		for &p in r.plots do if p.file == f do append(&known, &p)

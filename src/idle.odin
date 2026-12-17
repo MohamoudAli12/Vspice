@@ -124,6 +124,12 @@ idle_state: struct {
 // Something happened in a window: draw frames again.
 idle_note_input :: proc "contextless" () {idle_state.input = true}
 
+// Something outside the windows to look at while asleep (another process's pipe): called every
+// IDLE_POLL seconds; true wakes the loop for a frame. A pipe wakes no window: without this, its
+// messages would wait for the next frame.
+idle_poller: proc() -> bool
+IDLE_POLL :: 0.03
+
 // Asks for a frame at time t (rl.GetTime) at the latest, e.g. when a tooltip is due.
 idle_redraw_at :: proc(t: f64) {idle_state.redraw_at = min(idle_state.redraw_at, t)}
 
@@ -260,6 +266,7 @@ idle_wait :: proc() {
 		now := rl.GetTime()
 		if now >= s.redraw_at do return
 		wake := min(s.redraw_at, watch_next)
+		if idle_poller != nil do wake = min(wake, now + IDLE_POLL)
 		if wake > now do glfwWaitEventsTimeout(wake - now)
 		if s.input {
 			s.input = false
@@ -267,6 +274,7 @@ idle_wait :: proc() {
 			return
 		}
 		if watch_poll(rl.GetTime()) do return // a config file was reloaded
+		if idle_poller != nil && idle_poller() do return
 	}
 }
 
