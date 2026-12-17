@@ -93,6 +93,11 @@ parse_color :: proc(s: string) -> (Color, bool) {
 	return {u8(v >> 24), u8(v >> 16), u8(v >> 8), u8(v)}, true
 }
 
+// "#RRGGBB" (temp), the form parse_color reads; alpha left out.
+color_hex :: proc(c: Color) -> string {
+	return fmt.tprintf("#%02x%02x%02x", c[0], c[1], c[2])
+}
+
 // All colours worked out from bg, fg and accent.
 @(private = "file")
 derive :: proc(t: ^Theme, bg, fg, ac: Color) {

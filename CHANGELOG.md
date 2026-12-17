@@ -26,6 +26,10 @@ are tagged by year and month, with a letter for each release in the month
 - Phase dots: coupled inductors and the 2-winding transformer can be set out of phase in
   their dialog (common-mode or differential-mode choke, inverting winding); an inductor can
   show its phase dot
+- Files are opened, saved and imported with the system's file dialog: Windows', macOS's, and
+  zenity or kdialog on Linux and the BSDs; or with a terminal file manager (yazi, ranger, lf,
+  nnn, vifm or your own) run in your terminal. `:ui :file-picker` in settings.edn chooses; the
+  built-in browser stays for systems without one. zenity's dialog is drawn in Vspice's theme
 
 ### Changed
 - The waveform window opens at once: one is kept ready, hidden, once there are results

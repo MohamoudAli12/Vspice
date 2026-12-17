@@ -19,6 +19,7 @@ package vspice
 import "core:fmt"
 import "core:log"
 import "core:math"
+import "core:slice"
 import "core:strings"
 import rl "vendor:raylib"
 
@@ -77,6 +78,7 @@ Dialog_State :: struct {
 	ax_logx, ax_logy, ax_logx0: bool,
 	pdf:             Pdf_Options, // what goes into the PDF
 	pdf_path:        string, // and where (Export_Pdf: the picker of Browse…)
+	native:          bool, // a file dialog: the system's is open (file_picker.odin), not the built-in browser
 	// a question (confirm): the OK button's label and what it does
 	ok_label:        string,
 	on_ok:           proc(),
@@ -88,6 +90,7 @@ dialog_open :: proc(k: Dialog_Kind) {
 	dl := &app.dlg
 	dl.kind = k
 	dl.first_frame = true
+	dl.native = false
 	// The click that opened the dialog (a double-click on a part) is not a click in it: a button
 	// under the mouse must not take it.
 	ui.pressed[0] = false
@@ -137,6 +140,8 @@ dialog_open :: proc(k: Dialog_Kind) {
 		}
 		set_str(&dl.name, nm)
 		focus_field("dlg.name")
+		// the system's file dialog, where there is one (:ui :file-picker)
+		dl.native = file_dialog_system(k)
 	case .Part_Picker:
 		// the picker's own search (the last one, selected: typing replaces it)
 		focus_field("parts.search")
@@ -623,13 +628,15 @@ clean_path :: proc(s: string) -> string {
 	return p
 }
 
+// What a file dialog is for: its title, the files it shows (none: any), and how it picks.
 @(private = "file")
-draw_file_dialog :: proc(d: ^Doc) {
+file_dialog_spec :: proc(kind: Dialog_Kind) -> (t: string, exts: []string, mode: File_Pick_Mode) {
 	dl := &app.dlg
-	b := dialog_frame(720, 560)
-	exts: []string
-	t := ""
-	#partial switch dl.kind {
+	#partial switch kind {
+	case .Save_As, .Export_Netlist, .Export_CSV, .Export_Pdf, .Datasheet_Save_As: mode = .Save
+	case .Import_Models: mode = .Open_Many
+	}
+	#partial switch kind {
 	case .Open: t = "Open a schematic"; exts = {"edn", "asc", "cir", "net", "sp", "spice", "ckt", "spi"}
 	case .Open_Results: t = "Open results in the waveform viewer: a raw file (.raw) or a table (.csv .tsv .txt)"; exts = RESULT_EXTS
 	case .Save_As: t = "Save the schematic"; exts = {"edn"}
@@ -649,6 +656,59 @@ draw_file_dialog :: proc(d: ^Doc) {
 		t = "Program of the simulator"
 		if dl.idx >= 0 && dl.idx < len(S.simulators) do t = tcat("Program of ", S.simulators[dl.idx].name, " (the simulator's executable)")
 	}
+	// (the lists above live in this call: copied out)
+	exts = slice.clone(exts, context.temp_allocator)
+	return
+}
+
+// The system's file dialog for a file dialog that is opening (file_picker.odin); false: the
+// built-in browser picks.
+@(private = "file")
+file_dialog_system :: proc(kind: Dialog_Kind) -> bool {
+	dl := &app.dlg
+	t, exts, mode := file_dialog_spec(kind)
+	// the built-in browser's title says how to pick many; the system's dialog has its own ways
+	if kind == .Import_Models do t = "Import SPICE models"
+	return file_pick_start({mode = mode, title = t, dir = dl.dir, name = dl.name, exts = exts})
+}
+
+// While the system's file dialog is open: nothing of Vspice's over it (Esc: no longer waiting),
+// and what it picked taken as the built-in browser's pick is.
+@(private = "file")
+draw_file_pick_wait :: proc(d: ^Doc) {
+	dl := &app.dlg
+	state, paths := file_pick_poll()
+	switch state {
+	case .Waiting:
+		// nothing drawn: the system's dialog is all that shows (Esc here still gives up on it)
+		idle_redraw_at(rl.GetTime() + 0.05) // its answer: seen soon
+		if key_pressed(.ESCAPE) {
+			file_pick_cancel()
+			file_dialog_cancel(dl.kind)
+		}
+	case .Picked:
+		dl.native = false
+		if dl.kind == .Import_Models do file_dialog_take_many(paths)
+		else do file_dialog_take(d, dl.kind, paths[0])
+	case .Cancelled:
+		dl.native = false
+		file_dialog_cancel(dl.kind)
+	case .Failed:
+		// the built-in browser instead, from the next frame
+		dl.native = false
+		status("the system's file dialog failed: Vspice's own instead (settings.edn :ui :file-picker)", true)
+	}
+}
+
+@(private = "file")
+draw_file_dialog :: proc(d: ^Doc) {
+	dl := &app.dlg
+	if dl.native {
+		draw_file_pick_wait(d)
+		return
+	}
+	b := dialog_frame(720, 560)
+	t, exts, _ := file_dialog_spec(dl.kind)
 	title(&b, t)
 	pr := row(&b)
 	// buttons as wide as their text at the current scale and font size
@@ -754,15 +814,11 @@ draw_file_dialog :: proc(d: ^Doc) {
 		// in the folder's order
 		paths := make([dynamic]string, context.temp_allocator)
 		for x in files do if dl.multi[x] do append(&paths, path_join(dl.dir, x))
-		pref_put("last-dir", dl.dir)
-		dialog_close()
-		import_many_start(paths[:])
+		file_dialog_take_many(paths[:])
 		return
 	}
 	if res < 0 {
-		if picker_back(dl.kind, "") do return
-		dialog_close()
-		if app.quitting do app.quitting = false
+		file_dialog_cancel(dl.kind)
 		return
 	}
 	if res > 0 {
@@ -775,7 +831,32 @@ draw_file_dialog :: proc(d: ^Doc) {
 			set_str(&dl.name, "")
 			return
 		}
-		kind := dl.kind
+		file_dialog_take(d, dl.kind, p)
+	}
+}
+
+// Files picked for an import of many (the built-in browser's or the system's dialog).
+@(private = "file")
+file_dialog_take_many :: proc(paths: []string) {
+	if len(paths) > 0 do pref_put("last-dir", dir_name(paths[0]))
+	dialog_close()
+	import_many_start(paths)
+}
+
+// A file dialog closed without a file.
+@(private = "file")
+file_dialog_cancel :: proc(kind: Dialog_Kind) {
+	if picker_back(kind, "") do return
+	dialog_close()
+	if app.quitting do app.quitting = false
+}
+
+// The file picked in a file dialog (the built-in browser's or the system's): what it was for.
+@(private = "file")
+file_dialog_take :: proc(d: ^Doc, kind: Dialog_Kind, path: string) {
+	dl := &app.dlg
+	p := path
+	{
 		if picker_back(kind, p) do return
 		dialog_close()
 		#partial switch kind {

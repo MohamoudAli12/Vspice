@@ -46,7 +46,6 @@ start :: proc(cmd: []string) -> bool {
 }
 
 // A command in a terminal window; cwd: the folder it starts in ("": as Vspice's).
-@(private = "file")
 in_terminal :: proc(cmd: []string, cwd := "") -> bool {
 	terms := make([dynamic]string, context.temp_allocator)
 	if len(S.terminal) > 0 do append(&terms, S.terminal) // :ui :terminal of settings.edn

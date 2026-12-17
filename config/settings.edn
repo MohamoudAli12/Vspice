@@ -31,6 +31,11 @@
   :fps           60          ; frame rate limit
   :vsync         true
   :confirm-close true        ; ask before closing a schematic with unsaved changes
+  ;; opening and saving files: "auto" = the system's dialog (Windows, macOS; Linux and the BSDs:
+  ;; zenity or kdialog when installed), "built-in" = Vspice's own, or a terminal file manager
+  ;; run in :terminal for opening: "yazi", "ranger", "lf", "nnn", "vifm", or a command that
+  ;; writes the files picked to {out}, starting in {dir}
+  :file-picker   "auto"
   :reopen-files  true        ; reopen the schematics that were open at the last exit
   :tooltips      true
   :tooltip-delay 0.5         ; seconds

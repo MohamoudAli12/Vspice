@@ -86,6 +86,7 @@ Settings :: struct {
 	fps:              int,
 	vsync:            bool,
 	confirm_close:    bool,
+	file_picker:      string, // auto (the system's dialog), built-in, or a terminal file manager (file_picker.odin)
 	reopen_files:     bool,
 	tooltips:         bool,
 	tooltip_delay:    f64,
@@ -384,6 +385,7 @@ settings_apply :: proc() {
 	s.fps = int(clampf(cfg_f("ui", "fps"), 10, 480))
 	s.vsync = cfg_b("ui", "vsync")
 	s.confirm_close = cfg_b("ui", "confirm-close")
+	s.file_picker = cfg_s("ui", "file-picker")
 	s.reopen_files = cfg_b("ui", "reopen-files")
 	s.tooltips = cfg_b("ui", "tooltips")
 	s.tooltip_delay = cfg_f("ui", "tooltip-delay")
