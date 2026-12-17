@@ -126,6 +126,7 @@ foreign glfw_rl {
 	glfwSwapInterval :: proc(interval: c.int) ---
 	glfwGetFramebufferSize :: proc(w: rawptr, width, height: ^c.int) ---
 	glfwGetWindowSize :: proc(w: rawptr, width, height: ^c.int) ---
+	glfwGetWindowContentScale :: proc(w: rawptr, x, y: ^f32) ---
 	glfwGetWindowPos :: proc(w: rawptr, x, y: ^c.int) ---
 	glfwSetWindowPos :: proc(w: rawptr, x, y: c.int) ---
 	glfwSetWindowSize :: proc(w: rawptr, width, height: c.int) ---
@@ -373,6 +374,15 @@ window_geometry :: proc(win: rawptr) -> [4]c.int {
 
 // The main window (raylib's), for window_place and window_geometry.
 main_window :: proc() -> rawptr {return main_win}
+
+// The screen's scale for the main window (Windows' "Scale" setting: 1.25 at 125 %), from GLFW:
+// raylib reports it only in its HighDPI mode, which the main window does not use (gui_main).
+main_window_scale :: proc() -> f32 {
+	if main_win == nil do return 1
+	x, y: f32
+	glfwGetWindowContentScale(main_win, &x, &y)
+	return x if x > 0 else 1
+}
 
 // Closes the window.
 popout_close :: proc(p: ^Popout) {

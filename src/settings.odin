@@ -73,6 +73,7 @@ Settings :: struct {
 	scale:            f32, // 0 = automatic
 	font, mono_font:  string,
 	font_size:        f32,
+	font_gamma:       f32, // the glyphs' edge coverage raised to this power: < 1 fuller, crisper text
 	layout:           Layout,
 	split:            f32,
 	show_waves:       Show_Waves,
@@ -369,6 +370,7 @@ settings_apply :: proc() {
 	s.font = cfg_s("ui", "font")
 	s.mono_font = cfg_s("ui", "mono-font")
 	s.font_size = f32(clampf(cfg_f("ui", "font-size"), 8, 40))
+	s.font_gamma = f32(clampf(cfg_f("ui", "font-gamma"), 0.3, 2))
 	s.layout = cfg_enum(LAYOUT_NAMES, Layout.Waves_Top, "ui", "layout")
 	s.split = f32(clampf(cfg_f("ui", "split"), 0.1, 0.9))
 	s.show_waves = cfg_enum(SHOW_WAVES_NAMES, Show_Waves.After_Run, "ui", "show-waves")

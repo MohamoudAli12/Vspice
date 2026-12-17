@@ -145,12 +145,29 @@ get_font_of :: proc(set: ^Font_Set, px: f32) -> rl.Font {
 		rl.SetTraceLogLevel(.ERROR)
 		f = rl.LoadFontEx(strings.clone_to_cstring(set.path, context.temp_allocator), size, raw_data(font_cps), i32(len(font_cps)))
 		rl.SetTraceLogLevel(.WARNING)
+		font_atlas_gamma(f, S.font_gamma)
 		rl.SetTextureFilter(f.texture, .BILINEAR)
 	} else {
 		f = rl.GetFontDefault()
 	}
 	set.cache[size] = f
 	return f
+}
+
+// The glyph atlas's coverage raised to gamma (S.font_gamma). The fonts are drawn without
+// hinting, so a stem rarely fills whole pixels: its edges are pale and the text looks soft at
+// small sizes; below 1 fills them out, as the system's own text rendering does.
+@(private = "file")
+font_atlas_gamma :: proc(f: rl.Font, gamma: f32) {
+	if f.texture.id == 0 || abs(gamma - 1) < 0.01 || f.texture.format != .UNCOMPRESSED_GRAY_ALPHA do return
+	img := rl.LoadImageFromTexture(f.texture)
+	defer rl.UnloadImage(img)
+	if img.data == nil || img.format != .UNCOMPRESSED_GRAY_ALPHA do return
+	lut: [256]u8
+	for i in 0 ..< 256 do lut[i] = u8(math.round(255 * math.pow(f32(i) / 255, gamma)))
+	px := ([^]u8)(img.data)[:img.width * img.height * 2]
+	for i := 1; i < len(px); i += 2 do px[i] = lut[px[i]] // the alpha of each gray-alpha pixel
+	rl.UpdateTexture(f.texture, img.data)
 }
 
 get_font :: proc(px: f32) -> rl.Font {return get_font_of(&sans, px)}
@@ -226,7 +243,7 @@ fit_text :: proc(s: string, w: f32, size: f32 = 0) -> string {
 
 fill :: proc(r: Rect, c: Color) {
 	if pdf_out != nil do pdf_rect(r, c)
-	else do rl.DrawRectangleRec(rlr(r), rlc(c))
+	else do rl.DrawRectangleRec(rlr(snap_rect(r)), rlc(c)) // edges on whole pixels: crisp
 }
 // Rounded rectangles as in loomer (FlatLaf): the radius is in UI units (it grows with the UI
 // scale), the corners are smooth and the edges sit on whole pixels.
@@ -252,7 +269,7 @@ snap_rect :: proc(r: Rect) -> Rect {
 }
 stroke :: proc(r: Rect, c: Color, t: f32 = 1) {
 	if pdf_out != nil do pdf_rect(r_inset(r, t / 2), c, 0, t)
-	else do rl.DrawRectangleLinesEx(rlr(r), t, rlc(c))
+	else do rl.DrawRectangleLinesEx(rlr(snap_rect(r)), max(math.round(t), 1), rlc(c)) // whole pixels: crisp
 }
 stroke_round :: proc(r: Rect, c: Color, rad: f32 = 4, t: f32 = 1) {
 	if c[3] == 0 || r.w <= 0 || r.h <= 0 do return
@@ -276,8 +293,19 @@ sel_fg :: proc() -> Color {
 	return Color{255, 255, 255, 255} if luma(th.sel) < 0.6 else Color{0x10, 0x10, 0x10, 255}
 }
 line :: proc(x0, y0, x1, y1: f32, c: Color, t: f32 = 1) {
-	if pdf_out != nil do pdf_poly({{x0, y0}, {x1, y1}}, c, t)
-	else do rl.DrawLineEx({x0, y0}, {x1, y1}, t, rlc(c))
+	if pdf_out != nil {
+		pdf_poly({{x0, y0}, {x1, y1}}, c, t)
+		return
+	}
+	x0, y0, x1, y1 := x0, y0, x1, y1
+	// a level or upright line of whole-pixel width: on the pixel grid (a 1 px line at x = 10.0
+	// would cover two pixels at half strength: soft and grey)
+	if tw := math.round(t); abs(t - tw) < 0.01 && (x0 == x1 || y0 == y1) {
+		off: f32 = 0.5 if int(tw) % 2 == 1 else 0
+		if x0 == x1 {x0 = math.floor(x0) + off; x1 = x0}
+		if y0 == y1 {y0 = math.floor(y0) + off; y1 = y0}
+	}
+	rl.DrawLineEx({x0, y0}, {x1, y1}, t, rlc(c))
 }
 
 // A line through the points, joined (a waveform).

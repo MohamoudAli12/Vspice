@@ -37,6 +37,10 @@ are tagged by year and month, with a letter for each release in the month
   View › Appearance…
 
 ### Fixed
+- Sharp text and lines on Windows with display scaling (125 %, 150 % …): the window is drawn
+  in screen pixels, no longer stretched, and the UI is no longer scaled twice
+- Crisper text everywhere (`:font-gamma` in settings.edn sets how full it is) and lines and
+  borders on whole pixels
 - A double-click that opens a part's dialog no longer clicks the dialog button under the mouse
 - Transformer winding currents on ngspice and Xyce (fee0508)
 - Lua blocks on VACASK on Windows (d0c1868)

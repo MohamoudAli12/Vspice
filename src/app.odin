@@ -1532,7 +1532,7 @@ auto_ui_scale :: proc() -> f32 {
 	w := f32(rl.GetMonitorWidth(m))
 	s := h / 1080
 	if mm := f32(rl.GetMonitorPhysicalWidth(m)); mm > 50 && w > 0 do s = max(s, w / (mm / 25.4) / 112)
-	if d := rl.GetWindowScaleDPI(); d.x > 1 do s = max(s, d.x)
+	if d := main_window_scale(); d > 1 do s = max(s, d)
 	return clamp(math.round(s * 4) / 4, 1, 4)
 }
 
@@ -1540,7 +1540,12 @@ auto_ui_scale :: proc() -> f32 {
 
 gui_main :: proc(files: []string) {
 	app_settings_changed_hook = app_on_settings_changed
-	flags: rl.ConfigFlags = {.WINDOW_RESIZABLE, .WINDOW_HIGHDPI}
+	flags: rl.ConfigFlags = {.WINDOW_RESIZABLE}
+	// macOS: a Retina framebuffer. Elsewhere raylib's HighDPI mode draws in logical pixels and
+	// stretches the frame by the screen's scale (Windows at 125 %: blurry text, and the UI
+	// scaled twice, as ui_scale holds that scale too): drawn 1:1 in screen pixels instead,
+	// as the pop-out windows are (GLFW makes the process DPI-aware on Windows)
+	when ODIN_OS == .Darwin do flags += {.WINDOW_HIGHDPI}
 	if S.antialias do flags += {.MSAA_4X_HINT}
 	if S.vsync do flags += {.VSYNC_HINT}
 	// Windows: shown once the title bar has the theme's colours (below), never white first
@@ -1549,21 +1554,30 @@ gui_main :: proc(files: []string) {
 	log.infof("vspice %s starting (%s/%s, log level %s%s)", VSPICE_VERSION, ODIN_OS, ODIN_ARCH, level_name(log_level()), tcat(", log file ", log_file_path()) if len(log_file_path()) > 0 else "")
 	rl.SetTraceLogLevel(.INFO) // its INFO lines go to the log at DEBUG (GPU details for the diagnostics)
 	w, h := i32(1400), i32(900)
+	sized := false // a size saved or asked for (else the default, grown to the screen's scale)
 	if wv, ok := pref_value("window"); ok && edn_is_coll(wv) && len(wv.items) == 2 {
 		w, h = i32(edn_num(wv.items[0])), i32(edn_num(wv.items[1]))
+		sized = true
 	}
 	if env := os.get_env("VSPICE_WINDOW", context.temp_allocator); len(env) > 0 {
 		parts := strings.split(env, "x", context.temp_allocator)
 		if len(parts) == 2 {
 			a, _ := strconv.parse_int(parts[0])
 			b, _ := strconv.parse_int(parts[1])
-			if a > 200 && b > 200 do w, h = i32(a), i32(b)
+			if a > 200 && b > 200 {
+				w, h = i32(a), i32(b)
+				sized = true
+			}
 		}
 	}
 	rl.InitWindow(max(w, 640), max(h, 400), "Vspice waves" if viewer.on else "Vspice")
 	rl.SetExitKey(.KEY_NULL)
 	rl.SetWindowMinSize(400 if viewer.on else 640, 250 if viewer.on else 400)
 	popouts_init()
+	when ODIN_OS != .Darwin {
+		// the window is in screen pixels: the default size as large on a scaled screen as at 100 %
+		if sc := main_window_scale(); !sized && sc > 1 do rl.SetWindowSize(i32(f32(w) * sc), i32(f32(h) * sc))
+	}
 	// the waveform viewer: where its window was last, else beside the schematic's
 	if viewer.on do window_place(main_window(), "wave-window", i32(1100 * default_ui_scale()), i32(700 * default_ui_scale()), viewer.beside)
 	rl.SetTargetFPS(i32(S.fps))

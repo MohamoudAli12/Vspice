@@ -13,6 +13,7 @@
   :font          nil         ; path to a .ttf/.otf file; nil = a system sans font (DejaVu, Noto, …)
   :mono-font     nil         ; font for netlists and logs; nil = a system monospace font
   :font-size     14          ; base UI text size in pixels at 100 %
+  :font-gamma    0.8         ; text edge sharpness: 1 = as the font is drawn, lower = fuller and crisper (0.3–2)
   :layout        :waves-top  ; where the waveform pane goes: :waves-top :waves-bottom :waves-left :waves-right
   :split         0.42        ; share of the window for the waveform pane (dragging the divider changes it for this session)
   :show-waves    :after-run  ; :always, :after-run (when there is something to show) or :never (View > Waveforms toggles it)
