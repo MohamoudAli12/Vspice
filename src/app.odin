@@ -60,7 +60,9 @@ Doc :: struct {
 	wire_flip:   bool,
 	drag:        Drag,
 	probe_from:  int, // net index where a probe drag started (-1)
-	inline:      struct {ci: int, field: u8, r: Rect}, // name (1) / value (2) edited in place
+	// edited in place: a part's name (field 1) or value (2), or a text (3: texts[ti]; ti -1: a
+	// new directive at `at`, at the mouse when at_mouse)
+	inline:      struct {ci, ti: int, field: u8, r: Rect, at: P, at_mouse: bool},
 	// simulation
 	run:         Run,
 	sim_override: string,
@@ -604,6 +606,8 @@ run_action :: proc(name: string) {
 	case "place/label":
 		dialog_open(.Label_Name)
 	case "place/directive":
+		inline_text(d, -1)
+	case "place/directive-dialog":
 		dialog_text(d, -1, true)
 	case "place/comment":
 		dialog_text(d, -1, false)
@@ -938,7 +942,7 @@ menu_entries :: proc(name: string) -> []Menu_Entry {
 		// what goes on the schematic (importing models and files: File › Import)
 		act(&items, "Part…", "place/component"); act(&items, "Wire", "place/wire"); act(&items, "Ground", "place/ground"); act(&items, "Net label…", "place/label")
 		sep(&items)
-		act(&items, "SPICE directive…", "place/directive"); act(&items, "Comment…", "place/comment")
+		act(&items, "SPICE directive…", "place/directive-dialog"); act(&items, "Comment…", "place/comment")
 		sep(&items)
 		act(&items, "New Lua block…", "lua/new"); act(&items, "New symbol…", "symbol/new")
 	case "View":
@@ -1670,6 +1674,7 @@ gui_main :: proc(files: []string) {
 		if S.statusbar do draw_statusbar(sb)
 		draw_menubar(mb)
 		draw_dialog()
+		draw_syntax_hint()
 		draw_popup()
 		draw_tooltip()
 		ui_end_frame()
@@ -1891,15 +1896,10 @@ test_action :: proc(a: string) {
 	case strings.has_prefix(a, "type:"): // type:1N4742: typed into the focused field, in turn with the clicks
 		append(&test_events, Test_Event{kind = .Type, text = strings.clone(a[5:])})
 		if test_ev_frame == -2 do test_ev_frame = -1
-	case strings.has_prefix(a, "key:"): // key:enter (or escape, tab, backspace): pressed, in turn with the clicks
-		k := rl.KeyboardKey.KEY_NULL
-		switch lower(a[4:]) {
-		case "enter": k = .ENTER
-		case "escape": k = .ESCAPE
-		case "tab": k = .TAB
-		case "backspace": k = .BACKSPACE
-		}
-		if k != .KEY_NULL {
+	case strings.has_prefix(a, "key:"): // key:enter, key:. (any key name a shortcut uses): pressed, in turn with the clicks
+		ch, ok := parse_chord(a[4:]) // any key name a shortcut can use
+		k := ch.key
+		if ok && !ch.ctrl && !ch.shift && !ch.alt {
 			append(&test_events, Test_Event{kind = .Key, key = k})
 			if test_ev_frame == -2 do test_ev_frame = -1
 		} else do log.warnf("VSPICE_ACTIONS: unknown key %s", a[4:])

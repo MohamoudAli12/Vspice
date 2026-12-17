@@ -50,7 +50,8 @@
  ;; ---- Place  [schematic]
  :place/wire          ["W" "F3"]
  :place/label         ["N" "F4"]
- :place/directive     ["."]            ; SPICE directive (.tran, .param …)
+ :place/directive     ["."]            ; type a SPICE directive (.tran, .param …) at the mouse
+ :place/directive-dialog nil          ; a SPICE directive written in a dialog (Place menu)
  :place/comment       "T"
  :place/component     ["F2" "P"]       ; part picker
  :place/flip-corner   "Space"          ; while drawing a wire: which way the corner goes

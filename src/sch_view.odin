@@ -181,10 +181,21 @@ inline_start :: proc(d: ^Doc, ci: int, field: u8) {
 	focus_field("sch.inline")
 }
 
+// Typing a text where it goes: ti, the text edited; -1 a new directive, at the mouse (the
+// middle of the view when the mouse is elsewhere), starting with ".".
+inline_text :: proc(d: ^Doc, ti: int) {
+	d.inline = {ci = -1, ti = ti, field = 3, at_mouse = ti < 0}
+	focus_field("sch.inline")
+}
+
 @(private = "file")
-draw_inline_edit :: proc(d: ^Doc, v: View) {
+draw_inline_edit :: proc(d: ^Doc, v: View, over: bool, msnap: P) {
 	in_ := &d.inline
 	if in_.field == 0 do return
+	if in_.field == 3 {
+		draw_inline_text(d, v, over, msnap)
+		return
+	}
 	if in_.ci < 0 || in_.ci >= len(d.sch.comps) {
 		in_.field = 0
 		return
@@ -204,6 +215,7 @@ draw_inline_edit :: proc(d: ^Doc, v: View) {
 	r := Rect{t.r.x - 6, t.r.y + t.r.h / 2 - h / 2, w, h}
 	in_.r = r
 	commit, cancelled, text := edit_field("sch.inline", r, init)
+	if in_.field == 2 do syntax_hint("sch.inline")
 	if commit {
 		ns := strings.trim_space(text)
 		old := c.value if in_.field == 2 else c.ref
@@ -211,6 +223,56 @@ draw_inline_edit :: proc(d: ^Doc, v: View) {
 			doc_push_undo(d)
 			if in_.field == 2 do set_str(&c.value, ns)
 			else do set_str(&c.ref, ns)
+		}
+		in_.field = 0
+	} else if cancelled || (focused && !field_focused("sch.inline")) {
+		in_.field = 0
+	}
+}
+
+// A text edited where it is (inline_text): in its place and size, the syntax hint under the
+// cursor of a directive. Emptied, an existing text is deleted.
+@(private = "file")
+draw_inline_text :: proc(d: ^Doc, v: View, over: bool, msnap: P) {
+	in_ := &d.inline
+	s := &d.sch
+	if in_.ti >= len(s.texts) {
+		in_.field = 0
+		return
+	}
+	if in_.at_mouse {
+		in_.at = msnap if over else snap_to(d.cam, S.grid)
+		in_.at_mouse = false
+	}
+	t := s.texts[in_.ti] if in_.ti >= 0 else Text{pos = in_.at, text = ".", directive = true}
+	focused := field_focused("sch.inline")
+	sz := max(S.text_size * v.z, fs(0.85))
+	lh := sz + 3
+	pad := [2]f32{6, 4} * ui_scale
+	shown := string(ui.edit_buf[:]) if focused else t.text
+	w: f32 = 0
+	lines := split_lines(shown)
+	for l in lines do w = max(w, mono_w(l, sz) if t.directive else text_w(l, sz))
+	p := to_scr(v, pf(t.pos))
+	r := Rect{p.x - pad.x, p.y - pad.y, max(w + 2 * pad.x + sz, 160 * ui_scale), f32(len(lines)) * lh + 2 * pad.y}
+	in_.r = r
+	commit, cancelled, text := edit_lines("sch.inline", r, t.text, sz, lh, pad, t.directive)
+	if t.directive do syntax_hint("sch.inline")
+	if commit {
+		ns := strings.trim_right_space(text)
+		empty := len(strings.trim_space(ns)) == 0 || (in_.ti < 0 && strings.trim_space(ns) == ".")
+		if in_.ti < 0 {
+			if !empty {
+				doc_push_undo(d)
+				sch_select_all(d, false)
+				append(&s.texts, Text{pos = t.pos, text = strings.clone(ns), directive = true, sel = true})
+			}
+		} else if ns != t.text {
+			doc_push_undo(d)
+			if empty {
+				delete(s.texts[in_.ti].text)
+				ordered_remove(&s.texts, in_.ti)
+			} else do set_str(&s.texts[in_.ti].text, ns)
 		}
 		in_.field = 0
 	} else if cancelled || (focused && !field_focused("sch.inline")) {
@@ -537,7 +599,7 @@ sch_edit_selected :: proc(d: ^Doc) {
 		return
 	}
 	for t, i in s.texts do if t.sel {
-		dialog_text(d, i, t.directive)
+		inline_text(d, i)
 		return
 	}
 }
@@ -676,7 +738,7 @@ draw_schematic :: proc(d: ^Doc, r: Rect) {
 	if d.tool == .Probe && hover_net >= 0 do hit = {}
 	paint_schematic(d, v, &ni, hit, hover_net, true)
 	have_op := len(d.run.op) > 0 && S.show_op_values
-	draw_inline_edit(d, v)
+	draw_inline_edit(d, v, over, msnap)
 
 	// --- tools
 	if !over && d.drag.kind == .None {
@@ -760,6 +822,7 @@ paint_schematic :: proc(d: ^Doc, v: View, ni: ^Net_Info, hit_in: Hit, hover_in: 
 	}
 	// --- texts
 	for t, i in s.texts {
+		if d.inline.field == 3 && d.inline.ti == i do continue // in its editor
 		col := th.s_directive if t.directive else th.s_text
 		if t.sel && live do col = th.s_select
 		else if hit.kind == .Text && hit.idx == i && S.hover_highlight do col = th.s_hover
@@ -960,7 +1023,7 @@ interact_select :: proc(d: ^Doc, v: View, r: Rect, hit: Hit, msnap: P, mp: [2]f3
 			items = slice.clone(its[:], context.temp_allocator)
 		case .Wire: items = {"Probe voltage", "Name this net…", "-", "Delete\tDel"}
 		case .Flag: items = {"Rename…", "Rotate\tCtrl+R", "Delete\tDel"}
-		case .Text: items = {"Edit…\tEnter", "Delete\tDel"}
+		case .Text: items = {"Edit\tEnter", "Edit in a dialog…", "Delete\tDel"}
 		case .None:
 			its := make([]string, len(CANVAS_MENU), context.temp_allocator)
 			for e, i in CANVAS_MENU do its[i] = action_item(e[0], e[1]) if len(e[1]) > 0 else e[0]
@@ -976,7 +1039,7 @@ ctx_point: P
 
 // The right-click menu on the empty canvas: label and action ("-": a line between)
 @(private = "file")
-CANVAS_MENU := [?][2]string{{"Place part…", "place/component"}, {"Wire", "place/wire"}, {"Ground", "place/ground"}, {"Net label…", "place/label"}, {"SPICE directive…", "place/directive"}, {"Comment…", "place/comment"}, {"-", ""}, {"New Lua block…", "lua/new"}, {"Import Lua block…", "file/import-lua"}, {"-", ""}, {"Paste", "edit/paste"}, {"Select all", "edit/select-all"}, {"Fit to window", "view/fit"}, {"-", ""}, {"Edit simulation command…", "sim/edit-command"}, {"Run", "sim/run"}}
+CANVAS_MENU := [?][2]string{{"Place part…", "place/component"}, {"Wire", "place/wire"}, {"Ground", "place/ground"}, {"Net label…", "place/label"}, {"SPICE directive…", "place/directive-dialog"}, {"Comment…", "place/comment"}, {"-", ""}, {"New Lua block…", "lua/new"}, {"Import Lua block…", "file/import-lua"}, {"-", ""}, {"Paste", "edit/paste"}, {"Select all", "edit/select-all"}, {"Fit to window", "view/fit"}, {"-", ""}, {"Edit simulation command…", "sim/edit-command"}, {"Run", "sim/run"}}
 move_base: Schematic
 
 hit_any_selected :: proc(s: ^Schematic) -> bool {return sel_count(s) > 0}
@@ -1028,8 +1091,9 @@ context_pick :: proc(d: ^Doc, idx: int) {
 		}
 	case .Text:
 		switch idx {
-		case 0: dialog_text(d, h.idx, d.sch.texts[h.idx].directive)
-		case 1: sch_delete_selection(d)
+		case 0: inline_text(d, h.idx)
+		case 1: dialog_text(d, h.idx, d.sch.texts[h.idx].directive)
+		case 2: sch_delete_selection(d)
 		}
 	case .None:
 		if idx < len(CANVAS_MENU) && len(CANVAS_MENU[idx][1]) > 0 {

@@ -284,12 +284,15 @@ dialog_trace :: proc(d: ^Doc, pane, trace: int) {
 // Independent source editor
 
 SRC_KINDS := [?]string{"DC", "PULSE", "SIN", "EXP", "PWL"}
-SRC_ARGS := [?][]string {
-	{},
-	{"V1 (initial)", "V2 (pulsed)", "Tdelay", "Trise", "Tfall", "Ton", "Tperiod", "Ncycles"},
-	{"Voffset", "Vamp", "Freq", "Tdelay", "Theta (damping)", "Phase"},
-	{"V1", "V2", "Td1 (rise delay)", "Tau1", "Td2 (fall delay)", "Tau2"},
-	{"Points: t1 v1 t2 v2 …"},
+@(private = "file")
+PWL_FIELD := [?]Syntax_Arg{{"Points", "t1 v1 t2 v2 …"}}
+
+// The fields of a source kind: its function's arguments (spice_hints.odin), PWL's pairs in one.
+src_fields :: proc(kind: int) -> []Syntax_Arg {
+	s := syntax_find(SRC_KINDS[kind], false)
+	if s == nil do return nil
+	if s.repeat > 0 do return PWL_FIELD[:]
+	return s.args
 }
 
 source_parse :: proc(v: string) {
@@ -345,7 +348,7 @@ source_build :: proc() -> string {
 		if strings.builder_len(b) > 0 do strings.write_byte(&b, ' ')
 		strings.write_string(&b, SRC_KINDS[dl.src_kind])
 		strings.write_byte(&b, '(')
-		n := len(SRC_ARGS[dl.src_kind])
+		n := len(src_fields(dl.src_kind))
 		last := -1
 		for k in 0 ..< n do if len(strings.trim_space(dl.src_args[k])) > 0 do last = k
 		for k in 0 ..= last {
@@ -956,6 +959,7 @@ draw_part_edit :: proc(d: ^Doc) {
 	} else {
 		// the value typed: the parameter fields below follow it
 		if text_field("dlg.value", vr, &dl.value) && sp_entry != nil do part_params_load(sp_entry, dl.value)
+		syntax_hint("dlg.value")
 	}
 	if named {
 		r = row(&b)
@@ -1012,11 +1016,11 @@ draw_part_edit :: proc(d: ^Doc) {
 		r = row(&b)
 		label_col(&r, "Waveform")
 		segmented("dlg.src.kind", r, SRC_KINDS[:], &dl.src_kind)
-		args := SRC_ARGS[dl.src_kind]
+		args := src_fields(dl.src_kind)
 		for a, i in args {
 			r = row(&b)
-			label_col(&r, a, 170)
-			text_field(tcat("dlg.src.a", itoa(i)), r, &dl.src_args[i])
+			label_col(&r, a.name, 170)
+			text_field(tcat("dlg.src.a", itoa(i)), r, &dl.src_args[i], a.about)
 		}
 		for _ in len(args) ..< 8 do if dl.src_kind != 4 do cut_top(&b, 0)
 		r = row(&b)
@@ -1178,6 +1182,7 @@ draw_text_dialog :: proc(d: ^Doc) {
 	cut_bottom(&b, 4)
 	checkbox("dlg.isdir", cr, "SPICE directive (goes into the netlist)", &dl.directive)
 	text_area("dlg.textarea", b, &dl.text, dl.directive)
+	if dl.directive do syntax_hint("dlg.textarea")
 	res := buttons(&bot, "OK", true, len(strings.trim_space(dl.text)) > 0)
 	if res < 0 do dialog_close()
 	if res > 0 {

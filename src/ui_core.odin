@@ -443,6 +443,7 @@ UI_State :: struct {
 	edit_anchor:  int, // the other end of the selection; -1 = none
 	edit_drag:    bool, // the mouse is selecting text in the focused field
 	edit_scroll:  f32,
+	edit_caret:   Rect, // where the focused field's cursor was drawn (its line's height)
 	popup_id:     u64,
 	popup_rect:   Rect,
 	popup_items:  [dynamic]string,
@@ -543,7 +544,12 @@ test_event_frame :: proc() {
 		case .Type:
 			if f == 0 do for c in ev.text do append(&ui.chars, c)
 		case .Key:
-			if f == 0 do test_key = ev.key
+			if f == 0 {
+				test_key = ev.key
+				// Like a real key press, a printable key also types its character.
+				k := int(ev.key)
+				if k >= 32 && k < 127 do append(&ui.chars, rune(k + 32 if k >= 'A' && k <= 'Z' else k))
+			}
 		case .Action:
 			if f == 0 do test_action(ev.text)
 		case .Click, .Double, .Right:
@@ -968,6 +974,8 @@ field_start :: proc(id: u64, init: string, select_all: bool) {
 	ui.edit_sel_all = select_all
 	ui.edit_anchor = -1
 	ui.edit_drag = false
+	// A key that opened this field (".", a shortcut) is not typed into it.
+	clear(&ui.chars)
 }
 
 // What was picked in the focused field's right-click menu.
@@ -1050,8 +1058,9 @@ sel_move_begin :: proc() {
 	} else do ui.edit_anchor = -1
 }
 
-// Typing, deleting, moving and clipboard keys for the focused field.
-edit_keys :: proc(multiline: bool) {
+// Typing, deleting, moving and clipboard keys for the focused field. enter_newline = false: in
+// a multi-line field Shift+Enter starts a line, and Enter is left to end the editing.
+edit_keys :: proc(multiline: bool, enter_newline := true) {
 	sel_norm()
 	if len(ui.chars) > 0 {
 		sel_delete()
@@ -1125,7 +1134,7 @@ edit_keys :: proc(multiline: bool) {
 	}
 	if ui.ctrl && (key_pressed(.C) || key_pressed(.X)) do edit_copy(key_pressed(.X))
 	if ui.ctrl && key_pressed(.V) do edit_paste(multiline)
-	if multiline && (key_pressed(.ENTER) || key_pressed(.KP_ENTER)) && !ui.ctrl {
+	if multiline && (key_pressed(.ENTER) || key_pressed(.KP_ENTER)) && !ui.ctrl && (enter_newline || ui.shift) {
 		sel_delete()
 		inject_at(&ui.edit_buf, ui.edit_cur, '\n')
 		ui.edit_cur += 1
@@ -1147,6 +1156,7 @@ draw_field :: proc(id: u64, r: Rect, shown: string, col: Color, placeholder := "
 		sel_norm()
 		if a, b, ok := sel_range(); ok do fill({x + text_w(s[:a]) - 1, r.y + 3, text_w(s[a:b]) + 2, r.h - 6}, th.sel)
 		draw_text(s, x, r.y + (r.h - fs()) / 2, th.fg)
+		ui.edit_caret = {x + tw, r.y, 0, r.h}
 		if math.mod(ui.time, 1.0) < 0.6 do fill({x + tw, r.y + 4, 1.5, r.h - 8}, th.fg)
 		idle_redraw_blink(ui.time)
 	} else if len(shown) == 0 && len(placeholder) > 0 {
@@ -1221,9 +1231,66 @@ text_area :: proc(id_s: string, r: Rect, s: ^string, mono_font := true) {
 	stroke_round(r, th.accent if focused else th.border, 3, 1.5 if focused else 1)
 	sz := fs()
 	lh := sz + 4
-	push_clip(r_inset(r, 2))
 	txt := s^
+	sc := ui.scroll[id]
+	if focused {
+		cy := f32(caret_line(txt)) * lh
+		if cy - sc > r.h - lh - 8 do sc = cy - r.h + lh + 8
+		if cy < sc do sc = cy
+	}
+	if h && ui.wheel != 0 do sc = max(0, sc - ui.wheel * lh * 3)
+	ui.scroll[id] = sc
+	push_clip(r_inset(r, 2))
+	lines_body(r, txt, focused, h, sz, lh, {8, 6}, mono_font, sc)
+	pop_clip()
+}
+
+// A multi-line text edited where it is shown (a directive on the schematic): Enter or a click
+// elsewhere ends it with the text, Shift+Enter starts a line, Esc cancels. sz, lh: the text's
+// size and line height; pad: from r to the first line.
+edit_lines :: proc(id_s: string, r: Rect, init: string, sz, lh: f32, pad: [2]f32, mono_font := true) -> (commit: bool, cancelled: bool, text: string) {
+	id := id_of(id_s)
+	h := hover(r)
+	if h {
+		ui.hot = id
+		ui.cursor = .IBEAM
+	}
+	if field_take(id, h, init, false) do field_start(id, init, false)
+	focused := ui.focus == id
+	if focused {
+		field_menu_pick(id, true)
+		edit_keys(true, enter_newline = false)
+		switch {
+		case (key_pressed(.ENTER) || key_pressed(.KP_ENTER)) && !ui.shift && !ui.ctrl: commit = true
+		case key_pressed(.ESCAPE): cancelled = true
+		case (ui.pressed[0] || ui.pressed[1]) && !h && !ui.block: commit = true // a click elsewhere
+		}
+		if commit || cancelled do ui.focus = 0
+	}
+	text = string(ui.edit_buf[:]) if focused else init
+	fill_round(r, th.input, 3)
+	stroke_round(r, th.accent, 3, 1.5)
+	push_clip(r_inset(r, 1))
+	lines_body(r, text, focused && ui.focus == id, h, sz, lh, pad, mono_font, 0)
+	pop_clip()
+	return
+}
+
+// The line the cursor of the focused field is on.
+@(private = "file")
+caret_line :: proc(txt: string) -> int {
+	n := 0
+	for i in 0 ..< min(ui.edit_cur, len(txt)) do if txt[i] == '\n' do n += 1
+	return n
+}
+
+// The lines of a multi-line field: the text, its selection and cursor, and a click or drag
+// moving the cursor. h: the mouse is over r; sc: scrolled by so much.
+@(private = "file")
+lines_body :: proc(r: Rect, txt: string, focused, h: bool, sz, lh: f32, pad: [2]f32, mono_font: bool, sc: f32) {
 	lines := split_lines(txt)
+	wf := mono_w if mono_font else text_w
+	x0 := r.x + pad.x
 	// cursor line / column
 	cl, cc := 0, 0
 	if focused {
@@ -1231,51 +1298,40 @@ text_area :: proc(id_s: string, r: Rect, s: ^string, mono_font := true) {
 			if txt[i] == '\n' {cl += 1; cc = 0} else do cc += 1
 		}
 	}
-	sc := ui.scroll[id]
-	if focused {
-		cy := f32(cl) * lh
-		if cy - sc > r.h - lh - 8 do sc = cy - r.h + lh + 8
-		if cy < sc do sc = cy
-	}
-	if h && ui.wheel != 0 do sc = max(0, sc - ui.wheel * lh * 3)
-	ui.scroll[id] = sc
 	sa, sb, has_sel := sel_range()
 	loff := 0
 	for l, i in lines {
-		y := r.y + 6 + f32(i) * lh - sc
+		y := r.y + pad.y + f32(i) * lh - sc
 		if y > r.y + r.h do break
 		if focused && has_sel && sa <= loff + len(l) && sb >= loff {
 			// the selected part of this line
 			a := clamp(sa - loff, 0, len(l))
 			b := clamp(sb - loff, 0, len(l))
-			wf := mono_w if mono_font else text_w
-			x0 := r.x + 8 + wf(l[:a], sz)
-			x1 := r.x + 8 + wf(l[:b], sz) + (sz * 0.4 if sb > loff + len(l) else 0)
-			fill({x0, y - 1, x1 - x0, lh}, th.sel)
+			xa := x0 + wf(l[:a], sz)
+			xb := x0 + wf(l[:b], sz) + (sz * 0.4 if sb > loff + len(l) else 0)
+			fill({xa, y - 1, xb - xa, lh}, th.sel)
 		}
 		loff += len(l) + 1
-		if mono_font do draw_mono(l, r.x + 8, y, th.fg, sz)
-		else do draw_text(l, r.x + 8, y, th.fg, sz)
-		if focused && i == cl do idle_redraw_blink(ui.time)
-		if focused && i == cl && math.mod(ui.time, 1.0) < 0.6 {
-			pre := l[:min(cc, len(l))]
-			x := r.x + 8 + (mono_w(pre, sz) if mono_font else text_w(pre, sz))
-			fill({x, y, 1.5, sz + 2}, th.fg)
+		if mono_font do draw_mono(l, x0, y, th.fg, sz)
+		else do draw_text(l, x0, y, th.fg, sz)
+		if focused && i == cl {
+			idle_redraw_blink(ui.time)
+			x := x0 + wf(l[:min(cc, len(l))], sz)
+			ui.edit_caret = {x, y - 1, 0, lh}
+			if math.mod(ui.time, 1.0) < 0.6 do fill({x, y, 1.5, sz + 2}, th.fg)
 		}
 	}
-	pop_clip()
 	if !ui.down[0] do ui.edit_drag = false
 	if focused && ((h && ui.pressed[0]) || (ui.edit_drag && ui.down[0])) {
 		// click: move the cursor
-		row := int((ui.mouse.y - r.y - 6 + sc) / lh)
+		row := int((ui.mouse.y - r.y - pad.y + sc) / lh)
 		row = clamp(row, 0, len(lines) - 1)
 		off := 0
 		for k in 0 ..< row do off += len(lines[k]) + 1
 		l := lines[row]
 		best := 0
 		for i := 0; i <= len(l); i += 1 {
-			w := mono_w(l[:i], sz) if mono_font else text_w(l[:i], sz)
-			if r.x + 8 + w <= ui.mouse.x + 3 do best = i
+			if x0 + wf(l[:i], sz) <= ui.mouse.x + 3 do best = i
 		}
 		if ui.pressed[0] {
 			sel_norm()

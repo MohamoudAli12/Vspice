@@ -16,6 +16,11 @@ are tagged by year and month, with a letter for each release in the month
 - Hover, readout and Split by trace for any traces (337fbc7)
 - Built-in Lua blocks: PWM generator with dead time, discrete PID controller, ADC, DAC,
   RMS/average meter, and comparator with hysteresis, delay and leading-edge blanking
+- Type SPICE directives straight onto the schematic: press `.` and type at the mouse,
+  or double-click a directive to edit it in place (Place › SPICE directive… still
+  opens the dialog)
+- Syntax hints while typing a directive or a part's value: `.tran`, `.ac`, `.meas` …
+  and `PULSE(`, `SIN(`, `PWL(` … show their parameters, the one being typed lit
 
 ### Changed
 - Settings files are updated to the new version (47bdc7a)

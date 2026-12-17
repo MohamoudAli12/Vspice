@@ -50,6 +50,14 @@ simulator:
 Vspice checks these, the trace expressions and the analyses before a run. A line with an error
 stops the run, and the message gives the correct form.
 
+To write a directive, press `.` on the schematic and type it where the mouse is: **Enter**
+places it, **Shift+Enter** starts another line, **Esc** cancels. Double-click a directive to
+edit it in place; emptied, it is deleted. *Place › SPICE directive…* writes one in a dialog.
+While you type a directive or a part's value, the syntax of the card (`.tran`, `.ac`, `.dc`,
+`.noise`, `.meas`, `.step`, `.param` …) or source function (`PULSE(`, `SIN(`, `EXP(`, `PWL(`,
+`SFFM(`, `AM(`) at the cursor is shown under it, with the parameter you are at lit and
+described.
+
 ---
 
 ## 2 Directives

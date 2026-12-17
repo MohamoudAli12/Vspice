@@ -270,6 +270,16 @@ if ! grep -q '"Oscilloscope"' "$work/cfg/prefs.edn"; then
 	exit 1
 fi
 
+# a directive typed on the schematic ("." starts it, with the "."), Enter places it, saved
+cp "$root/examples/rc_lowpass.edn" "$work/dir.edn"
+run directive "key:.;type:param k=2;key:enter;file/save" "$work/dir.edn"
+shots="$shots directive"
+if ! grep -q '".param k=2" :directive true' "$work/dir.edn"; then
+	echo "FAIL: \".\" then \"param k=2\" and Enter on the schematic did not place the directive .param k=2"
+	grep -n "texts" -A4 "$work/dir.edn"
+	exit 1
+fi
+
 # File › Update models from the library: the library's versions of the copies that differ, saved
 cat >"$work/upd.edn" <<'EOS'
 {:vspice-schematic 1

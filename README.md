@@ -54,7 +54,9 @@ This draws an RC low-pass filter, runs it, and measures its rise time. It takes 
    Click to start and end each wire; **Space** flips the corner.
 8. Press **N**, type `out`, and place the label on the wire between the resistor and the
    capacitor.
-9. Press **.** (a full stop) and enter two directives, one per line:
+9. Point the mouse below the circuit, press **.** (a full stop) and type two directives.
+   **Shift+Enter** starts the second line and **Enter** places them. While you type, the
+   parameters of `.tran` and `.meas` are shown under the text, the one you are at lit:
 
    ```
    .tran 20u
@@ -172,7 +174,7 @@ Each item links to the place it is described.
 | `R` `C` `L` `V` `G` … | Place a resistor, capacitor, inductor, voltage source, ground … |
 | `W` | Draw a wire |
 | `N` | Net label |
-| `.` | SPICE directive |
+| `.` | Type a SPICE directive at the mouse (Place › SPICE directive… opens a dialog) |
 | `Ctrl+R` / `Ctrl+E` | Rotate / mirror |
 | `F5` / `Ctrl+Enter` | Run the simulation |
 | `F6` | Edit the simulation command |
