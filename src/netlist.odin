@@ -178,21 +178,26 @@ directive_lines :: proc(s: ^Schematic, sim: ^Simulator_Def, temp := "") -> []str
 	return out[:]
 }
 
+// The nodes of a part's pins with its phase option applied: on, the two pins of its symbol's
+// :swap trade nodes (a winding the other way round).
+phase_nodes :: proc(c: ^Comp, sym: ^Symbol, pin_nodes: []string) -> []string {
+	sw := sym.phase.swap
+	if len(sw[0]) == 0 || !comp_phase_on(c) do return pin_nodes
+	a, b := -1, -1
+	for p, k in sym.pins {
+		if p.name == sw[0] do a = k
+		if p.name == sw[1] do b = k
+	}
+	if a < 0 || b < 0 || a >= len(pin_nodes) || b >= len(pin_nodes) do return pin_nodes
+	out := slice.clone(pin_nodes, context.temp_allocator)
+	out[a], out[b] = out[b], out[a]
+	return out
+}
+
 fill_template :: proc(nl: ^Netlist, tmpl: string, c: ^Comp, sym: ^Symbol, pin_nodes: []string, vacask: bool) -> string {
 	tmpl := tmpl
 	pin_nodes := pin_nodes
-	// the phase option on: the two pins of its :swap trade nodes (a winding the other way round)
-	if sw := sym.phase.swap; len(sw[0]) > 0 && comp_phase_on(c) {
-		a, b := -1, -1
-		for p, k in sym.pins {
-			if p.name == sw[0] do a = k
-			if p.name == sw[1] do b = k
-		}
-		if a >= 0 && b >= 0 && a < len(pin_nodes) && b < len(pin_nodes) {
-			pin_nodes = slice.clone(pin_nodes, context.temp_allocator)
-			pin_nodes[a], pin_nodes[b] = pin_nodes[b], pin_nodes[a]
-		}
-	}
+	pin_nodes = phase_nodes(c, sym, pin_nodes)
 	// a VDMOS (power MOSFET) has three nodes, d g s: the body is inside it. A fourth is its
 	// thermal node, which VACASK holds at 0 V when the thermal model is off (the source, tied
 	// there, shorted to ground: a singular matrix)

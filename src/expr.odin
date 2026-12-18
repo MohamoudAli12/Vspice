@@ -88,12 +88,20 @@ plot_load_for :: proc(plot: ^Plot, exprs: []string, sch: ^Schematic, sim: ^Simul
 	return plot_load(plot, idx[:])
 }
 
+// Whether e is I(C1) of a part with non-ideal values: the current at its pins, not the vector
+// of that name (Xyce's I(C1) is the bare element's).
+@(private = "file")
+pins_current :: proc(sch: ^Schematic, e: string) -> bool {
+	if len(e) < 4 || lower(e[:2]) != "i(" || e[len(e) - 1] != ')' do return false
+	return comp_nonideal(sch, strings.trim_space(e[2:len(e) - 1]))
+}
+
 @(private = "file")
 expr_parse :: proc(src: string, ctx: ^Expr_Ctx) -> Expr_Val {
 	p := Parser{src = src, ctx = ctx}
 	// the whole expression is a vector's name: that vector. A table's column can be named after
 	// an expression (the viewer's Export CSV of a trace V(N001)/I(FB1)) whose parts are not in it.
-	if vec_index(ctx.plot, strings.trim_space(src)) > 0 {
+	if vec_index(ctx.plot, strings.trim_space(src)) > 0 && !pins_current(ctx.sch, strings.trim_space(src)) {
 		if v := find_vec(&p, strings.trim_space(src)); v != nil do return vec_val(&p, v)
 		return {}
 	}
@@ -327,10 +335,8 @@ parse_primary :: proc(p: ^Parser) -> Expr_Val {
 		end := match_paren(p.src, p.pos)
 		if end < 0 do return fail(p, "missing )")
 		full := p.src[start:end]
-		// a raw vector name like v(out) or i(@r1[i]); not I(C1) of a part with non-ideal
-		// values (Xyce's I(C1) is the bare element's, not the current at its pins)
-		pin_cur := (name == "i" || name == "I") && comp_nonideal(p.ctx.sch, strings.trim_space(p.src[p.pos + 1:end - 1]))
-		if v := find_vec(p, full); v != nil && !pin_cur {
+		// a raw vector name like v(out) or i(@r1[i])
+		if !pins_current(p.ctx.sch, full) do if v := find_vec(p, full); v != nil {
 			p.pos = end
 			return vec_val(p, v)
 		}
@@ -527,7 +533,7 @@ probe_current :: proc(p: ^Parser, tag, ref: string) -> Expr_Val {
 	// A winding's current (L1 of a transformer) flows into its first pin: out of its second
 	// (VACASK's sense source at that pin has the right sign already).
 	flip := found != nil && strings.has_prefix(found_name, "i(@") && p.ctx.sch != nil && p_channel_part(p.ctx.sch, p.ctx.sim, ref)
-	flip ||= found != nil && !strings.has_prefix(found_name, "vsns_") && element_second_pin(p.ctx.sch, ref, tag)
+	flip ||= found != nil && !strings.contains(found_name, "vsns_") && element_second_pin(p.ctx.sch, ref, tag)
 	if flip {
 		val := vec_val(p, found)
 		for &x in val.v do x = -x
@@ -655,6 +661,11 @@ current_vector_names :: proc(sim: ^Simulator_Def, c: ^Comp, sym: ^Symbol, tag: s
 		if len(tag) == 0 ? k != 0 : !(strings.equal_fold(pd.cur, tag) || strings.equal_fold(pd.name, tag)) do continue
 		pel, _ := strings.replace_all(pd.element, "{ref}", c.ref, context.temp_allocator)
 		lel := lower(pel)
+		// with non-ideal values across the winding: the 0 V source at the pin
+		if nonideal_active(c, sym) {
+			sn := sense_source(c.ref, pd.name)
+			append(&out, tcat("i(", sn, ")"), tcat(sn, "#branch"))
+		}
 		append(&out, probe_name(sim.current, pel, pel, "", ""), probe_name(sim.current, lel, lel, "", ""), tcat(lel, "#branch"))
 		// VACASK: the sense source at the pin
 		pin := sanitize(pd.name)
@@ -687,9 +698,11 @@ current_vector_names :: proc(sim: ^Simulator_Def, c: ^Comp, sym: ^Symbol, tag: s
 	for pd in sym.pins {
 		if strings.equal_fold(pd.cur, tag) || strings.equal_fold(pd.name, tag) {
 			pin := sanitize(pd.name)
-			append(&out, probe_name(sim.pin_current, ref, ref, pd.cur, pin), probe_name(sim.pin_current, lref, lref, pd.cur, pin))
+			// the 0 V source at the pin first: with something across the pins (a non-ideal
+			// value), the element's own current is not the pin's
 			sn := sense_source(c.ref, pd.name)
 			append(&out, tcat("i(", sn, ")"), tcat(sn, "#branch"))
+			append(&out, probe_name(sim.pin_current, ref, ref, pd.cur, pin), probe_name(sim.pin_current, lref, lref, pd.cur, pin))
 		}
 	}
 	return out[:]

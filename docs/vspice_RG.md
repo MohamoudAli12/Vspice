@@ -23,7 +23,7 @@ Contents
    [values and names](#51-part-values-and-names), [universal op-amps](#52-universal-op-amps),
    [ferrite bead](#53-ferrite-bead), [controlled sources and lines](#54-current-controlled-parts-transmission-line-coupling-4-pin-mosfets),
    [digital parts](#55-digital-parts), [Verilog-A devices](#56-verilog-a-devices),
-   [Lua blocks](#57-lua-blocks)
+   [Lua blocks](#57-lua-blocks), [non-ideal values](#58-non-ideal-values)
 6. [Models](#6-models):
    [importing](#61-importing-models), [PSpice and LTspice](#62-pspice-and-ltspice-compatibility),
    [LTspice instance parameters](#63-ltspice-instance-parameters),
@@ -705,6 +705,40 @@ a schematic someone sends you stays sandboxed.
 (*File › Import › Lua block…* or `vspice --import-model interp.lua`) copies it into your models
 folder, where blocks `require` it (`require "interp"`). The modules a block `require`s and the
 text files it reads are saved in the schematic (§6.5), up to 4 MiB each.
+
+### 5.8 Non-ideal values
+
+A part's dialog has a *Non-ideal behaviour* section. An empty field (or 0) is ideal. The values
+work on all three simulators, and `I(ref)` is the current at the part's pins. On the command
+line and over MCP they are the part's attributes: `T1.isat=0.5`.
+
+| Part | Simulated | Ratings, checked after a run |
+|---|---|---|
+| Resistor | `lser`, `cpar`, `tc` (ppm/°C from 27 °C) | `pmax` |
+| Capacitor | `esr`, `esl`, `rleak`, `vhalf` | `vmax` |
+| Inductor | `dcr`, `cpar`, `rpar` (core loss), `isat`, `lsat` | `imax` |
+| Transformers, coupled inductors | `rp`, `rs`, `rt` (windings), `rcore`, `cp`, `cs`, `ct`, `cps`, `isat`, `lsat` | `imax` (primary) |
+| Voltage sources (V, E, H, B) | `rser` | `imax` |
+| Current sources (I, G, F, B) | `rpar` | `vmax` |
+| Switches | `lser`, `cpar` | `vmax`, `imax` |
+| Transmission line | `rend1`, `rend2` (half of the conductor's resistance at each end) | |
+| Diodes | `rser`, `lser` | `vmax`, `imax`, `pmax` |
+| Bipolar transistors | `lc`, `lb`, `le` | `vmax`, `imax`, `pmax` |
+| MOSFETs, JFETs | `rg`, `ld`, `lg`, `ls` | `vmax`, `vgmax`, `imax`, `pmax` |
+| IGBTs | `rg`, `lc`, `lg`, `le` | `vmax`, `vgmax`, `imax`, `pmax` |
+
+`tol` (R, C, L) is a note, not simulated.
+
+- **Saturation.** `isat` is the current at which the inductance is down about 30 %; for a
+  transformer, the magnetizing current in the primary. `lsat` is what is left when fully
+  saturated, in % (default 5). The inductances and `k` must then be plain numbers, with one `k`
+  for all windings. There is no hysteresis: core loss is `rpar` or `rcore`.
+- **DC bias of ceramic capacitors.** `vhalf` is the voltage at which the capacitance has halved:
+  C(V) = C/(1 + (V/vhalf)²). Read it from the datasheet's DC bias curve.
+- **Semiconductors.** These are the package's leads and limits, around the model. A
+  manufacturer's subcircuit often has the leads inside it already.
+- Op-amps, digital parts, Verilog-A devices and Lua blocks have parameters in their value
+  (§5.2, §5.5 to §5.7).
 
 ---
 

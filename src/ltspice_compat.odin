@@ -381,6 +381,9 @@ lt_instance_params :: proc(c: ^Comp, warnings: ^[dynamic]string) {
 	sym := symbol_find(c.sym)
 	if len(nonideal_params(sym)) == 0 do return
 	prefix := upper(sym.prefix)[0]
+	known := false
+	for p in LT_INST_PARAMS do known ||= p.prefix == prefix
+	if !known || len(sym.pins) != 2 do return
 	kept := make([dynamic]string, context.temp_allocator)
 	changed := false
 	words: for w in value_words(c.value) {

@@ -38,6 +38,11 @@ are tagged by year and month, with a letter for each release in the month
 - Command line: `--trace` gives a transient's frequency, and `--from`/`--to` limit it to a part
   of the run; `--set-panes` sets the waveform panes saved with a schematic; `--lua-template`
   prints a new Lua block's code; `--list symbols` takes a text to search for
+- Non-ideal values for more parts, in their dialog: winding resistance, capacitance and core
+  loss of transformers and coupled inductors; lead inductances and ratings of diodes and
+  transistors; switches, controlled and behavioural sources, and the transmission line
+- Saturating cores: a saturation current for inductors, transformers and coupled inductors
+- Capacitors that lose capacitance with DC bias; a temperature coefficient for resistors
 
 ### Changed
 - Waveforms with millions of points are drawn faster, also while the simulation is running
@@ -54,6 +59,9 @@ are tagged by year and month, with a letter for each release in the month
   View › Appearance…
 
 ### Fixed
+- Xyce: `I(C1)` of a part with non-ideal values is the current at its pins
+- `.save I(…)` of a transformer on Xyce and VACASK, and of a resistor, capacitor or diode on
+  VACASK
 - The waveform window shows a run's results as they are written, as the schematic's window
   does, and shows the results of schematics with imported models (it showed nothing for them)
 - A large schematic no longer freezes Vspice while its waveform window is busy

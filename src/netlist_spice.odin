@@ -37,7 +37,11 @@ netlist_spice :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, title: s
 		if sym.kind != .Part do continue
 		nodes := make([]string, len(sym.pins), context.temp_allocator)
 		for k in 0 ..< len(sym.pins) do nodes[k] = nl.nets.names[nl.nets.pin_net[ci][k]]
-		if e := comp_subckt(&c, sym, nl.local); e != nil {
+		e := comp_subckt(&c, sym, nl.local)
+		ni := nonideal_wrap(nl, &c, sym, nodes, e != nil, false)
+		strings.write_string(&b, ni.text)
+		nodes = ni.nodes
+		if e != nil {
 			if k := device_kind_of_entry(e); k != nil {
 				if !k.runs_on(sim) do append(&nl.errors, device_sim_error(&c, e, sim))
 				else if entry_is_lua(e) do lua_spice_instance(nl, &b, &c, sym, e, nodes, &lua_models)
@@ -46,14 +50,15 @@ netlist_spice :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, title: s
 			spice_subckt_instance(nl, &b, &c, sym, e, nodes)
 			continue
 		}
-		if lines, ok := nonideal_lines(nl, &c, sym, nodes, false); ok do strings.write_string(&b, lines)
+		if len(ni.element) > 0 do strings.write_string(&b, ni.element)
 		else if calls_subckt(sym) {
 			// its own X line (an imported subcircuit's symbol: a MOSFET's <name>_TH, an
 			// op-amp): sense sources at the pins it uses, as a part whose value is a subcircuit
 			strings.write_string(&b, fill_template(nl, sym.spice, &c, sym, sense_pins(&b, &c, sym, nodes, template_pins(sym)), false))
-		} else if sym.probe == .Sense && len(nodes) > 0 {
+		} else if sym.probe == .Sense && len(nodes) > 0 && !ni.sensed {
 			strings.write_string(&b, fill_template(nl, sym.spice, &c, sym, sense_pins(&b, &c, sym, nodes, {0}), false))
 		} else do strings.write_string(&b, fill_template(nl, sym.spice, &c, sym, nodes, false))
+		strings.write_string(&b, ni.suffix)
 		strings.write_byte(&b, '\n')
 		add_unique(&used_syms, sym.name)
 	}
@@ -142,7 +147,6 @@ netlist_spice :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, title: s
 
 // The element names of a SPICE netlist's top level (lower case: "r1", "vsns_x1_1"), outside its
 // subcircuits.
-@(private = "file")
 spice_elements :: proc(text: string) -> map[string]bool {
 	out := make(map[string]bool, 64, context.temp_allocator)
 	depth := 0
@@ -157,6 +161,29 @@ spice_elements :: proc(text: string) -> map[string]bool {
 	return out
 }
 
+// The names the waveform viewer looks for, in order, as the current of a part (tag "") or of
+// one of its pins; none when the schematic has no such part (an element of a directive).
+@(private = "file")
+part_current_names :: proc(s: ^Schematic, sim: ^Simulator_Def, ref, tag: string) -> []string {
+	for &c in s.comps do if strings.equal_fold(c.ref, ref) {
+		if sym := symbol_find(c.sym); sym != nil do return current_vector_names(sim, &c, sym, tag)
+	}
+	return nil
+}
+
+// The element whose current .save I(ref) asks for on Xyce and VACASK: the first of the part's
+// names that is in the netlist (spice_elements): a transformer's winding, the sense source of
+// a part with non-ideal values. "": none, the name as written.
+saved_current_element :: proc(s: ^Schematic, sim: ^Simulator_Def, ref: string, elements: map[string]bool) -> string {
+	for n in part_current_names(s, sim, ref, "") {
+		el := lower(n)
+		if strings.has_prefix(el, "i(") && strings.has_suffix(el, ")") do el = el[2:len(el) - 1]
+		el = strings.trim_suffix(el, ":flow(br)")
+		if elements[el] do return el
+	}
+	return ""
+}
+
 // A .save line for ngspice without savecurrents: a current as ngspice saves it, "I(R1)" as
 // "@r1[i]", "Ic(Q1)" as "@q1[ic]", "I(L1)" as "i(l1)", a subcircuit's "I(X1)" as its sense
 // source's: the first of the names the waveform viewer looks for (current_vector_names) whose
@@ -169,9 +196,7 @@ ngspice_save_line :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, line
 	append(&words, ".save")
 	current :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, ref, tag: string, elements: map[string]bool) -> string {
 		cands := make([dynamic]string, context.temp_allocator)
-		for &c in s.comps do if strings.equal_fold(c.ref, ref) {
-			if sym := symbol_find(c.sym); sym != nil do append(&cands, ..current_vector_names(sim, &c, sym, tag))
-		}
+		append(&cands, ..part_current_names(s, sim, ref, tag))
 		// an element of a directive (probe_current's own names)
 		append(&cands, tcat("i(", ref, ")"), tcat("i(@", lower(ref), "[i", tag, "])"))
 		for n in cands {
@@ -287,7 +312,6 @@ write_card :: proc(b: ^strings.Builder, text: string) {
 }
 
 // Whether a symbol's own line calls a subcircuit ("X{ref} {D} {G} {S} … {value}").
-@(private = "file")
 calls_subckt :: proc(sym: ^Symbol) -> bool {
 	t := strings.trim_left_space(sym.spice)
 	return len(t) > 0 && (t[0] == 'X' || t[0] == 'x')

@@ -88,6 +88,26 @@ check "uopamp netlist"         "$bin" --netlist "$work/uopamp.edn" "XU1 0 N001 v
 check "uopamp subckt"          "$bin" --netlist "$work/uopamp.edn" ".subckt vspice_noise out params: white=0 corner=0"
 check "uopamp vacask"          "$bin" --netlist "$work/uopamp.edn" --sim vacask "u1 (0 n001 vp vn out1) uopamp2 avol=1000000.0 gbw=10000000.0 slew=500000.0 rail=0.5"
 check "vacask {expr()} in subckt" "$bin" --netlist "$work/uopamp.edn" --sim vacask "rint (int 0) vspice_r r=avol*slew/(6.283185307*gbw)/0.001"
+# non-ideal values: their lines, then a run on each simulator there is (the same peaks on all)
+cp "$root/tests/nonideal_parts.edn" "$work/"
+sed 's/"isat" "0.2"/"isat" "abc"/' "$work/nonideal_parts.edn" >"$work/nonideal_bad.edn"
+check "non-ideal: winding resistance" "$bin" --netlist "$work/nonideal_parts.edn" "RT1_rp n_t1_p1_s n_t1_p1_1 0.5"
+check "non-ideal: core loss"          "$bin" --netlist "$work/nonideal_parts.edn" "RT1_rcore n_t1_p1_1 n_t1_p2_s 10k"
+check "non-ideal: interwinding"       "$bin" --netlist "$work/nonideal_parts.edn" "CT1_cps n_t1_p1_s n_t1_s1_s 10p"
+check "non-ideal: temperature"        "$bin" --netlist "$work/nonideal_parts.edn" "RL1 n_rl1_s 0 1k tc1=0.001"
+check "non-ideal: temperature vacask" "$bin" --netlist "$work/nonideal_parts.edn" --sim vacask "rl1 (rl1_a 0) vspice_r r=1000 tc1=0.001"
+check "non-ideal: source lead"        "$bin" --netlist "$work/nonideal_parts.edn" "LM1_ls 0 n_m1_s_1 5n"
+check "non-ideal: .save xyce"         "$bin" --netlist "$work/nonideal_parts.edn" --sim xyce "I(VSNS_T1_P1) I(VSNS_T2_P1) I(VSNS_L1_A) I(VSNS_C1_A)"
+check "non-ideal: not a number"       "$bin" --text --run "$work/nonideal_bad.edn" 'T1: the saturation current "abc" is not a number above 0'
+for sim in ngspice:ngspice xyce:Xyce vacask:vacask; do
+	command -v "${sim#*:}" >/dev/null 2>&1 || continue
+	s=${sim%%:*}
+	check "$s non-ideal: saturated inrush" "$bin" --text --run "$work/nonideal_parts.edn" --sim "$s" "measure it1 = 47"
+	check "$s non-ideal: far from saturation" "$bin" --text --run "$work/nonideal_parts.edn" --sim "$s" "measure it2 = 314"
+	check "$s non-ideal: inductor" "$bin" --text --run "$work/nonideal_parts.edn" --sim "$s" "measure il = 73"
+	check "$s non-ideal: capacitor" "$bin" --text --run "$work/nonideal_parts.edn" --sim "$s" "measure ic = 6"
+	check "$s non-ideal: rating" "$bin" --text --run "$work/nonideal_parts.edn" --sim "$s" "above its VDS rating of 1 V"
+done
 # digital parts (models/standard.lib): their lines, then a run on each simulator there is,
 # whose .meas are logic levels named <case>_is<the level it must be>
 cp "$root/tests/digital_parts.edn" "$work/"
@@ -686,7 +706,7 @@ EOF
 check "xyce: .save in .print"  "$bin" --netlist "$work/save.cir" --sim xyce ".print tran format=raw V(out) V(in,out) I(L1)"
 check "xyce: .save commented"  "$bin" --netlist "$work/save.cir" --sim xyce "* .save V(out) V(in,out) I(L1) @r1[i] (in the .print line)"
 check "xyce: .save ngspice's"  "$bin" --netlist "$work/save.cir" --sim xyce "Xyce: .save @r1[i] is ngspice's: not saved"
-check "vacask: .save"          "$bin" --netlist "$work/save.cir" --sim vacask "  save v(out) v(in) v(out) i(l1)"
+check "vacask: .save"          "$bin" --netlist "$work/save.cir" --sim vacask "  save v(out) v(in) v(out) i(vsns_l1_a)"
 # ngspice with .save: without the settings' savecurrents (it saves every device's current, the
 # list or not: a 1.7 GB raw file of the LMR50410 buck instead of 9 MB), each current as ngspice
 # names it, of an element the netlist has (an "@x[i]" of none is a column of zeros), the parts'

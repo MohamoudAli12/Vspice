@@ -55,7 +55,7 @@ Dialog_State :: struct {
 	src_args:        [8]string,
 	src_dc:          string,
 	src_ac:          string,
-	ni_vals:         [8]string, // the part's non-ideal values (nonideal_params)
+	ni_vals:         [NONIDEAL_MAX]string, // the part's non-ideal values (nonideal_params)
 	// the parameters of the subcircuit the value names (its .subckt line's), as the part has
 	// them: its own value, else the subcircuit's default
 	sp_model:        string,
@@ -983,9 +983,8 @@ draw_part_edit :: proc(d: ^Doc) {
 	if len(from) > 0 do h += 34
 	if differs do h += 34
 	if sub != nil do h += 110
-	params := nonideal_params(sym)
-	if sub != nil do params = nil // a subcircuit has its own
-	if len(params) > 0 do h += f32(len(params) + 1) * 34 + 6
+	params := nonideal_params(sym, sub != nil)
+	if len(params) > 0 do h += f32(min(len(params), SP_ROWS_SHOWN) + 1) * 34 + 6
 	b := dialog_frame(620, h)
 	title(&b, tcat(c.ref, " – ", sym.desc if sym != nil else c.sym))
 	r := row(&b)
@@ -1167,36 +1166,16 @@ draw_part_edit :: proc(d: ^Doc) {
 		// two columns: name, value. A change goes into the value (as the parameters it names)
 		cut_top(&b, 6)
 		text_in(row(&b), fmt.tprintf("Parameters of %s (a value not in the line above is the model's default)", entry_display_name(sp_entry)), th.muted, 0, fs(0.9), 4)
-		changed := false
-		area := cut_top(&b, f32(sp_shown) * (fs() + 20))
-		sc := scroll_begin("dlg.sp.scroll", area) if sp_rows > sp_shown else 0
-		ab := Rect{area.x, area.y - sc, area.w - (12 * ui_scale if sp_rows > sp_shown else 0), f32(sp_rows) * (fs() + 20)}
-		for k in 0 ..< sp_rows {
-			r = row(&ab)
-			if r.y + r.h < area.y || r.y > area.y + area.h do continue // out of view
-			half := (r.w - 12) / 2
-			for col in 0 ..< 2 {
-				i := k * 2 + col
-				if i >= len(dl.sp_keys) do break
-				cell := cut_left(&r, half)
-				if col == 0 do cut_left(&r, 12)
-				lr := Rect{cell.x, cell.y, 110 * ui_scale, cell.h}
-				lab := label_col(&cell, dl.sp_keys[i], 110)
-				if text_field(tcat("dlg.sp", itoa(i)), lab, &dl.sp_vals[i], dl.sp_defs[i]) do changed = true
-				if i < len(dl.sp_tips) && len(dl.sp_tips[i]) > 0 && hover(lr) do tooltip(id_of(tcat("dlg.sptip", itoa(i))), dl.sp_tips[i])
-			}
-		}
-		if sp_rows > sp_shown do scroll_end("dlg.sp.scroll", area, f32(sp_rows) * (fs() + 20))
+		changed := param_grid(&b, "dlg.sp", 2, 110, dl.sp_keys[:], dl.sp_vals[:], dl.sp_defs[:], dl.sp_tips[:])
 		if changed do set_str(&dl.value, part_params_value(dl.value))
 	}
 	if len(params) > 0 {
 		cut_top(&b, 6)
 		text_in(row(&b), "Non-ideal behaviour – leave empty for an ideal part", th.muted, 0, fs(0.9), 4)
-		for p, i in params {
-			r = row(&b)
-			label_col(&r, p.label, 170)
-			text_field(tcat("dlg.ni", itoa(i)), r, &dl.ni_vals[i], p.hint)
-		}
+		labels := make([]string, len(params), context.temp_allocator)
+		hints := make([]string, len(params), context.temp_allocator)
+		for p, i in params do labels[i], hints[i] = p.label, p.hint
+		param_grid(&b, "dlg.ni", 1, 190, labels, dl.ni_vals[:len(params)], hints)
 	}
 	for k, i in dl.attr_keys {
 		r = row(&b)
@@ -1952,6 +1931,37 @@ draw_appearance :: proc() {
 // Rows of parameter fields the part dialog shows at once (two to a row); more scroll.
 @(private = "file")
 SP_ROWS_SHOWN :: 8
+
+// Named values in cols columns, each a label (label_w wide) and a field with its hint; more
+// than SP_ROWS_SHOWN rows are scrolled to. tips: what each is, shown over its label. Whether
+// one changed.
+@(private = "file")
+param_grid :: proc(b: ^Rect, id: string, cols: int, label_w: f32, labels, vals, hints: []string, tips: []string = nil) -> (changed: bool) {
+	rows := (len(labels) + cols - 1) / cols
+	shown := min(rows, SP_ROWS_SHOWN)
+	row_h := fs() + 20
+	scroll_id := tcat(id, ".scroll")
+	area := cut_top(b, f32(shown) * row_h)
+	sc := scroll_begin(scroll_id, area) if rows > shown else 0
+	ab := Rect{area.x, area.y - sc, area.w - (12 * ui_scale if rows > shown else 0), f32(rows) * row_h}
+	for k in 0 ..< rows {
+		r := row(&ab)
+		if r.y + r.h < area.y || r.y > area.y + area.h do continue // out of view
+		w := (r.w - 12 * f32(cols - 1)) / f32(cols)
+		for col in 0 ..< cols {
+			i := k * cols + col
+			if i >= len(labels) do break
+			cell := cut_left(&r, w)
+			cut_left(&r, 12)
+			lr := Rect{cell.x, cell.y, label_w * ui_scale, cell.h}
+			field := label_col(&cell, labels[i], label_w)
+			if text_field(tcat(id, itoa(i)), field, &vals[i], hints[i]) do changed = true
+			if i < len(tips) && len(tips[i]) > 0 && hover(lr) do tooltip(id_of(tcat(id, "tip", itoa(i))), tips[i])
+		}
+	}
+	if rows > shown do scroll_end(scroll_id, area, f32(rows) * row_h)
+	return
+}
 
 // The part dialog's parameter fields for subcircuit or Verilog-A module e: each parameter as value has it
 // ("uopamp2 Avol=2Meg"), else the subcircuit's default. e nil: none.

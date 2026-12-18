@@ -1,0 +1,33 @@
+;; Parts with non-ideal values (src/nonideal.odin), run on every simulator by cli_test.sh:
+;; T1 a transformer whose core saturates, with its losses and capacitances; T2 one that stays
+;; far below saturation (as a linear one: 314 mA of inrush); L1 a saturating inductor; C1 a
+;; capacitor that falls with its voltage; RL1 a temperature coefficient; M1 leads and a rating.
+{:vspice-schematic 1
+ :components [{:symbol "voltage" :ref "V1" :value "SIN(0 10 1k)" :at [0 0]}
+              {:symbol "res" :ref "R1" :value "1" :at [128 0]}
+              {:symbol "xfmr" :ref "T1" :value "Lp=10m Ls=40m k=0.999" :at [320 0]
+               :attrs {"isat" "0.2" "rp" "0.5" "rs" "2" "rcore" "10k" "cp" "20p" "cs" "20p" "cps" "10p"}}
+              {:symbol "res" :ref "RL1" :value "1k" :at [704 0] :attrs {"tc" "1000"}}
+              {:symbol "cap" :ref "C1" :value "1u" :at [800 0] :attrs {"vhalf" "5" "esr" "10"}}
+              {:symbol "ind" :ref "L1" :value "10m" :at [896 0] :attrs {"isat" "0.1" "dcr" "10"}}
+              {:symbol "nmos" :ref "M1" :value "NMOS" :at [1008 0] :attrs {"rg" "2" "ls" "5n" "vmax" "1"}}
+              {:symbol "voltage" :ref "V2" :value "10" :at [1200 0]}
+              {:symbol "res" :ref "R2" :value "1" :at [128 320]}
+              {:symbol "xfmr" :ref "T2" :value "Lp=10m Ls=40m k=0.999" :at [320 320] :attrs {"isat" "1000"}}
+              {:symbol "res" :ref "RL2" :value "1k" :at [704 320]}]
+ :wires []
+ :flags [{:name "in" :at [0 16]} {:name "0" :at [0 96]}
+         {:name "in" :at [144 16]} {:name "p1" :at [144 96]}
+         {:name "p1" :at [320 0]} {:name "0" :at [320 96]}
+         {:name "s1" :at [416 0]} {:name "0" :at [416 96]}
+         {:name "s1" :at [720 16]} {:name "0" :at [720 96]}
+         {:name "in" :at [816 0]} {:name "0" :at [816 64]}
+         {:name "in" :at [912 16]} {:name "0" :at [912 96]}
+         {:name "vdd" :at [1200 16]} {:name "0" :at [1200 96]}
+         {:name "vdd" :at [1056 0]} {:name "0" :at [1008 80]} {:name "0" :at [1056 96]}
+         {:name "in" :at [144 336]} {:name "p2" :at [144 416]}
+         {:name "p2" :at [320 320]} {:name "0" :at [320 416]}
+         {:name "s2" :at [416 320]} {:name "0" :at [416 416]}
+         {:name "s2" :at [720 336]} {:name "0" :at [720 416]}]
+ :texts [{:at [0 560] :directive true
+          :text ".tran 1u 3m\n.save I(T1) I(T2) I(L1) I(C1) V(vdd)\n.meas tran it1 MAX I(T1)\n.meas tran it2 MAX I(T2)\n.meas tran il MAX I(L1)\n.meas tran ic MAX I(C1)"}]}

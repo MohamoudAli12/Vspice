@@ -134,6 +134,18 @@ vacask_parts :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, vb: ^Vaca
 			nodes[k] = inner
 		}
 		if ns > 0 do add_unique(&vb.models, "model vsource vsource")
+		needs := make([dynamic]string, context.temp_allocator)
+		ni := nonideal_wrap(nl, &c, sym, nodes, sub != nil, true, &needs)
+		strings.write_string(&vb.body, ni.text)
+		nodes = ni.nodes
+		for n in needs do if dev := symbol_find(n); dev != nil {
+			for l in dev.vacask.loads do add_unique(&vb.loads, l)
+			for m in dev.vacask.models do add_unique(&vb.models, m)
+		}
+		if len(ni.element) > 0 {
+			append(&vb.spice_elems, ..split_lines(ni.element))
+			continue
+		}
 		line: string
 		if sym.vacask.line == "{spice}" {
 			// translated from its SPICE lines, as the directives' element lines are (F, H, W, T, K
@@ -194,19 +206,13 @@ vacask_parts :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, vb: ^Vaca
 			}
 			line = strings.to_string(ln)
 		} else {
-			needs := make([dynamic]string, context.temp_allocator)
-			all, has_ni := nonideal_lines(nl, &c, sym, nodes, true, &needs)
-			if !has_ni {
-				// a resistor with a .model RES ("RMOD 3k" or "3k RMOD"): that model, then the
-				// value (the template's vspice_r has no model)
-				if m, v, ok := resistor_model_value(sym, c.value); ok && len(nodes) == 2 {
-					all = vacask_model_resistor(element_name(c.ref, sym, true), nodes[0], nodes[1], m, v)
-				} else do all = fill_template(nl, sym.vacask.line, &c, sym, nodes, true)
-			}
-			for n in needs do if ns := symbol_find(n); ns != nil {
-				for l in ns.vacask.loads do add_unique(&vb.loads, l)
-				for m in ns.vacask.models do add_unique(&vb.models, m)
-			}
+			// a resistor with a .model RES ("RMOD 3k" or "3k RMOD"): that model, then the value
+			// (the template's vspice_r has no model)
+			all: string
+			if m, v, ok := resistor_model_value(sym, c.value); ok && len(nodes) == 2 {
+				all = vacask_model_resistor(element_name(c.ref, sym, true), nodes[0], nodes[1], m, v)
+			} else do all = fill_template(nl, sym.vacask.line, &c, sym, nodes, true)
+			all = tcat(all, ni.suffix)
 			line = vacask_device_ic(nl, &c, all, vb)
 		}
 		strings.write_string(&vb.body, line)
@@ -289,6 +295,7 @@ vacask_directives :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, vb: 
 	// .save V(out) V(a,b) I(L1): save v(out) v(a) v(b) i(l1) (the viewer takes the difference)
 	if sl := save_list(dl); sl.given && !sl.all {
 		if len(sl.other) > 0 do append(&nl.warnings, tcat("VACASK: .save ", strings.join(sl.other[:], " ", context.temp_allocator), " is ngspice's: not saved"))
+		elements := spice_elements(strings.to_string(vb.body))
 		for sg in sl.signals {
 			if sg.kind == 'v' {
 				for n in sg.nodes do if n != "0" do append(&vb.saves, fmt.tprintf("v(%s)", vacask_net(n)))
@@ -298,6 +305,7 @@ vacask_directives :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, vb: 
 			for &c in s.comps do if strings.equal_fold(c.ref, sg.nodes[0]) {
 				if sym := symbol_find(c.sym); sym != nil do name = element_name(c.ref, sym, true)
 			}
+			if el := saved_current_element(s, sim, sg.nodes[0], elements); len(el) > 0 do name = el
 			append(&vb.saves, fmt.tprintf("i(%s)", name))
 		}
 	}

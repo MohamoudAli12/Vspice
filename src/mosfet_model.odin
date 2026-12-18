@@ -584,8 +584,8 @@ mos_recovery_fit :: proc(qrr, trr, if_, didt: f64) -> (tt, tm: f64) {
 // ---------------------------------------------------------------------------
 // The SPICE library
 
-@(private = "file")
-num :: proc(v: f64) -> string {return fmt.tprintf("%.6g", v)}
+// A number as SPICE reads it.
+num :: proc(v: f64, digits := 6) -> string {return fmt.tprintf("%.*g", digits, v)}
 
 // "x*(1+a*dt+b*dt*dt)" with dt the subcircuit's
 @(private = "file")

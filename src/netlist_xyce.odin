@@ -448,7 +448,14 @@ xyce_analyses :: proc(nl: ^Netlist, b: ^strings.Builder, s: ^Schematic, sim: ^Si
 		if sl := save_list(dl); sl.given && !sl.all {
 			if len(sl.other) > 0 do append(&nl.warnings, tcat("Xyce: .save ", strings.join(sl.other[:], " ", context.temp_allocator), " is ngspice's: not saved"))
 			fmt.sbprintf(b, ".print %s format=raw", analysis)
-			for sg in sl.signals do fmt.sbprintf(b, " %c(%s)", sg.kind - 32, strings.join(sg.nodes, ",", context.temp_allocator))
+			elements := spice_elements(strings.to_string(b^))
+			for sg in sl.signals {
+				if sg.kind == 'i' do if el := saved_current_element(s, sim, sg.nodes[0], elements); len(el) > 0 {
+					fmt.sbprintf(b, " I(%s)", upper(el))
+					continue
+				}
+				fmt.sbprintf(b, " %c(%s)", sg.kind - 32, strings.join(sg.nodes, ",", context.temp_allocator))
+			}
 			if len(sl.signals) == 0 do strings.write_string(b, " V(*)")
 			strings.write_byte(b, '\n')
 			return
