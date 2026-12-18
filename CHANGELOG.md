@@ -30,8 +30,17 @@ are tagged by year and month, with a letter for each release in the month
   zenity or kdialog on Linux and the BSDs; or with a terminal file manager (yazi, ranger, lf,
   nnn, vifm or your own) run in your terminal. `:ui :file-picker` in settings.edn chooses; the
   built-in browser stays for systems without one. zenity's dialog is drawn in Vspice's theme
+- MCP server: `vspice --mcp` lets Claude, Cursor, VS Code and other AI clients build, check and
+  simulate schematics, import models and make Lua blocks
+- A schematic changed by another program is reloaded in its tab, with the results of runs made
+  outside the window; undo goes back, and Vspice asks first when the tab has unsaved changes
+- `.meas tran NAME FREQ EXPR` measures a waveform's frequency
+- Command line: `--trace` gives a transient's frequency, and `--from`/`--to` limit it to a part
+  of the run; `--set-panes` sets the waveform panes saved with a schematic; `--lua-template`
+  prints a new Lua block's code; `--list symbols` takes a text to search for
 
 ### Changed
+- Waveforms with millions of points are drawn faster, also while the simulation is running
 - The waveform window opens at once: one is kept ready, hidden, once there are results
   (`:spare-window` under `:waveform` in settings.edn), and it appears placed and drawn; the
   waveforms stay in the schematic's window till it is on the screen; docking it puts them

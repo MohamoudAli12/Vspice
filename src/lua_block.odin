@@ -1065,21 +1065,29 @@ lua_file_changed :: proc(path: string) {
 	status(msg)
 }
 
+// A new block's code, from the boilerplate (lua_new_block, vspice --lua-template): inputs,
+// outputs: "inp a:bool n:int"; params: "gain=2 on=true". The code, or what is wrong.
+lua_new_text :: proc(name, inputs, outputs, params: string) -> (text, err: string) {
+	if !is_identifier(name) do return "", "the name: letters, digits and _"
+	ins, ierr := lua_parse_pins(inputs, "inputs")
+	if len(ierr) > 0 do return "", ierr
+	outs, oerr := lua_parse_pins(outputs, "outputs")
+	if len(oerr) > 0 do return "", oerr
+	pars, perr := lua_parse_params(params)
+	if len(perr) > 0 do return "", perr
+	// the rest: checked as the plugin checks any block
+	text = tcat(generated_line("--"), lua_boilerplate(name, ins, outs, pars))
+	if ch := lua_check(text, tcat(name, ".lua")); len(ch.err) > 0 do return "", ch.err
+	return text, ""
+}
+
 // Makes a new block (a new Lua block's symbol saved, symed_lua_new): its file in the models
 // folder, from the boilerplate, and its part; the file opens in the user's editor. inputs,
 // outputs: "inp a:bool n:int"; params: "gain=2 on=true". "" or what is wrong.
 lua_new_block :: proc(name, inputs, outputs, params: string) -> string {
-	if !is_identifier(name) do return "the name: letters, digits and _"
-	ins, ierr := lua_parse_pins(inputs, "inputs")
-	if len(ierr) > 0 do return ierr
-	outs, oerr := lua_parse_pins(outputs, "outputs")
-	if len(oerr) > 0 do return oerr
-	pars, perr := lua_parse_params(params)
-	if len(perr) > 0 do return perr
-	// the rest: checked as the plugin checks any block
-	text := tcat(generated_line("--"), lua_boilerplate(name, ins, outs, pars))
+	text, err := lua_new_text(name, inputs, outputs, params)
+	if len(err) > 0 do return err
 	lua_trust(text) // the user's own, in their models folder
-	if ch := lua_check(text, tcat(name, ".lua")); len(ch.err) > 0 do return ch.err
 	dst := path_join(user_models_dir(), tcat(name, ".lua"))
 	if file_exists(dst) do return tcat(dst, " exists: choose another name (or edit that block: its part's Edit Lua…)")
 	if symbol_find(name) != nil do return tcat("a part named ", name, " exists: choose another name")

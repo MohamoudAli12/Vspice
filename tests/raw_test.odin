@@ -166,6 +166,37 @@ raw_points_not_said :: proc(t: ^testing.T) {
 	testing.expect(t, v != nil && v.re[3] == 30, "the values are not read")
 }
 
+// A run of ngspice stopped (by hand, its timeout): "No. Points: 0", written until it ends, and
+// its points after the header: those are read, from a binary file and an ASCII one. A plot that
+// ended with no points has the next plot's header after its own: none, and the next one read.
+@(test)
+raw_stopped_ngspice :: proc(t: ^testing.T) {
+	setup()
+	os.unset_env("VSPICE_FREE_MEMORY")
+	full := string(raw_binary())
+	tran := full[:strings.index(full[1:], "Title:") + 1]
+	op := full[len(tran):]
+	stopped, _ := strings.replace(tran, "No. Points: 4\n", "No. Points: 0\n", 1, context.temp_allocator)
+	plots := read_fresh(t, transmute([]u8)stopped)
+	testing.expect(t, len(plots) == 1 && plots[0].npoints == 4, "a stopped run's points are not read")
+	if len(plots) == 1 {
+		v := C.vec_find(&plots[0], "v(out)")
+		testing.expect(t, v != nil && v.re[3] == 30, "the values are not read")
+	}
+	// no points, then the operating point
+	header := stopped[:strings.index(stopped, "Binary:\n") + 8]
+	plots = read_fresh(t, transmute([]u8)strings.concatenate({header, op}, context.temp_allocator))
+	testing.expect_value(t, len(plots), 2)
+	if len(plots) == 2 {
+		testing.expect_value(t, plots[0].npoints, 0)
+		testing.expect(t, plots[1].npoints == 1 && C.plot_load_all(&plots[1]) && plots[1].vecs[0].re[0] == 7, "the plot after one with no points is wrong")
+	}
+	// ASCII: read up to the end
+	text, _ := strings.replace(RAW_ASCII, "No. Points: 3", "No. Points: 0", 1, context.temp_allocator)
+	plots = read_fresh(t, transmute([]u8)text)
+	testing.expect(t, len(plots) == 1 && plots[0].npoints == 3, "a stopped ASCII run's points are not read")
+}
+
 // The GUI's background reading (raw_background): plot_load queues the vectors and returns false;
 // raw_poll starts the thread, and gives them their values when it is done.
 @(test)
@@ -239,7 +270,7 @@ raw_growing_file :: proc(t: ^testing.T) {
 	writing, _ := strings.replace(header, "No. Points: 4\n", "No. Points: 0\n", 1, context.temp_allocator)
 	write :: proc(t: ^testing.T, s: string) {testing.expect(t, os.write_entire_file_from_bytes(RAW_PATH, transmute([]u8)s) == nil)}
 	write(t, strings.concatenate({writing, full[len(header):len(header) + 2 * row]}, context.temp_allocator))
-	plots, err := C.raw_read(RAW_PATH, growing = true)
+	plots, err := C.raw_read(RAW_PATH)
 	testing.expect_value(t, err, "")
 	if len(plots) != 1 do return
 	p := &plots[0]
@@ -274,7 +305,7 @@ raw_growing_file :: proc(t: ^testing.T) {
 	testing.expect(t, p.vecs[1].re == nil, "v(out) kept by both")
 	// stopped after two rows: those are all; another vector is read from the file as it is
 	write(t, strings.concatenate({writing, full[len(header):len(header) + 2 * row]}, context.temp_allocator))
-	stopped, _ := C.raw_read(RAW_PATH, growing = true)
+	stopped, _ := C.raw_read(RAW_PATH)
 	if len(stopped) != 1 do return
 	q := &stopped[0]
 	defer C.plot_free(q)

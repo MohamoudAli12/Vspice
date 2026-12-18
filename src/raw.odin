@@ -662,16 +662,16 @@ guess_unit :: proc(name, typ: string) -> string {
 
 // The plots of a raw file, without their values (Vec.pending: plot_load reads them).
 // Strings and arrays use context.allocator.
-// growing: a file the simulator is still writing (its last plot's "No. Points" is 0, as ngspice
-// writes it until it ends, or blank, as Xyce does: the points it has).
-raw_read :: proc(path: string, growing := false) -> (plots: [dynamic]Plot, err: string) {
+// A file the simulator is still writing, or stopped writing (its last plot's "No. Points" is 0,
+// as ngspice writes it until it ends, or blank, as Xyce does): the points it has.
+raw_read :: proc(path: string) -> (plots: [dynamic]Plot, err: string) {
 	f, oerr := os.open(path)
 	if oerr != nil do return nil, fmt.tprintf("cannot read %s", path)
 	defer os.close(f)
 	fi, _ := os.fstat(f, context.temp_allocator)
 	r := rr_file(f, fi.size)
 	defer rr_free(&r)
-	return raw_scan(&r, path, {size = fi.size, mtime = fi.modification_time}, growing)
+	return raw_scan(&r, path, {size = fi.size, mtime = fi.modification_time})
 }
 
 // Every plot of a raw file's bytes, with all their values.
@@ -692,7 +692,7 @@ raw_parse :: proc(data: []u8, path: string) -> (plots: [dynamic]Plot, err: strin
 
 // The headers of the plots, from the reader's start; their values skipped.
 @(private = "file")
-raw_scan :: proc(r: ^Raw_Reader, path: string, src: Raw_Src, growing := false) -> (plots: [dynamic]Plot, err: string) {
+raw_scan :: proc(r: ^Raw_Reader, path: string, src: Raw_Src) -> (plots: [dynamic]Plot, err: string) {
 	plots = make([dynamic]Plot)
 	for {
 		// blank lines between plots
@@ -721,7 +721,9 @@ raw_scan :: proc(r: ^Raw_Reader, path: string, src: Raw_Src, growing := false) -
 				fl := lower(val)
 				p.complex = strings.contains(fl, "complex")
 			case "no. variables": nvars, _ = strconv.parse_int(val)
-			case "no. points": if n, nok := strconv.parse_int(val); nok && !(growing && n == 0) do npoints = n
+			// 0: ngspice's count until it ends, so also a run stopped before (its points are
+			// after the header) or one that ended with none (the next plot's header there)
+			case "no. points": if n, nok := strconv.parse_int(val); nok && n != 0 do npoints = n
 			case "variables":
 				for k := 0; k < nvars; k += 1 {
 					vl, vok := rr_line(r)
@@ -754,8 +756,10 @@ raw_scan :: proc(r: ^Raw_Reader, path: string, src: Raw_Src, growing := false) -
 		p.src.binary = binary
 		stride := nvars * (2 if p.complex else 1)
 		if binary {
-			// the points the file has (fewer than said when the run was stopped)
+			// the points the file has (fewer than said when the run was stopped); not said: up to
+			// its end, or none when the next plot's header follows (a plot that ended with none)
 			avail := int((r.size - p.src.offset) / i64(8 * stride))
+			if npoints < 0 && rr_at_header(r) do avail = 0
 			npoints = avail if npoints < 0 else min(npoints, avail)
 			rr_seek(r, p.src.offset + i64(npoints) * i64(stride) * 8)
 		} else {
@@ -908,6 +912,16 @@ rr_need :: proc(r: ^Raw_Reader, n: int) -> bool {
 		r.hi += k
 	}
 	return r.hi > r.lo
+}
+
+// A plot's header next ("Title:", after line breaks), the position kept.
+@(private = "file")
+rr_at_header :: proc(r: ^Raw_Reader) -> bool {
+	HEAD :: "title:"
+	at := rr_pos(r)
+	defer rr_seek(r, at)
+	for rr_need(r, 1) && (r.buf[r.lo] == '\n' || r.buf[r.lo] == '\r') do r.lo += 1
+	return rr_need(r, len(HEAD)) && r.hi - r.lo >= len(HEAD) && lower(string(r.buf[r.lo:r.lo + len(HEAD)])) == HEAD
 }
 
 // The next line, without its line break: valid until the reader's next call.

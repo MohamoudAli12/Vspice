@@ -138,6 +138,8 @@ em_num :: proc(v: f64) {
 	fmt.sbprintf(&em.b, "%.10g", v)
 }
 em_strs :: proc(xs: []string) {em_vec(); for x in xs do em_str(x); em_vec_end()}
+// A value already written in the output's format (an MCP request's id, as it came).
+em_raw :: proc(s: string) {em_sep(); strings.write_string(&em.b, s)}
 
 // Fails the command: the error on stderr (EDN, JSON or text) and the exit code.
 cli_fail :: proc(code: int, kind: string, msg: string, details: []string = nil) -> ! {

@@ -535,7 +535,8 @@ pinned_schematic :: proc(nl: ^Netlist, s: ^Schematic) -> ^Schematic {
 		e := model_find(name, c.lib, nl.local)
 		if e == nil do continue // (check_models: not found)
 		b := model_lookup(name, nl.local)
-		if b == e || (b != nil && entry_lib(b) == entry_lib(e) && strings.trim_space(b.text) == strings.trim_space(e.text)) do continue
+		// no other model of the name (the schematic's copy of a library this computer has not): its own
+		if b == nil || b == e || (entry_lib(b) == entry_lib(e) && strings.trim_space(b.text) == strings.trim_space(e.text)) do continue
 		if entry_is_device(e) {
 			append(&nl.errors, fmt.tprintf("%s: %s of %s has the name of another model, and a netlist tells devices apart by their names alone: rename the module in its file", c.ref, entry_display_name(e), c.lib))
 			continue

@@ -2150,6 +2150,7 @@ check "ground on pin"  "$bin" --add "$e" ground --to V1.2 ':added "ground"'
 "$bin" --add "$e" ground --to C1.2 >/dev/null 2>&1
 check "directive"      "$bin" --add "$e" directive ".tran 10u 3m" ':added ".tran 10u 3m"'
 check "check ok"       "$bin" --check "$e" ':ok true'
+check "add wire: ends" "$bin" --add "$e" wire 0,-160 64,-160 ':from [0 -160] :to [64 -160]'
 check "get pin net"    "$bin" --get "$e" C1 ':net "out"'
 check "set value"      "$bin" --set "$e" R1.value=2k ':changed ["R1.value=2k"]'
 check "get value"      "$bin" --get "$e" R1 ':value "2k"'
@@ -2382,6 +2383,17 @@ else
 	mkdir -p "$work/elsewhere"
 	cp "$work/luafiles/copied.edn" "$work/elsewhere/"
 	check "lua: copies written out" env VSPICE_CONFIG_DIR="$other" "$bin" --netlist "$work/elsewhere/copied.edn" " emb=\""
+	# a part that names its block's file (placed from the library): the copy is its block, no
+	# other block of the name, on a computer without the file
+	cp "$work/luafiles/lua_files.edn" "$work/luafiles/named.edn"
+	"$bin" --set "$work/luafiles/named.edn" U1.lib=shaper.lua >/dev/null 2>&1
+	"$bin" --embed "$work/luafiles/named.edn" >/dev/null 2>&1
+	cp "$work/luafiles/named.edn" "$work/elsewhere/"
+	out=$(env VSPICE_CONFIG_DIR="$other" "$bin" --netlist "$work/elsewhere/named.edn" 2>&1)
+	if [ $? = 0 ] && ! grep -q "name of another model" <<<"$out"; then pass "lua: copy of a named block"; else
+		fail "lua: copy of a named block"
+		grep "another model" <<<"$out" | head -2 | sed 's/^/     /'
+	fi
 	# the copies come first, as models do: a changed curve.csv beside the schematic is said, and
 	# used only with --update
 	mkdir -p "$work/shadow"
@@ -2432,6 +2444,86 @@ else
 	done
 	check "lua: a built-in block's instance" "$bin" --netlist "$work/lua_builtin.edn" "NU1 duty hi lo 0 lua_lua_pwm file="
 	check "lua: a built-in block's code"     "$bin" --spice-model "$work/lua_builtin.edn" U1 "lua_pwm, from Vspice's built-in models"
+fi
+
+# The MCP server (vspice --mcp): a session of JSON-RPC lines on stdin, the answers on stdout
+mcp_call() { # id, tool, arguments (JSON)
+	printf '{"jsonrpc":"2.0","id":%s,"method":"tools/call","params":{"name":"%s","arguments":%s}}\n' "$1" "$2" "$3"
+}
+m="$work/mcp.edn"
+lua_code='block = { inputs = { {\"inp\", \"double\"} }, outputs = { {\"out\", \"double\"} }, params = { gain = 3 } }\nfunction main(t, input, output, state, params)\n  output.out = params.gain * input.inp\nend\n'
+out=$({
+	printf '{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}\n'
+	printf '{"jsonrpc":"2.0","method":"notifications/initialized"}\n'
+	printf '{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n'
+	mcp_call 2 new_schematic "{\"file\":\"$m\"}"
+	mcp_call 3 add_part "{\"file\":\"$m\",\"symbol\":\"voltage\",\"ref\":\"V1\",\"value\":\"SINE(0 1 1k)\",\"at\":\"0,0\"}"
+	mcp_call 4 add_part "{\"file\":\"$m\",\"symbol\":\"res\",\"ref\":\"R1\",\"value\":\"1k\",\"at\":\"128,0\"}"
+	mcp_call 5 connect_pins "{\"file\":\"$m\",\"pins\":[\"V1.1\",\"R1.1\"],\"net\":\"in\"}"
+	mcp_call 6 add_ground "{\"file\":\"$m\",\"to\":\"V1.2\"}"
+	mcp_call 7 add_ground "{\"file\":\"$m\",\"to\":\"R1.2\"}"
+	mcp_call 8 check_schematic "{\"file\":\"$m\"}"
+	mcp_call 9 add_part "{\"file\":\"$m\",\"symbol\":\"nosuch\"}"
+	mcp_call 10 add_part "{\"file\":\"$m\",\"bogus\":1}"
+	mcp_call 11 list '{"what":"symbols","filter":"resistor"}'
+	mcp_call 12 lua_template '{"name":"tripler","inputs":"inp","outputs":"out","params":"gain=3"}'
+	mcp_call 13 lua_block "{\"name\":\"tripler\",\"code\":\"$lua_code\"}"
+	mcp_call 14 add_part "{\"file\":\"$m\",\"symbol\":\"tripler\",\"ref\":\"U1\",\"at\":\"256,0\"}"
+	printf '{"jsonrpc":"2.0","id":"p","method":"ping"}\n'
+	printf '{"jsonrpc":"2.0","id":15,"method":"no/such"}\n'
+} | "$bin" --mcp 2>&1)
+check_text "mcp: initialize"            '"id": 0, "result": {"protocolVersion": "2025-06-18"' "$out"
+check_text "mcp: tools/list"            '"name": "add_part"' "$out"
+check_text "mcp: new schematic"         '\"created\": true' "$out"
+check_text "mcp: add a part"            '\"added\": \"R1\"' "$out"
+check_text "mcp: connect pins"          '\"net\": \"in\"' "$out"
+check_text "mcp: check"                 'no analysis: add a .tran' "$out"
+check_text "mcp: a command's error"     'no symbol nosuch' "$out"
+check_text "mcp: an unknown argument"   'add_part has no argument bogus' "$out"
+check_text "mcp: list symbols filtered" '\"name\": \"res\"' "$out"
+check_text "mcp: lua template"          'function main(t, input, output, state, params)' "$out"
+check_text "mcp: lua block imported"    'symbol   tripler' "$out"
+check_text "mcp: lua block placed"      '\"added\": \"U1\"' "$out"
+check_text "mcp: ping"                  '"id": "p", "result": {}' "$out"
+check_text "mcp: unknown method"        '"code": -32601' "$out"
+if grep -qF '"isError": true' <<<"$(grep '"id": 9,' <<<"$out")"; then pass "mcp: a failed command is an error"; else fail "mcp: a failed command is an error"; fi
+if grep -qF 'crashed' <<<"$out"; then fail "mcp: no command crashed"; grep crashed <<<"$out"; else pass "mcp: no command crashed"; fi
+if command -v ngspice >/dev/null 2>&1; then
+	out=$({
+		mcp_call 1 add_directive "{\"file\":\"$m\",\"text\":\".tran 10u 5m\"}"
+		mcp_call 2 run "{\"file\":\"$m\",\"traces\":[\"V(in)\"]}"
+		mcp_call 3 add_directive "{\"file\":\"$m\",\"text\":\".meas tran fin FREQ V(in) FROM=0.5m\"}"
+		# the 1 kHz sine from 0.2 to 0.3 ms: rising, between sin(0.4π) and sin(0.6π) (0.951 V)
+		mcp_call 4 load_results "{\"file\":\"$m\",\"traces\":[\"V(in)\"],\"from\":\"0.2m\",\"to\":\"0.3m\"}"
+		mcp_call 5 run "{\"file\":\"$m\",\"traces\":[\"V(in)\"]}"
+		mcp_call 6 set_panes "{\"file\":\"$m\",\"panes\":[\"V(in), I(R1)\",\"V(in)*2\"],\"analysis\":\"tran\"}"
+	} | "$bin" --mcp 2>&1)
+	check_text "mcp: run, a trace's max"  '\"expr\": \"V(in)\"' "$out"
+	grep -qE '\\"max\\": 0\.99[0-9]+' <<<"$out" && pass "mcp: run, the sine's peak" || { fail "mcp: run, the sine's peak"; sed 's/^/     /' <<<"$out"; }
+	grep '"id": 4,' <<<"$out" | grep -qE '\\"min\\": 0\.95[0-9]*, \\"max\\": 0\.99[0-9]*' && pass "mcp: a trace between from and to" || { fail "mcp: a trace between from and to"; grep '"id": 4,' <<<"$out" | sed 's/^/     /'; }
+	grep '"id": 5,' <<<"$out" | grep -qE '\\"frequency\\": (999\.[0-9]+|1000(\.[0-9]+)?)' && pass "mcp: a trace's frequency" || { fail "mcp: a trace's frequency"; grep '"id": 5,' <<<"$out" | sed 's/^/     /'; }
+	check_text "mcp: .meas FREQ" 'fin = 1 kHz' "$out"
+	check_text "mcp: set panes" '\"panes\": [[\"V(in)\", \"I(R1)\"], [\"V(in)*2\"]]' "$out"
+	check_text "mcp: panes saved" ':waves {:plot "tran" :panes [["V(in)" "I(R1)"] ["V(in)*2"]]}' "$(cat "$m")"
+fi
+
+# The program file built anew while the server runs: the server starts the new one between calls,
+# with the call that came, and tells the client its tools changed (Unix: Windows has no exec)
+if ! command -v cygpath >/dev/null 2>&1; then
+	mkdir -p "$work/prog"
+	cp "$bin" "$work/prog/vspice"
+	out=$({
+		mcp_call 1 list '{"what":"simulators"}'
+		sleep 1
+		cp "$bin" "$work/prog/vspice.new"
+		touch -d '-5 seconds' "$work/prog/vspice.new" # not one being written
+		mv "$work/prog/vspice.new" "$work/prog/vspice"
+		mcp_call 2 list '{"what":"simulators"}'
+	} | "$work/prog/vspice" --mcp 2>&1)
+	check_text "mcp: a rebuilt program, the client told" 'notifications/tools/list_changed' "$out"
+	check_text "mcp: a rebuilt program answers the call" '"id": 2, "result"' "$out"
+	n=$(grep -c '"id": [12], "result"' <<<"$out")
+	[ "$n" = 2 ] && pass "mcp: a rebuilt program, each call answered once" || { fail "mcp: a rebuilt program, each call answered once ($n)"; sed 's/^/     /' <<<"$out"; }
 fi
 
 if [ "$fails" -gt 0 ]; then

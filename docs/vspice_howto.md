@@ -210,7 +210,10 @@ Goal: run a schematic from a script or a CI job and check its results.
    vspice --run circuit.edn --text                 # readable
    vspice --run circuit.edn --json                 # for a script
    vspice --run circuit.edn --trace 'V(out)'       # the range and last value of an expression
+   vspice --run circuit.edn --trace 'V(out)' --from 2m --to 3m   # between 2 and 3 ms
    ```
+
+   A transient trace also gives its frequency when it has two or more cycles.
 
    The `.meas` results are in the output. The exit code is 0 when the run worked and 1 when it
    failed.

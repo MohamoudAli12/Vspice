@@ -104,6 +104,62 @@ if [ ! -f "$work/viewer-remove.png" ] || grep -q "out of range" "$work/log.txt";
 	exit 1
 fi
 shots="$shots viewer-remove"
+# the schematic changed outside Vspice while it is open (vspice --mcp, the command line): the tab
+# reloads it; then a run of it in another process: its results are shown, here a .step run's,
+# whose files are in the run folder's step/
+cp "$root/examples/rc_lowpass.edn" "$work/outside.edn"
+(
+	log="$work/cfg-outside/state/vspice.log"
+	for _ in $(seq 100); do grep -q "GUI ready" "$log" 2>/dev/null && break; sleep 0.2; done
+	sleep 1
+	VSPICE_CONFIG_DIR="$work/cfg-outside" "$bin" --add "$work/outside.edn" res RX --value 47k --at 400,-100 </dev/null >/dev/null 2>&1
+	VSPICE_CONFIG_DIR="$work/cfg-outside" "$bin" --add "$work/outside.edn" directive ".step param k LIST 1 2" --at 0,224 </dev/null >/dev/null 2>&1
+	VSPICE_CONFIG_DIR="$work/cfg-outside" "$bin" --set-panes "$work/outside.edn" "V(out), V(in)" "I(R1)" </dev/null >/dev/null 2>&1
+	if command -v ngspice >/dev/null 2>&1; then
+		sleep 1
+		VSPICE_CONFIG_DIR="$work/cfg-outside" "$bin" --run "$work/outside.edn" </dev/null >/dev/null 2>&1
+	fi
+) &
+VSPICE_CONFIG_DIR="$work/cfg-outside" VSPICE_ACTIONS="wait:8;file/save" VSPICE_SCREENSHOT="$work/outside.png" \
+	timeout 120 "${xvfb[@]}" "$bin" "$work/outside.edn" >>"$work/log.txt" 2>&1
+wait
+if ! grep -q "reloaded .*outside.edn: changed outside Vspice" "$work/cfg-outside/state/vspice.log"; then
+	echo "FAIL: an open schematic changed on disk was not reloaded"
+	tail -5 "$work/cfg-outside/state/vspice.log"
+	exit 1
+fi
+# the panes set outside are the tab's: shown, and kept when it saves
+if ! grep -qF ':panes [["V(out)" "V(in)"] ["I(R1)"]]' "$work/outside.edn"; then
+	echo "FAIL: the waveform panes set outside Vspice were not taken by the open tab"
+	grep -o ':waves.*' "$work/outside.edn"
+	exit 1
+fi
+if command -v ngspice >/dev/null 2>&1 && ! grep -q "results of .*outside.edn changed outside Vspice" "$work/cfg-outside/state/vspice.log"; then
+	echo "FAIL: the results of a run in another process were not shown"
+	tail -5 "$work/cfg-outside/state/vspice.log"
+	exit 1
+fi
+shots="$shots outside"
+# a run stopped by hand: what it drew stays, not taken for a run made outside Vspice and read
+# again from its files; those files load with the points written (ngspice's "No. Points: 0")
+if command -v ngspice >/dev/null 2>&1; then
+	sed -e 's/\.tran 20u/.tran 1u 10/' -e 's/:texts \[/:texts [{:at [0 208] :text ".save V(out)" :directive true} /' \
+		"$root/examples/rc_lowpass.edn" >"$work/stopped.edn"
+	VSPICE_CONFIG_DIR="$work/cfg-stopped" VSPICE_ACTIONS="wait:1;sim/run;wait:1.5;sim/stop;wait:4" VSPICE_SCREENSHOT="$work/stopped.png" \
+		timeout 120 "${xvfb[@]}" "$bin" "$work/stopped.edn" >>"$work/log.txt" 2>&1
+	if grep -q "stopped.edn changed outside Vspice" "$work/cfg-stopped/state/vspice.log"; then
+		echo "FAIL: a run stopped by hand was read again as a run made outside Vspice"
+		grep "outside" "$work/cfg-stopped/state/vspice.log" | tail -3
+		exit 1
+	fi
+	loaded=$(VSPICE_CONFIG_DIR="$work/cfg-stopped" "$bin" --text --do "$work/stopped.edn" sim/load-results 2>&1)
+	if ! grep -qE "\(stopped\.raw, [1-9][0-9]* points\)" <<<"$loaded"; then
+		echo "FAIL: the results of a run stopped by hand do not load"
+		head -5 <<<"$loaded"
+		exit 1
+	fi
+	shots="$shots stopped"
+fi
 # typed into the picker's search as it opens: the Zener tile with the one model it matches, the
 # table with that search, and a double-click on its row places it
 run search "place/component;type:1N4742;click:0.307,0.33;dblclick:0.3,0.254"

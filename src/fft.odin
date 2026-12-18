@@ -96,17 +96,6 @@ spectrum_free :: proc(s: ^Spectrum) {
 	s^ = {}
 }
 
-@(private = "file")
-lower_bound :: proc(t: []f64, x: f64) -> int {
-	lo, hi := 0, len(t)
-	for lo < hi {
-		m := (lo + hi) / 2
-		if t[m] < x do lo = m + 1
-		else do hi = m
-	}
-	return lo
-}
-
 // value at time x (linear interpolation); i is a starting guess that is moved forward,
 // since the resampling walks through t in order
 @(private = "file")

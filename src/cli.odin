@@ -25,7 +25,7 @@ import "core:strings"
 
 // Command-line editing and queries, for scripts and AI agents: every command reads a
 // schematic, prints EDN (or JSON with --json), and edits the file in place (or writes -o).
-//   --check --get --set --add --remove --connect --do --list
+//   --check --get --set --add --remove --connect --set-panes --do --list
 
 CLI_HELP :: `editing and queries (output EDN; --json for JSON, --text for text; -o out.edn writes
 a copy instead of changing the file):
@@ -44,6 +44,9 @@ a copy instead of changing the file):
   vspice --connect <file> REF.PIN REF.PIN … [--net NAME]
                                            a wire when the pins line up with nothing between,
                                            else a net label on each pin
+  vspice --set-panes <file> "EXPR, EXPR" "EXPR" … [--plot tran|ac|dc|noise|fra]
+                                           the waveform panes saved with it: a pane per argument,
+                                           its traces separated by commas
   vspice --do <file> <action> [REF …]       a menu action without the GUI: edit/rotate edit/mirror
                                            edit/delete view/netlist sim/run file/export-netlist <out>
                                            sim/load-results (the last run's results, as --run lists
@@ -55,14 +58,16 @@ a copy instead of changing the file):
                                            without running again), by default in its results folder;
                                            parts: schematic waveforms simulation simulators
                                            measurements values parts netlist log
-  vspice --list symbols|actions|simulators
+  vspice --list symbols [text]|actions|simulators|models [kind]
+                                           text: the symbols whose name, description or
+                                           category has it; kind: the models of a kind
 pins: REF.NAME or REF.N (1 = the first pin); coordinates in schematic units (grid 16)
 exit codes: 0 ok, 1 problems found / run failed, 2 usage, 3 file error, 4 simulator missing
 `
 
 // Value flags take the next argument.
 @(private = "file")
-VALUE_FLAGS :: [?]string{"--at", "--rot", "--value", "--lib","--net", "--to", "-o", "--sim", "--csv", "--trace", "--parts"}
+VALUE_FLAGS :: [?]string{"--at", "--rot", "--value", "--lib","--net", "--to", "-o", "--sim", "--csv", "--trace", "--from", "--plot", "--parts", "--inputs", "--outputs", "--params"}
 
 @(private = "file")
 flag_value :: proc(args: []string, name: string) -> (string, bool) {
@@ -371,6 +376,7 @@ cli_add :: proc(path: string, args: []string) {
 		at = p
 	}
 	added := ""
+	wire: Maybe(Wire) // a wire: its ends in the reply, in place of at
 	switch lower(what) {
 	case "ground", "gnd":
 		append(&s.flags, Flag{name = strings.clone("0"), pos = at})
@@ -387,6 +393,7 @@ cli_add :: proc(path: string, args: []string) {
 		if len(pos) < 3 do cli_usage("--add <file> wire x1,y1 x2,y2")
 		a, b := parse_xy(pos[1]), parse_xy(pos[2])
 		append(&s.wires, Wire{a = a, b = b})
+		wire = Wire{a = a, b = b}
 		added = "wire"
 	case:
 		sym := symbol_find(what)
@@ -420,7 +427,11 @@ cli_add :: proc(path: string, args: []string) {
 	em_begin(); em_map()
 	em_key("file"); em_str(out)
 	em_key("added"); em_str(added)
-	em_key("at"); em_p(at)
+	if w, ok := wire.?; ok {
+		em_key("from"); em_p(w.a); em_key("to"); em_p(w.b)
+	} else {
+		em_key("at"); em_p(at)
+	}
 	if ci := find_comp(&s, added); ci >= 0 {em_key("part"); em_comp(&s, &ni, ci)}
 	em_map_end(); em_print()
 }
@@ -505,6 +516,53 @@ cli_export_pdf :: proc(path, out: string, args: []string) {
 	em_key("simulator"); em_str(sim.id)
 	if d.run.state != .Idle {em_key("run"); em_str(d.run.message)}
 	em_key("skipped"); em_strs(skipped)
+	em_map_end(); em_print()
+}
+
+// The analyses a waveform setup may show (plot_kind's).
+PANE_ANALYSES := []string{"tran", "ac", "dc", "noise", "fra"}
+
+// --set-panes <file> "V(in), V(out)" "I(R1)" … [--plot tran]: the waveform viewer's panes, saved
+// with the schematic as the GUI saves them (shown when it is opened and run, in the waveform
+// window and the PDF export): a pane per argument, its traces separated by commas. --plot: the
+// analysis they show. The other tabs, if any, are kept; this sets the one shown.
+@(private = "file")
+cli_set_panes :: proc(path: string, args: []string) {
+	CORRECT :: `Correct: --set-panes file.edn "V(in), V(out)" "I(R1)"`
+	s := cli_load(path)
+	panes := positional(args)
+	if len(panes) == 0 do cli_usage(tcat("--set-panes needs a pane. ", CORRECT))
+	d := headless_doc(&s)
+	wave_init(&d.wave)
+	doc_waves_load(d, s.waves)
+	wave_clear_panes(&d.wave)
+	d.wave.next_color = 0
+	if kind, ok := flag_value(args, "--plot"); ok {
+		known := false
+		for k in PANE_ANALYSES do if k == lower(kind) do known = true
+		if !known do cli_usage(tcat("--plot: no analysis \"", kind, "\" (", strings.join(PANE_ANALYSES, " ", context.temp_allocator), ")"))
+		set_str(&d.wave.plot_kind, lower(kind))
+	}
+	for text in panes {
+		p := Pane{auto_y = true}
+		for e in comma_split(text) {
+			if _, err := plot_check_expr(e, CORRECT); len(err) > 0 do cli_fail(EXIT_PROBLEMS, "trace", fmt.tprintf("\"%s\": %s", e, err))
+			pane_add_trace(&d.wave, &p, e)
+		}
+		append(&d.wave.panes, p)
+	}
+	s.waves = strings.clone(doc_waves_save(d))
+	out := cli_save(&s, path, args)
+	em_begin(); em_map()
+	em_key("file"); em_str(out)
+	em_key("plot"); em_str(d.wave.plot_kind)
+	em_key("panes"); em_vec()
+	for p in d.wave.panes {
+		em_vec()
+		for t in p.traces do em_str(t.expr)
+		em_vec_end()
+	}
+	em_vec_end()
 	em_map_end(); em_print()
 }
 
@@ -665,8 +723,11 @@ cli_list :: proc(args: []string) {
 	em_begin()
 	switch what {
 	case "symbols":
+		// a text narrows it: the symbols whose name, description or category has it
+		has := lower(pos[1]) if len(pos) > 1 else ""
 		em_vec()
 		for s in symbols_by_category() {
+			if len(has) > 0 && !strings.contains(lower(s.name), has) && !strings.contains(lower(s.desc), has) && !strings.contains(lower(s.category), has) do continue
 			symbol_ready(s)
 			em_map()
 			em_key("name"); em_str(s.name)
@@ -721,7 +782,7 @@ cli_list :: proc(args: []string) {
 			em_catalog_row(&r)
 		}
 		em_vec_end()
-	case: cli_usage("--list symbols|actions|simulators|models")
+	case: cli_usage("--list symbols [text]|actions|simulators|models [kind]")
 	}
 	em_print()
 }
@@ -765,8 +826,16 @@ cli_netlist_or_run :: proc(path: string, netlist_only: bool, args: []string, loa
 	meas_run(&r, &s, sim)
 	ratings_check(&r, &s, sim)
 	traces := flag_values(args, "--trace")
+	// the traces' window: --from, --to (time, frequency or sweep), else the whole run
+	from, to := math.NEG_INF_F64, math.INF_F64
+	for f in ([?]string{"--from", "--to"}) do if v, has := flag_value(args, f); has {
+		x, ok := parse_eng(v)
+		if !ok do cli_usage(tcat(f, ": \"", v, "\" is not a number (2m, 1.5k …)"))
+		if f == "--from" do from = x
+		else do to = x
+	}
 	stats := make([dynamic]Trace_Stat, context.temp_allocator)
-	for e in traces do append(&stats, cli_trace_stat(&r, &s, sim, e))
+	for e in traces do append(&stats, cli_trace_stat(&r, &s, sim, e, from, to))
 	for n in raw_notes_take() do append(&r.warnings, strings.clone(n))
 	if out_fmt == .Text {
 		for x in r.warnings do fmt.eprintln("warning:", x)
@@ -785,7 +854,8 @@ cli_netlist_or_run :: proc(path: string, netlist_only: bool, args: []string, loa
 				fmt.printfln("trace %s: %s", st.expr, st.err)
 				continue
 			}
-			fmt.printfln("trace %s (%s): min %s, max %s, last %s", st.expr, st.plot, fmt_eng(st.lo, st.unit), fmt_eng(st.hi, st.unit), fmt_eng(st.last, st.unit))
+			freq := fmt.tprintf(", frequency %s (%d cycles)", fmt_eng(st.freq, "Hz"), st.cycles) if st.cycles > 0 else ""
+			fmt.printfln("trace %s (%s): min %s, max %s, last %s%s", st.expr, st.plot, fmt_eng(st.lo, st.unit), fmt_eng(st.hi, st.unit), fmt_eng(st.last, st.unit), freq)
 		}
 		return
 	}
@@ -844,6 +914,10 @@ cli_netlist_or_run :: proc(path: string, netlist_only: bool, args: []string, loa
 				em_key("min"); em_num(st.lo)
 				em_key("max"); em_num(st.hi)
 				em_key("final"); em_num(st.last)
+				if st.cycles > 0 {
+					em_key("frequency"); em_num(st.freq)
+					em_key("cycles"); em_int(st.cycles)
+				}
 			}
 			em_map_end()
 		}
@@ -852,14 +926,16 @@ cli_netlist_or_run :: proc(path: string, netlist_only: bool, args: []string, loa
 	em_map_end(); em_print()
 }
 
-// One --trace: the range and last value of an expression on the analysis the viewer shows.
+// One --trace: the range and last value of an expression on the analysis the viewer shows,
+// between x = from and to; a transient's, its frequency too (cycles 0: none, signal_freq).
 Trace_Stat :: struct {
 	expr, plot, unit, err: string,
-	lo, hi, last:          f64,
+	lo, hi, last, freq:    f64,
+	cycles:                int,
 }
 
 @(private = "file")
-cli_trace_stat :: proc(r: ^Run, s: ^Schematic, sim: ^Simulator_Def, expr: string) -> Trace_Stat {
+cli_trace_stat :: proc(r: ^Run, s: ^Schematic, sim: ^Simulator_Def, expr: string, from, to: f64) -> Trace_Stat {
 	st := Trace_Stat{expr = expr}
 	if len(r.plots) == 0 {
 		st.err = "the run has no results"
@@ -891,13 +967,22 @@ cli_trace_stat :: proc(r: ^Run, s: ^Schematic, sim: ^Simulator_Def, expr: string
 		if res.im == nil || res.im[i] == 0 do return res.re[i]
 		return abs_c(res.re[i], res.im[i])
 	}
-	st.lo, st.hi = value(res, 0), value(res, 0)
-	for i in 0 ..< len(res.re) {
-		x := value(res, i)
-		st.lo = min(st.lo, x)
-		st.hi = max(st.hi, x)
+	x := plot_scale(&r.plots[idx])
+	n := 0
+	for i in 0 ..< len(res.re) do if x[i] >= from && x[i] <= to {
+		v := value(res, i)
+		st.lo = v if n == 0 else min(st.lo, v)
+		st.hi = v if n == 0 else max(st.hi, v)
+		st.last = v
+		n += 1
 	}
-	st.last = value(res, len(res.re) - 1)
+	if n == 0 {
+		st.err = fmt.tprintf("no points between %s and %s", fmt_eng(from, r.plots[idx].vecs[0].unit), fmt_eng(to, r.plots[idx].vecs[0].unit))
+		return st
+	}
+	if plot_kind(&r.plots[idx]) == "tran" && res.im == nil {
+		st.freq, st.cycles, _ = signal_freq(x, res.re, from, to)
+	}
 	return st
 }
 
@@ -910,37 +995,40 @@ cli_main :: proc(args: []string) -> bool {
 	}
 	switch cmd {
 	case "--new":
-		load_config()
+		load_config_once()
 		path := need_file(args)
 		if file_exists(path) && !has_flag(args, "--force") do cli_fail(EXIT_FILE, "exists", tcat(path, " exists (--force replaces it)"))
 		s: Schematic
 		if v, ok := flag_value(args[2:], "--sim"); ok do s.simulator = v
 		out := cli_save(&s, path, args[2:])
 		em_begin(); em_map(); em_key("file"); em_str(out); em_key("created"); em_bool(true); em_map_end(); em_print()
-	case "--check": load_config(); cli_check(need_file(args), args[2:])
-	case "--get": load_config(); cli_get(need_file(args), args[2:])
-	case "--set": load_config(); cli_set(need_file(args), args[2:])
-	case "--add": load_config(); cli_add(need_file(args), args[2:])
-	case "--remove": load_config(); cli_remove(need_file(args), args[2:])
-	case "--connect": load_config(); cli_connect(need_file(args), args[2:])
-	case "--do": load_config(); cli_do(need_file(args), args[2:])
-	case "--list": load_config(); cli_list(args[1:])
-	case "--run": load_config(); cli_netlist_or_run(need_file(args), false, args[2:])
-	case "--netlist": load_config(); cli_netlist_or_run(need_file(args), true, args[2:])
+	case "--check": load_config_once(); cli_check(need_file(args), args[2:])
+	case "--get": load_config_once(); cli_get(need_file(args), args[2:])
+	case "--set": load_config_once(); cli_set(need_file(args), args[2:])
+	case "--add": load_config_once(); cli_add(need_file(args), args[2:])
+	case "--remove": load_config_once(); cli_remove(need_file(args), args[2:])
+	case "--connect": load_config_once(); cli_connect(need_file(args), args[2:])
+	case "--set-panes": load_config_once(); cli_set_panes(need_file(args), args[2:])
+	case "--do": load_config_once(); cli_do(need_file(args), args[2:])
+	case "--list": load_config_once(); cli_list(args[1:])
+	case "--run": load_config_once(); cli_netlist_or_run(need_file(args), false, args[2:])
+	case "--netlist": load_config_once(); cli_netlist_or_run(need_file(args), true, args[2:])
+	case "--mcp": load_config_once(); mcp_main()
 	case:
 		// the commands that print text (cli_text.odin): errors as text too, unless asked otherwise
 		if !out_fmt_given do out_fmt = .Text
 		switch cmd {
-		case "--diagnostics", "--diag": load_config(); fmt.print(diagnostics_report())
-		case "--check-config": load_config(); cli_check_config()
-		case "--set-program": load_config(); cli_set_program(args)
-		case "--embed": load_config(); cli_embed(args)
-		case "--model-info": load_config(); cli_model_info(args)
-		case "--datasheet": load_config(); cli_datasheet(args)
-		case "--spice-model": load_config(); cli_spice_model(args)
-		case "--import-model", "--check-model": load_config(); cli_import_model(args)
-		case "--import-asc": load_config(); cli_import_asc(args)
-		case "--datasheet-model": load_config(); cli_datasheet_model(args)
+		case "--diagnostics", "--diag": load_config_once(); fmt.print(diagnostics_report())
+		case "--check-config": load_config_once(); cli_check_config()
+		case "--set-program": load_config_once(); cli_set_program(args)
+		case "--embed": load_config_once(); cli_embed(args)
+		case "--model-info": load_config_once(); cli_model_info(args)
+		case "--datasheet": load_config_once(); cli_datasheet(args)
+		case "--spice-model": load_config_once(); cli_spice_model(args)
+		case "--import-model", "--check-model": load_config_once(); cli_import_model(args)
+		case "--import-asc": load_config_once(); cli_import_asc(args)
+		case "--datasheet-model": load_config_once(); cli_datasheet_model(args)
+		case "--lua-template": load_config_once(); cli_lua_template(args)
 		case: return false
 		}
 	}
@@ -981,4 +1069,19 @@ cli_datasheet_model :: proc(args: []string) {
 		fmt.print(check_rows_text(rows[:]))
 		for r in rows do if len(r.fail) > 0 && r.fail != "not installed" do os.exit(EXIT_PROBLEMS)
 	}
+}
+
+// --lua-template <name> [--inputs "inp a:bool"] [--outputs "out"] [--params "gain=2"]: a new
+// Lua block's code from the boilerplate (as File › New Lua block makes it), printed: written
+// to <name>.lua and imported (--import-model), it is a part.
+cli_lua_template :: proc(args: []string) {
+	USAGE :: `usage: vspice --lua-template <name> [--inputs "inp a:bool n:int"] [--outputs "out"] [--params "gain=2 on=true"]`
+	pos := positional(args[1:])
+	if len(pos) != 1 do cli_usage(USAGE)
+	inputs, _ := flag_value(args, "--inputs")
+	outputs, _ := flag_value(args, "--outputs")
+	params, _ := flag_value(args, "--params")
+	text, err := lua_new_text(pos[0], inputs, outputs, params)
+	if len(err) > 0 do cli_fail(EXIT_PROBLEMS, "lua", err)
+	fmt.print(text)
 }

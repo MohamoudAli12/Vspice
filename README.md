@@ -165,6 +165,9 @@ Each item links to the place it is described.
 - **Reports and scripts:** [PDF export](docs/vspice_RG.md#47-pdf-export) and a
   [command line](docs/vspice_RG.md#8-command-line) that simulates, measures and edits
   schematics without the window.
+- **AI assistants:** an [MCP server](docs/vspice_RG.md#81-mcp-server) (`vspice --mcp`) with
+  which Claude, Cursor, VS Code and other AI clients build, check and simulate schematics and
+  make Lua blocks.
 
 ## Essential shortcuts
 

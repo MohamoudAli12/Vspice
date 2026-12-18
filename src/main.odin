@@ -37,8 +37,10 @@ usage:
                                            files of ngspice, Xyce, VACASK, LTspice ASCII) and tables
                                            (CSV, TSV, LTspice's text export), a tab each
   vspice --netlist <file> [--sim <id>]      print the netlist (id: ngspice, xyce, vacask, …)
-  vspice --run <file> [--sim <id>] [--csv out.csv]
-                                           simulate without the GUI and list (or save) the results
+  vspice --run <file> [--sim <id>] [--csv out.csv] [--trace EXPR]… [--from x] [--to x]
+                                           simulate without the GUI and list (or save) the results;
+                                           a trace's range, last value and frequency, between
+                                           --from and --to when given
   vspice --import-asc <in.asc> <out.edn>    convert an LTspice schematic
   vspice --import-model <file> … [--repair | --as-is]
                                            add SPICE model files (symbols for their subcircuits); a
@@ -68,6 +70,11 @@ usage:
   vspice --paths                            where settings, symbols, models and logs live
   vspice --diagnostics                      versions, paths and environment (for bug reports)
   vspice --check-config                     report problems in the settings, theme, shortcut and symbol files
+  vspice --lua-template <name> [--inputs "inp a:bool"] [--outputs "out"] [--params "gain=2"]
+                                           print a new Lua block's code to fill in (pins double
+                                           unless typed :int or :bool)
+  vspice --mcp                              an MCP server on stdin/stdout: AI clients (Claude, Cursor,
+                                           VS Code …) build, check and simulate schematics with it
   vspice --version | --help
 
 options: --log-level <debug|info|warning|error|fatal> (default info, or VSPICE_LOG),
@@ -82,6 +89,8 @@ app_settings_changed :: proc() {
 	if app_settings_changed_hook != nil do app_settings_changed_hook()
 }
 
+config_loaded: bool
+
 load_config :: proc() {
 	prefs_load()
 	settings_load()
@@ -90,6 +99,13 @@ load_config :: proc() {
 	symbols_load()
 	models_load()
 	shortcuts_load()
+	config_loaded = true
+}
+
+// The config loaded unless it is already (a command run by the MCP server, mcp.odin, in a fork
+// of its process: loaded there once).
+load_config_once :: proc() {
+	if !config_loaded do load_config()
 }
 
 main :: proc() {

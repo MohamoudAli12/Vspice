@@ -22,6 +22,7 @@ import "core:math"
 import os "core:os"
 import "core:strconv"
 import "core:strings"
+import "core:time"
 import rl "vendor:raylib"
 
 // The application: open schematics (tabs), the window layout, menus, toolbar, status bar
@@ -70,6 +71,10 @@ Doc :: struct {
 	wave:        Wave_View, // the waveforms of the shown tab (wave_tabs.odin)
 	wave_tabs:   [dynamic]Wave_Tab, // the waveform tabs (none: one); the shown one's view is in wave
 	wave_tab:    int,
+	// changed outside Vspice (doc_watch.odin)
+	disk_retried: bool, // its file could not be read: looked at once more
+	results_seen: i64, // its run folder when its results were last shown
+	file_waves:   string, // its waveform setup as its file has it (opened, saved): a reload takes the file's when it changed
 }
 
 Drag_Kind :: enum u8 {None, Pending, Move, Box, Pan, Comp_Text}
@@ -155,7 +160,7 @@ doc_free :: proc(d: ^Doc) {
 	for s in d.undo do delete(s)
 	for s in d.redo do delete(s)
 	delete(d.undo); delete(d.redo)
-	delete(d.path); delete(d.place_sym); delete(d.place_value); delete(d.place_lib); delete(d.place_text); delete(d.drag.base); delete(d.sim_override); delete(d.pdf_path)
+	delete(d.path); delete(d.place_sym); delete(d.place_value); delete(d.place_lib); delete(d.place_text); delete(d.drag.base); delete(d.sim_override); delete(d.pdf_path); delete(d.file_waves)
 	wave_free(&d.wave)
 	wave_tabs_free(d)
 	free(d)
@@ -200,6 +205,11 @@ doc_push_undo_text :: proc(d: ^Doc, text: string) {
 doc_restore :: proc(d: ^Doc, text: string) {
 	s, err := sch_from_edn(text)
 	if len(err) > 0 do return
+	doc_set_sch(d, s)
+}
+
+// The tab shows s (undo, redo, a reload from disk); its waveforms' traces kept.
+doc_set_sch :: proc(d: ^Doc, s: Schematic) {
 	waves := strings.clone(d.sch.waves)
 	sch_free(&d.sch)
 	d.sch = s
@@ -276,8 +286,10 @@ open_file :: proc(path: string) -> bool {
 	} else {
 		d.path = strings.clone(p)
 	}
+	doc_watch(d)
 	d.fitted = false
 	doc_waves_load(d, d.sch.waves)
+	set_str(&d.file_waves, d.sch.waves)
 	recent_add(p)
 	log.infof("opened %s%s", p, fmt.tprintf(" (%d warning(s))", len(warnings)) if len(warnings) > 0 else "")
 	for w in warnings do log.warn(w)
@@ -311,7 +323,12 @@ save_doc :: proc(d: ^Doc, path: string) -> bool {
 		message("Cannot save", tcat("Could not write ", path))
 		return false
 	}
-	if d.path != path do set_str(&d.path, path)
+	if d.path != path {
+		doc_unwatch(d)
+		set_str(&d.path, path)
+	}
+	doc_watch(d) // as Vspice wrote it
+	set_str(&d.file_waves, d.sch.waves)
 	d.dirty = false
 	recent_add(path)
 	pref_put("last-dir", dir_name(path))
@@ -332,6 +349,7 @@ recent_add :: proc(path: string) {
 doc_close :: proc(i: int) {
 	d := app.docs[i]
 	if l := wave_link_of(d.id); l != nil do wave_link_close(l)
+	doc_unwatch(d)
 	doc_free(d)
 	ordered_remove(&app.docs, i)
 	if len(app.docs) == 0 && !app.quitting do doc_new()
@@ -468,9 +486,16 @@ raw_results_poll :: proc() {
 	}
 }
 
+// A run of d ended: finished, failed, stopped by hand or by its timeout. Its waveform window, a
+// process of its own, is told; its files are its own, not a run made outside Vspice (doc_watch).
+run_ended :: proc(d: ^Doc) {
+	wave_link_run(d)
+	doc_results_shown(d)
+}
+
 on_run_done :: proc(d: ^Doc) {
 	r := &d.run
-	wave_link_run(d) // its waveform window, a process of its own
+	run_ended(d)
 	if r.state == .Failed {
 		// the simulator's log straight away, Vspice's summary of the error above it (a run
 		// stopped by hand, or one that never started, has no log to show)
@@ -671,6 +696,7 @@ run_action :: proc(name: string) {
 	case "sim/stop":
 		if d.run.state == .Running {
 			run_stop(&d.run)
+			run_ended(d)
 			status("simulation stopped")
 		} else if raw_busy() {
 			raw_stop()
@@ -1506,7 +1532,7 @@ waves_card_shown :: proc(d: ^Doc) -> bool {
 waves_subtitle :: proc(d: ^Doc) -> string {
 	switch d.run.state {
 	case .Running: return "simulating …"
-	case .Failed: return "the run failed"
+	case .Failed: return "stopped" if strings.has_prefix(d.run.message, "stopped") else "the run failed" // (run_stop's: by hand, its timeout)
 	case .Done:
 		n := wave_trace_count(&d.wave)
 		return fmt.tprintf("%d trace%s · %s", n, "" if n == 1 else "s", d.run.sim_name)
@@ -1644,6 +1670,7 @@ gui_main :: proc(files: []string) {
 		// a big raw file read in the background: its progress shown, its end seen
 		if raw_busy() do idle_redraw_at(rl.GetTime() + 0.1)
 		idle_wait() // sleeps while nothing happens; checks the config files
+		frame_start := time.tick_now()
 		raw_results_poll()
 		if viewer.on {
 			viewer_poll()
@@ -1672,7 +1699,10 @@ gui_main :: proc(files: []string) {
 				log.debugf("%s: results shown while it runs", doc_title(d))
 				wave_tabs_new_run(d)
 				if S.show_waves != .Never do app.show_waves = true
-			} else if appeared || changed do d.wave.dirty = true
+			} else if appeared || changed {
+				d.wave.dirty = true
+				if !appeared do d.wave.grown = true // its plots only have more points
+			}
 			if d.run.state == .Running do idle_redraw_at(rl.GetTime() + 0.1) // the elapsed time
 		}
 		fonts_refresh()
@@ -1702,6 +1732,8 @@ gui_main :: proc(files: []string) {
 		draw_tooltip()
 		ui_end_frame()
 		rl.EndDrawing()
+		// a frame that keeps the window from answering (a click in it can be lost): in the debug log
+		if ms := time.duration_milliseconds(time.tick_since(frame_start)); ms > 100 do log.debugf("frame took %.0f ms", ms)
 		if viewer.on do viewer_show_when_ready()
 		popouts_frame()
 		free_all(context.temp_allocator)

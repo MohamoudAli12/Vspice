@@ -674,7 +674,7 @@ run_live :: proc(r: ^Run) -> (appeared, changed: bool) {
 	for f in run_raw_files(r, st) {
 		known := make([dynamic]^Plot, context.temp_allocator)
 		for &p in r.plots do if p.file == f do append(&known, &p)
-		plots, err := raw_read(f, growing = true)
+		plots, err := raw_read(f)
 		for &p, i in plots {
 			if i < len(known) {
 				// a plot followed by another: its points end where the next begins

@@ -225,13 +225,17 @@ read_config_file :: proc(name, default_text: string) -> (text: string, path: str
 }
 
 // Watches config files and reloads them when they change on disk (reload; changed: with the
-// file's path, for files of a kind: the Lua blocks).
+// file's path, for files of a kind: the Lua blocks, open schematics, their run folders).
 Watched :: struct {
 	path:    string,
 	mtime:   i64,
 	reload:  proc(),
 	changed: proc(path: string),
+	stamp:   proc(path: string) -> i64, // what changes with it (nil: the file's modification time)
 }
+
+@(private = "file")
+watch_stamp :: proc(w: ^Watched) -> i64 {return w.stamp(w.path) if w.stamp != nil else file_mtime(w.path)}
 
 watched: [dynamic]Watched
 watch_next: f64
@@ -241,13 +245,34 @@ watch_file :: proc(path: string, reload: proc()) {
 		w.mtime = file_mtime(path)
 		return
 	}
-	append(&watched, Watched{strings.clone(path), file_mtime(path), reload, nil})
+	append(&watched, Watched{path = strings.clone(path), mtime = file_mtime(path), reload = reload})
 }
 
-// Watches a file whose change is handled with its path.
-watch_file_path :: proc(path: string, changed: proc(path: string)) {
-	for &w in watched do if w.path == path do return
-	append(&watched, Watched{strings.clone(path), file_mtime(path), nil, changed})
+// Watches a file (or what stamp says of a path: a folder's files) whose change is handled with
+// its path. Watched already: as it is now (Vspice wrote it itself).
+watch_file_path :: proc(path: string, changed: proc(path: string), stamp: proc(path: string) -> i64 = nil) {
+	for &w in watched do if w.path == path {
+		w.changed, w.stamp = changed, stamp
+		w.mtime = watch_stamp(&w)
+		return
+	}
+	append(&watched, Watched{path = strings.clone(path), changed = changed, stamp = stamp})
+	w := &watched[len(watched) - 1]
+	w.mtime = watch_stamp(w)
+}
+
+// No longer watched (a schematic's tab closed).
+watch_forget :: proc(path: string) {
+	for i := len(watched) - 1; i >= 0; i -= 1 do if watched[i].path == path {
+		delete(watched[i].path)
+		ordered_remove(&watched, i)
+	}
+}
+
+// Looked at again at the next check, changed or not (a file half written, a change that must
+// wait for a dialog to close).
+watch_again :: proc(path: string) {
+	for &w in watched do if w.path == path do w.mtime = -1
 }
 
 // Called every main-loop pass (also while idle); checks the files about twice a second.
@@ -255,13 +280,20 @@ watch_file_path :: proc(path: string, changed: proc(path: string)) {
 watch_poll :: proc(now: f64) -> (reloaded: bool) {
 	if now < watch_next do return
 	watch_next = now + 0.5
-	for &w in watched {
-		m := file_mtime(w.path)
+	// by index: a handler may watch more files
+	for i := 0; i < len(watched); i += 1 {
+		w := &watched[i]
+		m := watch_stamp(w)
 		if m != 0 && m != w.mtime {
 			w.mtime = m
-			log.infof("%s changed, reloading", w.path)
-			if w.reload != nil do w.reload()
-			else do w.changed(w.path)
+			path, reload, changed := w.path, w.reload, w.changed
+			if reload != nil {
+				log.infof("%s changed, reloading", path)
+				reload()
+			} else {
+				log.debugf("%s changed", path)
+				changed(path)
+			}
 			reloaded = true
 		}
 	}

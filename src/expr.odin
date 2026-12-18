@@ -382,6 +382,18 @@ is_func :: proc(n: string) -> bool {
 	return false
 }
 
+// Whether src calls the function name: the name (case ignored, not part of a longer one) then "(".
+expr_calls :: proc(src, name: string) -> bool {
+	s := lower(src)
+	for i := 0; i + len(name) <= len(s); i += 1 {
+		if s[i:i + len(name)] != name || (i > 0 && is_ident_char(s[i - 1])) do continue
+		j := i + len(name)
+		for j < len(s) && (s[j] == ' ' || s[j] == '\t') do j += 1
+		if j < len(s) && s[j] == '(' do return true
+	}
+	return false
+}
+
 @(private = "file")
 call_func :: proc(p: ^Parser, name: string, args: []Expr_Val) -> Expr_Val {
 	if name == "if" do return if_func(p, args)

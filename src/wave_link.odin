@@ -61,7 +61,6 @@ Link_Reader :: struct {
 // Reads what the pipe has (never waits). False when it has closed (the other process ended).
 link_read :: proc(lr: ^Link_Reader, f: ^os.File) -> bool {
 	if lr.eof do return false
-	tmp: [64 * 1024]u8
 	for {
 		has, err := os.pipe_has_data(f)
 		if err != nil {
@@ -69,13 +68,21 @@ link_read :: proc(lr: ^Link_Reader, f: ^os.File) -> bool {
 			return false
 		}
 		if !has do return true
-		n, rerr := os.read(f, tmp[:])
-		if n <= 0 || rerr != nil {
-			lr.eof = true
-			return false
-		}
-		append(&lr.buf, ..tmp[:n])
+		if !link_read_wait(lr, f) do return false
 	}
+}
+
+// Waits for what the pipe sends next, then reads it. False when it has closed.
+link_read_wait :: proc(lr: ^Link_Reader, f: ^os.File) -> bool {
+	if lr.eof do return false
+	tmp: [64 * 1024]u8
+	n, err := os.read(f, tmp[:])
+	if n <= 0 || err != nil {
+		lr.eof = true
+		return false
+	}
+	append(&lr.buf, ..tmp[:n])
+	return true
 }
 
 // The next whole message read (strings in the temp allocator).
@@ -99,6 +106,17 @@ link_next :: proc(lr: ^Link_Reader) -> (name, payload: string, ok: bool) {
 	payload = strings.clone(string(lr.buf[nl + 1:nl + 1 + n]), context.temp_allocator)
 	remove_range(&lr.buf, 0, nl + 1 + n)
 	return name, payload, true
+}
+
+// The next whole line read, without its end (in the temp allocator): a pipe of lines (the MCP
+// server's stdin, mcp.odin).
+link_next_line :: proc(lr: ^Link_Reader) -> (line: string, ok: bool) {
+	nl := -1
+	for b, i in lr.buf do if b == '\n' {nl = i; break}
+	if nl < 0 do return
+	line = strings.clone(strings.trim_right(string(lr.buf[:nl]), "\r"), context.temp_allocator)
+	remove_range(&lr.buf, 0, nl + 1)
+	return line, true
 }
 
 // Writes messages to a pipe from a thread of its own: a message is queued and the caller goes on.
@@ -659,7 +677,8 @@ viewer_message :: proc(name, payload: string) {
 	case "failed":
 		viewer.waiting = false
 		run_stop(&d.run) // (what was written so far stays shown)
-		status(tcat("the run failed: ", one_line(payload)), true)
+		if payload == "stopped" do status("simulation stopped") // (run_stop's message: stopped by hand)
+		else do status(tcat("the run failed: ", one_line(payload)), true)
 	case "trace": wave_add_trace(&d.wave, payload, false)
 	case "pane": wave_add_trace(&d.wave, payload, true)
 	case "fft": wave_add_fft(&d.wave, payload)

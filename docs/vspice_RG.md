@@ -30,7 +30,8 @@ Contents
    [models from datasheets](#64-models-from-datasheets),
    [copies in the schematic](#65-copies-in-the-schematic)
 7. [Simulator support](#7-simulator-support)
-8. [Command line](#8-command-line)
+8. [Command line](#8-command-line):
+   [MCP server](#81-mcp-server)
 
 ---
 
@@ -97,6 +98,7 @@ A message names the problem and gives a correct form:
 
 ```
 .meas tran|ac|dc NAME MAX|MIN|AVG|RMS|PP|INTEG EXPR [FROM=x] [TO=x]
+.meas tran NAME FREQ EXPR [FROM=x] [TO=x]
 .meas tran|ac|dc NAME FIND EXPR AT=x
 .meas tran|ac|dc NAME TRIG EXPR VAL=v [RISE=n|FALL=n|CROSS=n]
                       TARG EXPR VAL=v [RISE=n|FALL=n|CROSS=n]
@@ -108,6 +110,11 @@ Measures the results of a run. The results appear in the status bar, the viewer'
 - `x` is the analysis's first vector: time for `tran`, frequency for `ac`, the sweep for `dc`.
 - `MAX`, `MIN`, `AVG`, `RMS`, `PP` (peak to peak) and `INTEG` (integral) are taken over the
   expression, between `FROM` and `TO` when given.
+- `FREQ` gives a transient waveform's frequency between `FROM` and `TO` (or over the whole run):
+  the number of cycles between its first and last rising crossings of the level halfway
+  between its minimum and maximum there, divided by the time between them. It needs at least
+  two cycles. A short window shows the frequency at one moment, such as an FM carrier at an
+  audio peak.
 - `FIND … AT=x` interpolates linearly between the two nearest points. An `x` outside the run is
   an error.
 - `TRIG … TARG` gives the x from the trigger's crossing of its `VAL` to the target's. `RISE=n`,
@@ -119,6 +126,7 @@ Measures the results of a run. The results appear in the status bar, the viewer'
 .meas tran vmax MAX V(out)
 .meas tran vavg AVG V(out) FROM=5u TO=10u
 .meas tran v2us FIND V(out) AT=2u
+.meas tran fosc FREQ V(out) FROM=1m TO=2m
 .meas tran tdelay TRIG V(in) VAL=0.5 RISE=1 TARG V(out) VAL=0.5 RISE=1
 ```
 
@@ -898,7 +906,7 @@ vspice --waves [file.raw | file.csv …]      the waveform viewer by itself (§4
 Simulating
 vspice --netlist <file> [--sim <id>]        print the netlist (id: ngspice, xyce, vacask, …)
 vspice --run <file> [--sim <id>] [--csv out.csv] [--points] [--edn | --json | --text]
-vspice --run <file> --trace 'EXPR' [--trace 'EXPR' …]
+vspice --run <file> --trace 'EXPR' [--trace 'EXPR' …] [--from x] [--to x]
 vspice --check <file>                       problems that stop a run
 vspice --do <file> sim/load-results         the last run's results, as --run lists them
 vspice --do <file> file/export-pdf [out.pdf] [--sim <id>] [--parts PART,…] [--trace 'EXPR' …]
@@ -910,7 +918,9 @@ vspice --import-model <file> … [--repair | --as-is]
 vspice --check-model <file>                 a model file's faults and what --repair would do
 vspice --import-asc <in.asc> <out.edn>      convert an LTspice schematic
 vspice --list models [kind]                 the models by kind, with their ratings
-vspice --list symbols|actions|simulators
+vspice --list symbols [text]                the symbols (those whose name, description or
+                                           category has the text)
+vspice --list actions|simulators
 vspice --model-info <model> [field=value …] [--forget]
                                            give a model what its file does not state
                                            (fields: kind V I P R T F desc datasheet)
@@ -920,6 +930,9 @@ vspice --spice-model <file.edn> <REF> [--sim <id>]
 vspice --datasheet <file.edn> <REF> [--open]
                                            where a part's datasheet is (its own, else its model's)
 vspice --embed <file.edn> [--update]        store copies of what the schematic uses (§6.5)
+vspice --lua-template <name> [--inputs "inp a:bool"] [--outputs "out"] [--params "gain=2"]
+                                           a new Lua block's code to fill in (pins are double
+                                           unless typed :int or :bool)
 
 Editing a schematic (-o out.edn writes a copy instead of changing the file)
 vspice --new <file.edn> [--sim <id>] [--force]
@@ -934,6 +947,9 @@ vspice --add <file> directive|comment "<text>" [--at x,y]
 vspice --add <file> wire x1,y1 x2,y2
 vspice --remove <file> REF|wire:N|label:N|directive:N|comment:N …
 vspice --connect <file> REF.PIN REF.PIN … [--net NAME]
+vspice --set-panes <file> "EXPR, EXPR" "EXPR" … [--plot tran|ac|dc|noise|fra]
+                                           the waveform panes saved with it: a pane per
+                                           argument, its traces separated by commas
 vspice --do <file> <action> [REF …]         a menu action: edit/rotate edit/mirror edit/delete
                                            view/netlist sim/run file/export-netlist <out> …
 
@@ -943,13 +959,19 @@ vspice --paths                              where settings, symbols, models and 
 vspice --check-config                       problems in the settings, theme, shortcut and symbol files
 vspice --diagnostics                        versions, paths and environment, for bug reports
 vspice --version | --help
+
+AI assistants
+vspice --mcp                                an MCP server for AI clients (§8.1)
 ```
 
 **Output.** Queries and `--run` write EDN by default, JSON with `--json` and readable text with
 `--text`. `--run` gives the `.meas` results and the plots of the run. Without `--points`, each
 real vector gives its last value and range and each complex vector its last magnitude and phase;
 `--points` adds every value (EDN and JSON only). `--trace` gives an expression's range and last
-value. `--csv` writes the last analysis with traces to a CSV file, without one-point results.
+value; for a transient that has two or more cycles, its frequency too (as `.meas … FREQ`).
+`--from` and `--to` limit the traces to a part of the run: a time, frequency or sweep value
+(`--from 2.24m --to 2.26m`). `--csv` writes the last analysis with traces to a CSV file, without
+one-point results.
 
 **PDF export** writes the PDF of §4.7, by default into the run folder, with the traces saved with
 the schematic, its `.plot` traces and each `--trace`. `--parts` takes `schematic waveforms
@@ -969,3 +991,34 @@ simulator is missing.
 
 **Environment.** `VSPICE_CONFIG_DIR` (the config folder), `VSPICE_SCALE` (the UI scale),
 `VSPICE_EDITOR` (the program that opens settings files and Lua code).
+
+### 8.1 MCP server
+
+`vspice --mcp` lets an AI client (Claude, Cursor, VS Code, or any MCP client) build, check and
+simulate schematics. Add it to the client as a command, for example in Claude Code:
+
+```
+claude mcp add vspice -- vspice --mcp
+```
+
+or in a client's JSON settings:
+
+```json
+{ "mcpServers": { "vspice": { "command": "vspice", "args": ["--mcp"] } } }
+```
+
+The client then has a tool for each command above: making a schematic, placing and connecting
+parts, adding directives, checking, running and reading the results, importing models, and
+making Lua blocks. Relative paths are from the folder the client starts Vspice in.
+
+A schematic open in Vspice shows the client's changes as they are made, and the results of the
+runs it starts. Undo goes back to the schematic as it was. If the tab has changes you have not
+saved, Vspice asks before reloading it. This works for any program that changes the file, not
+only an AI client.
+
+When Vspice is rebuilt or reinstalled while the client is connected, the server switches to the
+new program before the next call (Linux, macOS and the BSDs; on Windows each call already runs
+the program file as it is). The client does not need restarting.
+
+An AI client can make Lua blocks only while `:simulation :lua-full-access` is `false` (the
+default), so the code it writes runs in the sandbox.

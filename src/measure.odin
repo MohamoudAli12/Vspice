@@ -24,6 +24,7 @@ import "core:strings"
 // needs its control language and does not work with a raw file in batch mode, so Vspice measures
 // itself, the same way for every simulator:
 //   .meas tran NAME MAX|MIN|AVG|RMS|PP|INTEG EXPR [FROM=x] [TO=x]
+//   .meas tran NAME FREQ EXPR [FROM=x] [TO=x]   (a transient's: its cycles per second, signal_freq)
 //   .meas tran NAME FIND EXPR AT=x
 //   .meas tran NAME TRIG EXPR VAL=v [RISE=n|FALL=n|CROSS=n] TARG EXPR VAL=v [RISE=n|FALL=n|CROSS=n]
 // tran, ac and dc name the analysis. x is the analysis's first vector (time, frequency, sweep).
@@ -141,7 +142,8 @@ meas_parse :: proc(args: string) -> (m: Meas, err: string) {
 	m.op = upper(t[2])
 	i := 3
 	switch m.op {
-	case "MAX", "MIN", "AVG", "RMS", "PP", "INTEG":
+	case "MAX", "MIN", "AVG", "RMS", "PP", "INTEG", "FREQ":
+		if m.op == "FREQ" && m.analysis != "tran" do return m, fmt.tprintf("FREQ measures a transient. Correct: .meas tran %s FREQ V(out) FROM=1m TO=2m", m.name)
 		m.expr, i = meas_expr(t, i)
 		for i < len(t) {
 			u := upper(t[i])
@@ -182,7 +184,7 @@ meas_parse :: proc(args: string) -> (m: Meas, err: string) {
 		if len(e2) > 0 do return m, e2
 		m.targ_val, m.targ_edge, m.targ_n, i = tv, tedge, tn, tnext
 	case:
-		return m, fmt.tprintf("\"%s\" is not a measurement (MAX MIN AVG RMS PP INTEG FIND TRIG). %s", t[2], MEAS_CORRECT)
+		return m, fmt.tprintf("\"%s\" is not a measurement (MAX MIN AVG RMS PP INTEG FREQ FIND TRIG). %s", t[2], MEAS_CORRECT)
 	}
 	if i < len(t) do return m, fmt.tprintf("\"%s\" is not part of the measurement. %s", t[i], MEAS_CORRECT)
 	if len(m.expr) == 0 do return m, fmt.tprintf("needs an expression. %s", MEAS_CORRECT)
@@ -212,27 +214,58 @@ meas_check :: proc(nl: ^Netlist, s: ^Schematic) {
 	}
 }
 
+// A crossing of level val in the given direction between points i and i + 1: where it is.
+cross_between :: proc(x, y: []f64, i: int, val: f64, edge: Meas_Edge) -> (t: f64, hit: bool) {
+	a, b := y[i], y[i + 1]
+	rising := a < val && b >= val
+	falling := a > val && b <= val
+	switch edge {
+	case .Rise: hit = rising
+	case .Fall: hit = falling
+	case .Cross: hit = rising || falling
+	}
+	if !hit do return 0, false
+	return x[i] + (val - a) * (x[i + 1] - x[i]) / (b - a), true
+}
+
 // The first crossing of level val in the given direction with index n, at or after x = after.
 meas_cross :: proc(x, y: []f64, val: f64, edge: Meas_Edge, n: int, after: f64) -> (t: f64, ok: bool) {
 	count := 0
 	for i in 0 ..< len(y) - 1 {
 		if x[i + 1] < after do continue
-		a, b := y[i], y[i + 1]
-		rising := a < val && b >= val
-		falling := a > val && b <= val
-		hit := rising || falling
-		switch edge {
-		case .Rise: hit = rising
-		case .Fall: hit = falling
-		case .Cross:
-		}
+		at, hit := cross_between(x, y, i, val, edge)
 		if !hit do continue
 		count += 1
-		if count == n {
-			return x[i] + (val - a) * (x[i + 1] - x[i]) / (b - a), true
-		}
+		if count == n do return at, true
 	}
 	return 0, false
+}
+
+// The frequency of a waveform between x = from and to: its rising crossings of the level halfway
+// between its min and max there (after it went below 40 % of the swing: noise on the level
+// is not a cycle), cycles from the first to the last over the time between them.
+signal_freq :: proc(x, y: []f64, from, to: f64) -> (f: f64, cycles: int, ok: bool) {
+	lo, hi := math.INF_F64, math.NEG_INF_F64
+	for i in 0 ..< len(y) do if x[i] >= from && x[i] <= to {
+		lo, hi = min(lo, y[i]), max(hi, y[i])
+	}
+	if !(hi > lo) do return 0, 0, false
+	level, arm := (lo + hi) / 2, lo + 0.4 * (hi - lo)
+	first, last: f64
+	n := 0
+	armed := false
+	for i in 0 ..< len(y) - 1 {
+		if x[i] < from || x[i + 1] > to do continue
+		if y[i] < arm do armed = true
+		at, hit := cross_between(x, y, i, level, .Rise)
+		if !hit || !armed do continue
+		armed = false
+		if n == 0 do first = at
+		last = at
+		n += 1
+	}
+	if n < 2 || last <= first do return 0, 0, false
+	return f64(n - 1) / (last - first), n - 1, true
 }
 
 // The values of a result as real numbers: the magnitude of a complex one.
@@ -326,6 +359,10 @@ meas_on_plot :: proc(m: ^Meas, p: ^Plot, sch: ^Schematic, sim: ^Simulator_Def) -
 			return fmt.tprintf("%s = %s", m.name, fmt_eng(sum / span, unit)), "", sum / span, unit
 		}
 		return fmt.tprintf("%s = %s", m.name, fmt_eng(math.sqrt(sq / span), unit)), "", math.sqrt(sq / span), unit
+	case "FREQ":
+		f, cycles, ok := signal_freq(x, y, m.from if m.has_from else x[0], m.to if m.has_to else x[len(x) - 1])
+		if !ok do return "", "fewer than 2 cycles to measure", 0, ""
+		return fmt.tprintf("%s = %s (%d cycles)", m.name, fmt_eng(f, "Hz"), cycles), "", f, "Hz"
 	case "FIND":
 		v, ok := meas_at(x, y, m.at)
 		if !ok do return "", fmt.tprintf("AT=%s is outside the run", fmt_eng(m.at, xunit)), 0, ""

@@ -37,6 +37,8 @@ Trace :: struct {
 	varies: bool, // its runs differ (V(in) of a fixed source is the same in every run)
 	label:  string, // the value of the run it shows, "R=1k", when it has runs (owned)
 	plot:   int, // that run's plot
+	y_cap:  int, // the values y's block has room for (a run being followed: y grows, series_resize)
+	mm, mm_ph: Minmax, // y and ph summed up, for drawing (minmax.odin)
 }
 
 // A trace in one run of a .step (owned).
@@ -44,6 +46,7 @@ Run_Curve :: struct {
 	x, y, ph: []f64,
 	label:    string, // the run's value, "R=2.2k"
 	plot:     int, // the run's plot (the runs in the legend in the order of the values)
+	mm, mm_ph: Minmax,
 }
 
 Pane :: struct {
@@ -125,6 +128,11 @@ Wave_View :: struct {
 	chosen:     bool, // the active pane picked by the user (a click, + Pane): new traces go into it as they are
 	plot_idx:   int,
 	plot_kind:  string,
+	// a run being followed (app.odin: run_live): grown says its plot only has more points, so
+	// wave_eval adds them to x and the traces instead of evaluating everything again
+	grown:      bool,
+	x_plot:     int, // the plot x is of (-1: none yet)
+	x_cap:      int, // the values x's block has room for (series_resize)
 	table:      int, // a table shown instead of the plots: TABLE_NONE, TABLE_MEAS or TABLE_VALUES
 	using axis: X_Axis,
 	swapped:    int, // pane whose axis is in `axis` (-1: the shared one)
@@ -155,6 +163,7 @@ wave_init :: proc(w: ^Wave_View) {
 	w.sel = SEL_NONE
 	w.hover = SEL_NONE
 	w.plot_idx = -1
+	w.x_plot = -1
 	w.swapped = -1
 }
 
@@ -221,8 +230,13 @@ wave_add_fft :: proc(w: ^Wave_View, expr: string) {
 trace_free_data :: proc(t: ^Trace) {
 	delete(t.y); delete(t.ph); delete(t.unit); delete(t.err)
 	t.y, t.ph, t.unit, t.err = nil, nil, "", ""
-	for c in t.runs {
+	t.y_cap = 0
+	minmax_free(&t.mm)
+	minmax_free(&t.mm_ph)
+	for &c in t.runs {
 		delete(c.x); delete(c.y); delete(c.ph); delete(c.label)
+		minmax_free(&c.mm)
+		minmax_free(&c.mm_ph)
 	}
 	delete(t.runs)
 	delete(t.label)
@@ -240,6 +254,12 @@ step_family :: proc(r: ^Run, idx: int) -> []int {
 	if i < 0 do return out[:]
 	for &p, k in r.plots do if k != idx && strings.has_prefix(p.name, name[:i + 2]) && plot_listed(&p) do append(&out, k)
 	return out[:]
+}
+
+// A trace of expr added to pane p of w (one being made), in w's next color.
+pane_add_trace :: proc(w: ^Wave_View, p: ^Pane, expr: string) {
+	append(&p.traces, Trace{expr = strings.clone(expr), color = w.next_color})
+	w.next_color += 1
 }
 
 wave_clear_panes :: proc(w: ^Wave_View) {
@@ -644,9 +664,12 @@ wave_new_run :: proc(w: ^Wave_View, r: ^Run, sch: ^Schematic, sim: ^Simulator_De
 	if plot_traces do wave_refit_plot_traces(w, r, sch, sim)
 }
 
-// Re-evaluates every trace against the current plot.
+// Re-evaluates every trace against the current plot. A plot that only has more points (a run
+// being followed, w.grown): its new points added to x, and to each trace that can be (tail_eval).
 wave_eval :: proc(w: ^Wave_View, d: ^Doc) {
 	w.dirty = false
+	grown := w.grown
+	w.grown = false
 	r := &d.run
 	if w.plot_idx < 0 || w.plot_idx >= len(r.plots) do return
 	plot := &r.plots[w.plot_idx]
@@ -659,10 +682,21 @@ wave_eval :: proc(w: ^Wave_View, d: ^Doc) {
 	others := step_family(r, w.plot_idx) if S.w_step_runs == .Together else nil
 	plot_load_for(plot, exprs[:], &d.sch, sim)
 	for k in others do plot_load_for(&r.plots[k], exprs[:], &d.sch, sim)
-	delete(w.x)
 	sc := plot.vecs[0]
-	w.x = make([]f64, len(plot_scale(plot)))
-	copy(w.x, plot_scale(plot))
+	xs := plot_scale(plot)
+	n_old := len(w.x)
+	// the same plot, longer: its points so far are those x has
+	tail := grown && w.x_plot == w.plot_idx && !plot.complex && len(others) == 0 && n_old > TAIL_OVERLAP && len(xs) >= n_old && xs[n_old - 1] == w.x[n_old - 1]
+	if tail {
+		series_resize(&w.x, &w.x_cap, len(xs), n_old)
+		copy(w.x[n_old:], xs[n_old:])
+	} else {
+		delete(w.x)
+		w.x = make([]f64, len(xs))
+		w.x_cap = len(xs)
+		copy(w.x, xs)
+	}
+	w.x_plot = w.plot_idx
 	set_str(&w.x_name, sc.name)
 	set_str(&w.x_unit, sc.unit)
 	w.complex = plot.complex
@@ -681,6 +715,7 @@ wave_eval :: proc(w: ^Wave_View, d: ^Doc) {
 		if p.fft != nil do fft_eval(w, &p, plot, d, sim)
 	}
 	for &p in w.panes do if p.fft == nil do for &t in p.traces {
+		if tail && len(t.y) == n_old && t.ph == nil && len(t.err) == 0 && tail_eval(&t, plot, n_old, &d.sch, sim) do continue
 		trace_free_data(&t)
 		res := expr_eval(t.expr, plot, &d.sch, sim)
 		if len(res.err) > 0 {
@@ -689,6 +724,7 @@ wave_eval :: proc(w: ^Wave_View, d: ^Doc) {
 			continue
 		}
 		t.y, t.ph, t.unit = trace_values(res)
+		t.y_cap = len(t.y)
 		if len(others) > 0 do t.label, t.plot = strings.clone(plot_step_label(plot)), w.plot_idx
 		for k in others {
 			rk := expr_eval(t.expr, &r.plots[k], &d.sch, sim)
@@ -705,6 +741,48 @@ wave_eval :: proc(w: ^Wave_View, d: ^Doc) {
 			if !t.varies do t.varies = curves_differ(plot_scale(plot), t.y, x, y)
 		}
 	}
+}
+
+// How deep d() may be nested for tail_eval to be exact. d() of a point needs its neighbours on
+// both sides: at the run's last points it had only those before them (its values there change
+// as points come), and the first points evaluated again have only those after them. So the last
+// TAIL_OVERLAP values are evaluated again, from TAIL_OVERLAP points before them.
+TAIL_OVERLAP :: 4
+
+// The values of a real trace at the points plot has beyond its first n_old (those t.y has),
+// added to t.y, its last TAIL_OVERLAP made again: its expression evaluated over those points
+// only, from 2·TAIL_OVERLAP before them. False, nothing changed, when it cannot be: int() (its
+// value at a point is a sum over every point before it), or a vector it reads that does not have
+// all the plot's points.
+tail_eval :: proc(t: ^Trace, plot: ^Plot, n_old: int, sch: ^Schematic, sim: ^Simulator_Def) -> bool {
+	if expr_calls(t.expr, "int") do return false
+	n := len(plot_scale(plot))
+	from := n_old - 2 * TAIL_OVERLAP
+	if from < 0 do return false
+	used := make([dynamic]int, context.temp_allocator)
+	append(&used, 0)
+	if len(expr_vectors(t.expr, plot, sch, sim, &used)) > 0 do return false
+	for k in used do if len(plot.vecs[k].re) < n do return false
+	// the plot from point `from` on: its vectors' values from there (those it reads have them),
+	// none of them to be read from the file (pending: the file is still being written)
+	part := plot^
+	part.vecs = make([dynamic]Vec, len(plot.vecs), context.temp_allocator)
+	for v, k in plot.vecs {
+		part.vecs[k] = v
+		part.vecs[k].re = v.re[from:n] if len(v.re) >= n else nil
+		part.vecs[k].im = nil
+		part.vecs[k].pending = false
+	}
+	part.npoints, part.partial, part.avail, part.live = n - from, false, 0, nil
+	res := expr_eval(t.expr, &part, sch, sim)
+	defer {
+		delete(res.re); delete(res.im); delete(res.unit); delete(res.err)
+	}
+	if len(res.err) > 0 || res.im != nil || len(res.re) != n - from do return false
+	series_resize(&t.y, &t.y_cap, n, n_old)
+	copy(t.y[n_old - TAIL_OVERLAP:], res.re[TAIL_OVERLAP:])
+	minmax_changed(&t.mm, n_old - TAIL_OVERLAP)
+	return true
 }
 
 // Whether curve 1 leaves curve 0 anywhere (by more than a millionth of curve 0's span), at up to
@@ -832,9 +910,16 @@ nice_step :: proc(span: f64, n: int) -> f64 {
 	return s * b
 }
 
-data_range :: proc(xs, ys: []f64, x0, x1: f64) -> (lo, hi: f64, ok: bool) {
-	lo, hi = math.INF_F64, -math.INF_F64
+// The range of ys over x0 … x1 (and the points just outside it, so that lines leaving it count);
+// mm: ys summed up (minmax.odin), used when xs is sorted.
+data_range :: proc(xs, ys: []f64, mm: ^Minmax, x0, x1: f64) -> (lo, hi: f64, ok: bool) {
 	n := min(len(xs), len(ys))
+	if mm != nil && n > 1 && xs[n - 1] >= xs[0] {
+		minmax_extend(mm, ys)
+		i0, i1 := view_range(xs[:n], x0, x1)
+		return minmax_range(mm, ys, i0, i1 + 1)
+	}
+	lo, hi = math.INF_F64, -math.INF_F64
 	for i in 0 ..< n {
 		if xs[i] < x0 || xs[i] > x1 {
 			// keep the neighbours of the window so lines leaving it count
@@ -918,8 +1003,8 @@ draw_phase_plot :: proc(w: ^Wave_View, p: ^Pane, r: Rect, fsz: f32, pi: int) {
 		if t.hidden || t.ph == nil do continue
 		wid := S.w_line_width
 		if w.sel.pane == pi && w.sel.trace == ti do wid = S.w_line_hover
-		for c, j in t.runs do if c.ph != nil do polyline(trace_points(w, c.ph, r, p.p0, p.p1, xs_in = c.x), wid * RUN_WIDTH, run_color(p, &t, j))
-		polyline(trace_points(w, t.ph, r, p.p0, p.p1), wid, trace_color(t.color))
+		for &c, j in t.runs do if c.ph != nil do polyline(trace_points(w, c.ph, &c.mm_ph, r, p.p0, p.p1, xs_in = c.x), wid * RUN_WIDTH, run_color(p, &t, j))
+		polyline(trace_points(w, t.ph, &t.mm_ph, r, p.p0, p.p1), wid, trace_color(t.color))
 	}
 	pop_clip()
 	draw_text("phase", r.x + 6, r.y + 3, th.muted, fsz)
@@ -969,6 +1054,12 @@ trace_run :: proc(w: ^Wave_View, t: ^Trace, k: int) -> (x, y, ph: []f64, label: 
 	if k < 1 || k > len(t.runs) do return w.x, t.y, t.ph, t.label
 	c := &t.runs[k - 1]
 	return c.x, c.y, c.ph, c.label
+}
+
+// The summaries (minmax.odin) of run k of t's values and phase, as trace_run gives them.
+trace_run_minmax :: proc(t: ^Trace, k: int) -> (y, ph: ^Minmax) {
+	if k < 1 || k > len(t.runs) do return &t.mm, &t.mm_ph
+	return &t.runs[k - 1].mm, &t.runs[k - 1].mm_ph
 }
 
 trace_run_count :: proc(t: ^Trace) -> int {return 1 + len(t.runs)}
@@ -1118,73 +1209,69 @@ pane_set_y :: proc(p: ^Pane, y0, y1: f64) {
 	p.y_fixed = false
 }
 
-// Screen points of a trace, min/max per pixel column when there are many.
+// The points of a sorted xs in view (x0 … x1), with one more on each side so that lines leaving
+// the view are drawn: i0 … i1, both in.
 @(private = "file")
-// xs_in: the x values of another run of a .step (nil: the plot's).
-trace_points :: proc(w: ^Wave_View, ys_in: []f64, pr: Rect, y0_in, y1_in: f64, lg := false, xs_in: []f64 = nil) -> []rl.Vector2 {
+view_range :: proc(xs: []f64, x0, x1: f64) -> (i0, i1: int) {
+	n := len(xs)
+	i0 = max(lower_bound(xs, x0) - 1, 0)
+	i1 = lower_bound(xs, x1)
+	if i1 < n && xs[i1] == x1 do i1 += 1
+	return i0, min(i1, n - 1)
+}
+
+// Screen points of a trace, min/max per pixel column when there are many: those of a column from
+// mm (ys summed up, minmax.odin), so that a trace of millions of points costs about what one of
+// a few thousand does. xs_in: the x values of another run of a .step (nil: the plot's).
+@(private = "file")
+trace_points :: proc(w: ^Wave_View, ys: []f64, mm: ^Minmax, pr: Rect, y0_in, y1_in: f64, lg := false, xs_in: []f64 = nil) -> []rl.Vector2 {
 	xs := xs_in if xs_in != nil else w.x
-	ys, y0, y1 := ys_in, y0_in, y1_in
-	// a logarithmic axis: the values on its scale (0 and below far under the plot, clipped)
-	if lg {
-		t := make([]f64, len(ys_in), context.temp_allocator)
-		for v, i in ys_in do t[i] = yv(v, true) if !math.is_nan(v) else v
-		ys, y0, y1 = t, yv(y0_in, true), yv(y1_in, true)
-	}
+	// a logarithmic axis: the values on its scale (0 and below far under the plot, clipped); yv
+	// keeps their order, so a column's min and max are those of its values
+	y0, y1 := yv(y0_in, lg), yv(y1_in, lg)
 	n := min(len(xs), len(ys))
 	a, b := xv(w, w.x0), xv(w, w.x1)
 	sx := f64(pr.w) / (b - a) if b != a else 1
 	sy := f64(pr.h) / (y1 - y0) if y1 != y0 else 1
 	X :: proc(w: ^Wave_View, x, a, sx: f64, pr: Rect) -> f32 {return pr.x + f32((xv(w, x) - a) * sx)}
-	Y :: proc(y, y0, sy: f64, pr: Rect) -> f32 {
-		v := f64(pr.y + pr.h) - (y - y0) * sy
+	Y :: proc(y, y0, sy: f64, pr: Rect, lg: bool) -> f32 {
+		v := f64(pr.y + pr.h) - (yv(y, lg) - y0) * sy
 		return f32(clamp(v, -1e5, 1e5))
 	}
 	out := make([dynamic]rl.Vector2, 0, min(n, int(pr.w) * 4 + 8), context.temp_allocator)
-	// visible index range (+ one each side)
+	if n == 0 do return out[:]
 	i0, i1 := 0, n - 1
 	monotonic := n > 1 && xs[n - 1] >= xs[0]
-	if monotonic {
-		for i0 < n - 1 && xs[i0 + 1] < w.x0 do i0 += 1
-		for i1 > 0 && xs[i1 - 1] > w.x1 do i1 -= 1
-	}
+	if monotonic do i0, i1 = view_range(xs[:n], w.x0, w.x1)
 	if i1 < i0 do return out[:]
 	if !S.w_decimate || (i1 - i0) < int(pr.w) * 3 || !monotonic {
 		for i in i0 ..= i1 {
 			if math.is_nan(ys[i]) do continue
-			append(&out, rl.Vector2{X(w, xs[i], a, sx, pr), Y(ys[i], y0, sy, pr)})
+			append(&out, rl.Vector2{X(w, xs[i], a, sx, pr), Y(ys[i], y0, sy, pr, lg)})
 		}
 		return out[:]
 	}
-	col: f64 = -1e9
-	mn, mx: f64
-	first, last: f64
-	flush :: proc(out: ^[dynamic]rl.Vector2, cx: f32, first, mn, mx, last: f64, y0, sy: f64, pr: Rect) {
-		Y :: proc(y, y0, sy: f64, pr: Rect) -> f32 {return f32(clamp(f64(pr.y + pr.h) - (y - y0) * sy, -1e5, 1e5))}
-		append(out, rl.Vector2{cx, Y(first, y0, sy, pr)})
-		if first < last {
-			append(out, rl.Vector2{cx, Y(mn, y0, sy, pr)}, rl.Vector2{cx, Y(mx, y0, sy, pr)})
-		} else {
-			append(out, rl.Vector2{cx, Y(mx, y0, sy, pr)}, rl.Vector2{cx, Y(mn, y0, sy, pr)})
+	minmax_extend(mm, ys)
+	// column by column: its points are those up to the first whose x is on the next column
+	for i := i0; i <= i1; {
+		c := math.floor(f64(X(w, xs[i], a, sx, pr)))
+		j := i + 1 + lower_bound(xs[i + 1:i1 + 1], xi(w, a + (c + 1 - f64(pr.x)) / sx))
+		lo, hi, ok := minmax_range(mm, ys, i, j)
+		if ok {
+			first, last := ys[i], ys[j - 1]
+			if math.is_nan(first) || math.is_inf(first) do first = lo
+			if math.is_nan(last) || math.is_inf(last) do last = hi
+			cx := f32(c) + 0.5
+			append(&out, rl.Vector2{cx, Y(first, y0, sy, pr, lg)})
+			if first < last {
+				append(&out, rl.Vector2{cx, Y(lo, y0, sy, pr, lg)}, rl.Vector2{cx, Y(hi, y0, sy, pr, lg)})
+			} else {
+				append(&out, rl.Vector2{cx, Y(hi, y0, sy, pr, lg)}, rl.Vector2{cx, Y(lo, y0, sy, pr, lg)})
+			}
+			append(&out, rl.Vector2{cx, Y(last, y0, sy, pr, lg)})
 		}
-		append(out, rl.Vector2{cx, Y(last, y0, sy, pr)})
+		i = j
 	}
-	cx: f32
-	for i in i0 ..= i1 {
-		y := ys[i]
-		if math.is_nan(y) do continue
-		px := X(w, xs[i], a, sx, pr)
-		c := math.floor(f64(px))
-		if c != col {
-			if col > -1e9 do flush(&out, cx, first, mn, mx, last, y0, sy, pr)
-			col = c
-			cx = f32(c) + 0.5
-			mn, mx, first = y, y, y
-		}
-		mn = min(mn, y)
-		mx = max(mx, y)
-		last = y
-	}
-	if col > -1e9 do flush(&out, cx, first, mn, mx, last, y0, sy, pr)
 	return out[:]
 }
 
@@ -1365,22 +1452,22 @@ paint_waves :: proc(d: ^Doc, body: Rect, fsz: f32, live: bool) {
 			lo, hi := math.INF_F64, -math.INF_F64
 			rlo, rhi := math.INF_F64, -math.INF_F64
 			plo, phi := math.INF_F64, -math.INF_F64
-			for t in p.traces {
+			for &t in p.traces {
 				if t.hidden || t.y == nil do continue
-				if a, b, ok := data_range(w.x, t.y, w.x0, w.x1); ok {
+				if a, b, ok := data_range(w.x, t.y, &t.mm, w.x0, w.x1); ok {
 					if axes.dual && t.unit == axes.right {rlo = min(rlo, a); rhi = max(rhi, b)}
 					else {lo = min(lo, a); hi = max(hi, b)}
 				}
 				if t.ph != nil {
-					if a, b, ok := data_range(w.x, t.ph, w.x0, w.x1); ok {plo = min(plo, a); phi = max(phi, b)}
+					if a, b, ok := data_range(w.x, t.ph, &t.mm_ph, w.x0, w.x1); ok {plo = min(plo, a); phi = max(phi, b)}
 				}
 				// the other runs of a .step: all of them in view
-				for c in t.runs {
-					if a, b, ok := data_range(c.x, c.y, w.x0, w.x1); ok {
+				for &c in t.runs {
+					if a, b, ok := data_range(c.x, c.y, &c.mm, w.x0, w.x1); ok {
 						if axes.dual && t.unit == axes.right {rlo = min(rlo, a); rhi = max(rhi, b)}
 						else {lo = min(lo, a); hi = max(hi, b)}
 					}
-					if c.ph != nil do if a, b, ok := data_range(c.x, c.ph, w.x0, w.x1); ok {plo = min(plo, a); phi = max(phi, b)}
+					if c.ph != nil do if a, b, ok := data_range(c.x, c.ph, &c.mm_ph, w.x0, w.x1); ok {plo = min(plo, a); phi = max(phi, b)}
 				}
 			}
 			if lo > hi {lo, hi = -1, 1}
@@ -1478,11 +1565,12 @@ paint_waves :: proc(d: ^Doc, body: Rect, fsz: f32, live: bool) {
 				sel := w.sel.pane == pi && w.sel.trace == ti && (w.sel.run == k || !named)
 				hov := w.hover.pane == pi && w.hover.trace == ti && (w.hover.run == k || !named)
 				if live && (sel || hov) do wid = S.w_line_hover
-				pts := trace_points(w, ry, plot, ty0, ty1, tlg, rx)
+				mm, mm_ph := trace_run_minmax(&t, k)
+				pts := trace_points(w, ry, mm, plot, ty0, ty1, tlg, rx)
 				if len(pts) >= 2 do polyline(pts, wid, col)
 				else if len(pts) == 1 do disc(pts[0], wid, col)
 				if rph != nil && bode && !split {
-					pp := trace_points(w, rph, plot, p.p0, p.p1, xs_in = rx)
+					pp := trace_points(w, rph, mm_ph, plot, p.p0, p.p1, xs_in = rx)
 					if S.w_phase_dashed do dash_line(pp, wid * 0.8, col)
 					else do polyline(pp, wid * 0.8, col)
 				}
@@ -2634,10 +2722,7 @@ wave_load_setup :: proc(w: ^Wave_View, text: string) {
 				f.ax.log_x = edn_bool(pane, "log", f.ax.log_x)
 				p.fft = f
 			} else if pane.kind != .Map && !edn_is_coll(pane) do continue
-			for t in list.items do if t.kind == .String {
-				append(&p.traces, Trace{expr = strings.clone(t.s), color = w.next_color})
-				w.next_color += 1
-			}
+			for t in list.items do if t.kind == .String do pane_add_trace(w, &p, t.s)
 			append(&w.panes, p)
 		}
 	}

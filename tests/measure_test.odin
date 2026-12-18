@@ -148,6 +148,36 @@ measurements :: proc(t: ^testing.T) {
 	testing.expect(t, strings.contains(e3, "outside"), e3)
 }
 
+// FREQ and signal_freq: a sine whose frequency steps from 1 kHz to 2 kHz at 10 ms, with a ripple
+// at 50 kHz that crosses the mid level many times near each crossing
+@(test)
+signal_frequency :: proc(t: ^testing.T) {
+	N :: 20000
+	x := make([]f64, N, context.temp_allocator)
+	y := make([]f64, N, context.temp_allocator)
+	ph := 0.0
+	for i in 0 ..< N {
+		x[i] = f64(i) * 1e-6 // 20 ms
+		f: f64 = 1e3 if x[i] < 10e-3 else 2e3
+		if i > 0 do ph += 2 * math.PI * f * 1e-6
+		y[i] = 2 + math.sin(ph) + 0.02 * math.sin(2 * math.PI * 50e3 * x[i])
+	}
+	f1, n1, ok1 := C.signal_freq(x, y, 0, 10e-3)
+	testing.expectf(t, ok1 && abs(f1 - 1e3) < 1, "the first half: %v Hz (%d cycles)", f1, n1)
+	f2, n2, ok2 := C.signal_freq(x, y, 12e-3, 20e-3)
+	testing.expectf(t, ok2 && abs(f2 - 2e3) < 2 && n2 >= 14, "the second half: %v Hz (%d cycles)", f2, n2)
+	_, _, ok3 := C.signal_freq(x, y, 0, 1.5e-3)
+	testing.expect(t, !ok3, "fewer than 2 cycles: no frequency")
+	_, _, ok4 := C.signal_freq(x, make([]f64, N, context.temp_allocator), 0, 1)
+	testing.expect(t, !ok4, "a flat line: no frequency")
+
+	m, err := C.meas_parse("tran f FREQ V(out) FROM=12m")
+	testing.expect_value(t, err, "")
+	testing.expect(t, m.op == "FREQ" && m.has_from && !m.has_to)
+	_, e2 := C.meas_parse("ac f FREQ V(out)")
+	testing.expect(t, strings.contains(e2, "FREQ measures a transient"), e2)
+}
+
 // The .meas results of a run go to the measurement table, and Tab reaches the table.
 @(test)
 meas_table :: proc(t: ^testing.T) {
