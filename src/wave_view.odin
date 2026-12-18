@@ -2185,19 +2185,17 @@ draw_wave_header :: proc(d: ^Doc, r: Rect, bar := true) {
 		append(&names, n)
 		if w.table == TABLE_NONE && (pi == w.plot_idx || slice.contains(family, w.plot_idx)) do sel = k
 	}
-	// the tables, after the plots
+	// the values' table, after the plots (the measurements have a button of their own)
 	kinds := make([dynamic]int, context.temp_allocator)
-	if len(d.run.meas_rows) > 0 {
-		append(&names, "Measurements")
-		append(&kinds, TABLE_MEAS)
-	}
 	if len(wave_value_rows(&d.run)) > 0 {
 		append(&names, "Values")
 		append(&kinds, TABLE_VALUES)
 	}
 	if w.table != TABLE_NONE do for kind, k in kinds do if kind == w.table do sel = len(listed) + k
 	if len(names) > 0 {
-		cr := cut_left(&b, min(300 * ui_scale, b.w / 2))
+		cr := cut_left(&b, min(300 * ui_scale, b.w / 3))
+		// a pick leaves the measurements, also of the analysis they were shown over
+		if w.table == TABLE_MEAS && ui.popup_result_id == id_of("wave.plot") && ui.popup_result >= 0 do w.table = TABLE_NONE
 		if combo("wave.plot", cr, names[:], &sel) {
 			if sel >= len(listed) {
 				w.table = kinds[sel - len(listed)]
@@ -2211,6 +2209,14 @@ draw_wave_header :: proc(d: ^Doc, r: Rect, bar := true) {
 			}
 		}
 		cut_left(&b, 6)
+	}
+	// the .meas results, next to the analysis: their table in place of the plots, and back
+	if len(d.run.meas_rows) > 0 {
+		label, on := "Measurements", w.table == TABLE_MEAS
+		if tool_button("wave.meas", cut_left(&b, text_w(label) + 16), label, true, on, "The .meas results in place of the plots (again: back to the plots)") do w.table = TABLE_NONE if on else TABLE_MEAS
+		cut_left(&b, 6)
+	}
+	if len(names) > 0 {
 		// a results file: its signals in a list, a pick plots one (or takes it away again)
 		if viewer_results_doc(d) && w.table == TABLE_NONE && w.plot_idx >= 0 && w.plot_idx < len(d.run.plots) {
 			sigs := plot_signals(&d.run.plots[w.plot_idx])
@@ -2230,7 +2236,7 @@ draw_wave_header :: proc(d: ^Doc, r: Rect, bar := true) {
 			}
 			cut_left(&b, 6)
 		}
-	} else if bar {
+	} else if bar && len(d.run.meas_rows) == 0 {
 		// (in the card's header its subtitle says so)
 		text_in(cut_left(&b, 200 * ui_scale), "no results yet", th.muted, 0, fsz)
 	}

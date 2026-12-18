@@ -45,6 +45,8 @@ are tagged by year and month, with a letter for each release in the month
 - Capacitors that lose capacitance with DC bias; a temperature coefficient for resistors
 
 ### Changed
+- *Measurements* is a button next to the analysis selector in the waveform view, no longer an
+  entry in its drop-down
 - Waveforms with millions of points are drawn faster, also while the simulation is running
 - The waveform window opens at once: one is kept ready, hidden, once there are results
   (`:spare-window` under `:waveform` in settings.edn), and it appears placed and drawn; the

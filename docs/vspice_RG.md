@@ -105,7 +105,7 @@ A message names the problem and gives a correct form:
 ```
 
 Measures the results of a run. The results appear in the status bar, the viewer's
-**Measurements** table and the command line's output.
+**Measurements** table (the button next to the analysis) and the command line's output.
 
 - `x` is the analysis's first vector: time for `tran`, frequency for `ac`, the sweep for `dc`.
 - `MAX`, `MIN`, `AVG`, `RMS`, `PP` (peak to peak) and `INTEG` (integral) are taken over the
