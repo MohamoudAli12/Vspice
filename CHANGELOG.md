@@ -72,6 +72,7 @@ are tagged by year and month, with a letter for each release in the month
   closely; what the datasheet does not give is left out of the model and listed in the report.
   Fit a sheet from an earlier version again
 - Several datasheet sheets and symbols can be open at once, each in its own tab
+- *Back* in the model list returns to the parts picker, with its search as you left it
 
 ### Fixed
 - Dialogs grow with the text size (`:font-size`), and long titles no longer run out of them

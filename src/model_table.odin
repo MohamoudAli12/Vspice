@@ -37,6 +37,7 @@ Col :: enum u8 {Name, Kind, V, I, P, R, T, F, Desc, File}
 @(private = "file")
 mt: struct {
 	place:     bool, // a pick places a part; else it is the part editor's value
+	picker:    bool, // placing: opened from the parts picker's dialog, which Back and Cancel show again
 	title:     string,
 	sym:       string, // the part editor's symbol: its models only
 	family:    string, // placing: the family shown
@@ -68,6 +69,7 @@ mt: struct {
 model_table_open_place :: proc(family, kind, search: string, builtin: bool) {
 	mt_reset()
 	mt.place, mt.builtin = true, builtin
+	mt.picker = app.dlg.kind == .Part_Picker && cur_popout == nil
 	mt.family = strings.clone(family, mt_alloc())
 	mt.title = strings.concatenate({family, ": pick a model to place"}, mt_alloc())
 	set_str(&mt.search, search)
@@ -330,7 +332,13 @@ draw_model_table :: proc(d: ^Doc) {
 		mt.sel = strings.clone(sel_c, mt_alloc())
 	}
 	b := dialog_frame(1040, 680)
-	text_in(cut_top(&b, fs(1.1) + 10), mt.title, th.fg, 0, fs(1.1), 0)
+	tr := cut_top(&b, fs(1.1) + 10)
+	back := false
+	if mt.place && (mt.picker || cur_popout != nil) {
+		back = button("mt.back", cut_left(&tr, text_w("Back") + fs() * 2.5 + 12), "Back", tip = "Back to the parts, as you left them (Esc)", icon = .Back)
+		cut_left(&tr, 10)
+	}
+	text_in(tr, mt.title, th.fg, 0, fs(1.1), 0)
 	cut_top(&b, 6)
 	// search and kind
 	top := cut_top(&b, fs() + 12)
@@ -494,7 +502,7 @@ draw_model_table :: proc(d: ^Doc) {
 	if picked && sel_row != nil do res = 1
 	// what was typed in the editor and not saved is kept with the model placed or used
 	if res > 0 && sel_row != nil && mt.ed_key == sel_row.key && mt_dirty(sel_row) do mt_save(sel_row)
-	if res < 0 {
+	if res < 0 || back {
 		mt_close()
 		return
 	}
@@ -518,11 +526,12 @@ fmt_count :: proc(shown, all: int) -> string {
 	return tcat(fmt.tprint(shown), " of ", fmt.tprint(all), " models")
 }
 
-// Cancel: back to the part's editor when it opened the table.
+// Back, Cancel: to what opened the table, the part's editor or the parts picker.
 @(private = "file")
 mt_close :: proc() {
 	if mt.place {
 		dialog_close()
+		if mt.picker do dialog_open(.Part_Picker)
 		return
 	}
 	app.dlg.kind = .Part_Edit

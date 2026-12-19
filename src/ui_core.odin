@@ -718,7 +718,7 @@ tooltip :: proc(id: u64, text: string) {
 // ---------------------------------------------------------------------------
 // Widgets
 
-button :: proc(id_s: string, r: Rect, text: string, enabled := true, primary := false, selected := false, tip := "") -> bool {
+button :: proc(id_s: string, r: Rect, text: string, enabled := true, primary := false, selected := false, tip := "", icon := Icon.None) -> bool {
 	id := id_of(id_s)
 	h := enabled && hover(r)
 	if h {
@@ -737,13 +737,20 @@ button :: proc(id_s: string, r: Rect, text: string, enabled := true, primary := 
 	stroke_round(r, th.accent if primary || selected else th.border, 4)
 	col := th.accent_fg if primary else th.fg
 	if !enabled do col = th.muted
-	text_in(r, fit_text(text, r.w - 8), col, 1)
+	tr := r
+	if icon != .None {
+		// before the text
+		ir := cut_left(&tr, fs() * 2)
+		draw_icon(icon, ir.x + ir.w * 0.55, ir.y + ir.h / 2, fs(), col)
+		tr.w -= fs() * 0.5
+	}
+	text_in(tr, fit_text(text, tr.w - 8), col, 1)
 	return h && ui.released[0] && ui.active == id
 }
 
 // Icons drawn as shapes, not font characters: fonts lack many symbols (Segoe UI on Windows
 // has no ▶ ⚠ ✓), and raylib draws a missing character as "?".
-Icon :: enum {None, Play, Stop, Warn, Check, Cross, Up, Down, Left, Right, Wave, Resistor, Chip}
+Icon :: enum {None, Play, Stop, Warn, Check, Cross, Up, Down, Left, Right, Back, Wave, Resistor, Chip}
 
 // Draws an icon centred on (cx, cy), about s pixels tall.
 draw_icon :: proc(icon: Icon, cx, cy, s: f32, col: Color) {
@@ -757,6 +764,11 @@ draw_icon :: proc(icon: Icon, cx, cy, s: f32, col: Color) {
 	case .Down: rl.DrawTriangle({cx - h, cy - h * 0.6}, {cx, cy + h * 0.6}, {cx + h, cy - h * 0.6}, c)
 	case .Left: rl.DrawTriangle({cx + h * 0.6, cy - h}, {cx - h * 0.6, cy}, {cx + h * 0.6, cy + h}, c)
 	case .Right: rl.DrawTriangle({cx - h * 0.6, cy - h}, {cx - h * 0.6, cy + h}, {cx + h * 0.6, cy}, c)
+	case .Back:
+		// an arrow to the left
+		t := max(1.6, s * 0.14)
+		rl.DrawLineEx({cx - h, cy}, {cx + h, cy}, t, c)
+		rl.DrawSplineLinear(raw_data([][2]f32{{cx - h * 0.2, cy - h * 0.8}, {cx - h, cy}, {cx - h * 0.2, cy + h * 0.8}}), 3, t, c)
 	case .Warn:
 		rl.DrawTriangle({cx, cy - h}, {cx - h * 1.1, cy + h}, {cx + h * 1.1, cy + h}, c)
 		bg := rlc(th.bg)

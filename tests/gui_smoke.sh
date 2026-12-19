@@ -197,6 +197,14 @@ mkdir -p "$work/libs" "$work/cfg"
 printf '.SUBCKT GA1 A B\nR1 A B 1k\n.ENDS\n' >"$work/libs/ga.lib"
 printf '.SUBCKT GF1 A B\n.PARAM ptrc1 7e-3\nR1 A B {1k*(1+ptrc1)}\n.ENDS\n' >"$work/libs/gf.lib"
 printf 'a circuit\nV1 1 0 1\nR1 1 0 1k\n.op\n.end\n' >"$work/libs/gc.cir"
+# the wrong kind opened from the picker: Back goes back to the search, another kind opened
+run back "place/component;wait:0.2;type:transistor;wait:0.2;click:0.402,0.606;wait:0.2;click:0.163,0.153;wait:0.2;click:0.307,0.606;wait:0.2;dblclick:0.3,0.254"
+shots="$shots back"
+if ! grep -q "placing npn with the model" "$work/cfg/state/vspice.log"; then
+	echo "FAIL: PNP opened in the parts picker, then back and NPN: no NPN to place"
+	grep -i "placing\|model table\|error" "$work/cfg/state/vspice.log" | tail -5
+	exit 1
+fi
 # (the file dialog starts in the open schematic's folder)
 cp "$root/examples/rc_lowpass.edn" "$work/libs/"
 run importmany "menu:File/Import/Multiple SPICE models…;click:0.281,0.736;click:0.711,0.777;click:0.726,0.754" "$work/libs/rc_lowpass.edn"
