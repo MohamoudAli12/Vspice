@@ -116,6 +116,30 @@ config_added_where_the_defaults_have_it :: proc(t: ^testing.T) {
 }
 
 @(test)
+config_comments_over_several_lines :: proc(t: ^testing.T) {
+	// a key comes and goes with all its comment; one added after another goes below its comment
+	def := `{:ui
+ {:a 1     ; a
+           ; more of a
+  :b 2     ; b
+           ; more of b
+  ;; the next one
+  :c 3}}`
+	user := `{:ui
+ {:a 1     ; a
+           ; more of a
+  :old 5   ; old
+           ; more of old
+  ;; the next one
+  :c 3}}`
+	cs, _ := C.config_changes(.Settings, user, def)
+	testing.expect_value(t, keys_of(cs), "+:ui :b -:ui :old")
+	out, err := C.config_apply(.Settings, user, def, cs[:])
+	testing.expect_value(t, err, "")
+	testing.expect_value(t, out, def)
+}
+
+@(test)
 config_simulators_of_the_user_stay :: proc(t: ^testing.T) {
 	def := `{:simulators {:ngspice {:command ["ngspice"]} :vacask {:command ["vacask"]}}}`
 	user := `{:simulators {:ngspice {:command ["/opt/ngspice"] :mine 1} :spectre {:command ["spectre"]}}}`

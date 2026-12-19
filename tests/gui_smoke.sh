@@ -331,6 +331,17 @@ if ! grep -q "$(base64 -w0 "$work/start.png" | cut -c1-200)" "$work/pic.datashee
 	tail -5 "$work/log.txt"
 	exit 1
 fi
+# a setting Vspice no longer has, in a version that already checked the files: asked to remove
+# it (Apply clicked), the old file kept
+cp "$work/cfg/settings.edn" "$work/settings.keep"
+sed -i 's/^  :hover-readout /  :old-thing 5 ; gone\n&/' "$work/cfg/settings.edn"
+run config-remove "click:0.754,0.798"
+shots="$shots config-remove"
+if grep -q ":old-thing" "$work/cfg/settings.edn" || ! cmp -s "$work/cfg/settings.edn" "$work/settings.keep" || ! grep -q ":old-thing" "$work/cfg/settings.edn.bak"; then
+	echo "FAIL: a setting no longer used was not offered for removal at the start"
+	diff "$work/settings.keep" "$work/cfg/settings.edn"
+	exit 1
+fi
 # its Start from searched (there are thousands of symbols): "opamp" typed, Use starts from the op-amp
 run symsearch "symbol/new;click:0.9,0.409;type:opamp;click:0.976,0.444"
 shots="$shots symsearch"

@@ -60,6 +60,8 @@ are tagged by year and month, with a letter for each release in the month
   waveforms stay in the schematic's window till it is on the screen; docking it puts them
   back at once, without a gap
 - Settings files are updated to the new version (47bdc7a)
+- Settings and shortcuts Vspice no longer uses are offered for removal at any start, not only
+  after an update
 - Switching converter models with logic sources run on ngspice, Xyce and VACASK
   (1bf22cf)
 - A failed operating point suggests adding `uic` (1bf22cf)
@@ -95,10 +97,11 @@ are tagged by year and month, with a letter for each release in the month
 - Xyce: nested braces in PSpice expressions (1bf22cf)
 - LTspice import: AC-only sources (b5f16b6)
 - The hide-waveforms button position (48cc847)
-
----
 - Opening another datasheet sheet keeps the one open, with its unsaved changes, and closing
   Vspice asks about unsaved sheets and symbols
+- Settings added after an update come with their whole comment
+
+---
 
 ## 2026-12c - 12 Dec 2026
 

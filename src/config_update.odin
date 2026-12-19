@@ -25,7 +25,8 @@ import "core:strings"
 // may have settings, actions or themes they lack (Vspice then uses its own value, unseen in the
 // file), and the files may keep some it no longer has. At the first start of a new version (and
 // from Help › Check for new settings…) a dialog lists them: what to add, with its default value
-// and comment as in the defaults, and what to remove. The files are edited in place, the user's
+// and comment as in the defaults, and what to remove. What to remove is asked at any other start
+// too (a file from another computer, or an older one put back). The files are edited in place, the user's
 // own lines and comments kept, the old file kept as .bak. What is left unticked is not asked
 // again; Later asks again at the next start.
 //
@@ -119,10 +120,26 @@ rest_of_line :: proc(t: string, i: int) -> (eol: int, ok: bool) {
 @(private = "file")
 blank_before :: proc(t: string, i: int) -> bool {return len(strings.trim_space(t[line_start(t, i):i])) == 0}
 
-// A key and its value as the defaults write them, with the comment after it on its line.
+// rest_of_line of a key's value, with the lines its comment goes on in: the ones with only a
+// comment, further in than the key.
+@(private = "file")
+rest_of_entry :: proc(t: string, k, v: Edn) -> (eol: int, ok: bool) {
+	eol, ok = rest_of_line(t, v.end)
+	if !ok || !strings.contains(t[v.end:eol], ";") do return
+	column := k.start - line_start(t, k.start)
+	for eol < len(t) {
+		next := t[eol + 1:]
+		if nl := strings.index_byte(next, '\n'); nl >= 0 do next = next[:nl]
+		if c := len(next) - len(strings.trim_left_space(next)); c <= column || c >= len(next) || next[c] != ';' do break
+		eol += 1 + len(next)
+	}
+	return
+}
+
+// A key and its value as the defaults write them, with the comment after it.
 @(private = "file")
 snippet_of :: proc(dtext: string, k, v: Edn) -> string {
-	e, _ := rest_of_line(dtext, v.end)
+	e, _ := rest_of_entry(dtext, k, v)
 	return strings.trim_right_space(dtext[k.start:e])
 }
 
@@ -154,9 +171,9 @@ map_changes :: proc(out: ^[dynamic]Config_Change, file: Config_File, u, d: Edn, 
 	for i := 0; i + 1 < len(u.items); i += 2 {
 		k, uv := u.items[i], u.items[i + 1]
 		if _, in_def := edn_get(d, k.s); in_def do continue // (a key set to nil is there: not edn_has)
-		// the key and its value; its whole line (and comment) when nothing else is on it
+		// the key and its value; its whole lines (and comment) when nothing else is on them
 		s, e := k.start, uv.end
-		if eol, ok := rest_of_line(utext, e); ok && blank_before(utext, s) {
+		if eol, ok := rest_of_entry(utext, k, uv); ok && blank_before(utext, s) {
 			s, e = line_start(utext, s), min(eol + 1, len(utext))
 		} else {
 			for s > 0 && (utext[s - 1] == ' ' || utext[s - 1] == '\t') do s -= 1
@@ -175,12 +192,12 @@ map_insert :: proc(m: Edn, utext, snip, dtext: string, dk: Edn, after: string) -
 	line_indent :: proc(t: string, k: Edn, indent: string) -> string {return t[line_start(t, k.start):k.start] if blank_before(t, k.start) else indent}
 	if len(after) > 0 {
 		for i := 0; i + 1 < len(m.items); i += 2 do if m.items[i].s == after {
-			if eol, ok := rest_of_line(utext, m.items[i + 1].end); ok do return eol, tcat("\n", line_indent(utext, m.items[i], indent), snip)
+			if eol, ok := rest_of_entry(utext, m.items[i], m.items[i + 1]); ok do return eol, tcat("\n", line_indent(utext, m.items[i], indent), snip)
 		}
 	}
 	lk, last := m.items[len(m.items) - 2], m.items[len(m.items) - 1]
 	indent = line_indent(utext, lk, indent)
-	if eol, ok := rest_of_line(utext, last.end); ok do return eol, tcat("\n", indent, snip)
+	if eol, ok := rest_of_entry(utext, lk, last); ok do return eol, tcat("\n", indent, snip)
 	// the map closes on the last key's line ("… :terminal nil}  ; a comment"): before that
 	// line, which keeps its comment; or, when other keys share it, after the last value
 	if blank_before(utext, lk.start) do return line_start(utext, lk.start), tcat(indent, snip, "\n")
@@ -256,10 +273,10 @@ old_builtin_themes :: proc() -> []string {
 @(private = "file")
 skip_id :: proc(c: Config_Change) -> string {return tcat(CONFIG_FILE_NAMES[c.file], " ", "add " if c.add else "remove ", c.key)}
 
-// The changes of the three files (skipped ones left out unless all); errors: why a file was
-// not looked at.
+// The changes of the three files (skipped ones left out unless all; without adds, only what to
+// remove); errors: why a file was not looked at.
 @(private = "file")
-config_collect :: proc(all: bool) -> (errors: []string) {
+config_collect :: proc(all: bool, adds := true) -> (errors: []string) {
 	cu := &config_update
 	for &c in cu.changes {
 		delete(c.key); delete(c.note); delete(c.text)
@@ -277,6 +294,7 @@ config_collect :: proc(all: bool) -> (errors: []string) {
 			continue
 		}
 		for c in cs {
+			if c.add && !adds do continue
 			if !all && slice.contains(skipped, skip_id(c)) do continue
 			x := c
 			x.key, x.note, x.text = strings.clone(c.key), strings.clone(c.note), strings.clone(c.text)
@@ -293,13 +311,14 @@ config_checked :: proc() {
 	pref_put_list("builtin-themes", builtin_themes())
 }
 
-// At start: the first one of a new version shows the dialog when the files lack settings of it
-// or have old ones.
+// At start: shows the dialog when the files have settings Vspice does not, and at the first
+// start of a new version also when they lack some of it (later, one the user took out of a file
+// is left out on purpose).
 config_update_check :: proc() {
-	if pref_get("config-version") == VSPICE_VERSION do return
-	config_collect(false)
+	new_version := pref_get("config-version") != VSPICE_VERSION
+	config_collect(false, new_version)
 	if len(config_update.changes) == 0 {
-		config_checked()
+		if new_version do config_checked()
 		return
 	}
 	dialog_open(.Config_Update)

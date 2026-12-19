@@ -262,4 +262,5 @@ no longer uses.
    change to *Add* or *Remove*. Your own themes are never removed.
 2. Untick what you want to leave as it is, then choose *Apply*. Your own values and comments
    stay, and the old files are kept as `.bak`. *Later* asks again at the next start.
+   Settings Vspice no longer uses are offered for removal at any start, not only after an update.
 3. *Help › Check for new settings…* lists every change at any time.
