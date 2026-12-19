@@ -811,23 +811,56 @@ An LTspice symbol Vspice has no equivalent for is kept as a placeholder that nam
 
 *File › Model from datasheet…* (or `vspice --datasheet-model`) fits a device's model to its
 datasheet's values and curves, kept in a `.datasheet.edn` sheet and edited in its own tab. The
-device so far is the power MOSFET. Its library has two subcircuits that run unchanged on all
-three simulators:
+devices are the power MOSFET and the diode. A library has two subcircuits that run unchanged on
+all three simulators:
 
 ```
-.subckt NAME D G S params: TJ=25          at a fixed junction temperature
+.subckt NAME D G S params: TJ=25          at a fixed junction temperature (a diode: A K)
 .subckt NAME_TH D G S TJ TC               self-heating: V(TJ) is the junction (°C),
                                           joined to the case TC by a Foster network
+.subckt NAME_TH D G S TJ TA               the same, joined to the ambient TA
 ```
 
-**The model.** A level-3 MOSFET core with gate, drain and source resistances outside it. The
-threshold, KP and RD/RS follow TJ. Cgd is the oxide capacitance in series with a junction
-capacitance, so Crss falls at high VDS; Cds is a junction capacitance. The body diode has
-reverse recovery, and breaks down at V(BR)DSS. In `NAME_TH` the power V(D,S)·I(D) flows into TJ.
+`NAME_TH` is written when the sheet has RthJC, RthJA or the thermal impedance. Its last pin
+depends on which the datasheet gives:
+
+| Datasheet gives | Last pin | Connect it to |
+|---|---|---|
+| RthJC (or RthJL, to the lead) | `TC` | the case temperature, or a heat sink's thermal network |
+| RthJA only | `TA` | the ambient temperature; the datasheet's board is in the model |
+| both | `TC` | as RthJC; the report gives the resistance from `TC` to the ambient that makes RthJA |
+
+A thermal impedance graph is relative to the one the sheet gives. With both or none of them, set
+*Junction to: Case / Ambient* at the graph; when it is to the ambient, the model ends at `TA`.
+
+**The MOSFET's model.** The channel is one behavioral source with gate, drain and source
+resistances outside it:
+
+```
+S    = XN·kT/q
+Vov  = 2S·ln(1 + exp((VGS - VTO(TJ) + DIBL·VDS)/2S))     the gate's drive
+Vsat = VC·(√(1 + 2·Vov/VC) - 1)                          VC: velocity saturation
+Ve   = VDS/(1 + (VDS/Vsat)^KNEE)^(1/KNEE)
+ID   = KP(TJ)·(Vov - Ve/2)·Ve/((1 + THETA·Vov)·(1 + Ve/VC))
+```
+
+It goes smoothly from subthreshold to the on state and to saturation. The threshold, KP and RD/RS
+follow TJ. Cgd is one charge function of VDG, so Crss and the gate charge come from the same
+Cgd; Cgs grows when the channel forms, so Ciss and the gate charge fit together; Cds is a
+junction capacitance. The leakage is a resistance set by IDSS. The body diode has reverse
+recovery, and breaks down at V(BR)DSS.
+
+**The diode's model.** A p-n diode with its series resistance, high-level injection (IKF),
+junction capacitance, reverse recovery and breakdown at V(BR). Its reverse current is the
+datasheet's IR with its rise with VR and TJ, apart from the forward characteristic's IS.
+
+In `NAME_TH` the device's power, V(D,S)·I(D) or V(A,K)·I(A), flows into TJ.
 
 **The sheet.** One entry per value with its conditions, one per curve with its points and, when
 read from a picture, the picture and its axis calibration. After a fit the model is saved in it
-too.
+too. The pictures are in the file itself, so a sheet copied to another computer opens there with
+all its graphs. A sheet that only gives its pictures' paths gets them when it is opened in the
+editor, where the files are found, and saved.
 
 ```clojure
 {:vspice-datasheet 1 :device :mosfet
@@ -836,31 +869,62 @@ too.
           {:kind :rdson :typ 11.5e-3 :max 14e-3 :vgs 10 :id 50}]
  :curves [{:kind :transfer :vds 5 :tj 25 :points [[3.25 0.82] [4.0 9.1] …]
            :image {:file "transfer.png" :x [75 0 540 40] :y [263 1e-9 48 5e-9]
-                   :xlog false :ylog true :set [0 1 2 3]}}]}
+                   :xlog false :ylog true :set [0 1 2 3]}}]
+ :pictures [{:file "transfer.png" :data "iVBORw0KGgo…"}]}
 ```
 
-- Values: `:vth :rdson :gfs :bvdss :idss :rg :ciss :coss :crss :qg :qgs :qgd :vsd :trr :qrr
-  :rthjc`, with conditions `:vgs :vds :id :tj :vdd :didt`, and the datasheet's `:min`, `:typ`
-  and `:max`.
-- Curves: `:transfer`, `:output`, `:rdson-id`, `:rdson-vgs`, `:rdson-tj`, `:vth-tj`,
-  `:ciss :coss :crss`, `:diode`, `:bv-tj`, `:gate-charge`, `:zth`. `:normalized true` marks a
-  curve given as a ratio. Curves with the same `:graph` share one picture.
-- An image's `:x` and `:y` are two known points per axis, `[pixel value pixel value]`.
+- A MOSFET's values: `:vth :rdson :gfs :bvdss :idss :rg :ciss :coss :crss :qg :qgs :qgd :vsd
+  :trr :qrr :rthjc :rthja`, with conditions `:vgs :vds :id :tj :vdd :didt`.
+- A diode's values: `:vf :ir :vbr :cj :trr :qrr :rthjc :rthja`, with conditions `:if :vr :ir
+  :tj :didt :irr`. Its recovery is given as tested: at a `:didt`, or switched from `:if` to `:ir`
+  (trr until `:irr`).
+- Each value has the datasheet's `:min`, `:typ` and `:max`.
+- A MOSFET's curves: `:transfer`, `:output`, `:rdson-id`, `:rdson-vgs`, `:rdson-tj`, `:vth-tj`,
+  `:ciss :coss :crss`, `:diode`, `:bv-tj`, `:gate-charge`, `:zth`.
+- A diode's curves: `:forward` (IF against VF), `:reverse` (IR against VR), `:cj` (capacitance
+  against VR), `:zth`.
+- `:normalized true` marks a curve given as a ratio. Curves with the same `:graph` share one
+  picture. `:to :ambient` marks a `:zth` to the ambient, where the sheet has both RthJC and
+  RthJA or neither.
+- An image's `:x` and `:y` are two known points per axis, `[pixel value pixel value]`. Its
+  `:file` is the name of one of the `:pictures`, or a picture's path (from the sheet's folder, or
+  absolute).
+- `:pictures` has each picture once: the PNG, JPG or BMP file, unchanged, in base64.
 - A P-channel part's numbers are typed as the datasheet writes them and taken by magnitude.
 
-**The fit.** Least squares on the relative error, in groups: the DC curves and values, the
-capacitances, the diode, the thermal impedance. The fit is to the typical values and the
+**The fit.** Least squares on the relative error, in groups. A MOSFET's: the DC curves and
+values, the body diode, the capacitances with the gate charge, the recovery, the thermal
+impedance. A diode's: the forward characteristic, the reverse current, the capacitance, the
+recovery, the thermal impedance. The fit is to the typical values and the
 curves. A min or max only bounds the model, unless nothing else shows that quantity; so type the
 datasheet's table as it is, since a max typed as typical pulls the model away from the curves.
-Where a curve is steep, its error is measured along x, not y. What the datasheet does not give
-keeps a typical value, marked *assumed* in the report.
+A max that the datasheet's own typical curve exceeds does not pull the
+model off that curve. Where a curve is steep, its error is measured along x, not y. What the datasheet does not give
+is left out of the model, and listed in the report. A MOSFET needs its threshold and on state, a
+diode its forward voltage; the rest is optional. A breakdown voltage given only by its min is
+raised where the leakage given there needs it.
+
+**What the report says about the datasheet.** A datasheet's graphs and table often differ. The
+report lists:
+
+- a resistance the output characteristics or the RDS(on)-VGS graph have on top of the table's
+  RDS(on) (the test's leads). The curves are drawn with it; the library has the table's RDS(on).
+- how much the graphs' test pulse warms the junction, also only drawn.
+- two graphs that give different currents for the same VGS, VDS and TJ, and whether two
+  temperatures' lines look swapped beyond the point where they cross. Correct the points and fit
+  again.
 
 **The check** (*Check on simulators*, `--check`) runs the model on each installed simulator and
-compares with Vspice's own evaluation of the same equations.
+compares with Vspice's own evaluation of the same equations: the DC characteristics at 25 °C and
+hot, the capacitances, the gate charge, the reverse recovery, the leakage or breakdown, and the
+self-heating. The simulators add their own GMIN (1 pS) across each junction, seen in a reverse
+current of a few nA.
 
-Kept in the sheet but not fitted: Qg, Qgs, Qgd, IDSS and the gate-charge curve, since the
-capacitances set the gate charge. Trr and Qrr set the transit time only. Not modelled: leakage
-below threshold beyond NFS, avalanche energy, and quasi-saturation.
+Not modelled: avalanche energy, and a diode's forward recovery.
+
+Examples: `examples/demofet.datasheet.edn` (a made-up MOSFET), `examples/1N4007FL.datasheet.edn`
+(a rectifier), `examples/1N4448HWT.datasheet.edn` and `examples/BAS16L.datasheet.edn` (switching
+diodes).
 
 ### 6.5 Copies in the schematic
 

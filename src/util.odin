@@ -215,6 +215,15 @@ is_identifier :: proc(t: string) -> bool {
 	return true
 }
 
+// A label inside a sentence: "voltage rating", but "ESR" and "VDS rating".
+in_sentence :: proc(l: string) -> string {
+	if len(l) == 0 || len(l) > 1 && l[1] >= 'A' && l[1] <= 'Z' do return l
+	return tcat(lower(l[:1]), l[1:])
+}
+
+// A number as SPICE reads it.
+num :: proc(v: f64, digits := 6) -> string {return fmt.tprintf("%.*g", digits, v)}
+
 // The value of an enum whose name (in names) is s.
 enum_from_name :: proc(names: [$E]string, s: string) -> (E, bool) {
 	for n, e in names do if n == s do return e, true
@@ -431,4 +440,32 @@ stats_of :: proc(xs: []f64) -> (s: Stats) {
 		s.sigma = math.sqrt(s.sigma / f64(s.n - 1))
 	}
 	return
+}
+
+// Where f, rising in x, passes 0 between lo and hi (the end it is past, if it does not): regula
+// falsi that keeps both ends moving (Illinois).
+rising_root :: proc(ctx: ^$T, lo, hi: f64, f: proc(ctx: ^T, x: f64) -> f64) -> f64 {
+	lo, hi := lo, hi
+	flo, fhi := f(ctx, lo), f(ctx, hi)
+	if flo >= 0 do return lo
+	if fhi <= 0 do return hi
+	side := 0
+	x := lo
+	for _ in 0 ..< 100 {
+		was := x
+		x = (lo * fhi - hi * flo) / (fhi - flo)
+		if !(x > lo && x < hi) do x = 0.5 * (lo + hi) // (rounding, or an end at infinity)
+		fx := f(ctx, x)
+		if fx == 0 || abs(x - was) <= 1e-13 * abs(x) || hi - lo <= 1e-13 * max(abs(lo), abs(hi)) do break
+		if fx > 0 {
+			hi, fhi = x, fx
+			if side == 1 do flo *= 0.5
+			side = 1
+		} else {
+			lo, flo = x, fx
+			if side == -1 do fhi *= 0.5
+			side = -1
+		}
+	}
+	return x
 }

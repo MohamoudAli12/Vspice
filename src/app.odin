@@ -252,10 +252,6 @@ open_file :: proc(path: string) -> bool {
 	// a device's datasheet sheet: the datasheet model editor
 	if file_ext_lower(p) == "edn" {
 		if head, ok := read_text(p, context.temp_allocator); ok && (strings.contains(head[:min(len(head), 400)], ":vspice-datasheet") || strings.contains(head[:min(len(head), 400)], ":vspice-mosfet")) {
-			if dsed.active && dsed.path == p {
-				editor_tab_show(.Datasheet)
-				return true
-			}
 			return dsed_open(p)
 		}
 	}
@@ -371,10 +367,15 @@ request_close :: proc(i: int) {
 request_quit :: proc() {
 	app.quitting = true
 	save_session()
+	for t in editors do if t.dirty {
+		editor_request_close(t) // asks; then request_quit again
+		return
+	}
 	for len(app.docs) > 0 {
 		last := len(app.docs) - 1
 		if app.docs[last].dirty && S.confirm_close {
 			app.cur = last
+			editor_tabs_hide()
 			dialog_open(.Confirm_Close)
 			return
 		}
@@ -566,13 +567,13 @@ run_action :: proc(name: string) {
 		d.dirty = true
 		status(tcat("the library's version of ", strings.join(updated[:], ", ", context.temp_allocator), " (saved in the schematic when you save it)"))
 	case "file/save":
-		if k, ok := editor_shown(); ok do editor_def(k).save()
+		if t, ok := editor_shown(); ok do editor_def(t.kind).save()
 		else if len(d.path) == 0 do dialog_open(.Save_As)
 		else do save_doc(d, d.path)
 	case "file/save-as":
 		dialog_open(.Save_As)
 	case "file/close":
-		if k, ok := editor_shown(); ok do editor_request_close(k)
+		if t, ok := editor_shown(); ok do editor_request_close(t)
 		else if viewer.linked && app.cur == 0 do viewer_dock() // the schematic's waveforms: back into its window
 		else do request_close(app.cur)
 	case "file/export-netlist":
@@ -1356,8 +1357,8 @@ draw_statusbar :: proc(r: Rect) {
 
 // Split the main area between the schematic and the waveforms.
 draw_main :: proc(rect: Rect) {
-	if k, ok := editor_shown(); ok {
-		editor_def(k).draw(rect)
+	if t, ok := editor_shown(); ok {
+		editor_draw(t, rect)
 		return
 	}
 	d := doc()
@@ -1643,7 +1644,7 @@ gui_main :: proc(files: []string) {
 	if len(app.docs) == 0 {
 		doc_new()
 		// only a datasheet sheet opened: its editor stays in front
-		if dsed.active do editor_tab_show(.Datasheet)
+		if len(editors) > 0 do editor_tab_show(editors[len(editors) - 1])
 	}
 	app.cur = len(app.docs) - 1 if opened else 0
 	if len(config_errors) > 0 || len(shortcut_errors) > 0 do app_on_settings_changed()

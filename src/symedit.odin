@@ -112,7 +112,11 @@ Symed :: struct {
 	code_note:  string, // what a Save changed in a Lua block's code (lua_pins_to_code)
 }
 
-symed: Symed
+@(private = "file")
+symed_none: Symed
+
+// The current symbol's editor: the one shown, or shown last (symed_none, not active: none).
+symed: ^Symed = &symed_none
 
 // The search of "Start from" (outside the editor's arena: the text field replaces it).
 symed_tsearch: string
@@ -223,16 +227,21 @@ undo_redo :: proc(from, to: ^[dynamic]Symed_State) {
 // Opening, saving, closing
 
 // Opens the editor on a symbol (nil: a new one). d / ci: the part it was opened from, whose
-// value may name the subcircuit the symbol is for.
+// value may name the subcircuit the symbol is for. A symbol already open is shown in its tab.
 symed_open :: proc(src: ^Symbol, d: ^Doc = nil, ci := -1) {
-	if symed.active do symed_close()
-	symed = {}
-	if err := virtual.arena_init_growing(&symed.arena); err != nil {
+	if src != nil do for t in editors do if t.kind == .Symbol && (^Symed)(t).orig == src.name {
+		editor_tab_show(t)
+		if d != nil do symed.for_doc, symed.for_comp = d.id, ci
+		return
+	}
+	s := new(Symed)
+	if err := virtual.arena_init_growing(&s.arena); err != nil {
+		free(s)
 		status("cannot open the symbol editor (out of memory)", true)
 		return
 	}
-	symed.active = true
-	editor_tab_show(.Symbol)
+	symed = s
+	editor_tab_add(&symed.tab, .Symbol)
 	symed.for_doc, symed.for_comp = -1, -1
 	symed.zoom = 4
 	symed.label_pins = true
@@ -292,7 +301,6 @@ symed_open :: proc(src: ^Symbol, d: ^Doc = nil, ci := -1) {
 			add_missing_pins()
 		}
 	}
-	symed.dirty = src == nil
 	log.infof("symbol editor: opened in a tab (%s)", symed.sym.name)
 	status("symbol editor: draw with the tools above, Save when done (Esc: select tool)")
 }
@@ -435,11 +443,14 @@ lua_pins_to_code :: proc(s: ^Symbol) -> bool {
 symed_close :: proc() {
 	virtual.arena_destroy(&symed.arena)
 	editor_tab_free(&symed.tab)
-	symed = {}
+	free(symed)
+	symed = &symed_none
 }
 
-symed_title :: proc() -> string {return tcat("Symbol: ", symed.sym.name)}
-symed_tip :: proc() -> string {return tcat("Symbol editor: ", symed.file)}
+symed_use :: proc(t: ^Editor_Tab) {symed = (^Symed)(t)}
+
+symed_title :: proc(t: ^Editor_Tab) -> string {return tcat("Symbol: ", (^Symed)(t).sym.name)}
+symed_tip :: proc(t: ^Editor_Tab) -> string {return tcat("Symbol editor: ", (^Symed)(t).file)}
 
 // Pins for the model's ports that have none yet, in a column on the left of the drawing.
 @(private = "file")
@@ -714,7 +725,7 @@ symed_draw :: proc(r: Rect) {
 	draw_canvas(canvas)
 	if !typing() && ui.popup_id == 0 && !ui.modal {
 		keys()
-		editor_keys(.Symbol)
+		editor_keys(&symed.tab)
 	}
 }
 
@@ -737,7 +748,7 @@ draw_toolbar_row :: proc(r: Rect) {
 	if tool_button("symed.undo", r_inset(cut_left(&r, text_w("Undo") + 22), 3), "Undo", len(symed.undo) > 0, false, "Ctrl+Z") do undo_redo(&symed.undo, &symed.redo)
 	if tool_button("symed.redo", r_inset(cut_left(&r, text_w("Redo") + 22), 3), "Redo", len(symed.redo) > 0, false, "Ctrl+Y") do undo_redo(&symed.redo, &symed.undo)
 	if tool_button("symed.fit", r_inset(cut_left(&r, text_w("Fit") + 22), 3), "Fit", true, false, "F") do symed.fitted = false
-	if editor_bar_end(.Symbol, &r) do return
+	if editor_bar_end(&symed.tab, &r) do return
 	title := tcat("Symbol editor – ", symed.sym.name, " •" if symed.dirty else "", "   ", base_name(symed.file))
 	text_in(r, fit_text(title, r.w - 20), th.muted, 2, fs(0.9), 10)
 }

@@ -12,7 +12,7 @@ details of a feature, follow the link to the [reference guide](vspice_RG.md).
 - [Make a Lua block](#make-a-lua-block)
 - [Give your own Lua blocks all of Lua](#give-your-own-lua-blocks-all-of-lua)
 - [Share a schematic so it simulates the same elsewhere](#share-a-schematic-so-it-simulates-the-same-elsewhere)
-- [Make a MOSFET model from its datasheet](#make-a-mosfet-model-from-its-datasheet)
+- [Make a MOSFET or diode model from its datasheet](#make-a-mosfet-or-diode-model-from-its-datasheet)
 - [Draw your own symbol](#draw-your-own-symbol)
 - [Simulate without the window](#simulate-without-the-window)
 - [View results from other tools](#view-results-from-other-tools)
@@ -169,24 +169,26 @@ When the other computer's library has a different version of a model, opening th
 *File › Update models from the library* switches to the library's versions.
 See [Copies in the schematic](vspice_RG.md#65-copies-in-the-schematic).
 
-## Make a MOSFET model from its datasheet
+## Make a MOSFET or diode model from its datasheet
 
-Goal: a SPICE model of a power MOSFET that matches its datasheet, on every simulator.
+Goal: a SPICE model of a power MOSFET or a diode that matches its datasheet, on every simulator.
 
-1. Choose *File › Model from datasheet…*. Pick the device (MOSFET) and its polarity.
+1. Choose *File › Model from datasheet…*. Pick the device (MOSFET or Diode), and a
+   MOSFET's polarity.
 2. Type the datasheet's values with their test conditions: VGS(th), RDS(on), V(BR)DSS, the
    capacitances and so on.
 3. Add its curves. For each graph, save a screenshot of it and open it with *Load picture…*,
    set each axis by clicking two known ticks, then click on a line: Vspice traces it across the
    picture. *Add a line…* adds the next line of the same graph. You can also type or paste a
-   curve's points.
+   curve's points. Saving the sheet saves its pictures in it: the one file is all another
+   computer needs.
 4. Press **Fit**. The report gives each curve's error and draws the model over the data.
 5. Press **Make model**. Vspice writes `<name>.lib` beside the sheet and adds it to your library.
 6. Press **Check on simulators** to run the model on each installed simulator and compare.
 
 Without the window: `vspice --datasheet-model part.datasheet.edn --import --check`. See
 [Models from datasheets](vspice_RG.md#64-models-from-datasheets) and
-`examples/demofet.datasheet.edn`.
+`examples/demofet.datasheet.edn` (a MOSFET) and `examples/BAS16L.datasheet.edn` (a diode).
 
 ## Draw your own symbol
 

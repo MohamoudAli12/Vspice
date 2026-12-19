@@ -43,6 +43,12 @@ are tagged by year and month, with a letter for each release in the month
   transistors; switches, controlled and behavioural sources, and the transmission line
 - Saturating cores: a saturation current for inductors, transformers and coupled inductors
 - Capacitors that lose capacitance with DC bias; a temperature coefficient for resistors
+- Diode models fitted to a datasheet: forward and reverse characteristics, capacitance, reverse
+  recovery, breakdown and self-heating; three example sheets
+- RthJA in datasheet sheets: the self-heating model then ends at the ambient temperature (`TA`)
+  instead of the case (`TC`)
+- A datasheet sheet is saved with the pictures of its graphs, so the one file opens complete on
+  another computer
 
 ### Changed
 - Dialogs show less text: shorter titles, and no explanations you do not need
@@ -60,6 +66,10 @@ are tagged by year and month, with a letter for each release in the month
 - Tidier menus: Place holds only what goes on the schematic, importing is all
   under File › Import, and each menu is grouped; the UI scale is set in
   View › Appearance…
+- MOSFET models from datasheets match the graphs, the capacitances and the gate charge more
+  closely; what the datasheet does not give is left out of the model and listed in the report.
+  Fit a sheet from an earlier version again
+- Several datasheet sheets and symbols can be open at once, each in its own tab
 
 ### Fixed
 - Dialogs grow with the text size (`:font-size`), and long titles no longer run out of them
@@ -87,6 +97,8 @@ are tagged by year and month, with a letter for each release in the month
 - The hide-waveforms button position (48cc847)
 
 ---
+- Opening another datasheet sheet keeps the one open, with its unsaved changes, and closing
+  Vspice asks about unsaved sheets and symbols
 
 ## 2026-12c - 12 Dec 2026
 

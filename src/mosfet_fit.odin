@@ -16,6 +16,7 @@
 
 package vspice
 
+import "core:fmt"
 import "core:math"
 import "core:slice"
 
@@ -31,28 +32,10 @@ import "core:slice"
 //   the capacitances – Ciss, Coss, Crss (values or curves), the gate charge (its curve, Qg,
 //     Qgs, Qgd: the test as mos_gate_charge works it out);
 //   the body diode – VSD, its forward curve (at other temperatures: its temperature);
-//   its recovery – Qrr and trr at their IF and di/dt (mos_recovery);
+//   its recovery – Qrr and trr at their IF and di/dt (diode_recovery);
 //   the avalanche – V(BR)DSS at its ID, against Tj;
 //   the leakage – IDSS (at a second temperature: its temperature);
-//   RG; the thermal network – RthJC, Zth.
-
-@(private = "file")
-Fit_Ctx :: struct {
-	s:      ^Datasheet,
-	m:      ^Mos_Model,
-	params: []Fit_Param,
-	res:    proc(c: ^Fit_Ctx, out: ^[dynamic]f64),
-}
-
-// Levenberg–Marquardt over c.params (lsq_fit) with c's residuals; the final cost.
-@(private = "file")
-lm :: proc(c: ^Fit_Ctx, max_iter := 120) -> f64 {
-	res :: proc(data: rawptr, out: ^[dynamic]f64) {
-		c := (^Fit_Ctx)(data)
-		c.res(c, out)
-	}
-	return lsq_fit(c.params, res, c, max_iter)
-}
+//   RG; the thermal network – RthJC or RthJA, Zth.
 
 // ---------------------------------------------------------------------------
 // Model quantities the datasheet gives
@@ -63,25 +46,50 @@ mos_gfs :: proc(m: ^Mos_Model, vds, id, tj: f64) -> f64 {
 	return (mos_dc(m, v + h, vds, tj) - mos_dc(m, v - h, vds, tj)) / (2 * h)
 }
 
-// A condition the value or curve has (sheet_fit uses only those that have theirs).
-@(private = "file")
-need :: proc(c: [Sheet_Cond]f64, k: Sheet_Cond) -> f64 {return cond_or(c, k, nan())}
+// What a test measures at gate vg and x (VDS, or ID) with the leads r in series with the drain,
+// and the power in the junction.
+Mos_Measure :: proc(m: ^Mos_Model, vg, x, tj, r: f64) -> (y, power: f64)
+
+mos_test_id :: proc(m: ^Mos_Model, vg, vds, tj, r: f64) -> (y, power: f64) {
+	if r <= 0 {
+		i := mos_dc(m, vg, vds, tj)
+		return i, i * vds
+	}
+	with := m^
+	with.rd, with.rd_tc1, with.rd_tc2 = 0, 0, 0
+	with.rd = mos_at(m, tj).rd + r // (the leads stay cold)
+	i := mos_dc(&with, vg, vds, tj)
+	return i, i * (vds - i * r)
+}
+
+mos_test_rdson :: proc(m: ^Mos_Model, vg, id, tj, r: f64) -> (y, power: f64) {
+	on := mos_rdson(m, vg, id, tj)
+	return on + r, id * id * on
+}
+
+// A measurement in the datasheet's pulse: the junction test.zp warmer per watt.
+mos_tested :: proc(m: ^Mos_Model, vg, x, tj, r: f64, measure: Mos_Measure) -> f64 {
+	y, p := measure(m, vg, x, tj, r)
+	if m.test.zp > 0 do for _ in 0 ..< 3 do y, p = measure(m, vg, x, min(tj + m.test.zp * max(p, 0), 250), r)
+	return y
+}
 
 // The model's y for a curve's point x (and the value at 25 °C a normalized curve divides by).
 curve_model_y :: proc(s: ^Datasheet, m: ^Mos_Model, c: ^Curve, x: f64) -> f64 {
 	if curve_missing(c) != {} do return nan()
 	tj := cond_or(c.cond, .Tj, T_REF)
 	#partial switch c.kind {
-	case .Transfer: return mos_dc(m, x, need(c.cond, .Vds), tj)
-	case .Output: return mos_dc(m, need(c.cond, .Vgs), x, tj)
-	case .Rdson_Id: return mos_rdson(m, need(c.cond, .Vgs), max(x, 1e-6), tj)
-	case .Rdson_Vgs: return mos_rdson(m, x, need(c.cond, .Id), tj)
+	// (as the graph was measured: its leads, the junction warmed by the test's pulse)
+	case .Transfer: return mos_tested(m, x, cond_need(c.cond, .Vds), tj, 0, mos_test_id)
+	case .Output: return mos_tested(m, cond_need(c.cond, .Vgs), x, tj, m.test.r_out, mos_test_id)
+	case .Rdson_Id: return mos_tested(m, cond_need(c.cond, .Vgs), max(x, 1e-6), tj, 0, mos_test_rdson)
+	case .Rdson_Vgs: return mos_tested(m, x, cond_need(c.cond, .Id), tj, m.test.r_vgs, mos_test_rdson)
 	case .Rdson_Tj:
-		vgs, id := need(c.cond, .Vgs), need(c.cond, .Id)
+		vgs, id := cond_need(c.cond, .Vgs), cond_need(c.cond, .Id)
 		r := mos_rdson(m, vgs, id, x)
 		return r / mos_rdson(m, vgs, id, T_REF) if c.normalized else r
 	case .Vth_Tj:
-		id := need(c.cond, .Id)
+		id := cond_need(c.cond, .Id)
 		v := mos_vth(m, id, x)
 		return v / mos_vth(m, id, T_REF) if c.normalized else v
 	case .Ciss, .Coss, .Crss:
@@ -92,12 +100,12 @@ curve_model_y :: proc(s: ^Datasheet, m: ^Mos_Model, c: ^Curve, x: f64) -> f64 {
 		bv := m.bv * (1 + m.tbv * (x - T_REF))
 		return bv / m.bv if c.normalized else bv
 	case .Zth:
-		z := mos_zth(m, x, cond_or(c.cond, .Duty, 0))
-		return z / mos_rthjc(m) if c.normalized else z
+		z := foster_zth(&m.foster, x, cond_or(c.cond, .Duty, 0))
+		return z / foster_rth(&m.foster) if c.normalized else z
 	case .Gate_Charge:
 		top := 0.0
 		for p in c.points do top = max(top, abs(p[1]))
-		g := mos_gate_charge(m, need(c.cond, .Vdd), need(c.cond, .Id), tj, gate_charge_top(1.05 * top))
+		g := mos_gate_charge(m, cond_need(c.cond, .Vdd), cond_need(c.cond, .Id), tj, gate_charge_top(1.05 * top))
 		return gate_charge_vg(&g, x)
 	}
 	return nan()
@@ -110,146 +118,52 @@ mos_value_model :: proc(m: ^Mos_Model, v: Sheet_Value) -> (f64, bool) {
 	tj := cond_or(v.cond, .Tj, T_REF)
 	#partial switch v.kind {
 	case .Vth:
-		if given(v.cond[.Vds]) do return mos_vgs_at(m, abs(v.cond[.Vds]), need(v.cond, .Id), tj), true
-		return mos_vth(m, need(v.cond, .Id), tj), true
-	case .Rdson: return mos_rdson(m, need(v.cond, .Vgs), need(v.cond, .Id), tj), true
-	case .Gfs: return mos_gfs(m, need(v.cond, .Vds), need(v.cond, .Id), tj), true
+		if given(v.cond[.Vds]) do return mos_vgs_at(m, abs(v.cond[.Vds]), cond_need(v.cond, .Id), tj), true
+		return mos_vth(m, cond_need(v.cond, .Id), tj), true
+	case .Rdson: return mos_rdson(m, cond_need(v.cond, .Vgs), cond_need(v.cond, .Id), tj), true
+	case .Gfs: return mos_gfs(m, cond_need(v.cond, .Vds), cond_need(v.cond, .Id), tj), true
 	case .Ciss, .Coss, .Crss:
-		ci, co, cr := mos_caps(m, need(v.cond, .Vds))
+		ci, co, cr := mos_caps(m, cond_need(v.cond, .Vds))
 		return ci if v.kind == .Ciss else co if v.kind == .Coss else cr, true
-	case .Vsd: return mos_vsd(m, need(v.cond, .Id), tj), true
+	case .Vsd: return mos_vsd(m, cond_need(v.cond, .Id), tj), true
 	case .Rg: return m.rg, true
 	case .Bvdss: return m.bv * (1 + m.tbv * (tj - T_REF)), true
-	case .Rthjc: return mos_rthjc(m), true
-	case .Idss: return mos_dc(m, 0, need(v.cond, .Vds), tj), true
+	case .Rthjc, .Rthja: return foster_value(&m.foster, v.kind)
+	case .Idss: return mos_dc(m, 0, cond_need(v.cond, .Vds), tj), true
 	case .Qg, .Qgs, .Qgd:
-		vgs := need(v.cond, .Vgs) if v.kind == .Qg else 0
-		g := mos_gate_charge(m, need(v.cond, .Vdd), need(v.cond, .Id), tj, gate_charge_top(vgs))
+		vgs := cond_need(v.cond, .Vgs) if v.kind == .Qg else 0
+		g := mos_gate_charge(m, cond_need(v.cond, .Vdd), cond_need(v.cond, .Id), tj, gate_charge_top(vgs))
 		if v.kind == .Qgs do return g.qgs, true
 		if v.kind == .Qgd do return g.qgd, true
 		return gate_charge_q(&g, vgs), true
 	case .Qrr, .Trr:
-		q, t, _ := mos_recovery(m.tt, m.tm, need(v.cond, .Id), need(v.cond, .Didt))
-		return q if v.kind == .Qrr else t, true
+		return pn_recovery_value(&m.body, v, .Id, v.kind == .Qrr), true
 	}
 	return 0, false
 }
 
-@(private = "file")
-curve_res :: proc(c: ^Fit_Ctx, cv: ^Curve, out: ^[dynamic]f64, weight := 1.0) {
-	if len(cv.points) == 0 do return
-	w := weight / math.sqrt(f64(len(cv.points)))
-	if !curve_log_err(cv.kind) do w *= 3
-	from := len(out)
-	curve_point_errs(c.s, cv, out) // (c.m is the sheet's model, the one being fitted)
-	for &e in out[from:] do e *= w
-}
-
-// A row's residuals: the model from its target (value_target), and from its min and max
-// (nothing while the model keeps them).
-@(private = "file")
-value_res :: proc(c: ^Fit_Ctx, v: Sheet_Value, out: ^[dynamic]f64) {
-	x, ok := mos_value_model(c.m, v)
-	if !ok do return
-	res :: proc(k: Sheet_Value_Kind, x, d: f64) -> f64 {
-		W :: 3.0 // a value counts as a whole curve, and more
-		#partial switch k {
-		case .Vth, .Vsd: return W * (x - abs(d)) / abs(d) * 4
-		case .Gfs: return 0.5 * W * math.ln(max(x, 1e-9) / abs(d))
-		}
-		return W * math.ln(max(x, 1e-18) / abs(d))
-	}
-	if t, has := value_target(c.s, v); has do append(out, res(v.kind, x, t))
-	for l in VALUE_BOUNDS do if value_has(v, l) do append(out, 0 if within_limit(v, l, x) else res(v.kind, x, v.value[l]))
-}
-
-// ---------------------------------------------------------------------------
-// What the datasheet gives
-
-@(private = "file")
-is_hot :: proc(cond: [Sheet_Cond]f64) -> bool {return abs(cond_or(cond, .Tj, T_REF) - T_REF) > 10}
-
-@(private = "file")
-has_curve :: proc(s: ^Datasheet, kinds: bit_set[Curve_Kind], hot: bool) -> bool {
-	for &c in s.curves {
-		if c.kind not_in kinds || len(c.points) == 0 do continue
-		if !hot || is_hot(c.cond) || c.kind in TJ_CURVES do return true
-	}
-	return false
-}
-
-@(private = "file")
-count_curves :: proc(s: ^Datasheet, k: Curve_Kind, hot: bool) -> int {
-	n := 0
-	for &c in s.curves do if c.kind == k && len(c.points) > 0 && is_hot(c.cond) == hot do n += 1
-	return n
-}
-
-@(private = "file")
-value_of :: proc(s: ^Datasheet, k: Sheet_Value_Kind, hot := false) -> (Sheet_Value, bool) {
-	for v in s.values do if v.kind == k && is_hot(v.cond) == hot do return v, true
-	return {}, false
-}
-
-@(private = "file")
-has_value :: proc(s: ^Datasheet, ks: bit_set[Sheet_Value_Kind], hot := false) -> bool {
-	for v in s.values do if v.kind in ks && is_hot(v.cond) == hot do return true
-	return false
-}
-
-// How many different values of condition k the values of kind vk are given at.
-@(private = "file")
-distinct_conds :: proc(s: ^Datasheet, vk: Sheet_Value_Kind, k: Sheet_Cond) -> int {
-	seen: [8]f64
-	n := 0
-	for v in s.values {
-		if v.kind != vk || is_hot(v.cond) do continue
-		x := abs(v.cond[k])
-		dup := false
-		for i in 0 ..< n do if abs(seen[i] - x) <= 1e-9 * max(x, 1) do dup = true
-		if !dup && n < len(seen) {
-			seen[n] = x
-			n += 1
-		}
-	}
-	return n
+// The body diode on a MOSFET's sheet.
+MOS_BODY := Pn_Sheet {
+	name       = "the body diode",
+	forward    = .Diode,
+	vf         = .Vsd,
+	trr        = .Trr,
+	qrr        = .Qrr,
+	vbr        = .Bvdss,
+	leak       = .Idss,
+	bv_curve   = {.Bv_Tj},
+	if_        = .Id,
+	ibr        = .Id,
+	vr         = .Vds,
 }
 
 DC_CURVES :: bit_set[Curve_Kind]{.Transfer, .Output, .Rdson_Id, .Rdson_Vgs, .Rdson_Tj, .Vth_Tj}
-
-@(private = "file")
-dc_res :: proc(c: ^Fit_Ctx, out: ^[dynamic]f64) {
-	for &cv in c.s.curves do if cv.kind in DC_CURVES do curve_res(c, &cv, out)
-	for v in c.s.values do #partial switch v.kind {
-	case .Vth, .Rdson, .Gfs: value_res(c, v, out)
-	}
-}
-
-@(private = "file")
-cap_res :: proc(c: ^Fit_Ctx, out: ^[dynamic]f64) {
-	for &cv in c.s.curves do if cv.kind in CAP_CURVES || cv.kind == .Gate_Charge do curve_res(c, &cv, out)
-	for v in c.s.values do #partial switch v.kind {
-	case .Ciss, .Coss, .Crss, .Qg, .Qgs, .Qgd: value_res(c, v, out)
-	}
-}
-
-@(private = "file")
-diode_res :: proc(c: ^Fit_Ctx, out: ^[dynamic]f64) {
-	for &cv in c.s.curves do if cv.kind == .Diode do curve_res(c, &cv, out)
-	for v in c.s.values do if v.kind == .Vsd do value_res(c, v, out)
-}
-
-@(private = "file")
-zth_res :: proc(c: ^Fit_Ctx, out: ^[dynamic]f64) {
-	for &cv in c.s.curves do if cv.kind == .Zth do curve_res(c, &cv, out)
-	for v in c.s.values do if v.kind == .Rthjc do value_res(c, v, out)
-}
 
 // The first guesses of the channel (where the fit starts; it ends where the data says).
 @(private = "file")
 dc_start :: proc(s: ^Datasheet, m: ^Mos_Model) {
 	m.vto, m.kp = 2, 1
-	if v, ok := value_of(s, .Vth); ok do m.vto = abs(value_nominal(v))
+	if v, ok := sheet_value(s, .Vth); ok do m.vto = abs(value_nominal(v))
 	else {
 		lowest := f64(1e9)
 		for &c in s.curves do if c.kind == .Transfer do for p in c.points do lowest = min(lowest, abs(p[0]))
@@ -260,7 +174,7 @@ dc_start :: proc(s: ^Datasheet, m: ^Mos_Model) {
 	low_vgs := f64(1e9)
 	for &c in s.curves do if c.kind == .Output do low_vgs = min(low_vgs, abs(c.cond[.Vgs]))
 	if low_vgs < 1e8 && m.vto > 0.8 * low_vgs {
-		_, has_vth := value_of(s, .Vth)
+		_, has_vth := sheet_value(s, .Vth)
 		if !has_vth do m.vto = 0.6 * low_vgs
 	}
 	for &c in s.curves {
@@ -270,13 +184,13 @@ dc_start :: proc(s: ^Datasheet, m: ^Mos_Model) {
 		ov := abs(c.cond[.Vgs]) - m.vto
 		if abs(c.cond[.Vgs]) == low_vgs do m.kp = max(m.kp, 2 * top / (ov * ov))
 	}
-	if v, ok := value_of(s, .Rdson); ok {
+	if v, ok := sheet_value(s, .Rdson); ok {
 		m.rd, m.rs = 0.5 * value_nominal(v), 0.1 * value_nominal(v)
 		m.kp = 1 / (0.4 * value_nominal(v) * max(abs(v.cond[.Vgs]) - m.vto, 0.5))
 	}
 	// the transfer curve's top point: saturation
 	for &c in s.curves {
-		if c.kind != .Transfer || is_hot(c.cond) do continue
+		if c.kind != .Transfer || cond_hot(c.cond) do continue
 		best := [2]f64{}
 		for p in c.points do if abs(p[1]) > best[1] do best = {abs(p[0]), abs(p[1])}
 		if best[0] > m.vto + 0.2 do m.kp = max(m.kp, 2 * best[1] / ((best[0] - m.vto) * (best[0] - m.vto)))
@@ -292,20 +206,17 @@ mos_fit :: proc(s: ^Datasheet) -> Fit_Result {
 	res: Fit_Result
 	res.lines = make([dynamic]string, context.temp_allocator)
 	res.left = make([dynamic]string, context.temp_allocator)
+	res.notes = make([dynamic]string, context.temp_allocator)
 	left := &res.left
-	c := Fit_Ctx{s = s, m = m}
-	fit :: proc(c: ^Fit_Ctx, ps: []Fit_Param, r: proc(c: ^Fit_Ctx, out: ^[dynamic]f64)) -> f64 {
-		c.params, c.res = ps, r
-		return lm(c)
-	}
-
+	// (first: how much a test pulse may warm the junction)
+	fit_thermal(s, &m.foster, left, &res.notes)
 	// --- the channel: what it needs, then what its data shows
-	transfer := count_curves(s, .Transfer, false)
-	outputs := count_curves(s, .Output, false)
-	rdson_curves := has_curve(s, {.Rdson_Id, .Rdson_Vgs}, false)
+	transfer := sheet_count_curves(s, .Transfer, false)
+	outputs := sheet_count_curves(s, .Output, false)
+	rdson_curves := sheet_has_curve(s, {.Rdson_Id, .Rdson_Vgs}, false)
 	// RDS(on) at three VGS or more shows the threshold too (VTO, KP and RD from them)
-	threshold := has_value(s, {.Vth}) || transfer > 0 || outputs >= 2 || has_curve(s, {.Vth_Tj, .Rdson_Vgs}, false) || distinct_conds(s, .Rdson, .Vgs) >= 3
-	on_state := has_value(s, {.Rdson, .Gfs}) || transfer > 0 || outputs > 0 || rdson_curves
+	threshold := sheet_has_value(s, {.Vth}) || transfer > 0 || outputs >= 2 || sheet_has_curve(s, {.Vth_Tj, .Rdson_Vgs}, false) || sheet_distinct(s, .Rdson, .Vgs) >= 3
+	on_state := sheet_has_value(s, {.Rdson, .Gfs}) || transfer > 0 || outputs > 0 || rdson_curves
 	if !threshold || !on_state {
 		res.err = "The channel needs the datasheet's threshold (VGS(th), or a transfer curve, or output curves at two VGS) and its on state (RDS(on), gfs, a transfer, output or RDS(on) curve), with their conditions."
 		return res
@@ -314,10 +225,10 @@ mos_fit :: proc(s: ^Datasheet) -> Fit_Result {
 	ps := make([dynamic]Fit_Param, context.temp_allocator)
 	append(&ps, Fit_Param{&m.vto, 0.05, 20, false}, Fit_Param{&m.kp, 1e-4, 1e6, true})
 	// the series resistance and mobility reduction: RDS(on) at more than one VGS
-	multi_vgs := distinct_conds(s, .Rdson, .Vgs) >= 2 || has_curve(s, {.Rdson_Vgs}, false) || outputs >= 2 || transfer > 0
+	multi_vgs := sheet_distinct(s, .Rdson, .Vgs) >= 2 || sheet_has_curve(s, {.Rdson_Vgs}, false) || outputs >= 2 || transfer > 0
 	if multi_vgs do append(&ps, Fit_Param{&m.rd, 1e-7, 1e3, true})
 	else do m.rd = 0
-	shape := transfer > 0 || outputs >= 2 || has_curve(s, {.Rdson_Vgs}, false)
+	shape := transfer > 0 || outputs >= 2 || sheet_has_curve(s, {.Rdson_Vgs}, false)
 	if !shape do m.theta = 0
 	// the subthreshold slope: a transfer curve; DIBL and velocity saturation: output curves
 	if transfer > 0 do append(&ps, Fit_Param{&m.xn, 1, 6, false})
@@ -327,111 +238,122 @@ mos_fit :: proc(s: ^Datasheet) -> Fit_Result {
 	else do m.rs = 0
 	if !multi_vgs do append(left, "RD, RS (RDS(on) at one VGS only: the channel's)")
 	// temperature: Vth and RDS(on) elsewhere than 25 °C
-	hot_vth := has_curve(s, {.Vth_Tj}, true) || has_value(s, {.Vth}, true) || count_curves(s, .Transfer, true) > 0
-	hot_on := has_curve(s, {.Rdson_Tj}, true) || has_value(s, {.Rdson}, true) || count_curves(s, .Transfer, true) > 0 || count_curves(s, .Output, true) > 0
+	hot_vth := sheet_has_curve(s, {.Vth_Tj}, true) || sheet_has_value(s, {.Vth}, true) || sheet_count_curves(s, .Transfer, true) > 0
+	hot_on := sheet_has_curve(s, {.Rdson_Tj}, true) || sheet_has_value(s, {.Rdson}, true) || sheet_count_curves(s, .Transfer, true) > 0 || sheet_count_curves(s, .Output, true) > 0
 	if hot_vth do append(&ps, Fit_Param{&m.tcv, -0.05, 0.05, false})
 	else do append(left, "Vth's temperature dependence (no Vth or transfer data at another Tj)")
 	if hot_on {
 		append(&ps, Fit_Param{&m.bex, -1, 4, false})
-		if multi_vgs && has_curve(s, {.Rdson_Tj}, true) do append(&ps, Fit_Param{&m.rd_tc1, -0.02, 0.05, false}, Fit_Param{&m.rd_tc2, -1e-4, 1e-4, false})
+		if multi_vgs && sheet_has_curve(s, {.Rdson_Tj}, true) do append(&ps, Fit_Param{&m.rd_tc1, TC1_LO, TC1_HI, false}, Fit_Param{&m.rd_tc2, TC2_LO, TC2_HI, false})
 	} else do append(left, "RDS(on)'s temperature dependence (no RDS(on) or on-state data at another Tj)")
 	// a few starts where the mobility and velocity terms are free: they find different valleys
 	thetas := []f64{0.02, 0.2} if shape else []f64{0}
-	vmaxes := []f64{3e4, 1e7} if outputs > 0 else []f64{0}
+	vcs := []f64{1, 100} if outputs > 0 else []f64{0}
 	if shape do append(&ps, Fit_Param{&m.theta, 1e-5, 5, true})
-	if outputs > 0 do append(&ps, Fit_Param{&m.vmax, 1e3, 1e9, true})
+	if outputs > 0 do append(&ps, Fit_Param{&m.vc, 0.02, 1e3, true}, Fit_Param{&m.knee, 1, 12, true})
 	if transfer > 0 do m.xn = 1.5
 	if outputs > 0 do m.dibl = 1e-3
+	// how the graphs were measured, where the sheet's RDS(on) (a typical one, or against ID)
+	// shows it apart from them
+	{
+		table := f64(max(f64))
+		for v in s.values do if v.kind == .Rdson && value_has(v, .Typ) do table = min(table, abs(v.value[.Typ]))
+		for &c in s.curves do if c.kind == .Rdson_Id && !cond_hot(c.cond) do for p in c.points do table = min(table, abs(p[1]))
+		lead :: proc(ps: ^[dynamic]Fit_Param, r: ^f64, table: f64) {
+			r^ = 0.1 * table
+			append(ps, Fit_Param{r, 0, table, false})
+		}
+		if table < max(f64) && multi_vgs {
+			if outputs > 0 do lead(&ps, &m.test.r_out, table)
+			if sheet_has_curve(s, {.Rdson_Vgs}, false) do lead(&ps, &m.test.r_vgs, table)
+		}
+		// the pulse: within what the part's thermal impedance lets it rise by in a millisecond
+		if m.nth > 0 && hot_on && (outputs > 0 || transfer > 0 || sheet_has_curve(s, {.Rdson_Id}, false)) {
+			top := foster_zth(&m.foster, 1e-3) if sheet_has_curve(s, {.Zth}, false) else 0.1 * foster_rth(&m.foster)
+			m.test.zp = 0.1 * top
+			append(&ps, Fit_Param{&m.test.zp, 0, top, false})
+		}
+	}
+	// (the starts without the pulse's heat, the last parameter: many times the work)
+	zp := m.test.zp
+	starting := ps[:len(ps) - 1] if zp > 0 else ps[:]
+	m.test.zp = 0
 	start := m^
 	best, best_cost := m^, max(f64)
-	for th in thetas do for vm in vmaxes {
+	for th in thetas do for vc in vcs {
 		m^ = start
-		m.theta, m.vmax = th, vm
-		cst := fit(&c, ps[:], dc_res)
+		m.theta, m.vc = th, vc
+		cst := sheet_lsq(s, starting, DC_CURVES, {.Vth, .Rdson, .Gfs}, 25)
 		if cst < best_cost do best, best_cost = m^, cst
 	}
 	m^ = best
+	m.test.zp = zp
+	sheet_lsq(s, ps[:], DC_CURVES, {.Vth, .Rdson, .Gfs})
+	// (what the fit drove out of the curves' reach is not there)
+	if m.vc > 200 do m.vc = 0
+	if m.theta < 1e-4 do m.theta = 0
+	for r in ([]^f64{&m.rd, &m.rs}) do if r^ < 2e-7 do r^ = 0
+	mos_test_text(s, m, &res.notes)
 
 	// --- RG
-	if v, ok := value_of(s, .Rg); ok do m.rg = value_nominal(v)
+	if v, ok := sheet_value(s, .Rg); ok do m.rg = value_nominal(v)
 	else do append(left, "RG")
 
 	// --- avalanche: V(BR)DSS at its ID, against Tj
-	if v, ok := value_of(s, .Bvdss); ok {
-		m.bv, m.ibv = abs(value_nominal(v)), abs(v.cond[.Id])
-		for &cv in s.curves do if cv.kind == .Bv_Tj && len(cv.points) >= 2 {
-			// least squares of BV/BV25 - 1 = tbv·(Tj - 25)
-			sxy, sxx := 0.0, 0.0
-			for p in cv.points {
-				x := p[0] - T_REF
-				y := abs(p[1]) / (1 if cv.normalized else m.bv) - 1
-				sxy += x * y
-				sxx += x * x
-			}
-			if sxx > 0 do m.tbv = sxy / sxx
-		}
-		if m.tbv == 0 do append(left, "V(BR)DSS's temperature dependence (no breakdown curve against Tj)")
-	} else do append(left, "avalanche (no V(BR)DSS)")
+	fit_pn_avalanche(s, &m.body, MOS_BODY, left)
 
 	// --- capacitances: what each datasheet item shows
 	{
-		crss_curve := has_curve(s, {.Crss}, false) || distinct_conds(s, .Crss, .Vds) >= 2
-		gc_curve := has_curve(s, {.Gate_Charge}, false)
-		has_cgd := crss_curve || gc_curve || has_value(s, {.Crss, .Qgd, .Qg})
-		has_cgs := has_curve(s, {.Ciss}, false) || gc_curve || has_value(s, {.Ciss, .Qgs, .Qg})
-		coss_curve := has_curve(s, {.Coss}, false) || distinct_conds(s, .Coss, .Vds) >= 2
-		has_cds := coss_curve || has_value(s, {.Coss})
+		crss_curve := sheet_has_curve(s, {.Crss}, false) || sheet_distinct(s, .Crss, .Vds) >= 2
+		gc_curve := sheet_has_curve(s, {.Gate_Charge}, false)
+		has_cgd := crss_curve || gc_curve || sheet_has_value(s, {.Crss, .Qgd, .Qg})
+		has_cgs := sheet_has_curve(s, {.Ciss}, false) || gc_curve || sheet_has_value(s, {.Ciss, .Qgs, .Qg})
+		coss_curve := sheet_has_curve(s, {.Coss}, false) || sheet_distinct(s, .Coss, .Vds) >= 2
+		has_cds := coss_curve || sheet_has_value(s, {.Coss})
 		if has_cgd || has_cgs || has_cds {
 			cap_start(s, m)
 			qs := make([dynamic]Fit_Param, context.temp_allocator)
 			if has_cgs do append(&qs, Fit_Param{&m.cgs, 1e-15, 1e-5, true})
 			else do m.cgs = 0
-			if has_cgd do append(&qs, Fit_Param{&m.cox, 1e-15, 1e-5, true})
-			else do m.cox = 0
+			// CGI apart from CGS: Ciss has the channel off, the gate charge has it on
+			gate := gc_curve || sheet_has_value(s, {.Qg, .Qgs})
+			if has_cgs && gate && (sheet_has_curve(s, {.Ciss}, false) || sheet_has_value(s, {.Ciss})) do append(&qs, Fit_Param{&m.cgi, 1e-18, 1e-5, true})
+			else do m.cgi = 0
+			if has_cgd do append(&qs, Fit_Param{&m.cgd0, 1e-16, 1e-5, true})
+			else do m.cgd0 = 0
 			// Cgd's fall with VDS: a Crss or gate charge curve shows it; else a constant Cgd
-			if has_cgd && (crss_curve || gc_curve) do append(&qs, Fit_Param{&m.cjgd, 1e-15, 1e-5, true}, Fit_Param{&m.vjgd, 0.05, 20, true}, Fit_Param{&m.mgd, 0.05, 2, false})
-			else do m.cjgd = 0
+			if has_cgd && (crss_curve || gc_curve) do append(&qs, Fit_Param{&m.vjgd, 1e-3, 50, true}, Fit_Param{&m.mgd, 0.05, 2, false})
+			else do m.vjgd, m.mgd = 0, 0
+			// COX: the gate above the drain, in the gate charge past its plateau. Where it starts
+			// and how softly: a gate charge curve, or Crss near 0 V
+			if has_cgd && gate do append(&qs, Fit_Param{&m.cox, 1e-18, 1e-5, true})
+			else do m.cox = 0
+			if m.cox > 0 && gc_curve do append(&qs, Fit_Param{&m.vfgd, -2, 10, false}, Fit_Param{&m.wgd, 0.05, 3, true})
 			if has_cds do append(&qs, Fit_Param{&m.cjo, 1e-15, 1e-5, true})
 			else do m.cjo = 0
 			if has_cds && coss_curve do append(&qs, Fit_Param{&m.vj, 0.05, 20, true}, Fit_Param{&m.m, 0.05, 2, false})
 			else do m.vj, m.m = 1, 0 // a constant Cds
-			fit(&c, qs[:], cap_res)
+			// Crss near 0 V: the depletion's own steepness, or COX's end just there
+			at := m^
+			best, best_cost = m^, max(f64)
+			for near in ([]bool{false, true} if m.cox > 0 && gc_curve else []bool{false}) {
+				m^ = at
+				if near do m.cgd0, m.cox, m.vfgd = 0.5 * at.cgd0, 0.6 * at.cgd0, -0.3
+				cst := sheet_lsq(s, qs[:], CAP_CURVES + {.Gate_Charge}, {.Ciss, .Coss, .Crss, .Qg, .Qgs, .Qgd})
+				if cst < best_cost do best, best_cost = m^, cst
+			}
+			m^ = best
 			if !has_cgs do append(left, "Cgs (no Ciss or gate charge)")
 			if !has_cgd do append(left, "Cgd (no Crss or gate charge)")
-			else if m.cjgd == 0 do append(left, "Cgd's fall with VDS (Crss at one VDS, no Crss or gate charge curve: a constant Cgd)")
+			else if m.vjgd == 0 do append(left, "Cgd's fall with VDS (Crss at one VDS, no Crss or gate charge curve: a constant Cgd)")
 			if !has_cds do append(left, "Cds (no Coss)")
 			else if !coss_curve do append(left, "Cds's fall with VDS (Coss at one VDS: a constant Cds)")
 		} else do append(left, "capacitances (no Ciss, Coss, Crss or gate charge)")
 	}
 
-	// --- body diode: VSD, its forward curve; at other temperatures, its temperature
-	diode_curve := has_curve(s, {.Diode}, false)
-	if diode_curve || has_value(s, {.Vsd}) {
-		m.is, m.n, m.rsd = 1e-12, 1, 0
-		qs := make([dynamic]Fit_Param, context.temp_allocator)
-		append(&qs, Fit_Param{&m.is, 1e-30, 1, true})
-		// N and RS: a curve (or VSD at two currents) shows them
-		if diode_curve || distinct_conds(s, .Vsd, .Id) >= 2 {
-			m.rsd = 1e-3
-			append(&qs, Fit_Param{&m.n, 0.5, 4, false}, Fit_Param{&m.rsd, 1e-7, 100, true})
-		} else do append(left, "the body diode's N and RS (VSD at one current: an ideal diode, N 1)")
-		if has_curve(s, {.Diode}, true) || has_value(s, {.Vsd}, true) {
-			m.eg, m.xti = 1.11, 3 // silicon; XTI fitted
-			append(&qs, Fit_Param{&m.xti, -20, 60, false})
-		} else do append(left, "the body diode's temperature dependence (no VSD or forward curve at another Tj)")
-		fit(&c, qs[:], diode_res)
-	} else do append(left, "body diode (no VSD or forward curve)")
-
-	// --- reverse recovery: Qrr and trr at their IF and di/dt
-	{
-		q, has_q := value_of(s, .Qrr)
-		t, has_t := value_of(s, .Trr)
-		if m.is > 0 && (has_q || has_t) {
-			cnd := q.cond if has_q else t.cond
-			m.tt, m.tm = mos_recovery_fit(abs(value_nominal(q)) if has_q else 0, abs(value_nominal(t)) if has_t else 0, abs(cnd[.Id]), abs(cnd[.Didt]))
-			if !has_q || !has_t do append(left, "a soft recovery (needs both Qrr and trr: an abrupt one, SPICE's TT, from the one given)")
-		} else if m.is > 0 do append(left, "reverse recovery (no Qrr or trr)")
-	}
+	// --- body diode: VSD, its forward curve, at other temperatures; its reverse recovery
+	if !fit_pn_forward(s, &m.body, MOS_BODY, left) do append(left, "body diode (no VSD or forward curve)")
+	fit_pn_recovery(s, &m.body, MOS_BODY, left)
 
 	// --- drain leakage: what IDSS has beyond the channel's and the diode's
 	{
@@ -439,8 +361,8 @@ mos_fit :: proc(s: ^Datasheet) -> Fit_Result {
 			vds, tj = abs(v.cond[.Vds]), cond_or(v.cond, .Tj, T_REF)
 			return vds, tj, abs(value_nominal(v)) - (mos_dc(m, 0, vds, tj) - mos_leak(m, vds, tj))
 		}
-		cold, has_cold := value_of(s, .Idss)
-		hot, has_hot := value_of(s, .Idss, true)
+		cold, has_cold := sheet_value(s, .Idss)
+		hot, has_hot := sheet_value(s, .Idss, true)
 		if has_cold {
 			vds, _, i := extra(m, cold)
 			if i > 0 do m.rleak = vds / i
@@ -454,17 +376,6 @@ mos_fit :: proc(s: ^Datasheet) -> Fit_Result {
 		else if !(has_cold && has_hot) do append(left, "the leakage's temperature dependence (IDSS at one Tj)")
 	}
 
-	// --- thermal: Zth, RthJC
-	if has_curve(s, {.Zth}, false) {
-		zth_start(s, m)
-		qs := make([dynamic]Fit_Param, context.temp_allocator)
-		for i in 0 ..< m.nth do append(&qs, Fit_Param{&m.rth[i], 1e-6, 1e4, true}, Fit_Param{&m.tau[i], 1e-9, 1e4, true})
-		fit(&c, qs[:], zth_res)
-	} else if v, ok := value_of(s, .Rthjc); ok {
-		m.nth = 1
-		m.rth[0], m.tau[0] = value_nominal(v), 0
-		append(left, "the thermal capacity (RthJC alone, no Zth curve: the junction follows the power at once)")
-	} else do append(left, "self-heating (no RthJC or usable Zth curve: no <name>_TH)")
 	return res
 }
 
@@ -501,11 +412,12 @@ cap_start :: proc(s: ^Datasheet, m: ^Mos_Model) {
 	}
 	crss_hi := hi_v[2] if hi_v[2] > 0 else 0.05 * max(hi_v[0], 1e-10)
 	crss_lo := lo_v[2] if lo_v[2] > 0 else 5 * crss_hi
-	m.cox = 3 * crss_lo if lo_x[2] < hi_x[2] else crss_hi
-	m.cjgd = 1.5 * crss_lo
-	m.vjgd, m.mgd = 0.7, 0.7
+	m.cgd0 = crss_lo if lo_x[2] < hi_x[2] else crss_hi
+	m.vjgd, m.mgd = 0.7, 0.5
+	m.cox, m.vfgd, m.wgd = 2 * crss_lo, 0.5, 0.2
 	ciss := hi_v[0] if hi_v[0] > 0 else 20 * crss_hi
 	m.cgs = max(ciss - crss_hi, 0.5 * ciss)
+	m.cgi = 0.1 * m.cgs
 	coss_lo := lo_v[1] if lo_v[1] > 0 else 0.3 * ciss
 	m.cjo = max(coss_lo - crss_lo, 0.1 * coss_lo)
 	m.vj, m.m = 0.7, 0.5
@@ -542,23 +454,37 @@ gate_charge_start :: proc(s: ^Datasheet, m: ^Mos_Model) {
 	if c_below == 0 && qg > 0 && vgs > 0 do c_below = 0.5 * qg / vgs
 	if c_below == 0 do return
 	m.cgs = 0.9 * c_below
+	m.cgd0 = 0.1 * c_below
 	m.cox = max(c_above - m.cgs, 0.2 * c_below) if c_above > 0 else 0.5 * c_below
-	m.cjgd = m.cox
-	m.vjgd, m.mgd = 0.7, 0.7
 }
 
+// What the fit found of how the graphs were measured, and where the sheet's graphs give one
+// quantity twice and differ.
 @(private = "file")
-zth_start :: proc(s: ^Datasheet, m: ^Mos_Model) {
-	tmin, tmax, zmax := f64(1e9), 0.0, 0.0
-	for &c in s.curves do if c.kind == .Zth do for p in c.points {
-		if p[0] > 0 {tmin = min(tmin, p[0]); tmax = max(tmax, p[0])}
-		if !c.normalized do zmax = max(zmax, abs(p[1])) // (a normalized one's: a ratio; RthJC below)
+mos_test_text :: proc(s: ^Datasheet, m: ^Mos_Model, notes: ^[dynamic]string) {
+	if m.test.r_out > 1e-3 * m.rd do append(notes, fmt.tprintf("the output characteristics have %s more than RDS(on) (the test's leads: drawn with it, not in the model)", show_quantity(m.test.r_out, "Ω")))
+	else do m.test.r_out = 0
+	if m.test.r_vgs > 1e-3 * m.rd do append(notes, fmt.tprintf("RDS(on) against VGS has %s more than RDS(on) (the test's leads: drawn with it, not in the model)", show_quantity(m.test.r_vgs, "Ω")))
+	else do m.test.r_vgs = 0
+	if m.test.zp > 1e-4 * foster_rth(&m.foster) do append(notes, fmt.tprintf("the graphs' test pulse warms the junction by %s per watt (drawn with it, not in the model)", show_quantity(m.test.zp, "°C")))
+	else do m.test.zp = 0
+	// ID at one VGS and VDS: in the output characteristics and the transfer characteristic
+	for &o in s.curves do if o.kind == .Output {
+		vgs, tj := abs(o.cond[.Vgs]), cond_or(o.cond, .Tj, T_REF)
+		for &c in s.curves do if c.kind == .Transfer && abs(cond_or(c.cond, .Tj, T_REF) - tj) < 5 {
+			vds := abs(c.cond[.Vds])
+			// (an output curve often ends a little before the transfer's VDS)
+			end := 0.0
+			for p in o.points do end = max(end, abs(p[0]))
+			a, oka := curve_at(&o, min(vds, end) if end > 0.95 * vds else vds)
+			b, okb := curve_at(&c, vgs)
+			if !oka || !okb || min(a, b) < 0.1 * curve_scale(&c).ymax || abs(a / b - 1) < 0.08 do continue
+			line := fmt.tprintf("the datasheet's graphs differ: ID at VGS %s, VDS %s is %s in the output characteristics, %s in the transfer characteristic", show_quantity(vgs, "V"), show_quantity(vds, "V"), show_quantity(a, "A"), show_quantity(b, "A"))
+			// another temperature's line has it: the lines cross, and were followed to the other
+			for &h in s.curves do if h.kind == .Transfer && abs(cond_or(h.cond, .Tj, T_REF) - tj) >= 5 {
+				if x, ok := curve_at(&h, vgs); ok && abs(abs(h.cond[.Vds]) - vds) < 1e-6 && abs(x / a - 1) < 0.25 * abs(b / a - 1) do line = fmt.tprintf("%s (its %s line has %s: check that the lines are not swapped where they cross)", line, show_quantity(cond_or(h.cond, .Tj, T_REF), "°C"), show_quantity(x, "A"))
+			}
+			append(notes, line)
+		}
 	}
-	m.nth = 4
-	lt0, lt1 := math.ln(max(tmin, 1e-9)), math.ln(max(tmax, 2 * tmin))
-	for i in 0 ..< 4 {
-		m.tau[i] = math.exp(lt0 + (lt1 - lt0) * (f64(i) + 0.5) / 4)
-		m.rth[i] = max(zmax, 1e-6) / 4
-	}
-	if v, ok := value_of(s, .Rthjc); ok do for i in 0 ..< 4 do m.rth[i] = value_nominal(v) / 4
 }

@@ -60,6 +60,11 @@ bench_run :: proc(sim: ^Simulator_Def, dir, lib: string, lines: []string, exprs:
 		out.err = "no results"
 		return out
 	}
+	// (what it wrote before it gave up is not the bench's result)
+	for st in run.steps do if st.exit_code != 0 {
+		out.err = "the simulator stopped before the end"
+		return out
+	}
 	p := &run.plots[len(run.plots) - 1]
 	if len(p.vecs) > 0 {
 		out.x = make([]f64, p.npoints, context.temp_allocator)
@@ -123,4 +128,110 @@ check_rows_text :: proc(rows: []Check_Row) -> string {
 		}
 	}
 	return strings.to_string(b)
+}
+
+// ---------------------------------------------------------------------------
+// The checks the devices share
+
+// Adds a bench's row to the report: its error, or why it has none (false).
+check_row :: proc(rows: ^[dynamic]Check_Row, sim, what: string, out: Bench_Out, err: f64, unit := "%") -> bool {
+	if len(out.err) > 0 {
+		append(rows, Check_Row{sim = sim, what = what, fail = out.err})
+		return false
+	}
+	append(rows, Check_Row{sim = sim, what = what, err = err, unit = unit})
+	return true
+}
+
+// A sweep's first result (sg: its sign) against Vspice's y at each point.
+check_sweep :: proc(rows: ^[dynamic]Check_Row, sim, what: string, out: Bench_Out, sg: f64, data: rawptr, y: proc(data: rawptr, x: f64) -> f64, floor_rel := 1e-4) {
+	want := make([]f64, len(out.x), context.temp_allocator)
+	got := make([]f64, len(out.x), context.temp_allocator)
+	for x, i in out.x {
+		want[i] = y(data, x)
+		if len(out.ys) > 0 && i < len(out.ys[0]) do got[i] = sg * out.ys[0][i]
+	}
+	check_row(rows, sim, what, out, max_rel(got, want, floor_rel))
+}
+
+// The simulators a library is checked on, and the folder each works in (VACASK …: the ones
+// installed; a row says which is not).
+Check_Sim :: struct {
+	def: ^Simulator_Def,
+	dir: string,
+}
+
+check_sims :: proc(rows: ^[dynamic]Check_Row, lib, work: string) -> []Check_Sim {
+	sims := make([dynamic]Check_Sim, context.temp_allocator)
+	for id in ([]string{"ngspice", "xyce", "vacask"}) {
+		sim := simulator_def(id)
+		if sim == nil do continue
+		dir := path_join(work, id)
+		if bench_run(sim, dir, lib, {"V1 a 0 1", "R1 a 0 1", ".op"}, {"I(V1)"}).tool {
+			append(rows, Check_Row{sim = sim.name, what = "all", fail = "not installed"})
+			continue
+		}
+		append(&sims, Check_Sim{sim, dir})
+	}
+	return sims[:]
+}
+
+// A diode's reverse recovery in a datasheet's test, against the charge control's Qrr and trr
+// (diode_recovery). part: the part's line, its anode at node a and its cathode at ground (sg
+// -1: the other way round); lib: its library without its capacitances, whose charge is not in
+// Qrr. A source drives the current; the recovered diode is clamped at 1 V of reverse voltage.
+check_recovery :: proc(rows: ^[dynamic]Check_Row, sim: Check_Sim, lib, part: string, d: ^Pn_Diode, test: Recovery_Test, sg := 1.0) {
+	q, trr, irm := diode_recovery(d.tt, d.tm, test)
+	if q <= 0 || trr <= 0 do return
+	ramp := test.didt > 0
+	// the switching at t1; the zero crossing at tz
+	step := trr / 1000
+	t1 := trr / 10
+	tz := t1 + test.if_ / test.didt if ramp else t1
+	stop := tz + 4 * trr
+	last := fmt.tprintf("%.9g %.9g", stop, -sg * test.didt * (stop - tz)) if ramp else fmt.tprintf("%.9g %.9g", t1 + step, -sg * test.ir)
+	v :: proc(x: f64) -> string {return fmt.tprintf("%.9g", x)}
+	lines := []string {
+		tcat("IT 0 a PWL(0 ", v(sg * test.if_), " ", v(t1), " ", v(sg * test.if_), " ", last, ")"),
+		"VS a an 0",
+		part,
+		"DCL cl a DCLAMP" if sg > 0 else "DCL a cl DCLAMP",
+		tcat("VCL cl 0 ", v(-sg)),
+		// (a thousandth of Qrr, damped by the clamp: the current snaps off, and a simulator
+		// needs a capacitance there)
+		tcat("CA a 0 ", v(q / 1000)),
+		tcat(".model DCLAMP D(IS=1e-14 N=0.05 RS=", v(1 / irm), ")"),
+		// (the trapezoidal rule rings where the current snaps off)
+		".options method=gear",
+		tcat(".tran ", v(step), " ", v(stop), " 0 ", v(step)),
+	}
+	out := bench_run(sim.def, sim.dir, lib, lines, {"I(VS)"})
+	worst := 0.0
+	if len(out.err) == 0 && len(out.ys) > 0 {
+		i := out.ys[0]
+		n := min(len(i), len(out.x))
+		// the charge, the peak, and when the current after it last passes a level
+		charge, peak, at := 0.0, 0.0, 0
+		for k in 1 ..< n {
+			if out.x[k] < tz do continue
+			charge += 0.5 * (max(0, -sg * i[k]) + max(0, -sg * i[k - 1])) * (out.x[k] - out.x[k - 1])
+			if -sg * i[k] > peak * (1 + 1e-6) do peak, at = -sg * i[k], k
+		}
+		falls :: proc(x, i: []f64, sg, level: f64, from, n: int) -> f64 {
+			#reverse for _, k in i[:n - 1] {
+				if k < from do break
+				a, b := -sg * i[k], -sg * i[k + 1]
+				if a >= level && b < level do return x[k] + (a - level) / (a - b) * (x[k + 1] - x[k])
+			}
+			return x[n - 1]
+		}
+		t_end: f64
+		if ramp {
+			t90, t25 := falls(out.x, i, sg, 0.9 * peak, at, n), falls(out.x, i, sg, 0.25 * peak, at, n)
+			t_end = t25 + (t25 - t90) * 0.25 / 0.65
+		} else do t_end = falls(out.x, i, sg, test.irr if test.irr > 0 else 0.1 * peak, 0, n)
+		worst = 100 * abs(charge / q - 1)
+		if ramp || test.irr > 0 do worst = max(worst, 100 * abs((t_end - tz) / trr - 1))
+	}
+	check_row(rows, sim.def.name, "reverse recovery", out, worst)
 }

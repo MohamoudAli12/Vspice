@@ -66,7 +66,9 @@ xyce_fixups :: proc(text: string) -> string {
 			t, ok := xyce_table(l)
 			if ok do fx.tables = true
 			strings.write_string(&b, t)
-		case strings.has_prefix(low, ".subckt"): strings.write_string(&b, xyce_unique_ports(l))
+		case strings.has_prefix(low, ".subckt"):
+			if thermal_subckt(low) do fx.self_heating = true
+			strings.write_string(&b, xyce_unique_ports(l))
 		case len(low) > 0 && low[0] == 'r': strings.write_string(&b, xyce_resistor_tc(l))
 		case !uic && len(low) > 0 && (low[0] == 'c' || low[0] == 'l'): strings.write_string(&b, xyce_ic_dropped(l))
 		case xyce_is_poly(low): strings.write_string(&b, xyce_poly(l))
@@ -107,6 +109,10 @@ xyce_fixups :: proc(text: string) -> string {
 		if !fx.own_timeint && !own_method do out = xyce_option_add(out, "timeint", "method=gear", "IF() sources: Gear's method (the trapezoidal rule fails at their jumps)")
 		out = tran_maxstep_set(out, IF_MAXSTEP)
 	}
+	// A device with its junction temperature a node (thermal.odin): its power, the product of a
+	// voltage and a current, in watts beside microvolts. Xyce's solver stops short at switching
+	// edges ("time step too small") with its tolerance for the currents, 1e-6.
+	if fx.self_heating && !strings.contains(lower(out), ".options nonlin-tran") do out = xyce_option_add(out, "nonlin-tran", "abstol=3e-5", "self-heating models: the solver's tolerance at fast edges")
 	return out
 }
 
@@ -334,6 +340,7 @@ Xyce_Fix :: struct {
 	own_nonlin:  bool, // the netlist sets Xyce's nonlinear solver options itself
 	tables:      bool, // E/G TABLE sources were translated (XYCE_RAMP_FUNC is needed)
 	abm_if:      bool, // a behavioral source with IF(): a jump (PSpice's logic gates)
+	self_heating: bool, // a <name>_TH model of thermal.odin (thermal_subckt)
 }
 
 // ngspice's SW / CSW switch models as Xyce's VSWITCH / ISWITCH. ngspice switches abruptly at

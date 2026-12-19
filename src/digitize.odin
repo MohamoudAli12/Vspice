@@ -27,7 +27,7 @@ import rl "vendor:raylib"
 
 // A picture of a datasheet's graph, calibrated: two known points on each axis.
 Graph_Picture :: struct {
-	file:       string, // relative to the sheet's folder, or absolute
+	file:       string, // its name in the sheet (sheet_picture), or the path of one not kept there yet
 	x, y:       [4]f64, // two calibration points per axis: pixel, value, pixel, value
 	xlog, ylog: bool,
 	set:        bit_set[0 ..< 4], // which calibration points are placed (x1 x2 y1 y2)

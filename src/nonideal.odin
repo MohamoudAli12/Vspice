@@ -317,17 +317,9 @@ nonideal_wrap :: proc(nl: ^Netlist, c: ^Comp, sym: ^Symbol, nodes: []string, sub
 	return
 }
 
-// A value's label inside a sentence: "voltage rating", but "ESR" and "VDS rating".
-@(private = "file")
-label_in_text :: proc(p: Nonideal) -> string {
-	l := p.label
-	if len(l) > 1 && l[1] >= 'A' && l[1] <= 'Z' do return l
-	return tcat(lower(l[:1]), l[1:])
-}
-
 @(private = "file")
 not_a_number :: proc(c: ^Comp, p: Nonideal, v: string) -> string {
-	return fmt.tprintf("%s: the %s \"%s\" is not a number", c.ref, label_in_text(p), v)
+	return fmt.tprintf("%s: the %s \"%s\" is not a number", c.ref, in_sentence(p.label), v)
 }
 
 // cosh⁻¹(√(1/0.7)): where tanh's slope is down to 70 %
@@ -346,20 +338,18 @@ SAT_KNEE :: 0.6151
 @(private = "file")
 nonideal_element :: proc(c: ^Comp, sym: ^Symbol, p: Nonideal, v: string, nodes: []string) -> (text, err: string) {
 	limit, ok := parse_eng(v)
-	if !ok || limit <= 0 do return "", fmt.tprintf("%s: the %s \"%s\" is not a number above 0", c.ref, label_in_text(p), v)
+	if !ok || limit <= 0 do return "", fmt.tprintf("%s: the %s \"%s\" is not a number above 0", c.ref, in_sentence(p.label), v)
 	b := strings.builder_make(context.temp_allocator)
 	lref := lower(c.ref)
 	derivative :: proc(b: ^strings.Builder, ref, lref, expr: string, at_rest: f64) {
-		fmt.sbprintf(b, "B%s_x n_%s_x 0 V=%s\n", ref, lref, expr)
-		fmt.sbprintf(b, "V%s_x n_%s_x n_%s_dx 0\n", ref, lref, lref)
-		fmt.sbprintf(b, "C%s_x n_%s_dx 0 %s", ref, lref, num(at_rest, 12))
+		write_charge_sense(b, tcat(ref, "_x"), tcat("n_", lref, "_x"), tcat("n_", lref, "_dx"), expr, at_rest, 12)
 	}
 	if p.role == .Half_V {
 		x, xok := parse_eng(c.value)
-		if !xok || x <= 0 do return "", fmt.tprintf("%s: with a \"%s\" the value must be a plain capacitance, not \"%s\"", c.ref, label_in_text(p), c.value)
+		if !xok || x <= 0 do return "", fmt.tprintf("%s: with a \"%s\" the value must be a plain capacitance, not \"%s\"", c.ref, in_sentence(p.label), c.value)
 		fmt.sbprintf(&b, "F%s_x %s %s V%s_x 1\n", c.ref, nodes[0], nodes[1], c.ref)
 		derivative(&b, c.ref, lref, fmt.tprintf("%s*atan(V(%s,%s)/%s)", num(limit, 12), nodes[0], nodes[1], num(limit, 12)), x)
-		return strings.to_string(b), ""
+		return strings.trim_right_space(strings.to_string(b)), ""
 	}
 	// the windings: a plain inductor is one
 	Winding :: struct {name, a, b: string, l: f64}
@@ -368,10 +358,10 @@ nonideal_element :: proc(c: ^Comp, sym: ^Symbol, p: Nonideal, v: string, nodes: 
 	if len(sym.pins[0].element) == 0 {
 		append(&ws, Winding{"", nodes[0], nodes[1], 0})
 		ws[0].l, ok = parse_eng(c.value)
-		if !ok || ws[0].l <= 0 do return "", fmt.tprintf("%s: with a %s the value must be a plain inductance, not \"%s\"", c.ref, label_in_text(p), c.value)
+		if !ok || ws[0].l <= 0 do return "", fmt.tprintf("%s: with a %s the value must be a plain inductance, not \"%s\"", c.ref, in_sentence(p.label), c.value)
 	} else {
 		for f in ([?]string{"kps", "kpt", "kst"}) do if _, has := value_field(c.value, f); has {
-			return "", fmt.tprintf("%s: with a %s the windings have one coupling, k= (not %s=)", c.ref, label_in_text(p), f)
+			return "", fmt.tprintf("%s: with a %s the windings have one coupling, k= (not %s=)", c.ref, in_sentence(p.label), f)
 		}
 		pn := phase_nodes(c, sym, nodes)
 		for pd, i in sym.pins do for q, j in sym.pins[i + 1:] do if q.element == pd.element {
@@ -379,12 +369,12 @@ nonideal_element :: proc(c: ^Comp, sym: ^Symbol, p: Nonideal, v: string, nodes: 
 			field := tcat("L", lower(name))
 			t, _ := value_field(c.value, field)
 			l, lok := parse_eng(t)
-			if !lok || l <= 0 do return "", fmt.tprintf("%s: with a %s, %s= must be a plain inductance, not \"%s\"", c.ref, label_in_text(p), field, t)
+			if !lok || l <= 0 do return "", fmt.tprintf("%s: with a %s, %s= must be a plain inductance, not \"%s\"", c.ref, in_sentence(p.label), field, t)
 			append(&ws, Winding{tcat("_", name), pn[i], pn[i + 1 + j], l})
 		}
 		t, _ := value_field(c.value, "k")
 		k, ok = parse_eng(t)
-		if !ok || k <= 0 || k > 1 do return "", fmt.tprintf("%s: with a %s, k= must be a number above 0, up to 1, not \"%s\"", c.ref, label_in_text(p), t)
+		if !ok || k <= 0 || k > 1 do return "", fmt.tprintf("%s: with a %s, k= must be a number above 0, up to 1, not \"%s\"", c.ref, in_sentence(p.label), t)
 	}
 	r := 0.05
 	if t, has := nonideal_value(c, "lsat"); has {
@@ -410,7 +400,7 @@ nonideal_element :: proc(c: ^Comp, sym: ^Symbol, p: Nonideal, v: string, nodes: 
 	i0 := num(limit / SAT_KNEE, 12)
 	im := strings.to_string(i_sum)
 	derivative(&b, c.ref, lref, fmt.tprintf("%s*(%s)+%s*%s*tanh((%s)/%s)", num(r, 12), im, num(1 - r, 12), i0, im, i0), k * ws[0].l)
-	return strings.to_string(b), ""
+	return strings.trim_right_space(strings.to_string(b)), ""
 }
 
 // Compares the parts' ratings with the run's results (transient, DC sweep, operating
@@ -443,7 +433,7 @@ rating_checks :: proc(r: ^Run, sch: ^Schematic, warn: bool) -> []Rating_Check {
 			volts := fmt.tprintf("V(%s,%s)", ni.names[ni.pin_net[ci][pa]], ni.names[ni.pin_net[ci][pb]])
 			pd := sym.pins[pa]
 			amps := fmt.tprintf("I(%s)", c.ref) if len(sym.pins) == 2 else fmt.tprintf("I%s(%s)", pd.cur if len(pd.cur) > 0 else pd.name, c.ref)
-			ck := Rating_Check{ref = c.ref, label = label_in_text(p), limit = abs(limit)}
+			ck := Rating_Check{ref = c.ref, label = in_sentence(p.label), limit = abs(limit)}
 			#partial switch p.role {
 			case .Rating_V: ck.expr, ck.unit, ck.what = volts, "V", "across it"
 			case .Rating_I: ck.expr, ck.unit, ck.what = amps, "A", "through it"

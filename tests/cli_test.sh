@@ -2186,8 +2186,8 @@ check "check finds open pins" "$bin" --check "$e" 'is not connected'
 check "list symbols"   "$bin" --list symbols ':name "res"'
 check "list actions"   "$bin" --list actions ':headless true'
 
-# A device's model from its datasheet sheet (a MOSFET's): the fit, the library, its import with
-# symbols and, with the simulators there, the same model run on each
+# A device's model from its datasheet sheet (a MOSFET's, then diodes'): the fit, the library, its
+# import with symbols and, with the simulators there, the same model run on each
 mf="$work/demofet.datasheet.edn"
 check "datasheet fit: curves"   "$bin" --datasheet-model "$mf" "Output characteristic (VGS 10 V, Tj 25 °C): 0.0 % RMS"
 check "datasheet fit: diode"    "$bin" --datasheet-model "$mf" "Body diode forward (Tj 125 °C): 0.0 % RMS"
@@ -2213,7 +2213,23 @@ cat > "$work/thprobe.edn" <<'EOF'
  :texts [{:at [0 200] :text ".op" :directive true}]}
 EOF
 check "_TH part: sense source"  "$bin" --netlist "$work/thprobe.edn" --sim ngspice "vsns_m1_d 0 m1_d 0"
+check "_TH part: xyce tolerance" "$bin" --netlist "$work/thprobe.edn" --sim xyce ".options nonlin-tran abstol=3e-5"
 check "_TH part: through it"    "$bin" --netlist "$work/thprobe.edn" --sim ngspice "XM1 m1_d m1_g m1_s m1_tj m1_tc DEMOFET_TH"
+# RthJA in its place: the last pin is the ambient, in the library and on the symbol
+mja="$work/demofet_ja.datasheet.edn"
+sed 's/:rthjc :typ 1.2/:rthja :typ 62/; s/"DEMOFET"/"DEMOJA"/' "$mth" > "$mja"
+"$bin" --datasheet-model "$mja" -o "$work/DEMOJA.lib" --import >/dev/null 2>&1
+check "datasheet lib: to the ambient" cat "$work/DEMOJA.lib" ".subckt DEMOJA_TH D G S TJ TA"
+check "datasheet symbol: TA"    "$bin" --list symbols DEMOJA_TH ':pins ["D" "G" "S" "TJ" "TA"]'
+# a model made from RthJC, then again from RthJA: its symbol's pin follows
+sed 's/"DEMOFET"/"DEMORE"/' "$mth" > "$work/demore.datasheet.edn"
+"$bin" --datasheet-model "$work/demore.datasheet.edn" --import >/dev/null 2>&1
+check "datasheet symbol: TC"    "$bin" --list symbols DEMORE_TH ':pins ["D" "G" "S" "TJ" "TC"]'
+sed -i 's/:rthjc/:rthja/' "$work/demore.datasheet.edn"
+"$bin" --datasheet-model "$work/demore.datasheet.edn" --import >/dev/null 2>&1
+check "datasheet symbol: now TA" "$bin" --list symbols DEMORE_TH ':pins ["D" "G" "S" "TJ" "TA"]'
+sed 's/DEMOFET_TH/DEMOJA_TH/g' "$work/thprobe.edn" > "$work/japrobe.edn"
+check "_TH to the ambient: xyce tolerance" "$bin" --netlist "$work/japrobe.edn" --sim xyce ".options nonlin-tran abstol=3e-5"
 # made again without what self-heating needs: the library's import takes the _TH symbol out
 # too (a part of it would find no subcircuit)
 mkdir -p "$work/remake"
@@ -2229,7 +2245,7 @@ check "datasheet import"        "$bin" --datasheet-model "$mth" --import "symbol
 check "datasheet symbol"        "$bin" --list symbols ':name "DEMOFET_TH"'
 check "datasheet not a sheet"   "$bin" --datasheet-model "$work/rc_lowpass.edn" "not a Vspice datasheet file"
 printf '{:vspice-datasheet 1 :device :triode :name "X"}' > "$work/triode.datasheet.edn"
-check "datasheet unknown device" "$bin" --datasheet-model "$work/triode.datasheet.edn" "unknown :device triode (:mosfet)"
+check "datasheet unknown device" "$bin" --datasheet-model "$work/triode.datasheet.edn" "unknown :device triode (:mosfet :diode)"
 # no channel data (threshold and on state): no model, nothing made up
 printf '{:vspice-datasheet 1 :device :mosfet :name "X" :polarity :n :values [{:kind :rg :value 2}] :curves []}' > "$work/nochan.datasheet.edn"
 check "datasheet: no channel data" "$bin" --datasheet-model "$work/nochan.datasheet.edn" "The channel needs the datasheet's threshold"
@@ -2245,6 +2261,21 @@ if command -v ngspice >/dev/null 2>&1; then
 		sed 's/^/     /' <<<"$out" | tail -20
 	fi
 fi
+
+# diodes: a rectifier's and two switching diodes' datasheets
+for d in 1N4007FL 1N4448HWT BAS16L; do
+	ds="$work/$d.datasheet.edn"
+	cp "$root/examples/$d.datasheet.edn" "$ds"
+	out=$("$bin" --datasheet-model "$ds" --import 2>&1); code=$?
+	if [ $code = 0 ] && grep -q "symbol   ${d}_TH" <<<"$out"; then pass "datasheet diode $d: fitted and imported"; else fail "datasheet diode $d: fitted and imported ($out)"; fi
+	check "datasheet diode $d: subckt" cat "$work/$d.lib" ".subckt $d A K params: TJ=25"
+	if command -v ngspice >/dev/null 2>&1; then
+		out=$("$bin" --datasheet-model "$ds" --check 2>&1); code=$?
+		if [ $code = 0 ] && grep -q "^ngspice  self-heating Tj" <<<"$out"; then pass "datasheet diode $d: on the simulators"; else fail "datasheet diode $d: on the simulators ($(tail -20 <<<"$out"))"; fi
+	fi
+done
+check "datasheet diode: no forward data" sh -c "printf '{:vspice-datasheet 1 :device :diode :name \"X\" :values [{:kind :cj :typ 1e-12 :vr 0}]}' > '$work/nofwd.datasheet.edn'; '$bin' --datasheet-model '$work/nofwd.datasheet.edn'" "The diode needs the datasheet's forward voltage"
+check "datasheet diode: a MOSFET's value" sh -c "printf '{:vspice-datasheet 1 :device :diode :name \"X\" :values [{:kind :rdson :typ 1}]}' > '$work/badkind.datasheet.edn'; '$bin' --datasheet-model '$work/badkind.datasheet.edn'" "needs a :kind (vf ir vbr cj trr qrr rthjc rthja)"
 
 # PDF export: the schematic, the waveforms of a .step run, the simulator; and the parts that
 # cannot be included, with why

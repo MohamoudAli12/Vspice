@@ -1534,7 +1534,9 @@ draw_shortcuts :: proc() {
 draw_confirm_close :: proc(d: ^Doc) {
 	b := dialog_frame(520, 200)
 	title(&b, "Unsaved changes")
-	draw_wrapped(tcat("Save the changes to ", doc_title(d), " before closing?"), row(&b), th.fg)
+	// an editor's tab (its sheet, its symbol) when one is shown, else the schematic
+	t, is_editor := editor_shown()
+	draw_wrapped(tcat("Save the changes to ", editor_def(t.kind).title(t) if is_editor else doc_title(d), " before closing?"), row(&b), th.fg)
 	bot := cut_bottom(&b, fs() + 16)
 	res := 0
 	if button("dlg.save", cut_right(&bot, 100 * ui_scale), "Save", true, true) do res = 1
@@ -1549,16 +1551,26 @@ draw_confirm_close :: proc(d: ^Doc) {
 		dialog_close()
 	case 1:
 		dialog_close()
-		if len(d.path) == 0 {
+		if is_editor {
+			if !editor_def(t.kind).save() {
+				// not saved: it says why, or asks for the file's name first
+				if app.dlg.kind == .None do app.quitting = false
+				return
+			}
+		} else if len(d.path) == 0 {
 			dialog_open(.Save_As)
 			return
+		} else if !save_doc(d, d.path) {
+			app.quitting = false
+			return
 		}
-		if !save_doc(d, d.path) do return
 		fallthrough
 	case 2:
 		dialog_close()
-		d.dirty = false
+		if is_editor do editor_close(t)
+		else do d.dirty = false
 		if app.quitting do request_quit()
+		else if is_editor do return
 		else do doc_close(app.cur)
 	}
 }

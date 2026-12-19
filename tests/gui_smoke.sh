@@ -300,13 +300,35 @@ if ! grep -q "tab: rc_lowpass.edn (the symbol editor stays open in its tab)" "$w
 	grep -i "symbol editor\|tab:" "$work/cfg/state/vspice.log" | tail -5
 	exit 1
 fi
+# two more sheets opened beside one with unsaved changes (its model taken out, fitted again): each
+# has its own tab, and the first, shown again and saved, has its model
+sed '/^ :model /d' "$root/examples/demofet.datasheet.edn" >"$work/kept.datasheet.edn"
+echo "}" >>"$work/kept.datasheet.edn"
+run datasheets "click:0.763,0.112;model/datasheet;model/datasheet;click:0.16,0.082;file/save" "$work/kept.datasheet.edn"
+shots="$shots datasheets"
+if [ "$(grep -c "opened a new sheet" "$work/cfg/state/vspice.log")" != 2 ] || ! grep -q ":model {" "$work/kept.datasheet.edn"; then
+	echo "FAIL: a new datasheet sheet took the place of the one with unsaved changes"
+	grep -i "datasheet" "$work/cfg/state/vspice.log" | tail -5
+	exit 1
+fi
 # the datasheet model editor: a MOSFET's sheet opened in its tab, Fit clicked, then a curve
 cp "$root/examples/demofet.datasheet.edn" "$work/"
 run datasheet "click:0.763,0.112;click:0.089,0.211" "$work/demofet.datasheet.edn"
 shots="$shots datasheet"
-if ! grep -q "datasheet model editor: fitted DEMOFET, the worst curve 0.0 % RMS" "$work/cfg/state/vspice.log"; then
+if ! grep -q "datasheet model editor: fitted DEMOFET, the worst curve 0\.[0-2] % RMS" "$work/cfg/state/vspice.log"; then
 	echo "FAIL: the datasheet model editor did not open the sheet and fit it"
 	grep -i "datasheet" "$work/cfg/state/vspice.log" | tail -5
+	exit 1
+fi
+# a sheet that gives its picture's path: saved, the picture is in the file
+cat >"$work/pic.datasheet.edn" <<EOS
+{:vspice-datasheet 1 :device :mosfet :name "PIC"
+ :curves [{:kind :ciss :points [[1 1e-9] [10 5e-10]] :image {:file "start.png" :x [100 0 900 20] :y [800 0 100 2e-9] :set [0 1 2 3]}}]}
+EOS
+run datasheet-picture "file/save" "$work/pic.datasheet.edn"
+if ! grep -q "$(base64 -w0 "$work/start.png" | cut -c1-200)" "$work/pic.datasheet.edn"; then
+	echo "FAIL: saving a datasheet's sheet did not save its picture in it"
+	tail -5 "$work/log.txt"
 	exit 1
 fi
 # its Start from searched (there are thousands of symbols): "opamp" typed, Use starts from the op-amp

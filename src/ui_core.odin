@@ -489,6 +489,7 @@ UI_State :: struct {
 	tip_since:    f64,
 	cursor:       rl.MouseCursor,
 	scroll:       map[u64]f32,
+	id_scope:     int, // mixed into every id: the editor tab being drawn (0: none)
 	focus_next:   u64, // give this field focus on its next frame
 	fields:       [dynamic]u64, // the text fields drawn this frame, in order (Tab goes along them)
 	fields_prev:  [dynamic]u64, // the last frame's
@@ -512,6 +513,7 @@ id_of :: proc(s: string, salt: int = 0) -> u64 {
 		h *= 0x100000001b3
 	}
 	h ~= u64(salt) * 0x9E3779B97F4A7C15
+	h ~= u64(ui.id_scope) * 0xC2B2AE3D27D4EB4F
 	return h
 }
 

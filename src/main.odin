@@ -55,7 +55,7 @@ usage:
                                            fields (kind V I P R T F desc datasheet) the model file
                                            does not state, or --forget them (kept in model-info.edn)
   vspice --datasheet-model <name.datasheet.edn> [-o out.lib] [--import] [--check]
-                                           a device's model (a MOSFET's) fitted to its datasheet's
+                                           a device's model (a MOSFET's, a diode's) fitted to its datasheet's
                                            values and curves: the report, the fit saved in the
                                            sheet, <name>.lib written (--import: to the library;
                                            --check: run on each simulator, compared with Vspice's)

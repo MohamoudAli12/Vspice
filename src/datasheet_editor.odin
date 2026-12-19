@@ -60,7 +60,11 @@ Dsed :: struct {
 	busy:          string, // a long step waiting for the next frame ("check", "make")
 }
 
-dsed: Dsed
+@(private = "file")
+dsed_none: Dsed
+
+// The current sheet's editor: the one shown, or shown last (dsed_none, not active: none).
+dsed: ^Dsed = &dsed_none
 
 // The curve kinds of the open "Add a curve" menu, in its order.
 @(private = "file")
@@ -72,9 +76,19 @@ set_msg :: proc(m: string, err := false) {editor_msg(&dsed.tab, m, err)}
 // ---------------------------------------------------------------------------
 // Open, save, close
 
-// Opens a sheet (path "": a new one, of device).
+// The tab a sheet's file is open in.
+@(private = "file")
+dsed_of :: proc(path: string) -> ^Editor_Tab {
+	for t in editors do if t.kind == .Datasheet && len(path) > 0 && (^Dsed)(t).path == path do return t
+	return nil
+}
+
+// Opens a sheet in a tab of its own (path "": a new one, of device); one already open is shown.
 dsed_open :: proc(path: string, device := Device_Kind.Mosfet) -> bool {
-	if dsed.active && !editor_request_close(.Datasheet) do return false
+	if t := dsed_of(path); t != nil {
+		editor_tab_show(t)
+		return true
+	}
 	sh: Datasheet
 	if len(path) > 0 {
 		text, ok := read_text(path, context.temp_allocator)
@@ -89,18 +103,17 @@ dsed_open :: proc(path: string, device := Device_Kind.Mosfet) -> bool {
 		}
 		sh = s
 		if len(err) > 0 do status(err, true)
+		sheet_keep_pictures(&sh, dir_of(abs_path(path))) // (a sheet that only gives their paths)
 	} else {
 		sh.device = device
 		sh.name = strings.clone(device_def(device).part)
 		device_def(device).model_default(&sh)
 	}
 	dev := device_def(sh.device)
-	// the common values in their order (as a datasheet lists them), empty where the sheet
-	// has none; then the others
+	// the device's values in their order (as a datasheet lists them), empty where the sheet has none
 	{
 		vs := make([dynamic]Sheet_Value)
 		for k in dev.values {
-			if k not_in dev.common do continue
 			has := false
 			for v in sh.values do if v.kind == k {
 				append(&vs, v)
@@ -108,19 +121,17 @@ dsed_open :: proc(path: string, device := Device_Kind.Mosfet) -> bool {
 			}
 			if !has do append(&vs, Sheet_Value{kind = k, value = no_value(), cond = no_conds()})
 		}
-		for v in sh.values do if v.kind not_in dev.common do append(&vs, v)
 		delete(sh.values)
 		sh.values = vs
 	}
-	dsed = {}
-	dsed.active = true
+	dsed = new(Dsed)
+	editor_tab_add(&dsed.tab, .Datasheet)
 	dsed.sheet = sh
 	dsed.path = strings.clone(path)
 	dsed.sel = -1
 	dsed.fit_ok = sh.fitted // the model saved with it is the last fit
 	dsed.drag_pt = -1
 	dsed.pts_for = -2
-	editor_tab_show(.Datasheet)
 	log.infof("datasheet model editor: opened %s (%d value(s), %d curve(s))", path if len(path) > 0 else "a new sheet", len(sh.values), len(sh.curves))
 	return true
 }
@@ -136,11 +147,21 @@ dsed_close :: proc() {
 	delete(dsed.pts_text)
 	delete(dsed.busy)
 	editor_tab_free(&dsed.tab)
-	dsed = {}
+	free(dsed)
+	dsed = &dsed_none
 }
 
-dsed_title :: proc() -> string {return tcat(device_def(dsed.sheet.device).title, ": ", dsed.sheet.name)}
-dsed_tip :: proc() -> string {return tcat("Model from datasheet: ", dsed.path if len(dsed.path) > 0 else "not saved yet")}
+dsed_use :: proc(t: ^Editor_Tab) {dsed = (^Dsed)(t)}
+
+dsed_title :: proc(t: ^Editor_Tab) -> string {
+	d := (^Dsed)(t)
+	return tcat(device_def(d.sheet.device).title, ": ", d.sheet.name)
+}
+
+dsed_tip :: proc(t: ^Editor_Tab) -> string {
+	d := (^Dsed)(t)
+	return tcat("Model from datasheet: ", d.path if len(d.path) > 0 else "not saved yet")
+}
 
 @(private = "file")
 unload_picture :: proc() {
@@ -163,23 +184,17 @@ given_sheet :: proc() -> Datasheet {
 
 @(private = "file")
 save_to :: proc(path: string) -> bool {
+	if t := dsed_of(abs_path(path)); t != nil && t != &dsed.tab {
+		set_msg(tcat(path, " is open in another tab: choose another name, or close it first"), true)
+		return false
+	}
 	s := given_sheet()
 	if !write_text(path, sheet_to_edn(&s)) {
 		set_msg(tcat("cannot write ", path), true)
 		return false
 	}
-	if path != dsed.path {
-		// the pictures' paths: relative to the new folder when they are in it or below
-		for &c in dsed.sheet.curves do if len(c.image.file) > 0 {
-			full := picture_path(&c)
-			set_str(&c.image.file, rel_to(full, dir_of(abs_path(path))))
-		}
-		set_str(&dsed.path, abs_path(path))
-		s2 := given_sheet()
-		write_text(path, sheet_to_edn(&s2))
-	}
+	if path != dsed.path do set_str(&dsed.path, abs_path(path))
 	dsed.dirty = false
-	dsed.confirm = ""
 	set_msg(tcat("saved ", path))
 	pref_put("last-dir", dir_name(path))
 	return true
@@ -188,9 +203,12 @@ save_to :: proc(path: string) -> bool {
 dsed_save_as :: proc(path: string) {
 	p := path
 	if !strings.has_suffix(lower(p), ".edn") do p = tcat(p, ".datasheet.edn")
-	if save_to(p) && dsed.busy == "make-after-save" {
-		set_str(&dsed.busy, "make")
+	if !save_to(p) {
+		app.quitting = false
+		return
 	}
+	if dsed.busy == "make-after-save" do set_str(&dsed.busy, "make")
+	if app.quitting do request_quit()
 }
 
 dsed_save :: proc() -> bool {
@@ -200,21 +218,6 @@ dsed_save :: proc() -> bool {
 		return false
 	}
 	return save_to(dsed.path)
-}
-
-// A file's path relative to dir when it is in it or below, else as it is.
-@(private = "file")
-rel_to :: proc(path, dir: string) -> string {
-	p := strings.trim_suffix(dir, "/")
-	if len(p) > 0 && strings.has_prefix(path, tcat(p, "/")) do return path[len(p) + 1:]
-	return path
-}
-
-@(private = "file")
-picture_path :: proc(c: ^Curve) -> string {
-	f := c.image.file
-	if len(f) == 0 || is_abs(f) || len(dsed.path) == 0 do return f
-	return path_join(dir_of(dsed.path), f)
 }
 
 @(private = "file")
@@ -232,7 +235,12 @@ dsed_picture_loaded :: proc(path: string) {
 	if dsed.sel < 0 || dsed.sel >= len(dsed.sheet.curves) do return
 	c := &dsed.sheet.curves[dsed.sel]
 	full := abs_path(path)
-	set_str(&c.image.file, rel_to(full, dir_of(dsed.path)) if len(dsed.path) > 0 else full)
+	data, ok := read_bytes(full, context.temp_allocator)
+	if !ok || len(picture_type(data)) == 0 {
+		set_msg(tcat("cannot read the picture ", full, " (PNG, JPG and BMP are read)"), true)
+		return
+	}
+	set_str(&c.image.file, sheet_keep_picture(&dsed.sheet, full, data))
 	c.image.set = {}
 	dsed.fitted_view = false
 	dsed.dirty = true
@@ -275,7 +283,7 @@ lib_path :: proc() -> string {return with_ext(path_join(dir_of(dsed.path), dsed.
 write_lib :: proc() -> bool {
 	s := given_sheet()
 	lines := split_lines(dsed.report)
-	text := device_def(s.device).lib_text(&s, base_name(dsed.path), lines)
+	text := sheet_lib_text(&s, base_name(dsed.path), lines)
 	if !write_text(lib_path(), text) {
 		set_msg(tcat("cannot write ", lib_path()), true)
 		return false
@@ -356,7 +364,7 @@ dsed_draw :: proc(r: Rect) {
 
 @(private = "file")
 keys :: proc() {
-	editor_keys(.Datasheet)
+	editor_keys(&dsed.tab)
 	if key_pressed(.ESCAPE) do dsed.mode = .Points
 }
 
@@ -384,7 +392,7 @@ draw_bar :: proc(r: Rect) {
 		for v in sh.values do if value_given(v) do empty = false
 		if combo("dsed.device", r_inset(cut_left(&r, 110 * ui_scale), 3), titles[:], &di, empty) && Device_Kind(di) != sh.device {
 			p := strings.clone(dsed.path, context.temp_allocator)
-			dsed_close()
+			editor_close(&dsed.tab)
 			dsed_open(p, Device_Kind(di))
 			return
 		}
@@ -392,13 +400,13 @@ draw_bar :: proc(r: Rect) {
 	}
 	ch := 1 if sh.p_type else 0
 	pol := dev.polarity
-	if segmented("dsed.ch", r_inset(cut_left(&r, 200 * ui_scale), 3), pol[:], &ch) {
+	if len(pol[0]) > 0 && segmented("dsed.ch", r_inset(cut_left(&r, 200 * ui_scale), 3), pol[:], &ch) {
 		sh.p_type = ch == 1
 		dsed.dirty = true
 		dsed.fit_ok = false
 	}
 	cut_left(&r, 6)
-	if editor_bar_end(.Datasheet, &r, "Ctrl+S: the sheet (.datasheet.edn)") do return
+	if editor_bar_end(&dsed.tab, &r, "Ctrl+S: the sheet (.datasheet.edn)") do return
 	if bar_button(&r, "dsed.check", "Check on simulators", true, dsed.fit_ok, "Run the model on ngspice, Xyce and VACASK and compare each with Vspice's own result") do set_str(&dsed.busy, "check")
 	if bar_button(&r, "dsed.make", "Make model", true, true, "Fit, save, write <name>.lib beside the sheet and add it to the library (with symbols)", th.accent) do set_str(&dsed.busy, "make")
 	if bar_button(&r, "dsed.fit", "Fit", true, true, "Fit the model to the values and curves") do do_fit()
@@ -539,7 +547,7 @@ line_cond :: proc(k: Curve_Kind) -> (Sheet_Cond, bool) {
 	c: Sheet_Cond
 	#partial switch k {
 	case .Output, .Rdson_Id, .Rdson_Tj: c = .Vgs
-	case .Transfer, .Rdson_Vgs, .Diode: c = .Tj
+	case .Transfer, .Rdson_Vgs, .Diode, .Forward, .Reverse: c = .Tj
 	case .Gate_Charge: c = .Vdd
 	case .Zth: c = .Duty // single pulse, D 0.5, 0.2 …
 	case: return {}, false
@@ -695,7 +703,7 @@ draw_values :: proc(r: Rect) {
 		dsed.dirty = true
 	}
 	cut_top(&b, 10)
-	wh := draw_wrapped("Type the datasheet's values with their test conditions, each in its column as the datasheet has it: min, typ, max (the model is fitted to the typical values and curves, and kept within the min and max). Leave a column empty when the datasheet does not give it. Units may be typed or left out (1.5m, 1.5 mΩ). A P-channel part's by magnitude.", b, th.muted, fs(0.9))
+	wh := draw_wrapped(tcat("Type the datasheet's values with their test conditions, each in its column as the datasheet has it: min, typ, max (the model is fitted to the typical values and curves, and kept within the min and max). Leave a column empty when the datasheet does not give it. Units may be typed or left out (1.5m, 1.5 mΩ).", " A P-channel part's by magnitude." if len(device_def(sh.device).polarity[0]) > 0 else ""), b, th.muted, fs(0.9))
 	cut_top(&b, wh)
 	cut_top(&b, 6)
 	// header
@@ -748,12 +756,15 @@ draw_values :: proc(r: Rect) {
 			if hover(fr) do tooltip(id_of(tcat("dsed.vlt.", itoa(i), ".", VALUE_LIMIT_NAMES[l])), tips[l])
 		}
 		mr := cut_right(&rw, col_w[3])
-		// conditions: a field for each, its name before it
+		// conditions: a field for each, its name before it (narrower ones where they are many)
+		cond_w := rw.w - 4
+		for k in info.conds do cond_w -= text_w(SHEET_COND_LABELS[k], fs(0.85)) + 10
+		cond_w = min(cond_w / f32(max(1, card(info.conds))), COND_W * ui_scale)
 		for k in info.conds {
 			lw := text_w(SHEET_COND_LABELS[k], fs(0.85)) + 10
-			if rw.w < lw + (COND_W + 4) * ui_scale do break
+			if rw.w < lw + 30 * ui_scale do break
 			text_in(cut_left(&rw, lw), SHEET_COND_LABELS[k], th.muted, 2, fs(0.85), 2)
-			if num_field(tcat("dsed.c.", itoa(i), ".", SHEET_COND_NAMES[k]), r_inset(cut_left(&rw, COND_W * ui_scale), 2), &v.cond[k], SHEET_COND_UNITS[k]) {
+			if num_field(tcat("dsed.c.", itoa(i), ".", SHEET_COND_NAMES[k]), r_inset(cut_left(&rw, cond_w), 2), &v.cond[k], SHEET_COND_UNITS[k]) {
 				dsed.dirty = true
 				dsed.fit_ok = false
 			}
@@ -910,7 +921,7 @@ draw_curve_panel :: proc(r: Rect) {
 				kinds[n] = c.kind
 				n += 1
 			}
-			for k in Curve_Kind do if k != c.kind && CURVE_INFO[k].x == info.x && CURVE_INFO[k].xu == info.xu && CURVE_INFO[k].yu == info.yu {
+			for k in device_def(dsed.sheet.device).curves do if k != c.kind && CURVE_INFO[k].x == info.x && CURVE_INFO[k].xu == info.xu && CURVE_INFO[k].yu == info.yu {
 				append(&items, CURVE_INFO[k].title)
 				kinds[n] = k
 				n += 1
@@ -952,8 +963,16 @@ draw_curve_panel :: proc(r: Rect) {
 	if info.norm != .None {
 		if checkbox("dsed.norm", prow(&b, ""), CURVE_NORM_TEXT[info.norm], &c.normalized) do points_changed()
 		if c.normalized && curve_norm_missing(&dsed.sheet, c) {
-			wh := draw_wrapped(tcat("Give ", SHEET_VALUE_INFO[.Rthjc].label, " in the values: the curve is relative to it (without it, not used)."), b, th.warn, fs(0.85))
+			wh := draw_wrapped("Give RthJC or RthJA in the values: the curve is relative to it (without it, not used).", b, th.warn, fs(0.85))
 			cut_top(&b, wh + 6)
+		}
+	}
+	// a Zth: to the case or the ambient, the whole graph, where RthJC and RthJA do not say
+	if jc, ja := sheet_rths(&dsed.sheet); c.kind == .Zth && jc == ja {
+		to := 1 if c.ambient else 0
+		if segmented("dsed.zth.to", prow(&b, "Junction to"), {"Case", "Ambient"}, &to) {
+			for j in graph_lines(dsed.sel) do dsed.sheet.curves[j].ambient = to == 1
+			points_changed()
 		}
 	}
 	// how the points are joined on the picture (the fit is to the points: the model fills in)
@@ -973,7 +992,7 @@ draw_curve_panel :: proc(r: Rect) {
 	panel_heading(&b, "Picture of the graph")
 	pr := cut_top(&b, fs() + 12)
 	cut_top(&b, 6)
-	if button("dsed.pic", cut_left(&pr, text_w("Load picture…") + 30), "Load picture…", tip = "A screenshot of the datasheet's graph (PNG, JPG, BMP)") {
+	if button("dsed.pic", cut_left(&pr, text_w("Load picture…") + 30), "Load picture…", tip = "A screenshot of the datasheet's graph (PNG, JPG, BMP); it is saved in the sheet") {
 		app.dlg.name = strings.clone("")
 		dialog_open(.Datasheet_Picture)
 	}
@@ -1095,9 +1114,8 @@ draw_canvas :: proc(r: Rect) {
 	// the picture, loaded when first shown
 	if len(c.image.file) > 0 && !dsed.tex_ok && dsed.tex_file != c.image.file {
 		set_str(&dsed.tex_file, c.image.file)
-		p := picture_path(c)
-		if file_exists(p) {
-			img := rl.LoadImage(cstr(p))
+		if p := sheet_picture(&dsed.sheet, c.image.file); p != nil {
+			img := rl.LoadImageFromMemory(cstr(picture_type(p.data)), raw_data(p.data), i32(len(p.data)))
 			if img.data != nil {
 				dsed.tex = rl.LoadTextureFromImage(img)
 				rl.SetTextureFilter(dsed.tex, .BILINEAR)
@@ -1108,8 +1126,8 @@ draw_canvas :: proc(r: Rect) {
 				rl.UnloadImageColors(cols)
 				rl.UnloadImage(img)
 				dsed.tex_ok = true
-			} else do set_msg(tcat("cannot read the picture ", p, " (PNG, JPG and BMP are read)"), true)
-		} else do set_msg(tcat("picture not found: ", p), true)
+			} else do set_msg(tcat("cannot read the picture ", p.file, " (PNG, JPG and BMP are read)"), true)
+		} else do set_msg(tcat("picture not found: ", c.image.file), true)
 	}
 	if dsed.tex_ok {
 		draw_picture_canvas(r, c)
@@ -1320,13 +1338,12 @@ draw_model :: proc(c: ^Curve, col: Color, to_screen: proc(c: ^Curve, p: [2]f64) 
 	if hi <= lo do return
 	// a P-channel part's curves drawn with the datasheet's signs (not against Tj)
 	sg := -1.0 if c.points[len(c.points) / 2][1] < 0 else 1.0
-	xs := -1.0 if lo < 0 && hi <= 0 && c.kind not_in TJ_CURVES else 1.0
 	s := given_sheet()
 	N :: 80
 	pts: [N + 1][2]f64
 	for i in 0 ..= N {
 		x := axis_v(f64(i) / N, lo, hi, c.image.xlog && (lo > 0 || hi < 0))
-		y := device_def(s.device).curve_y(&s, c, x * xs)
+		y := device_def(s.device).curve_y(&s, c, curve_point(c, {x, 0})[0]) // at the x the fit takes it at
 		pts[i] = {x, y if c.kind in TJ_CURVES else sg * abs(y)}
 	}
 	draw_mapped_line(c, pts[:], to_screen, col, 2)

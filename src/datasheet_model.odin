@@ -16,15 +16,19 @@
 
 package vspice
 
+import "core:bytes"
+import "core:encoding/base64"
 import "core:fmt"
 import "core:math"
+import "core:path/filepath"
 import "core:strings"
+import "core:time"
 
 // A device's datasheet as Vspice keeps it, to make the device's model from: its values (Vth,
 // Rds(on), capacitances …, each with its test conditions) and its curves (points, with the
 // picture they were read from), saved as <name>.datasheet.edn (datasheet.odin: the datasheet
 // documents linked to parts). The device (Device_Def, at the
-// end: MOSFET; the next ones add theirs) says which values and curves its datasheet gives, and
+// end: MOSFET, diode) says which values and curves its datasheet gives, and
 // makes, fits, writes and checks its model. A part of the second polarity (P-channel …) is
 // given by magnitudes (Vth 2 V, not -2 V), its conditions too.
 //
@@ -33,11 +37,17 @@ import "core:strings"
 //    :values [{:kind :vth :value 2.8 :id 250e-6} {:kind :rdson :value 1.5e-3 :vgs 10 :id 50} …]
 //    :curves [{:kind :transfer :vds 5 :tj 25 :points [[3 0.8] [4 20] …]
 //              :image {:file "transfer.png" :x [px val px val] :y [px val px val] :xlog false :ylog true}} …]
-//    :model {…}}   ; the last fit (the device's)
+//    :model {…}       ; the last fit (the device's)
+//    :pictures [{:file "transfer.png" :data "<base64>"} …]}
 //
 // (A {:vspice-mosfet 1 :channel :p …} file, as the first ones were, reads as a MOSFET's.)
 
-Sheet_Value_Kind :: enum u8 {Vth, Rdson, Gfs, Bvdss, Idss, Rg, Ciss, Coss, Crss, Qg, Qgs, Qgd, Vsd, Trr, Qrr, Rthjc}
+Sheet_Value_Kind :: enum u8 {
+	Vth, Rdson, Gfs, Bvdss, Idss, Rg, Ciss, Coss, Crss, Qg, Qgs, Qgd, Vsd, Trr, Qrr, Rthjc, Rthja,
+	Vf, Ir, Vbr, Cj, Trr_D, Qrr_D, // a diode's
+}
+
+// (A name is a device's: two devices may each have a "trr", given at their own conditions.)
 
 SHEET_VALUE_NAMES := [Sheet_Value_Kind]string {
 	.Vth   = "vth",
@@ -56,6 +66,13 @@ SHEET_VALUE_NAMES := [Sheet_Value_Kind]string {
 	.Trr   = "trr",
 	.Qrr   = "qrr",
 	.Rthjc = "rthjc",
+	.Rthja = "rthja",
+	.Vf    = "vf",
+	.Ir    = "ir",
+	.Vbr   = "vbr",
+	.Cj    = "cj",
+	.Trr_D = "trr",
+	.Qrr_D = "qrr",
 }
 
 // The symbol as datasheets print it, its unit, and the conditions it is given at.
@@ -67,7 +84,7 @@ Sheet_Value_Info :: struct {
 	curves:      bit_set[Curve_Kind], // the curves that show it too (its min and max then only bound the model)
 }
 
-Sheet_Cond :: enum u8 {Vgs, Vds, Id, Tj, Vdd, Didt, Duty}
+Sheet_Cond :: enum u8 {Vgs, Vds, Id, Tj, Vdd, Didt, Duty, If, Vr, Ir, Irr}
 
 // The conditions that have a default when not given: Tj 25 °C, D a single pulse.
 COND_DEFAULTED :: bit_set[Sheet_Cond]{.Tj, .Duty}
@@ -80,6 +97,10 @@ SHEET_COND_NAMES := [Sheet_Cond]string {
 	.Vdd  = "vdd",
 	.Didt = "didt",
 	.Duty = "duty",
+	.If   = "if",
+	.Vr   = "vr",
+	.Ir   = "ir",
+	.Irr  = "irr",
 }
 SHEET_COND_LABELS := [Sheet_Cond]string {
 	.Vgs  = "VGS",
@@ -89,6 +110,10 @@ SHEET_COND_LABELS := [Sheet_Cond]string {
 	.Vdd  = "VDD",
 	.Didt = "di/dt",
 	.Duty = "D",
+	.If   = "IF",
+	.Vr   = "VR",
+	.Ir   = "IR",
+	.Irr  = "Irr",
 }
 SHEET_COND_UNITS := [Sheet_Cond]string {
 	.Vgs  = "V",
@@ -98,6 +123,10 @@ SHEET_COND_UNITS := [Sheet_Cond]string {
 	.Vdd  = "V",
 	.Didt = "A/s",
 	.Duty = "", // a duty cycle: 0.5, 0.02
+	.If   = "A",
+	.Vr   = "V",
+	.Ir   = "A",
+	.Irr  = "A",
 }
 
 SHEET_VALUE_INFO := [Sheet_Value_Kind]Sheet_Value_Info {
@@ -116,7 +145,24 @@ SHEET_VALUE_INFO := [Sheet_Value_Kind]Sheet_Value_Info {
 	.Vsd   = {"VSD", "V", {.Id, .Tj}, "Diode forward voltage (VGS = 0)", {}, {.Diode}},
 	.Trr   = {"trr", "s", {.Id, .Didt}, "Reverse recovery time", {}, {}},
 	.Qrr   = {"Qrr", "C", {.Id, .Didt}, "Reverse recovery charge", {}, {}},
-	.Rthjc = {"RthJC", "°C/W", {}, "Thermal resistance, junction to case (or RthJA, junction to ambient, for a part the datasheet gives only that: TC is then the ambient)", {}, {.Zth}},
+	.Rthjc = {"RthJC", "°C/W", {}, "Thermal resistance, junction to case (or to the lead or tab, RthJL): the self-heating model ends at the case, TC", {}, {.Zth}},
+	.Rthja = {"RthJA", "°C/W", {}, "Thermal resistance, junction to ambient, on the datasheet's board: without RthJC the self-heating model ends at the ambient, TA", {}, {.Zth}},
+	.Vf    = {"VF", "V", {.If, .Tj}, "Forward voltage", {}, {.Forward}},
+	.Ir    = {"IR", "A", {.Vr, .Tj}, "Reverse (leakage) current", {}, {.Reverse}},
+	.Vbr   = {"V(BR)", "V", {.Ir, .Tj}, "Reverse breakdown voltage", {}, {}},
+	.Cj    = {"CT", "F", {.Vr}, "Capacitance (total or junction's, 1 MHz)", {}, {.Cj}},
+	.Trr_D = {"trr", "s", {.If, .Didt, .Ir, .Irr}, "Reverse recovery time: at IF and di/dt (a ramp), or switched from IF to IR, measured to Irr (often a tenth of IR)", {.Didt, .Ir, .Irr}, {}},
+	.Qrr_D = {"Qrr", "C", {.If, .Didt, .Ir}, "Reverse recovery charge or stored charge QS: at IF and di/dt (a ramp), or switched from IF to IR", {.Didt, .Ir}, {}},
+}
+
+// The conditions of the two ways a value is tested in, of which a row gives one's (a diode's
+// recovery: ramped down at di/dt, or switched to IR); none: one way, the needed conditions.
+value_tests :: proc(k: Sheet_Value_Kind) -> [2]bit_set[Sheet_Cond] {
+	#partial switch k {
+	case .Trr_D: return {{.Didt}, {.Ir, .Irr}}
+	case .Qrr_D: return {{.Didt}, {.Ir}}
+	}
+	return {}
 }
 
 // A row of the datasheet's table: a value in its min, typ and max columns, at its conditions.
@@ -151,7 +197,7 @@ value_nominal :: proc(v: Sheet_Value) -> f64 {
 	return nan()
 }
 
-Curve_Kind :: enum u8 {Transfer, Output, Rdson_Id, Rdson_Vgs, Rdson_Tj, Vth_Tj, Ciss, Coss, Crss, Diode, Bv_Tj, Gate_Charge, Zth}
+Curve_Kind :: enum u8 {Transfer, Output, Rdson_Id, Rdson_Vgs, Rdson_Tj, Vth_Tj, Ciss, Coss, Crss, Diode, Bv_Tj, Gate_Charge, Zth, Forward, Reverse, Cj}
 
 CURVE_NAMES := [Curve_Kind]string {
 	.Transfer    = "transfer",
@@ -167,6 +213,9 @@ CURVE_NAMES := [Curve_Kind]string {
 	.Bv_Tj       = "bv-tj",
 	.Gate_Charge = "gate-charge",
 	.Zth         = "zth",
+	.Forward     = "forward",
+	.Reverse     = "reverse",
+	.Cj          = "cj",
 }
 
 // The curves against Tj: x a temperature (its sign its own), y a ratio or a magnitude.
@@ -185,9 +234,9 @@ Curve_Info :: struct {
 
 // What a normalized curve's y is relative to: its value at 25 °C (RDS(on), VGS(th), V(BR)DSS
 // against Tj), or the thermal resistance (Zth as r(t) = Zth/Rth, 1 in steady state: the Rth
-// a sheet value, RthJC).
+// a sheet value, RthJC or RthJA: curve_ambient).
 Curve_Norm :: enum u8 {None, To_25C, To_Rth}
-CURVE_NORM_TEXT := [Curve_Norm]string{.None = "", .To_25C = "Normalized (1 at 25 °C)", .To_Rth = "Normalized (Zth/RthJC)"}
+CURVE_NORM_TEXT := [Curve_Norm]string{.None = "", .To_25C = "Normalized (1 at 25 °C)", .To_Rth = "Normalized (Zth/Rth)"}
 
 CURVE_INFO := [Curve_Kind]Curve_Info {
 	.Transfer    = {"Transfer characteristic", "VGS", "ID", "V", "A", {.Vds, .Tj}, false, false, .None},
@@ -203,7 +252,10 @@ CURVE_INFO := [Curve_Kind]Curve_Info {
 	.Bv_Tj       = {"Breakdown vs temperature", "Tj", "V(BR)DSS", "°C", "V", {.Id}, false, false, .To_25C},
 	.Gate_Charge = {"Gate charge", "QG", "VGS", "C", "V", {.Vdd, .Id}, false, false, .None},
 	// single pulse, or a train at duty cycle D (one line each: D 0.5, 0.2 … and single pulse)
-	.Zth         = {"Transient thermal impedance", "tp", "ZthJC", "s", "°C/W", {.Duty}, true, true, .To_Rth},
+	.Zth         = {"Transient thermal impedance", "tp", "Zth", "s", "°C/W", {.Duty}, true, true, .To_Rth},
+	.Forward     = {"Forward characteristic", "VF", "IF", "V", "A", {.Tj}, false, true, .None},
+	.Reverse     = {"Reverse current", "VR", "IR", "V", "A", {.Tj}, false, true, .None},
+	.Cj          = {"Capacitance", "VR", "CT", "V", "F", {}, false, false, .None},
 }
 
 Curve :: struct {
@@ -213,7 +265,15 @@ Curve :: struct {
 	points:     [dynamic][2]f64,
 	image:      Graph_Picture,
 	graph:      int, // curves read from one picture (the lines of a graph) share it; 0: alone
+	ambient:    bool, // a Zth to the ambient, where RthJC and RthJA do not say (curve_ambient)
 	straight:   bool, // drawn with straight lines between the points, not a smooth curve (:join :straight)
+}
+
+// A picture kept in the sheet, so the sheet opens with it on any computer: its file's bytes as
+// they are, under the name the curves read from it give (image.file).
+Sheet_Picture :: struct {
+	file: string,
+	data: []u8,
 }
 
 Datasheet :: struct {
@@ -222,6 +282,7 @@ Datasheet :: struct {
 	p_type:                bool, // the second polarity: P-channel (PNP …)
 	values:                [dynamic]Sheet_Value,
 	curves:                [dynamic]Curve,
+	pictures:              [dynamic]Sheet_Picture,
 	model:                 Device_Model, // the last fit (or the device's typical one)
 	fitted:                bool,
 }
@@ -250,7 +311,58 @@ sheet_free :: proc(s: ^Datasheet) {
 		delete(c.image.file)
 	}
 	delete(s.curves)
+	for p in s.pictures {
+		delete(p.file)
+		delete(p.data)
+	}
+	delete(s.pictures)
 	s^ = {}
+}
+
+// ---------------------------------------------------------------------------
+// Pictures
+
+// A picture file's type by its first bytes, as a file extension ("": not a picture read here).
+picture_type :: proc(data: []u8) -> string {
+	switch {
+	case bytes.has_prefix(data, {0x89, 'P', 'N', 'G'}): return ".png"
+	case bytes.has_prefix(data, {0xff, 0xd8, 0xff}): return ".jpg"
+	case bytes.has_prefix(data, {'B', 'M'}): return ".bmp"
+	}
+	return ""
+}
+
+// The sheet's picture of a name (nil: it has none, the file was not found).
+sheet_picture :: proc(s: ^Datasheet, file: string) -> ^Sheet_Picture {
+	for &p in s.pictures do if p.file == file do return &p
+	return nil
+}
+
+// Keeps a picture in the sheet; the name it has there: its file's, numbered when another
+// picture has that one.
+sheet_keep_picture :: proc(s: ^Datasheet, path: string, data: []u8) -> string {
+	name := base_name(path)
+	for n := 2; ; n += 1 {
+		p := sheet_picture(s, name)
+		if p == nil do break
+		if bytes.equal(p.data, data) do return p.file
+		name = fmt.tprintf("%s (%d)%s", stem_name(path), n, filepath.ext(path))
+	}
+	append(&s.pictures, Sheet_Picture{strings.clone(name), bytes.clone(data)})
+	return s.pictures[len(s.pictures) - 1].file
+}
+
+// Keeps in the sheet the pictures its curves only give the path of (from dir, the sheet's
+// folder, or absolute), where the file is there.
+sheet_keep_pictures :: proc(s: ^Datasheet, dir: string) {
+	for c in s.curves {
+		if len(c.image.file) == 0 || sheet_picture(s, c.image.file) != nil do continue
+		file := tcat(c.image.file)
+		data, ok := read_bytes(file if is_abs(file) else path_join(dir, file), context.temp_allocator)
+		if !ok || len(picture_type(data)) == 0 do continue
+		name := sheet_keep_picture(s, file, data)
+		for &d in s.curves do if d.image.file == file do set_str(&d.image.file, name)
+	}
 }
 
 // ---------------------------------------------------------------------------
@@ -295,10 +407,13 @@ sheet_from_edn :: proc(text: string) -> (s: Datasheet, err: string) {
 	s.name = strings.clone(edn_str(m, "name"))
 	s.desc = strings.clone(edn_str(m, "desc"))
 	s.datasheet = strings.clone(edn_str(m, "datasheet"))
+	dev := device_def(s.device)
 	errs := make([dynamic]string, context.temp_allocator)
 	if vs, ok := edn_get(m, "values"); ok && edn_is_coll(vs) {
 		for v, i in vs.items {
-			k, kok := enum_from_name(SHEET_VALUE_NAMES, edn_str(v, "kind"))
+			k: Sheet_Value_Kind
+			kok := false
+			for x in dev.values do if SHEET_VALUE_NAMES[x] == edn_str(v, "kind") do k, kok = x, true
 			sv := Sheet_Value{kind = k, value = no_value(), cond = conds_from(v)}
 			has := false
 			for l in Value_Limit {
@@ -308,7 +423,9 @@ sheet_from_edn :: proc(text: string) -> (s: Datasheet, err: string) {
 				if xok && edn_is_num(x) do sv.value[l], has = edn_num(x), true
 			}
 			if !kok || !has {
-				append(&errs, fmt.tprintf(":values item %d: needs a :kind (vth rdson …) and a numeric :min, :typ or :max", i + 1))
+				names := make([dynamic]string, context.temp_allocator)
+				for x in dev.values do append(&names, SHEET_VALUE_NAMES[x])
+				append(&errs, fmt.tprintf(":values item %d: needs a :kind (%s) and a numeric :min, :typ or :max", i + 1, strings.join(names[:], " ", context.temp_allocator)))
 				continue
 			}
 			append(&s.values, sv)
@@ -317,12 +434,13 @@ sheet_from_edn :: proc(text: string) -> (s: Datasheet, err: string) {
 	if cs, ok := edn_get(m, "curves"); ok && edn_is_coll(cs) {
 		for cv, i in cs.items {
 			k, kok := enum_from_name(CURVE_NAMES, edn_str(cv, "kind"))
-			if !kok {
+			if !kok || k not_in dev.curves {
 				append(&errs, fmt.tprintf(":curves item %d: unknown :kind %q", i + 1, edn_str(cv, "kind")))
 				continue
 			}
 			c := Curve{kind = k, cond = conds_from(cv), normalized = edn_bool(cv, "normalized")}
 			if g, gok := edn_get(cv, "graph"); gok && edn_is_num(g) do c.graph = max(0, int(edn_num(g)))
+			c.ambient = edn_str(cv, "to") == "ambient"
 			c.straight = edn_str(cv, "join") == "straight"
 			if ps, pok := edn_get(cv, "points"); pok && edn_is_coll(ps) {
 				for p in ps.items {
@@ -344,12 +462,23 @@ sheet_from_edn :: proc(text: string) -> (s: Datasheet, err: string) {
 			append(&s.curves, c)
 		}
 	}
-	dev := device_def(s.device)
-	dev.model_default(&s)
-	if md, ok := edn_get(m, "model"); ok && md.kind == .Map {
-		dev.model_from_edn(&s, md)
-		s.fitted = true
+	if ps, ok := edn_get(m, "pictures"); ok && edn_is_coll(ps) {
+		for p, i in ps.items {
+			file, b64 := edn_str(p, "file"), edn_str(p, "data")
+			data: []u8
+			if len(b64) % 4 == 0 do data, _ = base64.decode(b64)
+			if len(file) == 0 || len(picture_type(data)) == 0 {
+				delete(data)
+				append(&errs, fmt.tprintf(":pictures item %d: needs a :file name and the picture's :data in base64", i + 1))
+				continue
+			}
+			append(&s.pictures, Sheet_Picture{strings.clone(file), data})
+		}
 	}
+	dev.model_default(&s)
+	// (a model an earlier version fitted with other parameters is not this one's: fitted again)
+	if md, ok := edn_get(m, "model"); ok && md.kind == .Map do s.fitted = dev.model_from_edn(&s, md)
+	if !s.fitted do dev.model_default(&s)
 	return s, strings.join(errs[:], "\n", context.temp_allocator)
 }
 
@@ -358,7 +487,7 @@ sheet_to_edn :: proc(s: ^Datasheet) -> string {
 	emap_put(&m, "vspice-datasheet", ei(1))
 	emap_put(&m, "device", ek(device_def(s.device).name))
 	emap_put(&m, "name", es(s.name))
-	emap_put(&m, "polarity", ek("p" if s.p_type else "n"))
+	if len(device_def(s.device).polarity[0]) > 0 do emap_put(&m, "polarity", ek("p" if s.p_type else "n"))
 	if len(s.desc) > 0 do emap_put(&m, "desc", es(s.desc))
 	if len(s.datasheet) > 0 do emap_put(&m, "datasheet", es(s.datasheet))
 	vs := evec()
@@ -377,6 +506,7 @@ sheet_to_edn :: proc(s: ^Datasheet) -> string {
 		conds_put(&x, c.cond)
 		if c.normalized do emap_put(&x, "normalized", eb(true))
 		if c.graph > 0 do emap_put(&x, "graph", ei(i64(c.graph)))
+		if c.ambient do emap_put(&x, "to", ek("ambient"))
 		if c.straight do emap_put(&x, "join", ek("straight"))
 		ps := evec()
 		for p in c.points do append(&ps.items, evec(ef(p[0]), ef(p[1])))
@@ -397,10 +527,21 @@ sheet_to_edn :: proc(s: ^Datasheet) -> string {
 	}
 	emap_put(&m, "curves", cs)
 	if s.fitted do emap_put(&m, "model", device_def(s.device).model_to_edn(s))
-	return sheet_edn_text(m, device_def(s.device).title)
+	pics := evec()
+	for p in s.pictures {
+		used := false
+		for c in s.curves do if c.image.file == p.file do used = true
+		if !used do continue
+		x := emap()
+		emap_put(&x, "file", es(p.file))
+		emap_put(&x, "data", es(base64.encode(p.data, allocator = context.temp_allocator)))
+		append(&pics.items, x)
+	}
+	if len(pics.items) > 0 do emap_put(&m, "pictures", pics)
+	return sheet_edn_text(m, in_sentence(device_def(s.device).title))
 }
 
-// The file as people read it: one value or curve per line.
+// The file as people read it: one value, curve or picture per line.
 @(private = "file")
 sheet_edn_text :: proc(m: Edn, device: string) -> string {
 	b := strings.builder_make(context.temp_allocator)
@@ -440,6 +581,7 @@ curve_line_points :: proc(c: ^Curve, n := 24) -> [][2]f64 {
 Fit_Result :: struct {
 	lines: [dynamic]string, // the report: the error of each curve and value, what is not in the model
 	worst: f64, // the largest RMS error of a curve, %
+	notes: [dynamic]string, // the device's fit: what it found about the datasheet itself
 	left:  [dynamic]string, // the device's fit: the parts of the model the datasheet does not give
 	err:   string, // no model: what the datasheet must give first
 }
@@ -449,7 +591,16 @@ Fit_Result :: struct {
 value_missing :: proc(v: Sheet_Value) -> bit_set[Sheet_Cond] {
 	miss: bit_set[Sheet_Cond]
 	info := SHEET_VALUE_INFO[v.kind]
-	for k in info.conds do if k not_in COND_DEFAULTED && k not_in info.optional && !given(v.cond[k]) do miss += {k}
+	have: bit_set[Sheet_Cond]
+	for k in info.conds {
+		if given(v.cond[k]) do have += {k}
+		else if k not_in COND_DEFAULTED && k not_in info.optional do miss += {k}
+	}
+	// two ways to test it: the one given, or begun
+	tests := value_tests(v.kind)
+	if a, b := tests[0], tests[1]; a != {} && a - have != {} && b - have != {} {
+		miss += (b - have) if b & have != {} else a
+	}
 	return miss
 }
 
@@ -463,21 +614,54 @@ value_usable :: proc(v: Sheet_Value) -> bool {return value_given(v) && value_mis
 // A curve the fit can use: points, its conditions, and what a normalized one is relative to
 // (curve_norm_missing).
 curve_usable :: proc(s: ^Datasheet, c: ^Curve) -> bool {
-	return len(c.points) > 0 && curve_missing(c) == {} && !curve_norm_missing(s, c)
+	return len(c.points) > 0 && curve_missing(c) == {} && !curve_norm_missing(s, c) && !curve_other_rth(s, c)
 }
 
-// Whether c is normalized to a sheet value the sheet does not give (Zth/RthJC without RthJC:
-// its shape alone, no scale).
+// Whether the sheet gives the thermal resistances RthJC and RthJA.
+sheet_rths :: proc(s: ^Datasheet) -> (jc, ja: bool) {
+	for v in s.values do if value_usable(v) {
+		if v.kind == .Rthjc do jc = true
+		if v.kind == .Rthja do ja = true
+	}
+	return
+}
+
+// Whether a Zth curve is to the ambient, not the case: as the one resistance the sheet gives
+// is; with both or none of them, as the curve says.
+curve_ambient :: proc(s: ^Datasheet, c: ^Curve) -> bool {
+	jc, ja := sheet_rths(s)
+	return ja if jc != ja else c.ambient
+}
+
+// Whether the self-heating model is to the ambient: no RthJC, or every Zth curve to the ambient.
+sheet_ambient :: proc(s: ^Datasheet) -> bool {
+	some := false
+	for &c in s.curves do if c.kind == .Zth && len(c.points) > 0 && curve_missing(&c) == {} && !curve_norm_missing(s, &c) {
+		if !curve_ambient(s, &c) do return false
+		some = true
+	}
+	jc, ja := sheet_rths(s)
+	return some || (ja && !jc)
+}
+
+// Whether c is a Zth to the ambient where the model is to the case.
+curve_other_rth :: proc(s: ^Datasheet, c: ^Curve) -> bool {
+	return c.kind == .Zth && curve_ambient(s, c) && !sheet_ambient(s)
+}
+
+// Whether c is normalized to a sheet value the sheet does not give (Zth/Rth without
+// RthJC or RthJA: its shape alone, no scale).
 curve_norm_missing :: proc(s: ^Datasheet, c: ^Curve) -> bool {
 	if !c.normalized || CURVE_INFO[c.kind].norm != .To_Rth do return false
-	for v in s.values do if v.kind == .Rthjc && value_usable(v) do return false
-	return true
+	jc, ja := sheet_rths(s)
+	return !jc && !ja
 }
 
-// Why a curve with points is not used: "give its VDS", "normalized: give RthJC …".
+// Why a curve with points is not used: "give its VDS", "normalized: give RthJC or RthJA …".
 curve_unused_text :: proc(s: ^Datasheet, c: ^Curve) -> string {
 	if miss := curve_missing(c); miss != {} do return tcat("give its ", conds_text(miss))
-	if curve_norm_missing(s, c) do return tcat("normalized: give ", SHEET_VALUE_INFO[.Rthjc].label, ", the Rth it is relative to")
+	if curve_norm_missing(s, c) do return "normalized: give RthJC or RthJA, the Rth it is relative to"
+	if curve_other_rth(s, c) do return "to the ambient: the model is to the case, as the other lines"
 	return ""
 }
 
@@ -508,6 +692,7 @@ sheet_fit :: proc(s: ^Datasheet) -> Fit_Result {
 	s.model, s.fitted = u.model, len(res.err) == 0
 	if len(res.err) > 0 do return res
 	sheet_fit_report(s, &res)
+	append(&res.lines, ..res.notes[:])
 	if len(unused) > 0 do append(&res.lines, tcat("not used: ", strings.join(unused[:], "; ", context.temp_allocator)))
 	if len(res.left) > 0 do append(&res.lines, tcat("not in the model (not in the datasheet): ", strings.join(res.left[:], "; ", context.temp_allocator)))
 	return res
@@ -524,26 +709,24 @@ curve_point :: proc(c: ^Curve, p: [2]f64) -> [2]f64 {
 	return {abs(x), abs(y)}
 }
 
+// The curve's y at x, between its points (false: beyond them); inverse: its x at y.
+curve_at :: proc(c: ^Curve, x: f64, inverse := false) -> (f64, bool) {
+	lo, hi := [2]f64{-max(f64), 0}, [2]f64{max(f64), 0}
+	for p in c.points {
+		q := curve_point(c, p)
+		if inverse do q = q.yx
+		if q[0] <= x && q[0] > lo[0] do lo = q
+		if q[0] >= x && q[0] < hi[0] do hi = q
+	}
+	if lo[0] == -max(f64) || hi[0] == max(f64) do return 0, false
+	if hi[0] == lo[0] do return lo[1], true
+	return lo[1] + (hi[1] - lo[1]) * (x - lo[0]) / (hi[0] - lo[0]), true
+}
+
 // A curve's y unit: none when normalized (a ratio).
 curve_y_unit :: proc(c: ^Curve) -> string {return "" if c.normalized else CURVE_INFO[c.kind].yu}
 
-// The transient thermal impedance of a Foster network (rth, tau: its RC stages; tau 0, no
-// capacity: at once) for a pulse of length t: a single pulse (duty 0), or one of a train at
-// duty cycle D (period t/D) in steady state, each stage then peaking at
-// R·(1 - e^(-t/τ))/(1 - e^(-t/(D·τ))). D 1: the steady state, Rth.
-foster_zth :: proc(rth, tau: []f64, t: f64, duty := 0.0) -> f64 {
-	z := 0.0
-	for r, i in rth {
-		if tau[i] <= 0 || duty >= 1 {
-			z += r
-			continue
-		}
-		rise := 1 - math.exp(-t / tau[i])
-		if duty > 0 do rise /= 1 - math.exp(-t / (duty * tau[i]))
-		z += r * rise
-	}
-	return z
-}
+
 
 // Is a curve's error a ratio (currents, capacitances, resistances: over decades)?
 curve_log_err :: proc(k: Curve_Kind) -> bool {
@@ -609,11 +792,13 @@ curve_x_step :: proc(sc: Curve_Scale, x: f64) -> f64 {
 // error in y – for a ratio curve (curve_log_err) the log of the ratio, each side raised by the
 // floor; else the difference over the point's value (near 0: over a twentieth of the top) –
 // and where the curve is steep, the error along x instead: a point is read as uncertain in x
-// as in y, and on a steep stretch (a threshold, a knee) a few mV of VGS are a large y. The
-// effective-variance method: the y error over √(1 + k²), k the change over one x step in y
-// steps. k is the smaller of the model's and the data's: where the data is flat the y error
-// stands whatever the model does (a model made steep gains nothing), and where the model is
-// flat on a steep stretch of the data it is that far off. The fit's residual and the report's.
+// as in y, and on a steep stretch (a threshold, a knee) a few mV of VGS are a large y. The y
+// error over k, where k is above 1: the change over one x step in y steps. k is the smaller of
+// the model's and the data's: where the data is flat the y error stands whatever the model does
+// (a model made steep gains nothing), and where the model is flat on a steep stretch of the
+// data it is that far off. Nor is k more than the percents of y to one of x there: a line
+// through the origin is as far off along x as along y (an output characteristic's on state,
+// 25 % too steep, is 25 % off). The fit's residual and the report's.
 curve_point_err :: proc(c: ^Curve, sc: Curve_Scale, q: [2]f64, y, y_h, dydx: f64) -> f64 {
 	err :: proc(c: ^Curve, sc: Curve_Scale, q: [2]f64, y: f64) -> f64 {
 		if curve_log_err(c.kind) do return math.ln(abs(y) + sc.floor) - math.ln(q[1] + sc.floor)
@@ -626,10 +811,12 @@ curve_point_err :: proc(c: ^Curve, sc: Curve_Scale, q: [2]f64, y, y_h, dydx: f64
 	ey := dy * scale
 	if !(ey > 0) || math.is_nan(y_h) || math.is_inf(y_h) do return e
 	k_model := abs(err(c, sc, q, y_h) - e) / ey
-	k_data := abs(dydx) * curve_x_step(sc, q[0]) / dy
-	k := min(k_model, k_data)
+	step := curve_x_step(sc, q[0])
+	k_data := abs(dydx) * step / dy
+	percents := abs(dydx) * max(abs(q[0]), 2 * step) / max(abs(q[1]), 2 * dy)
+	k := min(k_model, k_data, percents)
 	if math.is_nan(k) || math.is_inf(k) do return e
-	return e / math.sqrt(1 + k * k)
+	return e / max(1, k)
 }
 
 // Each point's error (curve_point_err) for the device's model as it is now, appended to out.
@@ -737,13 +924,30 @@ within_limit :: proc(v: Sheet_Value, l: Value_Limit, x: f64) -> bool {
 	return true
 }
 
+// Whether the datasheet's own curve is past v's min or max l: a typical part drawn outside the
+// limits it gives. (The quantities a curve shows at any condition of theirs: VF and IR.)
+limit_broken :: proc(s: ^Datasheet, v: Sheet_Value, l: Value_Limit) -> bool {
+	at: Sheet_Cond
+	inverse := true
+	#partial switch v.kind {
+	case .Vf: at = .If
+	case .Vsd: at = .Id
+	case .Ir: at, inverse = .Vr, false
+	case: return false
+	}
+	for &c in s.curves do if c.kind in SHEET_VALUE_INFO[v.kind].curves && curve_usable(s, &c) && abs(cond_or(c.cond, .Tj, T_REF) - cond_or(v.cond, .Tj, T_REF)) < 5 {
+		if x, ok := curve_at(&c, abs(v.cond[at]), inverse); ok && !within_limit(v, l, x) do return true
+	}
+	return false
+}
+
 // The model's x for row v as the report and the editor show it, and whether it is off: a
 // min or max passed by how much ("1.42 V (9.2 % past the max)"); else the typical's (or the
 // one limit's, fitted to) error ("60.3 mΩ (+0.4 %)"), off over 10 %; else "43 mΩ (within)".
 value_fit_text :: proc(s: ^Datasheet, v: Sheet_Value, x: f64) -> (text: string, off: bool) {
 	q := show_quantity(x, SHEET_VALUE_INFO[v.kind].unit)
 	for l in VALUE_BOUNDS do if !within_limit(v, l, x) {
-		return fmt.tprintf("%s (%.1f %% past the %s)", q, abs(abs(x) / abs(v.value[l]) - 1) * 100, VALUE_LIMIT_NAMES[l]), true
+		return fmt.tprintf("%s (%.1f %% past the %s%s)", q, abs(abs(x) / abs(v.value[l]) - 1) * 100, VALUE_LIMIT_NAMES[l], ", as the datasheet's curve" if limit_broken(s, v, l) else ""), true
 	}
 	t, has := value_target(s, v)
 	if !has || (!value_has(v, .Typ) && value_has(v, .Min) && value_has(v, .Max)) do return tcat(q, " (within)"), false
@@ -755,11 +959,12 @@ value_fit_text :: proc(s: ^Datasheet, v: Sheet_Value, x: f64) -> (text: string, 
 // ---------------------------------------------------------------------------
 // The devices
 
-Device_Kind :: enum u8 {Mosfet}
+Device_Kind :: enum u8 {Mosfet, Diode}
 
 // A device's model, as its kind keeps it.
 Device_Model :: union {
 	Mos_Model,
+	Diode_Model,
 }
 
 // What a device is to the datasheet editor and to --datasheet-model: its datasheet (the values
@@ -768,25 +973,89 @@ Device_Def :: struct {
 	name:           string, // in the file (:device :mosfet)
 	title:          string, // "MOSFET"
 	part:           string, // a new sheet's part name
-	polarity:       [2]string, // "N-channel", "P-channel"
-	values:         []Sheet_Value_Kind, // the ones its datasheet gives, in its order
-	common:         bit_set[Sheet_Value_Kind], // offered (empty) in a new sheet
+	polarity:       [2]string, // "N-channel", "P-channel" ("": a device of one kind)
+	values:         []Sheet_Value_Kind, // the ones its datasheet gives, in its order (offered, empty, in a new sheet)
 	curves:         bit_set[Curve_Kind],
 	model_default:  proc(s: ^Datasheet), // the typical model, before a fit
 	model_to_edn:   proc(s: ^Datasheet) -> Edn,
-	model_from_edn: proc(s: ^Datasheet, e: Edn),
+	model_from_edn: proc(s: ^Datasheet, e: Edn) -> bool, // false: not this version's parameters
 	fit:            proc(s: ^Datasheet) -> Fit_Result, // from the usable values and curves (sheet_fit)
 	curve_y:        proc(s: ^Datasheet, c: ^Curve, x: f64) -> f64, // the model's y at x (by magnitude)
 	value_y:        proc(s: ^Datasheet, v: Sheet_Value) -> (f64, bool), // a value as the model gives it
-	lib_text:       proc(s: ^Datasheet, made_from: string, report: []string) -> string, // the library
+	lib_text:       proc(s: ^Datasheet, info: Lib_Info) -> string, // the library (sheet_lib_text)
 	check:          proc(s: ^Datasheet, lib, work: string) -> [dynamic]Check_Row, // on the simulators
 }
 
 device_def :: proc(k: Device_Kind) -> Device_Def {
 	switch k {
 	case .Mosfet: return mosfet_device()
+	case .Diode: return diode_device()
 	}
 	return {}
+}
+
+// What heads a device's library.
+Lib_Info :: struct {
+	name, desc, made_from: string,
+	fit_report:            []string, // lines of the fit's errors, as comments
+}
+
+// The sheet's model as a library. made_from: the sheet's file; report: the fit's.
+sheet_lib_text :: proc(s: ^Datasheet, made_from: string, report: []string) -> string {
+	return device_def(s.device).lib_text(s, Lib_Info{s.name, s.desc, made_from, report})
+}
+
+// A library's first lines: what it is ("N-channel power MOSFET"), its subcircuit's pins, its
+// junction temperature, and how well it fits the datasheet. f: with stages, there is a
+// <name>_TH subcircuit.
+write_lib_header :: proc(b: ^strings.Builder, info: Lib_Info, what, pins: string, f: ^Foster) {
+	y, mo, d := time.date(time.now())
+	put_line(b, "* ", info.name, ": ", what, tcat(" – ", info.desc) if len(info.desc) > 0 else "")
+	strings.write_string(b, generated_line("*"))
+	put_line(b, "* From its datasheet values (", fmt.tprintf("%04d-%02d-%02d", y, int(mo), d), ")", tcat(", ", info.made_from) if len(info.made_from) > 0 else "", ".")
+	put_line(b, "* Runs on ngspice, Xyce and VACASK. Pins ", pins, "; TJ = junction temperature in °C")
+	put_line(b, "* (default 25): X1 ", lower(pins), " ", info.name, " TJ=100. Leave the simulator's temperature at 27 °C.")
+	if f.nth > 0 {
+		put_line(b, "* ", info.name, "_TH: self-heating, pins ", pins, " TJ ", foster_pin(f), ": the voltage of TJ is the junction")
+		if f.ambient {
+			put_line(b, "* temperature in °C; connect TA to a source of the ambient temperature (1 V = 1 °C). The")
+			put_line(b, "* way to the ambient is the datasheet's own board and mounting (RthJA).")
+		} else {
+			put_line(b, "* temperature in °C; connect TC to the case (a source of the case temperature, or a heat")
+			put_line(b, "* sink's thermal network: 1 V = 1 °C, 1 A = 1 W).")
+		}
+	}
+	if len(info.fit_report) > 0 {
+		put_line(b, "*")
+		for l in info.fit_report do put_line(b, "* ", l)
+	}
+	put_line(b)
+}
+
+// A model's numbers in the sheet's file, by name.
+Model_Field :: struct {
+	name: string,
+	p:    ^f64,
+}
+
+model_to_edn :: proc(fields: []Model_Field, f: ^Foster) -> Edn {
+	x := emap()
+	for m in fields do emap_put(&x, m.name, ef(m.p^))
+	emap_put(&x, "foster", foster_to_edn(f))
+	if f.ambient do emap_put(&x, "foster-to", ek("ambient"))
+	return x
+}
+
+// false: some are not there (a model of an earlier version's parameters).
+model_from_edn :: proc(e: Edn, fields: []Model_Field, f: ^Foster) -> bool {
+	all := true
+	for m in fields {
+		if v, ok := edn_get(e, m.name); ok && edn_is_num(v) do m.p^ = edn_num(v)
+		else do all = false
+	}
+	if th, ok := edn_get(e, "foster"); ok do f^ = foster_from_edn(th)
+	f.ambient = edn_str(e, "foster-to") == "ambient"
+	return all
 }
 
 device_by_name :: proc(name: string) -> (Device_Kind, bool) {

@@ -51,6 +51,13 @@ decode :: proc(p: Fit_Param, u: f64) {
 	p.p^ = clamp(math.exp(u) if p.log else u, p.lo, p.hi)
 }
 
+// Its bounds as it is fitted (the logarithms of a log one's).
+@(private = "file")
+bounds :: proc(p: Fit_Param) -> (lo, hi: f64) {
+	if p.log do return math.ln(p.lo), math.ln(p.hi)
+	return p.lo, p.hi
+}
+
 @(private = "file")
 cost_of :: proc(c: ^Lsq, u: []f64, r: ^[dynamic]f64) -> f64 {
 	for p, i in c.params do decode(p, u[i])
@@ -78,13 +85,17 @@ lsq_fit :: proc(params: []Fit_Param, res: Lsq_Residuals, data: rawptr, max_iter 
 	A := make([]f64, n * n, context.temp_allocator)
 	g := make([]f64, n, context.temp_allocator)
 	un := make([]f64, n, context.temp_allocator)
+	held := make([]bool, n, context.temp_allocator)
 	lambda := 1e-2
+	slow := 0 // steps in a row that gain next to nothing
 	r0 := make([]f64, m, context.temp_allocator)
 	for iter in 0 ..< max_iter {
 		_ = iter
 		copy(r0, r[:])
 		for j in 0 ..< n {
+			// (a step back at the upper bound: past it nothing changes)
 			h := 1e-5 * max(1, abs(u[j]))
+			if _, hi := bounds(c.params[j]); u[j] + h > hi do h = -h
 			copy(un, u)
 			un[j] += h
 			cost_of(&c, un, &r2)
@@ -95,6 +106,12 @@ lsq_fit :: proc(params: []Fit_Param, res: Lsq_Residuals, data: rawptr, max_iter 
 			for k in 0 ..< m do s += J[k * n + i] * r0[k]
 			g[i] = -s
 		}
+		// a parameter at a bound and pressed against it stands still: the others' step is theirs
+		for p, j in c.params {
+			lo, hi := bounds(p)
+			held[j] = (u[j] <= lo && g[j] < 0) || (u[j] >= hi && g[j] > 0)
+			if held[j] do g[j] = 0
+		}
 		improved := false
 		for lambda < 1e12 {
 			for i in 0 ..< n do for j in 0 ..< n {
@@ -103,13 +120,18 @@ lsq_fit :: proc(params: []Fit_Param, res: Lsq_Residuals, data: rawptr, max_iter 
 				A[i * n + j] = s
 			}
 			for i in 0 ..< n do A[i * n + i] += lambda * (A[i * n + i] + 1e-9)
+			for i in 0 ..< n do for j in 0 ..< n do if held[i] || held[j] do A[i * n + j] = 1 if i == j else 0
 			d := make([]f64, n, context.temp_allocator)
 			copy(d, g)
 			if !solve_linear(A, d, n) {
 				lambda *= 10
 				continue
 			}
-			for i in 0 ..< n do un[i] = u[i] + d[i]
+			// the step ends at a bound: past it the parameter would have no effect, nor a way back
+			for i in 0 ..< n {
+				lo, hi := bounds(c.params[i])
+				un[i] = clamp(u[i] + d[i], lo, hi)
+			}
 			cn := cost_of(&c, un, &r2)
 			if cn < cost {
 				rel := (cost - cn) / max(cost, 1e-300)
@@ -119,7 +141,8 @@ lsq_fit :: proc(params: []Fit_Param, res: Lsq_Residuals, data: rawptr, max_iter 
 				append(&r, ..r2[:])
 				lambda = max(lambda / 4, 1e-9)
 				improved = true
-				if rel < 1e-9 do lambda = 1e13 // converged
+				slow = slow + 1 if rel < 5e-4 else 0
+				if rel < 1e-7 || slow >= 5 do lambda = 1e13 // converged, or along a flat valley
 				break
 			}
 			lambda *= 4

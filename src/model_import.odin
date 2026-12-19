@@ -236,6 +236,11 @@ import_symbols :: proc(res: ^Import_Result, entries: []Lib_Entry, text, dst, pre
 		// imported before (and perhaps redrawn in the symbol editor): kept while its pins
 		// still fit the subcircuit's ports
 		if old := symbol_find(name); old != nil && strings.has_suffix(old.source, "imported.edn") {
+			if sym := th_symbol_repinned(old, e.ports); len(sym) > 0 {
+				append(&sym_texts, sym)
+				append(&made, name)
+				continue
+			}
 			c := Comp{value = name}
 			if _, err := subckt_pin_map(&e, old, &c); len(err) == 0 && !untouched_box(&e, old, name, stem) do continue
 		}
@@ -350,7 +355,7 @@ untouched_box :: proc(e: ^Lib_Entry, old: ^Symbol, name, stem: string) -> bool {
 	if len(err) > 0 do return false
 	same := lower(edn_to_string(v, context.temp_allocator)) == lower(old.edn) // pin labels keep their case
 	if !same do return false
-	// and a better one is now made (a device's, a self-heating MOSFET's, an op-amp's)
+	// and a better one is now made (a device's, a self-heating one's, an op-amp's)
 	better := auto_symbol(e, name, stem)
 	return strings.contains(better, ":like") || strings.contains(better, "self-heating") || strings.contains(better, "op-amp subcircuit") || strings.contains(better, "comparator subcircuit")
 }
@@ -370,12 +375,12 @@ auto_symbol :: proc(e: ^Lib_Entry, name, file: string, box_only := false, value 
 		}
 		return true
 	}
+	// a self-heating device (Vspice's <name>_TH): its own symbol, with the thermal pins
+	if !box_only do if t := th_symbol(name, file, e.dev, roles[:]); len(t) > 0 do return t
 	like, what := "", ""
 	switch e.dev {
 	case "NMOS", "PMOS":
 		if len(e.ports) == 3 && has(roles[:], "d", "g", "s") do like = lower(e.dev)
-		// a self-heating MOSFET (Vspice's <name>_TH): its own symbol, with the thermal pins
-		if !box_only && len(e.ports) == 5 && has(roles[:], "d", "g", "s", "tj", "tc") do return mos_th_symbol(name, file, e.dev == "PMOS")
 		what = "N-channel MOSFET" if e.dev == "NMOS" else "P-channel MOSFET"
 	case "NPN", "PNP":
 		if len(e.ports) == 3 && has(roles[:], "c", "b", "e") do like = lower(e.dev)

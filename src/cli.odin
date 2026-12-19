@@ -1053,7 +1053,7 @@ cli_datasheet_model :: proc(args: []string) {
 	if len(res.err) > 0 do cli_fail(EXIT_PROBLEMS, "datasheet", tcat(path, ": ", res.err))
 	lib := with_ext(path_join(dir_of(abs_path(path)), sh.name), "lib")
 	if o, has := flag_value(args, "-o"); has do lib = o
-	lib_text := dev.lib_text(&sh, base_name(path), res.lines[:])
+	lib_text := sheet_lib_text(&sh, base_name(path), res.lines[:])
 	if !write_text(lib, lib_text) do cli_fail(EXIT_FILE, "write", tcat("cannot write ", lib))
 	if !write_text(path, sheet_to_edn(&sh)) do cli_fail(EXIT_FILE, "write", tcat("cannot write ", path))
 	for l in res.lines do fmt.println(l)
