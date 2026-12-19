@@ -539,7 +539,7 @@ mt_editor :: proc(r: Rect, row: ^Catalog_Row) -> (enter: bool) {
 	fill_round(b, th.hover, 6)
 	b = r_inset(b, 7)
 	if row == nil {
-		text_in(b, "Select a model to give it the kind, ratings, description or datasheet its file does not state.", th.muted, 0, fs(0.9), 4)
+		text_in(b, "Select a model to edit its details.", th.muted, 0, fs(0.9), 4)
 		return
 	}
 	// Enter in a field of the editor (seen before the field ends its editing)

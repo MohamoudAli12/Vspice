@@ -244,7 +244,7 @@ fi
 mkdir -p "$work/ds"
 cp "$root/examples/rc_lowpass.edn" "$work/ds/g.edn"
 printf '%%PDF-1.4\n' >"$work/ds/d1.pdf"
-run dsbrowse "edit:D1;click:0.639,0.361;dblclick:0.29,0.294;click:0.676,0.787;file/save" "$work/ds/g.edn"
+run dsbrowse "edit:D1;click:0.639,0.432;dblclick:0.29,0.294;click:0.676,0.715;file/save" "$work/ds/g.edn"
 shots="$shots dsbrowse"
 if ! grep -qF ':attrs {"datasheet" "d1.pdf"}' "$work/ds/g.edn"; then
 	echo "FAIL: the datasheet picked in D1's editor is not saved as d1.pdf"
@@ -371,7 +371,7 @@ fi
 # Tab saves a field and goes on to the next; a field's right-click menu copies (Name) and pastes
 # (Power rating)
 cp "$root/examples/rc_lowpass.edn" "$work/tabs.edn"
-VSPICE_CONFIG_DIR="$work/cfgtab" VSPICE_SCALE=1 run tabs "edit:R1;type:2.2k;key:tab;type:https://x.com/r.pdf;key:tab;type:5n;key:tab;rclick:0.55,0.265;click:0.57,0.308;rclick:0.55,0.537;click:0.57,0.606;click:0.676,0.768;file/save" "$work/tabs.edn"
+VSPICE_CONFIG_DIR="$work/cfgtab" VSPICE_SCALE=1 run tabs "edit:R1;type:2.2k;key:tab;type:https://x.com/r.pdf;key:tab;type:5n;key:tab;rclick:0.55,0.337;click:0.57,0.380;rclick:0.55,0.608;click:0.57,0.677;click:0.676,0.696;file/save" "$work/tabs.edn"
 shots="$shots tabs"
 if ! grep -q ':value "2.2k" .*:attrs {"lser" "5n" "pmax" "R1" "datasheet" "https://x.com/r.pdf"}' "$work/tabs.edn"; then
 	echo "FAIL: Tab and the fields' copy and paste: $(grep -o '{:symbol "res"[^}]*}' "$work/tabs.edn")"
@@ -387,7 +387,7 @@ cat >"$work/fb.edn" <<'EOS'
  :flags [{:name "a" :at [16 16]} {:name "0" :at [16 96]}]}
 EOS
 # and "Show the parameters on the schematic" ticked: saved with the part
-VSPICE_CONFIG_DIR="$work/cfgfb" run fbparam "edit:FB1;click:0.486,0.557;key:backspace;key:backspace;click:0.39,0.361;click:0.676,0.749;file/save" "$work/fb.edn"
+VSPICE_CONFIG_DIR="$work/cfgfb" run fbparam "edit:FB1;click:0.486,0.627;key:backspace;key:backspace;click:0.39,0.432;click:0.676,0.677;file/save" "$work/fb.edn"
 shots="$shots fbparam"
 if ! grep -q ':value "ferrite C=1p"' "$work/fb.edn"; then
 	echo "FAIL: an emptied parameter field did not take R=1k out of the value: $(grep -o ':value "[^"]*"' "$work/fb.edn")"

@@ -359,7 +359,7 @@ draw_config_update :: proc() {
 	cu := &config_update
 	b := dialog_frame(860, 600)
 	title(&b, tcat("Your config files and Vspice ", VSPICE_VERSION))
-	draw_wrapped("This version has settings your files do not have yet (it uses their built-in values meanwhile), or no longer uses some of theirs. Tick what to change: the files are edited in place, your own lines and comments stay, and the old files are kept as .bak. What you leave unticked is not asked again (Help › Check for new settings… shows it all).", cut_top(&b, fs() * 4.2), th.muted)
+	draw_wrapped("Tick the settings to add or remove. The old files are kept as .bak.", cut_top(&b, fs() + 6), th.muted)
 	cut_top(&b, 6)
 	bot := cut_bottom(&b, fs() + 16)
 	cut_bottom(&b, 8)

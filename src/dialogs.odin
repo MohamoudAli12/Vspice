@@ -522,10 +522,15 @@ sim_cmd_apply :: proc(d: ^Doc) {
 // ---------------------------------------------------------------------------
 // Drawing
 
+// Dialogs are laid out for 14 px text: what their sizes are multiplied by at the text size and UI
+// scale in use.
+@(private = "file")
+dialog_scale :: proc() -> f32 {return max(ui_scale, fs() / 14)}
+
 dialog_frame :: proc(w, h: f32) -> (body: Rect) {
 	sw, sh := screen_w(), screen_h()
-	ww := min(w * ui_scale, sw - 40)
-	hh := min(h * ui_scale, sh - 40)
+	ww := min(w * dialog_scale(), sw - 40)
+	hh := min(h * dialog_scale(), sh - 40)
 	r := Rect{math_round((sw - ww) / 2), math_round((sh - hh) / 2), ww, hh}
 	fill({0, 0, sw, sh}, {0, 0, 0, 90})
 	fill_round({r.x + 4, r.y + 6, r.w, r.h}, th.shadow, 8)
@@ -545,15 +550,16 @@ row :: proc(b: ^Rect) -> Rect {
 }
 
 @(private = "file")
-label_col :: proc(r: ^Rect, text: string, w: f32 = 130) -> Rect {
-	l := cut_left(r, w * ui_scale)
+label_col :: proc(r: ^Rect, text: string, w: f32 = 130, tip := "") -> Rect {
+	l := cut_left(r, w * dialog_scale())
 	text_in(l, text, th.muted, 0, 0, 0)
+	if len(tip) > 0 && hover(l) do tooltip(id_of(tcat("dlg.label.", text)), tip)
 	return r^
 }
 
 title :: proc(b: ^Rect, t: string) {
 	r := cut_top(b, fs(1.25) + 8)
-	draw_text(t, r.x, r.y, th.fg, fs(1.25))
+	draw_text(fit_text(t, r.w, fs(1.25)), r.x, r.y, th.fg, fs(1.25))
 	cut_top(b, 6)
 }
 
@@ -970,23 +976,40 @@ draw_part_edit :: proc(d: ^Doc) {
 	if sp_entry == nil && len(dl.sp_model) > 0 do part_params_load(nil, "")
 	if sp_entry != nil && dl.sp_model != sp_entry.name do part_params_load(sp_entry, dl.value)
 	sp_rows := (len(dl.sp_keys) + 1) / 2
-	// many (a Verilog-A transistor's hundred): a few rows shown, the rest scrolled to
-	sp_shown := min(sp_rows, SP_ROWS_SHOWN)
-	h: f32 = 334 + f32(len(dl.attr_keys)) * 34
 	// a value of a name and parameters: whether the schematic shows them
 	_, named := value_named_params(dl.value)
 	named = named && !is_src
-	if named do h += 34
-	if sym != nil && len(sym.phase.label) > 0 do h += 34
-	if sp_rows > 0 do h += f32(sp_shown + 1) * 34 + 6
-	if is_src do h += 330
-	if len(from) > 0 do h += 34
-	if differs do h += 34
-	if sub != nil do h += 110
 	params := nonideal_params(sym, sub != nil)
-	if len(params) > 0 do h += f32(min(len(params), SP_ROWS_SHOWN) + 1) * 34 + 6
-	b := dialog_frame(620, h)
-	title(&b, tcat(c.ref, " – ", sym.desc if sym != nil else c.sym))
+	ports, ports_err := "", false
+	if sub != nil do ports, ports_err = part_ports_text(sub, sym, dl.pinmap)
+	// the height: the rows below (Name, Value and Datasheet always), the title and the buttons
+	rows := 3 + len(dl.attr_keys) + int(named) + int(len(from) > 0) + int(differs) + int(sub != nil)
+	if sym != nil && len(sym.phase.label) > 0 do rows += 1
+	h := 32 + fs(1.25) + 14 + fs() + 16 + 10
+	if is_src {
+		// as high for every waveform: the buttons stay where they are when another is picked
+		most := 0
+		for _, k in SRC_KINDS do most = max(most, len(src_fields(k)))
+		rows += 3 + most
+		h += 6
+	}
+	if len(ports) > 0 do h += fs() * 2.8
+	// many parameters (a Verilog-A transistor's hundred): a few rows shown, fewer in a low
+	// window, the rest scrolled to
+	row_h := fs() + 20
+	shown := SP_ROWS_SHOWN
+	for {
+		grids: f32 = 0
+		for n in ([?]int{sp_rows, len(params)}) do if n > 0 do grids += f32(min(n, shown) + 1) * row_h + 6
+		if shown > 1 && h + f32(rows) * row_h + grids > screen_h() - 40 {
+			shown -= 1
+			continue
+		}
+		h += f32(rows) * row_h + grids
+		break
+	}
+	b := dialog_frame(620, h / dialog_scale())
+	title(&b, tcat(c.ref, " – ", part_short_name(sym) if sym != nil else c.sym))
 	r := row(&b)
 	label_col(&r, "Name")
 	text_field("dlg.ref", r, &dl.ref)
@@ -1064,7 +1087,7 @@ draw_part_edit :: proc(d: ^Doc) {
 	if named {
 		r = row(&b)
 		label_col(&r, "")
-		checkbox("dlg.showparams", r, "Show the parameters on the schematic (else the name alone)", &dl.show_params)
+		checkbox("dlg.showparams", r, "Show the parameters on the schematic", &dl.show_params)
 	}
 	if sym != nil && len(sym.phase.label) > 0 {
 		r = row(&b)
@@ -1101,7 +1124,7 @@ draw_part_edit :: proc(d: ^Doc) {
 		cut_right(&r, 6)
 		bb := cut_right(&r, text_w(browse_l) + 24)
 		cut_right(&r, 6)
-		hint := tcat("the model's: ", model_ds) if len(model_ds) > 0 else "a PDF file or a https:// link"
+		hint := tcat("the model's: ", model_ds) if len(model_ds) > 0 else "PDF file or link"
 		text_field("dlg.datasheet", r, &dl.datasheet, hint)
 		base := dir_of(d.path)
 		if button("dlg.ds.browse", bb, browse_l, tip = "Pick a datasheet file (in the schematic's folder it is kept relative to it)") {
@@ -1127,55 +1150,30 @@ draw_part_edit :: proc(d: ^Doc) {
 			label_col(&r, a.name, 170)
 			text_field(tcat("dlg.src.a", itoa(i)), r, &dl.src_args[i], a.about)
 		}
-		for _ in len(args) ..< 8 do if dl.src_kind != 4 do cut_top(&b, 0)
 		r = row(&b)
 		label_col(&r, "AC (mag [phase])", 170)
 		text_field("dlg.src.ac", r, &dl.src_ac, "for .ac analysis, e.g. 1")
 	}
 	if sub != nil {
-		cut_top(&b, 6)
-		tc := c^
-		tc.attrs = make([dynamic]Attr, context.temp_allocator)
-		if len(strings.trim_space(dl.pinmap)) > 0 do append(&tc.attrs, Attr{"pinmap", dl.pinmap})
-		order, err := subckt_pin_map(sub, sym, &tc)
-		info := ""
-		if len(err) > 0 {
-			info = err
-		} else {
-			parts := make([dynamic]string, context.temp_allocator)
-			for k, i in order {
-				pn := sub.ports[i]
-				if sub.pins[i] != sub.ports[i] do pn = tcat(pn, " (", sub.pins[i], ")")
-				append(&parts, tcat(pn, " = ", sym.pins[k].name))
-			}
-			k := device_kind_of_entry(sub)
-			info = fmt.tprintf("%s %s from %s.\nPorts: %s", k.noun if k != nil else "Subcircuit", entry_display_name(sub), base_name(entry_from(sub)), strings.join(parts[:], ",  ", context.temp_allocator))
-			if entry_is_lua(sub) {
-				entry_load(sub)
-				if ch := lua_check(sub.text, tcat(sub.shown, ".lua")); len(ch.err) > 0 {
-					info, err = ch.err, ch.err
-				}
-			}
-		}
-		draw_wrapped(info, cut_top(&b, fs() * 2.8), th.err if len(err) > 0 else th.muted, fs(0.9))
+		if len(ports) > 0 do draw_wrapped(ports, cut_top(&b, fs() * 2.8), th.err if ports_err else th.muted, fs(0.9), clip = true)
 		r = row(&b)
-		label_col(&r, "Pin map", 170)
-		text_field("dlg.pinmap", r, &dl.pinmap, tcat("automatic; or the symbol pins in port order, e.g. ", pin_names_of(sym)))
+		label_col(&r, "Pin map", tip = tcat("The symbol's pins in the order of the model's ports, e.g. ", pin_names_of(sym)))
+		text_field("dlg.pinmap", r, &dl.pinmap, "automatic")
 	}
 	if sp_rows > 0 {
 		// two columns: name, value. A change goes into the value (as the parameters it names)
 		cut_top(&b, 6)
-		text_in(row(&b), fmt.tprintf("Parameters of %s (a value not in the line above is the model's default)", entry_display_name(sp_entry)), th.muted, 0, fs(0.9), 4)
-		changed := param_grid(&b, "dlg.sp", 2, 110, dl.sp_keys[:], dl.sp_vals[:], dl.sp_defs[:], dl.sp_tips[:])
+		text_in(row(&b), "Parameters", th.muted, 0, fs(0.9), 0)
+		changed := param_grid(&b, "dlg.sp", 2, 110, shown, dl.sp_keys[:], dl.sp_vals[:], dl.sp_defs[:], dl.sp_tips[:])
 		if changed do set_str(&dl.value, part_params_value(dl.value))
 	}
 	if len(params) > 0 {
 		cut_top(&b, 6)
-		text_in(row(&b), "Non-ideal behaviour – leave empty for an ideal part", th.muted, 0, fs(0.9), 4)
+		text_in(row(&b), "Non-ideal values", th.muted, 0, fs(0.9), 0)
 		labels := make([]string, len(params), context.temp_allocator)
 		hints := make([]string, len(params), context.temp_allocator)
 		for p, i in params do labels[i], hints[i] = p.label, p.hint
-		param_grid(&b, "dlg.ni", 1, 190, labels, dl.ni_vals[:len(params)], hints)
+		param_grid(&b, "dlg.ni", 1, 190, shown, labels, dl.ni_vals[:len(params)], hints)
 	}
 	for k, i in dl.attr_keys {
 		r = row(&b)
@@ -1183,10 +1181,6 @@ draw_part_edit :: proc(d: ^Doc) {
 		text_field(tcat("dlg.attr", itoa(i)), r, &dl.attr_vals[i])
 	}
 	bot := cut_bottom(&b, fs() + 16)
-	if sym != nil && len(sym.models) > 0 {
-		hint := "Models come from the built-in library, imported files (Import…), :model-libraries in settings.edn, and the schematic's own .model / .subckt / .include directives."
-		draw_wrapped(hint, cut_bottom(&b, fs() * 2.6), th.muted, fs(0.9))
-	}
 	res := buttons(&bot)
 	if res < 0 do dialog_close()
 	if res > 0 {
@@ -1261,13 +1255,9 @@ draw_text_dialog :: proc(d: ^Doc) {
 	title(&b, "SPICE directive" if dl.directive else "Comment")
 	bot := cut_bottom(&b, fs() + 16)
 	cut_bottom(&b, 6)
-	hr := cut_bottom(&b, fs() + 10)
-	if dl.directive {
-		text_in(hr, "e.g. .tran 10m · .ac dec 100 1 1Meg · .param R=1k · .include file.lib · #vacask block · Ctrl+Enter: OK", th.muted, 0, fs(0.85), 0)
-	}
 	cr := cut_bottom(&b, fs() + 12)
 	cut_bottom(&b, 4)
-	checkbox("dlg.isdir", cr, "SPICE directive (goes into the netlist)", &dl.directive)
+	checkbox("dlg.isdir", cr, "SPICE directive", &dl.directive)
 	text_area("dlg.textarea", b, &dl.text, dl.directive)
 	if dl.directive do syntax_hint("dlg.textarea")
 	res := buttons(&bot, "OK", true, len(strings.trim_space(dl.text)) > 0)
@@ -1323,7 +1313,7 @@ draw_sim_dialog :: proc(d: ^Doc) {
 		F(&b, "Stop", 2)
 		F(&b, "Step", 3)
 	case 3:
-		draw_wrapped("The DC operating point: node voltages appear on the schematic after the run (hover a wire).", row(&b), th.muted)
+		draw_wrapped("Node voltages appear on the schematic after the run.", row(&b), th.muted)
 	case 4:
 		r := row(&b)
 		label_col(&r, "Sweep", 200)
@@ -1338,7 +1328,7 @@ draw_sim_dialog :: proc(d: ^Doc) {
 		F(&b, "Start injecting at (optional)", 9, "the .tran's stop time, else 0")
 		F(&b, "Cycles measured (optional)", 10, "5")
 		cut_top(&b, 4)
-		draw_wrapped("Place an FRA injection part (Sources) in series in the loop: OUT to the output, FB to the feedback divider. The loop gain, crossover and phase and gain margins appear after the run.", cut_top(&b, fs() * 2.6), th.muted)
+		draw_wrapped("Needs an FRA injection part (Sources) in the loop: OUT to the output, FB to the feedback divider.", cut_top(&b, fs() * 2.6), th.muted)
 	}
 	bot := cut_bottom(&b, fs() + 16)
 	cut_bottom(&b, 6)
@@ -1355,7 +1345,7 @@ draw_sim_dialog :: proc(d: ^Doc) {
 draw_sim_pick :: proc(d: ^Doc) {
 	dl := &app.dlg
 	n := min(len(S.simulators), len(dl.f))
-	b := dialog_frame(820, 170 + f32(n) * (fs() * 3 + 54))
+	b := dialog_frame(820, 110 + f32(n) * 96)
 	title(&b, "Simulators")
 	cur := doc_sim(d)
 	for i in 0 ..< n {
@@ -1393,7 +1383,7 @@ draw_sim_pick :: proc(d: ^Doc) {
 		}
 		// found?
 		st := cut_top(&in_, fs(0.9) + 6)
-		cut_left(&st, 80 * ui_scale)
+		cut_left(&st, 80 * dialog_scale())
 		if p, ok := find_program(dl.f[i]); ok {
 			draw_icon(.Check, st.x + fs(0.4), st.y + 2 + fs(0.85) / 2, fs(0.75), th.ok)
 			draw_text(p, st.x + fs(1.1), st.y + 2, th.ok, fs(0.85))
@@ -1403,7 +1393,6 @@ draw_sim_pick :: proc(d: ^Doc) {
 			draw_text(hint, st.x + fs(1.1), st.y + 2, th.err, fs(0.85))
 		}
 	}
-	draw_wrapped("The program is saved in settings.edn (:simulators … :command), which also holds the arguments and output names.", cut_top(&b, fs() * 2.5), th.muted, fs(0.9))
 	if buttons(&b, "Close", false) != 0 do dialog_close()
 }
 
@@ -1451,12 +1440,12 @@ draw_import_repair :: proc(d: ^Doc) {
 	title(&b, dl.title)
 	intro: string
 	if app.import_fixes > 0 {
-		intro = fmt.tprintf("Vspice found %d fault(s) it can repair. ngspice lets most of them through, sometimes silently losing a value; Xyce and VACASK stop at them. Repairing changes only the copy Vspice keeps in its models folder, not %s.", app.import_fixes, base_name(app.import_path))
+		intro = fmt.tprintf("%d fault(s) to repair, in Vspice's copy of the file; Xyce and VACASK stop at them.", app.import_fixes)
 	} else {
-		intro = "Nothing to repair, but some things Vspice cannot decide for you. Check them in the datasheet; the file is imported unchanged."
+		intro = "Nothing to repair. Check these in the datasheet."
 	}
-	if app.import_checks > 0 && app.import_fixes > 0 do intro = tcat(intro, fmt.tprintf(" %d other thing(s) are only listed, to check yourself.", app.import_checks))
-	ir := cut_top(&b, fs() * 4.2)
+	if app.import_checks > 0 && app.import_fixes > 0 do intro = tcat(intro, fmt.tprintf(" %d more to check in the datasheet.", app.import_checks))
+	ir := cut_top(&b, fs() * 2.6)
 	draw_wrapped(intro, ir, th.fg)
 	cut_top(&b, 6)
 	bot := cut_bottom(&b, fs() + 16)
@@ -1518,7 +1507,7 @@ draw_shortcuts :: proc() {
 	live_field("dlg.search", row(&b), &dl.search, "search …")
 	bot := cut_bottom(&b, fs() + 16)
 	cut_bottom(&b, 6)
-	draw_wrapped(tcat("Change them in ", shortcuts_file, " (reloaded when saved)."), cut_bottom(&b, fs() * 2.4), th.muted, fs(0.9))
+	draw_wrapped(tcat("Change them in ", shortcuts_file), cut_bottom(&b, fs() * 2.4), th.muted, fs(0.9), clip = true)
 	lr := b
 	ih := fs() + 8
 	q := lower(dl.search)
@@ -1578,7 +1567,7 @@ draw_confirm_close :: proc(d: ^Doc) {
 draw_message :: proc() {
 	dl := &app.dlg
 	lines := split_lines(dl.text)
-	h := min(180 + f32(len(lines)) * (fs() + 6) / ui_scale, 640)
+	h := min(180 + f32(len(lines)) * 20, 640)
 	b := dialog_frame(640, h)
 	title(&b, dl.title)
 	bot := cut_bottom(&b, fs() + 16)
@@ -1666,7 +1655,7 @@ draw_trace_dialog :: proc(d: ^Doc) {
 		for n in plot_signals(&d.run.plots[d.wave.plot_idx]) do append(&names, n)
 	}
 	hint := strings.join(names[:min(len(names), 40)], "  ", context.temp_allocator)
-	draw_wrapped(tcat("Functions: db ph mag re im abs sqrt exp ln log10 d (derivative) int (integral) min max if(cond, a, b). Signals: ", hint), cut_top(&b, b.h - fs() - 20), th.muted, fs(0.9))
+	draw_wrapped(tcat("Functions: db ph mag re im abs sqrt exp ln log10 d int min max if(cond, a, b)\nSignals: ", hint), cut_top(&b, b.h - fs() - 24), th.muted, fs(0.9), clip = true)
 	res := buttons(&b, "OK", true, len(strings.trim_space(dl.name)) > 0)
 	if res < 0 do dialog_close()
 	if res > 0 {
@@ -1777,12 +1766,11 @@ draw_pdf_options :: proc(d: ^Doc) {
 	if segmented("dlg.pdf.paper", r, {"A4", "Letter"}, &pi) do dl.pdf.letter = pi == 1
 	cut_top(&b, 8)
 	r = row(&b)
-	label_col(&r, "Save to")
+	label_col(&r, "Save to", tip = "A file or a folder; empty: the results folder")
 	if button("dlg.pdf.browse", cut_right(&r, 100 * ui_scale), "Browse…") do dialog_open(.Export_Pdf)
 	cut_right(&r, 6)
 	text_field("dlg.pdf.path", r, &dl.pdf_path, base_name(pdf_default_path(d)))
 	if dl.kind != .Pdf_Options do return // Browse… opened the picker
-	draw_text("Empty: the results folder. A folder: the schematic's name in it.", r.x, r.y + r.h + 2, th.muted, fs(0.85))
 	res := buttons(&bot, "Export", true, any)
 	if res < 0 do dialog_close()
 	if res > 0 {
@@ -1795,6 +1783,31 @@ draw_pdf_options :: proc(d: ^Doc) {
 			dialog_close()
 		} else do message("Export PDF", tcat("Could not write ", p))
 	}
+}
+
+// How subcircuit sub's ports meet the symbol's pins, or what is wrong with the pin map or the Lua
+// code; "" when each port's pin has its name.
+@(private = "file")
+part_ports_text :: proc(sub: ^Lib_Entry, sym: ^Symbol, pinmap: string) -> (text: string, is_err: bool) {
+	tc: Comp
+	tc.attrs = make([dynamic]Attr, context.temp_allocator)
+	if len(strings.trim_space(pinmap)) > 0 do append(&tc.attrs, Attr{"pinmap", pinmap})
+	order, err := subckt_pin_map(sub, sym, &tc)
+	if len(err) > 0 do return err, true
+	if entry_is_lua(sub) {
+		entry_load(sub)
+		if ch := lua_check(sub.text, tcat(sub.shown, ".lua")); len(ch.err) > 0 do return ch.err, true
+	}
+	parts := make([dynamic]string, context.temp_allocator)
+	same := true
+	for k, i in order {
+		pn, pin := sub.ports[i], sym.pins[k].name
+		if !strings.equal_fold(pn, pin) do same = false
+		if sub.pins[i] != pn do pn = tcat(pn, " (", sub.pins[i], ")")
+		append(&parts, tcat(pn, " = ", pin))
+	}
+	if same do return "", false
+	return tcat("Ports: ", strings.join(parts[:], ",  ", context.temp_allocator)), false
 }
 
 @(private = "file")
@@ -1860,7 +1873,7 @@ stepper :: proc(id: string, r: Rect, v: ^f32, lo, hi: f32) -> bool {
 
 @(private = "file")
 draw_appearance :: proc() {
-	b := dialog_frame(560, 330)
+	b := dialog_frame(560, 260)
 	title(&b, "Appearance")
 	changed := false
 	// UI scale
@@ -1896,8 +1909,6 @@ draw_appearance :: proc() {
 	r = row(&b)
 	label_col(&r, "Waveform text", 170)
 	if stepper("dlg.ap.wfont", r, &ap.wfont, 6, 40) do changed = true
-	cut_top(&b, 4)
-	draw_wrapped("Text sizes are pixels at 100 %; the UI scale multiplies them. Changes show at once; OK saves them in settings.edn (:ui :scale, :ui :font-size, :schematic :text-size, :waveform :font-size).", cut_top(&b, fs() * 3.4), th.muted, fs(0.9))
 	if changed do appearance_preview()
 	bot := cut_bottom(&b, fs() + 16)
 	if button("dlg.ap.reset", cut_left(&bot, text_w("Defaults") + 30), "Defaults") {
@@ -1933,12 +1944,12 @@ draw_appearance :: proc() {
 SP_ROWS_SHOWN :: 8
 
 // Named values in cols columns, each a label (label_w wide) and a field with its hint; more
-// than SP_ROWS_SHOWN rows are scrolled to. tips: what each is, shown over its label. Whether
-// one changed.
+// than max_rows rows are scrolled to. tips: what each is, shown over its label. Whether one
+// changed.
 @(private = "file")
-param_grid :: proc(b: ^Rect, id: string, cols: int, label_w: f32, labels, vals, hints: []string, tips: []string = nil) -> (changed: bool) {
+param_grid :: proc(b: ^Rect, id: string, cols: int, label_w: f32, max_rows: int, labels, vals, hints: []string, tips: []string = nil) -> (changed: bool) {
 	rows := (len(labels) + cols - 1) / cols
-	shown := min(rows, SP_ROWS_SHOWN)
+	shown := min(rows, max_rows)
 	row_h := fs() + 20
 	scroll_id := tcat(id, ".scroll")
 	area := cut_top(b, f32(shown) * row_h)
@@ -1953,10 +1964,8 @@ param_grid :: proc(b: ^Rect, id: string, cols: int, label_w: f32, labels, vals, 
 			if i >= len(labels) do break
 			cell := cut_left(&r, w)
 			cut_left(&r, 12)
-			lr := Rect{cell.x, cell.y, label_w * ui_scale, cell.h}
-			field := label_col(&cell, labels[i], label_w)
+			field := label_col(&cell, labels[i], label_w, tips[i] if i < len(tips) else "")
 			if text_field(tcat(id, itoa(i)), field, &vals[i], hints[i]) do changed = true
-			if i < len(tips) && len(tips[i]) > 0 && hover(lr) do tooltip(id_of(tcat(id, "tip", itoa(i))), tips[i])
 		}
 	}
 	if rows > shown do scroll_end(scroll_id, area, f32(rows) * row_h)

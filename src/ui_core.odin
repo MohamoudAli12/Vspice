@@ -1665,12 +1665,15 @@ column_widths :: proc(heads: []string, rows: [][]string, size, gap: f32) -> []f3
 	return cw
 }
 
-// Wrapped text; returns the height used.
-draw_wrapped :: proc(s: string, r: Rect, col: Color, size: f32 = 0) -> f32 {
+// Wrapped text; returns the height used. clip: only the lines that fit in r, the last ending in "…".
+draw_wrapped :: proc(s: string, r: Rect, col: Color, size: f32 = 0, clip := false) -> f32 {
 	sz := size if size > 0 else fs()
 	y := r.y
-	for ln in wrap_text(s, r.w, sz) {
-		draw_text(ln, r.x, y, col, sz)
+	lines := wrap_text(s, r.w, sz)
+	n := min(len(lines), max(1, int((r.h + 4) / (sz + 4)))) if clip else len(lines)
+	for ln, i in lines[:n] {
+		cut := i == n - 1 && n < len(lines)
+		draw_text(fit_text(tcat(ln, " ", lines[n]), r.w, sz) if cut else ln, r.x, y, col, sz)
 		y += sz + 4
 	}
 	return y - r.y

@@ -120,14 +120,11 @@ draw_import_many :: proc() {
 	switch {
 	case !m.running && !m.ended:
 		// what to do with faults, then Import
-		ir := cut_top(&b, fs() * 3.2)
-		draw_wrapped("Each file is checked as when it is imported alone. A circuit, an encrypted or a binary file is left out. Files with faults Vspice can repair (Xyce and VACASK stop at them):", ir, th.fg)
+		draw_wrapped("Files with faults Vspice can repair:", cut_top(&b, fs() + 6), th.fg)
 		cut_top(&b, 6)
 		CHOICES :: [?]string{"Leave them out", "Repair the copies", "Import as they are"}
 		names := CHOICES
 		segmented("dlg.many.faults", cut_top(&b, fs() + 14), names[:], &m.faults)
-		cut_top(&b, 10)
-		draw_wrapped("Repairing changes only the copy Vspice keeps in its models folder, not your file. The part picker lists the new parts under Imported.", cut_top(&b, fs() * 2.4), th.muted)
 		cut_top(&b, 8)
 		// the files
 		fill_round(b, th.input, 4)

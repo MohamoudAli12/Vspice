@@ -45,6 +45,7 @@ are tagged by year and month, with a letter for each release in the month
 - Capacitors that lose capacitance with DC bias; a temperature coefficient for resistors
 
 ### Changed
+- Dialogs show less text: shorter titles, and no explanations you do not need
 - *Measurements* is a button next to the analysis selector in the waveform view, no longer an
   entry in its drop-down
 - Waveforms with millions of points are drawn faster, also while the simulation is running
@@ -61,6 +62,7 @@ are tagged by year and month, with a letter for each release in the month
   View › Appearance…
 
 ### Fixed
+- Dialogs grow with the text size (`:font-size`), and long titles no longer run out of them
 - Xyce: `I(C1)` of a part with non-ideal values is the current at its pins
 - `.save I(…)` of a transformer on Xyce and VACASK, and of a resistor, capacitor or diode on
   VACASK
