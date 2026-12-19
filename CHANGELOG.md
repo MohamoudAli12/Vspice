@@ -100,6 +100,7 @@ are tagged by year and month, with a letter for each release in the month
 - Opening another datasheet sheet keeps the one open, with its unsaved changes, and closing
   Vspice asks about unsaved sheets and symbols
 - Settings added after an update come with their whole comment
+- Text stays sharp when you zoom in on a schematic, and zooming uses less memory
 
 ---
 

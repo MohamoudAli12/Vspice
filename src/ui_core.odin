@@ -17,6 +17,7 @@
 package vspice
 
 import "core:math"
+import "core:slice"
 import "core:strings"
 import "core:unicode/utf8"
 import rl "vendor:raylib"
@@ -77,9 +78,23 @@ MONO_FONTS := [?]string {
 FONT_EXTRA :: "•−↶↷▶◀▼▲⚠ΩΩµμΔηφθτω°±·×≤≥→←↑↓–—…‹›✓✗∞√∑≈≠▸▾∠⏵⏹■●"
 
 Font_Set :: struct {
-	path:  string,
-	cache: map[i32]rl.Font,
+	path:    string,
+	cache:   map[i32]rl.Font, // the glyph atlases, by size: every character of font_cps
+	big:     map[i32]Big_Atlas, // those of sizes above BIG_TEXT_PX
+	big_cps: [dynamic]rune, // the characters drawn so big
 }
+
+// Big text (a zoomed schematic) has an atlas of its exact size too, so it is sharp at every
+// zoom, but of the characters drawn so big only, and kept only while it is drawn: all the
+// characters at every size zoomed through would take hundreds of MB.
+Big_Atlas :: struct {
+	font:  rl.Font,
+	count: int, // the characters of big_cps it has
+	used:  bool, // since the last frame began
+}
+
+BIG_TEXT_PX :: 64
+MAX_TEXT_PX :: 512 // text above this is drawn from this size, enlarged
 
 sans, mono: Font_Set
 font_cps: [dynamic]rune
@@ -92,6 +107,9 @@ fonts_init :: proc() {
 		for f, _ in set.cache do _ = f
 		for _, f in set.cache do rl.UnloadFont(f)
 		clear(&set.cache)
+		for _, a in set.big do rl.UnloadFont(a.font)
+		clear(&set.big)
+		clear(&set.big_cps)
 		set.path = ""
 		if len(user) > 0 {
 			if file_exists(user) do set.path = strings.clone(user)
@@ -128,6 +146,17 @@ note_glyphs :: proc(s: string) {
 
 // Called at the start of a frame, when no draw call still uses the old textures.
 fonts_refresh :: proc() {
+	for set in ([]^Font_Set{&sans, &mono}) {
+		unused := make([dynamic]i32, context.temp_allocator)
+		for size, &a in set.big {
+			if !a.used do append(&unused, size)
+			a.used = false
+		}
+		for size in unused {
+			rl.UnloadFont(set.big[size].font)
+			delete_key(&set.big, size)
+		}
+	}
 	if !font_stale do return
 	font_stale = false
 	for set in ([]^Font_Set{&sans, &mono}) {
@@ -135,22 +164,45 @@ fonts_refresh :: proc() {
 		clear(&set.cache)
 	}}
 
-get_font_of :: proc(set: ^Font_Set, px: f32) -> rl.Font {
-	size := i32(math.round(px))
-	if size > 24 do size = (size + 1) / 2 * 2 // fewer atlases for big zoomed text
-	size = clamp(size, 6, 160)
-	if f, ok := set.cache[size]; ok do return f
-	f: rl.Font
-	if len(set.path) > 0 {
-		rl.SetTraceLogLevel(.ERROR)
-		f = rl.LoadFontEx(strings.clone_to_cstring(set.path, context.temp_allocator), size, raw_data(font_cps), i32(len(font_cps)))
-		rl.SetTraceLogLevel(.WARNING)
-		font_atlas_gamma(f, S.font_gamma)
-		rl.SetTextureFilter(f.texture, .BILINEAR)
-	} else {
-		f = rl.GetFontDefault()
-	}
+// The atlas for text s at a size, and the size to draw it at: the atlas's own, so that each of
+// its pixels is one on the screen (a size between two whole ones is drawn at the nearest).
+@(private = "file")
+font_for :: proc(set: ^Font_Set, s: string, px: f32) -> (f: rl.Font, at: f32) {
+	if len(set.path) == 0 do return rl.GetFontDefault(), px
+	size := clamp(i32(math.round(px)), 6, MAX_TEXT_PX)
+	at = f32(size) if abs(f32(size) - px) <= 0.5 else px
+	if size > BIG_TEXT_PX do return big_font(set, s, size), at
+	note_glyphs(s)
+	if known, ok := set.cache[size]; ok do return known, at
+	f = load_atlas(set.path, size, font_cps[:])
 	set.cache[size] = f
+	return f, at
+}
+
+@(private = "file")
+big_font :: proc(set: ^Font_Set, s: string, size: i32) -> rl.Font {
+	if len(set.big_cps) == 0 do append(&set.big_cps, '?') // (drawn for a character the font lacks)
+	for r in s do if !slice.contains(set.big_cps[:], r) do append(&set.big_cps, r)
+	a, ok := set.big[size]
+	if !ok || a.count < len(set.big_cps) {
+		if ok {
+			rlgl.DrawRenderBatchActive() // what was drawn with it
+			rl.UnloadFont(a.font)
+		}
+		a.font, a.count = load_atlas(set.path, size, set.big_cps[:]), len(set.big_cps)
+	}
+	a.used = true
+	set.big[size] = a
+	return a.font
+}
+
+@(private = "file")
+load_atlas :: proc(path: string, size: i32, cps: []rune) -> rl.Font {
+	rl.SetTraceLogLevel(.ERROR)
+	f := rl.LoadFontEx(cstr(path), size, raw_data(cps), i32(len(cps)))
+	rl.SetTraceLogLevel(.WARNING)
+	font_atlas_gamma(f, S.font_gamma)
+	rl.SetTextureFilter(f.texture, .BILINEAR)
 	return f
 }
 
@@ -170,7 +222,18 @@ font_atlas_gamma :: proc(f: rl.Font, gamma: f32) {
 	rl.UpdateTexture(f.texture, img.data)
 }
 
-get_font :: proc(px: f32) -> rl.Font {return get_font_of(&sans, px)}
+@(private = "file")
+run_w :: proc(set: ^Font_Set, s: string, size: f32) -> f32 {
+	f, at := font_for(set, s, size)
+	return rl.MeasureTextEx(f, cstr(s), at, 0).x
+}
+
+@(private = "file")
+draw_run :: proc(set: ^Font_Set, s: string, x, y: f32, col: Color, size: f32) {
+	tsel_record(s, x, y, size, set == &mono)
+	f, at := font_for(set, s, size)
+	rl.DrawTextEx(f, cstr(s), {math.round(x), math.round(y)}, at, 0, rlc(col))
+}
 
 fs :: proc(k: f32 = 1) -> f32 {return math.round(S.font_size * ui_scale * k)}
 
@@ -180,15 +243,13 @@ text_w :: proc(s: string, size: f32 = 0) -> f32 {
 	sz := size if size > 0 else fs()
 	if len(s) == 0 do return 0
 	if pdf_out != nil do return pdf_text_w(s, sz, .Sans)
-	note_glyphs(s)
-	return rl.MeasureTextEx(get_font(sz), cstr(s), sz, 0).x
+	return run_w(&sans, s, sz)
 }
 
 mono_w :: proc(s: string, size: f32) -> f32 {
 	if len(s) == 0 do return 0
 	if pdf_out != nil do return pdf_text_w(s, size, .Mono)
-	note_glyphs(s)
-	return rl.MeasureTextEx(get_font_of(&mono, size), cstr(s), size, 0).x
+	return run_w(&mono, s, size)
 }
 
 draw_text :: proc(s: string, x, y: f32, col: Color, size: f32 = 0) {
@@ -198,9 +259,7 @@ draw_text :: proc(s: string, x, y: f32, col: Color, size: f32 = 0) {
 		pdf_text(s, x, y, sz, col, .Sans)
 		return
 	}
-	note_glyphs(s)
-	tsel_record(s, x, y, sz, false)
-	rl.DrawTextEx(get_font(sz), cstr(s), {math.round(x), math.round(y)}, sz, 0, rlc(col))
+	draw_run(&sans, s, x, y, col, sz)
 }
 
 draw_mono :: proc(s: string, x, y: f32, col: Color, size: f32) {
@@ -209,9 +268,7 @@ draw_mono :: proc(s: string, x, y: f32, col: Color, size: f32) {
 		pdf_text(s, x, y, size, col, .Mono)
 		return
 	}
-	note_glyphs(s)
-	tsel_record(s, x, y, size, true)
-	rl.DrawTextEx(get_font_of(&mono, size), cstr(s), {math.round(x), math.round(y)}, size, 0, rlc(col))
+	draw_run(&mono, s, x, y, col, size)
 }
 
 // Text in a rect: align 0 left, 1 centre, 2 right; vertically centred.

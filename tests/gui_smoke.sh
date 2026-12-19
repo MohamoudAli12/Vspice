@@ -342,6 +342,15 @@ if grep -q ":old-thing" "$work/cfg/settings.edn" || ! cmp -s "$work/cfg/settings
 	diff "$work/settings.keep" "$work/cfg/settings.edn"
 	exit 1
 fi
+# zoomed in to the largest text and out again, its letters made for each size and dropped
+zooms="view/fit;wait:0.2"
+for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do zooms="$zooms;view/zoom-in;wait:0.05"; done
+run zoomed "$zooms;view/fit;wait:0.1;view/zoom-in;view/zoom-in;view/zoom-in;view/zoom-in" || {
+	echo "FAIL: zooming the schematic in and out (exit $?)"
+	tail -20 "$work/log.txt"
+	exit 1
+}
+shots="$shots zoomed"
 # its Start from searched (there are thousands of symbols): "opamp" typed, Use starts from the op-amp
 run symsearch "symbol/new;click:0.9,0.409;type:opamp;click:0.976,0.444"
 shots="$shots symsearch"
