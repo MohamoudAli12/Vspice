@@ -66,6 +66,8 @@ Doc :: struct {
 	inline:      struct {ci, ti: int, field: u8, r: Rect, at: P, at_mouse: bool},
 	// simulation
 	run:         Run,
+	op_check:    bool, // the circuit may differ from the one simulated: op_shown looks
+	op_stale:    bool, // it does
 	sim_override: string,
 	pdf_path:    string, // where its PDF was exported to last ("": its results folder)
 	wave:        Wave_View, // the waveforms of the shown tab (wave_tabs.odin)
@@ -190,7 +192,7 @@ doc_push_undo :: proc(d: ^Doc) {
 	}
 	for s in d.redo do delete(s)
 	clear(&d.redo)
-	d.dirty = true
+	d.dirty, d.op_check = true, true
 }
 
 // Undo snapshot taken earlier (before a drag).
@@ -198,7 +200,7 @@ doc_push_undo_text :: proc(d: ^Doc, text: string) {
 	append(&d.undo, strings.clone(text))
 	for s in d.redo do delete(s)
 	clear(&d.redo)
-	d.dirty = true
+	d.dirty, d.op_check = true, true
 }
 
 @(private = "file")
@@ -215,7 +217,7 @@ doc_set_sch :: proc(d: ^Doc, s: Schematic) {
 	d.sch = s
 	set_str(&d.sch.waves, waves)
 	delete(waves)
-	d.dirty = true
+	d.dirty, d.op_check = true, true
 	wave_mark_dirty(&d.wave)
 }
 
@@ -456,6 +458,8 @@ run_results :: proc(d: ^Doc) {
 	if !ratings_load(&d.run, &d.sch, sim) do loaded = false
 	d.run.results_waiting = !loaded && raw_busy()
 	if !d.run.results_waiting do run_checks(d)
+	op_values_build(&d.run, &d.sch, sim)
+	d.op_check = true
 	wave_tabs_new_run(d, d.run.live_shown)
 }
 
@@ -667,6 +671,9 @@ run_action :: proc(name: string) {
 	case "view/parts-sidebar":
 		if !S.parts_sidebar do status("the parts sidebar is off: :parts-sidebar true under :ui in settings.edn (Help › Settings) turns it on")
 		else do pref_put_bool("parts-sidebar", !pref_bool("parts-sidebar", true))
+	case "view/op-values":
+		if !S.show_op_values do status("the operating point is not written on schematics: :show-op-values true under :schematic in settings.edn (Help › Settings) turns it on")
+		else do pref_put_bool("op-values", !pref_bool("op-values", true))
 	case "wave/pop-out":
 		if viewer.on {
 			// the viewer of a schematic: back into its window
@@ -977,6 +984,7 @@ menu_entries :: proc(name: string) -> []Menu_Entry {
 		sep(&items)
 		act(&items, "Waveforms", "view/toggle-waves", checked = app.show_waves); act(&items, "Move the waveforms", "view/next-layout")
 		if S.parts_sidebar do act(&items, "Parts sidebar", "view/parts-sidebar", checked = pref_bool("parts-sidebar", true)) // (on in settings.edn)
+		if S.show_op_values do act(&items, "Operating point", "view/op-values", checked = pref_bool("op-values", true)) // (on in settings.edn)
 		act(&items, "Full screen", "view/full-screen") // (the waveforms in their own window: the Waveforms menu)
 		sep(&items)
 		act(&items, "Netlist", "view/netlist"); act(&items, "Simulator log", "view/log")

@@ -63,7 +63,7 @@ Run :: struct {
 	log_text:   string,
 	net_text:   string,
 	warnings:   [dynamic]string,
-	op:         map[string]f64, // net name (lower) -> voltage, from an operating point plot
+	op_values:  [dynamic]Op_Value, // the nets' voltages and the parts' currents at its operating point
 	plot_traces: [dynamic]string, // .plot directives: shown in the waveform viewer when the run is done
 	meas_lines: [dynamic]string, // .meas directives: measured on the results when the run is done
 	measures:   [dynamic]string, // their results, one line each
@@ -89,8 +89,7 @@ run_free :: proc(r: ^Run) {
 	delete(r.log_text); delete(r.net_text)
 	for w in r.warnings do delete(w)
 	delete(r.warnings)
-	for k in r.op do delete(k)
-	delete(r.op)
+	op_values_free(r)
 	for s in r.plot_traces do delete(s)
 	delete(r.plot_traces)
 	for s in r.meas_lines do delete(s)
@@ -251,7 +250,6 @@ run_setup :: proc(r: ^Run, sch: ^Schematic, doc_path: string, doc_id: int, sim: 
 	r.sim_id = strings.clone(sim.id)
 	r.sim_name = strings.clone(sim.name)
 	r.dialect, r.raw_files = sim.dialect, sim.raw
-	r.op = make(map[string]f64)
 	dir, stem := run_dir_for(doc_path, doc_id, sim.dialect)
 	r.dir = strings.clone(dir)
 	if write do os.make_directory_all(dir)
@@ -515,16 +513,6 @@ run_finish :: proc(r: ^Run) {
 			clear(&st.plots)
 		}
 	}
-	// operating point values for the schematic
-	for &p in r.plots {
-		if plot_kind(&p) != "op" || p.npoints < 1 do continue
-		for v in p.vecs {
-			n := lower(v.name)
-			if strings.has_prefix(n, "v(") && strings.has_suffix(n, ")") do n = n[2:len(n) - 1]
-			if n in r.op do r.op[n] = v.re[0] // a .step run: the last value's
-			else do r.op[strings.clone(n)] = v.re[0]
-		}
-	}
 	last := &r.steps[len(r.steps) - 1]
 	if len(r.plots) == 0 {
 		r.state = .Failed
@@ -652,6 +640,11 @@ run_plot_names :: proc(r: ^Run, p: ^Plot) {
 	if r.dialect == .Vacask && strings.has_prefix(base_name(p.file), "dc") && p.npoints > 1 && strings.contains(lower(p.name), "operating") {
 		delete(p.name)
 		p.name = strings.clone("DC transfer characteristic")
+	}
+	// Xyce writes its operating point as a DC sweep of one point
+	if p.npoints == 1 && plot_kind(p) == "dc" {
+		delete(p.name)
+		p.name = strings.clone("Operating Point")
 	}
 	// VACASK: the nets written under another name (vacask_net) by their own
 	for &v in p.vecs do for vn in r.vnames do if v.name == vn[0] {

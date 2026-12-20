@@ -18,7 +18,7 @@ Contents
    [run folders](#41-run-folders), [noise](#42-noise-results),
    [integrated noise](#43-integrated-noise), [FRA](#44-fra-results),
    [the waveform window](#45-the-waveform-window), [results files](#46-results-files),
-   [PDF export](#47-pdf-export)
+   [PDF export](#47-pdf-export), [operating point](#48-operating-point)
 5. [Parts](#5-parts):
    [values and names](#51-part-values-and-names), [universal op-amps](#52-universal-op-amps),
    [ferrite bead](#53-ferrite-bead), [controlled sources and lines](#54-current-controlled-parts-transmission-line-coupling-4-pin-mosfets),
@@ -466,6 +466,26 @@ greyed, with the reason:
 
 Pages are A4 or Letter, landscape, white or in the theme's colours. The PDF goes into the
 schematic's run folder by default (`test/test.pdf`).
+
+### 4.8 Operating point
+
+After a `.op` run, the results are written on the schematic:
+
+| Value | Where |
+|---|---|
+| Voltage of a net | At its net labels, or on its wires when it has none |
+| Current of a part with two pins | Beside the part |
+| Current of a part with more pins | At each pin that carries one |
+
+An arrow shows which way a current flows, and the number beside it is its size. A current below
+1 pA is written as `0 A`. The values go away when the circuit is changed, and come back with the
+next run or an undo. *View › Operating point* hides and shows them; a `.step` run shows its last
+value. They are in the PDF too.
+
+The waveform view lists the same values as a table, in place of a plot: `V(out)`, `I(R1)`,
+`Ic(Q1)`. There a current has the sign it has as a trace: positive into the part's first pin, or
+into the pin named. An expression added with *+ Trace*, such as `V(out)*I(R1)`, becomes a row of
+the table.
 
 ---
 

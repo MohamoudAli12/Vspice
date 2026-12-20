@@ -63,6 +63,7 @@
  :view/toggle-waves   "Ctrl+B"
  :view/next-layout    "Ctrl+Shift+B"   ; waveforms top / right / bottom / left
  :view/parts-sidebar  "Ctrl+Shift+P"   ; the parts on the left: open / folded
+ :view/op-values      nil              ; the operating point on the schematic: shown / hidden
  :view/netlist        "Ctrl+Shift+N"
  :view/log            "Ctrl+L"
  :view/theme          nil

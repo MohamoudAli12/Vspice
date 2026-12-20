@@ -30,6 +30,8 @@ Rect :: struct {
 }
 
 r_contains :: proc(r: Rect, p: [2]f32) -> bool {return p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h}
+// The area two rectangles share.
+r_overlap :: proc(a, b: Rect) -> f32 {return max(0, min(a.x + a.w, b.x + b.w) - max(a.x, b.x)) * max(0, min(a.y + a.h, b.y + b.h) - max(a.y, b.y))}
 r_inset :: proc(r: Rect, d: f32) -> Rect {return {r.x + d, r.y + d, r.w - 2 * d, r.h - 2 * d}}
 cut_left :: proc(r: ^Rect, w: f32) -> Rect {o := Rect{r.x, r.y, w, r.h}; r.x += w; r.w -= w; return o}
 cut_right :: proc(r: ^Rect, w: f32) -> Rect {r.w -= w; return {r.x + r.w, r.y, w, r.h}}

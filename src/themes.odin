@@ -32,7 +32,7 @@ Theme :: struct {
 	// ui
 	bg, panel, bar, fg, muted, accent, accent_fg, input, border, hover, pressed, sel, warn, ok, err, popup, shadow: Color,
 	// schematic
-	s_bg, s_grid, s_grid_major, s_wire, s_symbol, s_symbol_fill, s_pin, s_junction, s_ref, s_value, s_text, s_directive, s_label, s_ground, s_select, s_hover, s_net_highlight, s_op_value, s_select_box, s_placing: Color,
+	s_bg, s_grid, s_grid_major, s_wire, s_symbol, s_symbol_fill, s_pin, s_junction, s_ref, s_value, s_text, s_directive, s_label, s_ground, s_select, s_hover, s_net_highlight, s_op_value, s_op_current, s_select_box, s_placing: Color,
 	// waveform
 	w_bg, w_plot, w_grid, w_axis, w_text, w_cursor1, w_cursor2, w_marker, w_hover, w_zoom_box, w_readout, w_readout_border: Color,
 	traces: [dynamic]Color,
@@ -62,7 +62,7 @@ theme_fields :: proc(t: ^Theme) -> []Color_Field {
 	add(&f, "schematic", "value", &t.s_value); add(&f, "schematic", "text", &t.s_text); add(&f, "schematic", "directive", &t.s_directive)
 	add(&f, "schematic", "label", &t.s_label); add(&f, "schematic", "ground", &t.s_ground); add(&f, "schematic", "select", &t.s_select)
 	add(&f, "schematic", "hover", &t.s_hover); add(&f, "schematic", "net-highlight", &t.s_net_highlight)
-	add(&f, "schematic", "op-value", &t.s_op_value); add(&f, "schematic", "select-box", &t.s_select_box); add(&f, "schematic", "placing", &t.s_placing)
+	add(&f, "schematic", "op-value", &t.s_op_value); add(&f, "schematic", "op-current", &t.s_op_current); add(&f, "schematic", "select-box", &t.s_select_box); add(&f, "schematic", "placing", &t.s_placing)
 	add(&f, "waveform", "bg", &t.w_bg); add(&f, "waveform", "plot", &t.w_plot); add(&f, "waveform", "grid", &t.w_grid)
 	add(&f, "waveform", "axis", &t.w_axis); add(&f, "waveform", "text", &t.w_text); add(&f, "waveform", "cursor1", &t.w_cursor1)
 	add(&f, "waveform", "cursor2", &t.w_cursor2); add(&f, "waveform", "marker", &t.w_marker); add(&f, "waveform", "hover", &t.w_hover)
@@ -143,6 +143,7 @@ derive :: proc(t: ^Theme, bg, fg, ac: Color) {
 	t.s_hover = mix(ac, white, 0.35)
 	t.s_net_highlight = {0xFF, 0xD0, 0x40, 255} if dark else {0xE0, 0x90, 0x00, 255}
 	t.s_op_value = {0x40, 0xD0, 0x90, 255} if dark else {0x00, 0x80, 0x50, 255}
+	t.s_op_current = {0xF0, 0x8C, 0xD8, 255} if dark else {0xA8, 0x20, 0x8C, 255}
 	t.s_select_box = alpha(ac, 50)
 	t.s_placing = alpha(fg, 170)
 

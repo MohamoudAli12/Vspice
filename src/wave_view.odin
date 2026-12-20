@@ -643,7 +643,7 @@ wave_plot_of_kind :: proc(w: ^Wave_View, r: ^Run) -> int {
 // plot_traces: the traces of the .plot directives added (the shown tab's view; the others:
 // none, they are the user's own)
 wave_new_run :: proc(w: ^Wave_View, r: ^Run, sch: ^Schematic, sim: ^Simulator_Def, shown := false, plot_traces := true) {
-	w.table = TABLE_NONE
+	w.table = wave_own_table(r)
 	if !S.w_keep_traces && !shown do wave_clear(w)
 	idx := wave_plot_of_kind(w, r)
 	// .plot directives: the analysis they can be shown in
@@ -1347,6 +1347,7 @@ draw_waves :: proc(d: ^Doc, r: Rect, head := Rect{}) {
 	} else do draw_wave_header(d, hdr)
 	if w.table != TABLE_NONE {
 		rows := wave_table_rows(&d.run, w.table)
+		if w.table == TABLE_VALUES do rows = wave_trace_rows(w, &d.run, rows)
 		if len(rows) > 0 {
 			draw_meas_table(rows, body, fsz)
 			wave_mouse_pane = -1 // the wheel scrolls the table, it zooms no plot
@@ -2113,11 +2114,34 @@ wave_table_rows :: proc(r: ^Run, table: int) -> []Meas_Row {
 	return nil
 }
 
+// What a run is shown as at first: its plots, or the table of values of a run that has nothing to
+// draw (an operating point).
+wave_own_table :: proc(r: ^Run) -> int {
+	if r.state != .Done || len(wave_listed_plots(r)) > 0 || len(wave_value_rows(r)) == 0 do return TABLE_NONE
+	return TABLE_VALUES
+}
+
+// The traces added by hand (V(a)*I(R1)), as rows of the table of values of a run that has nothing
+// to draw: first, for those the table does not have.
+@(private = "file")
+wave_trace_rows :: proc(w: ^Wave_View, r: ^Run, rows: []Meas_Row) -> []Meas_Row {
+	if wave_own_table(r) != TABLE_VALUES || w.plot_idx < 0 || w.plot_idx >= len(r.plots) do return rows
+	out := make([dynamic]Meas_Row, context.temp_allocator)
+	for p in w.panes do if p.fft == nil do trace: for t in p.traces {
+		for row in rows do if strings.equal_fold(row.name, t.expr) do continue trace
+		res := t.err
+		if len(t.y) > 0 && len(t.err) == 0 do res = fmt_eng(t.y[0], t.unit, 5)
+		append(&out, Meas_Row{name = t.expr, measure = "trace", result = res, analysis = r.plots[w.plot_idx].name})
+	}
+	append(&out, ..rows)
+	return out[:]
+}
+
 // One row per value of each one-point plot (an operating point, the integrated noise).
 wave_value_rows :: proc(r: ^Run) -> []Meas_Row {
 	out := make([dynamic]Meas_Row, context.temp_allocator)
-	for &p in r.plots {
-		if plot_listed(&p) do continue
+	for &p, k in r.plots {
+		if plot_listed(&p) || op_value_rows(r, k, &out) do continue
 		for v in p.vecs do if len(v.re) > 0 {
 			append(&out, Meas_Row{name = v.name, measure = "value", result = fmt_eng(v.re[0], v.unit, 5), analysis = p.name})
 		}
@@ -2213,7 +2237,7 @@ draw_wave_header :: proc(d: ^Doc, r: Rect, bar := true) {
 	// the .meas results, next to the analysis: their table in place of the plots, and back
 	if len(d.run.meas_rows) > 0 {
 		label, on := "Measurements", w.table == TABLE_MEAS
-		if tool_button("wave.meas", cut_left(&b, text_w(label) + 16), label, true, on, "The .meas results in place of the plots (again: back to the plots)") do w.table = TABLE_NONE if on else TABLE_MEAS
+		if tool_button("wave.meas", cut_left(&b, text_w(label) + 16), label, true, on, "The .meas results in place of the plots (again: back to the plots)") do w.table = wave_own_table(&d.run) if on else TABLE_MEAS
 		cut_left(&b, 6)
 	}
 	if len(names) > 0 {

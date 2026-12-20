@@ -431,8 +431,7 @@ rating_checks :: proc(r: ^Run, sch: ^Schematic, warn: bool) -> []Rating_Check {
 			}
 			pa, pb := nonideal_pins(sym, p)
 			volts := fmt.tprintf("V(%s,%s)", ni.names[ni.pin_net[ci][pa]], ni.names[ni.pin_net[ci][pb]])
-			pd := sym.pins[pa]
-			amps := fmt.tprintf("I(%s)", c.ref) if len(sym.pins) == 2 else fmt.tprintf("I%s(%s)", pd.cur if len(pd.cur) > 0 else pd.name, c.ref)
+			amps := comp_current_expr(&c, sym, pa)
 			ck := Rating_Check{ref = c.ref, label = in_sentence(p.label), limit = abs(limit)}
 			#partial switch p.role {
 			case .Rating_V: ck.expr, ck.unit, ck.what = volts, "V", "across it"

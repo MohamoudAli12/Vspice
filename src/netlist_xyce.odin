@@ -421,7 +421,7 @@ xyce_options :: proc(l: string, fx: ^Xyce_Fix) -> string {
 }
 
 // Xyce runs one analysis per netlist, and writes resistor, capacitor, diode … currents only
-// when asked for them: the .print line for the results of a .tran (else a .dc) asks for every
+// when asked for them: the .print line for the results of a .tran (else a .dc, or a .op by itself) asks for every
 // voltage and two-pin current (V(*) I(*)) and the pin currents of transistors (IC(Q1) …).
 // Written before the .end; nl says what the run then reads (xyce_print_raw, xyce_noise_only).
 xyce_analyses :: proc(nl: ^Netlist, b: ^strings.Builder, s: ^Schematic, sim: ^Simulator_Def, dl: []string) {
@@ -441,14 +441,17 @@ xyce_analyses :: proc(nl: ^Netlist, b: ^strings.Builder, s: ^Schematic, sim: ^Si
 	}
 	nl.xyce_noise_only = noise && others == 0
 	if noise && others > 0 do append(&nl.warnings, "Xyce runs only the .noise analysis of this schematic: its .tran, .ac, .dc and .op are not run (use ngspice or VACASK to run them together)")
-	// the results of a .tran (else of a .dc) with every current, unless the simulator
+	// the results of a .tran (else of a .dc or .op) with every current, unless the simulator
 	// is set to write one raw file per analysis itself
-	analysis := ""
+	analysis, op := "", false
 	for l in dl {
 		low := lower(strings.trim_space(l))
 		if directive_cmd(low) == ".tran" do analysis = "tran"
 		else if directive_cmd(low) == ".dc" && len(analysis) == 0 do analysis = "dc"
+		else if directive_cmd(low) == ".op" do op = true
 	}
+	// an operating point by itself: to Xyce a .dc of one point
+	if op && others == 1 && !noise do analysis = "dc"
 	if len(analysis) > 0 && sim.raw != .Per_Analysis {
 		nl.xyce_print_raw = true
 		// .save V(out) I(L1): those (Xyce's .SAVE is something else: the operating point to a file)

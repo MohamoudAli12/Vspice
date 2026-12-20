@@ -97,6 +97,7 @@ ACTION_INFO := [?]Action_Info {
 	{"view/toggle-waves", "Show / hide the waveforms", .Global, false},
 	{"view/parts-sidebar", "Open / fold the parts sidebar", .Global, false},
 	{"view/next-layout", "Move the waveforms (top, right, bottom, left)", .Global, false},
+	{"view/op-values", "Show / hide the operating point on the schematic", .Global, false},
 	{"view/netlist", "Show the netlist", .Global, false},
 	{"view/log", "Show the simulator log", .Global, false},
 	{"view/appearance", "Appearance (UI scale, text size)…", .Global, false},

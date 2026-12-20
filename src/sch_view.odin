@@ -283,7 +283,7 @@ draw_inline_text :: proc(d: ^Doc, v: View, over: bool, msnap: P) {
 	}
 }
 
-draw_flag :: proc(v: View, f: Flag, col: Color, lw: f32, op_val: string = "") {
+draw_flag :: proc(v: View, f: Flag, col: Color, lw: f32) {
 	p := to_scr(v, pf(f.pos))
 	if is_ground(f) {
 		if g := symbol_find("ground"); g != nil do draw_symbol_gfx(v, g, f.pos, f.rot, false, col, lw)
@@ -307,7 +307,6 @@ draw_flag :: proc(v: View, f: Flag, col: Color, lw: f32, op_val: string = "") {
 	fill_round(r, alpha(th.s_bg, 220), 3)
 	stroke_round(r, col, 3, max(1, lw * 0.7))
 	draw_text(f.name, r.x + pad, r.y + pad / 2, col, sz)
-	if len(op_val) > 0 do draw_text(op_val, r.x + r.w + 4, r.y + pad / 2, th.s_op_value, sz * 0.9)
 }
 
 flag_rect :: proc(v: View, f: Flag) -> Rect {
@@ -740,7 +739,6 @@ draw_schematic :: proc(d: ^Doc, r: Rect) {
 	if over && (d.tool == .Probe || S.highlight_net && ui.alt) do hover_net = net_at(d, v, &ni, m)
 	if d.tool == .Probe && hover_net >= 0 do hit = {}
 	paint_schematic(d, v, &ni, hit, hover_net, true)
-	have_op := len(d.run.op) > 0 && S.show_op_values
 	draw_inline_edit(d, v, over, msnap)
 
 	// --- tools
@@ -756,11 +754,11 @@ draw_schematic :: proc(d: ^Doc, r: Rect) {
 	case .Probe: interact_probe(d, v, &ni, hit, hover_net, over)
 	}
 	// op voltage of the net under the mouse
-	if over && have_op && d.drag.kind == .None {
+	if over && d.drag.kind == .None && op_shown(d) {
 		n := hover_net if hover_net >= 0 else net_at(d, v, &ni, m)
 		if n >= 0 {
 			name := ni.names[n]
-			if x, ok := d.run.op[lower(name)]; ok do tooltip(id_of(tcat("op.", name)), fmt.tprintf("V(%s) = %s", name, fmt_eng(x, "V", 5)))
+			if o, ok := op_voltage(&d.run, name); ok do tooltip(id_of(tcat("op.", name)), fmt.tprintf("%s = %s", o.expr, fmt_eng(o.value, o.unit, 5)))
 			else if name == "0" do tooltip(id_of("op.0"), "ground (0 V)")
 		}
 	}
@@ -776,7 +774,6 @@ paint_schematic :: proc(d: ^Doc, v: View, ni: ^Net_Info, hit_in: Hit, hover_in: 
 	hover_net := hover_in if live else -1
 	lw := line_w(v, S.line_width)
 	ww := line_w(v, S.wire_width)
-	have_op := len(d.run.op) > 0 && S.show_op_values
 
 	// --- wires
 	for w, i in s.wires {
@@ -817,11 +814,7 @@ paint_schematic :: proc(d: ^Doc, v: View, ni: ^Net_Info, hit_in: Hit, hover_in: 
 		if f.sel && live do col = th.s_select
 		else if hit.kind == .Flag && hit.idx == i && S.hover_highlight do col = th.s_hover
 		if hover_net >= 0 && ni.flag_net[i] == hover_net do col = th.s_net_highlight
-		opv := ""
-		if have_op && !is_ground(f) {
-			if x, ok := d.run.op[lower(f.name)]; ok do opv = fmt_eng(x, "V")
-		}
-		draw_flag(v, f, col, ww if !is_ground(f) else lw, opv)
+		draw_flag(v, f, col, ww if !is_ground(f) else lw)
 	}
 	// --- texts
 	for t, i in s.texts {
@@ -844,7 +837,7 @@ paint_schematic :: proc(d: ^Doc, v: View, ni: ^Net_Info, hit_in: Hit, hover_in: 
 			stroke({p.x - pr, p.y - pr, 2 * pr, 2 * pr}, th.s_pin, max(1, lw * 0.7))
 		}
 	}
-
+	if op_shown(d) do draw_op_values(d, v, ni)
 }
 
 draw_overlays :: proc(d: ^Doc, v: View, r: Rect) {
@@ -1360,9 +1353,7 @@ probe_comp :: proc(d: ^Doc, ci, pin: int, power, new_pane: bool) {
 	}
 	expr := ""
 	if pin >= 0 && len(sym.pins) > 2 {
-		pd := sym.pins[pin]
-		tag := pd.cur if len(pd.cur) > 0 else pd.name
-		expr = fmt.tprintf("I%s(%s)", tag, c.ref)
+		expr = comp_current_expr(c, sym, pin)
 	} else {
 		expr = fmt.tprintf("I(%s)", c.ref)
 		if power && len(sym.pins) == 2 {

@@ -71,7 +71,7 @@
   :fit-on-open          true
   :hover-highlight      true        ; highlight the part, wire or net under the mouse
   :highlight-net        true        ; while probing, the whole net under the mouse lights up
-  :show-op-values       true        ; after an operating point run, node voltages are shown on the wires
+  :show-op-values       true        ; after an operating point run (.op), the voltages and currents are written on the schematic (View > Operating point hides them)
   :pan-with-right-drag  false       ; pan with the right button too (middle button and Space+drag always pan)
   :auto-name-nets       "N"         ; prefix of the names of unnamed nets in the netlist (N001 …)
   :undo-levels          200}

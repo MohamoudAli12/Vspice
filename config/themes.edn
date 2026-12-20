@@ -11,7 +11,7 @@
 ;;                :pressed :sel :warn :ok :err :popup :shadow}
 ;;   :schematic  {:bg :grid :grid-major :wire :symbol :symbol-fill :pin :junction :ref :value
 ;;                :text :directive :label :ground :select :hover :net-highlight :op-value
-;;                :select-box :placing}
+;;                :op-current :select-box :placing}
 ;;   :waveform   {:bg :plot :grid :axis :text :cursor1 :cursor2 :marker :hover :zoom-box
 ;;                :readout :readout-border}
 ;;   :traces     ["#RRGGBB" …]   colours given to new traces, in order

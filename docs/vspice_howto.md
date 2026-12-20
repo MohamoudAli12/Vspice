@@ -6,6 +6,7 @@ details of a feature, follow the link to the [reference guide](vspice_RG.md).
 
 - [Import a vendor model](#import-a-vendor-model)
 - [Open an LTspice schematic](#open-an-ltspice-schematic)
+- [Read the voltages and currents of a DC circuit](#read-the-voltages-and-currents-of-a-dc-circuit)
 - [Sweep a parameter or the temperature](#sweep-a-parameter-or-the-temperature)
 - [Run a Monte Carlo or worst-case analysis](#run-a-monte-carlo-or-worst-case-analysis)
 - [Measure a loop's gain and margins](#measure-a-loops-gain-and-margins)
@@ -53,6 +54,19 @@ Goal: simulate an `.asc` file on ngspice, Xyce or VACASK.
 
 A part's LTspice extras (`Rser=`, `Lser=`, `Rpar=` …) become its non-ideal values in its editor,
 which every simulator runs. See [LTspice instance parameters](vspice_RG.md#63-ltspice-instance-parameters).
+
+## Read the voltages and currents of a DC circuit
+
+Goal: the bias point of a circuit, read on the schematic.
+
+1. Add the directive `.op` (press `.` and type it), and no other analysis.
+2. Press **F5**. Each net's voltage and each part's current are written on the schematic, an
+   arrow showing the current's direction. The waveform view lists them in a table.
+3. For the power in a part or another expression, press *+ Trace* and type it, for example
+   `V(out)*I(R1)`. It becomes a row of the table.
+
+*View › Operating point* hides the values on the schematic. See
+[Operating point](vspice_RG.md#48-operating-point).
 
 ## Sweep a parameter or the temperature
 

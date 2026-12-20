@@ -51,6 +51,8 @@ are tagged by year and month, with a letter for each release in the month
   instead of the case (`TC`)
 - A datasheet sheet is saved with the pictures of its graphs, so the one file opens complete on
   another computer
+- A `.op` run writes every voltage and current on the schematic, with the currents' directions,
+  and lists them in a table in place of the waveforms; *View › Operating point* hides them
 
 ### Changed
 - Dialogs show less text: shorter titles, and no explanations you do not need
@@ -105,6 +107,7 @@ are tagged by year and month, with a letter for each release in the month
 - Settings added after an update come with their whole comment
 - Text stays sharp when you zoom in on a schematic, and zooming uses less memory
 - Leakage in models from datasheets no longer grows without limit at high temperatures
+- Xyce: `.op` gives the current of every part, not only of the sources
 
 ---
 
