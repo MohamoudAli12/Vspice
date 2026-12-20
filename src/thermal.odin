@@ -101,21 +101,27 @@ foster_from_edn :: proc(e: Edn) -> (f: Foster) {
 }
 
 // The steady junction temperature with the case (or the ambient) at 25 °C, for the power a device takes at a
-// junction temperature (false: thermal runaway, or a second, hotter steady state it may go to).
-tj_steady :: proc(rth: f64, data: rawptr, power: proc(data: rawptr, tj: f64) -> f64) -> (f64, bool) {
+// junction temperature: the coolest, and whether it is the only one.
+Tj_State :: enum u8 {
+	None, // thermal runaway
+	One,
+	Hotter, // a second, hotter one it may go to (a leakage that doubles every few K has one)
+}
+tj_steady :: proc(rth: f64, data: rawptr, power: proc(data: rawptr, tj: f64) -> f64) -> (f64, Tj_State) {
 	lo, hi := T_REF, T_REF + 1.0
 	for T_REF + rth * power(data, hi) > hi {
 		hi += 5
-		if hi > 1000 do return 0, false
+		if hi > 1000 do return 0, .None
 	}
-	for t := hi; t <= 1000; t += 5 do if T_REF + rth * power(data, t) > t do return 0, false
+	state := Tj_State.One
+	for t := hi; t <= 1000 && state == .One; t += 5 do if T_REF + rth * power(data, t) > t do state = .Hotter
 	At :: struct {
 		rth:   f64,
 		data:  rawptr,
 		power: proc(data: rawptr, tj: f64) -> f64,
 	}
 	at := At{rth, data, power}
-	return rising_root(&at, lo, hi, proc(at: ^At, t: f64) -> f64 {return t - T_REF - at.rth * at.power(at.data, t)}), true
+	return rising_root(&at, lo, hi, proc(at: ^At, t: f64) -> f64 {return t - T_REF - at.rth * at.power(at.data, t)}), state
 }
 
 // A self-heating part's symbol whose outer pin the subcircuit (its ports) now has as the other
@@ -134,53 +140,64 @@ th_symbol_repinned :: proc(old: ^Symbol, ports: []string) -> string {
 	return text
 }
 
-// What the symbol of a self-heating device is drawn from: the device's own pins and shapes,
-// and the block with the thermal pins TJ and TC (TA: foster_pin) at its right.
+// What the symbol of a self-heating device is drawn from: the device's own symbol (its pins and
+// shapes), and the block with the thermal pins TJ and TC (TA: foster_pin) at its right.
 @(private = "file")
 Th_Shape :: struct {
-	what, prefix: string,
-	pins:         string, // the device's, ":pins [" to the thermal ones
-	spice:        string, // "{D} {G} {S}"
-	graphics:     string,
-	block:        [4]int, // x0 y0 x1 y1
-	tj, tc:       [2]int, // the thermal pins
-	ref, value:   [2]int, // where the part's name and value are written
+	dev, like:  string, // the device of the import's kinds, its symbol
+	block:      [4]int, // x0 y0 x1 y1
+	tj, tc:     [2]int, // the thermal pins
+	ref, value: [2]int, // where the part's name and value are written
+}
+
+@(private = "file")
+TH_SHAPES := [?]Th_Shape {
+	{"NMOS", "nmos", {64, 20, 92, 76}, {112, 32}, {112, 64}, {120, 8}, {120, 96}},
+	{"PMOS", "pmos", {64, 20, 92, 76}, {112, 32}, {112, 64}, {120, 8}, {120, 96}},
+	{"NJF", "njf", {64, 20, 92, 76}, {112, 32}, {112, 64}, {120, 8}, {120, 96}},
+	{"PJF", "pjf", {64, 20, 92, 76}, {112, 32}, {112, 64}, {120, 8}, {120, 96}},
+	{"NPN", "npn", {80, 20, 108, 76}, {128, 32}, {128, 64}, {136, 8}, {136, 96}},
+	{"PNP", "pnp", {80, 20, 108, 76}, {128, 32}, {128, 64}, {136, 8}, {136, 96}},
+	{"D", "diode", {44, 4, 72, 60}, {96, 16}, {96, 48}, {104, 0}, {104, 72}},
 }
 
 // The symbol of a self-heating subcircuit (<name>_TH, its device's pins then TJ and TC or TA), for a
-// device of the import's kinds (NMOS PMOS D); "" for another, or other pins (roles: its
+// device of the import's kinds (TH_SHAPES); "" for another, or other pins (roles: its
 // subcircuit's, by pin_role).
 th_symbol :: proc(name, file, dev: string, roles: []string) -> string {
-	Dev_Shape :: struct {
-		dev:   string,
-		roles: []string,
-		shape: Th_Shape,
-	}
-	@(static) mos_roles := []string{"d", "g", "s", "tj"}
-	@(static) diode_roles := []string{"a", "k", "tj"}
-	shapes := []Dev_Shape {
-		{"NMOS", mos_roles, {"N-channel MOSFET", "M", "{:name \"D\" :at [48 0]} {:name \"G\" :at [0 80]} {:name \"S\" :at [48 96]}", "{D} {G} {S}", "[:line 0 80 16 80] [:line 16 32 16 80] [:line 24 28 24 42] [:line 24 50 24 62] [:line 24 70 24 84] [:line 24 36 48 36 48 0] [:line 24 76 48 76 48 96] [:line 24 56 48 56 48 76] [:poly 25 56 36 51 36 61 :fill]", {64, 20, 92, 76}, {112, 32}, {112, 64}, {120, 8}, {120, 96}}},
-		{"PMOS", mos_roles, {"P-channel MOSFET", "M", "{:name \"D\" :at [48 96]} {:name \"G\" :at [0 16]} {:name \"S\" :at [48 0]}", "{D} {G} {S}", "[:line 0 16 16 16] [:line 16 16 16 64] [:line 24 12 24 26] [:line 24 34 24 46] [:line 24 54 24 68] [:line 24 20 48 20 48 0] [:line 24 60 48 60 48 96] [:line 24 40 48 40 48 20] [:poly 37 40 26 35 26 45 :fill]", {64, 20, 92, 76}, {112, 32}, {112, 64}, {120, 8}, {120, 96}}},
-		{"D", diode_roles, {"diode", "D", "{:name \"A\" :at [16 0]} {:name \"K\" :at [16 64]}", "{A} {K}", "[:line 16 0 16 18] [:poly 0 18 32 18 16 46 :fill] [:line 0 46 32 46] [:line 16 46 16 64]", {44, 4, 72, 60}, {96, 16}, {96, 48}, {104, 0}, {104, 72}}},
-	}
-	for d in shapes {
-		if d.dev != dev || len(roles) != len(d.roles) + 1 do continue
-		for want in d.roles do if !slice.contains(roles, want) do return ""
+	for s in TH_SHAPES {
+		if s.dev != dev do continue
+		like := symbol_find(s.like)
+		if like == nil || len(roles) != len(like.pins) + 2 || !slice.contains(roles, "tj") do return ""
 		outer := "TA" if slice.contains(roles, "ta") else "TC"
 		if !slice.contains(roles, lower(outer)) do return ""
-		s := d.shape
+		own, err := edn_parse(like.edn)
+		graphics, ok := edn_get(own, "graphics")
+		if len(err) > 0 || !ok do return ""
+		pins, nodes: [dynamic]string
+		pins.allocator, nodes.allocator = context.temp_allocator, context.temp_allocator
+		for p in like.pins {
+			if !slice.contains(roles, pin_role(p.name)) do return ""
+			append(&pins, fmt.tprintf("{{:name \"%s\" :at [%v %v]}}", p.name, int(p.at.x), int(p.at.y)))
+			append(&nodes, tcat("{", p.name, "}"))
+		}
+		spice := strings.join(nodes[:], " ", context.temp_allocator)
 		b := strings.builder_make(context.temp_allocator)
 		strings.write_string(&b, " {:name ")
 		edn_quote(&b, name)
 		strings.write_string(&b, " :desc ")
-		edn_quote(&b, fmt.tprintf("%s – %s, self-heating (%s)", name, s.what, file))
-		fmt.sbprintf(&b, " :category \"Imported\" :prefix \"%s\" :editor :text :value ", s.prefix)
+		edn_quote(&b, fmt.tprintf("%s – %s, self-heating (%s)", name, like.desc, file))
+		fmt.sbprintf(&b, " :category \"Imported\" :prefix \"%s\" :editor :text :value ", like.prefix)
 		edn_quote(&b, name)
 		w, bx, by, tj, tc := strings.write_string, s.block[0], s.block[3], s.tj, s.tc
-		w(&b, fmt.tprintf("\n  :pins [%s {{:name \"TJ\" :at [%d %d]}} {{:name \"%s\" :at [%d %d]}}]", s.pins, tj.x, tj.y, outer, tc.x, tc.y))
-		w(&b, tcat("\n  :spice \"X{ref} ", s.spice, " {TJ} {", outer, "} {value}\" :vacask {:line \"{ref} (", s.spice, " {TJ} {", outer, "}) {value}\"}"))
+		w(&b, fmt.tprintf("\n  :pins [%s {{:name \"TJ\" :at [%d %d]}} {{:name \"%s\" :at [%d %d]}}]", strings.join(pins[:], " ", context.temp_allocator), tj.x, tj.y, outer, tc.x, tc.y))
+		w(&b, tcat("\n  :spice \"X{ref} ", spice, " {TJ} {", outer, "} {value}\" :vacask {:line \"{ref} (", spice, " {TJ} {", outer, "}) {value}\"}"))
 		w(&b, fmt.tprintf("\n  :ref-at [%d %d] :value-at [%d %d]", s.ref.x, s.ref.y, s.value.x, s.value.y))
-		w(&b, tcat("\n  :graphics [", s.graphics))
+		w(&b, "\n  :graphics [")
+		for g in graphics.items {
+			edn_write(&b, g)
+			w(&b, " ")
+		}
 		w(&b, fmt.tprintf("\n             [:rect %d %d %d %d :body] [:line %d %d %d %d] [:line %d %d %d %d] [:text %d %d \"TJ\" :size 8] [:text %d %d \"%s\" :size 8]]}}", bx, s.block[1], s.block[2], by, s.block[2], tj.y, tj.x, tj.y, s.block[2], tc.y, tc.x, tc.y, bx + 3, tj.y - 6, bx + 3, tc.y - 6, outer))
 		return strings.to_string(b)
 	}

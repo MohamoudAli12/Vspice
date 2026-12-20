@@ -28,24 +28,20 @@ diode_check :: proc(sh: ^Datasheet, lib: string, work: string) -> [dynamic]Check
 	m := diode_of(sh)
 	name := sh.name
 	v :: proc(x: f64) -> string {return fmt.tprintf("%.9g", x)}
-	// the ranges of the datasheet's curves and values, the hottest they are given at
-	i_max, vr_max, t_hot := 0.0, 0.0, T_REF
-	see :: proc(cond: [Sheet_Cond]f64, t_hot: ^f64) {t_hot^ = max(t_hot^, cond_or(cond, .Tj, T_REF))}
+	// the ranges of the datasheet's curves and values
+	i_max, vr_max, t_hot := 0.0, 0.0, check_hot(sh)
 	for &c in sh.curves {
 		#partial switch c.kind {
 		case .Forward: for p in c.points do i_max = max(i_max, abs(p[1]))
 		case .Reverse: for p in c.points do vr_max = max(vr_max, abs(p[0]))
 		}
-		see(c.cond, &t_hot)
 	}
 	for x in sh.values {
 		#partial switch x.kind {
 		case .Vf: i_max = max(i_max, cond_or(x.cond, .If, 0))
 		case .Ir: vr_max = max(vr_max, cond_or(x.cond, .Vr, 0))
 		}
-		see(x.cond, &t_hot)
 	}
-	if t_hot < T_REF + 10 do t_hot = 125
 	if vr_max == 0 do vr_max = 0.8 * m.bv if m.bv > 0 else 10
 	Point :: struct {
 		m:  ^Diode_Model,
@@ -102,20 +98,25 @@ diode_check :: proc(sh: ^Datasheet, lib: string, work: string) -> [dynamic]Check
 			pt := Point{m, t_hot}
 			out := bench_run(sim.def, sim.dir, lib, {"VA a 0 0", tcat("X1 a 0 tj 0 ", th), tcat("VTJ tj 0 ", v(t_hot)), fmt.tprintf(".dc VA %s %s %s", v(-vf), v(vf), v(vf / N))}, {"I(VA)"})
 			check_sweep(&rows, sim.def.name, fmt.tprintf("%s held at %s °C", "self-heating,", v(t_hot)), out, -1, &pt, current, 1e-3)
-			// a rise of some 50 K
 			Load :: struct {
-				m: ^Diode_Model,
-				i: f64,
+				m:        ^Diode_Model,
+				th:       string,
+				i, i_max: f64,
 			}
-			load := Load{m, min(i_max, 50 / (max(foster_rth(&m.foster), 1e-3) * 0.8))}
-			tj, ok := tj_steady(foster_rth(&m.foster), &load, proc(data: rawptr, tj: f64) -> f64 {
+			load := Load{m = m, th = th, i_max = i_max}
+			check_tj(&rows, sim, lib, foster_rth(&m.foster), &load, {0.8}, proc(data: rawptr, p, v: f64) -> bool {
+				l := (^Load)(data)
+				l.i = min(l.i_max, p / v)
+				return true
+			}, proc(data: rawptr, tj: f64) -> f64 {
 				l := (^Load)(data)
 				return l.i * pn_vf(&l.m.pn, l.i, tj)
+			}, proc(data: rawptr) -> [dynamic]string {
+				l := (^Load)(data)
+				lines := make([dynamic]string, context.temp_allocator)
+				append(&lines, fmt.tprintf("IA 0 a %.9g", l.i), tcat("X1 a 0 tj tc ", l.th))
+				return lines
 			})
-			if !ok do continue
-			out = bench_run(sim.def, sim.dir, lib, {tcat("IA 0 a ", v(load.i)), tcat("X1 a 0 tj tc ", th), "VTC tc 0 25", ".op"}, {"V(tj)"})
-			got := out.ys[0][0] if len(out.ys) > 0 && len(out.ys[0]) > 0 else 0
-			check_row(&rows, sim.def.name, fmt.tprintf("self-heating Tj (%s °C)", v(math.round(tj))), out, abs(got - tj), "°C")
 		}
 	}
 	return rows

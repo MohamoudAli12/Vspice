@@ -28,7 +28,7 @@ import "core:time"
 // Rds(on), capacitances …, each with its test conditions) and its curves (points, with the
 // picture they were read from), saved as <name>.datasheet.edn (datasheet.odin: the datasheet
 // documents linked to parts). The device (Device_Def, at the
-// end: MOSFET, diode) says which values and curves its datasheet gives, and
+// end: MOSFET, diode, transistor …) says which values and curves its datasheet gives, and
 // makes, fits, writes and checks its model. A part of the second polarity (P-channel …) is
 // given by magnitudes (Vth 2 V, not -2 V), its conditions too.
 //
@@ -45,6 +45,8 @@ import "core:time"
 Sheet_Value_Kind :: enum u8 {
 	Vth, Rdson, Gfs, Bvdss, Idss, Rg, Ciss, Coss, Crss, Qg, Qgs, Qgd, Vsd, Trr, Qrr, Rthjc, Rthja,
 	Vf, Ir, Vbr, Cj, Trr_D, Qrr_D, // a diode's
+	Hfe, Vcesat, Vbesat, Vbe, Bvceo, Bvcbo, Bvebo, Icbo, Ft, Cob, Cib, Ts, // a bipolar transistor's
+	Vgsoff, Idss_J, Gfs_J, Gos, Igss, Bvgss, Vgsf, Ciss_J, Crss_J, // a JFET's
 }
 
 // (A name is a device's: two devices may each have a "trr", given at their own conditions.)
@@ -73,6 +75,27 @@ SHEET_VALUE_NAMES := [Sheet_Value_Kind]string {
 	.Cj    = "cj",
 	.Trr_D = "trr",
 	.Qrr_D = "qrr",
+	.Hfe    = "hfe",
+	.Vcesat = "vcesat",
+	.Vbesat = "vbesat",
+	.Vbe    = "vbe",
+	.Bvceo  = "bvceo",
+	.Bvcbo  = "bvcbo",
+	.Bvebo  = "bvebo",
+	.Icbo   = "icbo",
+	.Ft     = "ft",
+	.Cob    = "cob",
+	.Cib    = "cib",
+	.Ts     = "ts",
+	.Vgsoff = "vgsoff",
+	.Idss_J = "idss",
+	.Gfs_J  = "gfs",
+	.Gos    = "gos",
+	.Igss   = "igss",
+	.Bvgss  = "bvgss",
+	.Vgsf   = "vgsf",
+	.Ciss_J = "ciss",
+	.Crss_J = "crss",
 }
 
 // The symbol as datasheets print it, its unit, and the conditions it is given at.
@@ -84,7 +107,7 @@ Sheet_Value_Info :: struct {
 	curves:      bit_set[Curve_Kind], // the curves that show it too (its min and max then only bound the model)
 }
 
-Sheet_Cond :: enum u8 {Vgs, Vds, Id, Tj, Vdd, Didt, Duty, If, Vr, Ir, Irr}
+Sheet_Cond :: enum u8 {Vgs, Vds, Id, Tj, Vdd, Didt, Duty, If, Vr, Ir, Irr, Ic, Ib, Ib2, Ic_Ib, Vce, Vcb, Veb, Ie, Ig}
 
 // The conditions that have a default when not given: Tj 25 °C, D a single pulse.
 COND_DEFAULTED :: bit_set[Sheet_Cond]{.Tj, .Duty}
@@ -101,6 +124,15 @@ SHEET_COND_NAMES := [Sheet_Cond]string {
 	.Vr   = "vr",
 	.Ir   = "ir",
 	.Irr  = "irr",
+	.Ic   = "ic",
+	.Ib   = "ib",
+	.Ib2  = "ib2",
+	.Ic_Ib = "ic-ib",
+	.Vce  = "vce",
+	.Vcb  = "vcb",
+	.Veb  = "veb",
+	.Ie   = "ie",
+	.Ig   = "ig",
 }
 SHEET_COND_LABELS := [Sheet_Cond]string {
 	.Vgs  = "VGS",
@@ -114,6 +146,15 @@ SHEET_COND_LABELS := [Sheet_Cond]string {
 	.Vr   = "VR",
 	.Ir   = "IR",
 	.Irr  = "Irr",
+	.Ic   = "IC",
+	.Ib   = "IB",
+	.Ib2  = "IB2",
+	.Ic_Ib = "IC/IB",
+	.Vce  = "VCE",
+	.Vcb  = "VCB",
+	.Veb  = "VEB",
+	.Ie   = "IE",
+	.Ig   = "IG",
 }
 SHEET_COND_UNITS := [Sheet_Cond]string {
 	.Vgs  = "V",
@@ -127,6 +168,15 @@ SHEET_COND_UNITS := [Sheet_Cond]string {
 	.Vr   = "V",
 	.Ir   = "A",
 	.Irr  = "A",
+	.Ic   = "A",
+	.Ib   = "A",
+	.Ib2  = "A",
+	.Ic_Ib = "", // a ratio: 10
+	.Vce  = "V",
+	.Vcb  = "V",
+	.Veb  = "V",
+	.Ie   = "A",
+	.Ig   = "A",
 }
 
 SHEET_VALUE_INFO := [Sheet_Value_Kind]Sheet_Value_Info {
@@ -153,6 +203,27 @@ SHEET_VALUE_INFO := [Sheet_Value_Kind]Sheet_Value_Info {
 	.Cj    = {"CT", "F", {.Vr}, "Capacitance (total or junction's, 1 MHz)", {}, {.Cj}},
 	.Trr_D = {"trr", "s", {.If, .Didt, .Ir, .Irr}, "Reverse recovery time: at IF and di/dt (a ramp), or switched from IF to IR, measured to Irr (often a tenth of IR)", {.Didt, .Ir, .Irr}, {}},
 	.Qrr_D = {"Qrr", "C", {.If, .Didt, .Ir}, "Reverse recovery charge or stored charge QS: at IF and di/dt (a ramp), or switched from IF to IR", {.Didt, .Ir}, {}},
+	.Hfe    = {"hFE", "", {.Ic, .Vce, .Tj}, "DC current gain", {}, {.Hfe_Ic}},
+	.Vcesat = {"VCE(sat)", "V", {.Ic, .Ib, .Tj}, "Collector-emitter saturation voltage", {}, {.Vcesat_Ic, .Vcesat_Ib}},
+	.Vbesat = {"VBE(sat)", "V", {.Ic, .Ib, .Tj}, "Base-emitter saturation voltage", {}, {.Vbesat_Ic, .Vbe_Ic, .Transfer_B}},
+	.Vbe    = {"VBE(on)", "V", {.Ic, .Vce, .Tj}, "Base-emitter voltage in the active region", {}, {.Vbe_Ic, .Transfer_B, .Vbesat_Ic}},
+	.Bvceo  = {"V(BR)CEO", "V", {.Ic, .Tj}, "Collector-emitter breakdown voltage, the base open", {}, {}},
+	.Bvcbo  = {"V(BR)CBO", "V", {.Ic, .Tj}, "Collector-base breakdown voltage, the emitter open (V(BR)CES is nearly the same)", {}, {}},
+	.Bvebo  = {"V(BR)EBO", "V", {.Ie, .Tj}, "Emitter-base breakdown voltage, the collector open", {}, {}},
+	.Icbo   = {"ICBO", "A", {.Vcb, .Tj}, "Collector cut-off current (ICES or ICEX, given at VCE, too: its VCE as VCB)", {}, {.Hfe_Ic}},
+	.Ft     = {"fT", "Hz", {.Ic, .Vce, .Tj}, "Transition frequency (gain-bandwidth product)", {}, {.Ft_Ic}},
+	.Cob    = {"Cob", "F", {.Vcb}, "Output capacitance: collector-base, the emitter open (Ccb, Cc, Cobo)", {}, {.Cob}},
+	.Cib    = {"Cib", "F", {.Veb}, "Input capacitance: emitter-base, the collector open (Ceb, Ce, Cibo)", {}, {.Cib}},
+	.Ts     = {"ts", "s", {.Ic, .Ib, .Ib2, .Tj}, "Storage time: switched off from saturation, the base current from IB (IB1) to -IB2", {}, {}},
+	.Vgsoff = {"VGS(off)", "V", {.Id, .Vds, .Tj}, "Gate-source cut-off voltage (VP, pinch-off), by its magnitude", {}, {.Transfer, .Rdson_Vgs}},
+	.Idss_J = {"IDSS", "A", {.Vds, .Tj}, "Zero gate voltage drain current (VGS = 0)", {}, {.Transfer, .Output}},
+	.Gfs_J  = {"gfs", "S", {.Vds, .Vgs, .Tj}, "Forward transconductance (yfs), mostly at VGS 0", {}, {.Transfer, .Output, .Gfs_Id, .Gfs_Vgs}},
+	.Gos    = {"gos", "S", {.Vds, .Vgs, .Tj}, "Output conductance (yos), mostly at VGS 0", {}, {.Output}},
+	.Igss   = {"IGSS", "A", {.Vgs, .Tj}, "Gate reverse current (VDS = 0)", {}, {}},
+	.Bvgss  = {"V(BR)GSS", "V", {.Ig, .Tj}, "Gate-source breakdown voltage (VDS = 0)", {}, {}},
+	.Vgsf   = {"VGS(f)", "V", {.Ig, .Tj}, "Gate-source forward voltage (VDS = 0)", {}, {}},
+	.Ciss_J = {"Ciss", "F", {.Vds, .Vgs}, "Input capacitance", {}, {.Ciss_Vgs, .Cgs_Vr}},
+	.Crss_J = {"Crss", "F", {.Vds, .Vgs}, "Reverse transfer capacitance", {}, {.Crss_Vgs, .Cgd_Vr}},
 }
 
 // The conditions of the two ways a value is tested in, of which a row gives one's (a diode's
@@ -197,7 +268,10 @@ value_nominal :: proc(v: Sheet_Value) -> f64 {
 	return nan()
 }
 
-Curve_Kind :: enum u8 {Transfer, Output, Rdson_Id, Rdson_Vgs, Rdson_Tj, Vth_Tj, Ciss, Coss, Crss, Diode, Bv_Tj, Gate_Charge, Zth, Forward, Reverse, Cj}
+Curve_Kind :: enum u8 {Transfer, Output, Rdson_Id, Rdson_Vgs, Rdson_Tj, Vth_Tj, Ciss, Coss, Crss, Diode, Bv_Tj, Gate_Charge, Zth, Forward, Reverse, Cj,
+	Hfe_Ic, Vcesat_Ic, Vbesat_Ic, Vbe_Ic, Transfer_B, Output_B, Vcesat_Ib, Cob, Cib, Ft_Ic, // a bipolar transistor's
+	Gfs_Id, Gfs_Vgs, Ciss_Vgs, Crss_Vgs, Cgs_Vr, Cgd_Vr, // a JFET's
+}
 
 CURVE_NAMES := [Curve_Kind]string {
 	.Transfer    = "transfer",
@@ -216,6 +290,22 @@ CURVE_NAMES := [Curve_Kind]string {
 	.Forward     = "forward",
 	.Reverse     = "reverse",
 	.Cj          = "cj",
+	.Hfe_Ic      = "hfe-ic",
+	.Vcesat_Ic   = "vcesat-ic",
+	.Vbesat_Ic   = "vbesat-ic",
+	.Vbe_Ic      = "vbe-ic",
+	.Transfer_B  = "transfer",
+	.Output_B    = "output",
+	.Vcesat_Ib   = "vcesat-ib",
+	.Cob         = "cob",
+	.Cib         = "cib",
+	.Ft_Ic       = "ft-ic",
+	.Gfs_Id      = "gfs-id",
+	.Gfs_Vgs     = "gfs-vgs",
+	.Ciss_Vgs    = "ciss",
+	.Crss_Vgs    = "crss",
+	.Cgs_Vr      = "cgs",
+	.Cgd_Vr      = "cgd",
 }
 
 // The curves against Tj: x a temperature (its sign its own), y a ratio or a magnitude.
@@ -234,9 +324,11 @@ Curve_Info :: struct {
 
 // What a normalized curve's y is relative to: its value at 25 °C (RDS(on), VGS(th), V(BR)DSS
 // against Tj), or the thermal resistance (Zth as r(t) = Zth/Rth, 1 in steady state: the Rth
-// a sheet value, RthJC or RthJA: curve_ambient).
-Curve_Norm :: enum u8 {None, To_25C, To_Rth}
-CURVE_NORM_TEXT := [Curve_Norm]string{.None = "", .To_25C = "Normalized (1 at 25 °C)", .To_Rth = "Normalized (Zth/Rth)"}
+// a sheet value, RthJC or RthJA: curve_ambient), or the table's hFE (sheet_hfe_ref).
+Curve_Norm :: enum u8 {None, To_25C, To_Rth, To_Hfe}
+CURVE_NORM_TEXT := [Curve_Norm]string{.None = "", .To_25C = "Normalized (1 at 25 °C)", .To_Rth = "Normalized (Zth/Rth)", .To_Hfe = "Normalized (1 at the table's hFE)"}
+// The value such a curve is relative to, which the sheet must give.
+CURVE_NORM_NEEDS := #partial [Curve_Norm]string{.To_Rth = "RthJC or RthJA", .To_Hfe = "hFE"}
 
 CURVE_INFO := [Curve_Kind]Curve_Info {
 	.Transfer    = {"Transfer characteristic", "VGS", "ID", "V", "A", {.Vds, .Tj}, false, false, .None},
@@ -256,6 +348,22 @@ CURVE_INFO := [Curve_Kind]Curve_Info {
 	.Forward     = {"Forward characteristic", "VF", "IF", "V", "A", {.Tj}, false, true, .None},
 	.Reverse     = {"Reverse current", "VR", "IR", "V", "A", {.Tj}, false, true, .None},
 	.Cj          = {"Capacitance", "VR", "CT", "V", "F", {}, false, false, .None},
+	.Hfe_Ic      = {"Current gain vs collector current", "IC", "hFE", "A", "", {.Vce, .Tj}, true, false, .To_Hfe},
+	.Vcesat_Ic   = {"Saturation voltage VCE(sat) vs collector current", "IC", "VCE(sat)", "A", "V", {.Ic_Ib, .Tj}, true, false, .None},
+	.Vbesat_Ic   = {"Saturation voltage VBE(sat) vs collector current", "IC", "VBE(sat)", "A", "V", {.Ic_Ib, .Tj}, true, false, .None},
+	.Vbe_Ic      = {"Base-emitter voltage vs collector current", "IC", "VBE(on)", "A", "V", {.Vce, .Tj}, true, false, .None},
+	.Transfer_B  = {"Collector current vs base-emitter voltage", "VBE", "IC", "V", "A", {.Vce, .Tj}, false, true, .None},
+	.Output_B    = {"Output characteristic", "VCE", "IC", "V", "A", {.Ib, .Tj}, false, false, .None},
+	.Vcesat_Ib   = {"Collector-emitter voltage vs base current", "IB", "VCE", "A", "V", {.Ic, .Tj}, true, false, .None},
+	.Cob         = {"Output capacitance Cob", "VR", "Cob", "V", "F", {}, true, true, .None},
+	.Cib         = {"Input capacitance Cib", "VR", "Cib", "V", "F", {}, true, true, .None},
+	.Ft_Ic       = {"Transition frequency vs collector current", "IC", "fT", "A", "Hz", {.Vce, .Tj}, true, true, .None},
+	.Gfs_Id      = {"Transconductance vs drain current", "ID", "gfs", "A", "S", {.Vds, .Tj}, true, true, .None},
+	.Gfs_Vgs     = {"Transconductance vs gate voltage", "VGS", "gfs", "V", "S", {.Vds, .Tj}, false, false, .None},
+	.Ciss_Vgs    = {"Capacitance Ciss", "VGS", "Ciss", "V", "F", {.Vds}, false, true, .None},
+	.Crss_Vgs    = {"Capacitance Crss", "VGS", "Crss", "V", "F", {.Vds}, false, true, .None},
+	.Cgs_Vr      = {"Capacitance Cgs", "VR", "Cgs", "V", "F", {}, true, true, .None},
+	.Cgd_Vr      = {"Capacitance Cgd", "VR", "Cgd", "V", "F", {}, true, true, .None},
 }
 
 Curve :: struct {
@@ -433,7 +541,10 @@ sheet_from_edn :: proc(text: string) -> (s: Datasheet, err: string) {
 	}
 	if cs, ok := edn_get(m, "curves"); ok && edn_is_coll(cs) {
 		for cv, i in cs.items {
-			k, kok := enum_from_name(CURVE_NAMES, edn_str(cv, "kind"))
+			// (a name is a device's)
+			k: Curve_Kind
+			kok := false
+			for j in device_def(s.device).curves do if CURVE_NAMES[j] == edn_str(cv, "kind") do k, kok = j, true
 			if !kok || k not_in dev.curves {
 				append(&errs, fmt.tprintf(":curves item %d: unknown :kind %q", i + 1, edn_str(cv, "kind")))
 				continue
@@ -586,6 +697,11 @@ Fit_Result :: struct {
 	err:   string, // no model: what the datasheet must give first
 }
 
+fit_result :: proc() -> Fit_Result {
+	a := context.temp_allocator
+	return {lines = make([dynamic]string, a), notes = make([dynamic]string, a), left = make([dynamic]string, a)}
+}
+
 // The conditions a value or curve must have to be used: all of its own but Tj, which is
 // 25 °C when not given (the datasheet's "unless otherwise noted"). Nothing else is filled in.
 value_missing :: proc(v: Sheet_Value) -> bit_set[Sheet_Cond] {
@@ -649,18 +765,37 @@ curve_other_rth :: proc(s: ^Datasheet, c: ^Curve) -> bool {
 	return c.kind == .Zth && curve_ambient(s, c) && !sheet_ambient(s)
 }
 
-// Whether c is normalized to a sheet value the sheet does not give (Zth/Rth without
-// RthJC or RthJA: its shape alone, no scale).
+// Whether c is normalized to a sheet value the sheet does not give (CURVE_NORM_NEEDS: its
+// shape alone, no scale).
 curve_norm_missing :: proc(s: ^Datasheet, c: ^Curve) -> bool {
-	if !c.normalized || CURVE_INFO[c.kind].norm != .To_Rth do return false
-	jc, ja := sheet_rths(s)
-	return !jc && !ja
+	if !c.normalized do return false
+	#partial switch CURVE_INFO[c.kind].norm {
+	case .To_Rth:
+		jc, ja := sheet_rths(s)
+		return !jc && !ja
+	case .To_Hfe:
+		_, ok := sheet_hfe_ref(s, c)
+		return !ok
+	}
+	return false
+}
+
+// The hFE a normalized gain curve is relative to: the table's at 25 °C, of several the one at
+// whose IC the curve is nearest to 1.
+sheet_hfe_ref :: proc(s: ^Datasheet, c: ^Curve) -> (hfe: f64, ok: bool) {
+	best := max(f64)
+	for v in s.values do if v.kind == .Hfe && value_usable(v) && abs(cond_or(v.cond, .Tj, T_REF) - T_REF) < 5 {
+		y, on := curve_at(c, abs(v.cond[.Ic]))
+		off := abs(math.ln(y)) if on && y > 0 else max(f64) / 2
+		if off < best do best, hfe, ok = off, value_nominal(v), true
+	}
+	return
 }
 
 // Why a curve with points is not used: "give its VDS", "normalized: give RthJC or RthJA …".
 curve_unused_text :: proc(s: ^Datasheet, c: ^Curve) -> string {
 	if miss := curve_missing(c); miss != {} do return tcat("give its ", conds_text(miss))
-	if curve_norm_missing(s, c) do return "normalized: give RthJC or RthJA, the Rth it is relative to"
+	if curve_norm_missing(s, c) do return tcat("normalized: give ", CURVE_NORM_NEEDS[CURVE_INFO[c.kind].norm], ", which it is relative to")
 	if curve_other_rth(s, c) do return "to the ambient: the model is to the case, as the other lines"
 	return ""
 }
@@ -731,7 +866,7 @@ curve_y_unit :: proc(c: ^Curve) -> string {return "" if c.normalized else CURVE_
 // Is a curve's error a ratio (currents, capacitances, resistances: over decades)?
 curve_log_err :: proc(k: Curve_Kind) -> bool {
 	#partial switch k {
-	case .Vth_Tj, .Bv_Tj, .Gate_Charge, .Rdson_Tj: return false
+	case .Vth_Tj, .Bv_Tj, .Gate_Charge, .Rdson_Tj, .Vbesat_Ic, .Vbe_Ic: return false
 	}
 	return true
 }
@@ -841,7 +976,13 @@ curve_point_errs :: proc(s: ^Datasheet, c: ^Curve, out: ^[dynamic]f64) {
 	for q, i in qs {
 		y := dev.curve_y(s, c, q[0])
 		y_h := dev.curve_y(s, c, q[0] + curve_x_step(sc, q[0]))
-		append(out, curve_point_err(c, sc, q, y, y_h, slope[i]))
+		e := curve_point_err(c, sc, q, y, y_h, slope[i])
+		// upright and flat: how far the point is from the line, the ratios of both axes alike
+		if dev.curve_x != nil do if x := dev.curve_x(s, c, q[1]); x > 0 && q[0] > 0 && e != 0 {
+			ex := math.ln(x / q[0])
+			e *= abs(ex) / math.hypot(ex, e)
+		}
+		append(out, e)
 	}
 }
 
@@ -907,9 +1048,26 @@ value_shown :: proc(s: ^Datasheet, k: Sheet_Value_Kind) -> bool {
 // shown otherwise (value_shown), the middle of its min and max, or the one of them it has;
 // shown otherwise, nothing (the curves and typical values are fitted). Its min and max bound
 // the model besides (within_limit).
+//
+// A transistor's quantities go together: where others show the typical part, one given by its
+// min or its max alone is not it. A gain's min at other currents is taken as far below the part's
+// as the one that has a typical (or a min and a max) says; a JFET's gfs and RDS(on) follow from
+// VGS(off) and IDSS.
 value_target :: proc(s: ^Datasheet, v: Sheet_Value) -> (f64, bool) {
 	if value_has(v, .Typ) do return v.value[.Typ], true
 	if value_shown(s, v.kind) do return 0, false
+	if one := value_has(v, .Min) != value_has(v, .Max); one {
+		two_sided :: proc(s: ^Datasheet, k: Sheet_Value_Kind) -> (Sheet_Value, bool) {
+			for w in s.values do if w.kind == k && value_usable(w) && (value_has(w, .Typ) || value_has(w, .Min) && value_has(w, .Max)) do return w, true
+			return {}, false
+		}
+		if v.kind == .Hfe && value_has(v, .Min) do if w, ok := two_sided(s, .Hfe); ok && value_has(w, .Min) do return v.value[.Min] * value_nominal(w) / w.value[.Min], true
+		if s.device == .Jfet && (v.kind == .Gfs_J || v.kind == .Rdson) {
+			_, off := two_sided(s, .Vgsoff)
+			_, idss := two_sided(s, .Idss_J)
+			if off && idss do return 0, false
+		}
+	}
 	x := value_nominal(v)
 	return x, given(x)
 }
@@ -925,20 +1083,41 @@ within_limit :: proc(v: Sheet_Value, l: Value_Limit, x: f64) -> bool {
 }
 
 // Whether the datasheet's own curve is past v's min or max l: a typical part drawn outside the
-// limits it gives. (The quantities a curve shows at any condition of theirs: VF and IR.)
+// limits it gives. (The quantities a curve shows at any condition of theirs: VF and IR, a
+// transistor's at their IC.)
 limit_broken :: proc(s: ^Datasheet, v: Sheet_Value, l: Value_Limit) -> bool {
-	at: Sheet_Cond
-	inverse := true
-	#partial switch v.kind {
-	case .Vf: at = .If
-	case .Vsd: at = .Id
-	case .Ir: at, inverse = .Vr, false
-	case: return false
-	}
-	for &c in s.curves do if c.kind in SHEET_VALUE_INFO[v.kind].curves && curve_usable(s, &c) && abs(cond_or(c.cond, .Tj, T_REF) - cond_or(v.cond, .Tj, T_REF)) < 5 {
+	for &c in s.curves do if c.kind in SHEET_VALUE_INFO[v.kind].curves && curve_usable(s, &c) && !c.normalized && same_conds(v, &c) {
+		// where v is on the curve: at its x, or its y
+		at: Sheet_Cond
+		inverse := false
+		#partial switch c.kind {
+		case .Forward: at, inverse = .If, true
+		case .Diode: at, inverse = .Id, true
+		case .Transfer_B: at, inverse = .Ic, true
+		case .Reverse: at = .Vr
+		case .Hfe_Ic, .Vcesat_Ic, .Vbesat_Ic, .Vbe_Ic, .Ft_Ic: at = .Ic
+		case .Vcesat_Ib: at = .Ib
+		case .Cob: at = .Vcb
+		case .Cib: at = .Veb
+		case: continue
+		}
 		if x, ok := curve_at(&c, abs(v.cond[at]), inverse); ok && !within_limit(v, l, x) do return true
 	}
 	return false
+}
+
+// Whether v is at c's conditions (Tj within 5 °C; a forced
+// gain IC/IB from v's two currents).
+@(private = "file")
+same_conds :: proc(v: Sheet_Value, c: ^Curve) -> bool {
+	v := v
+	if v.kind == .Vcesat || v.kind == .Vbesat do v.cond[.Ic_Ib] = v.cond[.Ic] / v.cond[.Ib]
+	for k in CURVE_INFO[c.kind].conds {
+		if k == .Tj {
+			if abs(cond_or(c.cond, k, T_REF) - cond_or(v.cond, k, T_REF)) >= 5 do return false
+		} else if !(abs(abs(v.cond[k]) - abs(c.cond[k])) <= 0.02 * abs(c.cond[k])) do return false
+	}
+	return true
 }
 
 // The model's x for row v as the report and the editor show it, and whether it is off: a
@@ -950,7 +1129,7 @@ value_fit_text :: proc(s: ^Datasheet, v: Sheet_Value, x: f64) -> (text: string, 
 		return fmt.tprintf("%s (%.1f %% past the %s%s)", q, abs(abs(x) / abs(v.value[l]) - 1) * 100, VALUE_LIMIT_NAMES[l], ", as the datasheet's curve" if limit_broken(s, v, l) else ""), true
 	}
 	t, has := value_target(s, v)
-	if !has || (!value_has(v, .Typ) && value_has(v, .Min) && value_has(v, .Max)) do return tcat(q, " (within)"), false
+	if !has || (!value_has(v, .Typ) && (value_has(v, .Min) && value_has(v, .Max) || t != value_nominal(v))) do return tcat(q, " (within)"), false
 	e := (abs(x) / abs(t) - 1) * 100
 	if abs(e) < 0.05 do e = 0 // (not "-0.0 %")
 	return fmt.tprintf("%s (%+.1f %%)", q, e), abs(e) > 10
@@ -959,12 +1138,14 @@ value_fit_text :: proc(s: ^Datasheet, v: Sheet_Value, x: f64) -> (text: string, 
 // ---------------------------------------------------------------------------
 // The devices
 
-Device_Kind :: enum u8 {Mosfet, Diode}
+Device_Kind :: enum u8 {Mosfet, Diode, Bjt, Jfet}
 
 // A device's model, as its kind keeps it.
 Device_Model :: union {
 	Mos_Model,
 	Diode_Model,
+	Bjt_Model,
+	Jfet_Model,
 }
 
 // What a device is to the datasheet editor and to --datasheet-model: its datasheet (the values
@@ -981,6 +1162,7 @@ Device_Def :: struct {
 	model_from_edn: proc(s: ^Datasheet, e: Edn) -> bool, // false: not this version's parameters
 	fit:            proc(s: ^Datasheet) -> Fit_Result, // from the usable values and curves (sheet_fit)
 	curve_y:        proc(s: ^Datasheet, c: ^Curve, x: f64) -> f64, // the model's y at x (by magnitude)
+	curve_x:        proc(s: ^Datasheet, c: ^Curve, y: f64) -> f64, // nil, or its x at y on a curve that goes from upright to flat (NaN: not one)
 	value_y:        proc(s: ^Datasheet, v: Sheet_Value) -> (f64, bool), // a value as the model gives it
 	lib_text:       proc(s: ^Datasheet, info: Lib_Info) -> string, // the library (sheet_lib_text)
 	check:          proc(s: ^Datasheet, lib, work: string) -> [dynamic]Check_Row, // on the simulators
@@ -990,6 +1172,8 @@ device_def :: proc(k: Device_Kind) -> Device_Def {
 	switch k {
 	case .Mosfet: return mosfet_device()
 	case .Diode: return diode_device()
+	case .Bjt: return bjt_device()
+	case .Jfet: return jfet_device()
 	}
 	return {}
 }

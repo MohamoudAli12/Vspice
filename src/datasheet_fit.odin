@@ -41,6 +41,31 @@ sheet_lsq :: proc(s: ^Datasheet, params: []Fit_Param, curves: bit_set[Curve_Kind
 	return lsq_fit(params, res, &c, max_iter)
 }
 
+// A parameter, and the values it is started from.
+Fit_Start :: struct {
+	p:  ^f64,
+	at: []f64,
+}
+
+// sheet_lsq from each combination of the starts (they find different valleys): the best is left
+// in the model.
+sheet_lsq_starts :: proc(s: ^Datasheet, params: []Fit_Param, curves: bit_set[Curve_Kind], values: bit_set[Sheet_Value_Kind], starts: []Fit_Start, max_iter := 120) -> f64 {
+	start, best, cost := s.model, s.model, max(f64)
+	n := 1
+	for st in starts do n *= len(st.at)
+	for i in 0 ..< n {
+		s.model = start
+		k := i
+		#reverse for st in starts {
+			st.p^ = st.at[k % len(st.at)]
+			k /= len(st.at)
+		}
+		if c := sheet_lsq(s, params, curves, values, max_iter); c < cost do best, cost = s.model, c
+	}
+	s.model = best
+	return cost
+}
+
 @(private = "file")
 curve_res :: proc(s: ^Datasheet, cv: ^Curve, out: ^[dynamic]f64) {
 	if len(cv.points) == 0 do return
@@ -60,7 +85,7 @@ value_res :: proc(s: ^Datasheet, v: Sheet_Value, out: ^[dynamic]f64) {
 	res :: proc(k: Sheet_Value_Kind, x, d: f64) -> f64 {
 		W :: 3.0 // a value counts as a whole curve, and more
 		#partial switch k {
-		case .Vth, .Vsd, .Vf: return W * (x - abs(d)) / abs(d) * 4
+		case .Vth, .Vsd, .Vf, .Vbe, .Vbesat: return W * (x - abs(d)) / abs(d) * 4
 		case .Gfs: return 0.5 * W * math.ln(max(x, 1e-9) / abs(d))
 		}
 		return W * math.ln(max(x, 1e-18) / abs(d))
@@ -137,7 +162,8 @@ sheet_distinct :: proc(s: ^Datasheet, vk: Sheet_Value_Kind, k: Sheet_Cond) -> in
 Pn_Sheet :: struct {
 	name:                       string, // "the body diode", for the report
 	forward:                    Curve_Kind,
-	vf, trr, qrr, vbr, leak:    Sheet_Value_Kind,
+	vf, trr, qrr, vbr:          Sheet_Value_Kind,
+	leak:                       bit_set[Sheet_Value_Kind], // the reverse currents that pass its breakdown by
 	bv_curve, leak_curve:       bit_set[Curve_Kind], // V(BR) against Tj; the reverse current
 	if_, ibr, vr:               Sheet_Cond, // its current, V(BR)'s, the leakage's voltage
 }
@@ -253,12 +279,60 @@ fit_pn_avalanche :: proc(s: ^Datasheet, d: ^Pn_Diode, p: Pn_Sheet, left: ^[dynam
 	if sxx > 0 do d.tbv = sxy / sxx
 	if d.tbv == 0 do append(left, tcat(label, "'s temperature dependence (no breakdown data at another Tj)"))
 	if value_has(v, .Typ) do return
-	for w in s.values do if w.kind == p.leak && !cond_hot(w.cond) do pn_bv_clear(d, abs(w.cond[p.vr]), abs(value_nominal(w)))
+	for w in s.values do if w.kind in p.leak && !cond_hot(w.cond) do pn_bv_clear(d, abs(w.cond[p.vr]), abs(value_nominal(w)))
 	for &c in s.curves do if c.kind in p.leak_curve && !cond_hot(c.cond) do for q in c.points do pn_bv_clear(d, abs(q[0]), abs(q[1]))
+}
+
+// A junction's capacitance: CJO, VJ and M from its curve (or the value at three voltages; CJO
+// and M from two), a constant one from a single value. vr: the value's reverse voltage.
+fit_junction_c :: proc(s: ^Datasheet, d: ^Pn_Diode, curve: Curve_Kind, value: Sheet_Value_Kind, vr: Sheet_Cond, name: string, left: ^[dynamic]string) {
+	label := SHEET_VALUE_INFO[value].label
+	has_curve := sheet_has_curve(s, {curve}, false)
+	if !has_curve && !sheet_has_value(s, {value}) {
+		append(left, tcat(name, " (no ", label, ")"))
+		return
+	}
+	for &c in s.curves do if c.kind == curve do for p in c.points do d.cjo = max(d.cjo, abs(p[1]))
+	if !has_curve do for v in s.values do if v.kind == value do d.cjo = max(d.cjo, abs(value_nominal(v)))
+	d.vj, d.m = 1, 0
+	voltages := sheet_distinct(s, value, vr)
+	ps := make([dynamic]Fit_Param, context.temp_allocator)
+	append(&ps, Fit_Param{&d.cjo, 1e-16, 1e-5, true})
+	if has_curve || voltages >= 2 {
+		d.vj, d.m = 0.7, 0.3
+		append(&ps, Fit_Param{&d.m, 0.01, 2, false})
+	} else do append(left, tcat(name, "'s fall with ", SHEET_COND_LABELS[vr], " (", label, " at one ", SHEET_COND_LABELS[vr], ": a constant one)"))
+	if has_curve || voltages >= 3 do append(&ps, Fit_Param{&d.vj, 0.05, 20, true})
+	sheet_lsq(s, ps[:], {curve}, {value})
+}
+
+// A leakage from the sheet's current of kind k at its voltage vc, at 25 °C and at another
+// temperature: what it has beyond model's current without the leakage (l empty).
+fit_leak :: proc(s: ^Datasheet, l: ^Leak, k: Sheet_Value_Kind, vc: Sheet_Cond, name: string, left: ^[dynamic]string, model: proc(s: ^Datasheet, v, tj: f64) -> f64) {
+	label := SHEET_VALUE_INFO[k].label
+	cold, has_cold := sheet_value(s, k)
+	hot, has_hot := sheet_value(s, k, true)
+	l^ = {}
+	v_hot, tj := abs(hot.cond[vc]), cond_or(hot.cond, .Tj, T_REF)
+	i_hot := abs(value_nominal(hot)) - model(s, v_hot, tj) if has_hot else 0
+	if has_cold {
+		v := abs(cold.cond[vc])
+		if i := abs(value_nominal(cold)) - model(s, v, T_REF); i > 0 do l.rleak = v / i
+	}
+	if i_hot > 0 && l.rleak > 0 do l.eal = math.ln(i_hot * l.rleak / v_hot) / math.ln(arrhenius(1, tj))
+	else if i_hot > 0 && !has_cold do l.rleak = v_hot / i_hot
+	if !has_cold && !has_hot do append(left, tcat(name, " (no ", label, ")"))
+	else if !(has_cold && has_hot) do append(left, tcat("the leakage's temperature dependence (", label, " at one Tj)"))
 }
 
 // ---------------------------------------------------------------------------
 // The thermal network: Zth, RthJC or RthJA
+
+// A Zth curve's y at pulse length x.
+zth_curve_y :: proc(f: ^Foster, c: ^Curve, x: f64) -> f64 {
+	z := foster_zth(f, x, cond_or(c.cond, .Duty, 0))
+	return z / foster_rth(f) if c.normalized else z
+}
 
 fit_thermal :: proc(s: ^Datasheet, f: ^Foster, left, notes: ^[dynamic]string) {
 	f.ambient = sheet_ambient(s)

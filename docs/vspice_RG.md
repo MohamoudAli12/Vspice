@@ -811,11 +811,12 @@ An LTspice symbol Vspice has no equivalent for is kept as a placeholder that nam
 
 *File › Model from datasheet…* (or `vspice --datasheet-model`) fits a device's model to its
 datasheet's values and curves, kept in a `.datasheet.edn` sheet and edited in its own tab. The
-devices are the power MOSFET and the diode. A library has two subcircuits that run unchanged on
+devices are the power MOSFET, the diode, the bipolar transistor and the JFET. A library has two subcircuits that run unchanged on
 all three simulators:
 
 ```
-.subckt NAME D G S params: TJ=25          at a fixed junction temperature (a diode: A K)
+.subckt NAME D G S params: TJ=25          at a fixed junction temperature
+                                          (a diode: A K, a BJT: C B E)
 .subckt NAME_TH D G S TJ TC               self-heating: V(TJ) is the junction (°C),
                                           joined to the case TC by a Foster network
 .subckt NAME_TH D G S TJ TA               the same, joined to the ambient TA
@@ -854,7 +855,27 @@ recovery, and breaks down at V(BR)DSS.
 junction capacitance, reverse recovery and breakdown at V(BR). Its reverse current is the
 datasheet's IR with its rise with VR and TJ, apart from the forward characteristic's IS.
 
-In `NAME_TH` the device's power, V(D,S)·I(D) or V(A,K)·I(A), flows into TJ.
+**The BJT's model.** A Gummel-Poon transistor:
+
+```
+IC  = (IF - IR)/qb - IR/BR
+IB  = IF/BF + ILE + IR/BR                                ILE: the gain's fall at small currents
+qb  = (1 + (1 + 4·(IF + IR)/IK)^NK)/(2·(1 + VCB/VAF))    its fall at large ones, the Early effect
+IK  = IKF·(1 + VCB/0.7 V)^PKF
+```
+
+with RB, RC and RE outside it. The gain, the base-emitter voltage and the saturation voltage
+follow TJ. Cob and Cib are junction capacitances; the base's stored charge comes from fT and the
+storage time. The collector breaks down at V(BR)CBO, and at V(BR)CEO with the base open. ICBO is a
+resistance.
+
+**The JFET's model.** The MOSFET's channel with VTO below zero (VGS(off)), and the gate's two
+junctions: their capacitances Cgs and Cgd, the leakage IGSS, the breakdown V(BR)GSS and the gate's
+forward conduction.
+
+In `NAME_TH` the device's power flows into TJ: V(D,S)·I(D), V(A,K)·I(A), or V(C,E)·I(C) +
+V(B,E)·I(B). Leakages rise with TJ by an activation energy, from the datasheet's values at two
+temperatures.
 
 **The sheet.** One entry per value with its conditions, one per curve with its points and, when
 read from a picture, the picture and its axis calibration. After a fit the model is saved in it
@@ -878,11 +899,21 @@ editor, where the files are found, and saved.
 - A diode's values: `:vf :ir :vbr :cj :trr :qrr :rthjc :rthja`, with conditions `:if :vr :ir
   :tj :didt :irr`. Its recovery is given as tested: at a `:didt`, or switched from `:if` to `:ir`
   (trr until `:irr`).
+- A BJT's values: `:hfe :vcesat :vbesat :vbe :bvceo :bvcbo :bvebo :icbo :ft :cob :cib :ts :rthjc
+  :rthja`, with conditions `:ic :ib :ib2 :ie :vce :vcb :veb :tj`. `:ts` is the storage time, the base
+  switched from `:ib` to `:ib2`.
+- A JFET's values: `:vgsoff :idss :rdson :gfs :gos :igss :bvgss :vgsf :ciss :crss :rthjc :rthja`,
+  with conditions `:vgs :vds :id :ig :tj`.
 - Each value has the datasheet's `:min`, `:typ` and `:max`.
 - A MOSFET's curves: `:transfer`, `:output`, `:rdson-id`, `:rdson-vgs`, `:rdson-tj`, `:vth-tj`,
   `:ciss :coss :crss`, `:diode`, `:bv-tj`, `:gate-charge`, `:zth`.
 - A diode's curves: `:forward` (IF against VF), `:reverse` (IR against VR), `:cj` (capacitance
   against VR), `:zth`.
+- A BJT's curves: `:hfe-ic`, `:vcesat-ic` and `:vbesat-ic` (at a forced gain `:ic-ib`), `:vbe-ic`,
+  `:transfer` (IC against VBE), `:output` (at an `:ib`), `:vcesat-ib` (VCE against IB at an `:ic`),
+  `:cob`, `:cib`, `:ft-ic`, `:zth`.
+- A JFET's curves: `:transfer`, `:output`, `:rdson-id`, `:rdson-vgs`, `:rdson-tj`, `:gfs-id`,
+  `:gfs-vgs`, `:ciss`, `:crss` (against VGS), `:cgs`, `:cgd` (against the reverse voltage), `:zth`.
 - `:normalized true` marks a curve given as a ratio. Curves with the same `:graph` share one
   picture. `:to :ambient` marks a `:zth` to the ambient, where the sheet has both RthJC and
   RthJA or neither.
@@ -890,18 +921,20 @@ editor, where the files are found, and saved.
   `:file` is the name of one of the `:pictures`, or a picture's path (from the sheet's folder, or
   absolute).
 - `:pictures` has each picture once: the PNG, JPG or BMP file, unchanged, in base64.
-- A P-channel part's numbers are typed as the datasheet writes them and taken by magnitude.
+- A P-channel or PNP part's numbers, and a JFET's VGS, are typed as the datasheet writes them and taken by magnitude.
 
 **The fit.** Least squares on the relative error, in groups. A MOSFET's: the DC curves and
 values, the body diode, the capacitances with the gate charge, the recovery, the thermal
 impedance. A diode's: the forward characteristic, the reverse current, the capacitance, the
-recovery, the thermal impedance. The fit is to the typical values and the
+recovery, the thermal impedance. A BJT's: the DC curves and values, the breakdown, the
+capacitances, the stored charge. A JFET's: the DC curves and values, the gate. The fit is to the typical values and the
 curves. A min or max only bounds the model, unless nothing else shows that quantity; so type the
 datasheet's table as it is, since a max typed as typical pulls the model away from the curves.
 A max that the datasheet's own typical curve exceeds does not pull the
 model off that curve. Where a curve is steep, its error is measured along x, not y. What the datasheet does not give
 is left out of the model, and listed in the report. A MOSFET needs its threshold and on state, a
-diode its forward voltage; the rest is optional. A breakdown voltage given only by its min is
+diode its forward voltage, a BJT its hFE and a base-emitter voltage, a JFET its VGS(off) and IDSS;
+the rest is optional. A breakdown voltage given only by its min is
 raised where the leakage given there needs it.
 
 **What the report says about the datasheet.** A datasheet's graphs and table often differ. The
@@ -916,15 +949,20 @@ report lists:
 
 **The check** (*Check on simulators*, `--check`) runs the model on each installed simulator and
 compares with Vspice's own evaluation of the same equations: the DC characteristics at 25 °C and
-hot, the capacitances, the gate charge, the reverse recovery, the leakage or breakdown, and the
+hot, the capacitances, the gate charge, fT, the reverse recovery or storage time, the leakage or
+breakdown, and the
 self-heating. The simulators add their own GMIN (1 pS) across each junction, seen in a reverse
 current of a few nA.
 
-Not modelled: avalanche energy, and a diode's forward recovery.
+Not modelled: avalanche energy, a diode's forward recovery, and a BJT's quasi-saturation (its output
+curves bend more softly than a high-voltage part's at low VCE) and reverse gain apart from what
+VCE(sat) shows.
 
 Examples: `examples/demofet.datasheet.edn` (a made-up MOSFET), `examples/1N4007FL.datasheet.edn`
 (a rectifier), `examples/1N4448HWT.datasheet.edn` and `examples/BAS16L.datasheet.edn` (switching
-diodes).
+diodes), `examples/MMBT3904.datasheet.edn` and `examples/BC817_40.datasheet.edn` (NPN),
+`examples/BC856A.datasheet.edn` (PNP), `examples/MMBF4391.datasheet.edn` (an N-channel JFET) and
+`examples/MMBFJ175.datasheet.edn` (a P-channel one).
 
 ### 6.5 Copies in the schematic
 

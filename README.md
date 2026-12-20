@@ -156,7 +156,7 @@ Each item links to the place it is described.
   and [results files](docs/vspice_RG.md#46-results-files) from other tools.
 - **Models:** [vendor libraries](docs/vspice_RG.md#61-importing-models) with symbols made
   for them, [PSpice and LTspice models](docs/vspice_RG.md#62-pspice-and-ltspice-compatibility)
-  on every simulator, and [MOSFET and diode models fitted to a datasheet](docs/vspice_RG.md#64-models-from-datasheets).
+  on every simulator, and [MOSFET, diode, BJT and JFET models fitted to a datasheet](docs/vspice_RG.md#64-models-from-datasheets).
 - **Parts of your own:** [Lua blocks](#lua-blocks-parts-written-as-code) whose behaviour is
   Lua code, [Verilog-A devices](docs/vspice_RG.md#56-verilog-a-devices) on VACASK, and
   symbols drawn in the symbol editor.

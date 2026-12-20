@@ -17,7 +17,6 @@
 package vspice
 
 import "core:fmt"
-import "core:math"
 import "core:slice"
 
 // The model fitted to a datasheet (Datasheet), part by part, each by Levenberg–Marquardt on
@@ -99,9 +98,7 @@ curve_model_y :: proc(s: ^Datasheet, m: ^Mos_Model, c: ^Curve, x: f64) -> f64 {
 	case .Bv_Tj:
 		bv := m.bv * (1 + m.tbv * (x - T_REF))
 		return bv / m.bv if c.normalized else bv
-	case .Zth:
-		z := foster_zth(&m.foster, x, cond_or(c.cond, .Duty, 0))
-		return z / foster_rth(&m.foster) if c.normalized else z
+	case .Zth: return zth_curve_y(&m.foster, c, x)
 	case .Gate_Charge:
 		top := 0.0
 		for p in c.points do top = max(top, abs(p[1]))
@@ -150,7 +147,7 @@ MOS_BODY := Pn_Sheet {
 	trr        = .Trr,
 	qrr        = .Qrr,
 	vbr        = .Bvdss,
-	leak       = .Idss,
+	leak       = {.Idss},
 	bv_curve   = {.Bv_Tj},
 	if_        = .Id,
 	ibr        = .Id,
@@ -203,10 +200,7 @@ mos_fit :: proc(s: ^Datasheet) -> Fit_Result {
 	s.model = mos_model_default()
 	m := &s.model.(Mos_Model)
 	m.pchan = s.p_type
-	res: Fit_Result
-	res.lines = make([dynamic]string, context.temp_allocator)
-	res.left = make([dynamic]string, context.temp_allocator)
-	res.notes = make([dynamic]string, context.temp_allocator)
+	res := fit_result()
 	left := &res.left
 	// (first: how much a test pulse may warm the junction)
 	fit_thermal(s, &m.foster, left, &res.notes)
@@ -278,15 +272,7 @@ mos_fit :: proc(s: ^Datasheet) -> Fit_Result {
 	zp := m.test.zp
 	starting := ps[:len(ps) - 1] if zp > 0 else ps[:]
 	m.test.zp = 0
-	start := m^
-	best, best_cost := m^, max(f64)
-	for th in thetas do for vc in vcs {
-		m^ = start
-		m.theta, m.vc = th, vc
-		cst := sheet_lsq(s, starting, DC_CURVES, {.Vth, .Rdson, .Gfs}, 25)
-		if cst < best_cost do best, best_cost = m^, cst
-	}
-	m^ = best
+	sheet_lsq_starts(s, starting, DC_CURVES, {.Vth, .Rdson, .Gfs}, {{&m.theta, thetas}, {&m.vc, vcs}}, 25)
 	m.test.zp = zp
 	sheet_lsq(s, ps[:], DC_CURVES, {.Vth, .Rdson, .Gfs})
 	// (what the fit drove out of the curves' reach is not there)
@@ -335,7 +321,7 @@ mos_fit :: proc(s: ^Datasheet) -> Fit_Result {
 			else do m.vj, m.m = 1, 0 // a constant Cds
 			// Crss near 0 V: the depletion's own steepness, or COX's end just there
 			at := m^
-			best, best_cost = m^, max(f64)
+			best, best_cost := m^, max(f64)
 			for near in ([]bool{false, true} if m.cox > 0 && gc_curve else []bool{false}) {
 				m^ = at
 				if near do m.cgd0, m.cox, m.vfgd = 0.5 * at.cgd0, 0.6 * at.cgd0, -0.3
@@ -356,25 +342,7 @@ mos_fit :: proc(s: ^Datasheet) -> Fit_Result {
 	fit_pn_recovery(s, &m.body, MOS_BODY, left)
 
 	// --- drain leakage: what IDSS has beyond the channel's and the diode's
-	{
-		extra :: proc(m: ^Mos_Model, v: Sheet_Value) -> (vds, tj, i: f64) {
-			vds, tj = abs(v.cond[.Vds]), cond_or(v.cond, .Tj, T_REF)
-			return vds, tj, abs(value_nominal(v)) - (mos_dc(m, 0, vds, tj) - mos_leak(m, vds, tj))
-		}
-		cold, has_cold := sheet_value(s, .Idss)
-		hot, has_hot := sheet_value(s, .Idss, true)
-		if has_cold {
-			vds, _, i := extra(m, cold)
-			if i > 0 do m.rleak = vds / i
-		}
-		if has_hot {
-			vds, tj, i := extra(m, hot)
-			if i > 0 && m.rleak > 0 do m.tleak = math.ln(i * m.rleak / vds) / (tj - T_REF)
-			else if i > 0 && !has_cold do m.rleak = vds / i
-		}
-		if !has_cold && !has_hot do append(left, "drain leakage (no IDSS)")
-		else if !(has_cold && has_hot) do append(left, "the leakage's temperature dependence (IDSS at one Tj)")
-	}
+	fit_leak(s, &m.leak, .Idss, .Vds, "drain leakage", left, proc(s: ^Datasheet, vds, tj: f64) -> f64 {return mos_dc(mos_of(s), 0, vds, tj)})
 
 	return res
 }

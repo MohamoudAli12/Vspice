@@ -22,7 +22,7 @@ import "core:strings"
 // A power MOSFET model made from its datasheet (see datasheet_model.odin, mosfet_fit.odin): a
 // subcircuit of elements ngspice, Xyce and VACASK all have, so one model runs on each alike:
 //
-//   G ─ Rg ─ g1 ──┬── Cgs ── s1 ── Rs ── S         the channel (mos_channel.odin) between d1
+//   G ─ Rg ─ g1 ──┬── Cgs ── s1 ── Rs ── S         the channel (fet_channel.odin) between d1
 //                 ├── Cgd ── d1 ── Rd ── D         and s1, a source of V(g1,s1) and V(d1,s1)
 //                 └── channel (d1 g1 s1)
 //   S ─|>─ D  body diode (pn_diode.odin: IS N RS, CJO VJ M: Cds), its avalanche (BV IBV) and
@@ -44,17 +44,14 @@ import "core:strings"
 
 Mos_Model :: struct {
 	pchan:                          bool,
-	using ch:                       Channel,
-	rg, rd, rs:                     f64,
-	rd_tc1, rd_tc2, rs_tc1:         f64, // Rd and Rs rise with the temperature
+	using fet:                      Fet, // the channel, Rd and Rs
+	rg:                             f64,
 	// capacitances
 	cgs, cgi, cds:                  f64, // cgi: more of Cgs where the channel conducts
 	cgd0, vjgd, mgd:                f64, // Cgd (cgd_c); vjgd 0: a constant one
 	cox, vfgd, wgd:                 f64, // more of it with the gate above the drain; cox 0: none
 	using body:                     Pn_Diode,
-	// drain leakage (IDSS beyond the channel's and the diode's): a resistance D–S, 0 none, its
-	// current rising e-fold every 1/tleak K
-	rleak, tleak:                   f64,
+	using leak:                     Leak, // drain leakage (IDSS beyond the channel's and the diode's)
 	using foster:                   Foster, // thermal, junction to case or ambient
 	test:                           Mos_Test,
 }
@@ -71,7 +68,7 @@ Mos_Test :: struct {
 // recovery (TT 0), leakage, temperature dependence or thermal network (nth 0); VC 0 is no
 // velocity saturation, VJGD 0 a constant Cgd.
 mos_model_default :: proc() -> Mos_Model {
-	return Mos_Model{ch = {xn = 1, knee = 2}}
+	return Mos_Model{fet = {ch = CHANNEL_EMPTY}}
 }
 
 // ---------------------------------------------------------------------------
@@ -79,52 +76,21 @@ mos_model_default :: proc() -> Mos_Model {
 
 // The values at junction temperature tj (°C).
 Mos_At :: struct {
-	using ch: Channel_At,
-	rd, rs:   f64,
-	body:     Pn_At,
+	using fet: Fet_At,
+	body:      Pn_At,
 }
 
 mos_at :: proc(m: ^Mos_Model, tj: f64) -> Mos_At {
-	dt := tj - T_REF
-	a: Mos_At
-	a.ch = channel_at(&m.ch, tj)
-	a.rd = m.rd * (1 + m.rd_tc1 * dt + m.rd_tc2 * dt * dt)
-	a.rs = m.rs * (1 + m.rs_tc1 * dt)
-	a.body = pn_at(&m.body, tj)
-	return a
-}
-
-// The channel branch's current (Rd, core, Rs in series) for drain vd and gate vg (source 0).
-@(private = "file")
-channel_current :: proc(m: ^Mos_Model, a: ^Mos_At, vg, vd: f64) -> f64 {
-	r := a.rd + a.rs
-	if r <= 0 do return channel_id(&m.ch, &a.ch, vg, vd)
-	At :: struct {
-		m:      ^Mos_Model,
-		a:      ^Mos_At,
-		vg, vd: f64,
-	}
-	at := At{m, a, vg, vd}
-	lo, hi := 0.0, vd / r
-	if vd < 0 do lo, hi = vd / r, 0
-	return rising_root(&at, lo, hi, proc(at: ^At, i: f64) -> f64 {
-		return i - channel_id(&at.m.ch, &at.a.ch, at.vg - i * at.a.rs, at.vd - i * (at.a.rd + at.a.rs))
-	})
+	return {fet_at(&m.fet, tj), pn_at(&m.body, tj)}
 }
 
 // Drain current into D (N-channel sense; a P-channel part by magnitudes) for gate vg and drain
 // vd, source 0, at junction temperature tj: the channel and the body diode.
 mos_dc :: proc(m: ^Mos_Model, vg, vd, tj: f64) -> f64 {
 	a := mos_at(m, tj)
-	ich := channel_current(m, &a, vg, vd)
+	ich := fet_id(&m.fet, &a.fet, vg, vd)
 	idb := pn_i(&m.body, &a.body, -vd) // the body diode, S to D, and its avalanche
-	return ich - idb + mos_leak(m, vd, tj)
-}
-
-// The leakage element's current at vd (rleak, tleak).
-mos_leak :: proc(m: ^Mos_Model, vd, tj: f64) -> f64 {
-	if m.rleak <= 0 do return 0
-	return vd / m.rleak * math.exp(m.tleak * (tj - T_REF))
+	return ich - idb + leak_i(&m.leak, vd, tj)
 }
 
 // Body diode current (source to drain) for vsd, gate off.
@@ -172,52 +138,11 @@ mos_caps :: proc(m: ^Mos_Model, vds: f64) -> (ciss, coss, crss: f64) {
 	return m.cgs + cgd, cds + cgd, cgd
 }
 
-// The channel's gate voltage for drain current id, its drain dv above the gate or at vds. In
-// the logarithm of the current, nearly straight over the subthreshold region's decades.
-@(private = "file")
-core_vgs :: proc(m: ^Mos_Model, a: ^Mos_At, id, dv: f64, fixed_vds := false, vds := 0.0) -> f64 {
-	At :: struct {
-		m:           ^Mos_Model,
-		a:           ^Mos_At,
-		id, dv, vds: f64,
-		fixed:       bool,
-	}
-	at := At{m, a, id, dv, vds, fixed_vds}
-	return rising_root(&at, a.vto - 10, a.vto + 60, proc(at: ^At, v: f64) -> f64 {
-		d := at.vds if at.fixed else v + at.dv
-		return math.ln(max(channel_id(&at.m.ch, &at.a.ch, v, max(d, 0)) / at.id, 1e-300))
-	})
-}
-
-// The gate voltage at which the drain current is id with vds = vgs (the Vth test). The body
-// diode is off there.
-mos_vth :: proc(m: ^Mos_Model, id, tj: f64) -> f64 {
-	a := mos_at(m, tj)
-	// core: vgs_c = Vg - id·rs, vds_c = Vg - id·(rd+rs) = vgs_c - id·rd
-	return core_vgs(m, &a, id, -id * a.rd) + id * a.rs
-}
-
-// The gate voltage at which the drain current is id with drain vds.
-mos_vgs_at :: proc(m: ^Mos_Model, vds, id, tj: f64) -> f64 {
-	a := mos_at(m, tj)
-	return core_vgs(m, &a, id, 0, true, vds - id * (a.rd + a.rs)) + id * a.rs
-}
-
-// RDS(on): VDS/id at gate vgs (the body diode off).
-mos_rdson :: proc(m: ^Mos_Model, vgs, id, tj: f64) -> f64 {
-	a := mos_at(m, tj)
-	// the channel's drain voltage for id
-	At :: struct {
-		m:      ^Mos_Model,
-		a:      ^Mos_At,
-		vg, id: f64,
-	}
-	at := At{m, &a, vgs - id * a.rs, id}
-	short :: proc(at: ^At, v: f64) -> f64 {return channel_id(&at.m.ch, &at.a.ch, at.vg, v) - at.id}
-	hi := 1.0
-	for short(&at, hi) < 0 && hi < 1e4 do hi *= 4
-	return rising_root(&at, 0, hi, short) / id + a.rd + a.rs
-}
+// The gate voltage at which the drain current is id with vds = vgs (the Vth test), or with
+// drain vds; RDS(on), VDS/id at gate vgs. (The body diode is off there.)
+mos_vth :: proc(m: ^Mos_Model, id, tj: f64) -> f64 {return fet_vth(&m.fet, id, tj)}
+mos_vgs_at :: proc(m: ^Mos_Model, vds, id, tj: f64) -> f64 {return fet_vgs_at(&m.fet, vds, id, tj)}
+mos_rdson :: proc(m: ^Mos_Model, vgs, id, tj: f64) -> f64 {return fet_rdson(&m.fet, vgs, id, tj)}
 
 // VSD: the source-to-drain voltage at current i with the gate at the source. The body diode's,
 // less where the channel carries some of it (a low threshold: its drain, below the gate,
@@ -290,7 +215,7 @@ gate_charge_calc :: proc(m: ^Mos_Model, vdd, id, tj, vg_top: f64) -> Gate_Charge
 	top_a := min(vpl, vg_top)
 	for k in 0 ..< NA {
 		vg := top_a * f64(k) / f64(NA - 1)
-		i := clamp(mos_dc(m, vg, vdd, tj) - mos_leak(m, vdd, tj), 0, id)
+		i := clamp(mos_dc(m, vg, vdd, tj) - leak_i(&m.leak, vdd, tj), 0, id)
 		add(&g, charge(m, &a, q0, vdd, vg, vdd, i), vg)
 	}
 	g.qgs = g.q[g.n - 1]
@@ -360,14 +285,9 @@ mos_lib_text :: proc(m: ^Mos_Model, info: Lib_Info) -> string {
 	if m.pchan do anode, cathode = "D", "S"
 	w(&b, ".subckt ", name, " D G S params: TJ=25")
 	write_series(&b, "rg", "G", "g1", m.rg)
-	write_series(&b, "d", "D", "d1", m.rd, m.rd_tc1, m.rd_tc2)
-	write_series(&b, "s", "s1", "S", m.rs, m.rs_tc1)
-	write_channel(&b, &m.ch, "ch", "d1", "g1", "s1", m.pchan, .Param)
+	write_fet(&b, &m.fet, MOS_CHANNEL, "D", "g1", "S", m.pchan, .Param)
 	write_caps(&b, m)
-	if m.rleak > 0 {
-		if m.tleak != 0 do w(&b, "Rleak D S {", num(m.rleak), "*exp(", num(-m.tleak), "*(TJ-25))}")
-		else do w(&b, "Rleak D S ", num(m.rleak))
-	}
+	write_leak(&b, &m.leak, "leak", "D", "S", .Param)
 	write_pn_diode(&b, &m.body, bd, anode, cathode, .Param)
 	w(&b, ".ends ", name)
 	// --- self-heating (with the datasheet's RthJC, RthJA or Zth): TJ a node
@@ -380,11 +300,9 @@ mos_lib_text :: proc(m: ^Mos_Model, info: Lib_Info) -> string {
 	w(&b, ".subckt ", nm, " D G S TJ ", foster_pin(&m.foster))
 	w(&b, "Vpw D dp 0")
 	write_series(&b, "rg", "G", "g1", m.rg)
-	write_series(&b, "rd", "dp", "d1", m.rd, m.rd_tc1, m.rd_tc2, .Node)
-	write_series(&b, "rs", "s1", "S", m.rs, m.rs_tc1, 0, .Node)
-	write_channel(&b, &m.ch, "ch", "d1", "g1", "s1", m.pchan, .Node)
+	write_fet(&b, &m.fet, MOS_CHANNEL, "dp", "g1", "S", m.pchan, .Node)
 	write_caps(&b, m, "dp")
-	if m.rleak > 0 do w(&b, "Bleak dp S I=V(dp,S)/", num(m.rleak), "*exp(", num(m.tleak), "*", TJ_DT[.Node], ")")
+	write_leak(&b, &m.leak, "leak", "dp", "S", .Node)
 	write_pn_diode(&b, &m.body, bd, anode, cathode, .Node)
 	write_foster(&b, &m.foster, "V(D,S)*I(Vpw)")
 	w(&b, ".ends ", nm)
@@ -394,15 +312,11 @@ mos_lib_text :: proc(m: ^Mos_Model, info: Lib_Info) -> string {
 @(private = "file")
 write_caps :: proc(b: ^strings.Builder, m: ^Mos_Model, drain := "D") {
 	if m.cgs > 0 do put_line(b, "Cgs g1 s1 ", num(m.cgs))
-	// a charge of the voltage V(hi,lo) (a P-channel's the other way round), over the capacitance c
-	charge :: proc(b: ^strings.Builder, p: bool, name, hi, lo, q: string, c: f64) {
-		hi, lo := hi, lo
-		if p do hi, lo = lo, hi
-		write_charge_sense(b, name, tcat(name, "q"), tcat(name, "i"), q, c)
-		put_line(b, "F", name, " ", hi, " ", lo, " V", name, " 1")
+	volts :: proc(p: bool, hi, lo: string) -> string {
+		a, k := by_polarity(p, hi, lo)
+		return tcat("V(", a, ",", k, ")")
 	}
-	volts :: proc(p: bool, hi, lo: string) -> string {return tcat("V(", lo if p else hi, ",", hi if p else lo, ")")}
-	if m.cgi > 0 do charge(b, m.pchan, "gi", "g1", "s1", soft_plus_text(tcat(volts(m.pchan, "g1", "s1"), "-", num(m.vto)), num(cgs_w(m))), m.cgi)
+	if m.cgi > 0 do write_charge(b, m.pchan, "gi", "g1", "s1", soft_plus_text(tcat(volts(m.pchan, "g1", "s1"), "-", num(m.vto)), num(cgs_w(m))), m.cgi)
 	if c := m.cgd0 + m.cox; c > 0 && (m.vjgd > 0 || m.cox > 0) {
 		// Cgd by its charge (cgd_q), the drain above the gate positive
 		u := volts(m.pchan, "d1", "g1")
@@ -412,7 +326,7 @@ write_caps :: proc(b: ^strings.Builder, m: ^Mos_Model, drain := "D") {
 			q = tcat(num(m.cgd0 / c), "*(min(", u, ",0)+", num(m.vjgd / k), "*(pow(1+max(", u, ",0)/", num(m.vjgd), ",", num(k), ")-1))")
 		}
 		if m.cox > 0 do q = tcat(q, "-", num(m.cox / c), "*", soft_plus_text(tcat("-(", u, "+", num(m.vfgd), ")"), num(m.wgd)))
-		charge(b, m.pchan, "gd", "d1", "g1", q, c)
+		write_charge(b, m.pchan, "gd", "d1", "g1", q, c)
 	} else if c > 0 do put_line(b, "Cgd g1 d1 ", num(c))
 	if m.cds > 0 do put_line(b, "Cds ", drain, " S ", num(m.cds))
 }
@@ -423,15 +337,14 @@ write_caps :: proc(b: ^strings.Builder, m: ^Mos_Model, drain := "D") {
 @(private = "file")
 mos_fields :: proc(m: ^Mos_Model) -> []Model_Field {
 	fs := make([dynamic]Model_Field, context.temp_allocator)
+	fet_fields(&m.fet, &fs)
 	append(
 		&fs,
 		..[]Model_Field {
-			{"vto", &m.vto}, {"kp", &m.kp}, {"theta", &m.theta}, {"dibl", &m.dibl}, {"vc", &m.vc}, {"xn", &m.xn}, {"knee", &m.knee},
-			{"rg", &m.rg}, {"rd", &m.rd}, {"rs", &m.rs},
-			{"tcv", &m.tcv}, {"bex", &m.bex}, {"rd-tc1", &m.rd_tc1}, {"rd-tc2", &m.rd_tc2}, {"rs-tc1", &m.rs_tc1},
+			{"rg", &m.rg},
 			{"cgs", &m.cgs}, {"cgi", &m.cgi}, {"cds", &m.cds},
 			{"cgd0", &m.cgd0}, {"vjgd", &m.vjgd}, {"mgd", &m.mgd}, {"cox", &m.cox}, {"vfgd", &m.vfgd}, {"wgd", &m.wgd},
-			{"rleak", &m.rleak}, {"tleak", &m.tleak},
+			{"rleak", &m.rleak}, {"eal", &m.eal},
 			{"test-r-out", &m.test.r_out}, {"test-r-vgs", &m.test.r_vgs}, {"test-zp", &m.test.zp},
 		},
 	)

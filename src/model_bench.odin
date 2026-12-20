@@ -17,6 +17,7 @@
 package vspice
 
 import "core:fmt"
+import "core:math"
 import "core:strings"
 
 // A device model made from its datasheet, checked on the simulators: netlist lines (sources,
@@ -152,6 +153,69 @@ check_sweep :: proc(rows: ^[dynamic]Check_Row, sim, what: string, out: Bench_Out
 		if len(out.ys) > 0 && i < len(out.ys[0]) do got[i] = sg * out.ys[0][i]
 	}
 	check_row(rows, sim, what, out, max_rel(got, want, floor_rel))
+}
+
+// The hottest junction temperature the sheet gives something at, for the checks' hot benches
+// (125 °C where it gives nothing hot).
+check_hot :: proc(sh: ^Datasheet) -> f64 {
+	hot := T_REF
+	for &c in sh.curves do hot = max(hot, cond_or(c.cond, .Tj, T_REF))
+	for x in sh.values do hot = max(hot, cond_or(x.cond, .Tj, T_REF))
+	return hot if hot >= T_REF + 10 else 125
+}
+
+// A bench's only result ("": a missing one counts as 0).
+bench_one :: proc(out: Bench_Out, k := 0) -> f64 {
+	return out.ys[k][0] if len(out.ys) > k && len(out.ys[k]) > 0 else 0
+}
+
+// The self-heating variant's junction temperature against Vspice's: a rise of about 50 K; less,
+// at a lower one of the voltages, where the part would run away. set makes data's operating
+// point for a power and a voltage (false: not one the part is driven at), power is what it takes
+// at a junction temperature, and lines its sources and the part, the junction at node tj and the
+// case (or ambient) at tc, here 25 °C.
+check_tj :: proc(
+	rows: ^[dynamic]Check_Row, sim: Check_Sim, lib: string, rth: f64, data: rawptr, volts: []f64,
+	set: proc(data: rawptr, p, v: f64) -> bool, power: proc(data: rawptr, tj: f64) -> f64, lines: proc(data: rawptr) -> [dynamic]string,
+) {
+	for rise in ([]f64{50, 20, 5}) do for v in volts {
+		if !set(data, rise / max(rth, 1e-3), v) do continue
+		tj, state := tj_steady(rth, data, power)
+		// (a simulator finds the cooler of two from a small rise)
+		if state == .None || state == .Hotter && rise > 5 do continue
+		all := lines(data)
+		append(&all, "VTC tc 0 25", ".op")
+		out := bench_run(sim.def, sim.dir, lib, all[:], {"V(tj)"})
+		check_row(rows, sim.def.name, fmt.tprintf("self-heating Tj (%.6g °C)", math.round(tj)), out, abs(bench_one(out) - tj), "°C")
+		return
+	}
+	append(rows, Check_Row{sim = sim.def.name, what = "self-heating Tj", fail = "runs away at every power tried"})
+}
+
+// The same of a field-effect transistor (its pins D G S TJ TC) with the drain current id of model
+// m, at a drain voltage up to vd_top and a gate voltage up to vg_top.
+check_fet_tj :: proc(rows: ^[dynamic]Check_Row, sim: Check_Sim, lib, name: string, f: ^Fet, rth, vd_top, vg_top, sg: f64, m: rawptr, id: proc(m: rawptr, vg, vd, tj: f64) -> f64) {
+	Bias :: struct {
+		f:                  ^Fet,
+		name:               string,
+		vg, vd, vg_top, sg: f64,
+		m:                  rawptr,
+		id:                 proc(m: rawptr, vg, vd, tj: f64) -> f64,
+	}
+	b := Bias{f = f, name = name, vg_top = vg_top, sg = sg, m = m, id = id}
+	check_tj(rows, sim, lib, rth, &b, {vd_top, 1, 0.2}, proc(data: rawptr, p, v: f64) -> bool {
+		b := (^Bias)(data)
+		b.vd, b.vg = v, fet_vgs_at(b.f, v, p / v, T_REF)
+		return b.vg <= b.vg_top
+	}, proc(data: rawptr, tj: f64) -> f64 {
+		b := (^Bias)(data)
+		return b.vd * b.id(b.m, b.vg, b.vd, tj)
+	}, proc(data: rawptr) -> [dynamic]string {
+		b := (^Bias)(data)
+		l := make([dynamic]string, context.temp_allocator)
+		append(&l, fmt.tprintf("VD d 0 %.6g", b.sg * b.vd), fmt.tprintf("VG g 0 %.6g", b.sg * b.vg), tcat("X1 d g 0 tj tc ", b.name, "_TH"))
+		return l
+	})
 }
 
 // The simulators a library is checked on, and the folder each works in (VACASK …: the ones

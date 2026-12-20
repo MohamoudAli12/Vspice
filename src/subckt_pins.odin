@@ -621,7 +621,7 @@ node_groups_join_series :: proc(g: ^Node_Groups, lines: []string, letters: strin
 }
 
 // The main device of a subcircuit (NMOS, PMOS, NPN, PNP, NJF, PJF, D) from its first
-// transistor and the model that transistor uses (or a MOSFET's channel source); "" when there is none.
+// transistor and the model that transistor uses (or the source a datasheet's transistor is made of); "" when there is none.
 @(private = "file")
 subckt_device :: proc(text: string, file_models: map[string]string) -> string {
 	types := make(map[string]string, 8, context.temp_allocator)
@@ -653,7 +653,8 @@ subckt_device :: proc(text: string, file_models: map[string]string) -> string {
 		case 'D', 'd':
 			diode = true
 		case 'B', 'b':
-			if t := channel_type(l); len(t) > 0 do return t // a MOSFET of mos_channel.odin
+			// a transistor of fet_channel.odin or bjt_model.odin
+			for type in ([]proc(l: string) -> string{channel_type, bjt_type}) do if t := type(l); len(t) > 0 do return t
 		}
 	}
 	return "D" if diode else ""

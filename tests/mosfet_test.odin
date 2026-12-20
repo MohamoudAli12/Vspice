@@ -72,7 +72,7 @@ mosfet_fit_finds_a_known_model :: proc(t: ^testing.T) {
 mosfet_fit_models_gate_charge_recovery_and_leakage :: proc(t: ^testing.T) {
 	setup()
 	m := truth()
-	m.rleak, m.tleak = 40e6, 0.06
+	m.rleak, m.eal = 40e6, 0.6
 	s: C.Datasheet
 	s.name = "TEST"
 	add_curve(&s, &m, .Transfer, range_of(3.4, 8, 16), cond({.Vds, 5}, {.Tj, 25}))

@@ -41,6 +41,9 @@ Channel :: struct {
 	tcv, bex:             f64, // Vth falls tcv V/K, KP ∝ T^-bex
 }
 
+// The channel before its fit: an ideal slope, a square corner's usual softness.
+CHANNEL_EMPTY :: Channel{xn = 1, knee = 2}
+
 // Its values at a junction temperature.
 Channel_At :: struct {
 	vto, kp, s: f64,
@@ -83,6 +86,107 @@ soft_plus_text :: proc(x, w: string) -> string {
 	return tcat("(", w, ")*(ln(1+exp(min(", u, ",", top, ")))+max(", u, "-", top, ",0))")
 }
 
+// A channel between its drain and source resistances, which rise with the temperature: a
+// field-effect transistor without its junctions and capacitances.
+Fet :: struct {
+	using ch:               Channel,
+	rd, rs:                 f64,
+	rd_tc1, rd_tc2, rs_tc1: f64,
+}
+
+Fet_At :: struct {
+	using ch: Channel_At,
+	rd, rs:   f64,
+}
+
+fet_at :: proc(f: ^Fet, tj: f64) -> Fet_At {
+	dt := tj - T_REF
+	return {channel_at(&f.ch, tj), f.rd * (1 + f.rd_tc1 * dt + f.rd_tc2 * dt * dt), f.rs * (1 + f.rs_tc1 * dt)}
+}
+
+// Its current (Rd, the channel, Rs in series) for drain vd and gate vg (source 0).
+fet_id :: proc(f: ^Fet, a: ^Fet_At, vg, vd: f64) -> f64 {
+	r := a.rd + a.rs
+	if r <= 0 do return channel_id(&f.ch, &a.ch, vg, vd)
+	At :: struct {
+		f:      ^Fet,
+		a:      ^Fet_At,
+		vg, vd: f64,
+	}
+	at := At{f, a, vg, vd}
+	lo, hi := 0.0, vd / r
+	if vd < 0 do lo, hi = vd / r, 0
+	return rising_root(&at, lo, hi, proc(at: ^At, i: f64) -> f64 {
+		return i - channel_id(&at.f.ch, &at.a.ch, at.vg - i * at.a.rs, at.vd - i * (at.a.rd + at.a.rs))
+	})
+}
+
+// The channel's gate voltage for drain current id, its drain dv above the gate or at vds. In
+// the logarithm of the current, nearly straight over the subthreshold region's decades.
+@(private = "file")
+channel_vgs :: proc(f: ^Fet, a: ^Fet_At, id, dv: f64, fixed_vds := false, vds := 0.0) -> f64 {
+	At :: struct {
+		f:           ^Fet,
+		a:           ^Fet_At,
+		id, dv, vds: f64,
+		fixed:       bool,
+	}
+	at := At{f, a, id, dv, vds, fixed_vds}
+	return rising_root(&at, a.vto - 10, a.vto + 60, proc(at: ^At, v: f64) -> f64 {
+		d := at.vds if at.fixed else v + at.dv
+		return math.ln(max(channel_id(&at.f.ch, &at.a.ch, v, max(d, 0)) / at.id, 1e-300))
+	})
+}
+
+// The gate voltage at which the drain current is id with the drain at the gate (a MOSFET's
+// Vth test).
+fet_vth :: proc(f: ^Fet, id, tj: f64) -> f64 {
+	a := fet_at(f, tj)
+	// core: vgs_c = Vg - id·rs, vds_c = Vg - id·(rd+rs) = vgs_c - id·rd
+	return channel_vgs(f, &a, id, -id * a.rd) + id * a.rs
+}
+
+// The gate voltage at which the drain current is id with drain vds.
+fet_vgs_at :: proc(f: ^Fet, vds, id, tj: f64) -> f64 {
+	a := fet_at(f, tj)
+	return channel_vgs(f, &a, id, 0, true, vds - id * (a.rd + a.rs)) + id * a.rs
+}
+
+// RDS(on): VDS/id at gate vgs.
+fet_rdson :: proc(f: ^Fet, vgs, id, tj: f64) -> f64 {
+	a := fet_at(f, tj)
+	// the channel's drain voltage for id
+	At :: struct {
+		f:      ^Fet,
+		a:      ^Fet_At,
+		vg, id: f64,
+	}
+	at := At{f, &a, vgs - id * a.rs, id}
+	short :: proc(at: ^At, v: f64) -> f64 {return channel_id(&at.f.ch, &at.a.ch, at.vg, v) - at.id}
+	hi := 1.0
+	for short(&at, hi) < 0 && hi < 1e4 do hi *= 4
+	return rising_root(&at, 0, hi, short) / id + a.rd + a.rs
+}
+
+fet_fields :: proc(f: ^Fet, fs: ^[dynamic]Model_Field) {
+	append(
+		fs,
+		..[]Model_Field {
+			{"vto", &f.vto}, {"kp", &f.kp}, {"theta", &f.theta}, {"dibl", &f.dibl}, {"vc", &f.vc}, {"xn", &f.xn}, {"knee", &f.knee},
+			{"rd", &f.rd}, {"rs", &f.rs},
+			{"tcv", &f.tcv}, {"bex", &f.bex}, {"rd-tc1", &f.rd_tc1}, {"rd-tc2", &f.rd_tc2}, {"rs-tc1", &f.rs_tc1},
+		},
+	)
+}
+
+// The transistor between d and s, the gate at g: its resistances to the nodes d1 and s1, and
+// the channel <name> between them.
+write_fet :: proc(b: ^strings.Builder, f: ^Fet, name, d, g, s: string, p: bool, tj: Tj_From) {
+	write_series(b, "d" if tj == .Param else "rd", d, "d1", f.rd, f.rd_tc1, f.rd_tc2, tj)
+	write_series(b, "s" if tj == .Param else "rs", "s1", s, f.rs, f.rs_tc1, 0, tj)
+	write_channel(b, &f.ch, name, "d1", g, "s1", p, tj)
+}
+
 // The channel between d and s with the gate g (p: P-channel, its voltages the other way round):
 // its gate drive on the node <name>o (kept from below 0, where a simulator's guess may have it),
 // its current from that and VDS.
@@ -107,11 +211,18 @@ write_channel :: proc(b: ^strings.Builder, c: ^Channel, name, d, g, s: string, p
 	put_line(b, "B", name, " ", hi, " ", lo, " I=", i)
 }
 
-// The type of the MOSFET whose channel a subcircuit's line is, "NMOS" or "PMOS" ("" for any
-// other line): write_channel's source as mos_lib_text has it, between d1 and s1.
+// The type of the transistor whose channel a subcircuit's line is, "NMOS", "PMOS", "NJF" or
+// "PJF" ("" for any other line): write_fet's source, named by the device (MOS_CHANNEL,
+// JFET_CHANNEL).
 channel_type :: proc(l: string) -> string {
 	low := lower(l)
-	if strings.has_prefix(low, "bch d1 s1 ") do return "NMOS"
-	if strings.has_prefix(low, "bch s1 d1 ") do return "PMOS"
+	is :: proc(low, name, hi, lo: string) -> bool {return strings.has_prefix(low, tcat("b", name, " ", hi, " ", lo, " "))}
+	if is(low, MOS_CHANNEL, "d1", "s1") do return "NMOS"
+	if is(low, MOS_CHANNEL, "s1", "d1") do return "PMOS"
+	if is(low, JFET_CHANNEL, "d1", "s1") do return "NJF"
+	if is(low, JFET_CHANNEL, "s1", "d1") do return "PJF"
 	return ""
 }
+
+MOS_CHANNEL :: "ch"
+JFET_CHANNEL :: "jch"

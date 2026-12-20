@@ -157,6 +157,17 @@ junction_c :: proc(cj, vj, mj, vr: f64) -> f64 {
 	return cj / math.pow(1 - FC, 1 + mj) * (1 - FC * (1 + mj) + mj * vd / vj)
 }
 
+// Its charge at the junction voltage vd, junction_c's integral (0 at 0 V).
+junction_q :: proc(cj, vj, mj, vd: f64) -> f64 {
+	if cj <= 0 do return 0
+	FC :: 0.5
+	k := 1 - mj if abs(1 - mj) > 1e-3 else 1e-3
+	q :: proc(cj, vj, k, vd: f64) -> f64 {return cj * vj / k * (1 - math.pow(1 - vd / vj, k))}
+	if vd < FC * vj do return q(cj, vj, k, vd)
+	u0 := FC * vj
+	return q(cj, vj, k, u0) + cj / math.pow(1 - FC, 1 + mj) * ((1 - FC * (1 + mj)) * (vd - u0) + mj * (vd * vd - u0 * u0) / (2 * vj))
+}
+
 // ---------------------------------------------------------------------------
 // Reverse recovery
 
@@ -279,6 +290,21 @@ write_charge_sense :: proc(b: ^strings.Builder, name, nx, ndx, voltage: string, 
 	put_line(b, "C", name, " ", ndx, " 0 ", num(c, digits))
 }
 
+// Two nodes as they are, or the other way round for a part of the second polarity (P-channel,
+// PNP), whose voltages and currents are.
+by_polarity :: proc(p: bool, hi, lo: string) -> (string, string) {
+	if p do return lo, hi
+	return hi, lo
+}
+
+// A charge between hi and lo (the other way round in a part of the second polarity, p), given as
+// a voltage over the capacitance c.
+write_charge :: proc(b: ^strings.Builder, p: bool, name, hi, lo, voltage: string, c: f64) {
+	a, k := by_polarity(p, hi, lo)
+	write_charge_sense(b, name, tcat(name, "q"), tcat(name, "i"), voltage, c)
+	put_line(b, "F", name, " ", a, " ", k, " V", name, " 1")
+}
+
 // A series resistance between a and k: R<name>; with tc its resistance follows the junction
 // temperature by the factor (1 + tc·dT + tc2·dT²); a 0-V source V<name> when the datasheet gives
 // none (r 0: no made-up 1e-9 Ω).
@@ -298,6 +324,33 @@ write_series :: proc(b: ^strings.Builder, name, a, k: string, r: f64, tc := 0.0,
 	else do put_line(b, "B", name, " ", a, " ", k, " I=V(", a, ",", k, ")/(", f, "))")
 }
 
+// How a leakage rises from 25 °C to tj by its activation energy ea (eV).
+arrhenius :: proc(ea, tj: f64) -> f64 {return math.exp(ea / K_OVER_Q * (1 / T0_K - 1 / (tj + T0_K - T_REF)))}
+// (the factor with its "*", "" for none)
+arrhenius_text :: proc(ea: f64, tj: Tj_From) -> string {
+	return tcat("*exp(", num(ea / K_OVER_Q), "*(1/", num(T0_K), "-1/", TJ_K[tj], "))") if ea != 0 else ""
+}
+
+// A leakage: a resistance, rleak 0 none, its current rising with the temperature by the
+// activation energy eal.
+Leak :: struct {
+	rleak, eal: f64,
+}
+
+leak_i :: proc(l: ^Leak, v, tj: f64) -> f64 {
+	if l.rleak <= 0 do return 0
+	return v / l.rleak * arrhenius(l.eal, tj)
+}
+
+write_leak :: proc(b: ^strings.Builder, l: ^Leak, name, a, k: string, tj: Tj_From) {
+	if l.rleak <= 0 do return
+	switch {
+	case tj == .Node: put_line(b, "B", name, " ", a, " ", k, " I=V(", a, ",", k, ")/", num(l.rleak), arrhenius_text(l.eal, tj))
+	case l.eal != 0: put_line(b, "R", name, " ", a, " ", k, " {", num(l.rleak), arrhenius_text(-l.eal, tj), "}")
+	case: put_line(b, "R", name, " ", a, " ", k, " ", num(l.rleak))
+	}
+}
+
 // IS at the junction temperature over IS at 25 °C (pn_at's formula).
 pn_is_ratio :: proc(d: ^Pn_Diode, tj: Tj_From) -> string {
 	T := TJ_K[tj]
@@ -308,43 +361,45 @@ pn_is_ratio :: proc(d: ^Pn_Diode, tj: Tj_From) -> string {
 // With the temperature a node, the diode itself stays at 25 °C, and a voltage in series and a
 // current across it make it one at T: V = (T/T0)·V0 - (T/T0 - 1)·EG - kT/q·XTI·ln(T/T0) at the
 // same current, and IS(T) - IS the reverse current (which also makes it none at 0 V).
+// id: for its nodes and elements, where a subcircuit has more than one diode.
 // With TM the recovery is soft (Lauritzen's charge control): the diode's current i is sensed
 // (Vbs), lagged by TM·TT/(TM+TT) (Rq, Cq: V(qm) = its lagged copy p), and TT/TM·(i - p) more
 // flows – i - p being Cq's current, at DC nothing more.
-write_pn_diode :: proc(b: ^strings.Builder, d: ^Pn_Diode, name, a, k: string, tj: Tj_From) {
+write_pn_diode :: proc(b: ^strings.Builder, d: ^Pn_Diode, name, a, k: string, tj: Tj_From, id := "") {
+	dr, dj, dh, dbs, dbx := tcat("dr", id), tcat("dj", id), tcat("dh", id), tcat("dbs", id), tcat("dbx", id)
 	on := d.is > 0
 	if on || d.cjo > 0 {
 		da := a
 		varies := tj == .Node && on && d.eg > 0
 		if varies && d.rsd > 0 {
-			write_series(b, "sd", a, "dr", d.rsd, d.trs, 0, tj)
-			da = "dr"
+			write_series(b, tcat("sd", id), a, dr, d.rsd, d.trs, 0, tj)
+			da = dr
 		}
 		if varies {
 			T := TJ_K[tj]
-			put_line(b, "Bvt ", da, " dj V=(", T, "/298.15-1)*(max(V(dj,", k, "),0)-", num(d.eg), ")-", num(K_OVER_Q * d.xti), "*", T, "*ln(", T, "/298.15)")
-			put_line(b, "Bis ", k, " ", da, " I=", num(d.is), "*(", pn_is_ratio(d, tj), "-1)")
-			da = "dj"
+			put_line(b, "Bvt", id, " ", da, " ", dj, " V=(", T, "/298.15-1)*(max(V(", dj, ",", k, "),0)-", num(d.eg), ")-", num(K_OVER_Q * d.xti), "*", T, "*ln(", T, "/298.15)")
+			put_line(b, "Bis", id, " ", k, " ", da, " I=", num(d.is), "*(", pn_is_ratio(d, tj), "-1)")
+			da = dj
 		}
 		if d.ikf > 0 && on {
 			// (SINH_MAX: beyond it a straight line, for the simulator's first guesses)
 			SINH_MAX :: 10.0
 			_, n := pn_card_is_n(d, tj)
-			u := tcat("V(", da, ",dh)/(", num(K_OVER_Q * T_SIM), "*", strings.trim(n, "{}"), ")")
+			u := tcat("V(", da, ",", dh, ")/(", num(K_OVER_Q * T_SIM), "*", strings.trim(n, "{}"), ")")
 			near := tcat("max(min(", u, ",", num(SINH_MAX), "),", num(-SINH_MAX), ")")
-			put_line(b, "Bhi ", da, " dh I=", num(2 * d.ikf), "*(sinh(", near, ")+", num(math.cosh(SINH_MAX)), "*(", u, "-", near, "))")
-			da = "dh"
+			put_line(b, "Bhi", id, " ", da, " ", dh, " I=", num(2 * d.ikf), "*(sinh(", near, ")+", num(math.cosh(SINH_MAX)), "*(", u, "-", near, "))")
+			da = dh
 		}
 		if d.tm > 0 && d.tt > 0 && on {
-			put_line(b, "Db ", da, " dbs ", name)
-			put_line(b, "Vbs dbs ", k, " 0")
-			put_line(b, "Bpq 0 qm I=I(Vbs)")
-			put_line(b, "Rq qm 0 1")
+			put_line(b, "Db", id, " ", da, " ", dbs, " ", name)
+			put_line(b, "Vbs", id, " ", dbs, " ", k, " 0")
+			put_line(b, "Bpq", id, " 0 qm", id, " I=I(Vbs", id, ")")
+			put_line(b, "Rq", id, " qm", id, " 0 1")
 			// i - p is Cq's current (Vcq): exactly 0 at DC, not a difference of two currents
-			put_line(b, "Cq qm qc ", num(d.tt * d.tm / (d.tt + d.tm)))
-			put_line(b, "Vcq qc 0 0")
-			put_line(b, "Brr ", a, " ", k, " I=", num(d.tt / d.tm), "*I(Vcq)")
-		} else do put_line(b, "Db ", da, " ", k, " ", name)
+			put_line(b, "Cq", id, " qm", id, " qc", id, " ", num(d.tt * d.tm / (d.tt + d.tm)))
+			put_line(b, "Vcq", id, " qc", id, " 0 0")
+			put_line(b, "Brr", id, " ", a, " ", k, " I=", num(d.tt / d.tm), "*I(Vcq", id, ")")
+		} else do put_line(b, "Db", id, " ", da, " ", k, " ", name)
 		put_line(b, pn_card(d, name, tj, with_rs = !varies))
 	}
 	if d.bv <= 0 do return
@@ -353,10 +408,10 @@ write_pn_diode :: proc(b: ^strings.Builder, d: ^Pn_Diode, name, a, k: string, tj
 	case .Param: bv = tcat("{", num(d.bv), "*(1+", num(d.tbv), "*", TJ_DT[tj], ")}")
 	case .Node:
 		// BV(T): the voltage across it is (1 + TBV·dT) times the avalanche diode's
-		bk = "dbx"
-		put_line(b, "Bbv dbx ", k, " V=", num(d.tbv), "*", TJ_DT[tj], "*V(", a, ",dbx)")
+		bk = dbx
+		put_line(b, "Bbv", id, " ", dbx, " ", k, " V=", num(d.tbv), "*", TJ_DT[tj], "*V(", a, ",", dbx, ")")
 	}
-	put_line(b, "Dbv ", a, " ", bk, " ", name, "v")
+	put_line(b, "Dbv", id, " ", a, " ", bk, " ", name, "v")
 	put_line(b, ".model ", name, "v D(IS=", num(BV_IS), " N=", num(BV_N), tcat(" RS=", num(d.rsd)) if d.rsd > 0 else "", " BV=", bv, " IBV=", num(d.ibv), " NBV=1)")
 }
 
@@ -386,14 +441,14 @@ pn_card_is_n :: proc(d: ^Pn_Diode, tj: Tj_From) -> (is, n: string) {
 	return tcat("{", is, "*", pn_is_ratio(d, tj), "}"), tcat("{", num(d.n), "*", TJ_K[tj], "/", num(T_SIM), "}")
 }
 
-// Its numbers in a datasheet file's :model.
-pn_fields :: proc(d: ^Pn_Diode, fs: ^[dynamic]Model_Field) {
-	append(
-		fs,
-		..[]Model_Field {
+// Its numbers in a datasheet file's :model (prefix: before their names, where a model has
+// more than one diode).
+pn_fields :: proc(d: ^Pn_Diode, fs: ^[dynamic]Model_Field, prefix := "") {
+	for f in ([]Model_Field{
 			{"is", &d.is}, {"n", &d.n}, {"rsd", &d.rsd}, {"ikf", &d.ikf}, {"eg", &d.eg}, {"xti", &d.xti}, {"trs", &d.trs},
 			{"cjo", &d.cjo}, {"vj", &d.vj}, {"m", &d.m}, {"tt", &d.tt}, {"tm", &d.tm},
 			{"bv", &d.bv}, {"ibv", &d.ibv}, {"tbv", &d.tbv},
-		},
-	)
+	}) {
+		append(fs, Model_Field{tcat(prefix, f.name), f.p})
+	}
 }

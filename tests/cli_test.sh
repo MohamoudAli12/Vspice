@@ -2245,7 +2245,7 @@ check "datasheet import"        "$bin" --datasheet-model "$mth" --import "symbol
 check "datasheet symbol"        "$bin" --list symbols ':name "DEMOFET_TH"'
 check "datasheet not a sheet"   "$bin" --datasheet-model "$work/rc_lowpass.edn" "not a Vspice datasheet file"
 printf '{:vspice-datasheet 1 :device :triode :name "X"}' > "$work/triode.datasheet.edn"
-check "datasheet unknown device" "$bin" --datasheet-model "$work/triode.datasheet.edn" "unknown :device triode (:mosfet :diode)"
+check "datasheet unknown device" "$bin" --datasheet-model "$work/triode.datasheet.edn" "unknown :device triode (:mosfet :diode :bjt :jfet)"
 # no channel data (threshold and on state): no model, nothing made up
 printf '{:vspice-datasheet 1 :device :mosfet :name "X" :polarity :n :values [{:kind :rg :value 2}] :curves []}' > "$work/nochan.datasheet.edn"
 check "datasheet: no channel data" "$bin" --datasheet-model "$work/nochan.datasheet.edn" "The channel needs the datasheet's threshold"
@@ -2262,16 +2262,18 @@ if command -v ngspice >/dev/null 2>&1; then
 	fi
 fi
 
-# diodes: a rectifier's and two switching diodes' datasheets
-for d in 1N4007FL 1N4448HWT BAS16L; do
+# diodes', transistors' and JFETs' datasheets: the part and its pins
+for part in 1N4007FL:AK 1N4448HWT:AK BAS16L:AK MMBT3904:CBE BC817_40:CBE BC856A:CBE MMBF4391:DGS MMBFJ175:DGS; do
+	d=${part%:*}
+	pins=$(sed 's/./& /g; s/ $//' <<<"${part#*:}")
 	ds="$work/$d.datasheet.edn"
 	cp "$root/examples/$d.datasheet.edn" "$ds"
 	out=$("$bin" --datasheet-model "$ds" --import 2>&1); code=$?
-	if [ $code = 0 ] && grep -q "symbol   ${d}_TH" <<<"$out"; then pass "datasheet diode $d: fitted and imported"; else fail "datasheet diode $d: fitted and imported ($out)"; fi
-	check "datasheet diode $d: subckt" cat "$work/$d.lib" ".subckt $d A K params: TJ=25"
+	if [ $code = 0 ] && grep -q "symbol   ${d}_TH" <<<"$out"; then pass "datasheet $d: fitted and imported"; else fail "datasheet $d: fitted and imported ($out)"; fi
+	check "datasheet $d: subckt" cat "$work/$d.lib" ".subckt $d $pins params: TJ=25"
 	if command -v ngspice >/dev/null 2>&1; then
 		out=$("$bin" --datasheet-model "$ds" --check 2>&1); code=$?
-		if [ $code = 0 ] && grep -q "^ngspice  self-heating Tj" <<<"$out"; then pass "datasheet diode $d: on the simulators"; else fail "datasheet diode $d: on the simulators ($(tail -20 <<<"$out"))"; fi
+		if [ $code = 0 ] && grep -q "^ngspice  self-heating Tj" <<<"$out"; then pass "datasheet $d: on the simulators"; else fail "datasheet $d: on the simulators ($(tail -20 <<<"$out"))"; fi
 	fi
 done
 check "datasheet diode: no forward data" sh -c "printf '{:vspice-datasheet 1 :device :diode :name \"X\" :values [{:kind :cj :typ 1e-12 :vr 0}]}' > '$work/nofwd.datasheet.edn'; '$bin' --datasheet-model '$work/nofwd.datasheet.edn'" "The diode needs the datasheet's forward voltage"

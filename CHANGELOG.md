@@ -45,6 +45,8 @@ are tagged by year and month, with a letter for each release in the month
 - Capacitors that lose capacitance with DC bias; a temperature coefficient for resistors
 - Diode models fitted to a datasheet: forward and reverse characteristics, capacitance, reverse
   recovery, breakdown and self-heating; three example sheets
+- BJT (NPN, PNP) and JFET (N- and P-channel) models fitted to a datasheet, with self-heating; five
+  example sheets
 - RthJA in datasheet sheets: the self-heating model then ends at the ambient temperature (`TA`)
   instead of the case (`TC`)
 - A datasheet sheet is saved with the pictures of its graphs, so the one file opens complete on
@@ -102,6 +104,7 @@ are tagged by year and month, with a letter for each release in the month
   Vspice asks about unsaved sheets and symbols
 - Settings added after an update come with their whole comment
 - Text stays sharp when you zoom in on a schematic, and zooming uses less memory
+- Leakage in models from datasheets no longer grows without limit at high temperatures
 
 ---
 

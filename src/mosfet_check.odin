@@ -186,34 +186,7 @@ mos_check :: proc(sh: ^Datasheet, lib: string, work: string) -> [dynamic]Check_R
 		}
 		// self-heating: the junction temperature at a moderate power, the case at 25 °C
 		if m.nth > 0 {
-			// a rise of about 50 K; less, at a lower voltage, where the part would run away
-			rth := foster_rth(&m.foster)
-			vg, vd, tj: f64
-			ok := false
-			for rise in ([]f64{50, 20, 5}) {
-				for x in ([]f64{min(5, 0.2 * bv), 1, 0.2}) {
-					vd = x
-					vg = mos_vgs_at(m, vd, rise / (max(rth, 1e-3) * vd), T_REF)
-					pt := Point{m = m, vg = vg, vd = vd}
-					tj, ok = tj_steady(rth, &pt, proc(data: rawptr, tj: f64) -> f64 {
-						p := (^Point)(data)
-						return p.vd * mos_dc(p.m, p.vg, p.vd, tj)
-					})
-					// (the gate within what the part is driven at)
-					ok = ok && vg <= 20
-					if ok do break
-				}
-				if ok do break
-			}
-			if !ok {
-				append(&rows, Check_Row{sim = sim.name, what = "self-heating Tj", fail = "runs away at every power tried"})
-				continue
-			}
-			lines := []string{fmt.tprintf("VD d 0 %s", v(sg * vd)), fmt.tprintf("VG g 0 %s", v(sg * vg)), fmt.tprintf("X1 d g 0 tj tc %s_TH", name), "VTC tc 0 25", ".op"}
-			out := bench_run(sim, dir, lib, lines, {"V(tj)"})
-			got := 0.0
-			if len(out.ys) > 0 && len(out.ys[0]) > 0 do got = out.ys[0][0]
-			check_row(&rows, sim.name, fmt.tprintf("self-heating Tj (%s °C)", v(math.round(tj))), out, abs(got - tj), "°C")
+			check_fet_tj(&rows, cs, lib, name, &m.fet, foster_rth(&m.foster), min(5, 0.2 * bv), 20, sg, m, proc(m: rawptr, vg, vd, tj: f64) -> f64 {return mos_dc((^Mos_Model)(m), vg, vd, tj)})
 		}
 	}
 	return rows

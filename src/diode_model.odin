@@ -48,7 +48,7 @@ diode_dc :: proc(m: ^Diode_Model, v, tj: f64) -> f64 {
 	a := pn_at(&m.pn, tj)
 	i := pn_i(&m.pn, &a, v)
 	if m.il <= 0 || v >= 0 do return i
-	ir := (m.il * math.exp(m.eal / K_OVER_Q * (1 / T0_K - 1 / (tj + T0_K - T_REF))) + m.ils * math.exp(m.als * (tj - T_REF))) * math.pow(1 - v, m.pl) * math.exp(-m.gl * v)
+	ir := (m.il * arrhenius(m.eal, tj) + m.ils * math.exp(m.als * (tj - T_REF))) * math.pow(1 - v, m.pl) * math.exp(-m.gl * v)
 	return i - (ir - a.is) * (1 - math.exp(v / (a.n * K_OVER_Q * T_SIM)))
 }
 
@@ -63,7 +63,7 @@ DIODE_SHEET := Pn_Sheet {
 	trr        = .Trr_D,
 	qrr        = .Qrr_D,
 	vbr        = .Vbr,
-	leak       = .Ir,
+	leak       = {.Ir},
 	leak_curve = {.Reverse},
 	if_        = .If,
 	ibr        = .Ir,
@@ -76,10 +76,7 @@ DIODE_SHEET := Pn_Sheet {
 diode_fit :: proc(s: ^Datasheet) -> Fit_Result {
 	s.model = Diode_Model{n = 1}
 	m := diode_of(s)
-	res: Fit_Result
-	res.lines = make([dynamic]string, context.temp_allocator)
-	res.left = make([dynamic]string, context.temp_allocator)
-	res.notes = make([dynamic]string, context.temp_allocator)
+	res := fit_result()
 	left := &res.left
 	if !fit_pn_forward(s, &m.pn, DIODE_SHEET, left) {
 		res.err = "The diode needs the datasheet's forward voltage: VF at its IF, or the forward characteristic."
@@ -87,7 +84,7 @@ diode_fit :: proc(s: ^Datasheet) -> Fit_Result {
 	}
 	fit_leakage(s, m, left)
 	fit_pn_avalanche(s, &m.pn, DIODE_SHEET, left)
-	fit_capacitance(s, m, left)
+	fit_junction_c(s, &m.pn, .Cj, .Cj, .Vr, "the capacitance", left)
 	fit_pn_recovery(s, &m.pn, DIODE_SHEET, left)
 	fit_thermal(s, &m.foster, left, &res.notes)
 	return res
@@ -128,35 +125,12 @@ fit_leakage :: proc(s: ^Datasheet, m: ^Diode_Model, left: ^[dynamic]string) {
 		append(&ps, Fit_Param{&m.eal, 0, 2, false})
 	} else do append(left, "the reverse current's temperature dependence (IR at one Tj)")
 	// the start: the largest reverse current is the hottest one's
-	m.il *= math.exp(-m.eal / K_OVER_Q * (1 / T0_K - 1 / (hottest + T0_K - T_REF)))
+	m.il /= arrhenius(m.eal, hottest)
 	if temps >= 3 {
 		m.ils, m.als = 0.3 * m.il, 0.02
 		append(&ps, Fit_Param{&m.ils, 1e-18, 1, true}, Fit_Param{&m.als, 0, 0.1, false})
 	}
 	sheet_lsq(s, ps[:], {.Reverse}, {.Ir})
-}
-
-// The junction's capacitance: CJO, VJ and M from its curve (or CT at three voltages; CJO and M
-// from two), a constant one from a single value.
-@(private = "file")
-fit_capacitance :: proc(s: ^Datasheet, m: ^Diode_Model, left: ^[dynamic]string) {
-	curve := sheet_has_curve(s, {.Cj}, false)
-	if !curve && !sheet_has_value(s, {.Cj}) {
-		append(left, "the capacitance (no CT)")
-		return
-	}
-	for &c in s.curves do if c.kind == .Cj do for p in c.points do m.cjo = max(m.cjo, abs(p[1]))
-	if !curve do for v in s.values do if v.kind == .Cj do m.cjo = max(m.cjo, abs(value_nominal(v)))
-	m.vj, m.m = 1, 0
-	voltages := sheet_distinct(s, .Cj, .Vr)
-	ps := make([dynamic]Fit_Param, context.temp_allocator)
-	append(&ps, Fit_Param{&m.cjo, 1e-16, 1e-5, true})
-	if curve || voltages >= 2 {
-		m.vj, m.m = 0.7, 0.3
-		append(&ps, Fit_Param{&m.m, 0.01, 2, false})
-	} else do append(left, "the capacitance's fall with VR (CT at one VR: a constant one)")
-	if curve || voltages >= 3 do append(&ps, Fit_Param{&m.vj, 0.05, 20, true})
-	sheet_lsq(s, ps[:], {.Cj}, {.Cj})
 }
 
 // The model's y at a curve's x, and its value for a datasheet's.
@@ -167,9 +141,7 @@ diode_curve_y :: proc(s: ^Datasheet, c: ^Curve, x: f64) -> f64 {
 	case .Forward: return diode_dc(m, x, tj)
 	case .Reverse: return -diode_dc(m, -x, tj)
 	case .Cj: return junction_c(m.cjo, m.vj, m.m, x)
-	case .Zth:
-		z := foster_zth(&m.foster, x, cond_or(c.cond, .Duty, 0))
-		return z / foster_rth(&m.foster) if c.normalized else z
+	case .Zth: return zth_curve_y(&m.foster, c, x)
 	}
 	return nan()
 }
@@ -218,7 +190,7 @@ write_leakage :: proc(b: ^strings.Builder, m: ^Diode_Model, a: string, tj: Tj_Fr
 	if m.il <= 0 do return
 	vr := tcat("max(V(K,", a, "),0)")
 	ir := num(m.il)
-	if m.eal != 0 do ir = tcat(ir, "*exp(", num(m.eal / K_OVER_Q), "*(1/", num(T0_K), "-1/", TJ_K[tj], "))")
+	ir = tcat(ir, arrhenius_text(m.eal, tj))
 	if m.ils > 0 do ir = tcat("(", ir, "+", num(m.ils), "*exp(", num(m.als), "*", TJ_DT[tj], "))")
 	if m.pl != 0 do ir = tcat(ir, "*pow(1+", vr, ",", num(m.pl), ")")
 	if m.gl != 0 do ir = tcat(ir, "*exp(", num(m.gl), "*", vr, ")")

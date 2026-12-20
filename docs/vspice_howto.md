@@ -12,7 +12,7 @@ details of a feature, follow the link to the [reference guide](vspice_RG.md).
 - [Make a Lua block](#make-a-lua-block)
 - [Give your own Lua blocks all of Lua](#give-your-own-lua-blocks-all-of-lua)
 - [Share a schematic so it simulates the same elsewhere](#share-a-schematic-so-it-simulates-the-same-elsewhere)
-- [Make a MOSFET or diode model from its datasheet](#make-a-mosfet-or-diode-model-from-its-datasheet)
+- [Make a device model from its datasheet](#make-a-device-model-from-its-datasheet)
 - [Draw your own symbol](#draw-your-own-symbol)
 - [Simulate without the window](#simulate-without-the-window)
 - [View results from other tools](#view-results-from-other-tools)
@@ -169,13 +169,14 @@ When the other computer's library has a different version of a model, opening th
 *File › Update models from the library* switches to the library's versions.
 See [Copies in the schematic](vspice_RG.md#65-copies-in-the-schematic).
 
-## Make a MOSFET or diode model from its datasheet
+## Make a device model from its datasheet
 
-Goal: a SPICE model of a power MOSFET or a diode that matches its datasheet, on every simulator.
+Goal: a SPICE model of a MOSFET, diode, bipolar transistor or JFET that matches its datasheet, on every simulator.
 
-1. Choose *File › Model from datasheet…*. Pick the device (MOSFET or Diode), and a
-   MOSFET's polarity.
-2. Type the datasheet's values with their test conditions: VGS(th), RDS(on), V(BR)DSS, the
+1. Choose *File › Model from datasheet…*. Pick the device (MOSFET, Diode, BJT
+   or JFET), and a transistor's polarity.
+2. Type the datasheet's values with their test conditions: a MOSFET's VGS(th), RDS(on) and
+   V(BR)DSS, a BJT's hFE, VCE(sat) and VBE(sat), a JFET's VGS(off) and IDSS, the
    capacitances and so on.
 3. Add its curves. For each graph, save a screenshot of it and open it with *Load picture…*,
    set each axis by clicking two known ticks, then click on a line: Vspice traces it across the
@@ -188,7 +189,8 @@ Goal: a SPICE model of a power MOSFET or a diode that matches its datasheet, on 
 
 Without the window: `vspice --datasheet-model part.datasheet.edn --import --check`. See
 [Models from datasheets](vspice_RG.md#64-models-from-datasheets) and
-`examples/demofet.datasheet.edn` (a MOSFET) and `examples/BAS16L.datasheet.edn` (a diode).
+the examples `demofet` (a MOSFET), `BAS16L` (a diode), `MMBT3904` (a BJT) and `MMBF4391` (a
+JFET), each an `examples/<name>.datasheet.edn`.
 
 ## Draw your own symbol
 

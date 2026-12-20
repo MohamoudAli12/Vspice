@@ -530,8 +530,22 @@ graph_title :: proc(ls: []int) -> string {
 	k := dsed.sheet.curves[ls[0]].kind
 	if !kinds_differ(ls) do return CURVE_INFO[k].title
 	all_caps := true
-	for j in ls do if dsed.sheet.curves[j].kind not_in CAP_CURVES do all_caps = false
+	for j in ls do if CURVE_INFO[dsed.sheet.curves[j].kind].yu != "F" do all_caps = false
 	return "Capacitances" if all_caps else tcat(CURVE_INFO[k].title, " …")
+}
+
+// Whether a curve of kind k may be drawn on the graph of kind of's curve: the same axes, or
+// another capacitance (Cob against VCB and Cib against VEB share one).
+@(private = "file")
+shares_axes :: proc(k, of: Curve_Kind) -> bool {
+	a, b := CURVE_INFO[k], CURVE_INFO[of]
+	return k != of && a.xu == b.xu && a.yu == b.yu && (a.x == b.x || a.yu == "F")
+}
+
+@(private = "file")
+has_axes_mates :: proc(of: Curve_Kind) -> bool {
+	for k in device_def(dsed.sheet.device).curves do if shares_axes(k, of) do return true
+	return false
 }
 
 // A line's colour: the waveform viewer's trace colours, in the order of the graph's lines.
@@ -548,6 +562,11 @@ line_cond :: proc(k: Curve_Kind) -> (Sheet_Cond, bool) {
 	#partial switch k {
 	case .Output, .Rdson_Id, .Rdson_Tj: c = .Vgs
 	case .Transfer, .Rdson_Vgs, .Diode, .Forward, .Reverse: c = .Tj
+	case .Hfe_Ic, .Vcesat_Ic, .Vbesat_Ic, .Vbe_Ic, .Transfer_B, .Gfs_Id, .Gfs_Vgs: c = .Tj
+	case .Output_B: c = .Ib
+	case .Vcesat_Ib: c = .Ic
+	case .Ft_Ic: c = .Vce
+	case .Ciss_Vgs, .Crss_Vgs: c = .Vds
 	case .Gate_Charge: c = .Vdd
 	case .Zth: c = .Duty // single pulse, D 0.5, 0.2 …
 	case: return {}, false
@@ -703,7 +722,7 @@ draw_values :: proc(r: Rect) {
 		dsed.dirty = true
 	}
 	cut_top(&b, 10)
-	wh := draw_wrapped(tcat("Type the datasheet's values with their test conditions, each in its column as the datasheet has it: min, typ, max (the model is fitted to the typical values and curves, and kept within the min and max). Leave a column empty when the datasheet does not give it. Units may be typed or left out (1.5m, 1.5 mΩ).", " A P-channel part's by magnitude." if len(device_def(sh.device).polarity[0]) > 0 else ""), b, th.muted, fs(0.9))
+	wh := draw_wrapped(tcat("Type the datasheet's values with their test conditions, each in its column as the datasheet has it: min, typ, max (the model is fitted to the typical values and curves, and kept within the min and max). Leave a column empty when the datasheet does not give it. Units may be typed or left out (1.5m, 1.5 mΩ).", " Those of a ", device_def(sh.device).polarity[1], " part by magnitude." if len(device_def(sh.device).polarity[1]) > 0 else ""), b, th.muted, fs(0.9))
 	cut_top(&b, wh)
 	cut_top(&b, 6)
 	// header
@@ -888,7 +907,7 @@ draw_curve_panel :: proc(r: Rect) {
 	differ := kinds_differ(ls)
 	panel_heading(&b, graph_title(ls))
 	// the graph's lines: one selected, its points the ones clicked and in the table
-	if len(ls) > 1 || line_cond_ok(c.kind) || c.kind in CAP_CURVES {
+	if len(ls) > 1 || line_cond_ok(c.kind) || has_axes_mates(c.kind) {
 		del := -1
 		for j in ls {
 			lr := cut_top(&b, fs() + 10)
@@ -921,7 +940,7 @@ draw_curve_panel :: proc(r: Rect) {
 				kinds[n] = c.kind
 				n += 1
 			}
-			for k in device_def(dsed.sheet.device).curves do if k != c.kind && CURVE_INFO[k].x == info.x && CURVE_INFO[k].xu == info.xu && CURVE_INFO[k].yu == info.yu {
+			for k in device_def(dsed.sheet.device).curves do if shares_axes(k, c.kind) {
 				append(&items, CURVE_INFO[k].title)
 				kinds[n] = k
 				n += 1
@@ -963,7 +982,7 @@ draw_curve_panel :: proc(r: Rect) {
 	if info.norm != .None {
 		if checkbox("dsed.norm", prow(&b, ""), CURVE_NORM_TEXT[info.norm], &c.normalized) do points_changed()
 		if c.normalized && curve_norm_missing(&dsed.sheet, c) {
-			wh := draw_wrapped("Give RthJC or RthJA in the values: the curve is relative to it (without it, not used).", b, th.warn, fs(0.85))
+			wh := draw_wrapped(tcat("Give ", CURVE_NORM_NEEDS[info.norm], " in the values: the curve is relative to it (without it, not used)."), b, th.warn, fs(0.85))
 			cut_top(&b, wh + 6)
 		}
 	}
@@ -1336,7 +1355,7 @@ draw_model :: proc(c: ^Curve, col: Color, to_screen: proc(c: ^Curve, p: [2]f64) 
 		hi = max(hi, p[0])
 	}
 	if hi <= lo do return
-	// a P-channel part's curves drawn with the datasheet's signs (not against Tj)
+	// a P-channel or PNP part's curves drawn with the datasheet's signs (not against Tj)
 	sg := -1.0 if c.points[len(c.points) / 2][1] < 0 else 1.0
 	s := given_sheet()
 	N :: 80
