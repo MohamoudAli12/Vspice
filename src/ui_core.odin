@@ -472,12 +472,14 @@ Window_Input :: struct {
 
 win_input: ^Window_Input
 
-// test hooks (VSPICE_ACTIONS click:x,y, dblclick:x,y, rclick:x,y, type:text, key:enter): played
+// test hooks (VSPICE_ACTIONS click:x,y, dblclick:x,y, rclick:x,y, drag:x,y,x2,y2, type:text,
+// key:enter): played
 // in turn after the run, through the same input as the mouse and keyboard
-Test_Event_Kind :: enum u8 {Click, Double, Right, Type, Key, Action, Wait}
+Test_Event_Kind :: enum u8 {Click, Double, Right, Drag, Type, Key, Action, Wait}
 Test_Event :: struct {
 	kind: Test_Event_Kind,
 	pos:  [2]f32, // fractions of the window
+	to:   [2]f32, // the end of a drag
 	text: string,
 	key:  rl.KeyboardKey,
 }
@@ -645,6 +647,11 @@ test_event_frame :: proc() {
 		case .Wait: // wait:<seconds> (pos.x): the next events after that long
 			if f == 0 do test_wait_until = ui.time + f64(ev.pos.x)
 			else if ui.time < test_wait_until do return // held at its second frame till then
+		case .Drag: // pressed, moved in two steps, released
+			test_mouse = ev.pos + (ev.to - ev.pos) * min(f32(f) / 2, 1)
+			ui.pressed[0] = f == 0
+			ui.down[0] = f < 4
+			ui.released[0] = f == 4
 		case .Click, .Double, .Right:
 			test_mouse = ev.pos
 			b := 1 if ev.kind == .Right else 0

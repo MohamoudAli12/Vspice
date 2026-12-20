@@ -6,6 +6,7 @@ details of a feature, follow the link to the [reference guide](vspice_RG.md).
 
 - [Import a vendor model](#import-a-vendor-model)
 - [Open an LTspice schematic](#open-an-ltspice-schematic)
+- [Insert a part into a wired circuit](#insert-a-part-into-a-wired-circuit)
 - [Read the voltages and currents of a DC circuit](#read-the-voltages-and-currents-of-a-dc-circuit)
 - [Sweep a parameter or the temperature](#sweep-a-parameter-or-the-temperature)
 - [Run a Monte Carlo or worst-case analysis](#run-a-monte-carlo-or-worst-case-analysis)
@@ -54,6 +55,18 @@ Goal: simulate an `.asc` file on ngspice, Xyce or VACASK.
 
 A part's LTspice extras (`Rser=`, `Lser=`, `Rpar=` …) become its non-ideal values in its editor,
 which every simulator runs. See [LTspice instance parameters](vspice_RG.md#63-ltspice-instance-parameters).
+
+## Insert a part into a wired circuit
+
+1. Pick the part and move the mouse over a wire. A two-pin part turns to lie along the wire, and
+   keeps clear of the wire's ends, branches and labels.
+2. Click. The wire is cut between the part's pins, so the part is in series with it.
+
+Dragging, pasting or rotating a part so that its pins are on a wire does the same; a dragged part
+keeps its direction (Ctrl+R turns it). The wire must be as long as the part. To put a part across
+two wires instead, place it between them with one pin on each.
+
+`:cut-through-parts false` in settings.edn leaves the wires as they are.
 
 ## Read the voltages and currents of a DC circuit
 

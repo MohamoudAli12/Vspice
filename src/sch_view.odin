@@ -554,6 +554,28 @@ transform_selection :: proc(s: ^Schematic, mirror: bool) {
 	for &t in s.texts do if t.sel do t.pos = tf(t.pos, c, mirror)
 }
 
+// The selection rotated or mirrored where it is (undo).
+@(private = "file")
+turn_selection :: proc(d: ^Doc, mirror: bool) {
+	if sel_count(&d.sch) == 0 do return
+	doc_push_undo(d)
+	was := sch_copy_full(&d.sch)
+	defer sch_free(&was)
+	transform_selection(&d.sch, mirror)
+	cut_wires_at_moved(&d.sch, &was)
+	wires_cleanup(&d.sch)
+}
+
+// The selected parts, moved from where they are in `was`, go in series with the wires they are
+// on now. Only wires that were there already count, not those that moved along.
+@(private = "file")
+cut_wires_at_moved :: proc(s, was: ^Schematic) {
+	if !S.cut_through do return
+	under := make([dynamic]Wire, context.temp_allocator)
+	for w in was.wires do if !w.sel do append(&under, w)
+	for c, i in s.comps do if c.sel do cut_wires_at_part(s, i, under[:], was, i)
+}
+
 sch_rotate :: proc(d: ^Doc) {
 	#partial switch d.tool {
 	case .Place: d.place_rot = (d.place_rot + 1) % 4
@@ -561,10 +583,7 @@ sch_rotate :: proc(d: ^Doc) {
 		sch_select_all_in(&d.paste)
 		transform_selection(&d.paste, false)
 	case:
-		if sel_count(&d.sch) == 0 do return
-		doc_push_undo(d)
-		transform_selection(&d.sch, false)
-		wires_cleanup(&d.sch)
+		turn_selection(d, false)
 	}
 }
 
@@ -576,10 +595,7 @@ sch_mirror :: proc(d: ^Doc) {
 		sch_select_all_in(&d.paste)
 		transform_selection(&d.paste, true)
 	case:
-		if sel_count(&d.sch) == 0 do return
-		doc_push_undo(d)
-		transform_selection(&d.sch, true)
-		wires_cleanup(&d.sch)
+		turn_selection(d, true)
 	}
 }
 
@@ -638,24 +654,6 @@ sch_fit :: proc(d: ^Doc, r: Rect) {
 	w := max(hi.x - lo.x, 64) + 96
 	h := max(hi.y - lo.y, 64) + 96
 	d.zoom = clampf32(min(r.w / w, r.h / h) / ui_scale, S.zoom_min, min(S.zoom_max, 3))
-}
-
-// Wires that run through two pins of part ci are cut there, so dropping a part onto a
-// wire puts it in series instead of shorting it.
-cut_wires_at_part :: proc(s: ^Schematic, ci: int) {
-	sym := symbol_find(s.comps[ci].sym)
-	if sym == nil do return
-	pins := make([dynamic]P, context.temp_allocator)
-	for _, k in sym.pins do append(&pins, comp_pin(&s.comps[ci], sym, k))
-	for i := len(s.wires) - 1; i >= 0; i -= 1 {
-		w := s.wires[i]
-		n := 0
-		for p in pins do if on_segment(p, w.a, w.b) do n += 1
-		if n >= 2 {
-			ordered_remove(&s.wires, i)
-			add_wire(s, w.a, w.b, true)
-		}
-	}
 }
 
 // ---------------------------------------------------------------------------
@@ -1178,6 +1176,7 @@ apply_move :: proc(d: ^Doc, delta: P) {
 		for p in moved do ends[p + delta] = true
 		wires_orthogonalize(s, ends)
 	}
+	cut_wires_at_moved(s, &move_base)
 	d.dirty = true
 }
 
@@ -1245,23 +1244,31 @@ interact_place :: proc(d: ^Doc, v: View, msnap: P, mp: [2]f32, over: bool) {
 			return
 		}
 		// the symbol's middle follows the mouse, pins stay on the grid
-		mid := xform_f({0, 0}, d.place_rot, d.place_mirror, (sym.lo + sym.hi) / 2)
+		rot := d.place_rot
+		mid := xform_f({0, 0}, rot, d.place_mirror, (sym.lo + sym.hi) / 2)
 		pos := snap_to(mp - mid, S.grid)
 		if d.place_kind == .Ground do pos = msnap
-		draw_symbol_gfx(v, sym, pos, d.place_rot, d.place_mirror, col, lw)
+		else if S.cut_through {
+			// over a wire: along it, to go in series
+			if p, r, ok := place_on_wire(s, sym, mp, rot, d.place_mirror, S.grid); ok do pos, rot = p, r
+		}
+		draw_symbol_gfx(v, sym, pos, rot, d.place_mirror, col, lw)
 		for p in sym.pins {
-			pp := to_scr(v, pf(xform_p(pos, d.place_rot, d.place_mirror, p.at)))
+			pp := to_scr(v, pf(xform_p(pos, rot, d.place_mirror, p.at)))
 			rl.DrawCircleLinesV({pp.x, pp.y}, 3 * ui_scale, rlc(th.s_pin))
 		}
 		if ui.pressed[0] && !key_down(.SPACE) {
 			doc_push_undo(d)
 			if d.place_kind == .Ground {
-				append(&s.flags, Flag{name = strings.clone("0"), pos = pos, rot = d.place_rot})
+				append(&s.flags, Flag{name = strings.clone("0"), pos = pos, rot = rot})
 			} else {
 				own := len(d.place_value) == 0 // the symbol's own value
-				c := Comp{sym = strings.clone(sym.name), ref = strings.clone(next_ref(s, sym.prefix)), value = strings.clone(sym.value if own else d.place_value), lib = strings.clone(symbol_lib(sym) if own else d.place_lib), pos = pos, rot = d.place_rot, mirror = d.place_mirror, attrs = make([dynamic]Attr)}
+				c := Comp{sym = strings.clone(sym.name), ref = strings.clone(next_ref(s, sym.prefix)), value = strings.clone(sym.value if own else d.place_value), lib = strings.clone(symbol_lib(sym) if own else d.place_lib), pos = pos, rot = rot, mirror = d.place_mirror, attrs = make([dynamic]Attr)}
 				append(&s.comps, c)
-				if S.cut_through do cut_wires_at_part(s, len(s.comps) - 1)
+				if S.cut_through {
+					cut_wires_at_part(s, len(s.comps) - 1, slice.clone(s.wires[:], context.temp_allocator))
+					wires_cleanup(s)
+				}
 			}
 			if !S.continue_placing do tool_set(d, .Select)
 		}
@@ -1311,6 +1318,8 @@ interact_paste :: proc(d: ^Doc, v: View, msnap: P, over: bool) {
 		s := &d.sch
 		doc_push_undo(d)
 		sch_select_all(d, false)
+		under := slice.clone(s.wires[:], context.temp_allocator)
+		first := len(s.comps)
 		for c in p.comps {
 			n := comp_clone(c)
 			n.pos += delta
@@ -1326,6 +1335,7 @@ interact_paste :: proc(d: ^Doc, v: View, msnap: P, over: bool) {
 		for w in p.wires do append(&s.wires, Wire{a = w.a + delta, b = w.b + delta, sel = true})
 		for f in p.flags do append(&s.flags, Flag{name = strings.clone(f.name), pos = f.pos + delta, rot = f.rot, sel = true})
 		for t in p.texts do append(&s.texts, Text{pos = t.pos + delta, text = strings.clone(t.text), directive = t.directive, sel = true})
+		if S.cut_through do for _, i in p.comps do cut_wires_at_part(s, first + i, under, p, i)
 		wires_cleanup(s)
 		tool_set(d, .Select)
 		sch_reselect_last(d, len(p.comps), len(p.flags), len(p.texts))

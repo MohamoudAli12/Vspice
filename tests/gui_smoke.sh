@@ -82,6 +82,25 @@ if ! grep -q "placing zener with the model 1N4733" "$work/cfg/state/vspice.log";
 	grep -i "placing\|error" "$work/cfg/state/vspice.log" | tail -5
 	exit 1
 fi
+# a loose resistor dragged onto a wire, and one placed on another wire with the mouse: both end up
+# in series (each wire cut in two), not shorted
+cat >"$work/drop.edn" <<'EDN'
+{:vspice-schematic 1
+ :components [{:symbol "voltage" :ref "V1" :value "10" :at [0 0]}
+              {:symbol "res" :ref "R1" :value "1k" :at [384 0]}
+              {:symbol "res" :ref "R2" :value "1k" :at [240 208] :rot 90}]
+ :wires [[0 16 400 16] [0 96 400 96] [400 96 400 160]]
+ :flags [{:name "0" :at [400 160]}]
+ :texts [{:at [0 256] :text ".op" :directive true}]}
+EDN
+run drop "drag:0.4907,0.7289,0.4907,0.2167;click:0.3557,0.05;click:0.5,0.4133;key:escape;wait:0.3;file/save" "$work/drop.edn"
+wires=$(tr -s ' \n' ' ' <"$work/drop.edn")
+if [[ $wires != *"[400 16 224 16] [144 16 0 16]"* || $wires != *"[0 96 144 96] [224 96 400 96]"* ]]; then
+	echo "FAIL: parts dropped on wires are not in series with them"
+	grep -E ':wires|"R[0-9]"' "$work/drop.edn"
+	exit 1
+fi
+shots="$shots drop"
 # the waveform viewer by itself: a table (CSV) and an LTspice text export of an AC analysis
 printf 'time,V(out),I(R1)\n0,0,1e-3\n1e-3,0.5,0.5e-3\n2e-3,0.75,0.25e-3\n3e-3,0.875,0.125e-3\n' >"$work/t.csv"
 printf 'Freq.\tV(out)\n10\t(0dB,0\xc2\xb0)\n1000\t(-3.0103dB,-45\xc2\xb0)\n100000\t(-40dB,-89.4\xc2\xb0)\n' >"$work/ac.txt"

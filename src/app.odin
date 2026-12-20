@@ -1751,7 +1751,7 @@ gui_main :: proc(files: []string) {
 		if frames == 3 && len(test_actions) > 0 {
 			for a in strings.split(test_actions, ";", context.temp_allocator) {
 				// after a click or typing, an action waits its turn (file/save after an edit)
-				is_event := strings.has_prefix(a, "click:") || strings.has_prefix(a, "dblclick:") || strings.has_prefix(a, "rclick:") || strings.has_prefix(a, "type:") || strings.has_prefix(a, "key:") || strings.has_prefix(a, "wait:")
+				is_event := strings.has_prefix(a, "click:") || strings.has_prefix(a, "dblclick:") || strings.has_prefix(a, "rclick:") || strings.has_prefix(a, "drag:") || strings.has_prefix(a, "type:") || strings.has_prefix(a, "key:") || strings.has_prefix(a, "wait:")
 				if !is_event && len(test_events) > 0 {
 					append(&test_events, Test_Event{kind = .Action, text = strings.clone(a)})
 					continue
@@ -1947,16 +1947,21 @@ test_action :: proc(a: string) {
 	case strings.has_prefix(a, "models:"): // models:Diodes/Zener: a kind's tile of the built-in tab clicked
 		fk := strings.split_n(a[7:], "/", 2, context.temp_allocator)
 		if len(fk) == 2 do model_table_open_place(fk[0], fk[1], "", true)
-	case strings.has_prefix(a, "click:"), strings.has_prefix(a, "dblclick:"), strings.has_prefix(a, "rclick:"):
-		// a click, double- or right-click at x,y (fractions of the window) after the run
+	case strings.has_prefix(a, "click:"), strings.has_prefix(a, "dblclick:"), strings.has_prefix(a, "rclick:"), strings.has_prefix(a, "drag:"):
+		// a click, double- or right-click at x,y (fractions of the window), or a drag from x,y to
+		// x2,y2, after the run
 		kind := Test_Event_Kind.Click
 		if strings.has_prefix(a, "dblclick:") do kind = .Double
 		if strings.has_prefix(a, "rclick:") do kind = .Right
+		if strings.has_prefix(a, "drag:") do kind = .Drag
 		xy := strings.split(a[strings.index_byte(a, ':') + 1:], ",", context.temp_allocator)
-		if len(xy) == 2 {
-			fx, _ := parse_eng(xy[0])
-			fy, _ := parse_eng(xy[1])
-			append(&test_events, Test_Event{kind = kind, pos = {f32(fx), f32(fy)}})
+		if len(xy) == (4 if kind == .Drag else 2) {
+			v: [4]f32
+			for x, i in xy {
+				n, _ := parse_eng(x)
+				v[i] = f32(n)
+			}
+			append(&test_events, Test_Event{kind = kind, pos = v.xy, to = v.zw})
 			if test_ev_frame == -2 do test_ev_frame = -1 // (not while playing: it would wait for frame 22 again)
 		}
 	case strings.has_prefix(a, "type:"): // type:1N4742: typed into the focused field, in turn with the clicks

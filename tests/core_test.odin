@@ -1576,3 +1576,84 @@ vacask_if_logic :: proc(t: ^testing.T) {
 	testing.expect(t, !strings.contains(nv.text, "`define VSPICE_SMOOTH"), nv.text)
 	testing.expect(t, strings.contains(nv.text, "maxstep=1e-06"), nv.text)
 }
+
+// The nets of a part's first two pins.
+pin_nets :: proc(s: ^C.Schematic, ci := 0) -> (a, b: int) {
+	ni := C.nets_build(s)
+	return ni.pin_net[ci][0], ni.pin_net[ci][1]
+}
+
+@(test)
+part_onto_wire :: proc(t: ^testing.T) {
+	setup()
+	// on a plain wire: in series
+	s := one_resistor()
+	append(&s.wires, C.Wire{a = {16, -32}, b = {16, 160}})
+	C.cut_wires_at_part(&s, 0, {s.wires[0]})
+	a, b := pin_nets(&s)
+	testing.expect(t, a != b, "in series, not shorted")
+	testing.expect_value(t, len(s.wires), 2)
+
+	// a branch and a label between the pins: each stays on one side, nothing is left open
+	s = one_resistor()
+	append(&s.wires, C.Wire{a = {16, -32}, b = {16, 32}}, C.Wire{a = {16, 32}, b = {16, 160}}, C.Wire{a = {16, 32}, b = {200, 32}})
+	append(&s.flags, C.Flag{name = "out", pos = {16, 80}})
+	C.cut_wires_at_part(&s, 0, {s.wires[0], s.wires[1]})
+	a, b = pin_nets(&s)
+	ni := C.nets_build(&s)
+	testing.expect(t, a != b, "in series with a branch under it")
+	testing.expect_value(t, ni.point_net[{200, 32}], a)
+	testing.expect_value(t, ni.flag_net[0], b)
+
+	// another part's pin between its pins
+	s = one_resistor()
+	append(&s.comps, C.Comp{sym = "res", ref = "R2", value = "1k", pos = {0, 32}}) // pins at 48 and 128
+	append(&s.wires, C.Wire{a = {16, -32}, b = {16, 160}})
+	C.cut_wires_at_part(&s, 0, {s.wires[0]})
+	a, b = pin_nets(&s)
+	testing.expect(t, a != b, "in series with another part's pin under it")
+
+	// pins that were joined before the move stay joined
+	s = one_resistor()
+	append(&s.wires, C.Wire{a = {16, -32}, b = {16, 160}})
+	C.cut_wires_at_part(&s, 0, {s.wires[0]}, &s, 0)
+	testing.expect_value(t, len(s.wires), 1)
+
+	// wires that are not under it are left alone: one pin on a wire
+	s = one_resistor()
+	append(&s.wires, C.Wire{a = {-64, 16}, b = {64, 16}})
+	C.cut_wires_at_part(&s, 0, {s.wires[0]})
+	testing.expect_value(t, len(s.wires), 1)
+}
+
+@(test)
+place_onto_wire :: proc(t: ^testing.T) {
+	setup()
+	res := C.symbol_find("res")
+	for mirror in ([2]bool{false, true}) do for rot in 0 ..< u8(4) do for vertical in ([2]bool{false, true}) {
+		s: C.Schematic
+		end := C.P{0, 320} if vertical else C.P{320, 0}
+		append(&s.wires, C.Wire{a = end, b = {0, 0}})
+		m := [2]f32{5, 163} if vertical else [2]f32{163, 5}
+		pos, r, ok := C.place_on_wire(&s, res, m, rot, mirror, 16)
+		testing.expect(t, ok, "a place on the wire")
+		append(&s.comps, C.Comp{sym = "res", ref = "R1", pos = pos, rot = r, mirror = mirror})
+		C.cut_wires_at_part(&s, 0, {s.wires[0]})
+		ni := C.nets_build(&s)
+		a, b := ni.pin_net[0][0], ni.pin_net[0][1]
+		z, e := ni.point_net[{0, 0}], ni.point_net[end]
+		testing.expect(t, a != b && z != e && (a == z || a == e) && (b == z || b == e), "in series between the wire's ends")
+	}
+	// clear of a branch; not where there is no room or no wire
+	s: C.Schematic
+	append(&s.wires, C.Wire{a = {0, 0}, b = {320, 0}}, C.Wire{a = {160, 0}, b = {160, 64}})
+	pos, r, ok := C.place_on_wire(&s, res, {150, 0}, 0, false, 16)
+	testing.expect(t, ok)
+	c := C.Comp{sym = "res", pos = pos, rot = r}
+	p0, p1 := C.comp_pin(&c, res, 0), C.comp_pin(&c, res, 1)
+	testing.expect_value(t, max(p0.x, p1.x), 160)
+	_, _, ok = C.place_on_wire(&s, res, {160, 40}, 0, false, 16)
+	testing.expect(t, !ok, "a wire shorter than the part")
+	_, _, ok = C.place_on_wire(&s, res, {60, 40}, 0, false, 16)
+	testing.expect(t, !ok, "no wire there")
+}

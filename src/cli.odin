@@ -419,6 +419,7 @@ cli_add :: proc(path: string, args: []string) {
 		}
 		c.mirror = has_flag(args, "--mirror")
 		append(&s.comps, c)
+		if S.cut_through do cut_wires_at_part(&s, len(s.comps) - 1, slice.clone(s.wires[:], context.temp_allocator))
 		added = ref
 	}
 	wires_cleanup(&s)

@@ -53,6 +53,8 @@ are tagged by year and month, with a letter for each release in the month
   another computer
 - A `.op` run writes every voltage and current on the schematic, with the currents' directions,
   and lists them in a table in place of the waveforms; *View › Operating point* hides them
+- Drop a part on a wire to insert it in series: a new two-pin part turns along the wire, and the
+  wire is cut between its pins
 
 ### Changed
 - Dialogs show less text: shorter titles, and no explanations you do not need
@@ -108,6 +110,7 @@ are tagged by year and month, with a letter for each release in the month
 - Text stays sharp when you zoom in on a schematic, and zooming uses less memory
 - Leakage in models from datasheets no longer grows without limit at high temperatures
 - Xyce: `.op` gives the current of every part, not only of the sources
+- A part dragged, pasted or rotated onto a wire is no longer shorted by it
 
 ---
 

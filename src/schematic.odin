@@ -451,49 +451,156 @@ all_pins :: proc(s: ^Schematic) -> []Pin_Ref {
 	return out[:]
 }
 
-// Adds a wire segment. With cut_through, the segment is split at every pin it passes and
-// the pieces running between two pins of one part are dropped (no short across the part).
+// Adds a wire segment. With cut_through, it connects to the parts it runs through at their pins
+// and does not short them (cut_wires_at_part).
 add_wire :: proc(s: ^Schematic, a, b: P, cut_through: bool) {
 	if a == b do return
-	if !cut_through {
-		append(&s.wires, Wire{a = a, b = b})
-		wires_cleanup(s)
-		return
-	}
-	pins := all_pins(s)
-	Hit :: struct {
-		t:    i64,
-		p:    P,
-		comp: int,
-	}
-	hits := make([dynamic]Hit, context.temp_allocator)
-	d := b - a
-	len2 := i64(d.x) * i64(d.x) + i64(d.y) * i64(d.y)
-	tof :: proc(p, a, d: P) -> i64 {return i64(p.x - a.x) * i64(d.x) + i64(p.y - a.y) * i64(d.y)}
-	append(&hits, Hit{0, a, -1}, Hit{len2, b, -1})
-	for pr in pins {
-		if on_segment(pr.p, a, b) do append(&hits, Hit{tof(pr.p, a, d), pr.p, pr.comp})
-	}
-	slice.sort_by(hits[:], proc(x, y: Hit) -> bool {return x.t < y.t})
-	// pins of the same part at one point count once; remember which parts sit at each stop
-	Stop :: struct {
-		p:     P,
-		comps: [dynamic]int,
-	}
-	stops := make([dynamic]Stop, context.temp_allocator)
-	for h in hits {
-		if len(stops) == 0 || stops[len(stops) - 1].p != h.p {
-			append(&stops, Stop{p = h.p, comps = make([dynamic]int, context.temp_allocator)})
-		}
-		if h.comp >= 0 do append(&stops[len(stops) - 1].comps, h.comp)
-	}
-	for i in 1 ..< len(stops) {
-		p0, p1 := stops[i - 1], stops[i]
-		inside := false
-		for c0 in p0.comps do for c1 in p1.comps do if c0 == c1 do inside = true
-		if !inside do append(&s.wires, Wire{a = p0.p, b = p1.p})
-	}
+	append(&s.wires, Wire{a = a, b = b})
+	if cut_through do for ci in 0 ..< len(s.comps) do cut_wires_at_part(s, ci, {{a = a, b = b}})
 	wires_cleanup(s)
+}
+
+// Puts part ci in series with the wires it lies on, instead of shorted by them: where the wires
+// `under` run straight from one of its pins to the next, they are cut between the two. Pins that
+// were joined already (part wi of `was`, the schematic before a move or the one pasted) stay so.
+cut_wires_at_part :: proc(s: ^Schematic, ci: int, under: []Wire, was: ^Schematic = nil, wi := 0) {
+	sym := symbol_find(s.comps[ci].sym)
+	if sym == nil || len(under) == 0 do return
+	Touch :: struct {
+		p:   P,
+		pin: int,
+	}
+	pins := make([dynamic]Touch, context.temp_allocator)
+	for _, k in sym.pins {
+		p := comp_pin(&s.comps[ci], sym, k)
+		for w in under do if on_segment(p, w.a, w.b) {
+			append(&pins, Touch{p, k})
+			break
+		}
+	}
+	nets: []int // of its pins in `was`, when needed
+	for x, i in pins do next: for y in pins[i + 1:] {
+		if x.p == y.p do continue
+		for z in pins do if in_segment(z.p, x.p, y.p) do continue next // not neighbours
+		if !wires_span(under, x.p, y.p) || !wires_span(s.wires[:], x.p, y.p) do continue
+		if was != nil {
+			if nets == nil do nets = nets_build(was).pin_net[wi]
+			if nets[x.pin] == nets[y.pin] do continue
+		}
+		cut_wires_between(s, x.p, y.p)
+	}
+}
+
+// The wires that lie on the grid line through a and b run from a to b without a gap.
+@(private = "file")
+wires_span :: proc(wires: []Wire, a, b: P) -> bool {
+	at := a
+	for at != b {
+		next := at
+		for w in wires {
+			if !wire_on_line(w, a, b) || !on_segment(at, w.a, w.b) do continue
+			for e in ([2]P{w.a, w.b}) {
+				if along(e, a, b) >= along(b, a, b) do return true
+				if along(e, a, b) > along(next, a, b) do next = e
+			}
+		}
+		if next == at do return false
+		at = next
+	}
+	return true
+}
+
+// Cuts the wires between a and b at one place, so that what connects to them in between stays
+// connected to one of the two: the longest piece is taken out.
+@(private = "file")
+cut_wires_between :: proc(s: ^Schematic, a, b: P) {
+	stops := wire_stops(s, a, b)
+	u, v := a, a
+	for p, i in stops[1:] do if along(p, a, b) - along(stops[i], a, b) > along(v, a, b) - along(u, a, b) do u, v = stops[i], p
+	for i := len(s.wires) - 1; i >= 0; i -= 1 {
+		w := s.wires[i]
+		if !wire_on_line(w, a, b) do continue
+		lo, hi := w.a, w.b
+		if along(lo, a, b) > along(hi, a, b) do lo, hi = hi, lo
+		if along(hi, a, b) <= along(u, a, b) || along(lo, a, b) >= along(v, a, b) do continue
+		ordered_remove(&s.wires, i)
+		if along(lo, a, b) < along(u, a, b) do append(&s.wires, Wire{a = lo, b = u, sel = w.sel})
+		if along(hi, a, b) > along(v, a, b) do append(&s.wires, Wire{a = v, b = hi, sel = w.sel})
+	}
+}
+
+// a, b and the points between them where something connects to a wire from a to b (a pin, a
+// label, a branch), in order from a.
+wire_stops :: proc(s: ^Schematic, a, b: P) -> []P {
+	out := make([dynamic]P, context.temp_allocator)
+	append(&out, a, b)
+	for pr in all_pins(s) do if in_segment(pr.p, a, b) do append(&out, pr.p)
+	for f in s.flags do if in_segment(f.pos, a, b) do append(&out, f.pos)
+	for w in s.wires {
+		on := wire_on_line(w, a, b)
+		for e in ([2]P{w.a, w.b}) {
+			if !in_segment(e, a, b) do continue
+			branch := !on
+			// the end of a piece of the wire itself: a connection when another wire crosses there
+			if on do for x in s.wires do if !wire_on_line(x, a, b) && on_segment(e, x.a, x.b) do branch = true
+			if branch do append(&out, e)
+		}
+	}
+	context.user_ptr = &[2]P{a, b}
+	slice.sort_by(out[:], proc(x, y: P) -> bool {
+		l := (^[2]P)(context.user_ptr)
+		return along(x, l[0], l[1]) < along(y, l[0], l[1])
+	})
+	return out[:]
+}
+
+// How far p is along the line from a to b (times the line's length).
+@(private = "file")
+along :: proc(p, a, b: P) -> i64 {return i64(p.x - a.x) * i64(b.x - a.x) + i64(p.y - a.y) * i64(b.y - a.y)}
+
+@(private = "file")
+wire_on_line :: proc(w: Wire, a, b: P) -> bool {return on_line(w.a, a, b - a) && on_line(w.b, a, b - a)}
+
+// Where a two-pin part placed with its middle at m goes when m is on a wire: turned along the
+// wire, both pins on it, clear of the wire's ends and of what connects to it. ok false: there is
+// no wire at m, or no room on it.
+place_on_wire :: proc(s: ^Schematic, sym: ^Symbol, m: [2]f32, rot: u8, mirror: bool, grid: int) -> (pos: P, r: u8, ok: bool) {
+	if len(sym.pins) != 2 do return
+	pins :: proc(sym: ^Symbol, rot: u8, mirror: bool) -> (a, d: P) {
+		a = xform_p({}, rot, mirror, sym.pins[0].at)
+		return a, xform_p({}, rot, mirror, sym.pins[1].at) - a
+	}
+	first, d := pins(sym, rot, mirror)
+	if (d.x == 0) == (d.y == 0) do return // not a straight part
+	best := f32(grid) * 0.75
+	wire: Wire
+	for w in s.wires {
+		if (w.a.x == w.b.x) == (w.a.y == w.b.y) do continue
+		// at a corner or a crossing: the wire that runs the part's way
+		dist := seg_dist(m, pf(w.a), pf(w.b)) + (0 if (w.a.x == w.b.x) == (d.x == 0) else 0.01)
+		if dist < best do best, wire, ok = dist, w, true
+	}
+	if !ok do return
+	ok = false
+	r = rot
+	if (wire.a.x == wire.b.x) != (d.x == 0) {
+		r = (rot + 3) % 4
+		first, d = pins(sym, r, mirror)
+	}
+	axis := 0 if d.y == 0 else 1
+	if wire.a[axis] > wire.b[axis] do wire.a, wire.b = wire.b, wire.a
+	span := abs(d[axis])
+	stops := wire_stops(s, wire.a, wire.b)
+	for hi, i in stops[1:] {
+		lo := stops[i]
+		if m[axis] > f32(hi[axis]) && i + 2 < len(stops) do continue
+		if hi[axis] - lo[axis] < span do return
+		at := wire.a // the pin nearer wire.a
+		at[axis] = clamp(snap_to(m - f32(span) / 2, grid)[axis], lo[axis], hi[axis] - span)
+		if d[axis] < 0 do at[axis] += span // pin 1 is the far one
+		return at - first, r, true
+	}
+	return
 }
 
 // Joins collinear wires that overlap, or that meet end to end where nothing else connects,
