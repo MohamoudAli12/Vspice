@@ -40,10 +40,10 @@ Cli_Job :: struct {
 // Starts args (as on the command line: "--get", "x.edn", "--json"). out, err: the files to
 // catch its output in (made or emptied). "" or why it cannot start.
 cli_job_start :: proc(job: ^Cli_Job, args: []string, out, err: string) -> string {
-	fo, e1 := os.open(out, {.Write, .Create, .Trunc}, os.Permissions_Read_Write_All)
+	fo, e1 := create_for_child(out)
 	if e1 != nil do return tcat("cannot write ", out)
 	defer os.close(fo)
-	fe, e2 := os.open(err, {.Write, .Create, .Trunc}, os.Permissions_Read_Write_All)
+	fe, e2 := create_for_child(err)
 	if e2 != nil do return tcat("cannot write ", err)
 	defer os.close(fe)
 	job.out, job.err = out, err
