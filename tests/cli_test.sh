@@ -2386,6 +2386,35 @@ else
 	check "lua: ngspice loads it"   "$bin" --netlist "$work/lua_blocks.edn" "pre_osdi "
 	check "lua: vacask parameter"   "$bin" --netlist "$work/lua_blocks.edn" --sim vacask " p1=3.0"
 	check "lua: vacask model"       "$bin" --netlist "$work/lua_blocks.edn" --sim vacask "model lua_clock vspice_lua_0_2"
+	# many Vspices started at once, the plugin still to be written: each its own temporary file (one
+	# writing into the file another had loaded was a bus error, 1 run in 12)
+	bad=0
+	for round in 1 2 3 4 5; do
+		pids=
+		for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
+			VSPICE_CONFIG_DIR="$work/many$round" "$bin" --netlist "$work/lua_builtin.edn" >/dev/null 2>&1 &
+			pids="$pids $!"
+		done
+		for p in $pids; do wait "$p"; [ $? -gt 1 ] && bad=$((bad + 1)); done
+	done
+	[ "$bad" = 0 ] && pass "lua: 12 at once, no plugin yet" || fail "lua: 12 at once, no plugin yet ($bad of 60 crashed)"
+	n=$(ls "$work"/many*/state/plugins | grep -c '^vspice_lua-')
+	[ "$n" = 5 ] && pass "lua: one plugin file each folder" || { fail "lua: one plugin file each folder"; ls "$work"/many*/state/plugins; }
+	# a plugin and a block cut short (a full disk): written again, and another version's plugin kept
+	# (it may be running, or named in a netlist)
+	export VSPICE_CONFIG_DIR="$work/many1"
+	other="$work/many1/state/plugins/vspice_lua-0123456789abcdef.osdi"
+	echo "another version's" >"$other"
+	for f in "$work"/many1/state/plugins/vspice_lua-*.osdi; do [ "$f" = "$other" ] || echo short >"$f"; done
+	check "lua: a damaged plugin written again" "$bin" --netlist "$work/lua_builtin.edn" "pre_osdi "
+	for f in "$work"/many1/state/plugins/vspice_lua-*.osdi; do [ "$f" = "$other" ] || rm "$f"; done
+	check "lua: a missing plugin written again" "$bin" --netlist "$work/lua_builtin.edn" "pre_osdi "
+	[ -f "$other" ] && pass "lua: another version's plugin kept" || fail "lua: another version's plugin kept"
+	block=$(ls "$work"/many1/state/lua/*.lua | head -1)
+	echo short >"$block"
+	"$bin" --netlist "$work/lua_builtin.edn" >/dev/null 2>&1
+	check_text "lua: a damaged block written again" "block" "$(cat "$block")"
+	export VSPICE_CONFIG_DIR="$work/cfg"
 	check "lua: show its code"      "$bin" --spice-model "$work/lua_blocks.edn" U1 "from $(native "$data/models/x2.lua")"
 	check "lua: the code itself"    "$bin" --spice-model "$work/lua_blocks.edn" U1 "output.out = params.gain * input.inp"
 	check "lua: xyce refuses"       "$bin" --netlist "$work/lua_blocks.edn" --sim xyce "U1: x2 is a Lua block, which runs on ngspice and VACASK (Xyce cannot)"

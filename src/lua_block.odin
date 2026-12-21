@@ -25,6 +25,7 @@ import "core:log"
 import "core:os"
 import "core:slice"
 import "core:strings"
+import "core:time"
 import "lua_plugin/lualex"
 
 // Lua blocks: a part whose behaviour is a Lua file, run by the simulator at each time point
@@ -79,11 +80,41 @@ Plugin :: struct {
 @(private = "file")
 plugin: Plugin
 
+// How long an unused plugin of another Vspice version is kept: that version may be open, and a
+// netlist written with it names the file.
+@(private = "file")
+PLUGIN_KEPT :: 30 * 24 * time.Hour
+
+// The plugin's file, there and whole; the ones not used for PLUGIN_KEPT removed when it has to be
+// written. Its time is that of its last use (to a day).
+lua_plugin_put :: proc(path: string) -> bool {
+	now := time.now()
+	unused :: proc(path: string, now: time.Time) -> time.Duration {
+		t := file_mtime(path)
+		return time.diff(time.Time{t}, now) if t > 0 else 0
+	}
+	if !file_exists(path) {
+		dir := dir_of(path)
+		_, old := list_dir(dir, {"osdi", FILE_PUT_TMP[1:]})
+		for f in old {
+			o := path_join(dir, f)
+			if strings.has_prefix(f, "vspice_lua-") && unused(o, now) > PLUGIN_KEPT do os.remove(o)
+		}
+	}
+	if !file_put(path, LUA_PLUGIN) do return false
+	if unused(path, now) > 24 * time.Hour do _ = os.change_times(path, now, now)
+	return true
+}
+
 // The plugin written to the state folder (under a name with its hash: a simulator still
 // running keeps the one it loaded) and loaded; its path, or why there is none.
 lua_plugin :: proc() -> (path, err: string) {
 	p := &plugin
-	if p.tried do return p.path, p.err
+	if p.tried {
+		// gone since (an older Vspice removes the others'): the simulator needs it
+		if len(p.err) == 0 && !file_exists(p.path) && !lua_plugin_put(p.path) do return p.path, tcat("cannot write ", p.path)
+		return p.path, p.err
+	}
 	p.tried = true
 	context.allocator = runtime.heap_allocator()
 	if len(LUA_PLUGIN) == 0 {
@@ -91,19 +122,10 @@ lua_plugin :: proc() -> (path, err: string) {
 		return p.path, p.err
 	}
 	h := hash.fnv64a(transmute([]u8)string(LUA_PLUGIN))
-	dir := path_join(state_dir(), "plugins")
-	name := fmt.tprintf("vspice_lua-%016x.osdi", h)
-	p.path = strings.clone(path_join(dir, name))
-	if !file_exists(p.path) {
-		os.make_directory_all(dir)
-		tmp := tcat(p.path, ".part")
-		if !write_text(tmp, LUA_PLUGIN) || os.rename(tmp, p.path) != nil {
-			p.err = strings.clone(tcat("cannot write ", p.path))
-			return p.path, p.err
-		}
-		// the older ones (a file a simulator has loaded stays until it ends)
-		_, old := list_dir(dir, {"osdi"})
-		for f in old do if f != name && strings.has_prefix(f, "vspice_lua-") do os.remove(path_join(dir, f))
+	p.path = strings.clone(path_join(state_dir(), "plugins", fmt.tprintf("vspice_lua-%016x.osdi", h)))
+	if !lua_plugin_put(p.path) {
+		p.err = strings.clone(tcat("cannot write ", p.path))
+		return p.path, p.err
 	}
 	if strings.contains_any(p.path, " \t\"") {
 		p.err = strings.clone(tcat("the state folder's path has a space or a quote, which ngspice cannot read in a netlist: ", p.path))
@@ -165,7 +187,6 @@ lua_is_trusted :: proc(text: string) -> bool {return S.lua_full && lua_trusted_t
 // :lua-full-access): only Vspice writes it, so a netlist cannot give a block all of Lua.
 @(private = "file")
 lua_trust_write :: proc() {
-	@(static) written: string
 	b := strings.builder_make(context.temp_allocator)
 	if S.lua_full {
 		keys := make([dynamic]u64, context.temp_allocator)
@@ -175,12 +196,7 @@ lua_trust_write :: proc() {
 	}
 	text := strings.to_string(b)
 	path := path_join(state_dir(), "lua", "trusted")
-	if text == written && file_exists(path) do return
-	os.make_directory_all(path_join(state_dir(), "lua"))
-	if write_text(path, text) {
-		delete(written, runtime.heap_allocator())
-		written = strings.clone(text, runtime.heap_allocator())
-	}
+	if !file_put(path, text) do log.errorf("cannot write %s", path)
 }
 
 // Whether a file is in the user's models folder.
@@ -350,9 +366,7 @@ lua_files_dir :: proc(s: ^Schematic) -> string {
 	for e in s.embedded_files {
 		if !lua_rel_ok(e.name) do continue // never a path out of the folder
 		p := path_join(dir, e.name)
-		if file_exists(p) do continue
-		os.make_directory_all(dir_of(p))
-		write_text(p, e.text)
+		if !file_put(p, e.text) do log.errorf("cannot write %s", p)
 	}
 	return dir
 }
@@ -479,10 +493,7 @@ lua_script_file :: proc(e: ^Lib_Entry) -> (name, err: string) {
 	for &ch in stem do if !((ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9')) do ch = '_'
 	name = fmt.tprintf("%s-%016x.lua", string(stem), hash.fnv64a(transmute([]u8)e.text))
 	path := path_join(dir, name)
-	if !file_exists(path) {
-		os.make_directory_all(dir)
-		if !write_text(path, e.text) do return "", tcat("cannot write ", path)
-	}
+	if !file_put(path, e.text) do return "", tcat("cannot write ", path)
 	return name, ""
 }
 

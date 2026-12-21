@@ -315,6 +315,32 @@ write_text :: proc(path: string, text: string) -> bool {
 	return os.write_entire_file_from_bytes(path, transmute([]u8)text) == nil
 }
 
+// The file with exactly this content, for the files several Vspices and simulators share: left
+// alone when it has it already, else written (missing, or cut short by a full disk) under a name
+// of its own and renamed, so that no one reads half of it and a program that has the old one
+// open or loaded keeps that. false: it cannot be written.
+file_put :: proc(path: string, text: string) -> bool {
+	has :: proc(path, text: string) -> bool {
+		fi, err := os.stat(path, context.temp_allocator)
+		if err != nil || fi.size != i64(len(text)) do return false
+		old, ok := read_text(path, context.temp_allocator)
+		return ok && old == text
+	}
+	if has(path, text) do return true
+	// the process and the time: containers with one home folder can have the same process id
+	tmp := fmt.tprintf("%s.%d-%x%s", path, os.get_pid(), time.now()._nsec, FILE_PUT_TMP)
+	defer os.remove(tmp) // when it was not renamed
+	if !write_text(tmp, text) do return false
+	for try in 0 ..< 10 {
+		if os.rename(tmp, path) == nil do return true
+		// Windows keeps a file that is loaded or being renamed: another Vspice's will do
+		if has(path, text) do return true
+		if try < 9 do time.sleep(20 * time.Millisecond)
+	}
+	return false
+}
+FILE_PUT_TMP :: ".part"
+
 file_exists :: proc(path: string) -> bool {return len(path) > 0 && os.is_file(path)}
 dir_exists :: proc(path: string) -> bool {return len(path) > 0 && os.is_dir(path)}
 base_name :: proc(path: string) -> string {return filepath.base(path)}

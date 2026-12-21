@@ -20,6 +20,7 @@ import "core:log"
 import "core:os"
 import "core:strings"
 import "core:testing"
+import "core:time"
 import C "../src"
 import "../src/lua_plugin/lualex"
 
@@ -225,4 +226,80 @@ lua_pins_set :: proc(t: ^testing.T) {
 	// b is not used: deleting it is fine
 	got, e3 := C.lua_set_pins(used, {{"a", "a"}}, {{"y", "y"}})
 	testing.expectf(t, e3 == "" && strings.has_prefix(got, "block = { inputs = { \"a\" }"), "%q %s", got, e3)
+}
+
+// file_put: a file with exactly its content: left alone when it has it, written again when it was
+// cut short, no temporary file left behind, false when it cannot be written.
+@(test)
+file_put :: proc(t: ^testing.T) {
+	setup()
+	dir := C.path_join(C.state_dir(), "file_put")
+	path := C.path_join(dir, "a.txt")
+	os.remove(path)
+	testing.expect(t, C.file_put(path, "whole text"), "a folder that is not there yet")
+	before := C.file_mtime(path)
+	hour_ago := time.time_add(time.now(), -time.Hour)
+	testing.expect(t, os.change_times(path, hour_ago, hour_ago) == nil)
+	kept := C.file_mtime(path)
+	testing.expect(t, kept < before)
+	testing.expect(t, C.file_put(path, "whole text"))
+	testing.expect_value(t, C.file_mtime(path), kept) // not written again
+	for damaged in ([?]string{"whole", "", "whole tex?"}) {
+		testing.expect(t, C.write_text(path, damaged))
+		testing.expect(t, C.file_put(path, "whole text"))
+		text, _ := C.read_text(path, context.temp_allocator)
+		testing.expect_value(t, text, "whole text")
+	}
+	testing.expect(t, !C.file_put(dir, "x"), "a folder is no file to write")
+	_, left := C.list_dir(C.state_dir(), {"part"})
+	_, left_in := C.list_dir(dir, {"part"})
+	testing.expect_value(t, len(left) + len(left_in), 0)
+}
+
+// The plugins of other Vspice versions stay for 30 days after their last use, and so do files a
+// killed Vspice left; the plugin's own time follows its use, and it is written again when it is
+// gone while Vspice runs.
+@(test)
+lua_plugin_files :: proc(t: ^testing.T) {
+	setup()
+	path, perr := C.lua_plugin()
+	if len(perr) > 0 {
+		log.infof("skipped: %s", perr)
+		return
+	}
+	dir := C.dir_of(path)
+	now := time.now()
+	day :: 24 * time.Hour
+	files := [?]struct {
+		name: string,
+		age:  time.Duration,
+		kept: bool,
+	} {
+		{"vspice_lua-1.osdi", 0, true},
+		{"vspice_lua-2.osdi", 29 * day, true},
+		{"vspice_lua-3.osdi", 31 * day, false},
+		{"vspice_lua-4.osdi.77-ab.part", 0, true},
+		{"vspice_lua-5.osdi.78-ab.part", 31 * day, false},
+		{"other.osdi", 31 * day, true},
+	}
+	for f in files {
+		p := C.path_join(dir, f.name)
+		testing.expect(t, C.write_text(p, "x"))
+		then := time.time_add(now, -f.age)
+		testing.expect(t, os.change_times(p, then, then) == nil)
+	}
+	// gone while Vspice runs (the library stays loaded; Windows does not let it go)
+	if os.remove(path) == nil {
+		again, err := C.lua_plugin()
+		testing.expect_value(t, err, "")
+		testing.expect_value(t, again, path)
+		testing.expect(t, C.file_exists(path), "written again")
+		for f in files do testing.expectf(t, C.file_exists(C.path_join(dir, f.name)) == f.kept, "%s", f.name)
+	}
+	for f in files do os.remove(C.path_join(dir, f.name))
+	// used today: its time is today's
+	old := time.time_add(now, -40 * day)
+	testing.expect(t, os.change_times(path, old, old) == nil)
+	testing.expect(t, C.lua_plugin_put(path))
+	testing.expect(t, C.file_mtime(path) > time.time_add(now, -day)._nsec, "its last use")
 }
