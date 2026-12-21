@@ -102,6 +102,7 @@ lua_plugin_put :: proc(path: string) -> bool {
 		}
 	}
 	if !file_put(path, LUA_PLUGIN) do return false
+	// (Windows refuses while another Vspice has it loaded, and does not let it be removed then)
 	if unused(path, now) > 24 * time.Hour do _ = os.change_times(path, now, now)
 	return true
 }

@@ -288,18 +288,23 @@ lua_plugin_files :: proc(t: ^testing.T) {
 		then := time.time_add(now, -f.age)
 		testing.expect(t, os.change_times(p, then, then) == nil)
 	}
+	// one written: the old ones go (one not loaded: Windows lets nothing change a loaded one)
+	put := C.path_join(dir, "vspice_lua-6.osdi")
+	testing.expect(t, C.lua_plugin_put(put))
+	testing.expect(t, C.file_exists(put), "written")
+	for f in files do testing.expectf(t, C.file_exists(C.path_join(dir, f.name)) == f.kept, "%s", f.name)
+	for f in files do os.remove(C.path_join(dir, f.name))
+	// used today: its time is today's
+	old := time.time_add(now, -40 * day)
+	testing.expect(t, os.change_times(put, old, old) == nil)
+	testing.expect(t, C.lua_plugin_put(put))
+	testing.expect(t, C.file_mtime(put) > time.time_add(now, -day)._nsec, "its last use")
+	os.remove(put)
 	// gone while Vspice runs (the library stays loaded; Windows does not let it go)
 	if os.remove(path) == nil {
 		again, err := C.lua_plugin()
 		testing.expect_value(t, err, "")
 		testing.expect_value(t, again, path)
 		testing.expect(t, C.file_exists(path), "written again")
-		for f in files do testing.expectf(t, C.file_exists(C.path_join(dir, f.name)) == f.kept, "%s", f.name)
 	}
-	for f in files do os.remove(C.path_join(dir, f.name))
-	// used today: its time is today's
-	old := time.time_add(now, -40 * day)
-	testing.expect(t, os.change_times(path, old, old) == nil)
-	testing.expect(t, C.lua_plugin_put(path))
-	testing.expect(t, C.file_mtime(path) > time.time_add(now, -day)._nsec, "its last use")
 }
