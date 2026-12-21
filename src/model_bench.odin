@@ -111,12 +111,6 @@ max_rel :: proc(got, want: []f64, floor_rel := 1e-4) -> f64 {
 	return 100 * worst
 }
 
-sweep :: proc(a, b: f64, n: int) -> []f64 {
-	out := make([]f64, n + 1, context.temp_allocator)
-	for i in 0 ..= n do out[i] = a + (b - a) * f64(i) / f64(n)
-	return out
-}
-
 check_rows_text :: proc(rows: []Check_Row) -> string {
 	b := strings.builder_make(context.temp_allocator)
 	for r in rows {

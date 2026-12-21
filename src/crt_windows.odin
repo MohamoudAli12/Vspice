@@ -36,12 +36,9 @@ foreign import ucrt {
 
 @(default_calling_convention = "c", private = "file")
 foreign ucrt {
-	@(link_name = "_time64") _crt_time :: proc(timer: ^libc.time_t) -> libc.time_t ---
 	@(link_name = "_localtime64_s") _crt_localtime :: proc(result: ^libc.tm, timer: ^libc.time_t) -> i32 --- // errno_t
 	@(link_name = "vsnprintf") _crt_vsnprintf :: proc(s: [^]u8, n: uint, format: cstring, arg: ^libc.va_list) -> i32 --- // size_t, int
 }
-
-crt_time :: proc "contextless" () -> libc.time_t {return _crt_time(nil)}
 
 // The local time of t, in result (the caller's, so safe from any thread); false when
 // there is none.

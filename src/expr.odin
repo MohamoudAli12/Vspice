@@ -19,7 +19,6 @@ package vspice
 import "core:fmt"
 import "core:math"
 import "core:math/cmplx"
-import "core:strconv"
 import "core:strings"
 
 // Trace expressions: V(out), V(a,b), I(R1), Ic(Q1), raw vector names such as i(@r1[i]),
@@ -706,11 +705,6 @@ current_vector_names :: proc(sim: ^Simulator_Def, c: ^Comp, sym: ^Symbol, tag: s
 		}
 	}
 	return out[:]
-}
-
-parse_f :: proc(s: string) -> f64 {
-	v, _ := strconv.parse_f64(s)
-	return v
 }
 
 @(private = "file")

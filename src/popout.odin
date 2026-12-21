@@ -251,9 +251,6 @@ popout_of :: proc(doc_id: int) -> ^Popout {
 	return nil
 }
 
-// The parts window, nil when it is not open.
-parts_window :: proc() -> ^Popout {return popout_of(PARTS_WINDOW)}
-
 doc_index :: proc(id: int) -> int {
 	for d, i in app.docs do if d.id == id do return i
 	return -1

@@ -39,7 +39,7 @@ import "lualex"
 // A trusted block (full: the user's own, with settings.edn :simulation :lua-full-access) has
 // all of Lua, and the same limits of memory and instructions; its relative paths in io.open
 // and io.lines are looked for in the folders too (a new file: in dir). print writes to the
-// simulator's log; the global Vspice = {dir =, lib =} names the folders.
+// simulator's log; the global vspice = {dir =, lib =} names the folders.
 
 MEM_LIMIT :: 64 * 1024 * 1024
 STEP_BUDGET :: 10_000_000 // instructions per call of step / max_step
@@ -259,7 +259,7 @@ sandbox_init :: proc(sb: ^Sandbox) -> bool {
 	(^^Sandbox)(lua.getextraspace(sb.L))^ = sb
 	L := sb.L
 	sb.roots = {real_path(sb.emb), real_path(sb.dir), real_path(sb.lib)} // the schematic's copies first (what it was simulated with)
-	// Vspice = {dir =, lib =}
+	// vspice = {dir =, lib =}
 	lua.createtable(L, 0, 2)
 	lua.pushstring(L, strings.clone_to_cstring(sb.dir, context.temp_allocator))
 	lua.setfield(L, -2, "dir")

@@ -23,8 +23,6 @@ import "core:sys/posix"
 // The few C runtime functions Vspice calls directly, on Linux, macOS and the BSDs
 // (crt_windows.odin says why Windows needs its own).
 
-crt_time :: proc "contextless" () -> libc.time_t {return libc.time(nil)}
-
 // The local time of t, in result (the caller's, so safe from any thread); false when
 // there is none. localtime_r rather than localtime: Odin links it by each system's real
 // name, while its core:c/libc misspells NetBSD's 64-bit localtime ("__localtime50" for

@@ -420,18 +420,6 @@ card_uses :: proc(queue: ^[dynamic]Card_Ref, text, user: string) {
 	for n in names do append(queue, Card_Ref{n, user})
 }
 
-// Model names of a type (for the part editor).
-lib_models_of :: proc(kinds: []string) -> []string {
-	out := make([dynamic]string, context.temp_allocator)
-	for e in model_lib {
-		for k in kinds do if !e.subckt && e.model_type == k {
-			x := e
-			append(&out, entry_display_name(&x)) // the original spelling from the card
-		}
-	}
-	return out[:]
-}
-
 // The name as written in the card (models are stored lower case).
 entry_display_name :: proc(e: ^Lib_Entry) -> string {
 	if len(e.shown) > 0 do return e.shown

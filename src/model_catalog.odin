@@ -470,17 +470,6 @@ row_symbol :: proc(e: ^Lib_Entry, kind: string) -> string {
 	return ""
 }
 
-// The rows of a kind, or of every kind of a family (kind ""), that can be placed.
-catalog_count :: proc(family, kind: string) -> int {
-	n := 0
-	for &r in catalog_rows() {
-		if len(r.symbol) == 0 do continue
-		k := kind_def(r.kind)
-		if k != nil && k.family == family && (kind == "" || r.kind == kind) do n += 1
-	}
-	return n
-}
-
 // ---------------------------------------------------------------------------
 // model-info.edn: what the user gave models in the model table
 //   {"1n4001g" {:kind "Rectifier" :V 50 :I 1 :desc "Glass passivated"}}

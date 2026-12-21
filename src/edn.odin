@@ -418,7 +418,6 @@ es :: proc(s: string) -> Edn {return Edn{kind = .String, s = s}}
 ef :: proc(f: f64) -> Edn {return Edn{kind = .Float, f = f}}
 ei :: proc(i: i64) -> Edn {return Edn{kind = .Int, i = i}}
 eb :: proc(b: bool) -> Edn {return Edn{kind = .Bool, b = b}}
-enil :: proc() -> Edn {return Edn{kind = .Nil}}
 
 evec :: proc(xs: ..Edn) -> Edn {
 	v := Edn{kind = .Vector}

@@ -1097,11 +1097,6 @@ wave_run_toggle :: proc(w: ^Wave_View, label: string) {
 	for &p in w.panes do p.auto_y = true
 }
 
-trace_label :: proc(t: ^Trace) -> string {
-	if t.ph != nil && ac_bode() do return t.expr
-	return t.expr
-}
-
 // ---------------------------------------------------------------------------
 // Drawing
 

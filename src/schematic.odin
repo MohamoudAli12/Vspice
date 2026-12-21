@@ -861,11 +861,6 @@ edn_str_of :: proc(v: Edn) -> string {
 	return ""
 }
 
-sch_clone :: proc(s: ^Schematic) -> Schematic {
-	r, _ := sch_from_edn(sch_to_edn(s))
-	return r
-}
-
 // Bounding box of everything (schematic units).
 sch_bounds :: proc(s: ^Schematic) -> (lo, hi: [2]f32, ok: bool) {
 	lo = {1e9, 1e9}
