@@ -61,6 +61,7 @@ check() { # name, command…, then the text the output must contain (last argume
 		sed 's/^/     /' <<<"$out" | head -20
 	fi
 }
+. "$root/tests/check_range.sh"
 
 check "version"              "$bin" --version "vspice"
 check "config check"         "$bin" --check-config "no problems"
@@ -682,6 +683,11 @@ R2 b 0 1k
 R3 t 0 1k
 B1 c 0 V={TIME}
 R4 c 0 1k
+.PARAM cs=1p
++ rs=5
+E5 d 0 VALUE {LIMIT(V(a)*rs*
++ 4, 10, -10)}
+R5 d 0 1k
 .tran 1u 10u
 .end
 EOF
@@ -692,6 +698,43 @@ check "xyce: reserved X param" "$bin" --netlist "$work/xres.cir" --sim xyce "OSC
 check "xyce: TIME stays"       "$bin" --netlist "$work/xres.cir" --sim xyce "B1 c 0 V={TIME}"
 check "xyce: IF() smoothed"    "$bin" --netlist "$work/xres.cir" --sim xyce ".options device smoothbsrc=1"
 check "xyce: IF() Gear"        "$bin" --netlist "$work/xres.cir" --sim xyce ".options timeint method=gear"
+# the ~10 ns pulses a slow sine fires at 0.5 V, counted as steps of ~1 V on a capacitor (TI's
+# converters turn a switch off with one): 20 of them in 2 ms, none to be stepped over
+cat >"$work/pulses.cir" <<'EOF'
+* pulses
+V1 in 0 SIN(0 1 10k)
+R1 in 0 1k
+E1 g 0 VALUE {IF(V(in) > 0.5, 1, 0)}
+R2 g d 1
+C2 d 0 14n
+E2 p 0 VALUE {IF(V(g) > 0.5 & V(d) < 0.5, 1, 0)}
+R4 p 0 1k
+G1 0 q VALUE {IF(V(p) > 0.5, 1, 0)}
+C1 q 0 10n IC=0
+R3 q 0 1G
+.tran 10u 2m uic
+.meas tran vq FIND V(q) AT=1.99m
+.end
+EOF
+check "xyce: IF() steps"       "$bin" --netlist "$work/pulses.cir" --sim xyce ".tran 5n 2m 0 10u uic"
+check "vacask: IF() steps"     "$bin" --netlist "$work/pulses.cir" --sim vacask "maxstep=1e-05"
+# switches closed when off (in TI's TPS785, RON and ROFF the other way round), read at 0 V, between
+# and past the thresholds: closed, then open
+cat >"$work/ncsw.cir" <<'EOF'
+* normally closed
+V1 a 0 1
+VC c 0 PWL(0 0 1m 0 1.1m 2 3m 2)
+RC c 0 1k
+R1 a b 1k
+S1 b 0 c 0 SM
+.model SM VSWITCH(Roff=1 Ron=1e6 Voff=0.5 Von=1)
+.tran 10u 3m
+.meas tran off FIND V(b) AT=0.5m
+.meas tran on FIND V(b) AT=2.5m
+.end
+EOF
+check "ngspice: normally closed switch" "$bin" --netlist "$work/ncsw.cir" ".model SM VSWITCH(ron=1 roff=1e6 von=0.5 voff=1)"
+check "xyce: normally closed switch as is" "$bin" --netlist "$work/ncsw.cir" --sim xyce "Roff=1 Ron=1e6"
 # .save: Xyce's .SAVE is something else (the operating point to a file), VACASK has its own save
 cat >"$work/save.cir" <<'EOF'
 * .save of some signals
@@ -1902,6 +1945,8 @@ sed 's/:value "1k" :at \[288 0\]/:value "{rv}" :at [288 0]/; s/:text ".tran 20u"
 
 if command -v ngspice >/dev/null 2>&1; then
 	check "ngspice dual transistor run" "$bin" --text --run "$work/dual.cir" "  v(c1b)"
+	check "ngspice normally closed switch, off" "$bin" --text --run "$work/ncsw.cir" "measure off = 999 µV"
+	check "ngspice normally closed switch, on" "$bin" --text --run "$work/ncsw.cir" "measure on = 999 mV"
 	check "ngspice driver run"   "$bin" --text --run "$work/drv.cir" "  v(out)"
 	check "ngspice braced area run" "$bin" --text --run "$work/qarea.cir" "  v(b)"
 	check "ngspice TI forms run" "$bin" --text --run "$work/ti3.cir" "  v(c)                         206.9 mV"
@@ -2056,6 +2101,8 @@ if command -v Xyce >/dev/null 2>&1; then
 	check "xyce TI forms run"    "$bin" --text --run "$work/ti3.cir" --sim xyce "  V(C)                         206.9 mV"
 	check "xyce TI-style F POLY run" "$bin" --text --run "$work/tip.cir" --sim xyce "  V(B)                         2 V"
 	check "xyce reserved names run" "$bin" --text --run "$work/xres.cir" --sim xyce --trace 'V(b)' "trace V(b) (Transient Analysis): min 4 V, max 4 V, last 4 V"
+	check "xyce reversed LIMIT, 2 lines run" "$bin" --text --run "$work/xres.cir" --sim xyce --trace 'V(d)' "last 10 V"
+	check_range "xyce no pulse stepped over" vq 15 27 "$bin" --text --run "$work/pulses.cir" --sim xyce
 	check "xyce .save run"      "$bin" --text --run "$work/save.cir" --sim xyce --trace 'V(out)' "trace V(out)"
 	check "xyce TI-style E POLY run" "$bin" --text --run "$work/tip.cir" --sim xyce "  V(C)                         1.5 V"
 	check "xyce TI-style H POLY run" "$bin" --text --run "$work/tip.cir" --sim xyce "  V(D)                         1.2 V"
@@ -2095,6 +2142,7 @@ if command -v vacask >/dev/null 2>&1; then
 	# a step that fails must not show the results of the step before (the same file names)
 	if "$bin" --text --run "$work/badstep.edn" --sim vacask 2>&1 | grep -qF '[rv=1k*]" ('; then fail "vacask failed step, no stale"; else pass "vacask failed step, no stale"; fi
 	check "vacask step without results" "$bin" --text --run "$work/badstep.edn" --sim vacask "[rv=1k*]: no results"
+	check_range "vacask no pulse stepped over" vq 15 27 "$bin" --text --run "$work/pulses.cir" --sim vacask
 	check "vacask nested IF run" "$bin" --text --run "$work/nestif.cir" --sim vacask "  q                            0 V"
 	check "vacask .save run"   "$bin" --text --run "$work/save.cir" --sim vacask --trace 'V(out)' "trace V(out)"
 	# as ngspice: the source follower's v(b) = 4.081 V, the emitter follower's v(e) = 7.294 V

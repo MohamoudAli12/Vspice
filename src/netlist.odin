@@ -94,7 +94,7 @@ netlist_build :: proc(s: ^Schematic, sim: ^Simulator_Def, title: string, base_di
 			nl.text = pi_param_added(nl.text)
 			nl.text = rcl_tc_split(nl.text)
 			nl.text = odd_subckt_names_renamed(nl.text)
-			nl.text = switch_defaults_added(nl.text)
+			nl.text = normally_closed_swapped(switch_defaults_added(nl.text))
 			nl.text = if_loops_delayed(nl.text)
 			nl.text = if_optran_added(nl.text, cards)
 			nl.text = param_tables_as_pwl(nl.text)

@@ -77,6 +77,25 @@ card_end :: proc(lines: []$T, k: int, text: proc(l: T) -> string) -> int {
 	return m
 }
 
+// The card lines[k:m] (card_end) as one line, without the comments in it.
+card_joined :: proc(lines: []string) -> string {
+	return strings.join(spice_cards(strings.join(lines, "\n", context.temp_allocator)), " ", context.temp_allocator)
+}
+
+// A SPICE text with each card on one line, for what may be split over its "+" lines (a call's
+// arguments, an expression in braces); the other lines, the title among them, as they are.
+cards_joined :: proc(text: string) -> string {
+	lines := split_lines(text)
+	out := make([dynamic]string, 0, len(lines), context.temp_allocator)
+	for k := 0; k < len(lines); {
+		m := card_end(lines, k, proc(l: string) -> string {return strings.trim_space(l)})
+		if k == 0 || strings.has_prefix(strings.trim_space(lines[k]), "*") do m = k + 1
+		append(&out, lines[k] if m == k + 1 else card_joined(lines[k:m]))
+		k = m
+	}
+	return strings.join(out[:], "\n", context.temp_allocator)
+}
+
 // "(", ")" as spaces and "=" with spaces around it: ".model D D(IS=1n)" → ".model D D  IS = 1n ",
 // so that strings.fields gives the name, the type and each parameter's key, "=" and value.
 // An expression in braces ("{Avol/(2*pi*GBW)}") stays as it is: one word.
@@ -560,6 +579,56 @@ switch_defaults_added :: proc(text: string) -> string {
 	return strings.join(out[:], "\n", context.temp_allocator)
 }
 
+// ngspice: a VSWITCH or ISWITCH that is closed when off ("VSWITCH Roff=1e-6 Ron=1E6 Voff=0 Von=1m",
+// in series with the output of TI's TPS785) as the same switch with on and off the other way
+// round. ngspice's switch models take RON for the lower resistance: from VOFF to VON, both
+// included, the first one is open and the second closed (pswitch's and aswitch's
+// "if (r < r_on) r = r_on"). For resistances given as numbers.
+normally_closed_swapped :: proc(text: string) -> string {
+	low_all := lower(text)
+	if !strings.contains(low_all, "vswitch") && !strings.contains(low_all, "iswitch") do return text
+	lines := split_lines(text)
+	out := make([dynamic]string, 0, len(lines), context.temp_allocator)
+	for k := 0; k < len(lines); {
+		m := card_end(lines, k, proc(l: string) -> string {return strings.trim_space(l)})
+		if strings.has_prefix(strings.trim_space(lines[k]), "*") do m = k + 1
+		swapped := ""
+		f := strings.fields(replace_parens(card_joined(lines[k:m])), context.temp_allocator)
+		if len(f) > 3 && lower(f[0]) == ".model" && (lower(f[2]) == "vswitch" || lower(f[2]) == "iswitch") {
+			keys, vals, _ := card_params(f, 3)
+			ron, roff: f64 = 1, 1e6 // PSpice's defaults
+			known := true
+			b := strings.builder_make(context.temp_allocator)
+			fmt.sbprintf(&b, "%s %s %s(", f[0], f[1], f[2])
+			has_ron, has_roff := false, false
+			for key, i in keys {
+				ok := true
+				to := key
+				switch key {
+				case "ron": ron, ok = parse_eng(vals[i]); to, has_ron = "roff", true
+				case "roff": roff, ok = parse_eng(vals[i]); to, has_roff = "ron", true
+				case "von": to = "voff"
+				case "voff": to = "von"
+				case "ion": to = "ioff"
+				case "ioff": to = "ion"
+				}
+				if !ok do known = false
+				fmt.sbprintf(&b, "%s%s=%s", " " if i > 0 else "", to, vals[i])
+			}
+			if !has_ron do strings.write_string(&b, " roff=1")
+			if !has_roff do strings.write_string(&b, " ron=1e6")
+			strings.write_byte(&b, ')')
+			// (a VT/VH model has no other way round to be written)
+			for key in keys do if key == "vt" || key == "vh" || key == "it" || key == "ih" do known = false
+			if known && roff < ron do swapped = strings.to_string(b)
+		}
+		if len(swapped) > 0 do append(&out, swapped)
+		else do append(&out, ..lines[k:m])
+		k = m
+	}
+	return strings.join(out[:], "\n", context.temp_allocator)
+}
+
 // Whether a netlist's .tran starts without an operating point: UIC (or Xyce's NOOP) on it.
 tran_uic :: proc(text: string) -> bool {
 	for c in spice_cards(text) {
@@ -576,17 +645,16 @@ if_source_card :: proc(low: string) -> bool {
 	return len(low) > 0 && (low[0] == 'e' || low[0] == 'b') && (strings.contains(low, "if(") || strings.contains(low, "if ("))
 }
 
-// The longest time step through a netlist with IF() sources, when its .tran sets none. Xyce and
-// VACASK lengthen their steps by the local error alone where the logic sits still, and one long
-// step can leap over a whole pulse of it: TI's LMR36503 has the high side turned off by a ~10 ns
-// one-shot, and at a 21 ns step VACASK never saw it (the output went to the input, 10–15 V);
-// the LMR33620C on both never switched at all. At 5 ns all three simulators agree.
-IF_MAXSTEP :: 5e-9
+// The time step that follows the pulses of IF() logic (TI's LMR36503 turns its high side off with a
+// ~10 ns one-shot): Xyce's first step, and the shortest VACASK is asked for where a comparison
+// is about to change (bs_events). A ceiling of it over the whole run would do too, but
+// makes a run of 10 ms two million steps, also where the logic sits still (TI's TPS785).
+IF_STEP :: 5e-9
 
-// The netlist with a step ceiling on each .tran that has none (its start time 0 when it gives
-// none either): ".tran 1u 1m uic" → ".tran 1u 1m 0 5e-09 uic". A .tran with only a stop time
-// is left as it is.
-tran_maxstep_set :: proc(text: string, maxstep: f64) -> string {
+// The netlist with each .tran's first step at most first, and its step as the ceiling when it has
+// none, as ngspice's and VACASK's (its start time 0 when it gives none either):
+// ".tran 1u 1m uic" → ".tran 5n 1m 0 1u uic". A .tran with only a stop time is left as it is.
+tran_steps_set :: proc(text: string, first: f64) -> string {
 	lines := split_lines(text)
 	out := make([dynamic]string, 0, len(lines), context.temp_allocator)
 	for l in lines {
@@ -598,12 +666,13 @@ tran_maxstep_set :: proc(text: string, maxstep: f64) -> string {
 		pos := make([dynamic]string, context.temp_allocator) // the numbers
 		words := make([dynamic]string, context.temp_allocator) // uic, noop
 		for w in f[1:] do append(&words if lower(w) == "uic" || lower(w) == "noop" else &pos, w)
-		if len(pos) < 2 || len(pos) > 3 {
+		if len(pos) < 2 {
 			append(&out, l)
 			continue
 		}
 		if len(pos) == 2 do append(&pos, "0")
-		append(&pos, fmt_spice(maxstep))
+		if len(pos) == 3 do append(&pos, pos[0])
+		if step, ok := parse_eng(pos[0]); !ok || step > first do pos[0] = fmt_spice(first)
 		inject_at(&pos, 0, f[0])
 		append(&pos, ..words[:])
 		append(&out, strings.join(pos[:], " ", context.temp_allocator))
@@ -662,7 +731,7 @@ if_loops_delayed :: proc(text: string) -> string {
 		case strings.has_prefix(low, ".ends"):
 			if len(stack) > 1 do pop(&stack)
 		case len(low) > 0 && low[0] != '*' && low[0] != '.':
-			card := lower(strings.join(spice_cards(strings.join(lines[k:m], "\n", context.temp_allocator)), " ", context.temp_allocator))
+			card := lower(card_joined(lines[k:m]))
 			f := strings.fields(card, context.temp_allocator)
 			sc := &scopes[stack[len(stack) - 1]]
 			if len(f) >= 3 && card[0] == 'c' {

@@ -1,0 +1,16 @@
+* LMR33620C buck, 12 V to 5 V: its soft start
+.include "@MODELS@/LMR33620C_TRANS.lib"
+X1 0 boot in fb nc pg 0 0 sw vcc in in LMR33620C_TRANS PARAMS: MODE=0 FASTSS=1
+V1 in 0 12
+RPG pg vcc 100k
+CVCC vcc 0 1u
+CB boot sw 100n
+L1 sw out 4.7u
+CO out 0 44u
+RT out fb 100k
+RB fb 0 24.9k
+RL out 0 5
+RNC nc 0 1meg
+.tran 200n 60u uic
+.meas tran vo MAX V(out)
+.end

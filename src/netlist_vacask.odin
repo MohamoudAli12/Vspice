@@ -469,8 +469,7 @@ vacask_tran :: proc(nl: ^Netlist, f: []string, n: int, vb: ^Vacask_Build) -> str
 	if stop, ok := parse_eng(pos[1]); ok do vb.tran_stop = max(vb.tran_stop, stop)
 	a := fmt.tprintf("analysis tran%d tran step=%s stop=%s", n, vacask_value(pos[0]), vacask_value(pos[1]))
 	if len(pos) > 2 do a = tcat(a, " start=", vacask_value(pos[2]))
-	if len(pos) > 3 do a = tcat(a, " maxstep=", vacask_value(pos[3]))
-	else do a = tcat(a, MAXSTEP_MARK, vacask_value(pos[0])) // the step, or less (vacask_maxstep_filled)
+	a = tcat(a, " maxstep=", vacask_value(pos[3] if len(pos) > 3 else pos[0]))
 	if uic do a = tcat(a, " icmode=\"uic\"")
 	// the initial conditions: when the control block is written (vacask_ics_filled), as the
 	// subcircuits of the directives' X lines are translated after the analyses
@@ -669,7 +668,7 @@ vacask_control :: proc(b: ^strings.Builder, vb: ^Vacask_Build, ctrl_opts, ctrl_e
 		strings.write_byte(b, '\n')
 	}
 	for c in ctrl_opts do fmt.sbprintf(b, "  %s\n", c)
-	for c in vb.control do fmt.sbprintf(b, "  %s\n", vacask_ics_filled(vacask_maxstep_filled(c, if_logic), vb))
+	for c in vb.control do fmt.sbprintf(b, "  %s\n", vacask_ics_filled(c, vb))
 	for c in ctrl_extra do fmt.sbprintf(b, "  %s\n", c)
 	strings.write_string(b, "endc\n")
 	for l in vb.loads do if l == VSPICE_VSW_FILE do fmt.sbprintf(b, "\nembed \"%s\" <<<FILE\n%s>>>FILE\n", VSPICE_VSW_FILE, VSPICE_VSW_VA)
@@ -1677,6 +1676,60 @@ bs_smoothed :: proc(p, n, body: string) -> string {
 	return fmt.tprintf("    I(%s,%s) <+ (V(%s,%s) - (%s))/1e-3 + V(%s,%s)/1e6 + ddt(1e-6*V(%s,%s));\n", p, n, p, n, body, p, n, p, n)
 }
 
+// The differences "(a)-(b)" of the comparisons a<b, a>b … in Verilog-A code that read a voltage,
+// each once: 0 where the comparison changes.
+@(private = "file")
+va_comparisons :: proc(code: string) -> []string {
+	out := make([dynamic]string, context.temp_allocator)
+	// past the end of the operand at i, going by step: to a "," "?" ":" "&&" "||" "=" ";" or
+	// the bracket it is in
+	side :: proc(code: string, i, step: int) -> int {
+		depth := 0
+		k := i
+		for ; k >= 0 && k < len(code); k += step {
+			switch code[k] {
+			case '(', ')':
+				depth += 1 if (code[k] == '(') == (step > 0) else -1
+				if depth < 0 do return k
+			case ',', '?', ':', '&', '|', '=', ';':
+				if depth == 0 do return k
+			}
+		}
+		return k
+	}
+	for i in 1 ..< len(code) {
+		if code[i] != '<' && code[i] != '>' do continue
+		r := i + 2 if i + 1 < len(code) && code[i + 1] == '=' else i + 1
+		a := strings.trim_space(code[side(code, i - 1, -1) + 1:i])
+		b := strings.trim_space(code[r:side(code, r, 1)])
+		if len(a) > 0 && len(b) > 0 && (strings.contains(a, "V(") || strings.contains(b, "V(")) do add_unique(&out, tcat("(", a, ")-(", b, ")"))
+	}
+	return out[:]
+}
+
+// For a module with IF(): the time steps shortened toward each of its comparisons' changes, and
+// only there. VACASK runs these without rejecting a step for its error (tran_redofactor=0), so a
+// long step from still logic can leap over a whole pulse of it: TI's LMR36503 has the high side
+// turned off by a ~10 ns one-shot (its output went to the input), and the LMR33620C never
+// switched. The slope of the comparison's difference is the voltage of a node of its own
+// (vspice_s0 …, scaled down so that it is no error to step by), and the next step at most half
+// the time the difference has left to 0, and no less than IF_STEP. decl: the declarations;
+// code: the statements for the end of the analog block.
+@(private = "file")
+bs_events :: proc(body: string) -> (decl, code: string) {
+	if !strings.contains(body, "vspice_if(") do return "", ""
+	d, c := strings.builder_make(context.temp_allocator), strings.builder_make(context.temp_allocator)
+	for x, i in va_comparisons(body) {
+		fmt.sbprintf(&d, "  electrical vspice_s%d;\n", i)
+		fmt.sbprintf(&c, "    I(vspice_s%d) <+ V(vspice_s%d) - ddt(1e-15*(%s));\n", i, i, x)
+		fmt.sbprintf(&c, "    vspice_d = %s;\n    vspice_v = V(vspice_s%d)*1e15;\n", x, i)
+		fmt.sbprintf(&c, "    if (vspice_d*vspice_v < 0.0) $bound_step(max(%s, 0.5*abs(vspice_d/vspice_v)));\n", vacask_num(IF_STEP))
+	}
+	if strings.builder_len(d) == 0 do return "", ""
+	fmt.sbprintf(&d, "  real vspice_d, vspice_v;\n")
+	return strings.to_string(d), strings.to_string(c)
+}
+
 // Helpers every module has: SPICE's functions VA lacks, and the rounded ramp of the tables
 // (table_corners).
 @(private = "file")
@@ -1898,24 +1951,6 @@ vacask_top_ics :: proc(nl: ^Netlist, vb: ^Vacask_Build) {
 IC_MARK :: " \x01ic"
 @(private = "file")
 IC_UIC_MARK :: " \x01icuic"
-
-// The maxstep of an analysis line whose .tran gave none: its step, written when the control block
-// is, as whether the netlist has IF() sources is known only then.
-@(private = "file")
-MAXSTEP_MARK :: " \x01maxstep="
-
-// The analysis line with its own maxstep: the step, at most IF_MAXSTEP when if_logic.
-@(private = "file")
-vacask_maxstep_filled :: proc(line: string, if_logic: bool) -> string {
-	at := strings.index(line, MAXSTEP_MARK)
-	if at < 0 do return line
-	v0 := at + len(MAXSTEP_MARK)
-	end := strings.index_byte(line[v0:], ' ')
-	end = len(line) if end < 0 else v0 + end
-	v := line[v0:end]
-	if step, ok := parse_eng(v); if_logic && (!ok || step > IF_MAXSTEP) do v = vacask_num(IF_MAXSTEP)
-	return tcat(line[:at], " maxstep=", v, line[end:])
-}
 
 @(private = "file")
 vacask_ics_filled :: proc(line: string, vb: ^Vacask_Build) -> string {
@@ -2376,7 +2411,8 @@ vacask_behavioural :: proc(o: ^Vacask_Out, line: string) -> (string, string) {
 	pre, body = va_calls_unnested(va_divisions_guarded(pre), &depth), va_calls_unnested(va_divisions_guarded(body), &depth)
 	out := fmt.tprintf("    %s(%s,%s) <+ %s;\n", "V" if voltage else "I", p, n, body)
 	if voltage && kind != 'v' do out = fmt.tprintf("`ifdef %s\n%s`else\n%s`endif\n", BS_SMOOTH, bs_smoothed(p, n, body), out)
-	fmt.sbprintf(&o.va, "  real u;\n%s%s  analog begin\n%s%s  end\nendmodule\n", VSPICE_BS_FUNCS, va_func_copies(VSPICE_BS_FUNCS, depth), pre, out)
+	decl, events := bs_events(tcat(pre, body))
+	fmt.sbprintf(&o.va, "  real u;\n%s%s%s  analog begin\n%s%s%s  end\nendmodule\n", decl, VSPICE_BS_FUNCS, va_func_copies(VSPICE_BS_FUNCS, depth), pre, out, events)
 	add_unique(o.loads, VSPICE_BS_FILE)
 	add_unique(o.models, fmt.tprintf("model %s %s", module, module))
 	nodes := make([]string, len(m.nodes), context.temp_allocator)

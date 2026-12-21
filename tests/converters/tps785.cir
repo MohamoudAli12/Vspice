@@ -1,0 +1,12 @@
+* TPS785 regulator, 3.3 V from 4 V, enabled at 1 ms: its logic sits still for the rest
+.include "@MODELS@/tps785_trans.lib"
+X1 in 0 en nc out fb TPS785_TRANS
+V1 in 0 4
+V2 en 0 PWL(0 0 1m 0 1.001m 1)
+R1 out fb 1.8k
+R2 fb 0 1k
+C1 out 0 1u
+R3 out 0 3.3
+.tran 10u 10m
+.meas tran vo FIND V(out) AT=9m
+.end

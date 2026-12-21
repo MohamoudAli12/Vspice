@@ -114,6 +114,10 @@ are tagged by year and month, with a letter for each release in the month
 - Starting several Vspices at once no longer crashes one of them now and then
 - A damaged Lua plugin file is repaired; it made Vspice crash at every start
 - Two versions of Vspice can be used side by side with Lua blocks
+- ngspice: switches that are closed when off, in models such as voltage regulators
+- Xyce: `LIMIT()` takes its two limits in either order, as PSpice does
+- Xyce: model parameters named as Xyce's own variables (`FREQ`, `TEMP` …) on the continuation
+  lines of a `.param`
 - NetBSD: saving over a file no longer fails at times and leaves it empty. Building there needs
   Odin dev-2026-12 or later
 

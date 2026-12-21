@@ -222,6 +222,7 @@ editor: the one set by `:ui :editor` or `VSPICE_EDITOR`, else one Vspice finds.
 make            # vspice, with the Lua blocks' plugin built in
 make vet        # static checks, also for the Windows, macOS and BSD targets
 make test       # vet, unit tests and command-line tests
+make test-converters   # TI's converter models on Xyce and VACASK, those in your models folder
 make test-gui   # a smoke test of the window (uses xvfb-run when it is there)
 ```
 

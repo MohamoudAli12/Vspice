@@ -1,0 +1,25 @@
+* LM5158 boost 12 V to 24 V
+.include "@MODELS@/LM5158-Q1_TRANS.lib"
+X1 0 bias comp en 0 fb mode nc 0 0 pg rt ss sw sw sw vcc LM5158_TRANS PARAMS: FAST_HICCUP=1 SS=1 LM51581=0
+V1 in 0 12
+RBI in bias 1m
+REN in en 1k
+RM mode 0 1meg
+RNC nc 0 1meg
+RPG pg vcc 100k
+CV vcc 0 47n
+RT rt 0 9.09k
+CSS ss 0 220p
+RC comp c1 4.99k
+CC c1 0 10n
+CP comp 0 47p
+L1 in sw 1.5u
+D1 sw out DB
+.model DB D(IS=1e-8 N=1 RS=20m CJO=100p)
+CO out 0 10u
+RT1 out fb 230k
+RB1 fb 0 10k
+RL out 0 48
+.tran 200n 35u
+.meas tran vo MAX V(out)
+.end

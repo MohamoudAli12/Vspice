@@ -1,0 +1,16 @@
+* LMR50410 buck, 5 V from 12 V: its start
+.include "@MODELS@/LMR50410X_TRANS.lib"
+* (its .PARAM lines read vout and i_trans, which they do not define: Xyce stops there)
+.param vout=5 i_trans=1
+X1 cb in fb 0 sw in LMR50410X_TRANS PARAMS: MODE=1
+V1 in 0 12
+C1 in 0 2.2u
+R1 fb 0 22.1k
+R2 out fb 88.7k
+L1 sw out 4.7u
+C2 cb sw 0.1u
+C3 out 0 10u
+R3 out 0 5
+.tran 500n 60u uic
+.meas tran vo MAX V(out)
+.end

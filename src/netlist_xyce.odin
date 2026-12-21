@@ -99,15 +99,28 @@ xyce_fixups :: proc(text: string) -> string {
 	// depends on the solution and stops ("time step too small"). SMOOTHBSRC, Xyce's answer to
 	// it, puts a 1 ns RC after each behavioral source; and the trapezoidal rule still fails at
 	// those (the LMR50410 at 99 µs), Gear's method does not (within 1 % of ngspice's result, which
-	// steps over the jumps as they are). Not where the netlist chose its own. And a step ceiling
-	// where the .tran sets none (IF_MAXSTEP).
+	// steps over the jumps as they are). Not where the netlist chose its own.
+	// A step that leaps over a pulse of the logic is taken again only when its error counts:
+	// Xyce measures it against the largest signal of the circuit (NEWLTE=1), beside which a
+	// logic level is nothing, and TI's LMR33620C never switched. NEWLTE=3 measures each signal
+	// against itself, ABSTOL (10 mV) leaves out the nodes at 0, MASKIVARS the currents. The first
+	// step has no error to go by: IF_STEP at most.
+	// Of the first order (MAXORD=1): Xyce scales a step's error by its length over the steps
+	// before, so a short step after long ones passes whatever jumped in it, and the second
+	// order carries the jump on by a third into the next step. That took the capacitor of a
+	// latch in the LMR33620C from -2.6 V through -0.3 to +0.47 V: a fault that never was.
 	if fx.abm_if {
 		low := lower(out)
 		if !strings.contains(low, "smoothbsrc") do out = xyce_option_add(out, "device", "smoothbsrc=1", "IF() sources (logic gates): their jumps smoothed")
-		own_method := false
-		for l in split_lines(low) do if strings.has_prefix(l, ".options timeint") && strings.contains(l, "method") do own_method = true
-		if !fx.own_timeint && !own_method do out = xyce_option_add(out, "timeint", "method=gear", "IF() sources: Gear's method (the trapezoidal rule fails at their jumps)")
-		out = tran_maxstep_set(out, IF_MAXSTEP)
+		// (the netlist's own win: ".options method=trap" has become a timeint option here)
+		own := strings.builder_make(context.temp_allocator)
+		for l in split_lines(low) do if strings.has_prefix(l, ".options timeint") do strings.write_string(&own, l)
+		own_method := strings.contains(strings.to_string(own), "method=")
+		if !fx.own_timeint do for kv in ([?]string{"abstol=1e-2", "maskivars=1", "newlte=3", "maxord=1", "method=gear"}) {
+			if own_method && kv == "maxord=1" do continue
+			if !strings.contains(strings.to_string(own), kv[:strings.index_byte(kv, '=') + 1]) do out = xyce_option_add(out, "timeint", kv, "IF() sources: Gear's method, and each signal's error against itself, so that no pulse is stepped over")
+		}
+		out = tran_steps_set(out, IF_STEP)
 	}
 	// A device with its junction temperature a node (thermal.odin): its power, the product of a
 	// voltage and a current, in watts beside microvolts. Xyce's solver stops short at switching
@@ -528,7 +541,8 @@ xyce_reserved_params :: proc(text: string) -> string {
 	found := false
 	for r in XYCE_RESERVED do if strings.contains(low, r) do found = true
 	if !found do return text
-	lines := split_lines(text)
+	// (a .PARAM's names may be on its "+" lines: TI's LMR33620C, "+  freq=2100k")
+	lines := split_lines(cards_joined(text))
 	// where each is defined: "<scope>|<name>", the scope "" (the top level) or a subcircuit's name
 	defs := make(map[string]bool, 8, context.temp_allocator)
 	scope := make([dynamic]string, context.temp_allocator)

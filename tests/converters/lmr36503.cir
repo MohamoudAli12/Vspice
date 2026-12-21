@@ -1,0 +1,14 @@
+* LMR36503 buck, 3.3 V from 12 V: its soft start
+.include "@MODELS@/LMR36503RS3-Q1_TRANS.lib"
+X1 boot in 0 pg vcc sw vcc in out LMR36503RS3-Q1_TRANS PARAMS: STEADY_STATE=0 FASTSS=1
+V1 in 0 12
+CIN in 0 4.7u
+CBOOT boot sw 100n
+CVCC vcc 0 1u
+L1 sw out 22u
+COUT out 0 22u
+RL out 0 11
+RPG out pg 100k
+.tran 1u 400u uic
+.meas tran vo MAX V(out)
+.end

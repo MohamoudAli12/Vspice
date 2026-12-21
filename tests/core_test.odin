@@ -1542,17 +1542,65 @@ op_failed_hint :: proc(t: ^testing.T) {
 	testing.expect_value(t, C.op_failed_hint(vk, "control\n  analysis op1 op\nendc"), "")
 }
 
-// A step ceiling on a .tran that has none (Xyce with IF() sources).
+// The first step of a .tran at most 5 ns, and its step as the ceiling when it has none (Xyce with
+// IF() sources); a ceiling of its own stays.
 @(test)
-tran_maxstep_set :: proc(t: ^testing.T) {
-	testing.expect_value(t, C.tran_maxstep_set("* t\n.tran 1u 1m uic\n.end", 5e-9), "* t\n.tran 1u 1m 0 5n uic\n.end")
-	testing.expect_value(t, C.tran_maxstep_set(".TRAN 1u 1m 10u", 5e-9), ".TRAN 1u 1m 10u 5n")
-	testing.expect_value(t, C.tran_maxstep_set(".tran 1u 1m 0 20n", 5e-9), ".tran 1u 1m 0 20n") // its own
-	testing.expect_value(t, C.tran_maxstep_set(".tran 1m", 5e-9), ".tran 1m")
+tran_steps_set :: proc(t: ^testing.T) {
+	testing.expect_value(t, C.tran_steps_set("* t\n.tran 1u 1m uic\n.end", 5e-9), "* t\n.tran 5n 1m 0 1u uic\n.end")
+	testing.expect_value(t, C.tran_steps_set(".TRAN 1u 1m 10u", 5e-9), ".TRAN 5n 1m 10u 1u")
+	testing.expect_value(t, C.tran_steps_set(".tran 1u 1m 0 20n", 5e-9), ".tran 5n 1m 0 20n") // its own
+	testing.expect_value(t, C.tran_steps_set(".tran 1n 1u", 5e-9), ".tran 1n 1u 0 1n") // shorter already
+	testing.expect_value(t, C.tran_steps_set(".tran {ts} 1m", 5e-9), ".tran 5n 1m 0 {ts}")
+	testing.expect_value(t, C.tran_steps_set(".tran 1m", 5e-9), ".tran 1m")
+}
+
+// ngspice: a switch closed when off (TI's TPS785) written the other way round; one closed when
+// on, one without numbers, one with VT and VH, and a comment as they are.
+@(test)
+normally_closed_switches :: proc(t: ^testing.T) {
+	testing.expect_value(t, C.normally_closed_swapped("* t\n.MODEL S2 VSWITCH Roff=1e-6 Ron=1E6 Voff=0 Von=1m"), "* t\n.MODEL S2 VSWITCH(ron=1e-6 roff=1E6 von=0 voff=1m)")
+	testing.expect_value(t, C.normally_closed_swapped(".model S2 ISWITCH (ROFF=1\n* note\n+ RON=1k ION=1m IOFF=0)\nR1 a 0 1"), ".model S2 ISWITCH(ron=1 roff=1k ioff=1m ion=0)\nR1 a 0 1")
+	// a resistance left to its default: RON=1, ROFF=1e6
+	testing.expect_value(t, C.normally_closed_swapped(".model S2 VSWITCH(ROFF=0.1 VON=1 VOFF=0)"), ".model S2 VSWITCH(ron=0.1 voff=1 von=0 roff=1)")
+	kept := []string{
+		".MODEL S1 VSWITCH Roff=1e6 Ron=120 Voff=0.0V\n+ Von=1m",
+		".model S1 VSWITCH(Roff={a} Ron={b} Voff=0 Von=1)",
+		".model S1 VSWITCH(Roff=1 Ron=1k VT=1 VH=0)",
+		"* .model S1 VSWITCH(Roff=1 Ron=1k Voff=0 Von=1)",
+	}
+	for k in kept do testing.expect_value(t, C.normally_closed_swapped(k), k)
+}
+
+// LIMIT with its limits in either order, over a card's "+" lines too; a card with nothing to
+// rewrite keeps its lines. A .PARAM named as Xyce's own variable on a "+" line renamed.
+@(test)
+cards_over_lines :: proc(t: ^testing.T) {
+	text := "* t\nE1 y 0 VALUE {LIMIT(V(a)*\n+ {b/c}, 10,-10)}\n.PARAM b=1\n+ c=2\n.end"
+	want := "* t\nE1 y 0 VALUE {max(min((V(a)* {b/c}),max((10),(-10))),min((10),(-10)))}\n.PARAM b=1\n+ c=2\n.end"
+	testing.expect_value(t, C.sim_funcs_rewritten(text, .Xyce), want)
+	x := C.xyce_fixups("* t\n.PARAM cramp=3p\n+ freq=2100k\nE1 y 0 VALUE {cramp*freq}\nR1 y 0 1k\n.end")
+	testing.expect(t, strings.contains(x, "freq_=2100k") && strings.contains(x, "{cramp*freq_}"), x)
+}
+
+// Xyce with IF() sources: its settings, each left out where the netlist has its own.
+@(test)
+xyce_if_options :: proc(t: ^testing.T) {
+	build :: proc(options: string) -> string {
+		return C.xyce_fixups(strings.concatenate({"* t\nV1 a 0 1\nE1 y 0 VALUE {IF(V(a) > 0.5, 1, 0)}\nR1 y 0 1k\n", options, ".tran 1u 1m\n.end"}, context.temp_allocator))
+	}
+	x := build("")
+	testing.expect(t, strings.contains(x, ".options timeint method=gear maxord=1 newlte=3 maskivars=1 abstol=1e-2"), x)
+	testing.expect(t, strings.contains(x, ".tran 5n 1m 0 1u"), x)
+	x = build(".options abstol=1u\n")
+	testing.expect(t, strings.contains(x, "abstol=1u") && !strings.contains(x, "abstol=1e-2") && strings.contains(x, "newlte=3"), x)
+	x = build(".options method=trap\n")
+	testing.expect(t, strings.contains(x, "method=trap") && !strings.contains(x, "gear") && !strings.contains(x, "maxord"), x)
+	x = build(".options timeint method=gear\n")
+	testing.expect(t, !strings.contains(x, "newlte"), x)
 }
 
 // VACASK with IF() sources: the behavioural voltage sources as Xyce's SMOOTHBSRC (a latch's
-// operating point), divisors that never reach 0, and a step of 5 ns at most.
+// operating point), divisors that never reach 0, and shorter steps only toward the comparisons.
 @(test)
 vacask_if_logic :: proc(t: ^testing.T) {
 	setup()
@@ -1570,7 +1618,14 @@ vacask_if_logic :: proc(t: ^testing.T) {
 	testing.expect(t, strings.contains(nv.text, "    I(n0,n1) <+ (V(n0,n1) - (vspice_if(V(n2)>0.5,1.0,V(n0))))/1e-3 + V(n0,n1)/1e6 + ddt(1e-6*V(n0,n1));"), nv.text)
 	// a guard in a guard: its own copy (va_calls_unnested); a number is no divisor to guard
 	testing.expect(t, strings.contains(nv.text, "V(n0,n1) <+ 1.0/vspice_nz(V(n2))+V(n2)/2.0+2.0/vspice_nz((1.0+V(n2)/vspice_nz_2(V(n3))));"), nv.text)
-	testing.expect(t, strings.contains(nv.text, "analysis tran1 tran step=1e-06 stop=0.001 maxstep=5e-09"), nv.text)
+	testing.expect(t, strings.contains(nv.text, "analysis tran1 tran step=1e-06 stop=0.001 maxstep=1e-06"), nv.text)
+	testing.expect(t, strings.contains(nv.text, "    vspice_d = (V(n2))-(0.5);\n    vspice_v = V(vspice_s0)*1e15;\n    if (vspice_d*vspice_v < 0.0) $bound_step(max(5e-09, 0.5*abs(vspice_d/vspice_v)));\n"), nv.text)
+	testing.expect_value(t, strings.count(nv.text, "$bound_step("), 1) // none for E2, without IF()
+	// each comparison of a && and in an IF() in an IF(), a repeated one once
+	nv = build(`E1 q 0 VALUE {IF(V(s) > 0.5 & V(a,b) <= V(c)*2, IF(V(s) > 0.5, 1, 2), 0)}\nR1 q 0 1k\nR2 a b 1k\nR3 b c 1k\nR4 c 0 1k\n.tran 1u 1m 0 20n`)
+	testing.expect_value(t, strings.count(nv.text, "$bound_step("), 2)
+	testing.expect(t, strings.contains(nv.text, "vspice_d = (V(n3,n4))-(V(n5)*2.0);") || strings.contains(nv.text, "vspice_d = (V(n3,n4))-(V(n5)*2);"), nv.text)
+	testing.expect(t, strings.contains(nv.text, "maxstep=2e-08"), nv.text) // its own
 	// without IF(): the ideal sources, the step as the maxstep
 	nv = build(`E2 f 0 VALUE {V(s)/2}\nR2 f 0 1k\n.tran 1u 1m`)
 	testing.expect(t, !strings.contains(nv.text, "`define VSPICE_SMOOTH"), nv.text)

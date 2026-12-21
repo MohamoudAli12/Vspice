@@ -25,6 +25,7 @@
 #   make vet          the compiler's checks for unused and shadowed names (all platforms, the BSDs too)
 #   make test-unit    unit tests (tests/*.odin, `odin test`)
 #   make test-cli     end-to-end tests of the built binary (needs ngspice on the PATH)
+#   make test-converters  TI's converter models on Xyce and VACASK, where installed
 #   make test-gui     GUI smoke test on a virtual display (Linux, needs xvfb-run)
 #   make plugin       the Lua blocks' plugin (build/vspice_lua.osdi; Vspice embeds it)
 #   make clean        remove the built binary
@@ -80,7 +81,7 @@ PLUGIN_SRC := $(wildcard src/lua_plugin/*.odin) $(wildcard src/lua_plugin/*/*.od
 # what every build of Vspice or its tests needs first
 BUILD_DEP  := $(PLUGIN) $(BSD_LIBS)
 
-.PHONY: all debug install uninstall clean test vet test-unit test-cli test-gui built plugin
+.PHONY: all debug install uninstall clean test vet test-unit test-cli test-gui test-converters built plugin
 
 all: vspice
 
@@ -156,6 +157,10 @@ test-unit: $(BUILD_DEP)
 
 test-cli: built
 	tests/cli_test.sh ./vspice
+
+# TI's converter models on Xyce and VACASK (those in the models folder)
+test-converters: built
+	tests/converter_test.sh ./vspice
 
 test-gui: built
 	tests/gui_smoke.sh ./vspice

@@ -231,14 +231,26 @@ funcs_to_rewrite :: proc(cards: []string, target: Func_Target) -> bool {
 // and for Xyce a B source's expression with a ternary in braces (Xyce reads ?: only there), its
 // ":" spaced (Xyce reads "a?b:c" with b a parameter as a name b:c).
 sim_funcs_rewritten :: proc(text: string, target: Func_Target) -> string {
-	own := defined_funcs(split_lines(text))
+	lines := split_lines(text)
+	own := defined_funcs(lines)
 	b := strings.builder_make(context.temp_allocator)
-	for l, n in split_lines(text) {
+	for k := 0; k < len(lines); {
+		n, l := k, lines[k]
 		if n > 0 do strings.write_byte(&b, '\n')
 		t := strings.trim_left_space(l)
+		k += 1
 		if n == 0 || strings.has_prefix(t, "*") || strings.has_prefix(lower(t), ".func") {
 			strings.write_string(&b, l)
 			continue
+		}
+		// a card over several lines as one when it has a call to rewrite, whose arguments may be
+		// on two of them (TI's LMR33620C: "LIMIT(V(a)*" / "+ {b/c}, 10,-10)")
+		if m := card_end(lines, n, proc(l: string) -> string {return strings.trim_space(l)}); m > n + 1 {
+			card := card_joined(lines[n:m])
+			if expr_funcs_rewritten(card, target, own) != card {
+				l = card
+				k = m
+			}
 		}
 		out := expr_funcs_rewritten(l, target, own)
 		if target == .Xyce && strings.contains_rune(out, '?') do out = xyce_ternary_braced(out)
