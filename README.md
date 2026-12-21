@@ -27,9 +27,9 @@ make install    # into ~/.local/bin
 
 On FreeBSD, OpenBSD and NetBSD, build with GNU make (`gmake`, `gmake install`). The first build
 downloads and builds raylib, which needs curl, clang and the X11 headers (on FreeBSD: `pkg install
-gmake curl libX11 libXrandr libXinerama libXcursor libXi libXext xorgproto`). OpenBSD needs
-version 7.8 or later and Odin dev-2026-12 or later; before building, put your user in the
-`staff` login class (`usermod -L staff you`, then log in again) and run
+gmake curl libX11 libXrandr libXinerama libXcursor libXi libXext xorgproto`). NetBSD and
+OpenBSD need Odin dev-2026-12 or later. OpenBSD must be version 7.8 or later; before building
+there, put your user in the `staff` login class (`usermod -L staff you`, then log in again) and run
 `ulimit -d "$(ulimit -H -d)"`.
 
 You also need a simulator: [ngspice](https://ngspice.sourceforge.io),

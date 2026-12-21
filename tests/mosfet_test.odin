@@ -225,9 +225,10 @@ sheet_keeps_its_pictures :: proc(t: ^testing.T) {
 	C.write_text(C.path_join(dir, "g.png"), a)
 	C.write_text(C.path_join(dir, "two", "g.png"), b)
 	C.write_text(C.path_join(dir, "notes.png"), "not a picture")
+	g := C.edn_quoted(C.path_join(dir, "g.png")) // Windows' paths have backslashes
 	s, err := C.sheet_from_edn(C.tcat(`{:vspice-datasheet 1 :device :mosfet :name "P" :curves [
-		{:kind :ciss :graph 1 :points [] :image {:file "`, C.path_join(dir, "g.png"), `"}}
-		{:kind :coss :graph 1 :points [] :image {:file "`, C.path_join(dir, "g.png"), `"}}
+		{:kind :ciss :graph 1 :points [] :image {:file `, g, `}}
+		{:kind :coss :graph 1 :points [] :image {:file `, g, `}}
 		{:kind :output :points [] :image {:file "two/g.png" :x [1 2 3 4]}}
 		{:kind :zth :points [] :image {:file "gone.png"}}
 		{:kind :bv-tj :points [] :image {:file "notes.png"}}]}`))

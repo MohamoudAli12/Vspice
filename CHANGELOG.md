@@ -111,6 +111,8 @@ are tagged by year and month, with a letter for each release in the month
 - Leakage in models from datasheets no longer grows without limit at high temperatures
 - Xyce: `.op` gives the current of every part, not only of the sources
 - A part dragged, pasted or rotated onto a wire is no longer shorted by it
+- NetBSD: saving over a file no longer fails at times and leaves it empty. Building there needs
+  Odin dev-2026-12 or later
 
 ---
 

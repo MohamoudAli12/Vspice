@@ -2228,7 +2228,7 @@ check "datasheet symbol: TA"    "$bin" --list symbols DEMOJA_TH ':pins ["D" "G" 
 sed 's/"DEMOFET"/"DEMORE"/' "$mth" > "$work/demore.datasheet.edn"
 "$bin" --datasheet-model "$work/demore.datasheet.edn" --import >/dev/null 2>&1
 check "datasheet symbol: TC"    "$bin" --list symbols DEMORE_TH ':pins ["D" "G" "S" "TJ" "TC"]'
-sed -i 's/:rthjc/:rthja/' "$work/demore.datasheet.edn"
+sed 's/"DEMOFET"/"DEMORE"/; s/:rthjc/:rthja/' "$mth" > "$work/demore.datasheet.edn"
 "$bin" --datasheet-model "$work/demore.datasheet.edn" --import >/dev/null 2>&1
 check "datasheet symbol: now TA" "$bin" --list symbols DEMORE_TH ':pins ["D" "G" "S" "TJ" "TA"]'
 sed 's/DEMOFET_TH/DEMOJA_TH/g' "$work/thprobe.edn" > "$work/japrobe.edn"
@@ -2572,7 +2572,8 @@ if ! command -v cygpath >/dev/null 2>&1; then
 		mcp_call 1 list '{"what":"simulators"}'
 		sleep 1
 		cp "$bin" "$work/prog/vspice.new"
-		touch -d '-5 seconds' "$work/prog/vspice.new" # not one being written
+		# an old time: not one being written (-t: touch -d's relative times are GNU's only)
+		touch -t 202001010000 "$work/prog/vspice.new"
 		mv "$work/prog/vspice.new" "$work/prog/vspice"
 		mcp_call 2 list '{"what":"simulators"}'
 	} | "$work/prog/vspice" --mcp 2>&1)

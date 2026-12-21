@@ -189,6 +189,9 @@ jobs:
           - name: netbsd-x86_64
             os: netbsd
             version: "11.1"
+            # Odin before dev-2026-12 fails to open some files that exist for writing there,
+            # after emptying them (F_GETPATH finds no path when the name is not cached)
+            odin: dev-2026-12
             install: sudo pkgin -y install git gmake bash curl bison flex llvm clang
     defaults:
       run:
