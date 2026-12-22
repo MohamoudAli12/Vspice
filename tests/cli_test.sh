@@ -2738,6 +2738,16 @@ if command -v ngspice >/dev/null 2>&1; then
 	check "meas: a sweep going down" "$bin" --text --run "$work/down.edn" "measure x = -2"
 fi
 
+# .four (Vspice's, on every simulator), WHEN and PARAM: a diode clipping a sine (SINE: Xyce's SIN)
+one_text "$work/clip.edn" "V2 a 0 SINE(0 1 1k)\nR2 a b 1k\nD2 b 0 DX\n.model DX D\n.tran 10u 5m\n.four 1k V(b)\n.meas tran t1 WHEN V(a)=0.5 RISE=2\n.meas tran r PARAM='t1*1000'"
+for sim in ngspice:ngspice xyce:Xyce vacask:vacask; do
+	command -v "${sim#*:}" >/dev/null 2>&1 || continue
+	out=$("$bin" --text --run "$work/clip.edn" --sim "${sim%%:*}" 2>&1)
+	check_text "four: THD on ${sim%%:*}"   "measure V(b) = THD 13.5" "$out"
+	check_text "meas: WHEN on ${sim%%:*}"  "measure t1 = 1.083 ms" "$out"
+	check_text "meas: PARAM on ${sim%%:*}" "measure r = 1.083" "$out"
+done
+
 # .asc files: UTF-8 (LTspice 24), tabs between the fields, a negative rotation
 printf 'Version 4\nSHEET 1 880 680\nSYMBOL cap 0 0 R-90\nSYMATTR InstName C1\nSYMATTR Value 4.7\302\265\nTEXT\t0\t200\tLeft\t2\t!.tran 1m\n' >"$work/u8.asc"
 "$bin" --import-asc "$work/u8.asc" "$work/u8.edn" >/dev/null 2>&1

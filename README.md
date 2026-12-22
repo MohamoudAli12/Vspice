@@ -134,7 +134,7 @@ Lua blocks run on ngspice (44 or later) and VACASK, on Linux, macOS and Windows.
 
 ## How Vspice differs from a plain SPICE front end
 
-- **The same results on every simulator.** `.plot`, `.meas`, `.step` and `.fra` are handled by
+- **The same results on every simulator.** `.plot`, `.meas`, `.four`, `.step` and `.fra` are handled by
   Vspice, so one schematic gives the same plots and numbers on ngspice, Xyce and VACASK.
 - **One schematic, three simulators.** Vspice writes each simulator's netlist, including PSpice
   and LTspice models.

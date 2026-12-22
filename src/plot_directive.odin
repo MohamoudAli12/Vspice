@@ -37,13 +37,13 @@ card_args :: proc(l, card: string) -> (args: string, ok: bool) {
 	n := 0 // the card's own word (not .plots and the like); .measure is .meas
 	for n < len(t) && t[n] != ' ' && t[n] != '\t' do n += 1
 	cmd := lower(t[:n])
-	if cmd != card && !(cmd == ".measure" && card == ".meas") do return "", false
+	if cmd != card && !(cmd == ".measure" && card == ".meas") && !(cmd == ".fourier" && card == ".four") do return "", false
 	return strings.trim_space(t[n:]), true
 }
 
-// A line of a card Vspice handles itself (.plot, .meas, .step, .fra): kept out of the simulator's netlist.
+// A line of a card Vspice handles itself (.plot, .meas, .four, .step, .fra): kept out of the simulator's netlist.
 vspice_card_line :: proc(l: string) -> bool {
-	for c in ([?]string{".plot", ".meas", ".step", ".fra"}) {
+	for c in ([?]string{".plot", ".meas", ".four", ".step", ".fra"}) {
 		if _, ok := card_args(l, c); ok do return true
 	}
 	return false
@@ -241,11 +241,12 @@ pc_primary :: proc(c: ^Plot_Check) {
 	}
 	inner := c.src[open + 1:end - 1]
 	lname := lower(name)
+	_, short := voltage_shorthand(lname)
 	switch {
-	case lname == "v":
+	case lname == "v" || short:
 		parts := strings.split(inner, ",", context.temp_allocator)
 		if len(parts) > 2 {
-			pc_fail(c, "V() takes one net or two nets. Correct: V(out) or V(a,b)")
+			pc_fail(c, fmt.tprintf("%s() takes one net or two nets. Correct: %s(out) or %s(a,b)", name, name, name))
 			return
 		}
 		for p in parts {
@@ -268,7 +269,7 @@ pc_primary :: proc(c: ^Plot_Check) {
 		c.pos = end
 	case:
 		if !is_func(lname) {
-			pc_fail(c, fmt.tprintf("unknown function \"%s()\". Functions: abs sqrt db mag ph re im ln log10 exp sin cos tan atan d min max int if. Correct: db(V(out))", name))
+			pc_fail(c, fmt.tprintf("unknown function \"%s()\". Functions: abs sqrt db mag ph re im ln log10 exp sin cos tan atan d min max int if, and vdb vp vm vr vi of a net. Correct: db(V(out))", name))
 			return
 		}
 		c.pos = open + 1

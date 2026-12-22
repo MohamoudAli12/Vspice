@@ -346,16 +346,17 @@ parse_primary :: proc(p: ^Parser) -> Expr_Val {
 		}
 		inner := p.src[p.pos + 1:end - 1]
 		lname := lower(name)
-		// probes
-		if lname == "v" {
+		// probes (VDB(out): db(V(out)) …)
+		fn, short := voltage_shorthand(lname)
+		if lname == "v" || short {
 			p.pos = end
 			parts := strings.split(inner, ",", context.temp_allocator)
 			a := probe_voltage(p, strings.trim_space(parts[0]))
 			if len(parts) > 1 {
 				b := probe_voltage(p, strings.trim_space(parts[1]))
-				return binop(p, a, b, '-')
+				a = binop(p, a, b, '-')
 			}
-			return a
+			return call_func(p, fn, {a}) if short else a
 		}
 		if len(lname) >= 1 && lname[0] == 'i' && !is_func(lname) && lname != "if" {
 			p.pos = end
@@ -386,6 +387,19 @@ parse_primary :: proc(p: ^Parser) -> Expr_Val {
 
 @(private = "file")
 FUNCS := [?]string{"abs", "sqrt", "exp", "ln", "log", "log10", "db", "mag", "ph", "phase", "re", "real", "im", "imag", "sin", "cos", "tan", "atan", "d", "min", "max", "int", "if"}
+
+// SPICE's voltages through a function: VDB(out) is db(V(out)), VP phase, VM magnitude, VR and VI
+// the real and imaginary parts. The function of one (lower case), ok = false for another name.
+voltage_shorthand :: proc(lname: string) -> (fn: string, ok: bool) {
+	switch lname {
+	case "vdb": return "db", true
+	case "vp": return "ph", true
+	case "vm": return "mag", true
+	case "vr": return "re", true
+	case "vi": return "im", true
+	}
+	return "", false
+}
 
 is_func :: proc(n: string) -> bool {
 	for f in FUNCS do if f == n do return true

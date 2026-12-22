@@ -40,7 +40,7 @@ Netlist :: struct {
 	xyce_print_raw: bool,
 	xyce_noise_only: bool, // a Xyce netlist whose only analysis is .noise (Xyce runs just that one)
 	plot_traces: []string, // the expressions of the .plot directives: shown after the run
-	meas_lines:  []string, // the arguments of the .meas directives: measured after the run
+	meas_lines:  []string, // the arguments of the .meas directives, and the .four lines (FOUR_CARD …): measured after the run
 	steps:       []Step_Value, // the .step values: one simulator run each
 	has_fra:     bool, // a .fra line, right or wrong (its own errors say what is wrong)
 	fra:         Fra_Run, // a .fra: one simulator run per frequency (its slices temporary)
@@ -65,7 +65,11 @@ netlist_build :: proc(s: ^Schematic, sim: ^Simulator_Def, title: string, base_di
 	nl.plot_traces = plot_requests(s, sim)
 	plot_validate(&nl, s)
 	names_check(&nl, s, sim)
-	nl.meas_lines = card_lines(s, sim, ".meas")
+	// the .four lines among them, marked (meas_items)
+	meas := make([dynamic]string, context.temp_allocator)
+	append(&meas, ..card_lines(s, sim, ".meas"))
+	for args in card_lines(s, sim, ".four") do append(&meas, tcat(FOUR_CARD, args))
+	nl.meas_lines = meas[:]
 	meas_check(&nl, s)
 	step_check(&nl, sim, card_lines(s, sim, ".step"), card_lines(s, sim, ".temp"))
 	analysis_check(&nl, s, sim)
@@ -338,6 +342,28 @@ analysis_check :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def) {
 			append(&nl.errors, fmt.tprintf(".dc \"%s\": needs a source, a start, a stop and a step. %s", strings.trim_space(args), DC_CORRECT))
 		}
 	}
+	// the analyses only ngspice has: said here, not as the simulator's "no analysis"
+	if sim_is_ngspice(sim) do return
+	name := "VACASK" if sim.dialect == .Vacask else "Xyce" if sim_is_xyce(sim) else ""
+	if len(name) == 0 do return
+	for a in NGSPICE_ONLY_ANALYSES {
+		for args in card_lines(s, sim, a.card) {
+			// Xyce's own .sens: .sens objfunc={V(out)} param=R1:R
+			if a.card == ".sens" && name == "Xyce" && strings.contains(lower(args), "objfunc") do continue
+			append(&nl.errors, fmt.tprintf("%s \"%s\": %s has no %s. Correct: run it on ngspice, or %s", a.card, strings.trim_space(args), name, a.what, a.instead))
+		}
+	}
+}
+
+// The analyses ngspice runs and Xyce and VACASK do not (Xyce's .sens has a syntax of its own),
+// with what can be used instead.
+NGSPICE_ONLY_ANALYSES :: [?]struct {
+	card, what, instead: string,
+}{
+	{".tf", "DC transfer function (.tf)", "a .dc sweep of the source (the slope of V(out) is the gain)"},
+	{".pz", "pole-zero analysis (.pz)", "an .ac sweep"},
+	{".disto", "small-signal distortion analysis (.disto)", ".four on a .tran (the harmonics and THD)"},
+	{".sens", "sensitivity analysis in ngspice's form (.sens V(out))", "on Xyce: .sens objfunc={V(out)} param=R1:R with .dc or .ac"},
 }
 
 // A frequency sweep's fields, "dec 100 1k 1G": what is wrong with them ("" for nothing).

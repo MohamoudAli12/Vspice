@@ -119,7 +119,7 @@ MCP_TOOLS := [?]Mcp_Tool {
 		{name = "name", need = true, desc = "the net's name (out, vin …)"},
 		P_AT, P_TO,
 	}},
-	{name = "add_directive", cmd = "--add", desc = "Adds a SPICE directive: an analysis (.tran 10u 3m, .ac dec 20 10 1meg, .dc V1 0 5 0.1, .op, .noise), .meas, .param, .step, .include, .plot V(out) … Vspice handles .meas, .plot, .step and .fra itself, in its own syntax: call check_schematic after adding one, it reports mistakes with the correct form.", params = {
+	{name = "add_directive", cmd = "--add", desc = "Adds a SPICE directive: an analysis (.tran 10u 3m, .ac dec 20 10 1meg, .dc V1 0 5 0.1, .op, .noise), .meas, .four 1k V(out) (harmonics and THD), .param, .step, .include, .plot V(out) … Vspice handles .meas, .four, .plot, .step and .fra itself, in its own syntax: call check_schematic after adding one, it reports mistakes with the correct form.", params = {
 		P_FILE, {fixed = "directive"},
 		{name = "text", need = true, desc = "the directive's text (several lines allowed)"},
 		P_AT,

@@ -132,8 +132,8 @@ fmt_eng :: proc(v: f64, unit := "", digits := 4, allocator := context.temp_alloc
 	a := abs(v)
 	e := int(math.floor(math.log10(a) / 3))
 	e = clamp(e, -6, 4)
-	// dB, dBV, dBA, °: no prefix. A slope of them (dB/Hz, °/Hz) is an ordinary unit and has one.
-	log_unit := (strings.has_prefix(unit, "dB") || unit == "°") && !strings.contains(unit, "/") && !strings.contains(unit, "·")
+	// dB, dBV, dBA, °, %: no prefix. A slope of them (dB/Hz, °/Hz) is an ordinary unit and has one.
+	log_unit := (strings.has_prefix(unit, "dB") || unit == "°" || unit == "%") && !strings.contains(unit, "/") && !strings.contains(unit, "·")
 	if log_unit do e = 0
 	m := v / math.pow(10, f64(e * 3))
 	am := abs(m)
@@ -148,7 +148,8 @@ fmt_eng :: proc(v: f64, unit := "", digits := 4, allocator := context.temp_alloc
 	}
 	num: string
 	// (past the largest and smallest prefix: with an exponent)
-	if am = abs(m); am >= 1e6 || am < 1e-3 do num = fmt.tprintf("%.*g", digits, m)
+	// (a percent below 1: its significant digits, 0.0123 %)
+	if am = abs(m); am >= 1e6 || am < 1e-3 || (unit == "%" && am < 1) do num = fmt.tprintf("%.*g", digits, m)
 	else do num = fmt.tprintf("%.*f", dec, m)
 	if strings.contains(num, ".") && !strings.contains(num, "e") {
 		num = strings.trim_right(num, "0")

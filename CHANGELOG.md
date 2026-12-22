@@ -37,6 +37,14 @@ are tagged by year and month, with a letter for each release in the month
 - A schematic changed by another program is reloaded in its tab, with the results of runs made
   outside the window; undo goes back, and Vspice asks first when the tab has unsaved changes
 - `.meas tran NAME FREQ EXPR` measures a waveform's frequency
+- `.four FREQ [NHARMONICS] [NPERIODS] EXPR …` (or `.fourier`): the THD and harmonics of a
+  transient, the same on ngspice, Xyce and VACASK, in the *Measurements* table: a row with the
+  THD and fundamental, the DC value, and each harmonic's magnitude, phase and percentage of the
+  fundamental; with `.step`, rows for each run, and the THD's spread over a Monte Carlo run
+- `.meas` reads more forms: `WHEN EXPR=VALUE` or `WHEN V(a)=V(b)` (the time of a crossing),
+  `FIND … WHEN …`, `DERIV … AT=` or `WHEN …` (a slope), `PARAM='EXPR'` (from the measurements
+  above it by their names), `TD=` and `RISE/FALL/CROSS=LAST`
+- `vdb()`, `vp()`, `vm()`, `vr()` and `vi()` of a net (or `V(a,b)`) in `.plot`, `.meas` and traces
 - Command line: `--trace` gives a transient's frequency, and `--from`/`--to` limit it to a part
   of the run; `--set-panes` sets the waveform panes saved with a schematic; `--lua-template`
   prints a new Lua block's code; `--list symbols` takes a text to search for
@@ -92,6 +100,10 @@ are tagged by year and month, with a letter for each release in the month
 - The built-in file browser stays fast in folders with thousands of files
 
 ### Fixed
+- Xyce: `SINE(…)` sources run (written as `SIN`), and a `.print` no longer stops the run: it is
+  left out with a warning, on VACASK too
+- `.tf`, `.pz`, `.disto` and `.sens` (ngspice's form) on Xyce or VACASK stop with an error that
+  says to run them on ngspice, instead of a run with no results
 - Opening a source written without brackets (`PWL 1m 0 1.001m 1`, `DC 1 SIN 0 1 1k AC 1`) in
   the part editor and pressing OK no longer cuts its value down to the function's name; `SINE(…)`
   and PWL's `r=`/`td=` after its brackets are read too

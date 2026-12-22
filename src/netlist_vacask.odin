@@ -411,6 +411,7 @@ vacask_directives :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, vb: 
 		case ".option", ".options", ".opt", ".opts":
 			vacask_options(nl, t, &vb.user_opts)
 		case ".save": // read below
+		case ".print": append(&nl.warnings, tcat("VACASK: \"", t, PRINT_LEFT_OUT))
 		case:
 			append(&nl.warnings, fmt.tprintf("VACASK: \"%s\" is ignored (put VACASK lines in a directive starting with #vacask)", t))
 		}

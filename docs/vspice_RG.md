@@ -8,7 +8,7 @@ Contents
 
 1. [Overview](#1-overview)
 2. [Directives](#2-directives):
-   [`.plot`](#21-plot), [`.meas`](#22-meas), [`.step`](#23-step),
+   [`.plot`](#21-plot), [`.meas`](#22-meas) and [`.four`](#four), [`.step`](#23-step),
    [Monte Carlo and worst case](#24-monte-carlo-and-worst-case), [`.noise`](#25-noise),
    [`.fra`](#26-fra-and-the-fra-part)
 3. [Trace expressions](#3-trace-expressions):
@@ -38,13 +38,14 @@ Contents
 ## 1 Overview
 
 Vspice reads the SPICE directives of a schematic: the text items whose *directive* flag is set.
-Most go to the simulator unchanged. Four are Vspice's own, and give the same results on every
+Most go to the simulator unchanged. Five are Vspice's own, and give the same results on every
 simulator:
 
 | Directive | Purpose |
 |---|---|
 | `.plot` | Show traces after every run |
 | `.meas` | Measure results |
+| `.four` | Harmonics and THD of a transient |
 | `.step` | Sweep a parameter or the temperature |
 | `.fra` | Loop gain of a feedback loop |
 
@@ -106,9 +107,12 @@ A message names the problem and gives a correct form:
 ```
 .meas tran|ac|dc NAME MAX|MIN|AVG|RMS|PP|INTEG EXPR [FROM=x] [TO=x]
 .meas tran NAME FREQ EXPR [FROM=x] [TO=x]
-.meas tran|ac|dc NAME FIND EXPR AT=x
+.meas tran|ac|dc NAME FIND|DERIV EXPR AT=x
+.meas tran|ac|dc NAME FIND|DERIV EXPR WHEN EXPR=v [RISE=n|FALL=n|CROSS=n] [TD=x] [FROM=x] [TO=x]
+.meas tran|ac|dc NAME WHEN EXPR=v [RISE=n|FALL=n|CROSS=n] [TD=x] [FROM=x] [TO=x]
 .meas tran|ac|dc NAME TRIG EXPR VAL=v [RISE=n|FALL=n|CROSS=n]
                       TARG EXPR VAL=v [RISE=n|FALL=n|CROSS=n]
+.meas tran|ac|dc NAME PARAM='EXPR'
 ```
 
 Measures the results of a run. The results appear in the status bar, the viewer's
@@ -126,7 +130,14 @@ Measures the results of a run. The results appear in the status bar, the viewer'
   an error.
 - `TRIG … TARG` gives the x from the trigger's crossing of its `VAL` to the target's. `RISE=n`,
   `FALL=n` or `CROSS=n` picks the n-th rising, falling or any crossing; without one, the first.
-  The target is searched after the trigger.
+  `LAST` in place of `n` picks the last one. The target is searched after the trigger.
+- `WHEN EXPR=v` gives the x where the expression crosses `v`, picked the same way. The value can
+  be another expression: `WHEN V(a)=V(b)`. `TD=x` skips the crossings before `x`; `FROM` and `TO`
+  limit the search.
+- `FIND … WHEN` gives the expression's value where the condition is met; `DERIV` gives its
+  slope (at `AT=x`, or where the condition is met).
+- `PARAM='EXPR'` computes a result from the measurements above it, by their names:
+  `PARAM='vmax/vmin'`. In a `.step` run each run's own results are used.
 - A complex value is measured by its magnitude. Use `db()` or `ph()` for another quantity.
 
 ```
@@ -135,9 +146,42 @@ Measures the results of a run. The results appear in the status bar, the viewer'
 .meas tran v2us FIND V(out) AT=2u
 .meas tran fosc FREQ V(out) FROM=1m TO=2m
 .meas tran tdelay TRIG V(in) VAL=0.5 RISE=1 TARG V(out) VAL=0.5 RISE=1
+.meas tran t50 WHEN V(out)=2.5 RISE=1
+.meas tran vlast FIND V(in) WHEN V(out)=2.5 FALL=LAST
+.meas tran slew DERIV V(out) AT=1u
+.meas tran ratio PARAM='vmax/vavg'
 ```
 
-Not supported: the `WHEN` and `DERIV` forms.
+### `.four`
+
+```
+.four FREQ [NHARMONICS] [NPERIODS] EXPR [EXPR …]
+.fourier FREQ …
+```
+
+Fourier analysis of a transient: the harmonics of `FREQ` and the total harmonic distortion of
+each expression, over the last `NPERIODS` periods of the run (1 by default; `-1`: every whole
+period the run has). `NHARMONICS` is the number of harmonics after the fundamental (9 by
+default). The outputs are separated by spaces or commas, and any trace expression works:
+`V(out)`, `I(R1)`, `V(a,b)`.
+
+- The THD is the square root of the sum of the squares of harmonics 2 and up, over the
+  fundamental, in percent.
+- The results are in the waveform viewer's **Measurements** table, with the `.meas` results:
+  for each output a row with its THD and fundamental, a row with its DC value, and a row per
+  harmonic (magnitude, phase, and percentage of the fundamental). The command line's `--run`
+  gives the THD line.
+- Phases are of a sine, against the run's time 0.
+- Run the transient long enough to settle, then for the periods measured: a run shorter
+  than them is an error that says how long it must be. On Xyce, a `.tran` without a step
+  ceiling gets its step as one, so that the points are as close as on the other simulators.
+- In a `.step` run each run gets its own rows; a Monte Carlo run also gives the THD's spread.
+
+```
+.tran 1u 10m
+.four 1k V(out)
+.four 50 20 5 V(out), I(R1)
+```
 
 ### 2.3 `.step`
 
@@ -317,6 +361,7 @@ the real part: on AC results compare `mag(V(out))` or `db(V(out))`.
 | `int(x)` | Running integral along the x axis |
 | `min(a, b)`, `max(a, b)` | Per-point minimum or maximum |
 | `if(cond, a, b)` | Per point: `a` where `cond` is nonzero, else `b` |
+| `vdb(n)`, `vp(n)`, `vm(n)`, `vr(n)`, `vi(n)` | `db`, `ph`, `mag`, `re` and `im` of `V(n)`; `V(a,b)` too: `vdb(a,b)` |
 
 In `min`, `max` and `if`, a one-point argument applies to every point. The number of arguments
 is checked before the run. An error found while evaluating, after the run, is a warning in the
@@ -1014,8 +1059,11 @@ what they use. The next save stores them.
 
 | Feature | ngspice | Xyce | VACASK |
 |---|---|---|---|
-| `.plot`, `.meas`, `.step`, `.fra` | Yes | Yes | Yes |
+| `.plot`, `.meas`, `.four`, `.step`, `.fra` | Yes | Yes | Yes |
 | `.noise` | Yes | Yes, but no other analysis in the same run | Yes |
+| `.tf`, `.pz`, `.disto` | Yes | No | No |
+| `.sens` | Yes | Its own form: `.sens objfunc={V(out)} param=R1:R` | No |
+| `.print` | Left to ngspice (every signal is saved anyway) | Left out, with a warning | Left out, with a warning |
 | `.noise` output `V(out,ref)` | Yes | No | No |
 | `.step` and `.fra` runs in parallel | Yes | Yes | No: one after another |
 | `.dc` of two sources | Yes | Yes | Yes |

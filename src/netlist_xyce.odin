@@ -442,6 +442,74 @@ xyce_options :: proc(l: string, fx: ^Xyce_Fix) -> string {
 	return strings.trim_right(strings.to_string(b), "\n")
 }
 
+// Why a .print line is not given to the simulator (after the line, in quotes).
+PRINT_LEFT_OUT :: "\" is left out: every signal is saved (choose them with .save), and .meas and .four measure them"
+
+// The lines of the netlist in b (copies: b is written over by netlist_lines_set), and which of them
+// are the circuit's own (not a subcircuit's).
+@(private = "file")
+netlist_top_lines :: proc(b: ^strings.Builder) -> (lines: []string, top: []bool) {
+	lines = split_lines(strings.clone(strings.to_string(b^), context.temp_allocator))
+	top = make([]bool, len(lines), context.temp_allocator)
+	depth := 0
+	for l, i in lines {
+		cmd := directive_cmd(l)
+		if cmd == ".subckt" do depth += 1
+		if cmd == ".ends" do depth = max(depth - 1, 0)
+		top[i] = depth == 0 && cmd != ".ends"
+	}
+	return
+}
+
+@(private = "file")
+netlist_lines_set :: proc(b: ^strings.Builder, lines: []string) {
+	text := strings.join(lines, "\n", context.temp_allocator)
+	strings.builder_reset(b)
+	strings.write_string(b, text)
+}
+
+// The netlist's lines of the cards (not a subcircuit's) made comments, with the note; the first
+// line of the card keep left as it is. Their text.
+@(private = "file")
+cards_commented :: proc(b: ^strings.Builder, cards: []string, keep, note: string) -> []string {
+	kept := false
+	left_out := make([dynamic]string, context.temp_allocator)
+	lines, top := netlist_top_lines(b)
+	for &l, i in lines {
+		cmd := directive_cmd(l)
+		if !top[i] || !is_analysis_cmd(cmd, cards) do continue
+		if cmd == keep && !kept {
+			kept = true
+			continue
+		}
+		append(&left_out, strings.trim_space(l))
+		l = tcat("* ", l, " (", note, ")")
+	}
+	if len(left_out) > 0 do netlist_lines_set(b, lines)
+	return left_out[:]
+}
+
+// A .four reads a transient's points: Xyce's steps are not held to the .tran's step (ngspice's
+// and VACASK's are), and are too far apart for the harmonics (0.4 % off a clipped sine's). That
+// step as the step ceiling of a .tran that gives none ".tran 10u 5m" -> ".tran 10u 5m 0 10u".
+@(private = "file")
+xyce_tran_ceiling :: proc(b: ^strings.Builder) {
+	lines, top := netlist_top_lines(b)
+	changed := false
+	for &l, i in lines {
+		if !top[i] || directive_cmd(l) != ".tran" do continue
+		f := strings.fields(l, context.temp_allocator)
+		nums := 0 // the times: before NOOP, UIC
+		for nums + 1 < len(f) && (is_number_token(f[nums + 1]) || strings.has_prefix(f[nums + 1], "{")) do nums += 1
+		if nums < 2 || nums > 3 do continue
+		times := strings.join(f[1:nums + 1], " ", context.temp_allocator)
+		rest := strings.join(f[nums + 1:], " ", context.temp_allocator)
+		l = strings.trim_space(tcat(f[0], " ", times, " 0 " if nums == 2 else " ", f[1], " ", rest))
+		changed = true
+	}
+	if changed do netlist_lines_set(b, lines)
+}
+
 // Xyce runs one analysis per netlist, and writes resistor, capacitor, diode … currents only
 // when asked for them: the .print line for the results of a .tran (else a .dc, or a .op by
 // itself) asks for every voltage and two-pin current (V(*) I(*)) and the pin currents of
@@ -452,27 +520,12 @@ xyce_analyses :: proc(nl: ^Netlist, b: ^strings.Builder, s: ^Schematic, sim: ^Si
 	// writes no results when the .print line is for another; an .op goes with any)
 	runs := ""
 	for a in ([?]string{".noise", ".tran", ".dc", ".ac"}) do for l in dl do if len(runs) == 0 && directive_cmd(l) == a do runs = a
-	kept := false
-	left_out := make([dynamic]string, context.temp_allocator)
-	lines := split_lines(strings.to_string(b^))
-	depth := 0
-	for &l in lines {
-		cmd := directive_cmd(l)
-		if cmd == ".subckt" do depth += 1
-		if cmd == ".ends" do depth = max(depth - 1, 0)
-		if depth > 0 || !is_analysis_cmd(cmd, {".noise", ".tran", ".dc", ".ac"}) do continue
-		if cmd == runs && !kept {
-			kept = true
-			continue
-		}
-		append(&left_out, strings.trim_space(l))
-		l = tcat("* ", l, " (not run: Xyce runs one analysis per netlist)")
+	for l in nl.meas_lines do if strings.has_prefix(l, FOUR_CARD) {
+		xyce_tran_ceiling(b)
+		break
 	}
-	if len(left_out) > 0 {
-		text := strings.clone(strings.join(lines, "\n", context.temp_allocator), context.temp_allocator)
-		strings.builder_reset(b)
-		strings.write_string(b, text)
-		append(&nl.warnings, fmt.tprintf("Xyce runs only the %s analysis of this schematic: \"%s\" is not run (use ngspice or VACASK to run them together)", runs, strings.join(left_out[:], "\", \"", context.temp_allocator)))
+	if left_out := cards_commented(b, {".noise", ".tran", ".dc", ".ac"}, runs, "not run: Xyce runs one analysis per netlist"); len(left_out) > 0 {
+		append(&nl.warnings, fmt.tprintf("Xyce runs only the %s analysis of this schematic: \"%s\" is not run (use ngspice or VACASK to run them together)", runs, strings.join(left_out, "\", \"", context.temp_allocator)))
 	}
 	noise, others := false, 0
 	for l in dl {
@@ -495,6 +548,11 @@ xyce_analyses :: proc(nl: ^Netlist, b: ^strings.Builder, s: ^Schematic, sim: ^Si
 	if others == 1 && len(runs) == 0 do analysis = "dc"
 	if len(analysis) > 0 && sim.raw != .Per_Analysis {
 		nl.xyce_print_raw = true
+		// the schematic's own .print lines: Xyce stops at a second .print to the same file
+		// ("multiple print statements to this file with differing …")
+		if dropped := cards_commented(b, {".print"}, "", "left out: Vspice writes the results itself"); len(dropped) > 0 {
+			append(&nl.warnings, tcat("Xyce: \"", strings.join(dropped, "\", \"", context.temp_allocator), PRINT_LEFT_OUT))
+		}
 		// .save V(out) I(L1): those (Xyce's .SAVE is something else: the operating point to a file)
 		if sl := save_list(dl); sl.given && !sl.all {
 			if len(sl.other) > 0 do append(&nl.warnings, tcat("Xyce: .save ", strings.join(sl.other[:], " ", context.temp_allocator), " is ngspice's: not saved"))
@@ -635,6 +693,11 @@ source_args_read :: proc(l: string, pwl: ^bool) -> string {
 		return tcat(l[:k], " ", strings.join(pwl_words(l[k:inline_comment_at(l)]), " ", context.temp_allocator))
 	}
 	if k := strings.index(low[at:], "sin"); k >= 0 {
+		// LTspice's and ngspice's SINE: Xyce knows it as SIN ("Invalid DC value \"SINE\"")
+		e := at + k + 3
+		if e + 1 < len(l) && low[e] == 'e' && (l[e + 1] == '(' || l[e + 1] == ' ' || l[e + 1] == '\t') && (at + k == 0 || !is_ident_char(l[at + k - 1])) {
+			return source_args_read(tcat(l[:e], l[e + 1:]), pwl)
+		}
 		o := strings.index_byte(l[at + k:], '(')
 		if o < 0 do return l
 		o += at + k

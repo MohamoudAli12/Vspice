@@ -135,6 +135,13 @@ measurements :: proc(t: ^testing.T) {
 		{"tran x INTEG V(out)", "x = 4 V·s"},
 		{"tran x FIND V(out) AT=1.5", "x = 1.5 V at 1.5 s"},
 		{"tran x TRIG V(out) VAL=0.5 RISE=1 TARG V(out) VAL=1.5 FALL=1", "x = 2 s"},
+		{"tran x WHEN V(out)=1.5 RISE=1", "x = 1.5 s"},
+		{"tran x WHEN V(out) = 1.5 FALL=LAST", "x = 2.5 s"},
+		{"tran x WHEN V(out)=1 TD=2", "x = 3 s"},
+		{"tran x WHEN V(out)=time/2 CROSS=1 FROM=1", "x = 2.667 s"}, // 2 - (t - 2) = t / 2
+		{"tran x FIND V(out) WHEN V(out)=0.5 CROSS=2", "x = 500 mV at 3.5 s"},
+		{"tran x DERIV V(out) AT=0.5", "x = 1 V/s at 500 ms"},
+		{"tran x DERIV V(out) WHEN V(out)=1 FALL=1", "x = -1 V/s at 3 s"},
 	}
 	for c in cases {
 		m, err := C.meas_parse(c.src)
@@ -146,6 +153,135 @@ measurements :: proc(t: ^testing.T) {
 	m, _ := C.meas_parse("tran x FIND V(out) AT=9")
 	_, e3, _, _ := C.meas_on_plot(&m, &p, nil, ng)
 	testing.expect(t, strings.contains(e3, "outside"), e3)
+}
+
+// The forms of .meas that are refused, with what is wrong.
+@(test)
+meas_when_errors :: proc(t: ^testing.T) {
+	cases := [?]struct {
+		src, want: string,
+	}{
+		{"tran x WHEN V(out)", "needs an expression, \"=\" and a value"},
+		{"tran x WHEN V(out)=1 RISE=0", "count of 1 or more, or LAST"},
+		{"tran x FIND V(out)", "AT=, the point to read, or WHEN"},
+		{"tran x WHEN V(out)=1 TD=abc", "is not a number"},
+		{"tran x PARAM=''", "PARAM needs an expression"},
+	}
+	for c in cases {
+		_, err := C.meas_parse(c.src)
+		testing.expectf(t, strings.contains(err, c.want), "%s: got %q, want %q", c.src, err, c.want)
+	}
+	m, err := C.meas_parse("tran r PARAM='a / b'")
+	testing.expect_value(t, err, "")
+	testing.expect_value(t, m.op, "PARAM")
+	testing.expect_value(t, m.expr, "a / b")
+}
+
+// PARAM reads the results above it on the same plot, by name.
+@(test)
+meas_param :: proc(t: ^testing.T) {
+	setup()
+	ng := C.simulator_def("ngspice")
+	s := rc_with_plot(".tran 1 2")
+	r := two_plots()
+	append(&r.meas_lines, "tran a MAX V(in)", "tran b MAX V(out)", "tran r PARAM='a / b'", "tran bad PARAM='zz * 2'")
+	C.meas_run(&r, &s, ng)
+	found := false
+	for row in r.meas_rows do if row.name == "r" {
+		found = true
+		testing.expect_value(t, row.result, "2")
+	}
+	testing.expect(t, found, "no row for the PARAM measurement")
+	warned := false
+	for w in r.warnings do if strings.contains(w, "\"bad\"") && strings.contains(w, "by their names") do warned = true
+	testing.expectf(t, warned, "an unknown name is not said: %v", r.warnings)
+}
+
+// .four: the harmonics of a known waveform, its THD, and the lines it reads.
+@(test)
+fourier :: proc(t: ^testing.T) {
+	// 0.5 + sin(wt) + 0.1 sin(2wt + 30°) + 0.05 sin(3wt), at uneven steps over 3 ms
+	f0 :: 1e3
+	x := make([dynamic]f64, context.temp_allocator)
+	y := make([dynamic]f64, context.temp_allocator)
+	for tt := 0.0; tt < 3e-3; tt += 1e-6 * (1 + 0.5 * math.sin(tt * 1e4)) {
+		w := 2 * math.PI * f0 * tt
+		append(&x, tt)
+		append(&y, 0.5 + math.sin(w) + 0.1 * math.sin(2 * w + math.PI / 6) + 0.05 * math.sin(3 * w))
+	}
+	h, ok := C.harmonics_of(x[:], y[:], x[len(x) - 1] - 2e-3, x[len(x) - 1], f0, 5)
+	testing.expect(t, ok)
+	if ok {
+		near :: proc(a, b, tol: f64) -> bool {return abs(a - b) <= tol}
+		testing.expectf(t, near(h[0].mag, 0.5, 1e-3), "DC %v", h[0].mag)
+		testing.expectf(t, near(h[1].mag, 1, 1e-3) && near(h[1].phase, 0, 0.1), "H1 %v", h[1])
+		testing.expectf(t, near(h[2].mag, 0.1, 1e-3) && near(h[2].phase, 30, 0.2), "H2 %v", h[2])
+		testing.expectf(t, near(h[3].mag, 0.05, 1e-3), "H3 %v", h[3])
+		testing.expectf(t, near(h[4].mag, 0, 1e-3), "H4 %v", h[4])
+		thd := C.harmonic_thd(h)
+		testing.expectf(t, near(thd, math.sqrt(0.01 + 0.0025), 1e-3), "THD %v", thd)
+	}
+
+	ms, err := C.four_parse("1k V(out) V(in)")
+	testing.expect_value(t, err, "")
+	testing.expect_value(t, len(ms), 2)
+	if len(ms) == 2 {
+		testing.expect(t, ms[0].freq == 1e3 && ms[0].nharm == 9 && ms[0].nperiods == 1 && ms[1].expr == "V(in)")
+	}
+	ms2, err2 := C.four_parse("50 5 -1 V(a, b), I(R1)")
+	testing.expect_value(t, err2, "")
+	testing.expect(t, len(ms2) == 2 && ms2[0].nharm == 5 && ms2[0].nperiods == -1 && ms2[0].expr == "V(a, b)" && ms2[1].expr == "I(R1)")
+	for bad in ([?]string{"V(out)", "1k", "0 V(out)", "1k 0 V(out)", "1k 9 0 V(out)", "1k 2.5 V(out)"}) {
+		_, e := C.four_parse(bad)
+		testing.expectf(t, len(e) > 0, "%q is taken", bad)
+	}
+
+	// over a plot: the run is too short for the periods asked
+	setup()
+	ng := C.simulator_def("ngspice")
+	p := C.Plot{name = "Transient Analysis", npoints = len(x)}
+	append(&p.vecs, C.Vec{name = "time", unit = "s", re = x[:]})
+	append(&p.vecs, C.Vec{name = "v(out)", unit = "V", re = y[:]})
+	m := C.Meas{name = "V(out)", analysis = "tran", op = "FOUR", expr = "V(out)", freq = 1e3, nharm = 3, nperiods = 2}
+	_, line, e3, _ := C.four_on_plot(&m, &p, nil, ng)
+	testing.expectf(t, len(e3) == 0 && strings.contains(line, "THD 11.18 %"), "%q (%s)", line, e3)
+	m.nperiods = 4
+	_, _, e4, _ := C.four_on_plot(&m, &p, nil, ng)
+	testing.expectf(t, strings.contains(e4, "shorter than 4 ms"), "%q", e4)
+
+	// a run: in the Measurements table a row for the THD, the DC value and each harmonic; the
+	// THD line in the log, as a .meas line
+	r: C.Run
+	append(&r.plots, p)
+	append(&r.meas_lines, "tran vpk MAX V(out)", C.tcat(C.FOUR_CARD, "1k 3 2 V(out)"))
+	C.meas_run(&r, nil, ng)
+	testing.expectf(t, len(r.meas_rows) == 6, "rows: %v", r.meas_rows)
+	if len(r.meas_rows) == 6 {
+		testing.expect_value(t, r.meas_rows[1].measure, "FOUR 1 kHz, 3 harmonics")
+		testing.expect_value(t, r.meas_rows[2].name, "V(out) DC")
+		testing.expect_value(t, r.meas_rows[4].name, "V(out) H2")
+		testing.expectf(t, strings.has_prefix(r.meas_rows[4].result, "100 mV ∠ 30"), "%q", r.meas_rows[4].result)
+	}
+	testing.expectf(t, strings.contains(r.log_text, "Measurements:") && strings.contains(r.log_text, "THD 11.18 %") && !strings.contains(r.log_text, "Fourier analysis"), "%s", r.log_text)
+
+	// a percent has no prefix
+	testing.expect_value(t, C.fmt_eng(0.01234, "%"), "0.01234 %")
+	testing.expect_value(t, C.fmt_eng(13.6, "%"), "13.6 %")
+}
+
+// .four is Vspice's: not in the simulator's netlist, measured after the run; .fourier the same.
+@(test)
+fourier_netlist :: proc(t: ^testing.T) {
+	setup()
+	for id in ([?]string{"ngspice", "xyce", "vacask"}) {
+		sim := C.simulator_def(id)
+		if sim == nil do continue
+		s := rc_with_plot(".tran 1u 3m\n.four 1k V(out)\n.fourier 1k 3 V(in)")
+		nl := C.netlist_build(&s, sim, "rc")
+		testing.expectf(t, !strings.contains(C.lower(nl.text), ".four"), "%s: .four is in the netlist", id)
+		testing.expectf(t, len(nl.meas_lines) == 2, "%s: %v", id, nl.meas_lines)
+		for w in nl.warnings do testing.expectf(t, !strings.contains(w, ".four"), "%s: %s", id, w)
+	}
 }
 
 // FREQ and signal_freq: a sine whose frequency steps from 1 kHz to 2 kHz at 10 ms, with a ripple

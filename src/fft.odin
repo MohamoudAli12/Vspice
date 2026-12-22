@@ -115,16 +115,13 @@ spectrum_of :: proc(t, y: []f64, t0, t1: f64, window: int, max_n := 1 << 18, all
 	// at least 4 grid points per simulated point on average, power of two
 	n := 1024
 	for n < 4 * cnt && n < max_n do n <<= 1
-	re := make([]f64, n, context.temp_allocator)
+	re := resample_even(t, y, t0, t1, n)
 	im := make([]f64, n, context.temp_allocator)
 	T := t1 - t0
-	dt := T / f64(n) // periodic grid: t0 … t1 - dt
 	wsum := 0.0
-	at := max(i0 - 1, 0)
 	for k in 0 ..< n {
-		x := sample_from(t, y, t0 + f64(k) * dt, &at)
 		w := window_at(window, f64(k) / f64(n))
-		re[k] = x * w
+		re[k] *= w
 		wsum += w
 	}
 	fft_inplace(re, im)
@@ -140,4 +137,59 @@ spectrum_of :: proc(t, y: []f64, t0, t1: f64, window: int, max_n := 1 << 18, all
 	sp.f_max = sp.f[nb - 1]
 	sp.n = n
 	return sp, true
+}
+
+// y(t) on an even, periodic grid of n points over [t0, t1): t0, t0 + T/n … t1 - T/n, by linear
+// interpolation (a simulator's time steps are not evenly spaced).
+resample_even :: proc(t, y: []f64, t0, t1: f64, n: int, allocator := context.temp_allocator) -> []f64 {
+	out := make([]f64, n, allocator)
+	dt := (t1 - t0) / f64(n)
+	at := max(lower_bound(t, t0) - 1, 0)
+	for k in 0 ..< n do out[k] = sample_from(t, y, t0 + f64(k) * dt, &at)
+	return out
+}
+
+// A harmonic of a periodic waveform: y = Σ mag·sin(2π·k·f0·t + phase) (phase in degrees, of a sine,
+// as SPICE's Fourier analysis gives it); the 0th is the mean, its phase 0.
+Harmonic :: struct {
+	freq, mag, phase: f64,
+}
+
+// The harmonics 0 … nharm of y(t) over [t0, t1], a whole number of periods of f0: their sine
+// and cosine parts over an even grid of the window (a DFT at each harmonic's frequency only).
+harmonics_of :: proc(t, y: []f64, t0, t1, f0: f64, nharm: int, allocator := context.temp_allocator) -> (h: []Harmonic, ok: bool) {
+	if len(t) < 2 || len(y) < len(t) || t1 <= t0 || f0 <= 0 || nharm < 1 do return
+	i0 := max(lower_bound(t, t0), 0)
+	i1 := min(lower_bound(t, t1), len(t))
+	// at least 4 grid points per simulated point and 32 per period of the highest harmonic
+	periods := (t1 - t0) * f0
+	n := max(4 * (i1 - i0), int(math.ceil(32 * f64(nharm) * periods)), 1024)
+	g := resample_even(t, y, t0, t1, n)
+	h = make([]Harmonic, nharm + 1, allocator)
+	mean := 0.0
+	for v in g do mean += v
+	h[0] = {0, mean / f64(n), 0}
+	for k in 1 ..= nharm {
+		s, c := 0.0, 0.0
+		// the phase against the run's time 0, not the window's start
+		w := 2 * math.PI * f64(k) * f0
+		dt := (t1 - t0) / f64(n)
+		for v, i in g {
+			a := w * (t0 + f64(i) * dt)
+			s += v * math.sin(a)
+			c += v * math.cos(a)
+		}
+		s, c = 2 * s / f64(n), 2 * c / f64(n)
+		h[k] = {f64(k) * f0, math.sqrt(s * s + c * c), math.atan2(c, s) * 180 / math.PI}
+	}
+	return h, true
+}
+
+// Total harmonic distortion of harmonics_of's result: the harmonics above the fundamental
+// against it, as a ratio (0.01 is 1 %).
+harmonic_thd :: proc(h: []Harmonic) -> f64 {
+	if len(h) < 2 || h[1].mag == 0 do return 0
+	sq := 0.0
+	for k in 2 ..< len(h) do sq += h[k].mag * h[k].mag
+	return math.sqrt(sq) / h[1].mag
 }
