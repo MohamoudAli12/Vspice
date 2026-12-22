@@ -348,21 +348,54 @@ source_parse :: proc(v: string) {
 			i += 2
 			continue
 		case strings.contains(t, "("):
+			// its options after the brackets too ("PWL(0 0 1m 5) r=0")
 			p := strings.index_byte(t, '(')
-			name := upper(strings.trim_space(t[:p]))
-			inner := strings.trim_suffix(t[p + 1:], ")")
-			for k, ki in SRC_KINDS do if k == name do dl.src_kind = ki
-			if dl.src_kind == 4 {
-				set_str(&dl.src_args[0], strings.trim_space(inner))
-			} else {
-				args := strings.fields(inner, context.temp_allocator)
-				for a, ai in args do if ai < len(dl.src_args) do set_str(&dl.src_args[ai], a)
+			args := make([dynamic]string, context.temp_allocator)
+			append(&args, ..strings.fields(strings.trim_suffix(t[p + 1:], ")"), context.temp_allocator))
+			for i + 1 < len(toks) && source_option(toks[i + 1]) {
+				append(&args, toks[i + 1])
+				i += 1
 			}
+			source_parse_func(t[:p], args[:])
+		case source_kind(t) > 0:
+			// a function without its brackets ("PWL 0 0 1m 5"): its arguments up to AC or DC
+			j := i + 1
+			for j < len(toks) && upper(toks[j]) != "AC" && upper(toks[j]) != "DC" do j += 1
+			source_parse_func(t, toks[i + 1:j])
+			i = j
+			continue
 		case:
 			if len(dl.src_dc) == 0 do set_str(&dl.src_dc, t)
 		}
 		i += 1
 	}
+}
+
+// The source kind of a function's name (SRC_KINDS; SINE is SIN), or -1.
+@(private = "file")
+source_kind :: proc(name: string) -> int {
+	f := syntax_find(strings.trim_space(name), false)
+	if f == nil do return -1
+	for k, i in SRC_KINDS do if k == f.name do return i
+	return -1
+}
+
+// Whether a word is a source function's option: R=0, TD=1m.
+@(private = "file")
+source_option :: proc(w: string) -> bool {return len(w) > 0 && is_ident_start(w[0]) && strings.contains_rune(w, '=')}
+
+// The source editor's fields from a function and its arguments (PWL's in one, its options too).
+@(private = "file")
+source_parse_func :: proc(name: string, args: []string) {
+	dl := &app.dlg
+	kind := source_kind(name)
+	if kind <= 0 do return
+	dl.src_kind = kind
+	if syntax_find(SRC_KINDS[kind], false).repeat > 0 {
+		set_str(&dl.src_args[0], strings.join(args, " ", context.temp_allocator))
+		return
+	}
+	for a, ai in args do if ai < len(dl.src_args) do set_str(&dl.src_args[ai], a)
 }
 
 source_build :: proc() -> string {
@@ -378,12 +411,23 @@ source_build :: proc() -> string {
 		n := len(src_fields(dl.src_kind))
 		last := -1
 		for k in 0 ..< n do if len(strings.trim_space(dl.src_args[k])) > 0 do last = k
+		options := make([dynamic]string, context.temp_allocator) // (after the brackets: R=0 TD=1m)
 		for k in 0 ..= last {
-			if k > 0 do strings.write_byte(&b, ' ')
 			a := strings.trim_space(dl.src_args[k])
+			if n == 1 {
+				// PWL's points, its options after them
+				words := make([dynamic]string, context.temp_allocator)
+				for w in strings.fields(a, context.temp_allocator) do append(&options if source_option(w) else &words, w)
+				a = strings.join(words[:], " ", context.temp_allocator)
+			}
+			if k > 0 do strings.write_byte(&b, ' ')
 			strings.write_string(&b, a if len(a) > 0 else "0")
 		}
 		strings.write_byte(&b, ')')
+		for o in options {
+			strings.write_byte(&b, ' ')
+			strings.write_string(&b, o)
+		}
 	}
 	if len(strings.trim_space(dl.src_ac)) > 0 {
 		strings.write_string(&b, " AC ")

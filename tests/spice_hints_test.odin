@@ -19,13 +19,14 @@ package vspice_tests
 import "core:testing"
 import C "../src"
 
-// The syntax and the argument at the end of the text typed so far ("" and -2: none).
+// The syntax and the argument at the end of the text typed so far, numbered as it is shown
+// (PWL's T3); "": none.
 @(private = "file")
 hint :: proc(before: string) -> (name: string, arg: string) {
-	s, i, ok := C.syntax_at(before)
+	s, i, round, ok := C.syntax_at(before)
 	if !ok do return "", ""
 	if i < 0 do return s.name, ""
-	return s.name, s.args[i].name
+	return s.name, C.syntax_arg_label(s, i, round)
 }
 
 @(private = "file")
@@ -67,12 +68,79 @@ syntax_hint_functions :: proc(t: ^testing.T) {
 	expect_hint(t, "PULSE(0 1 0 1n 1n 5u 10u)", "", "") // closed
 	expect_hint(t, "SINE(0.5 1 ", "SIN", "Freq")
 	expect_hint(t, "PULSE(0 {Vin*2} ", "PULSE", "Tdelay")
-	// PWL: time-value pairs
-	expect_hint(t, "PWL(0 0 1m ", "PWL", "V1")
-	expect_hint(t, "PWL(0 0 1m 1 ", "PWL", "T1")
+	// PWL: time-value pairs, numbered
+	expect_hint(t, "PWL(", "PWL", "T1")
+	expect_hint(t, "PWL(0 ", "PWL", "V1")
+	expect_hint(t, "PWL(0 0 1m ", "PWL", "V2")
+	expect_hint(t, "PWL(0 0 1m 1 ", "PWL", "T3")
+	expect_hint(t, "PWL(0,0,1m,1,2m,", "PWL", "V3")
+	// its options, inside or after the brackets; no more pairs after one
+	expect_hint(t, "PWL(0 0 1m 1 r", "PWL", "[R=t]")
+	expect_hint(t, "PWL(0 0 1m 1 r=0 TD=", "PWL", "[TD=t]")
+	expect_hint(t, "PWL(0 0 1m 1 r=0 ", "PWL", "")
+	expect_hint(t, "PWL(0 0 1m 1) r", "PWL", "[R=t]")
+	expect_hint(t, "PWL(0 0 1m 1) r=0 td", "PWL", "[TD=t]")
+	expect_hint(t, "PWL(0 0 1m 1)", "", "")
+	expect_hint(t, "PWL(0 0 1m 1) ", "", "")
+	expect_hint(t, "PULSE(0 1 0 1n 1n 5u 10u) ", "", "")
+	// without brackets
+	expect_hint(t, "PWL", "PWL", "")
+	expect_hint(t, "pwl ", "PWL", "T1")
+	expect_hint(t, "PWL 1m 0 1.001m ", "PWL", "V2")
+	expect_hint(t, "PWL 1m 0 1.001m 1 ", "PWL", "T3")
+	expect_hint(t, "PWL 0 0 1m 1 TD", "PWL", "[TD=t]")
+	expect_hint(t, "PULSE 0 1 ", "PULSE", "Tdelay")
+	expect_hint(t, "DC 0 PWL 0 ", "PWL", "V1")
+	expect_hint(t, "V1 in 0 PWL 0 0 1m ", "PWL", "V2")
+	expect_hint(t, "V1 a b SIN 0 1 ", "SIN", "Freq")
+	// not a function: past it (its AC part), a node of that name, other values
+	expect_hint(t, "PWL 0 0 1m 1 AC ", "", "")
+	expect_hint(t, "V1 sin 0 ", "", "")
+	expect_hint(t, "V1 sin 0 1", "", "")
+	expect_hint(t, "uopamp2 Avol=1Meg ", "", "")
+	expect_hint(t, "{exp (x)} ", "", "")
+	expect_hint(t, "R1 a b 1k", "", "")
 	// a source in a directive line: the function, not the card
 	expect_hint(t, "V1 in 0 PULSE(0 5 ", "PULSE", "Tdelay")
 	expect_hint(t, ".tran 1u {max(1m, ", ".tran", "Tstop")
+}
+
+@(test)
+syntax_arg_labels :: proc(t: ^testing.T) {
+	pwl := C.syntax_find("PWL", false)
+	testing.expect_value(t, C.syntax_arg_label(pwl, 0, 0), "T1")
+	testing.expect_value(t, C.syntax_arg_label(pwl, 1, 4), "V5")
+	testing.expect_value(t, C.syntax_arg_label(pwl, 2, 3), "[R=t]") // (not numbered)
+	param := C.syntax_find(".param", true)
+	testing.expect_value(t, C.syntax_arg_label(param, 0, 3), "Name=Value")
+}
+
+// The part editor's source fields read from a value and the value made from them again: the
+// same source, its function in brackets, its options after them.
+@(test)
+source_editor_round_trip :: proc(t: ^testing.T) {
+	Case :: struct {
+		value, kind, built: string,
+	}
+	cases := []Case {
+		{"PWL 1m 0 1.001m 1", "PWL", "PWL(1m 0 1.001m 1)"},
+		{"PWL(1m 0 1.001m 1)", "PWL", "PWL(1m 0 1.001m 1)"},
+		{"PULSE 0 1 0 1n 1n 5u 10u", "PULSE", "PULSE(0 1 0 1n 1n 5u 10u)"},
+		{"pulse(0 5 0 1n 1n 1u 2u)", "PULSE", "PULSE(0 5 0 1n 1n 1u 2u)"},
+		{"DC 1 SIN 0 1 1k AC 1", "SIN", "1 SIN(0 1 1k) AC 1"},
+		{"SINE(0 1 1k)", "SIN", "SIN(0 1 1k)"},
+		{"PWL(0 0 1m 1) r=0 td=1m", "PWL", "PWL(0 0 1m 1) r=0 td=1m"},
+		{"PWL 0 0 1m 1 R=0 AC 1", "PWL", "PWL(0 0 1m 1) R=0 AC 1"},
+		{"5", "DC", "5"},
+		{"DC 2 AC 1 0", "DC", "2 AC 1 0"},
+		{"{vdd}", "DC", "{vdd}"},
+	}
+	for c in cases {
+		C.source_parse(c.value)
+		kind := C.SRC_KINDS[C.app.dlg.src_kind]
+		built := C.source_build()
+		testing.expectf(t, kind == c.kind && built == c.built, "%q: %s %q, expected %s %q", c.value, kind, built, c.kind, c.built)
+	}
 }
 
 @(test)

@@ -56,8 +56,9 @@ places it, **Shift+Enter** starts another line, **Esc** cancels. Double-click a 
 edit it in place; emptied, it is deleted. *Place › SPICE directive…* writes one in a dialog.
 While you type a directive or a part's value, the syntax of the card (`.tran`, `.ac`, `.dc`,
 `.noise`, `.meas`, `.step`, `.param` …) or source function (`PULSE(`, `SIN(`, `EXP(`, `PWL(`,
-`SFFM(`, `AM(`) at the cursor is shown under it, with the parameter you are at lit and
-described.
+`SFFM(`, `AM(`, with or without the brackets) at the cursor is shown under it, with the
+parameter you are at lit and described. PWL's time–value pairs are numbered as you type them
+(`T3 V3`), and its options `R=` and `TD=` are described too.
 
 Schematics, datasheet sheets, symbols and the other EDN files Vspice saves have lines of at
 most 120 characters. A map's keys are on lines of their own with their values in one column.
