@@ -274,43 +274,21 @@ gate_charge_top :: proc(want: f64) -> f64 {return max(20, want)}
 
 // The library text: the subcircuit <name> (D G S, parameter TJ) and <name>_TH (D G S TJ TC, or TA).
 mos_lib_text :: proc(m: ^Mos_Model, info: Lib_Info) -> string {
-	b := strings.builder_make(context.temp_allocator)
-	w :: put_line
-	name := info.name
-	write_lib_header(&b, info, tcat("P" if m.pchan else "N", "-channel power MOSFET"), "D G S", &m.foster)
-	// --- static: TJ a parameter
-	bd := tcat(name, "_bd")
-	// the body diode: from the source to the drain (P-channel: from the drain to the source)
-	anode, cathode := "S", "D"
-	if m.pchan do anode, cathode = "D", "S"
-	w(&b, ".subckt ", name, " D G S params: TJ=25")
-	write_series(&b, "rg", "G", "g1", m.rg)
-	write_fet(&b, &m.fet, MOS_CHANNEL, "D", "g1", "S", m.pchan, .Param)
-	write_caps(&b, m)
-	write_leak(&b, &m.leak, "leak", "D", "S", .Param)
-	write_pn_diode(&b, &m.body, bd, anode, cathode, .Param)
-	w(&b, ".ends ", name)
-	// --- self-heating (with the datasheet's RthJC, RthJA or Zth): TJ a node
-	if m.nth == 0 do return strings.to_string(b)
-	w(&b, "")
-	nm := tcat(name, "_TH")
-	bd = tcat(nm, "_bd")
-	if m.pchan do anode = "dp"
-	else do cathode = "dp"
-	w(&b, ".subckt ", nm, " D G S TJ ", foster_pin(&m.foster))
-	w(&b, "Vpw D dp 0")
-	write_series(&b, "rg", "G", "g1", m.rg)
-	write_fet(&b, &m.fet, MOS_CHANNEL, "dp", "g1", "S", m.pchan, .Node)
-	write_caps(&b, m, "dp")
-	write_leak(&b, &m.leak, "leak", "dp", "S", .Node)
-	write_pn_diode(&b, &m.body, bd, anode, cathode, .Node)
-	write_foster(&b, &m.foster, "V(D,S)*I(Vpw)")
-	w(&b, ".ends ", nm)
-	return strings.to_string(b)
+	return device_lib_text(info, tcat("P" if m.pchan else "N", "-channel power MOSFET"), "D G S", &m.foster, m, proc(b: ^strings.Builder, m: ^Mos_Model, name: string, tj: Tj_From) {
+		d := vsense(b, tj, "Vpw", "D", "dp")
+		write_series(b, "rg", "G", "g1", m.rg)
+		write_fet(b, &m.fet, MOS_CHANNEL, d, "g1", "S", m.pchan, tj)
+		write_caps(b, m, d)
+		write_leak(b, &m.leak, "leak", d, "S", tj)
+		// the body diode: from the source to the drain (P-channel: from the drain to the source)
+		anode, cathode := by_polarity(m.pchan, "S", d)
+		write_pn_diode(b, &m.body, tcat(name, "_bd"), anode, cathode, tj)
+		if tj == .Node do write_foster(b, &m.foster, "V(D,S)*I(Vpw)")
+	})
 }
 
 @(private = "file")
-write_caps :: proc(b: ^strings.Builder, m: ^Mos_Model, drain := "D") {
+write_caps :: proc(b: ^strings.Builder, m: ^Mos_Model, drain: string) {
 	if m.cgs > 0 do put_line(b, "Cgs g1 s1 ", num(m.cgs))
 	volts :: proc(p: bool, hi, lo: string) -> string {
 		a, k := by_polarity(p, hi, lo)

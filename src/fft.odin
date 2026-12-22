@@ -90,12 +90,6 @@ Spectrum :: struct {
 	n:     int, // FFT length
 }
 
-spectrum_free :: proc(s: ^Spectrum) {
-	delete(s.f)
-	delete(s.amp)
-	s^ = {}
-}
-
 // value at time x (linear interpolation); i is a starting guess that is moved forward,
 // since the resampling walks through t in order
 @(private = "file")

@@ -106,7 +106,6 @@ ui_scale: f32 = 1
 
 fonts_init :: proc() {
 	pick :: proc(set: ^Font_Set, user: string, list: []string) {
-		for f, _ in set.cache do _ = f
 		for _, f in set.cache do rl.UnloadFont(f)
 		clear(&set.cache)
 		for _, a in set.big do rl.UnloadFont(a.font)
@@ -252,6 +251,23 @@ mono_w :: proc(s: string, size: f32) -> f32 {
 	if len(s) == 0 do return 0
 	if pdf_out != nil do return pdf_text_w(s, size, .Mono)
 	return run_w(&mono, s, size)
+}
+
+// A text's width in the sans or the mono font.
+font_w :: proc(s: string, size: f32, mono: bool) -> f32 {return mono_w(s, size) if mono else text_w(s, size)}
+
+// Where in s (a byte, never inside a character) is nearest to x, from the text's left edge.
+text_at :: proc(s: string, x: f32, size: f32, mono := false) -> int {
+	if x <= 0 do return 0
+	w0: f32 = 0
+	for i := 0; i < len(s); {
+		_, n := utf8.decode_rune_in_string(s[i:])
+		w1 := font_w(s[:i + n], size, mono)
+		if x < (w0 + w1) / 2 do return i
+		w0 = w1
+		i += n
+	}
+	return len(s)
 }
 
 draw_text :: proc(s: string, x, y: f32, col: Color, size: f32 = 0) {
@@ -532,7 +548,6 @@ UI_State :: struct {
 	edit_sel_all: bool, // select everything (turned into the anchor below)
 	edit_anchor:  int, // the other end of the selection; -1 = none
 	edit_drag:    bool, // the mouse is selecting text in the focused field
-	edit_scroll:  f32,
 	edit_caret:   Rect, // where the focused field's cursor was drawn (its line's height)
 	popup_id:     u64,
 	popup_rect:   Rect,
@@ -727,15 +742,21 @@ tooltip :: proc(id: u64, text: string) {
 // ---------------------------------------------------------------------------
 // Widgets
 
+// Whether the mouse is over a widget that takes clicks: the hand, its tip, and a press begun on
+// it (ui.active: released on it, it is a click).
+@(private = "file")
+pressable :: proc(id: u64, r: Rect, enabled: bool, tip := "") -> bool {
+	if !enabled || !hover(r) do return false
+	ui.hot = id
+	ui.cursor = .POINTING_HAND
+	if ui.pressed[0] do ui.active = id
+	if len(tip) > 0 do tooltip(id, tip)
+	return true
+}
+
 button :: proc(id_s: string, r: Rect, text: string, enabled := true, primary := false, selected := false, tip := "", icon := Icon.None) -> bool {
 	id := id_of(id_s)
-	h := enabled && hover(r)
-	if h {
-		ui.hot = id
-		ui.cursor = .POINTING_HAND
-		if ui.pressed[0] do ui.active = id
-		if len(tip) > 0 do tooltip(id, tip)
-	}
+	h := pressable(id, r, enabled, tip)
 	// as loomer: a filled rounded button with a thin border; hover and press darken it a little
 	bg := mix(th.bg, th.fg, 0.13) if th.dark else th.input
 	if primary do bg = th.accent
@@ -933,13 +954,7 @@ menu_text :: proc(r: Rect, label: string, col: Color, pad: f32) {
 
 tool_button :: proc(id_s: string, r: Rect, text: string, enabled := true, selected := false, tip := "", col: Color = {}, icon := Icon.None) -> bool {
 	id := id_of(id_s)
-	h := enabled && hover(r)
-	if h {
-		ui.hot = id
-		ui.cursor = .POINTING_HAND
-		if ui.pressed[0] do ui.active = id
-		if len(tip) > 0 do tooltip(id, tip)
-	}
+	h := pressable(id, r, enabled, tip)
 	// flat until hovered (loomer)
 	if selected do fill_round(r, mix(th.bar, th.accent, 0.35), 4)
 	if h && ui.active == id && ui.down[0] do fill_round(r, th.pressed, 4)
@@ -961,12 +976,7 @@ tool_button :: proc(id_s: string, r: Rect, text: string, enabled := true, select
 // enabled false: greyed, it does not change.
 checkbox :: proc(id_s: string, r: Rect, text: string, v: ^bool, enabled := true) -> bool {
 	id := id_of(id_s)
-	h := enabled && hover(r)
-	if h {
-		ui.hot = id
-		ui.cursor = .POINTING_HAND
-		if ui.pressed[0] do ui.active = id
-	}
+	h := pressable(id, r, enabled)
 	bs := fs(1.05)
 	b := Rect{r.x + 2, r.y + (r.h - bs) / 2, bs, bs}
 	fill_round(b, th.accent if v^ else th.input, 3)
@@ -1031,13 +1041,7 @@ edit_line :: proc(id: u64, r: Rect, init: string) -> (commit: bool, cancelled: b
 		s := string(ui.edit_buf[:])
 		x := r.x + 6
 		if tw := text_w(s[:ui.edit_cur]); tw > r.w - 14 do x -= tw - (r.w - 14)
-		best := 0
-		for i := 0; i <= len(s); {
-			if text_w(s[:i]) + x <= ui.mouse.x + 2 do best = i
-			if i == len(s) do break
-			_, n := utf8.decode_rune_in_string(s[i:])
-			i += n
-		}
+		best := text_at(s, ui.mouse.x - x, fs())
 		if ui.pressed[0] {
 			sel_norm()
 			if !ui.shift || ui.edit_anchor < 0 do ui.edit_anchor = ui.edit_cur if ui.shift else best
@@ -1081,7 +1085,7 @@ field_start :: proc(id: u64, init: string, select_all: bool) {
 	ui.focus = id
 	ui.focus_next = 0
 	clear(&ui.edit_buf)
-	append(&ui.edit_buf, ..transmute([]u8)init)
+	append(&ui.edit_buf, ..transmute([]u8)unix_lines(init))
 	ui.edit_cur = len(ui.edit_buf)
 	ui.edit_sel_all = select_all
 	ui.edit_anchor = -1
@@ -1130,7 +1134,7 @@ edit_copy :: proc(cut: bool) {
 // Pastes the clipboard over the selection (one line in a one-line field).
 edit_paste :: proc(multiline: bool) {
 	clip := string(rl.GetClipboardText())
-	if !multiline do clip = one_line(clip)
+	clip = unix_lines(clip) if multiline else one_line(clip)
 	sel_delete()
 	inject_at(&ui.edit_buf, ui.edit_cur, ..transmute([]u8)clip)
 	ui.edit_cur += len(clip)
@@ -1224,11 +1228,20 @@ edit_keys :: proc(multiline: bool, enter_newline := true) {
 		sel_move_begin()
 		ls := ui.edit_cur
 		for ls > 0 && s[ls - 1] != '\n' do ls -= 1
-		col := ui.edit_cur - ls
+		// the column in characters: a line of others may have wider ones
+		col := utf8.rune_count_in_string(s[ls:ui.edit_cur])
+		at_col :: proc(l: string, col: int) -> int {
+			n := col
+			for _, i in l {
+				if n == 0 do return i
+				n -= 1
+			}
+			return len(l)
+		}
 		if key(.UP) && ls > 0 {
 			ps := ls - 1
 			for ps > 0 && s[ps - 1] != '\n' do ps -= 1
-			ui.edit_cur = min(ps + col, ls - 1)
+			ui.edit_cur = ps + at_col(s[ps:ls - 1], col)
 		} else if key(.DOWN) {
 			ne := ui.edit_cur
 			for ne < len(s) && s[ne] != '\n' do ne += 1
@@ -1236,7 +1249,7 @@ edit_keys :: proc(multiline: bool, enter_newline := true) {
 				ns := ne + 1
 				nend := ns
 				for nend < len(s) && s[nend] != '\n' do nend += 1
-				ui.edit_cur = min(ns + col, nend)
+				ui.edit_cur = ns + at_col(s[ns:nend], col)
 			}
 		}
 	}
@@ -1350,7 +1363,10 @@ text_area :: proc(id_s: string, r: Rect, s: ^string, mono_font := true) {
 		if cy - sc > r.h - lh - 8 do sc = cy - r.h + lh + 8
 		if cy < sc do sc = cy
 	}
-	if h && ui.wheel != 0 do sc = max(0, sc - ui.wheel * lh * 3)
+	if h && ui.wheel != 0 {
+		text_h := f32(strings.count(txt, "\n") + 1) * lh + 12
+		sc = clampf32(sc - ui.wheel * lh * 3, 0, max(0, text_h - r.h))
+	}
 	ui.scroll[id] = sc
 	push_clip(r_inset(r, 2))
 	lines_body(r, txt, focused, h, sz, lh, {8, 6}, mono_font, sc)
@@ -1440,11 +1456,7 @@ lines_body :: proc(r: Rect, txt: string, focused, h: bool, sz, lh: f32, pad: [2]
 		row = clamp(row, 0, len(lines) - 1)
 		off := 0
 		for k in 0 ..< row do off += len(lines[k]) + 1
-		l := lines[row]
-		best := 0
-		for i := 0; i <= len(l); i += 1 {
-			if x0 + wf(l[:i], sz) <= ui.mouse.x + 3 do best = i
-		}
+		best := text_at(lines[row], ui.mouse.x - x0, sz, mono_font)
 		if ui.pressed[0] {
 			sel_norm()
 			if !ui.shift || ui.edit_anchor < 0 do ui.edit_anchor = ui.edit_cur if ui.shift else off + best
@@ -1469,10 +1481,9 @@ combo :: proc(id_s: string, r: Rect, items: []string, sel: ^int, enabled := true
 	ax, ay, k := r.x + r.w - 12 * ui_scale, r.y + r.h / 2, 3.5 * ui_scale
 	rl.DrawTriangle({ax - k, ay - k * 0.5}, {ax, ay + k * 0.7}, {ax + k, ay - k * 0.5}, rlc(th.muted))
 	if h && ui.pressed[0] && ui.popup_id != id {
-		ih := fs() + 10
-		ph := min(f32(len(items)) * ih + 6, 420)
+		ph := min(menu_height(items), 420)
 		y := r.y + r.h + 2
-		if y + ph > screen_h() do y = r.y - ph - 2
+		if y + ph > screen_h() do y = max(0, r.y - ph - 2)
 		w := r.w
 		for it in items do w = max(w, text_w(it) + 24)
 		popup_open(id, {r.x, y, w, ph}, items, sel^)
@@ -1497,23 +1508,28 @@ popup_open :: proc(id: u64, r: Rect, items: []string, sel := -1) {
 	ui.popup_open_frame = true
 	// scrolled to show the current item when the list is longer than the popup
 	ih := fs() + 10
-	total: f32 = 6
-	for it in items do total += (8 if it == "-" else ih)
+	total := menu_height(items)
 	ui.scroll[id] = clampf32(f32(max(sel, 0)) * ih - (r.h - ih) / 2, 0, max(0, total - r.h)) if sel >= 0 else 0
 	ui.sub_open = -1
 	ui.sub_result = -1
 }
 
+// A menu's height with all its items.
+@(private = "file")
+menu_height :: proc(items: []string) -> f32 {
+	h: f32 = 6
+	for it in items do h += 8 if it == "-" else fs() + 10
+	return h
+}
+
 // Menu items: "Label\tShortcut", "-" separator, "~Label" disabled, "✓ Label" checked.
 menu_size :: proc(items: []string) -> (w, h: f32) {
-	ih := fs() + 10
 	w = 180 * ui_scale
 	for it in items {
 		label, short := menu_split(it)
 		w = max(w, text_w(label) + text_w(short) + 60)
 	}
-	for it in items do h += (8 if it == "-" else ih)
-	return w, h + 6
+	return w, menu_height(items)
 }
 
 menu_split :: proc(it: string) -> (label, short: string) {
@@ -1549,28 +1565,14 @@ draw_popup :: proc() {
 	fill_round(r, th.popup, 6)
 	stroke_round(r, th.border, 6)
 	sc := ui.scroll[ui.popup_id]
-	total: f32 = 6
-	for it in ui.popup_items do total += (8 if it == "-" else ih)
+	total := menu_height(ui.popup_items[:])
 	if r_contains(r, ui.mouse) && ui.wheel != 0 do sc = clampf32(sc - ui.wheel * ih * 3, 0, max(0, total - r.h))
 	// a scrollbar when the list is longer than the popup: shows there is more; drag it or use the wheel
 	has_bar := total > r.h + 1
 	track := Rect{r.x + r.w - 10, r.y + 2, 10, r.h - 4}
-	on_bar := has_bar && r_contains(track, ui.mouse)
-	bh, by: f32
-	if has_bar {
-		bh = max(track.h * r.h / total, 20)
-		by = track.y + (track.h - bh) * sc / (total - r.h)
-		if on_bar && ui.pressed[0] {
-			if ui.mouse.y >= by && ui.mouse.y <= by + bh do ui.sb_drag, ui.sb_grab = ui.popup_id, ui.mouse.y - by
-			else do sc = clampf32(sc + (r.h if ui.mouse.y > by else -r.h), 0, total - r.h)
-		}
-		if ui.sb_drag == ui.popup_id {
-			if !ui.down[0] do ui.sb_drag = 0
-			else if track.h > bh do sc = clampf32((ui.mouse.y - ui.sb_grab - track.y) / (track.h - bh) * (total - r.h), 0, total - r.h)
-		}
-		by = track.y + (track.h - bh) * sc / (total - r.h)
-	}
-	on_bar = on_bar || ui.sb_drag == ui.popup_id // the items ignore the mouse while on the bar
+	on_bar := false // the items ignore the mouse while on the bar
+	thumb: Rect
+	if has_bar do on_bar, thumb = scrollbar(ui.popup_id, track, r.h, total, &sc, r_contains(track, ui.mouse))
 	ui.scroll[ui.popup_id] = sc
 	in_sub := ui.sub_open >= 0 && r_contains(ui.sub_rect, ui.mouse)
 	push_clip(r)
@@ -1622,10 +1624,7 @@ draw_popup :: proc() {
 		}
 	}
 	pop_clip()
-	if has_bar {
-		if on_bar do fill_round(track, alpha(th.muted, 40), 3)
-		fill_round({track.x + 2, by, 6, bh}, alpha(th.muted, 210 if on_bar else 150), 3)
-	}
+	if has_bar do scrollbar_draw(track, thumb, on_bar)
 	if ui.sub_open >= 0 && ui.popup_id != 0 {
 		// the open submenu
 		sr := ui.sub_rect
@@ -1706,32 +1705,37 @@ scroll_end :: proc(id_s: string, r: Rect, content_h: f32) {
 	sc = clampf32(sc, 0, max(0, content_h - r.h))
 	ui.scroll[id] = sc
 	if content_h > r.h {
-		// a scrollbar that can be dragged, or clicked above / below the thumb to page
-		bh := max(r.h * r.h / content_h, 24)
-		span := r.h - bh
-		by := r.y + span * sc / (content_h - r.h)
 		track := Rect{r.x + r.w - 10, r.y, 10, r.h}
-		thumb := Rect{r.x + r.w - 8, by, 6, bh}
 		over := hover(track)
-		if over && ui.pressed[0] {
-			if r_contains({track.x, by, track.w, bh}, ui.mouse) {
-				ui.sb_drag, ui.sb_grab = id, ui.mouse.y - by
-			} else {
-				sc = clampf32(sc + (r.h if ui.mouse.y > by else -r.h), 0, content_h - r.h)
-			}
-			ui.pressed[0] = false
-		}
-		if ui.sb_drag == id {
-			if !ui.down[0] do ui.sb_drag = 0
-			else if span > 0 do sc = clampf32((ui.mouse.y - ui.sb_grab - r.y) / span * (content_h - r.h), 0, content_h - r.h)
-			by = r.y + span * sc / (content_h - r.h)
-			thumb.y = by
-		}
+		hot, thumb := scrollbar(id, track, r.h, content_h, &sc, over)
+		if over do ui.pressed[0] = false
 		ui.scroll[id] = sc
-		hot := over || ui.sb_drag == id
-		if hot do fill_round(track, alpha(th.muted, 40), 3)
-		fill_round(thumb, alpha(th.muted, 200 if hot else 140), 3)
+		scrollbar_draw(track, thumb, hot)
 	}
+}
+
+// A scrollbar's thumb dragged, or its track clicked above or below the thumb to page. view: the
+// height shown of content (more than view); over: the mouse is on the track. hot: it is in use.
+@(private = "file")
+scrollbar :: proc(id: u64, track: Rect, view, content: f32, sc: ^f32, over: bool) -> (hot: bool, thumb: Rect) {
+	bh := min(max(track.h * view / content, 24), track.h)
+	span := track.h - bh
+	by := track.y + span * sc^ / (content - view)
+	if over && ui.pressed[0] {
+		if ui.mouse.y >= by && ui.mouse.y <= by + bh do ui.sb_drag, ui.sb_grab = id, ui.mouse.y - by
+		else do sc^ = clampf32(sc^ + (view if ui.mouse.y > by else -view), 0, content - view)
+	}
+	if ui.sb_drag == id {
+		if !ui.down[0] do ui.sb_drag = 0
+		else if span > 0 do sc^ = clampf32((ui.mouse.y - ui.sb_grab - track.y) / span * (content - view), 0, content - view)
+	}
+	return over || ui.sb_drag == id, {track.x + 2, track.y + span * sc^ / (content - view), 6, bh}
+}
+
+@(private = "file")
+scrollbar_draw :: proc(track, thumb: Rect, hot: bool) {
+	if hot do fill_round(track, alpha(th.muted, 40), 3)
+	fill_round(thumb, alpha(th.muted, 205 if hot else 145), 3)
 }
 
 // The widths of a table's columns: each its widest text, head or cell, and gap.
@@ -1763,15 +1767,14 @@ draw_wrapped :: proc(s: string, r: Rect, col: Color, size: f32 = 0, clip := fals
 // fills it. mono: in the mono font, broken anywhere, the spaces kept (a netlist's indents).
 wrap_text :: proc(s: string, w, size: f32, mono := false) -> []string {
 	out := make([dynamic]string, context.temp_allocator)
-	width :: proc(s: string, size: f32, mono: bool) -> f32 {return mono_w(s, size) if mono else text_w(s, size)}
 	// the longest start of s that fits (one character at least)
 	cut :: proc(s: string, w, size: f32, mono: bool) -> int {
 		n := 0
 		for _, i in s {
-			if i > 0 && width(s[:i], size, mono) > w do break
+			if i > 0 && font_w(s[:i], size, mono) > w do break
 			n = i
 		}
-		if width(s, size, mono) <= w do n = len(s)
+		if font_w(s, size, mono) <= w do n = len(s)
 		if n == 0 do for _, i in s do if i > 0 {n = i; break}
 		return n if n > 0 else len(s)
 	}
@@ -1789,13 +1792,13 @@ wrap_text :: proc(s: string, w, size: f32, mono := false) -> []string {
 		ln := ""
 		for word in strings.fields(para, context.temp_allocator) {
 			t := word if len(ln) == 0 else tcat(ln, " ", word)
-			if width(t, size, false) <= w || len(t) == 0 {
+			if text_w(t, size) <= w || len(t) == 0 {
 				ln = t
 				continue
 			}
 			if len(ln) > 0 do append(&out, ln)
 			ln = word
-			for width(ln, size, false) > w {
+			for text_w(ln, size) > w {
 				n := cut(ln, w, size, false)
 				if n >= len(ln) do break
 				append(&out, ln[:n])

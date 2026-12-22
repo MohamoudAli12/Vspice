@@ -127,7 +127,7 @@ cli_import_many :: proc(files: []string, repair, as_is: bool) {
 		if len(res.module) > 0 do fmt.printfln("imported      %s: a Lua module (blocks require it as \"%s\")", file, res.module)
 		else do fmt.printfln("imported      %s: %d symbol(s), %d model(s)", file, len(res.symbols), len(res.models))
 	}
-	if !import_batch_write(&batch) do cli_fail(EXIT_FILE, "write", "cannot write symbols/imported.edn")
+	if e := import_batch_write(&batch); len(e) > 0 do cli_fail(EXIT_FILE, "write", e)
 	fmt.printfln("%d file(s) imported (%d symbol(s)), %d not", done, symbols_made, failed)
 	if failed > 0 do os.exit(EXIT_PROBLEMS)
 }
@@ -143,8 +143,7 @@ cli_embed :: proc(args: []string) {
 		else do cli_usage(tcat("usage: vspice --embed <file.edn> [--update]   (unknown option ", a, ")"))
 	}
 	p := abs_path(args[1])
-	sch, _, err := load_schematic_file(p)
-	if len(err) > 0 do cli_fail(EXIT_FILE, "parse", err)
+	sch := cli_load(p)
 	differing := embedded_differing(&sch, sch_models(&sch, cli_sim(&sch, args), dir_of(p)), dir_of(p))
 	if update {
 		for n in differing do for u in embedded_use_library(&sch, n.name, dir_of(p), n.lib) do fmt.printfln("updated  %s (the library's version)", u)
@@ -152,7 +151,7 @@ cli_embed :: proc(args: []string) {
 		for n in differing do fmt.printfln("differs  %s: the library here has another version (--update uses it)", copy_ref_text(n))
 	}
 	sch_embed(&sch, dir_of(p))
-	if !write_text(p, sch_to_edn(&sch)) do cli_fail(EXIT_FILE, "write", tcat("cannot write ", p))
+	if !write_text_safe(p, sch_to_edn(&sch)) do cli_fail(EXIT_FILE, "write", tcat("cannot write ", p))
 	for e in sch.embedded do fmt.printfln("model    %s (from %s)", e.name, e.from)
 	for e in sch.embedded_files do fmt.printfln("file     %s (from %s)", e.name, e.from)
 	for t in sch.embedded_sym {
@@ -172,8 +171,7 @@ cli_datasheet :: proc(args: []string) {
 		else do cli_usage(tcat(USE, "   (unknown option ", a, ")"))
 	}
 	p := abs_path(args[1])
-	sch, _, err := load_schematic_file(p)
-	if len(err) > 0 do cli_fail(EXIT_FILE, "parse", err)
+	sch := cli_load(p)
 	ci := find_comp(&sch, args[2])
 	if ci < 0 do cli_fail(EXIT_PROBLEMS, "not-found", tcat("no part ", args[2]))
 	c := &sch.comps[ci]
@@ -204,8 +202,7 @@ cli_spice_model :: proc(args: []string) {
 		else do cli_usage(tcat(USE, "   (unknown option ", args[i], ")"))
 	}
 	p := abs_path(args[1])
-	sch, _, err := load_schematic_file(p)
-	if len(err) > 0 do cli_fail(EXIT_FILE, "parse", err)
+	sch := cli_load(p)
 	ci := find_comp(&sch, args[2])
 	if ci < 0 do cli_fail(EXIT_PROBLEMS, "not-found", tcat("no part ", args[2]))
 	_, text, msg := comp_model_text(&sch, ci, cli_sim(&sch, args), dir_of(p))
@@ -230,18 +227,14 @@ cli_model_info :: proc(args: []string) {
 		fields[a[:eq]] = a[eq + 1:]
 	}
 	if forget && len(fields) > 0 do cli_usage(tcat(USE, "   (--forget or fields, not both)"))
-	row_of :: proc(name: string) -> ^Catalog_Row {
-		for &r in catalog_rows() do if r.key == lower(name) do return &r
-		return nil
-	}
-	if row_of(args[1]) == nil do cli_fail(EXIT_PROBLEMS, "not-found", tcat("no model ", args[1], " in the libraries (vspice --list models)"))
+	if catalog_find(args[1]) == nil do cli_fail(EXIT_PROBLEMS, "not-found", tcat("no model ", args[1], " in the libraries (vspice --list models)"))
 	if forget {
 		if e := model_info_put(args[1], {}); len(e) > 0 do cli_fail(EXIT_FILE, "write", e)
 	} else if len(fields) > 0 {
 		if e := model_info_set(args[1], fields); len(e) > 0 do cli_fail(EXIT_PROBLEMS, "model-info", e)
 	}
 	em_begin()
-	em_catalog_row(row_of(args[1]))
+	em_catalog_row(catalog_find(args[1]))
 	em_print()
 }
 

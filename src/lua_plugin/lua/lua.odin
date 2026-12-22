@@ -18,6 +18,7 @@ when ODIN_OS == .Windows {
 MULTRET :: -1
 MAXSTACK :: 1000000 // LUAI_MAXSTACK
 REGISTRYINDEX :: -MAXSTACK - 1000
+RIDX_GLOBALS :: 2 // the registry's entry of the globals
 EXTRASPACE :: size_of(rawptr)
 IDSIZE :: 60
 NOREF :: -2
@@ -119,6 +120,8 @@ foreign lib {
 	getglobal :: proc(L: ^State, name: cstring) -> c.int ---
 	getfield :: proc(L: ^State, idx: c.int, k: cstring) -> c.int ---
 	rawgeti :: proc(L: ^State, idx: c.int, n: Integer) -> c.int ---
+	rawget :: proc(L: ^State, idx: c.int) -> c.int ---
+	rawset :: proc(L: ^State, idx: c.int) ---
 	createtable :: proc(L: ^State, narr, nrec: c.int) ---
 	setglobal :: proc(L: ^State, name: cstring) ---
 	setfield :: proc(L: ^State, idx: c.int, k: cstring) ---

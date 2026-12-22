@@ -161,6 +161,8 @@ main :: proc() {
 		return
 	}
 	if len(rest) > 0 && cli_main(rest) do return
+	// a mistyped command: an error, not a window (which a script would wait for)
+	if len(rest) > 0 && strings.has_prefix(rest[0], "--") && !file_exists(rest[0]) do cli_usage(tcat("unknown command ", rest[0], " (vspice --help lists them)"))
 	load_config()
 	gui_main(rest[:])
 }

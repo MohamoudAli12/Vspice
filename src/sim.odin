@@ -73,7 +73,7 @@ Run :: struct {
 	jobs:       int, // how many steps run at a time
 	errs:       [dynamic]string, // raw files that could not be read
 	fra:        Fra_Run, // a .fra run: the loop gain from the steps' transients
-	vnames:     [dynamic][2]string, // VACASK: a net's name in the netlist, and its own (vacask_net)
+	vnames:     [dynamic][2]string, // a net's vector in the simulator's results, and its own name (result_net_name)
 	// the .meas and the ratings wait for their vectors, read in the background (raw_poll)
 	results_waiting: bool,
 	live_at:    time.Tick, // run_live's last look at the raw files
@@ -161,7 +161,7 @@ sim_version :: proc(sim: ^Simulator_Def) -> string {
 	if !ok do return ""
 	if v, seen := known[prog]; seen do return v
 	version := ""
-	out := path_join(state_dir(), "sim-version.txt")
+	out := path_join(state_dir(), fmt.tprintf("sim-version-%d.txt", os.get_pid())) // (another Vspice may be asking too)
 	os.make_directory_all(state_dir())
 	if f, err := create_for_child(out); err == nil {
 		p, perr := os.process_start({command = {prog, "-v"}, stdout = f, stderr = f})
@@ -258,8 +258,10 @@ run_setup :: proc(r: ^Run, sch: ^Schematic, doc_path: string, doc_id: int, sim: 
 	nl := run_netlist(sch, doc_path, stem, sim)
 	r.net_text = strings.clone(nl.text)
 	r.random = nl.random
-	if r.dialect == .Vacask {
-		for n in nl.nets.names do if v := vacask_net(n); v != lower(n) do append(&r.vnames, [2]string{strings.clone(v), strings.clone(lower(n))})
+	for n in nl.nets.names do if v := result_net_name(n, sim); v != lower(n) {
+		pair := [2]string{v, lower(n)}
+		if r.dialect != .Vacask do for &x in pair do x = tcat("v(", x, ")")
+		append(&r.vnames, [2]string{strings.clone(pair[0]), strings.clone(pair[1])})
 	}
 	for w in nl.warnings do append(&r.warnings, strings.clone(w))
 	for e in nl.plot_traces do append(&r.plot_traces, strings.clone(e))
@@ -646,7 +648,7 @@ run_plot_names :: proc(r: ^Run, p: ^Plot) {
 		delete(p.name)
 		p.name = strings.clone("Operating Point")
 	}
-	// VACASK: the nets written under another name (vacask_net) by their own
+	// the nets the simulator has under another name (result_net_name) by their own
 	for &v in p.vecs do for vn in r.vnames do if v.name == vn[0] {
 		delete(v.name)
 		v.name = strings.clone(vn[1])
@@ -696,7 +698,6 @@ RUN_LIVE_EVERY :: 400 * time.Millisecond
 // the bytes of a raw file read at most each time (a few ms): a big file is caught up over a few
 RUN_LIVE_BUDGET :: i64(24 << 20)
 
-// Lines of a simulator log that look like errors (or its last lines).
 // What to do when a transient's operating point failed (Xyce: "DC Operating Point Failed";
 // ngspice: "Finding the operating point for transient simulation failed"; VACASK: "Homotopy
 // failed", in a netlist with a transient analysis): UIC starts it from the
@@ -711,6 +712,7 @@ op_failed_hint :: proc(log, net: string) -> string {
 	return "The operating point could not be found: add uic to the .tran (\".tran 500u uic\") to start from the initial conditions without one."
 }
 
+// Lines of a simulator log that look like errors (or its last lines).
 log_errors :: proc(text: string) -> string {
 	lines := split_lines(text)
 	out := make([dynamic]string, context.temp_allocator)

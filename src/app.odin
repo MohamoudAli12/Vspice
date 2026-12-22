@@ -74,6 +74,7 @@ Doc :: struct {
 	wave_tabs:   [dynamic]Wave_Tab, // the waveform tabs (none: one); the shown one's view is in wave
 	wave_tab:    int,
 	// changed outside Vspice (doc_watch.odin)
+	quit_unsaved: bool, // quitting: "Don't save" was answered for it
 	disk_retried: bool, // its file could not be read: looked at once more
 	results_seen: i64, // its run folder when its results were last shown
 	file_waves:   string, // its waveform setup as its file has it (opened, saved): a reload takes the file's when it changed
@@ -114,7 +115,7 @@ App :: struct {
 	status_time: f64,
 	clipboard:   string, // schematic EDN
 	quit:        bool,
-	quitting:    bool, // closing tabs one by one before exit
+	quitting:    bool, // asking about unsaved changes before exit
 	dlg:         Dialog_State,
 	dlg_win:     int, // the dialog belongs to the waveform window of this schematic id (0: main window)
 	menu_open:   string,
@@ -185,19 +186,16 @@ doc_sim :: proc(d: ^Doc) -> ^Simulator_Def {
 // Undo
 
 doc_push_undo :: proc(d: ^Doc) {
-	append(&d.undo, strings.clone(sch_to_edn(&d.sch)))
-	for len(d.undo) > S.undo_levels {
-		delete(d.undo[0])
-		ordered_remove(&d.undo, 0)
-	}
-	for s in d.redo do delete(s)
-	clear(&d.redo)
-	d.dirty, d.op_check = true, true
+	doc_push_undo_text(d, sch_to_edn(&d.sch))
 }
 
 // Undo snapshot taken earlier (before a drag).
 doc_push_undo_text :: proc(d: ^Doc, text: string) {
 	append(&d.undo, strings.clone(text))
+	for len(d.undo) > S.undo_levels {
+		delete(d.undo[0])
+		ordered_remove(&d.undo, 0)
+	}
 	for s in d.redo do delete(s)
 	clear(&d.redo)
 	d.dirty, d.op_check = true, true
@@ -279,7 +277,7 @@ open_file :: proc(path: string) -> bool {
 	d.sch = sch
 	if file_ext_lower(p) != "edn" {
 		// imported: saving writes an .edn beside it
-		d.path = strings.clone(with_ext(p, "edn"))
+		d.path = strings.clone(free_edn_path(with_ext(p, "edn")))
 		d.dirty = true
 	} else {
 		d.path = strings.clone(p)
@@ -313,10 +311,22 @@ open_file :: proc(path: string) -> bool {
 	return true
 }
 
+// path, or the first of "name-2.edn", "name-3.edn" … that no file and no tab has: an imported
+// schematic is never saved over another one.
+free_edn_path :: proc(path: string) -> string {
+	taken :: proc(p: string) -> bool {
+		for d in app.docs do if d.path == p do return true
+		return file_exists(p)
+	}
+	p := path
+	for n := 2; taken(p); n += 1 do p = tcat(path[:len(path) - len(".edn")], "-", itoa(n), ".edn")
+	return p
+}
+
 save_doc :: proc(d: ^Doc, path: string) -> bool {
 	set_str(&d.sch.waves, doc_waves_save(d))
 	sch_embed(&d.sch, dir_of(path))
-	if !write_text(path, sch_to_edn(&d.sch)) {
+	if !write_text_safe(path, sch_to_edn(&d.sch)) {
 		log.errorf("cannot write %s", path)
 		message("Cannot save", tcat("Could not write ", path))
 		return false
@@ -350,12 +360,18 @@ doc_close :: proc(i: int) {
 	doc_unwatch(d)
 	doc_free(d)
 	ordered_remove(&app.docs, i)
-	if len(app.docs) == 0 && !app.quitting do doc_new()
+	if i < app.cur do app.cur -= 1 // the tab shown stays the one shown
+	if len(app.docs) == 0 do doc_new()
 	app.cur = clamp(app.cur, 0, max(0, len(app.docs) - 1))
 }
 
 // Closes a tab, asking about unsaved changes first.
 request_close :: proc(i: int) {
+	// a schematic's waveform window: its own tab closed docks it
+	if viewer.linked && i == 0 {
+		viewer_dock()
+		return
+	}
 	d := app.docs[i]
 	if d.dirty && S.confirm_close {
 		app.cur = i
@@ -368,25 +384,27 @@ request_close :: proc(i: int) {
 
 request_quit :: proc() {
 	app.quitting = true
-	save_session()
 	for t in editors do if t.dirty {
 		editor_request_close(t) // asks; then request_quit again
 		return
 	}
-	for len(app.docs) > 0 {
-		last := len(app.docs) - 1
-		if app.docs[last].dirty && S.confirm_close {
-			app.cur = last
-			editor_tabs_hide()
-			dialog_open(.Confirm_Close)
-			return
-		}
-		// keep the last tab: quitting can happen mid-frame (from the menu or a dialog) and the
-		// rest of the frame still draws doc()
-		if last == 0 do break
-		doc_close(last)
+	// every question first, no tab closed: after a Cancel they are all still there. (The loop's end
+	// stops their runs: quitting can happen mid-frame, whose rest still draws doc().)
+	for d, i in app.docs do if d.dirty && !d.quit_unsaved && S.confirm_close {
+		app.cur = i
+		editor_tabs_hide()
+		dialog_open(.Confirm_Close)
+		return
 	}
+	save_session()
 	app.quit = true
+}
+
+// Quitting called off (Cancel, a file that could not be saved): the tabs answered "Don't save"
+// are asked about again the next time.
+quit_cancel :: proc() {
+	app.quitting = false
+	for d in app.docs do d.quit_unsaved = false
 }
 
 save_session :: proc() {
@@ -528,6 +546,7 @@ run_action :: proc(name: string) {
 	d := doc()
 	if d == nil do return
 	if viewer.on && !viewer_action(name) do return
+	if d.drag.kind == .Move || d.drag.kind == .Comp_Text do drag_finish(d)
 	switch name {
 	case "file/new":
 		doc_new()
@@ -578,7 +597,6 @@ run_action :: proc(name: string) {
 		dialog_open(.Save_As)
 	case "file/close":
 		if t, ok := editor_shown(); ok do editor_request_close(t)
-		else if viewer.linked && app.cur == 0 do viewer_dock() // the schematic's waveforms: back into its window
 		else do request_close(app.cur)
 	case "file/export-netlist":
 		dialog_open(.Export_Netlist)
@@ -804,6 +822,7 @@ place_symbol :: proc(d: ^Doc, sym: ^Symbol) {
 tool_set :: proc(d: ^Doc, t: Tool) {
 	d.tool = t
 	d.wire_active = false
+	if d.drag.kind == .Move || d.drag.kind == .Comp_Text do drag_finish(d)
 	d.drag.kind = .None
 	d.probe_from = -1
 	if t != .Select do sch_select_all(d, false)
@@ -1528,7 +1547,6 @@ schematic_subtitle :: proc(d: ^Doc) -> string {
 	return fmt.tprintf("%d part%s%s", n, "" if n == 1 else "s", tcat(" · ", sim.name) if sim != nil else "")
 }
 
-// The line under the waveform card's title: the run's state, what is plotted.
 // The waveforms' card in the main window: shown (View › Waveforms), unless settings.edn shows it
 // only after a run and there is nothing to show yet, or they are in their own window. (Tabs
 // made before a run, Waveforms › New waveform tab: shown, to probe into after it.)
@@ -1538,6 +1556,7 @@ waves_card_shown :: proc(d: ^Doc) -> bool {
 	return true
 }
 
+// The line under the waveform card's title: the run's state, what is plotted.
 waves_subtitle :: proc(d: ^Doc) -> string {
 	switch d.run.state {
 	case .Running: return "simulating …"
@@ -1550,7 +1569,6 @@ waves_subtitle :: proc(d: ^Doc) -> string {
 	return "no results yet"
 }
 
-// UI scale from the monitor: the larger of resolution/1080p and DPI/112 (as in zapped).
 // The scale when settings.edn has :scale :auto: VSPICE_SCALE (1.5 or 150%), else from the monitor.
 default_ui_scale :: proc() -> f32 {
 	if env := os.get_env("VSPICE_SCALE", context.temp_allocator); len(env) > 0 {
@@ -1608,6 +1626,12 @@ gui_main :: proc(files: []string) {
 		}
 	}
 	rl.InitWindow(max(w, 640), max(h, 400), "Vspice waves" if viewer.on else "Vspice")
+	if !rl.IsWindowReady() {
+		// (every raylib call after this needs the window)
+		log.error("cannot open a window: no display, or no OpenGL (the commands of vspice --help work without)")
+		log_shutdown()
+		os.exit(1)
+	}
 	rl.SetExitKey(.KEY_NULL)
 	rl.SetWindowMinSize(400 if viewer.on else 640, 250 if viewer.on else 400)
 	popouts_init()
@@ -1777,6 +1801,7 @@ gui_main :: proc(files: []string) {
 			app.quit = true
 		}
 	}
+	for d in app.docs do run_stop(&d.run) // no simulator goes on without its schematic
 	import_many_quit() // the symbols of the files an import of many has copied so far
 	popouts_shutdown() // remembers the parts window's place
 	wave_links_shutdown() // the waveform windows of the schematics
@@ -1791,7 +1816,8 @@ gui_main :: proc(files: []string) {
 // makes symbols for its subcircuits and starts placing the first one, or – when the import
 // was started from a part's editor – makes the part use the imported model.
 import_model :: proc(d: ^Doc, path: string) {
-	if text, tok := read_text(path, context.temp_allocator); tok && is_circuit_netlist(text) {
+	text, tok := read_text(path, context.temp_allocator)
+	if tok && is_circuit_netlist(text) {
 		// a whole circuit (elements, not only .model / .subckt): open it as a schematic
 		app.import_for = -1
 		if open_file(path) do status(tcat("opened the netlist ", base_name(path), " as a schematic – Save writes it as .edn"))
@@ -1799,14 +1825,14 @@ import_model :: proc(d: ^Doc, path: string) {
 	}
 	// encrypted libraries and other binary files: refused, before a repair report of
 	// their bytes
-	if text, tok := read_text(path, context.temp_allocator); tok {
+	if tok {
 		if why := unreadable_library(text); len(why) > 0 {
 			message("Import SPICE model", tcat(base_name(path), why))
 			return
 		}
 	}
 	// faults: the user decides (draw_import_repair), then import_model_apply
-	if text, tok := read_text(path, context.temp_allocator); tok {
+	if tok {
 		_, rep := model_repair(text, import_dest(path))
 		if len(rep.fixes) + len(rep.checks) > 0 {
 			set_str(&app.import_path, path)

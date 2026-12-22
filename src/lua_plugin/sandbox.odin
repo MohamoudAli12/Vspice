@@ -22,6 +22,7 @@ import "core:c/libc"
 import "core:fmt"
 import "core:os"
 import "core:strings"
+import "core:time"
 import "lua"
 import "lualex"
 
@@ -45,6 +46,7 @@ MEM_LIMIT :: 64 * 1024 * 1024
 STEP_BUDGET :: 10_000_000 // instructions per call of step / max_step
 SETUP_BUDGET :: 100_000_000 // per run of the file and of setup
 HOOK_EVERY :: 1000
+CHECK_TIME :: 5 * time.Second // of a call in Vspice's check, whose window waits for it
 
 // Names a block may not use: the static check names them with their line before anything runs.
 FORBIDDEN := [?]string{"debug", "package", "load", "loadfile", "dofile", "loadstring", "collectgarbage", "dump", "getfenv", "setfenv", "newproxy", "coroutine"}
@@ -68,6 +70,8 @@ Sandbox :: struct {
 	L:      ^lua.State,
 	used:   int, // bytes allocated
 	budget: int, // instructions left in this call
+	began:  time.Tick, // when it started
+	inside: bool, // in a protected call (sandbox_pcall): only there Lua's errors are caught
 	print:  proc(sb: ^Sandbox, msg: string), // nil: print does nothing
 	user:   rawptr, // the owner's (a device instance)
 	// set before sandbox_init:
@@ -88,7 +92,9 @@ sb_alloc :: proc "c" (ud: rawptr, ptr: rawptr, osize, nsize: c.size_t) -> rawptr
 		sb.used -= old
 		return nil
 	}
-	if sb.used - old + int(nsize) > MEM_LIMIT do return nil // Lua raises "not enough memory"
+	// Lua raises "not enough memory"; outside a protected call that would end the program, so
+	// the little the plugin itself allocates there is not refused (nor a block made smaller)
+	if sb.inside && int(nsize) > old && sb.used - old + int(nsize) > MEM_LIMIT do return nil
 	p := libc.realloc(ptr, nsize)
 	if p != nil do sb.used += int(nsize) - old
 	return p
@@ -101,7 +107,14 @@ sb_of :: proc "c" (L: ^lua.State) -> ^Sandbox {return (^^Sandbox)(lua.getextrasp
 sb_hook :: proc "c" (L: ^lua.State, ar: ^lua.Debug) {
 	sb := sb_of(L)
 	sb.budget -= HOOK_EVERY
-	if sb.budget <= 0 do lua.L_error(L, "too many instructions in one call (an endless loop?)")
+	context = runtime.default_context()
+	slow := sb.check && time.tick_since(sb.began) > CHECK_TIME
+	if sb.budget > 0 && !slow do return
+	// from here on at every instruction: a pcall of the block's that catches the error gets it
+	// again right after
+	lua.sethook(L, sb_hook, lua.MASKCOUNT, 1)
+	if slow do lua.L_error(L, "one call runs for more than 5 s (an endless loop?)")
+	lua.L_error(L, "too many instructions in one call (an endless loop?)")
 }
 
 @(private = "file")
@@ -116,8 +129,7 @@ sb_print :: proc "c" (L: ^lua.State) -> c.int {
 		strings.write_string(&b, string(lua.L_tostring(L, i)))
 		lua.pop(L, 1)
 	}
-	sb.print(sb, strings.to_string(b))
-	free_all(context.temp_allocator)
+	sb.print(sb, strings.to_string(b)) // (the temporary memory is the caller's to free: it uses it)
 	return 0
 }
 
@@ -146,7 +158,8 @@ sandbox_resolve :: proc(sb: ^Sandbox, path: string) -> (real: string, err: strin
 	for cnd in cands {
 		rp := real_path(cnd)
 		if len(rp) == 0 do continue
-		for r in sb.roots do if len(r) > 0 && (rp == r || strings.has_prefix(rp, strings.concatenate({r, "/"}, context.temp_allocator))) do return rp, "", false
+		// (a drive's root ends in "/" itself: "D:/")
+		for r in sb.roots do if len(r) > 0 && (rp == r || strings.has_prefix(rp, strings.concatenate({strings.trim_suffix(r, "/"), "/"}, context.temp_allocator))) do return rp, "", false
 		delete(rp)
 		outside = true
 	}
@@ -164,6 +177,41 @@ raise :: proc(L: ^lua.State, sb: ^Sandbox, err: string, missing: bool) -> c.int 
 	msg := strings.concatenate({MISSING, err}, context.temp_allocator) if missing && sb.check else err
 	lua.L_error(L, "%s", strings.clone_to_cstring(msg, context.temp_allocator))
 	return 0
+}
+
+// t[name] pushed, without its metatable's __index (its type); idx: t's place on the stack.
+raw_field :: proc(L: ^lua.State, idx: c.int, name: cstring) -> lua.Type {
+	lua.pushstring(L, name)
+	return lua.Type(lua.rawget(L, idx - 1 if idx < 0 && idx > lua.REGISTRYINDEX else idx))
+}
+
+// t[name] = the value on top (popped), without its metatable's __newindex.
+raw_setfield :: proc(L: ^lua.State, idx: c.int, name: cstring) {
+	lua.pushstring(L, name)
+	lua.insert(L, -2)
+	lua.rawset(L, idx - 1 if idx < 0 && idx > lua.REGISTRYINDEX else idx)
+}
+
+// A global pushed, without a metatable the block gave _G (its type).
+raw_global :: proc(L: ^lua.State, name: cstring) -> lua.Type {
+	lua.rawgeti(L, lua.REGISTRYINDEX, lua.RIDX_GLOBALS)
+	t := raw_field(L, -1, name)
+	lua.remove(L, -2)
+	return t
+}
+
+// setmetatable(t, mt): Lua's own (upvalue 1), without __gc: a finalizer runs outside every limit.
+@(private = "file")
+sb_setmetatable :: proc "c" (L: ^lua.State) -> c.int {
+	context = runtime.default_context()
+	if lua.type(L, 2) == .TABLE {
+		if raw_field(L, 2, "__gc") != .NIL do return raise(L, sb_of(L), "setmetatable: __gc is not available in a Lua block", false)
+		lua.pop(L, 1)
+	}
+	lua.pushvalue(L, upvalue(1))
+	lua.insert(L, 1)
+	lua.call(L, lua.gettop(L) - 1, 1)
+	return 1
 }
 
 @(private = "file")
@@ -289,7 +337,6 @@ sandbox_init :: proc(sb: ^Sandbox) -> bool {
 		lua.pop(L, 1)
 		lua.pushcfunction(L, sb_print)
 		lua.setglobal(L, "print")
-		lua.sethook(L, sb_hook, lua.MASKCOUNT, HOOK_EVERY)
 		return true
 	}
 	libs := [?]struct {
@@ -304,6 +351,9 @@ sandbox_init :: proc(sb: ^Sandbox) -> bool {
 		lua.pushnil(L)
 		lua.setglobal(L, n)
 	}
+	lua.getglobal(L, "setmetatable")
+	lua.pushcclosure(L, sb_setmetatable, 1)
+	lua.setglobal(L, "setmetatable")
 	lua.getglobal(L, "string")
 	lua.pushnil(L)
 	lua.setfield(L, -2, "dump")
@@ -336,7 +386,6 @@ sandbox_init :: proc(sb: ^Sandbox) -> bool {
 	lua.setglobal(L, "require")
 	lua.pushcfunction(L, sb_print)
 	lua.setglobal(L, "print")
-	lua.sethook(L, sb_hook, lua.MASKCOUNT, HOOK_EVERY)
 	return true
 }
 
@@ -363,8 +412,11 @@ sandbox_run_text :: proc(sb: ^Sandbox, text, name: string) -> (err: string) {
 // Calls the function under its nargs arguments on the stack, with an instruction budget.
 sandbox_pcall :: proc(sb: ^Sandbox, nargs, nresults: c.int, budget: int) -> (err: string) {
 	sb.budget = budget
-	if lua.pcall(sb.L, nargs, nresults, 0) != 0 do return pop_error(sb.L)
-	return ""
+	lua.sethook(sb.L, sb_hook, lua.MASKCOUNT, HOOK_EVERY)
+	sb.inside, sb.began = true, time.tick_now()
+	st := lua.pcall(sb.L, nargs, nresults, 0)
+	sb.inside = false
+	return pop_error(sb.L) if st != 0 else ""
 }
 
 @(private = "file")

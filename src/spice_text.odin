@@ -116,6 +116,12 @@ replace_parens :: proc(s: string) -> string {
 	return strings.to_string(b)
 }
 
+// The name a .model or .subckt line gives, as written ("" for none).
+card_name :: proc(line: string) -> string {
+	f := strings.fields(replace_parens(line), context.temp_allocator)
+	return f[1] if len(f) > 1 else ""
+}
+
 // The names (lower case) that .model and .subckt lines define; with vacask, VACASK's "model"
 // and "subckt" lines too.
 card_names :: proc(lines: []string, vacask := false) -> map[string]bool {
@@ -150,20 +156,78 @@ card_params :: proc(f: []string, from: int) -> (keys, vals, flags: [dynamic]stri
 	return
 }
 
-// ".include file", ".inc file", ".lib file section": the file, relative to base_dir.
-include_path :: proc(line, base_dir: string) -> (path: string, ok: bool) {
+// ".include file", ".inc file", ".lib file", ".lib file section": the file, relative to base_dir,
+// and the section ("" for none). A file in quotes may have spaces in its name; without quotes an
+// .include's may too, and a comment after it ("; …", "$ …") is no part of it.
+include_line :: proc(line, base_dir: string) -> (path, section: string, ok: bool) {
 	t := strings.trim_space(line)
-	f := strings.fields(t, context.temp_allocator)
-	if len(f) < 2 do return "", false
-	cmd := lower(f[0])
-	if cmd != ".include" && cmd != ".inc" && cmd != ".lib" do return "", false
-	p := strings.trim(strings.trim_space(t[len(f[0]):]), "\"'")
-	if cmd == ".lib" && len(f) >= 3 {
-		p = strings.trim(f[1], "\"'") // ".lib file section"
+	cmd := directive_cmd(t)
+	if cmd != ".include" && cmd != ".inc" && cmd != ".lib" do return
+	r := strings.trim_space(t[len(cmd):])
+	if len(r) == 0 do return
+	p, after := r, ""
+	if q := r[0]; q == '"' || q == '\'' {
+		e := strings.index_byte(r[1:], q)
+		if e < 0 do p = r[1:]
+		else do p, after = r[1:1 + e], r[e + 2:]
+	} else {
+		p = strings.trim_space(p[:inline_comment_at(p)])
+		if sp := strings.index_any(p, " \t"); cmd == ".lib" && sp > 0 do p, after = p[:sp], p[sp:]
+	}
+	if len(p) == 0 do return
+	if cmd == ".lib" {
+		if w := strings.fields(after[:inline_comment_at(after)], context.temp_allocator); len(w) > 0 do section = w[0]
 	}
 	if strings.has_prefix(p, "~/") do p = path_join(home_dir(), p[2:])
 	if !is_abs(p) && len(base_dir) > 0 do p = path_join(base_dir, p)
-	return p, true
+	return p, section, true
+}
+
+include_path :: proc(line, base_dir: string) -> (path: string, ok: bool) {
+	p, _, is := include_line(line, base_dir)
+	return p, is
+}
+
+// The text an .include or .lib line brings in (a .lib's section: that part of the file alone);
+// ok false for another line, and for a file (or a section) that is not there.
+include_text :: proc(line, base_dir: string) -> (path, text: string, ok: bool) {
+	p, section, is := include_line(line, base_dir)
+	if !is do return
+	t := read_text(p, context.temp_allocator) or_return
+	if len(section) > 0 do t = lib_section(t, section) or_return
+	return p, t, true
+}
+
+// The section of a library file: its lines between ".lib name" and ".endl".
+lib_section :: proc(text, name: string) -> (string, bool) {
+	out := make([dynamic]string, context.temp_allocator)
+	in_it, found := false, false
+	for l in split_lines(text) {
+		switch cmd := directive_cmd(l); {
+		case cmd == ".endl": in_it = false
+		case cmd == ".lib" && !in_it:
+			// (with a second word it is a call of another file's section)
+			f := strings.fields(l, context.temp_allocator)
+			if len(f) == 2 && strings.equal_fold(strings.trim(f[1], "\"'"), name) do in_it, found = true, true
+		case in_it: append(&out, l)
+		}
+	}
+	return strings.join(out[:], "\n", context.temp_allocator), found
+}
+
+// Where a line's comment starts: a ";", or a "$" after a space with a space after it ("$N_0002"
+// is OrCAD's node name); the line's length without one. Not in quotes.
+inline_comment_at :: proc(l: string) -> int {
+	quote: u8 = 0
+	for c, i in transmute([]u8)l {
+		switch {
+		case quote != 0: if c == quote do quote = 0
+		case c == '"': quote = c
+		case c == ';': return i
+		case c == '$' && (i == 0 || l[i - 1] == ' ' || l[i - 1] == '\t') && (i + 1 == len(l) || l[i + 1] == ' ' || l[i + 1] == '\t'): return i
+		}
+	}
+	return len(l)
 }
 
 // Where the model or subcircuit name stands on an element line, counted in strings.fields of
@@ -171,11 +235,22 @@ include_path :: proc(line, base_dir: string) -> (path: string, ok: bool) {
 // the other elements (X lines name their subcircuit last, before any parameters).
 element_model_field :: proc(letter: u8) -> int {
 	switch letter | 0x20 {
-	case 'd': return 3
-	case 'q', 'j': return 4
-	case 'm': return 5
+	case 'd', 'q', 'j', 'm': return model_field_from(letter)
 	}
 	return 0
+}
+
+// Where the fields of a line are: runs without separators (seps), from a byte on.
+word_spans :: proc(s: string, from: int, seps: string) -> [][2]int {
+	out := make([dynamic][2]int, context.temp_allocator)
+	for i := from; i < len(s); {
+		for i < len(s) && strings.index_byte(seps, s[i]) >= 0 do i += 1
+		j := i
+		for j < len(s) && strings.index_byte(seps, s[j]) < 0 do j += 1
+		if j > i do append(&out, [2]int{i, j})
+		i = j
+	}
+	return out[:]
 }
 
 // "10k", "4.7u", "1Meg", "2.2nF", "1e-6" – a number with an optional SI prefix and unit letters.
@@ -187,6 +262,12 @@ is_number_token :: proc(t: string) -> bool {
 		if !((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || ch == 'µ' || ch == 'μ' || ch == '%' || ch == 'Ω') do return false
 	}
 	return true
+}
+
+// The value of a number alone ("-2.5u"), not of an expression that starts with one ("2u*3").
+number_alone :: proc(t: string) -> (v: f64, ok: bool) {
+	if !is_number_token(t) do return
+	return parse_eng(t)
 }
 
 // LTspice's ".param Duty 0.46" and ".param Ton (Duty*Tsw)", without "=": "Duty=0.46" and
@@ -202,45 +283,26 @@ param_with_equals :: proc(rest: string) -> string {
 	return tcat(name, "={", val, "}")
 }
 
-// The text of the .include'd files (.include / .inc; a ".lib file section" stays) in place of
-// their lines, recursively (to depth 4), each between "* from <file>" comments; a file that
-// cannot be read stays an .include (the simulator says so). For a simulator that must see the
-// cards Vspice fixes for it (Xyce: indented lines, PSpice POLY and TABLE forms) or that stops at
-// a card of the file (.ALIAS).
+// The text of the .include'd files and .lib sections in place of their lines, recursively (to
+// depth 4), each between "* from <file>" comments, without the .end a file has (it would end the
+// netlist there); a file that cannot be read stays an .include (the simulator says so). So the
+// simulator reads the cards as Vspice fixes them for it (Xyce: indented lines, PSpice's POLY and
+// TABLE forms, a section whose .endl has no name; ngspice: a port named GND, .ALIAS).
 inline_includes :: proc(text, base_dir: string, depth := 0) -> string {
 	b := strings.builder_make(context.temp_allocator)
 	lines := split_lines(text)
 	for l, i in lines {
-		t := strings.trim_space(l)
-		f := strings.fields(t, context.temp_allocator)
-		if len(f) >= 2 && (lower(f[0]) == ".include" || lower(f[0]) == ".inc") && depth < 4 {
-			if p, ok := include_path(t, base_dir); ok {
-				if body, rok := read_text(p, context.temp_allocator); rok {
-					fmt.sbprintf(&b, "* from %s\n%s\n* end of %s", p, inline_includes(body, dir_of(p), depth + 1), base_name(p))
-					if i < len(lines) - 1 do strings.write_byte(&b, '\n')
-					continue
-				}
+		done := false
+		if depth < 4 {
+			if p, body, ok := include_text(l, base_dir); ok {
+				fmt.sbprintf(&b, "* from %s\n%s\n* end of %s", p, inline_includes(body, dir_of(p), depth + 1), base_name(p))
+				done = true
 			}
 		}
-		strings.write_string(&b, strings.trim_right(l, "\r"))
+		if !done && (depth == 0 || directive_cmd(l) != ".end") do strings.write_string(&b, strings.trim_right(l, "\r"))
 		if i < len(lines) - 1 do strings.write_byte(&b, '\n')
 	}
 	return strings.to_string(b)
-}
-
-// Whether the text or a file it .include's has a card only PSpice reads (.ALIAS).
-has_pspice_only_cards :: proc(text, base_dir: string, depth := 0) -> bool {
-	for l in split_lines(text) {
-		t := strings.trim_space(l)
-		if len(t) > 6 && strings.equal_fold(t[:6], ".alias") do return true
-		f := strings.fields(t, context.temp_allocator)
-		if len(f) >= 2 && (lower(f[0]) == ".include" || lower(f[0]) == ".inc") && depth < 4 {
-			if p, ok := include_path(t, base_dir); ok {
-				if body, rok := read_text(p, context.temp_allocator); rok && has_pspice_only_cards(body, dir_of(p), depth + 1) do return true
-			}
-		}
-	}
-	return false
 }
 
 // PSpice's ".ALIAS TLV2432A TLV2432 SUBCKT" (another name for a subcircuit, which no other
@@ -249,16 +311,9 @@ has_pspice_only_cards :: proc(text, base_dir: string, depth := 0) -> bool {
 pspice_aliases :: proc(text: string) -> string {
 	if !strings.contains(lower(text), ".alias") do return text
 	ports := make(map[string]string, 8, context.temp_allocator)
-	for l in split_lines(text) {
-		f := strings.fields(replace_parens(strings.trim_space(l)), context.temp_allocator)
-		if len(f) < 2 || lower(f[0]) != ".subckt" do continue
-		ps := make([dynamic]string, context.temp_allocator)
-		for x in f[2:] {
-			lx := lower(x)
-			if lx == "params:" || lx == "param:" || x == "=" || strings.contains(x, "=") do break
-			append(&ps, x)
-		}
-		ports[lower(f[1])] = strings.join(ps[:], " ", context.temp_allocator)
+	for l in spice_cards(text) { // (its ports may be on "+" lines)
+		if directive_cmd(l) != ".subckt" do continue
+		if w := card_words(l); len(w) > 1 do ports[lower(w[1])] = strings.join(w[2:], " ", context.temp_allocator)
 	}
 	b := strings.builder_make(context.temp_allocator)
 	lines := split_lines(text)
@@ -336,76 +391,296 @@ idents_rewritten :: proc(e: string, repl: proc(w: string, data: rawptr) -> strin
 	return strings.to_string(b)
 }
 
-// A node named TEMP in a subcircuit (Diodes' AL8860: "E_ABM15 N148964 0 VALUE { if(V(TEMP) >
-// 150 …"): in PSpice's mode ngspice reads TEMP as the temperature, also in V(TEMP) ("no such
-// function 'x1.'"). Inside .subckt … .ends, as temp_n: on the element lines outside {…}, and in
-// V(…) inside them; TEMP the temperature stays. The nets of the schematic keep their names.
-temp_node_renamed :: proc(text: string) -> string {
-	if !strings.contains(lower(text), "temp") do return text
-	is_word :: proc(s: string, i: int) -> bool {
-		if i + 4 > len(s) || lower(s[i:i + 4]) != "temp" do return false
-		if i > 0 && (is_ident_char(s[i - 1]) || s[i - 1] == '.' || s[i - 1] == '$') do return false
-		return i + 4 >= len(s) || !(is_ident_char(s[i + 4]) || s[i + 4] == '(' || s[i + 4] == '.' || s[i + 4] == '=')
-	}
+// The subcircuits a line of a netlist is in, for nodes_rewritten: the ports of each (lower case),
+// the innermost last; none at the top level.
+Subckt_Scopes :: [][]string
+
+// A netlist with its nodes of the names words (lower case) renamed to what repl gives (w itself
+// to keep it): on the element, .subckt, .ic and .nodeset lines, outside {…} before the line's
+// first "=" and its PARAMS:, and in every V(…). The names of the elements, the parameters and
+// what else an expression reads stay.
+nodes_rewritten :: proc(text: string, words: []string, repl: proc(w: string, scopes: Subckt_Scopes) -> string) -> string {
+	low_all := lower(text)
+	any_word := false
+	for w in words do if strings.contains(low_all, w) do any_word = true
+	if !any_word do return text
 	b := strings.builder_make(context.temp_allocator)
 	lines := split_lines(text)
-	depth := 0
+	scopes := make([dynamic][]string, context.temp_allocator)
 	changed := false
+	card := false // in a card whose nodes are looked at
+	only_probes := false // (an .ic's or .nodeset's: those in V(…) alone)
+	brace, paren, vparen := 0, 0, -1 // the depths of {…} and (…), and that of the V(…) inside
+	past := false // after the "=" or the PARAMS:
 	for l, li in lines {
+		if li > 0 do strings.write_byte(&b, '\n')
 		t := strings.trim_left_space(l)
-		low := lower(t)
-		if strings.has_prefix(low, ".subckt") do depth += 1
-		else if strings.has_prefix(low, ".ends") do depth = max(0, depth - 1)
-		out := l
-		if depth > 0 && len(t) > 0 && t[0] != '*' && t[0] != '.' && strings.contains(low, "temp") {
-			lb := strings.builder_make(context.temp_allocator)
-			brace, vparen := 0, -1 // the depth of {…}; the ( depth of a V(…) inside them
-			paren := 0
-			i := 0
-			for i < len(l) {
-				ch := l[i]
-				switch ch {
+		if li == 0 || len(t) == 0 || t[0] == '*' {
+			strings.write_string(&b, l)
+			continue
+		}
+		skip := 0 // the words before its nodes: the element's name, .subckt and its name
+		if t[0] == '+' do skip = 1 if strings.has_prefix(t, "+ ") || strings.has_prefix(t, "+\t") else 0
+		else {
+			brace, paren, vparen, past = 0, 0, -1, false
+			cmd := directive_cmd(t)
+			card = t[0] != '.' || cmd == ".subckt" || cmd == ".ic" || cmd == ".nodeset"
+			only_probes = cmd == ".ic" || cmd == ".nodeset"
+			skip = 2 if cmd == ".subckt" else 1
+			if cmd == ".subckt" {
+				m := card_end(lines, li, proc(l: string) -> string {return strings.trim_space(l)})
+				w := card_words(lower(card_joined(lines[li:m])))
+				append(&scopes, w[min(2, len(w)):])
+			}
+			if cmd == ".ends" && len(scopes) > 0 do pop(&scopes)
+		}
+		if !card {
+			strings.write_string(&b, l)
+			continue
+		}
+		for i := 0; i < len(l); {
+			c := l[i]
+			if !is_ident_start(c) || (i > 0 && (is_ident_char(l[i - 1]) || l[i - 1] == '.' || l[i - 1] == '$')) {
+				switch c {
 				case '{': brace += 1
 				case '}': brace = max(0, brace - 1)
 				case '(':
 					paren += 1
-					if i > 0 && (l[i - 1] == 'v' || l[i - 1] == 'V') && (i < 2 || !is_ident_char(l[i - 2])) do vparen = paren
+					if vparen < 0 && i > 0 && l[i - 1] | 0x20 == 'v' && (i < 2 || !is_ident_char(l[i - 2])) do vparen = paren
 				case ')':
 					if paren == vparen do vparen = -1
 					paren = max(0, paren - 1)
+				case '=': if brace == 0 && vparen < 0 do past = true
 				}
-				if is_word(l, i) && (brace == 0 || vparen > 0) {
-					strings.write_string(&lb, l[i:i + 4])
-					strings.write_string(&lb, "_n")
-					changed = true
-					i += 4
-					continue
-				}
-				strings.write_byte(&lb, ch)
+				strings.write_byte(&b, c)
 				i += 1
+				if (c == ' ' || c == '\t') && i > 1 && l[i - 2] != ' ' && l[i - 2] != '\t' do skip -= 1
+				continue
 			}
-			out = strings.to_string(lb)
+			j := i
+			for j < len(l) && is_ident_char(l[j]) do j += 1
+			w := l[i:j]
+			i = j
+			k := j // the next character: a name before "=" is a parameter's
+			for k < len(l) && (l[k] == ' ' || l[k] == '\t') do k += 1
+			if is_params_keyword(l[j - len(w):min(j + 1, len(l))]) do past = true
+			node := vparen > 0 || (skip <= 0 && brace == 0 && !past && !only_probes && !(k < len(l) && l[k] == '='))
+			if node && !(j < len(l) && (l[j] == '(' || l[j] == '.')) && slice.contains(words, lower(w)) {
+				if n := repl(w, scopes[:]); n != w {
+					w = n
+					changed = true
+				}
+			}
+			strings.write_string(&b, w)
 		}
-		strings.write_string(&b, out)
-		if li < len(lines) - 1 do strings.write_byte(&b, '\n')
 	}
 	return strings.to_string(b) if changed else text
 }
 
-// OrCAD's net names "$N_0002" in a subcircuit (Diodes' AP431i): ngspice loses a node that
-// starts with "$" there ("too few nodes"), so inside .subckt … .ends it is "_N_0002"; a "$"
-// comment (a "$" and a space) stays.
+// The words of a card (its lines joined) before its parameters, PARAMS: or the first name=value
+// ("k = v" too), and before a comment: a .subckt line's name and ports, an X line's nodes and
+// subcircuit.
+card_words :: proc(line: string) -> []string {
+	f := strings.fields(replace_parens(line[:inline_comment_at(line)]), context.temp_allocator)
+	for k in 1 ..< len(f) {
+		if is_params_keyword(f[k]) || lower(f[k]) == "params" || (k + 1 < len(f) && f[k + 1] == "=") do return f[:k]
+	}
+	return f
+}
+
+// The subcircuit an X line calls, the last word before its parameters; "" for none.
+x_line_subckt :: proc(line: string) -> string {
+	w := card_words(line)
+	return w[len(w) - 1] if len(w) > 1 else ""
+}
+
+// The parameters of a netlist with one of these names (lower case), which the simulator keeps for
+// its own (TI's LMR50410: ".PARAM freq=700k" in its subcircuits), renamed with a "_" after it:
+// where it is defined (a .param, a subcircuit's PARAMS:) and where it is used, which is that
+// subcircuit (everywhere for one at the top level), and the X lines that set it. Elsewhere TIME,
+// TEMP … are the simulator's own; a node of that name stays, also in V(…). of_subckts: the names
+// that are its own for a subcircuit's parameters alone.
+reserved_params_renamed :: proc(text: string, names: []string, of_subckts: []string = nil) -> string {
+	low := lower(text)
+	found := len(of_subckts) > 0
+	for r in names do if strings.contains(low, r) do found = true
+	if !found do return text
+	// (a .PARAM's names may be on its "+" lines: TI's LMR33620C, "+  freq=2100k")
+	lines := split_lines(cards_joined(text))
+	// where each is defined: "<scope>|<name>", the scope "" (the top level) or a subcircuit's name
+	defs := make(map[string]bool, 8, context.temp_allocator)
+	scope := make([dynamic]string, context.temp_allocator)
+	for l in lines {
+		tl := lower(strings.trim_space(l))
+		f := strings.fields(tl, context.temp_allocator)
+		if len(f) == 0 do continue
+		switch f[0] {
+		case ".ends": if len(scope) > 0 do pop(&scope)
+		case ".subckt":
+			if len(f) < 2 do continue
+			append(&scope, f[1])
+			for n in assigned_names(tl) do if slice.contains(names, n) || slice.contains(of_subckts, n) do defs[tcat(f[1], "|", n)] = true
+		case ".param", ".params":
+			for n in assigned_names(tl) do if slice.contains(names, n) do defs[tcat(scope[len(scope) - 1] if len(scope) > 0 else "", "|", n)] = true
+		}
+	}
+	if len(defs) == 0 do return text
+	// the new names: not one the netlist has
+	renamed := make(map[string]string, 8, context.temp_allocator)
+	for k in defs {
+		n := k[strings.index_byte(k, '|') + 1:]
+		if n in renamed do continue
+		nn := tcat(n, "_")
+		for strings.contains(low, nn) do nn = tcat(nn, "_")
+		renamed[n] = nn
+	}
+	Scope :: struct {
+		defs:    ^map[string]bool,
+		renamed: ^map[string]string,
+		scopes:  []string, // the top level, and the subcircuits it is in
+	}
+	rename :: proc(w: string, data: rawptr) -> string {
+		sc := (^Scope)(data)
+		n := lower(w)
+		if n not_in sc.renamed do return w
+		for s in sc.scopes do if tcat(s, "|", n) in sc.defs do return sc.renamed[n]
+		return w
+	}
+	clear(&scope)
+	changed := false
+	for &l in lines {
+		t := strings.trim_space(l)
+		if len(t) == 0 || t[0] == '*' do continue
+		cmd := directive_cmd(t)
+		if cmd == ".ends" {
+			if len(scope) > 0 do pop(&scope)
+			continue
+		}
+		if f := strings.fields(t, context.temp_allocator); cmd == ".subckt" && len(f) > 1 do append(&scope, lower(f[1]))
+		scopes := make([dynamic]string, context.temp_allocator)
+		append(&scopes, "")
+		append(&scopes, ..scope[:])
+		sc := Scope{defs = &defs, renamed = &renamed, scopes = scopes[:]}
+		out := t
+		is_def := cmd == ".param" || cmd == ".params" || cmd == ".subckt"
+		set := assignments(t)
+		switch {
+		case (is_def || t[0] | 0x20 == 'x') && len(set) > 0:
+			// the names it sets and their values (not the nodes, nor the subcircuit's name). An X
+			// line's names are its subcircuit's: "X1 a b SUB PARAMS: FREQ={FREQ}"
+			named := &sc
+			callee := Scope{defs = &defs, renamed = &renamed, scopes = {lower(x_line_subckt(t))}}
+			if !is_def do named = &callee
+			b := strings.builder_make(context.temp_allocator)
+			strings.write_string(&b, t[:set[0][0]])
+			for n, k in set {
+				strings.write_string(&b, rename(t[n[0]:n[1]], named))
+				end := set[k + 1][0] if k + 1 < len(set) else len(t)
+				strings.write_string(&b, idents_rewritten(t[n[1]:end], rename, &sc, true))
+			}
+			out = strings.to_string(b)
+		case strings.contains(t, "{"):
+			// an element's or a .model's values: the expressions in {…}
+			b := strings.builder_make(context.temp_allocator)
+			depth, from := 0, 0
+			for c, i in t {
+				if c == '{' {
+					if depth == 0 {
+						strings.write_string(&b, t[from:i + 1])
+						from = i + 1
+					}
+					depth += 1
+				} else if c == '}' && depth > 0 {
+					depth -= 1
+					if depth == 0 {
+						strings.write_string(&b, idents_rewritten(t[from:i], rename, &sc, true))
+						from = i
+					}
+				}
+			}
+			strings.write_string(&b, t[from:])
+			out = strings.to_string(b)
+		}
+		if out != t {
+			l = out
+			changed = true
+		}
+	}
+	return strings.join(lines, "\n", context.temp_allocator) if changed else text
+}
+
+// The names a line assigns (lower case).
+assigned_names :: proc(l: string) -> []string {
+	out := make([dynamic]string, context.temp_allocator)
+	for n in assignments(l) do append(&out, lower(l[n[0]:n[1]]))
+	return out[:]
+}
+
+// Where the names a line assigns are (start, end): those before an "=" (not "==", "<=", ">=",
+// "!=") outside (…) and {…}.
+assignments :: proc(l: string) -> [][2]int {
+	out := make([dynamic][2]int, context.temp_allocator)
+	depth := 0
+	for i in 0 ..< len(l) {
+		switch l[i] {
+		case '(', '{': depth += 1
+		case ')', '}': depth = max(0, depth - 1)
+		case '=':
+			if depth > 0 || (i + 1 < len(l) && l[i + 1] == '=') || (i > 0 && strings.index_byte("=<>!", l[i - 1]) >= 0) do continue
+			j := i
+			for j > 0 && (l[j - 1] == ' ' || l[j - 1] == '\t') do j -= 1
+			k := j
+			for k > 0 && is_ident_char(l[k - 1]) do k -= 1
+			if k < j do append(&out, [2]int{k, j})
+		}
+	}
+	return out[:]
+}
+
+// A node named TEMP in a subcircuit (Diodes' AL8860: "E_ABM15 N148964 0 VALUE { if(V(TEMP) >
+// 150 …"): in PSpice's mode ngspice reads TEMP as the temperature, also in V(TEMP) ("no such
+// function 'x1.'"). Inside .subckt … .ends, as temp_n; TEMP the temperature stays. The nets of
+// the schematic keep their names.
+temp_node_renamed :: proc(text: string) -> string {
+	return nodes_rewritten(text, {"temp", "temper"}, proc(w: string, scopes: Subckt_Scopes) -> string {
+		return tcat(w, "_n") if len(scopes) > 0 else w
+	})
+}
+
+// A node named GND: ground, but the port of a subcircuit that has one of that name (its caller
+// may connect it elsewhere). ngspice takes both for ground, Xyce neither.
+gnd_nodes_resolved :: proc(text: string) -> string {
+	return nodes_rewritten(text, {"gnd"}, proc(w: string, scopes: Subckt_Scopes) -> string {
+		if len(scopes) > 0 && slice.contains(scopes[len(scopes) - 1], "gnd") do return tcat(w, "_n")
+		return "0"
+	})
+}
+
+// The same for lines without a netlist's title line (a subcircuit alone, a directive).
+gnd_resolved :: proc(lines: string) -> string {return gnd_nodes_resolved(tcat("\n", lines))[1:]}
+
+// The kind (lower case) of a switch model with these parameters: PSpice's own switches take a
+// threshold and a hysteresis too, "VSWITCH(VT=1 VH=0.1)", which are ngspice's SW and CSW.
+switch_model_type :: proc(typ: string, keys: []string) -> string {
+	if typ == "vswitch" && (slice.contains(keys, "vt") || slice.contains(keys, "vh")) do return "sw"
+	if typ == "iswitch" && (slice.contains(keys, "it") || slice.contains(keys, "ih")) do return "csw"
+	return typ
+}
+
+// OrCAD's net names "$N_0002" (Diodes' AP431i): ngspice loses a node that starts with "$" ("too
+// few nodes", or a comment), so it is "_N_0002" (ngspice_name); a "$" comment (a "$" and a space)
+// stays, and what a .control block has.
 dollar_nodes_renamed :: proc(text: string) -> string {
 	if !strings.contains(text, "$") do return text
 	b := strings.builder_make(context.temp_allocator)
 	lines := split_lines(text)
-	depth := 0
+	control := false
 	for l, li in lines {
 		t := strings.trim_left_space(l)
-		low := lower(t)
-		if strings.has_prefix(low, ".subckt") do depth += 1
-		else if strings.has_prefix(low, ".ends") do depth = max(0, depth - 1)
-		if depth > 0 && len(t) > 0 && t[0] != '*' && t[0] != '.' && strings.contains(l, "$") {
+		cmd := directive_cmd(t)
+		if cmd == ".control" do control = true
+		if cmd == ".endc" do control = false
+		if li > 0 && !control && len(t) > 0 && t[0] != '*' && (t[0] != '.' || cmd == ".subckt" || cmd == ".ic" || cmd == ".nodeset" || cmd == ".save" || cmd == ".noise") && strings.contains(l, "$") {
 			for i in 0 ..< len(l) {
 				ch := l[i]
 				if ch == '$' && (i == 0 || l[i - 1] == ' ' || l[i - 1] == '\t' || l[i - 1] == '(' || l[i - 1] == ',') && i + 1 < len(l) && is_ident_char(l[i + 1]) do ch = '_'
@@ -426,21 +701,19 @@ pi_param_added :: proc(text: string) -> string {
 	low := lower(text)
 	if !strings.contains(low, "pi") do return text
 	used := false
-	for l in split_lines(low) {
-		t := strings.trim_left_space(l)
-		if len(t) == 0 || t[0] == '*' do continue
-		if strings.has_prefix(t, ".param") || strings.has_prefix(t, ".params") {
-			// defined already: ".param pi=…"
-			r := strings.trim_left_space(t[strings.index_byte(t, ' ') + 1:]) if strings.index_byte(t, ' ') > 0 else ""
-			if strings.has_prefix(r, "pi=") || strings.has_prefix(r, "pi =") do return text
-		}
-		if strings.index_byte(t, '{') < 0 do continue
+	depth := 0
+	for t in spice_cards(low) {
+		cmd := directive_cmd(t)
+		if cmd == ".subckt" do depth += 1
+		if cmd == ".ends" do depth = max(depth - 1, 0)
+		// defined already: ".param pi=…" (a subcircuit's own goes before the one added)
+		if depth == 0 && (cmd == ".param" || cmd == ".params") && slice.contains(assigned_names(t), "pi") do return text
+		if used || strings.index_byte(t, '{') < 0 do continue
 		for i := strings.index(t, "pi"); i >= 0; {
 			if (i == 0 || !is_ident_char(t[i - 1])) && (i + 2 >= len(t) || !(is_ident_char(t[i + 2]) || t[i + 2] == '(')) {used = true; break}
 			n := strings.index(t[i + 2:], "pi")
 			i = i + 2 + n if n >= 0 else -1
 		}
-		if used do break
 	}
 	if !used do return text
 	nl := strings.index_byte(text, '\n')
@@ -455,10 +728,12 @@ rcl_tc_split :: proc(text: string) -> string {
 	if !strings.contains(lower(text), "tc=") do return text
 	b := strings.builder_make(context.temp_allocator)
 	lines := split_lines(text)
+	rcl := false // in an R, C or L line or its "+" lines
 	for l, li in lines {
 		t := strings.trim_left_space(l)
 		out := l
-		if len(t) > 0 && strings.index_byte("rRcClL", t[0]) >= 0 && strings.contains(lower(t), "tc=") {
+		if len(t) > 0 && t[0] != '+' && t[0] != '*' do rcl = strings.index_byte("rRcClL", t[0]) >= 0
+		if rcl && strings.contains(lower(t), "tc=") {
 			f := strings.fields(t, context.temp_allocator)
 			for &w in f {
 				if !strings.has_prefix(lower(w), "tc=") do continue
@@ -961,7 +1236,8 @@ braced_area_named :: proc(text: string) -> string {
 			if strings.contains_rune(w, '=') || f[k - 1] == "=" || (k + 1 < len(f) && strings.has_prefix(f[k + 1], "=")) do break
 			braced := strings.has_prefix(w, "{") && strings.has_suffix(w, "}")
 			if !braced && !(diode && k == first + 1 && is_number_word(w)) do continue
-			if !is_ident_start(f[k - 1][0]) || strings.contains_rune(f[k - 1], '=') do break
+			// after the model: the word in its place, whatever its name ("1N4148"), or a later one
+			if k > first + 1 && !is_ident_start(f[k - 1][0]) || strings.contains_rune(f[k - 1], '=') do break
 			f[k] = tcat("area=", w)
 			l = strings.join(f, " ", context.temp_allocator)
 			changed = true
@@ -1088,10 +1364,7 @@ bsim3_as_level49 :: proc(text: string) -> string {
 	in_mos, changed := false, false
 	for &l in lines {
 		low := lower(strings.trim_space(l))
-		if !strings.has_prefix(low, "+") {
-			g := strings.fields(replace_parens(low), context.temp_allocator)
-			in_mos = len(g) > 2 && g[0] == ".model" && (g[2] == "nmos" || g[2] == "pmos")
-		}
+		in_mos = in_mosfet_card(low, in_mos)
 		if !in_mos do continue
 		if n := bsim3_level(l, "49", true); n != l {
 			l = n
@@ -1100,6 +1373,14 @@ bsim3_as_level49 :: proc(text: string) -> string {
 	}
 	if !changed do return text
 	return strings.join(lines, "\n", context.temp_allocator)
+}
+
+// Whether a line (lower case, trimmed) is in a MOSFET's .model card; before: the line before was
+// (a "+" line goes on with its card).
+in_mosfet_card :: proc(low: string, before: bool) -> bool {
+	if strings.has_prefix(low, "+") do return before
+	g := strings.fields(replace_parens(low), context.temp_allocator)
+	return len(g) > 2 && g[0] == ".model" && (g[2] == "nmos" || g[2] == "pmos")
 }
 
 // A POLY(n) source's text after its two nodes, read: n, its control words (two nodes each for E

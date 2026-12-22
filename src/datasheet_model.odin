@@ -709,8 +709,8 @@ value_missing :: proc(v: Sheet_Value) -> bit_set[Sheet_Cond] {
 	info := SHEET_VALUE_INFO[v.kind]
 	have: bit_set[Sheet_Cond]
 	for k in info.conds {
-		if given(v.cond[k]) do have += {k}
-		else if k not_in COND_DEFAULTED && k not_in info.optional do miss += {k}
+		if cond_usable(v.cond, k) do have += {k}
+		else if cond_wrong(v.cond, k) || k not_in COND_DEFAULTED && k not_in info.optional do miss += {k}
 	}
 	// two ways to test it: the one given, or begun
 	tests := value_tests(v.kind)
@@ -722,15 +722,59 @@ value_missing :: proc(v: Sheet_Value) -> bit_set[Sheet_Cond] {
 
 curve_missing :: proc(c: ^Curve) -> bit_set[Sheet_Cond] {
 	miss: bit_set[Sheet_Cond]
-	for k in CURVE_INFO[c.kind].conds do if k not_in COND_DEFAULTED && !given(c.cond[k]) do miss += {k}
+	for k in CURVE_INFO[c.kind].conds do if !cond_usable(c.cond, k) && (cond_wrong(c.cond, k) || k not_in COND_DEFAULTED) do miss += {k}
 	return miss
 }
 
-value_usable :: proc(v: Sheet_Value) -> bool {return value_given(v) && value_missing(v) == {}}
+// The sizes a datasheet's numbers have, whatever their unit (fF and pC to THz): one outside them
+// is a slip of the prefix or the exponent, and the fit's equations have no value for it.
+SHEET_MIN :: 1e-20
+SHEET_MAX :: 1e15
+in_sheet_range :: proc(x: f64) -> bool {return x == 0 || abs(x) >= SHEET_MIN && abs(x) <= SHEET_MAX}
+
+// Whether a condition is given and is one a test can have: a current, its ratio or di/dt that is
+// not 0 (0 counts as not given), a junction temperature above 0 K.
+cond_usable :: proc(c: [Sheet_Cond]f64, k: Sheet_Cond) -> bool {
+	x := c[k]
+	if !given(x) || cond_wrong(c, k) do return false
+	#partial switch k {
+	case .Id, .Didt, .If, .Ir, .Irr, .Ic, .Ib, .Ib2, .Ic_Ib, .Ie, .Ig: return x != 0
+	}
+	return true
+}
+
+// Whether a condition is given and is none a test can have.
+cond_wrong :: proc(c: [Sheet_Cond]f64, k: Sheet_Cond) -> bool {
+	x := c[k]
+	if !given(x) do return false
+	#partial switch k {
+	case .Tj: return x <= -273.15 || x > 1000
+	case .Duty: return x < 0 || x > 1
+	case .Vgs, .Vds, .Vdd, .Vr, .Vce, .Vcb, .Veb: return abs(x) > 1e6
+	}
+	return !in_sheet_range(x)
+}
+
+value_usable :: proc(v: Sheet_Value) -> bool {return value_given(v) && value_missing(v) == {} && value_in_range(v)}
+
+value_in_range :: proc(v: Sheet_Value) -> bool {
+	for x in v.value do if given(x) && !in_sheet_range(x) do return false
+	return true
+}
+
+// (a curve that is 0 all along gives the fit nothing to compare with)
+curve_in_range :: proc(c: ^Curve) -> bool {
+	top := 0.0
+	for p in c.points do top = max(top, abs(p[1]))
+	if top == 0 do return false
+	for p in c.points do if !given(p[0]) || !given(p[1]) || !in_sheet_range(p[0]) || !in_sheet_range(p[1]) do return false
+	return true
+}
+
 // A curve the fit can use: points, its conditions, and what a normalized one is relative to
 // (curve_norm_missing).
 curve_usable :: proc(s: ^Datasheet, c: ^Curve) -> bool {
-	return len(c.points) > 0 && curve_missing(c) == {} && !curve_norm_missing(s, c) && !curve_other_rth(s, c)
+	return len(c.points) > 0 && curve_missing(c) == {} && curve_in_range(c) && !curve_norm_missing(s, c) && !curve_other_rth(s, c)
 }
 
 // Whether the sheet gives the thermal resistances RthJC and RthJA.
@@ -792,18 +836,28 @@ sheet_hfe_ref :: proc(s: ^Datasheet, c: ^Curve) -> (hfe: f64, ok: bool) {
 	return
 }
 
+@(private = "file")
+OUT_OF_RANGE_TEXT :: "its numbers are 0 or far outside what a datasheet has: check their prefix or exponent"
+
+// Why a value is not used.
+value_unused_text :: proc(v: Sheet_Value) -> string {
+	if miss := value_missing(v); miss != {} do return tcat("give its ", conds_text(miss, v.cond))
+	return OUT_OF_RANGE_TEXT
+}
+
 // Why a curve with points is not used: "give its VDS", "normalized: give RthJC or RthJA …".
 curve_unused_text :: proc(s: ^Datasheet, c: ^Curve) -> string {
-	if miss := curve_missing(c); miss != {} do return tcat("give its ", conds_text(miss))
+	if miss := curve_missing(c); miss != {} do return tcat("give its ", conds_text(miss, c.cond))
+	if !curve_in_range(c) do return OUT_OF_RANGE_TEXT
 	if curve_norm_missing(s, c) do return tcat("normalized: give ", CURVE_NORM_NEEDS[CURVE_INFO[c.kind].norm], ", which it is relative to")
 	if curve_other_rth(s, c) do return "to the ambient: the model is to the case, as the other lines"
 	return ""
 }
 
-// "VDS, ID"
-conds_text :: proc(miss: bit_set[Sheet_Cond]) -> string {
+// "VDS, ID", "Tj (-300 °C is not one)"
+conds_text :: proc(miss: bit_set[Sheet_Cond], conds: [Sheet_Cond]f64) -> string {
 	ns := make([dynamic]string, context.temp_allocator)
-	for k in miss do append(&ns, SHEET_COND_LABELS[k])
+	for k in miss do append(&ns, tcat(SHEET_COND_LABELS[k], tcat(" (", show_quantity(conds[k], SHEET_COND_UNITS[k]), " is not one)") if cond_wrong(conds, k) else ""))
 	return strings.join(ns[:], ", ", context.temp_allocator)
 }
 
@@ -817,7 +871,7 @@ sheet_fit :: proc(s: ^Datasheet) -> Fit_Result {
 	unused := make([dynamic]string, context.temp_allocator)
 	for v in s.values {
 		if value_usable(v) do append(&u.values, v)
-		else if value_given(v) do append(&unused, tcat(SHEET_VALUE_INFO[v.kind].label, " (give its ", conds_text(value_missing(v)), ")"))
+		else if value_given(v) do append(&unused, tcat(SHEET_VALUE_INFO[v.kind].label, " (", value_unused_text(v), ")"))
 	}
 	for &c in s.curves {
 		if curve_usable(s, &c) do append(&u.curves, c)
@@ -826,6 +880,11 @@ sheet_fit :: proc(s: ^Datasheet) -> Fit_Result {
 	res := device_def(s.device).fit(&u)
 	s.model, s.fitted = u.model, len(res.err) == 0
 	if len(res.err) > 0 do return res
+	if !model_finite(device_def(s.device).model_to_edn(s)) {
+		s.fitted = false
+		res.err = "No model has these values and curves: check them (a prefix, an exponent, a graph's axis)."
+		return res
+	}
 	sheet_fit_report(s, &res)
 	append(&res.lines, ..res.notes[:])
 	if len(unused) > 0 do append(&res.lines, tcat("not used: ", strings.join(unused[:], "; ", context.temp_allocator)))
@@ -1194,7 +1253,7 @@ sheet_lib_text :: proc(s: ^Datasheet, made_from: string, report: []string) -> st
 // <name>_TH subcircuit.
 write_lib_header :: proc(b: ^strings.Builder, info: Lib_Info, what, pins: string, f: ^Foster) {
 	y, mo, d := time.date(time.now())
-	put_line(b, "* ", info.name, ": ", what, tcat(" – ", info.desc) if len(info.desc) > 0 else "")
+	put_line(b, "* ", info.name, ": ", what, tcat(" – ", one_line(info.desc)) if len(info.desc) > 0 else "")
 	strings.write_string(b, generated_line("*"))
 	put_line(b, "* From its datasheet values (", fmt.tprintf("%04d-%02d-%02d", y, int(mo), d), ")", tcat(", ", info.made_from) if len(info.made_from) > 0 else "", ".")
 	put_line(b, "* Runs on ngspice, Xyce and VACASK. Pins ", pins, "; TJ = junction temperature in °C")
@@ -1216,6 +1275,32 @@ write_lib_header :: proc(b: ^strings.Builder, info: Lib_Info, what, pins: string
 	put_line(b)
 }
 
+// A device's library: the subcircuit <name> (pins, parameter TJ) and, with the datasheet's RthJC,
+// RthJA or Zth, <name>_TH, which heats itself (pins, TJ a node, TC or TA). write: the lines inside
+// either, the second's with its currents sensed (vsense) and its power into the thermal network.
+device_lib_text :: proc(info: Lib_Info, what, pins: string, f: ^Foster, m: ^$T, write: proc(b: ^strings.Builder, m: ^T, name: string, tj: Tj_From)) -> string {
+	b := strings.builder_make(context.temp_allocator)
+	write_lib_header(&b, info, what, pins, f)
+	put_line(&b, ".subckt ", info.name, " ", pins, " params: TJ=25")
+	write(&b, m, info.name, .Param)
+	put_line(&b, ".ends ", info.name)
+	if f.nth == 0 do return strings.to_string(b)
+	name := tcat(info.name, "_TH")
+	put_line(&b)
+	put_line(&b, ".subckt ", name, " ", pins, " TJ ", foster_pin(f))
+	write(&b, m, name, .Node)
+	put_line(&b, ".ends ", name)
+	return strings.to_string(b)
+}
+
+// A pin of a device as its lines use it: itself, or in <name>_TH the node behind a 0 V source
+// that measures its current.
+vsense :: proc(b: ^strings.Builder, tj: Tj_From, name, pin, behind: string) -> string {
+	if tj != .Node do return pin
+	put_line(b, name, " ", pin, " ", behind, " 0")
+	return behind
+}
+
 // A model's numbers in the sheet's file, by name.
 Model_Field :: struct {
 	name: string,
@@ -1230,13 +1315,25 @@ model_to_edn :: proc(fields: []Model_Field, f: ^Foster) -> Edn {
 	return x
 }
 
-// false: some are not there (a model of an earlier version's parameters).
+// Whether each number of a model as EDN (model_to_edn) is one.
+@(private = "file")
+model_finite :: proc(e: Edn) -> bool {
+	if edn_is_num(e) {
+		x := edn_num(e)
+		return !math.is_nan(x) && !math.is_inf(x)
+	}
+	for x in e.items do if !model_finite(x) do return false
+	return true
+}
+
+// false: some are not there (a model of an earlier version's parameters), or are no numbers.
 model_from_edn :: proc(e: Edn, fields: []Model_Field, f: ^Foster) -> bool {
 	all := true
 	for m in fields {
 		if v, ok := edn_get(e, m.name); ok && edn_is_num(v) do m.p^ = edn_num(v)
 		else do all = false
 	}
+	if !model_finite(e) do all = false
 	if th, ok := edn_get(e, "foster"); ok do f^ = foster_from_edn(th)
 	f.ambient = edn_str(e, "foster-to") == "ambient"
 	return all

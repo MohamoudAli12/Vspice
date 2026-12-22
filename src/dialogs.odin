@@ -21,6 +21,7 @@ import "core:log"
 import "core:math"
 import "core:slice"
 import "core:strings"
+import "core:time"
 import rl "vendor:raylib"
 
 // Modal dialogs: files, part properties, labels, directives, the simulation command …
@@ -47,6 +48,8 @@ Dialog_State :: struct {
 	attr_keys:       [dynamic]string,
 	attr_vals:       [dynamic]string,
 	model_sel:       int,
+	close_saved:     int, // Save as: the tab (Doc.id) to close once it is written
+	replace:         string, // the file the user said may be written over
 	pinmap:          string,
 	datasheet:       string, // the part's own
 	sheet_back:      Dialog_Kind, // the dialog a datasheet file picked goes back to
@@ -82,6 +85,8 @@ Dialog_State :: struct {
 	// a question (confirm): the OK button's label and what it does
 	ok_label:        string,
 	on_ok:           proc(),
+	on_cancel:       proc(),
+	by_click:        bool, // Enter does not press the OK button
 	first_frame:     bool,
 }
 
@@ -101,6 +106,8 @@ dialog_open :: proc(k: Dialog_Kind) {
 	app.dlg_win = 0
 	if p := cur_popout; p != nil && (k == .Model_Table || k == .Pick_Datasheet) do app.dlg_win = p.doc_id
 	dl.pick = 0
+	dl.close_saved = 0
+	set_str(&dl.replace, "")
 	switch k {
 	case .Open, .Open_Results, .Save_As, .Export_Netlist, .Export_CSV, .Export_Pdf, .Import_Model, .Import_Veriloga, .Import_Lua, .Import_Models, .Import_Asc, .Import_Netlist, .Pick_Program, .Pick_Datasheet, .Datasheet_Picture, .Datasheet_Save_As:
 		clear(&dl.multi)
@@ -171,13 +178,21 @@ message :: proc(title, text: string) {
 	dialog_open(.Message)
 }
 
-// A question: ok_label does on_ok, Cancel nothing (what on_ok works on: kept by its caller).
-confirm :: proc(title, text, ok_label: string, on_ok: proc()) {
+// A question: ok_label does on_ok, Cancel on_cancel (what they work on: kept by the caller).
+// by_click: Enter is no answer (an Enter too many must not write over a file).
+confirm :: proc(title, text, ok_label: string, on_ok: proc(), on_cancel: proc() = nil, by_click := false) {
 	set_str(&app.dlg.title, title)
 	set_str(&app.dlg.text, text)
 	set_str(&app.dlg.ok_label, ok_label)
-	app.dlg.on_ok = on_ok
+	app.dlg.on_ok, app.dlg.on_cancel, app.dlg.by_click = on_ok, on_cancel, by_click
 	dialog_open(.Confirm)
+}
+
+// Asks before a file that is there is written over: yes writes it, no goes back to where the
+// file was chosen.
+@(private = "file")
+confirm_replace :: proc(path: string, yes, no: proc()) {
+	confirm("Replace the file?", tcat(base_name(path), " is already in ", dir_name(path), ".\n\nReplacing it writes over what it holds. Click Replace to do so."), "Replace", yes, no, by_click = true)
 }
 
 @(private = "file")
@@ -187,12 +202,13 @@ draw_confirm :: proc() {
 	title(&b, dl.title)
 	bot := cut_bottom(&b, fs() + 16)
 	draw_wrapped(dl.text, b, th.fg)
-	switch buttons(&bot, dl.ok_label) {
+	switch buttons(&bot, dl.ok_label, enter = !dl.by_click) {
 	case 1:
 		dialog_close()
 		if dl.on_ok != nil do dl.on_ok()
 	case -1:
 		dialog_close()
+		if dl.on_cancel != nil do dl.on_cancel()
 	}
 }
 
@@ -385,14 +401,18 @@ is_analysis_line :: proc(l: string) -> bool {
 	return is_analysis_cmd(directive_cmd(l), {".tran", ".ac", ".dc", ".op"})
 }
 
-// The directive text and line that hold the analysis, or -1.
-find_analysis :: proc(s: ^Schematic) -> (ti, li: int) {
+// The directive text and the line in it that is asks for, or -1.
+@(private = "file")
+find_directive_line :: proc(s: ^Schematic, is: proc(l: string) -> bool) -> (ti, li: int) {
 	for t, i in s.texts {
 		if !t.directive do continue
-		for l, k in split_lines(t.text) do if is_analysis_line(l) do return i, k
+		for l, k in split_lines(t.text) do if is(l) do return i, k
 	}
 	return -1, -1
 }
+
+// The analysis of the schematic: its text and line, or -1.
+find_analysis :: proc(s: ^Schematic) -> (ti, li: int) {return find_directive_line(s, is_analysis_line)}
 
 sim_cmd_load :: proc(d: ^Doc) {
 	dl := &app.dlg
@@ -435,11 +455,10 @@ sim_cmd_load :: proc(d: ^Doc) {
 
 // The .fra line of the schematic: its text and line, or -1.
 find_fra :: proc(s: ^Schematic) -> (ti, li: int) {
-	for t, i in s.texts {
-		if !t.directive do continue
-		for l, k in split_lines(t.text) do if _, ok := card_args(l, ".fra"); ok do return i, k
-	}
-	return -1, -1
+	return find_directive_line(s, proc(l: string) -> bool {
+		_, ok := card_args(l, ".fra")
+		return ok
+	})
 }
 
 // A .fra in the schematic: the FRA tab, with its sweep and options.
@@ -563,18 +582,18 @@ title :: proc(b: ^Rect, t: string) {
 	cut_top(b, 6)
 }
 
-// OK / Cancel row at the bottom. Returns 1 for OK, -1 for cancel.
-buttons :: proc(b: ^Rect, ok_label := "OK", cancel := true, ok_enabled := true) -> int {
+// OK / Cancel row at the bottom. Returns 1 for OK, -1 for cancel. enter false: only a click is OK.
+buttons :: proc(b: ^Rect, ok_label := "OK", cancel := true, ok_enabled := true, enter := true) -> int {
 	r := cut_bottom(b, fs() + 16)
 	bw := max(text_w(ok_label) + 40, 96 * ui_scale)
 	res := 0
-	if button("dlg.ok", cut_right(&r, bw), ok_label, ok_enabled, true) do res = 1
+	if button("dlg.ok", cut_right(&r, bw), ok_label, ok_enabled, enter) do res = 1
 	cut_right(&r, 8)
 	if cancel && button("dlg.cancel", cut_right(&r, 96 * ui_scale), "Cancel") do res = -1
-	if !typing() || ui.focus == id_of("dlg.name") || ui.focus == id_of("dlg.label") || ui.focus == id_of("dlg.expr") || ui.focus == id_of("dlg.search") || ui.focus == id_of("dlg.value") {
+	if enter && (!typing() || ui.focus == id_of("dlg.name") || ui.focus == id_of("dlg.label") || ui.focus == id_of("dlg.expr") || ui.focus == id_of("dlg.search") || ui.focus == id_of("dlg.value")) {
 		if (key_pressed(.ENTER) || key_pressed(.KP_ENTER)) && ok_enabled && !app.dlg.first_frame do res = 1
 	}
-	if ui.ctrl && key_pressed(.ENTER) && ok_enabled do res = 1
+	if enter && ui.ctrl && key_pressed(.ENTER) && ok_enabled do res = 1
 	if key_pressed(.ESCAPE) && ui.popup_id == 0 && !app.dlg.first_frame do res = -1
 	return res
 }
@@ -695,7 +714,7 @@ draw_file_pick_wait :: proc(d: ^Doc) {
 	case .Picked:
 		dl.native = false
 		if dl.kind == .Import_Models do file_dialog_take_many(paths)
-		else do file_dialog_take(d, dl.kind, paths[0])
+		else do file_dialog_picked(d, dl.kind, paths[0], true)
 	case .Cancelled:
 		dl.native = false
 		file_dialog_cancel(dl.kind)
@@ -704,6 +723,37 @@ draw_file_pick_wait :: proc(d: ^Doc) {
 		dl.native = false
 		status("the system's file dialog failed: Vspice's own instead (settings.edn :ui :file-picker)", true)
 	}
+}
+
+// The folder the built-in browser shows, read again when it changes (a file made, renamed or
+// deleted in it changes its time) rather than every frame.
+@(private = "file")
+listing: struct {
+	dir:         string,
+	kind:        Dialog_Kind, // (it sets the files shown)
+	mtime:       i64,
+	early:       bool, // read right after a change: some file systems keep whole seconds, so once more
+	dirs, files: [dynamic]string,
+}
+
+@(private = "file")
+file_listing :: proc(dir: string, kind: Dialog_Kind, exts: []string, again: bool) -> (dirs, files: []string) {
+	l := &listing
+	mtime := file_mtime(dir)
+	settled := time.now()._nsec - mtime > 2e9
+	if again || l.dir != dir || l.kind != kind || l.mtime != mtime || (l.early && settled) {
+		set_str(&l.dir, dir)
+		l.kind, l.mtime, l.early = kind, mtime, !settled
+		ds, fs := list_dir(dir, exts, follow_links = true)
+		keep :: proc(to: ^[dynamic]string, from: []string) {
+			for x in to do delete(x)
+			clear(to)
+			for x in from do append(to, strings.clone(x))
+		}
+		keep(&l.dirs, ds[:])
+		keep(&l.files, fs[:])
+	}
+	return l.dirs[:], l.files[:]
 }
 
 @(private = "file")
@@ -764,7 +814,7 @@ draw_file_dialog :: proc(d: ^Doc) {
 	// listing
 	stroke_round(b, th.border, 4)
 	lr := r_inset(b, 2)
-	dirs, files := list_dir(dl.dir, exts)
+	dirs, files := file_listing(dl.dir, dl.kind, exts, dl.first_frame)
 	ih := fs() + 8
 	sc := scroll_begin("dlg.files", lr)
 	y := lr.y - sc
@@ -831,14 +881,61 @@ draw_file_dialog :: proc(d: ^Doc) {
 		nm := clean_path(dl.name)
 		if len(nm) == 0 do return
 		p := nm if is_abs(nm) else path_join(dl.dir, nm)
-		if p[0] == '~' do p = path_join(home_dir(), p[1:])
+		if nm == "~" || strings.has_prefix(nm, "~/") do p = path_join(home_dir(), nm[1:])
 		if dir_exists(p) {
 			set_str(&dl.dir, p)
 			set_str(&dl.name, "")
 			return
 		}
-		file_dialog_take(d, dl.kind, p)
+		file_dialog_picked(d, dl.kind, p, false)
 	}
+}
+
+// What a question about replacing a file is about: the file dialog it goes back to.
+@(private = "file")
+replacing: struct {
+	kind:        Dialog_Kind,
+	path:        string,
+	native:      bool,
+	close_saved: int,
+}
+
+// The file of a file dialog: to save to, with its ending, and only when it is not there yet or
+// the user says it may be replaced (asked: the system's dialog asked, for the file as typed).
+@(private = "file")
+file_dialog_picked :: proc(d: ^Doc, kind: Dialog_Kind, path: string, asked: bool) {
+	p := path
+	own := false // the file this is saved in already
+	#partial switch kind {
+	case .Save_As:
+		if file_ext_lower(p) != "edn" do p = tcat(p, ".edn")
+		own = p == d.path
+	case .Datasheet_Save_As:
+		if file_ext_lower(p) != "edn" do p = tcat(p, ".datasheet.edn")
+		own = p == dsed.path
+	case .Export_Pdf: p = pdf_path_of(d, p)
+	}
+	_, _, mode := file_dialog_spec(kind)
+	if mode != .Save || own || !file_exists(p) || (asked && p == path) {
+		file_dialog_take(d, kind, p)
+		return
+	}
+	r := &replacing
+	r.kind, r.native, r.close_saved = kind, asked, app.dlg.close_saved
+	set_str(&r.path, p)
+	confirm_replace(p, proc() {
+		app.dlg.close_saved = replacing.close_saved
+		file_dialog_take(doc(), replacing.kind, replacing.path)
+	}, proc() {
+		if replacing.native {
+			dialog_open(replacing.kind)
+		} else {
+			// the built-in browser as it was: its folder and the name typed
+			app.dlg.kind, app.dlg.first_frame = replacing.kind, true
+			focus_field("dlg.name")
+		}
+		app.dlg.close_saved = replacing.close_saved
+	})
 }
 
 // Files picked for an import of many (the built-in browser's or the system's dialog).
@@ -854,14 +951,21 @@ file_dialog_take_many :: proc(paths: []string) {
 file_dialog_cancel :: proc(kind: Dialog_Kind) {
 	if picker_back(kind, "") do return
 	dialog_close()
-	if app.quitting do app.quitting = false
+	if app.quitting do quit_cancel()
+}
+
+// Says that a file was written, or in a dialog of its own that it could not be.
+@(private = "file")
+file_written :: proc(what, path: string, ok: bool, note: string) {
+	if ok do status(tcat(note, path))
+	else do message(what, tcat("Could not write ", path))
 }
 
 // The file picked in a file dialog (the built-in browser's or the system's): what it was for.
 @(private = "file")
 file_dialog_take :: proc(d: ^Doc, kind: Dialog_Kind, path: string) {
 	dl := &app.dlg
-	p := path
+	p := strings.clone(path, context.temp_allocator)
 	{
 		if picker_back(kind, p) do return
 		dialog_close()
@@ -878,14 +982,17 @@ file_dialog_take :: proc(d: ^Doc, kind: Dialog_Kind, path: string) {
 			dsed_save_as(p)
 			return
 		case .Save_As:
-			if file_ext_lower(p) != "edn" do p = tcat(p, ".edn")
-			if save_doc(d, p) && app.quitting do request_quit()
+			closing := dl.close_saved
+			if save_doc(d, p) {
+				if app.quitting do request_quit()
+				else if closing == d.id do doc_close(app.cur)
+			}
 		case .Export_Netlist:
 			sim := doc_sim(d)
 			if sim != nil {
 				nl := netlist_build(&d.sch, sim, stem_name(p), dir_of(d.path))
 				if len(nl.errors) > 0 do message("Netlist problems", strings.join(nl.errors[:], "\n", context.temp_allocator))
-				else if write_text(p, nl.text) do status(tcat("netlist written to ", p))
+				else do file_written("Export the netlist", p, write_text(p, nl.text), "netlist written to ")
 			}
 		case .Import_Model, .Import_Veriloga, .Import_Lua:
 			import_model(d, p)
@@ -904,9 +1011,9 @@ file_dialog_take :: proc(d: ^Doc, kind: Dialog_Kind, path: string) {
 		case .Export_CSV:
 			if wave_trace_count(&d.wave) == 0 {
 				if d.run.state == .Done && len(d.run.plots) > 0 {
-					if write_csv(&d.run.plots[max(0, d.wave.plot_idx)], p) do status(tcat("all vectors written to ", p))
+					file_written("Export CSV", p, write_csv(&d.run.plots[clamp(d.wave.plot_idx, 0, len(d.run.plots) - 1)], p), "all vectors written to ")
 				} else do message("Export CSV", "There are no waveforms yet.")
-			} else if wave_export_csv(&d.wave, p) do status(tcat("waveforms written to ", p))
+			} else do file_written("Export CSV", p, wave_export_csv(&d.wave, p), "waveforms written to ")
 		}
 		pref_put("last-dir", dir_name(p))
 	}
@@ -1055,8 +1162,11 @@ draw_part_edit :: proc(d: ^Doc) {
 		cut_right(&vr, 6)
 		if button("dlg.symbol", cut_right(&vr, text_w("Symbol…") + 24), "Symbol…") {
 			// apply what was typed first: the editor reads the part's value (its model)
-			set_str(&c.value, strings.trim_space(dl.value))
-			set_str(&c.lib, dlg_lib())
+			if v, lib := strings.trim_space(dl.value), dlg_lib(); v != c.value || lib != c.lib {
+				doc_push_undo(d)
+				set_str(&c.value, v)
+				set_str(&c.lib, lib)
+			}
 			idx := dl.idx
 			dialog_close()
 			symed_open(sym, d, idx)
@@ -1230,8 +1340,7 @@ draw_label_dialog :: proc(d: ^Doc) {
 	res := buttons(&b, "OK", true, len(strings.trim_space(dl.name)) > 0)
 	if res < 0 do dialog_close()
 	if res > 0 {
-		name := strings.trim_space(dl.name)
-		if name == "gnd" || name == "GND" do name = "0"
+		name := net_label_name(strings.trim_space(dl.name))
 		dialog_close()
 		if dl.idx >= 0 && dl.idx < len(d.sch.flags) {
 			doc_push_undo(d)
@@ -1297,7 +1406,7 @@ draw_sim_dialog :: proc(d: ^Doc) {
 		F(&b, "Time step (optional)", 0, "automatic")
 		F(&b, "Start saving at (optional)", 2, "0")
 		F(&b, "Max step (optional)", 7, "")
-	case 1:
+	case 1, 4: // an .ac's sweep, and the .fra's
 		r := row(&b)
 		label_col(&r, "Sweep", 200)
 		types := [?]string{"dec", "oct", "lin"}
@@ -1307,6 +1416,12 @@ draw_sim_dialog :: proc(d: ^Doc) {
 		F(&b, "Points (per decade / octave / total)", 4)
 		F(&b, "Start frequency", 5)
 		F(&b, "Stop frequency", 6)
+		if dl.sim_tab == 1 do break
+		F(&b, "Injection amplitude (optional)", 8, "10m")
+		F(&b, "Start injecting at (optional)", 9, "the .tran's stop time, else 0")
+		F(&b, "Cycles measured (optional)", 10, "5")
+		cut_top(&b, 4)
+		draw_wrapped("Needs an FRA injection part (Sources) in the loop: OUT to the output, FB to the feedback divider.", cut_top(&b, fs() * 2.6), th.muted)
 	case 2:
 		F(&b, "Source to sweep", 0, "V1")
 		F(&b, "Start", 1)
@@ -1314,21 +1429,6 @@ draw_sim_dialog :: proc(d: ^Doc) {
 		F(&b, "Step", 3)
 	case 3:
 		draw_wrapped("Node voltages appear on the schematic after the run.", row(&b), th.muted)
-	case 4:
-		r := row(&b)
-		label_col(&r, "Sweep", 200)
-		types := [?]string{"dec", "oct", "lin"}
-		k := 0
-		for t, i in types do if t == lower(dl.f[3]) do k = i
-		if segmented("dlg.fratype", r, {"Decade", "Octave", "Linear"}, &k) do set_str(&dl.f[3], types[k])
-		F(&b, "Points (per decade / octave / total)", 4)
-		F(&b, "Start frequency", 5)
-		F(&b, "Stop frequency", 6)
-		F(&b, "Injection amplitude (optional)", 8, "10m")
-		F(&b, "Start injecting at (optional)", 9, "the .tran's stop time, else 0")
-		F(&b, "Cycles measured (optional)", 10, "5")
-		cut_top(&b, 4)
-		draw_wrapped("Needs an FRA injection part (Sources) in the loop: OUT to the output, FB to the feedback divider.", cut_top(&b, fs() * 2.6), th.muted)
 	}
 	bot := cut_bottom(&b, fs() + 16)
 	cut_bottom(&b, 6)
@@ -1396,6 +1496,34 @@ draw_sim_pick :: proc(d: ^Doc) {
 	if buttons(&b, "Close", false) != 0 do dialog_close()
 }
 
+// A text in a box: scrolled, selected and copied; col: a line's colour (st: what it keeps from
+// line to line). id: its scroll position's.
+@(private = "file")
+text_box :: proc(id: string, b: Rect, text: string, col: proc(l: string, st: ^int) -> Color) {
+	fill_round(b, th.input, 4)
+	lr := r_inset(b, 6)
+	sz := fs(0.95)
+	lines := split_lines(text)
+	sc := scroll_begin(id, lr)
+	selectable_begin(tcat(id, ".sel"), lr, sc, text)
+	st := 0
+	for l, i in lines {
+		c := col(l, &st)
+		y := lr.y + f32(i) * (sz + 4) - sc
+		if y >= lr.y - sz && y <= lr.y + lr.h do draw_mono(l, lr.x, y, c, sz)
+	}
+	selectable_end()
+	scroll_end(id, lr, f32(len(lines)) * (sz + 4) + 10)
+}
+
+// The button that copies such a text.
+@(private = "file")
+copy_button :: proc(bot: ^Rect, text: string, said := "copied") {
+	if !button("dlg.copy", cut_left(bot, 100 * ui_scale), "Copy") do return
+	rl.SetClipboardText(cstr(text))
+	status(said)
+}
+
 @(private = "file")
 draw_text_view :: proc() {
 	dl := &app.dlg
@@ -1403,28 +1531,11 @@ draw_text_view :: proc() {
 	title(&b, dl.title)
 	bot := cut_bottom(&b, fs() + 16)
 	cut_bottom(&b, 8)
-	fill_round(b, th.input, 4)
-	lr := r_inset(b, 6)
-	sz := fs(0.95)
-	lines := split_lines(dl.text)
-	sc := scroll_begin("dlg.view", lr)
-	selectable_begin("dlg.view.sel", lr, sc, dl.text)
-	for l, i in lines {
-		y := lr.y + f32(i) * (sz + 4) - sc
-		if y < lr.y - sz || y > lr.y + lr.h do continue
-		col := th.fg
+	text_box("dlg.view", b, dl.text, proc(l: string, st: ^int) -> Color {
 		ll := lower(l)
-		if strings.contains(ll, "error") do col = th.err
-		else if strings.contains(ll, "warning") do col = th.warn
-		else if strings.has_prefix(l, "*") do col = th.muted
-		draw_mono(l, lr.x, y, col, sz)
-	}
-	selectable_end()
-	scroll_end("dlg.view", lr, f32(len(lines)) * (sz + 4) + 10)
-	if button("dlg.copy", cut_left(&bot, 100 * ui_scale), "Copy") {
-		rl.SetClipboardText(cstr(dl.text))
-		status("copied")
-	}
+		return th.err if strings.contains(ll, "error") else th.warn if strings.contains(ll, "warning") else th.muted if strings.has_prefix(l, "*") else th.fg
+	})
+	copy_button(&bot, dl.text)
 	if buttons(&bot, "Close", false) != 0 {
 		ui.scroll[id_of("dlg.view")] = 0
 		dialog_close()
@@ -1450,29 +1561,13 @@ draw_import_repair :: proc(d: ^Doc) {
 	cut_top(&b, 6)
 	bot := cut_bottom(&b, fs() + 16)
 	cut_bottom(&b, 8)
-	fill_round(b, th.input, 4)
-	lr := r_inset(b, 6)
-	sz := fs(0.95)
-	lines := split_lines(dl.text)
-	sc := scroll_begin("dlg.repair", lr)
-	selectable_begin("dlg.repair.sel", lr, sc, dl.text)
-	in_checks := false
-	for l, i in lines {
-		if strings.has_prefix(l, "To check") || strings.has_prefix(l, "Where (to check)") do in_checks = true
-		else if strings.has_prefix(l, "Repairs") || strings.has_prefix(l, "Where (repairs)") do in_checks = false
-		y := lr.y + f32(i) * (sz + 4) - sc
-		if y < lr.y - sz || y > lr.y + lr.h do continue
-		col := th.fg
-		if len(l) > 0 && l[0] != ' ' do col = th.accent // headings
-		else if in_checks do col = th.warn
-		draw_mono(l, lr.x, y, col, sz)
-	}
-	selectable_end()
-	scroll_end("dlg.repair", lr, f32(len(lines)) * (sz + 4) + 10)
-	if button("dlg.copy", cut_left(&bot, 100 * ui_scale), "Copy") {
-		rl.SetClipboardText(cstr(dl.text))
-		status("copied")
-	}
+	text_box("dlg.repair", b, dl.text, proc(l: string, in_checks: ^int) -> Color {
+		if strings.has_prefix(l, "To check") || strings.has_prefix(l, "Where (to check)") do in_checks^ = 1
+		else if strings.has_prefix(l, "Repairs") || strings.has_prefix(l, "Where (repairs)") do in_checks^ = 0
+		if len(l) > 0 && l[0] != ' ' do return th.accent // headings
+		return th.warn if in_checks^ == 1 else th.fg
+	})
+	copy_button(&bot, dl.text)
 	res := 0 // 1 repair and import, 2 as is, -1 cancel
 	main_label := "Repair and import" if app.import_fixes > 0 else "Import"
 	if button("dlg.ok", cut_right(&bot, max(text_w(main_label) + 40, 96 * ui_scale)), main_label, true, true) do res = 1
@@ -1547,28 +1642,29 @@ draw_confirm_close :: proc(d: ^Doc) {
 	if key_pressed(.ENTER) && !app.dlg.first_frame do res = 1
 	switch res {
 	case -1:
-		app.quitting = false
+		quit_cancel()
 		dialog_close()
 	case 1:
 		dialog_close()
 		if is_editor {
 			if !editor_def(t.kind).save() {
 				// not saved: it says why, or asks for the file's name first
-				if app.dlg.kind == .None do app.quitting = false
+				if app.dlg.kind == .None do quit_cancel()
 				return
 			}
 		} else if len(d.path) == 0 {
 			dialog_open(.Save_As)
+			app.dlg.close_saved = d.id
 			return
 		} else if !save_doc(d, d.path) {
-			app.quitting = false
+			quit_cancel()
 			return
 		}
 		fallthrough
 	case 2:
 		dialog_close()
 		if is_editor do editor_close(t)
-		else do d.dirty = false
+		else if app.quitting do d.quit_unsaved = true
 		if app.quitting do request_quit()
 		else if is_editor do return
 		else do doc_close(app.cur)
@@ -1617,23 +1713,8 @@ draw_diagnostics :: proc() {
 	title(&b, "Diagnostics")
 	bot := cut_bottom(&b, fs() + 16)
 	cut_bottom(&b, 8)
-	fill_round(b, th.input, 4)
-	lr := r_inset(b, 6)
-	sz := fs(0.95)
-	lines := split_lines(dl.text)
-	sc := scroll_begin("dlg.diag", lr)
-	selectable_begin("dlg.diag.sel", lr, sc, dl.text)
-	for l, i in lines {
-		y := lr.y + f32(i) * (sz + 4) - sc
-		if y < lr.y - sz || y > lr.y + lr.h do continue
-		draw_mono(l, lr.x, y, th.fg if len(l) > 0 && l[0] == ' ' else th.accent, sz)
-	}
-	selectable_end()
-	scroll_end("dlg.diag", lr, f32(len(lines)) * (sz + 4) + 10)
-	if button("dlg.copy", cut_left(&bot, 100 * ui_scale), "Copy") {
-		rl.SetClipboardText(cstr(dl.text))
-		status("diagnostics copied to the clipboard")
-	}
+	text_box("dlg.diag", b, dl.text, proc(l: string, st: ^int) -> Color {return th.fg if len(l) > 0 && l[0] == ' ' else th.accent})
+	copy_button(&bot, dl.text, "diagnostics copied to the clipboard")
 	cut_left(&bot, 8)
 	if button("dlg.logdir", cut_left(&bot, 150 * ui_scale), "Open log folder") {
 		if e := open_folder(state_dir()); len(e) > 0 do status(e, true)
@@ -1735,13 +1816,21 @@ picker_back :: proc(kind: Dialog_Kind, path: string) -> bool {
 		datasheet_back(path)
 		return true
 	case .Export_Pdf:
-		if len(path) > 0 do set_str(&dl.pdf_path, path)
-		dl.kind = .Pdf_Options
-		dl.first_frame = false
-		ui.focus = 0
+		if len(path) > 0 {
+			set_str(&dl.pdf_path, path)
+			set_str(&dl.replace, path) // (asked for, when it is there)
+		}
+		pdf_options_back()
 		return true
 	}
 	return false
+}
+
+@(private = "file")
+pdf_options_back :: proc() {
+	app.dlg.kind = .Pdf_Options
+	app.dlg.first_frame = false
+	ui.focus = 0
 }
 
 // File › Export PDF: what goes into it (a part that cannot, greyed with why), the colours, the
@@ -1788,13 +1877,21 @@ draw_pdf_options :: proc(d: ^Doc) {
 	if res > 0 {
 		pdf_options_save(dl.pdf)
 		p := pdf_path_of(d, dl.pdf_path)
-		data, _ := pdf_export(d, dl.pdf)
-		if write_text(p, string(data)) {
-			set_str(&d.pdf_path, p)
-			status(tcat("PDF written to ", p))
-			dialog_close()
-		} else do message("Export PDF", tcat("Could not write ", p))
+		// (this schematic's last export, and a file Browse… asked about, are written again)
+		if file_exists(p) && p != d.pdf_path && p != dl.replace do confirm_replace(p, pdf_options_write, pdf_options_back)
+		else do pdf_options_write()
 	}
+}
+
+@(private = "file")
+pdf_options_write :: proc() {
+	d, dl := doc(), &app.dlg
+	p := pdf_path_of(d, dl.pdf_path)
+	data, _ := pdf_export(d, dl.pdf)
+	ok := write_text(p, string(data))
+	if ok do set_str(&d.pdf_path, p)
+	dialog_close()
+	file_written("Export PDF", p, ok, "PDF written to ")
 }
 
 // How subcircuit sub's ports meet the symbol's pins, or what is wrong with the pin map or the Lua

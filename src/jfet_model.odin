@@ -267,21 +267,10 @@ jfet_value_y :: proc(s: ^Datasheet, v: Sheet_Value) -> (f64, bool) {
 // The library: the subcircuit <name> (D G S, parameter TJ) and <name>_TH (D G S TJ TC, or TA)
 
 jfet_lib_text :: proc(m: ^Jfet_Model, info: Lib_Info) -> string {
-	b := strings.builder_make(context.temp_allocator)
-	write_lib_header(&b, info, tcat("P" if m.pchan else "N", "-channel JFET"), "D G S", &m.foster)
-	put_line(&b, ".subckt ", info.name, " D G S params: TJ=25")
-	write_jfet(&b, m, info.name, "D", .Param)
-	put_line(&b, ".ends ", info.name)
-	// self-heating (with the datasheet's RthJC, RthJA or Zth): TJ a node
-	if m.nth == 0 do return strings.to_string(b)
-	nm := tcat(info.name, "_TH")
-	put_line(&b)
-	put_line(&b, ".subckt ", nm, " D G S TJ ", foster_pin(&m.foster))
-	put_line(&b, "Vpw D dp 0")
-	write_jfet(&b, m, nm, "dp", .Node)
-	write_foster(&b, &m.foster, "V(D,S)*I(Vpw)")
-	put_line(&b, ".ends ", nm)
-	return strings.to_string(b)
+	return device_lib_text(info, tcat("P" if m.pchan else "N", "-channel JFET"), "D G S", &m.foster, m, proc(b: ^strings.Builder, m: ^Jfet_Model, name: string, tj: Tj_From) {
+		write_jfet(b, m, name, vsense(b, tj, "Vpw", "D", "dp"), tj)
+		if tj == .Node do write_foster(b, &m.foster, "V(D,S)*I(Vpw)")
+	})
 }
 
 @(private = "file")

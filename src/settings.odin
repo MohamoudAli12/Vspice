@@ -169,8 +169,6 @@ settings_path: string
 
 @(private = "file")
 defaults_tree, user_tree: Edn
-@(private = "file")
-settings_arena_gen: int
 
 // Looks a value up by path in the user's settings, then in the defaults.
 cfg :: proc(path: ..string) -> Edn {
@@ -203,6 +201,7 @@ cfg_b :: proc(path: ..string) -> bool {
 	v := cfg(..path)
 	if v.kind == .Bool do return v.b
 	if v.kind == .Nil do return false
+	config_error(fmt.tprintf("settings.edn: :%s should be true or false", strings.join(path, " :", context.temp_allocator)))
 	d := defaults_value(..path)
 	return d.kind == .Bool && d.b
 }
@@ -582,7 +581,7 @@ settings_set_program :: proc(id, program: string) -> (err: string) {
 		}
 	}
 	if got != program do return "could not update settings.edn (unexpected layout): edit :simulators by hand"
-	if !write_text(settings_path, new_text) do return tcat("cannot write ", settings_path)
+	if !write_text_safe(settings_path, new_text) do return tcat("cannot write ", settings_path)
 	settings_reload()
 	return ""
 }
@@ -614,7 +613,7 @@ settings_set :: proc(section, key, value: string) -> (err: string) {
 	s2, _ := edn_get(check, section)
 	got, gok := edn_get(s2, key)
 	if !gok || edn_to_string(got) != edn_to_string(want) do return tcat("could not update settings.edn (unexpected layout): set :", section, " :", key, " by hand")
-	if !write_text(settings_path, new_text) do return tcat("cannot write ", settings_path)
+	if !write_text_safe(settings_path, new_text) do return tcat("cannot write ", settings_path)
 	settings_reload()
 	return ""
 }

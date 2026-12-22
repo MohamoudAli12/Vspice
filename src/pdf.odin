@@ -57,7 +57,7 @@ pdf_finish_page :: proc(pg: ^Pdf_Page) {
 @(private = "file")
 pn :: proc(x: f32) -> string {
 	r := math.round(f64(x) * 1000.0)
-	if r == 0 || math.is_nan(r) do return "0"
+	if r == 0 || math.is_nan(r) || math.is_inf(r) do return "0"
 	neg := r < 0
 	a := i64(abs(r))
 	ip, fp := a / 1000, a % 1000
@@ -194,6 +194,11 @@ path_poly :: proc(b: ^strings.Builder, pts: [][2]f32, closed: bool) {
 }
 
 @(private = "file")
+path_curve :: proc(b: ^strings.Builder, x1, y1, x2, y2, x3, y3: f32) {
+	fmt.sbprintf(b, "%s %s %s %s %s %s c\n", pn(x1), pn(y1), pn(x2), pn(y2), pn(x3), pn(y3))
+}
+
+@(private = "file")
 path_round_rect :: proc(b: ^strings.Builder, r: Rect, rad: f32) {
 	rr := min(rad, r.w / 2, r.h / 2)
 	if rr <= 0.01 {
@@ -202,16 +207,15 @@ path_round_rect :: proc(b: ^strings.Builder, r: Rect, rad: f32) {
 	}
 	k := rr * KAPPA
 	x, y, w, h := r.x, r.y, r.w, r.h
-	c :: proc(b: ^strings.Builder, x1, y1, x2, y2, x3, y3: f32) {fmt.sbprintf(b, "%s %s %s %s %s %s c\n", pn(x1), pn(y1), pn(x2), pn(y2), pn(x3), pn(y3))}
 	fmt.sbprintf(b, "%s %s m\n", pn(x + rr), pn(y))
 	fmt.sbprintf(b, "%s %s l\n", pn(x + w - rr), pn(y))
-	c(b, x + w - rr + k, y, x + w, y + rr - k, x + w, y + rr)
+	path_curve(b, x + w - rr + k, y, x + w, y + rr - k, x + w, y + rr)
 	fmt.sbprintf(b, "%s %s l\n", pn(x + w), pn(y + h - rr))
-	c(b, x + w, y + h - rr + k, x + w - rr + k, y + h, x + w - rr, y + h)
+	path_curve(b, x + w, y + h - rr + k, x + w - rr + k, y + h, x + w - rr, y + h)
 	fmt.sbprintf(b, "%s %s l\n", pn(x + rr), pn(y + h))
-	c(b, x + rr - k, y + h, x, y + h - rr + k, x, y + h - rr)
+	path_curve(b, x + rr - k, y + h, x, y + h - rr + k, x, y + h - rr)
 	fmt.sbprintf(b, "%s %s l\n", pn(x), pn(y + rr))
-	c(b, x, y + rr - k, x + rr - k, y, x + rr, y)
+	path_curve(b, x, y + rr - k, x + rr - k, y, x + rr, y)
 	strings.write_string(b, "h\n")
 }
 
@@ -219,12 +223,11 @@ path_round_rect :: proc(b: ^strings.Builder, r: Rect, rad: f32) {
 path_circle :: proc(b: ^strings.Builder, ctr: [2]f32, r: f32) {
 	k := r * KAPPA
 	x, y := ctr.x, ctr.y
-	c :: proc(b: ^strings.Builder, x1, y1, x2, y2, x3, y3: f32) {fmt.sbprintf(b, "%s %s %s %s %s %s c\n", pn(x1), pn(y1), pn(x2), pn(y2), pn(x3), pn(y3))}
 	fmt.sbprintf(b, "%s %s m\n", pn(x + r), pn(y))
-	c(b, x + r, y + k, x + k, y + r, x, y + r)
-	c(b, x - k, y + r, x - r, y + k, x - r, y)
-	c(b, x - r, y - k, x - k, y - r, x, y - r)
-	c(b, x + k, y - r, x + r, y - k, x + r, y)
+	path_curve(b, x + r, y + k, x + k, y + r, x, y + r)
+	path_curve(b, x - k, y + r, x - r, y + k, x - r, y)
+	path_curve(b, x - r, y - k, x - k, y - r, x, y - r)
+	path_curve(b, x + k, y - r, x + r, y - k, x + r, y)
 	strings.write_string(b, "h\n")
 }
 

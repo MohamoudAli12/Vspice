@@ -52,12 +52,14 @@ mt: struct {
 	sel:       string, // the selected row's mt_row_id
 	gen:       int, // the catalog the rows were copied from
 	shown_for: string, // search, kind and sort the shown rows are for
+	stated:    bit_set[Rating], // the ratings some row shown states
+	heading:   [Rating]string, // the ratings' headings for the devices shown
 	all_kinds: bool, // the part editor's table: the models of other kinds of its device too
 	hidden:    int, // the part editor's table: models of other kinds left out
 	arena:     virtual.Arena,
 	ready:     bool,
 	// what the user gives the selected model
-	ed_key:    string,
+	ed_key:    string, // the row they are of (mt_row_id: a name may be in several libraries)
 	ed_kinds:  []string,
 	ed_kind:   int,
 	ed_val:    [Rating]string,
@@ -239,6 +241,9 @@ mt_update_shown :: proc() {
 		if same do return name_less(x.name, y.name)
 		return !less if mt.desc else less
 	})
+	mt.stated = {}
+	for i in mt.shown do for x, q in mt.rows[i].rating do if !math.is_nan(x) do mt.stated += {q}
+	mt_headings()
 }
 
 // Names in the order a person reads them: "BZX5V1" before "BZX10", case ignored.
@@ -265,8 +270,6 @@ name_less :: proc(a, b: string) -> bool {
 	return len(a) - i < len(b) - j
 }
 
-@(private = "file")
-is_digit :: proc(c: u8) -> bool {return c >= '0' && c <= '9'}
 
 @(private = "file")
 kind_rank :: proc(k: string) -> int {
@@ -274,10 +277,10 @@ kind_rank :: proc(k: string) -> int {
 	return len(KINDS)
 }
 
-// The heading of a rating's column, for the devices in the table (VR for diodes, Vz for
+// The headings of the ratings' columns, for the devices in the table (VR for diodes, Vz for
 // Zeners, VCEO for bipolar transistors, VDS for MOSFETs).
 @(private = "file")
-rating_heading :: proc(r: Rating) -> string {
+mt_headings :: proc() {
 	diode, zener, bjt, fet := false, false, false, false
 	for i in mt.shown {
 		x := &mt.rows[i]
@@ -291,25 +294,14 @@ rating_heading :: proc(r: Rating) -> string {
 	}
 	diodes := diode || zener
 	only :: proc(a, b, c: bool) -> bool {return a && !b && !c}
-	switch r {
-	case .V:
-		if only(diodes, bjt, fet) do return "VR / Vz" if diode && zener else "Vz" if zener else "VR"
-		if only(bjt, diodes, fet) do return "VCEO"
-		if only(fet, diodes, bjt) do return "VDS"
-		return "V"
-	case .I:
-		if only(diodes, bjt, fet) do return "IF"
-		if only(bjt, diodes, fet) do return "IC"
-		if only(fet, diodes, bjt) do return "ID"
-		return "I"
-	case .P: return "P"
-	case .R: return "RDS(on)" if only(fet, diodes, bjt) else "R"
-	case .T: return "trr"
-	case .F: return "fT"
+	h := &mt.heading
+	h^ = {.V = "V", .I = "I", .P = "P", .R = "R", .T = "trr", .F = "fT"}
+	switch {
+	case only(diodes, bjt, fet): h[.V], h[.I] = "VR / Vz" if diode && zener else "Vz" if zener else "VR", "IF"
+	case only(bjt, diodes, fet): h[.V], h[.I] = "VCEO", "IC"
+	case only(fet, diodes, bjt): h[.V], h[.I], h[.R] = "VDS", "ID", "RDS(on)"
 	}
-	return ""
 }
-
 
 draw_model_table :: proc(d: ^Doc) {
 	dl := &app.dlg
@@ -371,12 +363,7 @@ draw_model_table :: proc(d: ^Doc) {
 	// the columns: name, kind, the ratings some row shown states, description, file
 	cols := make([dynamic]Col, context.temp_allocator)
 	append(&cols, Col.Name, Col.Kind)
-	for q in Rating {
-		for i in mt.shown do if !math.is_nan(mt.rows[i].rating[q]) {
-			append(&cols, Col(int(Col.V) + int(q)))
-			break
-		}
-	}
+	for q in mt.stated do append(&cols, Col(int(Col.V) + int(q)))
 	append(&cols, Col.Desc, Col.File)
 	width :: proc(c: Col) -> f32 {
 		switch c {
@@ -407,7 +394,7 @@ draw_model_table :: proc(d: ^Doc) {
 		case .Kind: return "Kind"
 		case .Desc: return "Description"
 		case .File: return "File"
-		case .V, .I, .P, .R, .T, .F: return rating_heading(Rating(int(c) - int(Col.V)))
+		case .V, .I, .P, .R, .T, .F: return mt.heading[Rating(int(c) - int(Col.V))]
 		}
 		return ""
 	}
@@ -501,7 +488,7 @@ draw_model_table :: proc(d: ^Doc) {
 	if ed_enter && res > 0 do res = 0 // Enter in the editor saved it: no placing too
 	if picked && sel_row != nil do res = 1
 	// what was typed in the editor and not saved is kept with the model placed or used
-	if res > 0 && sel_row != nil && mt.ed_key == sel_row.key && mt_dirty(sel_row) do mt_save(sel_row)
+	if res > 0 && sel_row != nil && mt.ed_key == mt.sel && mt_dirty(sel_row) do mt_save(sel_row)
 	if res < 0 || back {
 		mt_close()
 		return
@@ -556,11 +543,10 @@ mt_editor :: proc(r: Rect, row: ^Catalog_Row) -> (enter: bool) {
 		enter = ui.focus == id_of("mt.ed.desc") || ui.focus == id_of("mt.ed.sheet")
 		for q in Rating do if ui.focus == id_of(tcat("mt.ed.", RATING_KEY[q])) do enter = true
 	}
-	if mt.ed_key != row.key {
+	if mt.ed_key != mt.sel {
 		// a newly selected model: its values into the fields
-		mt.ed_key = strings.clone(row.key, mt_alloc())
-		mt.ed_kinds = kinds_like(row.file_kind, row.subckt)
-		mt.ed_kinds = slice.clone(mt.ed_kinds, mt_alloc())
+		mt.ed_key = strings.clone(mt.sel, mt_alloc())
+		mt.ed_kinds = slice.clone(kinds_like(row.file_kind, row.subckt), mt_alloc())
 		mt.ed_kind = 0
 		for k, i in mt.ed_kinds do if k == row.kind do mt.ed_kind = i
 		for q in Rating do set_str(&mt.ed_val[q], rating_text(row.rating[q], q))
@@ -580,7 +566,7 @@ mt_editor :: proc(r: Rect, row: ^Catalog_Row) -> (enter: bool) {
 	labels: f32 = text_w("Kind", fs(0.9)) + 10
 	nq := 0
 	for q in Rating do if q in device_ratings(row.file_kind) {
-		labels += 10 + text_w(rating_heading(q), fs(0.9)) + 10
+		labels += 10 + text_w(mt.heading[q], fs(0.9)) + 10
 		nq += 1
 	}
 	room := l1.w - labels
@@ -601,7 +587,7 @@ mt_editor :: proc(r: Rect, row: ^Catalog_Row) -> (enter: bool) {
 	for q in Rating {
 		if q not_in device_ratings(row.file_kind) do continue
 		cut_left(&l1, 10)
-		h := rating_heading(q)
+		h := mt.heading[q]
 		lab(&l1, h)
 		text_field(tcat("mt.ed.", RATING_KEY[q]), cut_left(&l1, fw), &mt.ed_val[q], RATING_UNIT[q])
 	}
@@ -668,7 +654,7 @@ mt_save :: proc(row: ^Catalog_Row) {
 	fields["desc"] = mt.ed_desc
 	fields["datasheet"] = mt.ed_sheet
 	name := strings.clone(row.name, context.temp_allocator)
-	if e := model_info_set(row.key, fields); len(e) > 0 {
+	if e := model_info_set(row.key, fields, row); len(e) > 0 {
 		status_error(e)
 		return
 	}

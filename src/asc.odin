@@ -20,6 +20,7 @@ import "core:fmt"
 import "core:strconv"
 import "core:strings"
 import "core:unicode/utf16"
+import "core:unicode/utf8"
 
 // LTspice .asc import. Parts of LTspice's standard library map to Vspice symbols with the
 // same pin positions; other symbols are kept as placeholders (drawn as "? name"), which stop a
@@ -42,7 +43,7 @@ ASC_SYMBOLS := [?][2]string {
 ASC_FLIPPED := [?]string{"pnp", "pmos"}
 ASC_FLIP_H :: 96
 
-// LTspice writes UTF-16 LE (with or without BOM) or plain 8-bit text.
+// LTspice writes UTF-16 LE (with or without BOM), plain 8-bit text, or (from version 24) UTF-8.
 decode_text :: proc(data: []u8) -> string {
 	if len(data) >= 2 && ((data[0] == 0xFF && data[1] == 0xFE) || (len(data) > 3 && data[1] == 0 && data[3] == 0)) {
 		start := 2 if data[0] == 0xFF else 0
@@ -53,7 +54,8 @@ decode_text :: proc(data: []u8) -> string {
 		k := utf16.decode_to_utf8(buf, u)
 		return string(buf[:k])
 	}
-	// latin-1 (µ, Ω) → UTF-8
+	if t := strings.trim_prefix(string(data), "\ufeff"); utf8.valid_string(t) do return t
+	// latin-1 (µ, °) → UTF-8
 	b := strings.builder_make(context.temp_allocator)
 	for c in data {
 		if c < 0x80 do strings.write_byte(&b, c)
@@ -86,9 +88,7 @@ asc_import :: proc(data: []u8) -> (s: Schematic, warnings: [dynamic]string, err:
 			cur = -1
 		case "FLAG":
 			if len(f) >= 4 {
-				name := f[3]
-				if name == "0" || lower(name) == "gnd" do name = "0"
-				append(&s.flags, Flag{name = strings.clone(name), pos = {num(f[1]), num(f[2])}})
+				append(&s.flags, Flag{name = strings.clone(net_label_name(f[3])), pos = {num(f[1]), num(f[2])}})
 			}
 			cur = -1
 		case "SYMBOL":
@@ -113,7 +113,7 @@ asc_import :: proc(data: []u8) -> (s: Schematic, warnings: [dynamic]string, err:
 			deg, _ := strconv.parse_int(o[1:])
 			// LTspice's Mn rotates by n and then mirrors; Vspice mirrors and then rotates, so a
 			// mirrored part turns the other way (M90 = mirror + 270, M270 = mirror + 90).
-			q := u8((deg / 90) % 4)
+			q := u8(((deg / 90) % 4 + 4) % 4)
 			if mirror do q = (4 - q) % 4
 			pos := P{num(f[2]), num(f[3])}
 			for fl in ASC_FLIPPED do if fl == lt {
@@ -146,16 +146,17 @@ asc_import :: proc(data: []u8) -> (s: Schematic, warnings: [dynamic]string, err:
 			cur = -1
 			// TEXT x y align size !directive / ;comment
 			if len(f) < 6 do continue
-			idx := 0
+			body := line
 			for _ in 0 ..< 5 {
-				idx = strings.index_byte(line[idx:], ' ') + idx
-				for idx < len(line) && line[idx] == ' ' do idx += 1
+				body = strings.trim_left_space(body)
+				body = body[max(strings.index_any(body, " \t"), 0):]
 			}
-			body := line[idx:]
+			body = strings.trim_left_space(body)
 			if len(body) == 0 do continue
 			directive := body[0] == '!'
 			if body[0] == '!' || body[0] == ';' do body = body[1:]
 			body, _ = strings.replace_all(body, "\\n", "\n", context.temp_allocator)
+			if is_blank(body) do continue
 			append(&s.texts, Text{pos = {num(f[1]), num(f[2])}, text = strings.clone(body), directive = directive})
 		case "IOPIN", "WINDOW", "SHEET", "Version", "DATAFLAG", "LINE", "RECTANGLE", "CIRCLE", "ARC", "BUSTAP":
 		}

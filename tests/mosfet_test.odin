@@ -342,6 +342,25 @@ rising_root_finds_it :: proc(t: ^testing.T) {
 // A row's min and max: only bounds when the quantity is shown otherwise too (a typical value, a
 // curve that shows it), else fitted to (their middle, or the one given); kept through the file.
 @(test)
+sheet_numbers_out_of_range :: proc(t: ^testing.T) {
+	rds := C.Sheet_Value{kind = .Rdson, value = C.no_value(), cond = C.no_conds()}
+	rds.cond[.Vgs], rds.cond[.Id], rds.value[.Typ] = 10, 4.2, 0.04
+	testing.expect(t, C.value_usable(rds))
+	for x in ([]f64{1e-300, 1e200}) {
+		v := rds
+		v.value[.Typ] = x
+		testing.expectf(t, !C.value_usable(v), "%g Ω used", x)
+	}
+	v := rds
+	v.cond[.Id] = 0
+	testing.expect(t, !C.value_usable(v), "a test at 0 A")
+	v = rds
+	v.cond[.Tj] = -300
+	testing.expect(t, !C.value_usable(v), "a junction below 0 K")
+	testing.expect(t, strings.contains(C.value_unused_text(v), "is not one"), C.value_unused_text(v))
+}
+
+@(test)
 value_limits_bound_the_model :: proc(t: ^testing.T) {
 	s: C.Datasheet
 	defer delete(s.values)

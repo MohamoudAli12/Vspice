@@ -64,6 +64,10 @@ foster_zth :: proc(f: ^Foster, t: f64, duty := 0.0) -> f64 {
 			z += r
 			continue
 		}
+		if t <= 0 {
+			z += r * duty // (a train's average; a single pulse has done nothing yet)
+			continue
+		}
 		rise := 1 - math.exp(-t / tau)
 		if duty > 0 do rise /= 1 - math.exp(-t / (duty * tau))
 		z += r * rise

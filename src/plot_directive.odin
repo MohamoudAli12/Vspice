@@ -34,13 +34,12 @@ Plot_Ref :: struct {
 // The arguments of a line of the card (".plot", ".meas" …), or ok = false when it is another line.
 card_args :: proc(l, card: string) -> (args: string, ok: bool) {
 	t := strings.trim_space(l)
-	if len(t) < len(card) || lower(t[:len(card)]) != card do return "", false
-	if len(t) > len(card) && t[len(card)] != ' ' && t[len(card)] != '\t' do return "", false // .plots and the like
-	return strings.trim_space(t[len(card):]), true
+	n := 0 // the card's own word (not .plots and the like); .measure is .meas
+	for n < len(t) && t[n] != ' ' && t[n] != '\t' do n += 1
+	cmd := lower(t[:n])
+	if cmd != card && !(cmd == ".measure" && card == ".meas") do return "", false
+	return strings.trim_space(t[n:]), true
 }
-
-// The arguments of a .plot line, or ok = false when the line is not one.
-plot_line_args :: proc(l: string) -> (args: string, ok: bool) {return card_args(l, ".plot")}
 
 // A line of a card Vspice handles itself (.plot, .meas, .step, .fra): kept out of the simulator's netlist.
 vspice_card_line :: proc(l: string) -> bool {
@@ -53,14 +52,7 @@ vspice_card_line :: proc(l: string) -> bool {
 // The arguments of every line of a card in the schematic's directives, in order.
 card_lines :: proc(s: ^Schematic, sim: ^Simulator_Def, card: string) -> []string {
 	out := make([dynamic]string, context.temp_allocator)
-	for t in s.texts {
-		if !t.directive do continue
-		body, ok := directive_for(t.text, sim)
-		if !ok do continue
-		for l in split_lines(body) {
-			if args, is := card_args(l, card); is do append(&out, args)
-		}
-	}
+	for l in directive_cards(s, sim) do if args, is := card_args(l, card); is do append(&out, args)
 	return out[:]
 }
 
@@ -383,7 +375,7 @@ expr_validate :: proc(nl: ^Netlist, s: ^Schematic, label, e, example: string) {
 		dir_nets := make(map[string]bool, 8, context.temp_allocator)
 		for t in s.texts {
 			if !t.directive do continue
-			for l in split_lines(t.text) {
+			for l in split_lines(cards_joined(tcat("\n", t.text))) {
 				ll := strings.trim_space(l)
 				if len(ll) == 0 || ll[0] == '.' || ll[0] == '*' || ll[0] == '#' || ll[0] == '+' || !spice_element_line(ll) do continue
 				f := strings.fields(replace_parens(ll), context.temp_allocator)
@@ -397,7 +389,7 @@ expr_validate :: proc(nl: ^Netlist, s: ^Schematic, label, e, example: string) {
 			if r.kind == 'v' && dir_nets[lower(r.name)] do continue
 			switch r.kind {
 			case 'v':
-				if r.name == "0" || strings.equal_fold(r.name, "gnd") do continue
+				if net_label_name(r.name) == "0" do continue
 				found := false
 				nets := make([dynamic]string, context.temp_allocator)
 				for n in nl.nets.names {

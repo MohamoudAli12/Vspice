@@ -75,9 +75,9 @@ netlist_cards_deep :: proc(text: string, base_dir := "", depth := 0) -> []string
 			if strings.has_prefix(low, ".endc") do control = false
 			continue
 		}
-		if p, inc := include_path(l, base_dir); inc {
+		if _, inc := include_path(l, base_dir); inc {
 			if depth < 4 {
-				if t, ok := read_text(p, context.temp_allocator); ok do append(&out, ..netlist_cards_deep(t, dir_of(p), depth + 1))
+				if p, t, ok := include_text(l, base_dir); ok do append(&out, ..netlist_cards_deep(t, dir_of(p), depth + 1))
 			}
 			continue
 		}
@@ -154,8 +154,7 @@ lt_funcs_used :: proc(cards: []string, funcs: map[string]bool = nil, in_sub := "
 	for c in cards {
 		low := lower(c)
 		if strings.has_prefix(low, ".subckt") {
-			f := strings.fields(c, context.temp_allocator)
-			sub = f[1] if len(f) > 1 else ""
+			sub = card_name(c)
 			continue
 		}
 		if strings.has_prefix(low, ".ends") {
@@ -475,9 +474,7 @@ startup_value :: proc(v: string) -> (out: string, ok: bool, t0: string) {
 // The schematic as the simulator gets it with LTspice's startup: a copy whose top-level sources
 // ramp up; a warning for each source that changes with time and is not 0 at t = 0.
 startup_schematic :: proc(nl: ^Netlist, s: ^Schematic) -> ^Schematic {
-	sw := new_clone(s^, context.temp_allocator)
-	sw.comps = make([dynamic]Comp, len(s.comps), context.temp_allocator)
-	copy(sw.comps[:], s.comps[:])
+	sw := sch_draft(s)
 	for &c in sw.comps {
 		sym := symbol_find(c.sym)
 		if sym == nil || sym.editor != .Source do continue

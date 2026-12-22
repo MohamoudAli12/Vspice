@@ -102,11 +102,7 @@ cr_only_lines :: proc(text: string) -> string {
 	return out
 }
 
-// Copies a SPICE model file into the models folder and makes a symbol for every
-// subcircuit in it. The symbols go into symbols/imported.edn.
-// repair: the copy gets model_repair's repairs (the file itself is not changed).
-// batch: the symbols are collected there instead of written (several imports, one write:
-// import_batch_write).
+// The symbols of several imports, written at once (import_batch_write).
 Import_Batch :: struct {
 	names, texts: [dynamic]string, // heap
 }
@@ -134,8 +130,9 @@ import_one_of_many :: proc(file: string, faults: Faults_Choice, batch: ^Import_B
 	return res, ""
 }
 
-import_batch_write :: proc(b: ^Import_Batch) -> bool {
-	if len(b.names) == 0 do return true
+// The symbols of a batch into symbols/imported.edn: "" when written, else why not.
+import_batch_write :: proc(b: ^Import_Batch) -> string {
+	if len(b.names) == 0 do return ""
 	// a name imported twice: the last one
 	last := make(map[string]int, len(b.names), context.temp_allocator)
 	for n, i in b.names do last[n] = i
@@ -144,6 +141,11 @@ import_batch_write :: proc(b: ^Import_Batch) -> bool {
 	return imported_symbols_put(b.names[:], texts[:])
 }
 
+// Copies a SPICE model file into the models folder and makes a symbol for every
+// subcircuit in it. The symbols go into symbols/imported.edn.
+// repair: the copy gets model_repair's repairs (the file itself is not changed).
+// batch: the symbols are collected there instead of written (several imports, one write:
+// import_batch_write).
 import_model_file :: proc(src: string, repair := false, batch: ^Import_Batch = nil) -> (res: Import_Result, ok: bool) {
 	res.symbols = make([dynamic]string, context.temp_allocator)
 	res.models = make([dynamic]string, context.temp_allocator)
@@ -267,8 +269,8 @@ import_symbols :: proc(res: ^Import_Result, entries: []Lib_Entry, text, dst, pre
 		names := make([dynamic]string, context.temp_allocator)
 		append(&names, ..made[:])
 		append(&names, ..helpers[:]) // named without a text: taken out of the file
-		if !imported_symbols_put(names[:], sym_texts[:]) {
-			res.message = "cannot write symbols/imported.edn"
+		if e := imported_symbols_put(names[:], sym_texts[:]); len(e) > 0 {
+			res.message = e
 			return false
 		}
 	}
@@ -576,7 +578,7 @@ imported_symbols_head :: proc() -> string {
 `, generated_line(";;"))
 }
 
-// Adds or replaces symbols (by name) in <data>/symbols/imported.edn.
-imported_symbols_put :: proc(names, texts: []string) -> bool {
+// Adds or replaces symbols (by name) in <data>/symbols/imported.edn: "" when written, else why not.
+imported_symbols_put :: proc(names, texts: []string) -> string {
 	return symbol_file_put(path_join(user_symbols_dir(), "imported.edn"), imported_symbols_head(), names, texts)
 }

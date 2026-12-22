@@ -88,7 +88,7 @@ in_terminal :: proc(cmd: []string, cwd := "") -> bool {
 			} else if len(cwd) > 0 {
 				sh := os.get_env("SHELL", context.temp_allocator)
 				if len(sh) == 0 do sh = "/bin/sh"
-				append(&line, "-e", "sh", "-c", tcat("cd '", cwd, "' && exec ", sh))
+				append(&line, "-e", "sh", "-c", tcat("cd ", sh_quote(cwd), " && exec ", sh))
 			}
 		}
 		append(&line, ..cmd)

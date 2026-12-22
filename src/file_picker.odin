@@ -322,13 +322,6 @@ terminal_pick_start :: proc(req: File_Pick, choice: string) -> bool {
 	return true
 }
 
-// A word for sh, as it is.
-@(private = "file")
-sh_quote :: proc(s: string) -> string {
-	q, _ := strings.replace_all(s, "'", `'\''`, context.temp_allocator)
-	return tcat("'", q, "'")
-}
-
 // The files' extensions as patterns: lower and upper case (*.edn *.EDN).
 @(private = "file")
 patterns :: proc(exts: []string, sep: string) -> string {
@@ -347,7 +340,7 @@ zenity_args :: proc(prog: string, req: File_Pick) -> []string {
 	start := path_join(req.dir, req.name) if len(req.name) > 0 else tcat(strings.trim_suffix(req.dir, "/"), "/")
 	append(&a, tcat("--filename=", start))
 	switch req.mode {
-	case .Save: append(&a, "--save")
+	case .Save: append(&a, "--save", "--confirm-overwrite") // (zenity 3 asks only when told to; 4 always does)
 	case .Open_Many: append(&a, "--multiple", "--separator=\n")
 	case .Open:
 	}

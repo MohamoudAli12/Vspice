@@ -51,8 +51,8 @@ xyce_noise_read :: proc(path: string) -> (p: Plot, err: string) {
 		in_, ok3 := strconv.parse_f64(f[4])
 		if !ok1 || !ok2 || !ok3 do continue
 		append(&freq, x)
-		append(&onoise, math.sqrt(on))
-		append(&inoise, math.sqrt(in_))
+		append(&onoise, math.sqrt(max(on, 0)))
+		append(&inoise, math.sqrt(max(in_, 0)))
 	}
 	if len(freq) == 0 do return {}, tcat("no noise data in ", path)
 	p.name = strings.clone(NOISE_PLOT)

@@ -18,6 +18,7 @@ package vspice
 
 import "core:math"
 import "core:mem/virtual"
+import "core:strconv"
 import "core:strings"
 
 // The model catalog: the models and subcircuits of the libraries that a part can use, each
@@ -167,7 +168,7 @@ catalog_rows :: proc() -> []Catalog_Row {
 	}
 	c.ready, c.mgen, c.sgen, c.igen = true, models_gen, symbols_gen, info_gen
 	built_gen += 1
-	info := model_info_load()
+	info, _ := model_info_load()
 	context.allocator = virtual.arena_allocator(&c.arena)
 	seen := make(map[string]bool, 1024, context.temp_allocator)
 	// every library's model of a name, each a row: a part takes the one picked (Comp.lib).
@@ -186,7 +187,6 @@ catalog_rows :: proc() -> []Catalog_Row {
 	return c.rows[:]
 }
 
-// A library entry as a row (strings in the context allocator); false: no kind Vspice knows.
 // What a catalog row takes from an entry's cards, for the model index: its device
 // (entry_device) and the card's values for the ratings, "dev\x1fkey=value\x1f…".
 CATALOG_KEYS :: [?]string{"vrev", "bv", "iave", "ipk", "vceo", "icrating", "vds", "ron", "mfg", "type"}
@@ -202,6 +202,7 @@ catalog_entry_info :: proc(e: ^Lib_Entry) -> string {
 	return strings.to_string(b)
 }
 
+// A library entry as a row (strings in the context allocator); false: no kind Vspice knows.
 catalog_row :: proc(e: ^Lib_Entry) -> (row: Catalog_Row, ok: bool) {
 	// from the model index without its cards, or from the cards
 	dev: string
@@ -271,7 +272,6 @@ entry_device :: proc(e: ^Lib_Entry) -> string {
 			sh := subckt_shape(e)
 			if (len(e.ports) <= 4 || sh.transistors < 3) && len(sh.pairs) == 0 && sh.calls <= len(e.ports) do return e.dev
 		}
-		if _, ok := opamp_symbol(e, e.name, ""); ok do return "COMPARATOR" if e.comparator else "OPAMP"
 		return "SUB"
 	}
 	switch e.model_type {
@@ -441,7 +441,8 @@ parse_number_plain :: proc(s: string) -> (f64, bool) {
 		c := s[i]
 		if !((c >= '0' && c <= '9') || c == '.' || c == 'e' || c == 'E' || c == '-' || c == '+') do return 0, false
 	}
-	return parse_eng(s)
+	x, ok := strconv.parse_f64(s) // all of it ("1-5" is no number)
+	return x, ok && abs(x) < math.inf_f64(1)
 }
 
 // A .model card's "k=v" values (keys in lower case); empty for a subcircuit (the values in
@@ -507,15 +508,16 @@ ROW_FIELD_KEY := [Row_Field]string {
 
 model_info_path :: proc() -> string {return path_join(data_dir(), "model-info.edn")}
 
-// The file's entries (temp allocator); errors go to the config errors.
-model_info_load :: proc() -> map[string]Model_Info {
-	out := make(map[string]Model_Info, 16, context.temp_allocator)
+// The file's entries (temp allocator); what is wrong with it goes to the config errors and to err.
+model_info_load :: proc() -> (out: map[string]Model_Info, err: string) {
+	out = make(map[string]Model_Info, 16, context.temp_allocator)
 	text, ok := read_text(model_info_path(), context.temp_allocator)
-	if !ok do return out
-	v, err := edn_parse(text, context.temp_allocator)
-	if len(err) > 0 || v.kind != .Map {
-		config_error(tcat("model-info.edn: ", err if len(err) > 0 else "not a map"))
-		return out
+	if !ok do return
+	v, perr := edn_parse(text, context.temp_allocator)
+	if len(perr) > 0 || v.kind != .Map {
+		err = tcat("model-info.edn: ", perr if len(perr) > 0 else "not a map")
+		config_error(err)
+		return
 	}
 	for i := 0; i + 1 < len(v.items); i += 2 {
 		k, m := v.items[i], v.items[i + 1]
@@ -534,7 +536,7 @@ model_info_load :: proc() -> map[string]Model_Info {
 		}
 		out[lower(k.s)] = mi
 	}
-	return out
+	return
 }
 
 @(private = "file")
@@ -555,9 +557,11 @@ model_info_apply :: proc(row: ^Catalog_Row, mi: Model_Info) {
 }
 
 // Sets (or, with has false, forgets) what the user gave a model; writes model-info.edn.
-// "" when written, else why not.
+// "" when written, else why not (a file that cannot be read is left as it is: what it holds would
+// be lost).
 model_info_put :: proc(key: string, mi: Model_Info) -> string {
-	all := model_info_load()
+	all, lerr := model_info_load()
+	if len(lerr) > 0 do return tcat(lerr, ": correct ", model_info_path(), " first")
 	k := lower(key)
 	if card(mi.has) == 0 do delete_key(&all, k)
 	else do all[k] = mi
@@ -586,20 +590,27 @@ model_info_put :: proc(key: string, mi: Model_Info) -> string {
 		strings.write_byte(&b, '}')
 	}
 	strings.write_string(&b, "}\n")
-	if !write_text(model_info_path(), strings.to_string(b)) do return tcat("cannot write ", model_info_path())
+	if !write_text_safe(model_info_path(), strings.to_string(b)) do return tcat("cannot write ", model_info_path())
 	info_gen += 1
 	return ""
 }
 
+// The catalog's row of a model (its name in any case): of library lib (Catalog_Row.lib), or the first.
+catalog_find :: proc(name: string, lib := "", any_lib := true) -> ^Catalog_Row {
+	for &r in catalog_rows() do if r.key == lower(name) && (any_lib || r.lib == lib) do return &r
+	return nil
+}
+
 // Gives a model the kind, ratings or description in fields ("kind", "V" … "F", "desc"; the
 // rating keys as RATING_KEY): an empty value, or one the file states already, is not kept (the
-// file's is used). Fields not named stay as they were. "" when saved, else why not.
-model_info_set :: proc(key: string, fields: map[string]string) -> string {
-	row: ^Catalog_Row
-	for &r in catalog_rows() do if r.key == lower(key) do row = &r
+// file's is used). Fields not named stay as they were. "" when saved, else why not. of: the row
+// whose file's values the fields are compared with (nil: the model's first).
+model_info_set :: proc(key: string, fields: map[string]string, of: ^Catalog_Row = nil) -> string {
+	row := of if of != nil else catalog_find(key)
 	if row == nil do return tcat("no model ", key, " in the libraries (vspice --list models)")
 	mi: Model_Info
-	if old, ok := model_info_load()[row.key]; ok do mi = old
+	all, _ := model_info_load()
+	if old, ok := all[row.key]; ok do mi = old
 	else do for &x in mi.rating do x = math.nan_f64()
 	for k, v in fields {
 		t := strings.trim_space(v)

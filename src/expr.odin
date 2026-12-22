@@ -221,13 +221,18 @@ cmp_op :: proc(p: ^Parser) -> string {
 	return ""
 }
 
+// The i-th values of two, a constant's one for every i.
+@(private = "file")
+real_pair :: proc(a, b: Expr_Val, i: int) -> (x, y: f64) {
+	return real(a.v[0] if len(a.v) == 1 else a.v[i]), real(b.v[0] if len(b.v) == 1 else b.v[i])
+}
+
 @(private = "file")
 cmp_val :: proc(a, b: Expr_Val, op: string) -> Expr_Val {
 	n := max(len(a.v), len(b.v))
 	out := make([]complex128, n, context.temp_allocator)
 	for i in 0 ..< n {
-		x := real(a.v[0] if len(a.v) == 1 else a.v[i])
-		y := real(b.v[0] if len(b.v) == 1 else b.v[i])
+		x, y := real_pair(a, b, i)
 		holds := false
 		switch op {
 		case "<": holds = x < y
@@ -413,8 +418,7 @@ call_func :: proc(p: ^Parser, name: string, args: []Expr_Val) -> Expr_Val {
 		n := max(len(a.v), len(b.v))
 		o := make([]complex128, n, context.temp_allocator)
 		for i in 0 ..< n {
-			x := real(a.v[0] if len(a.v) == 1 else a.v[i])
-			y := real(b.v[0] if len(b.v) == 1 else b.v[i])
+			x, y := real_pair(a, b, i)
 			o[i] = complex(min(x, y) if name == "min" else max(x, y), 0)
 		}
 		return {v = o, unit = unit_sum(a.unit, b.unit), real = true}
@@ -501,7 +505,7 @@ probe_name :: proc(tmpl, net, ref, cur, pin: string) -> string {
 
 @(private = "file")
 probe_voltage :: proc(p: ^Parser, net: string) -> Expr_Val {
-	if net == "0" || lower(net) == "gnd" do return const_val(0)
+	if net_label_name(net) == "0" do return const_val(0)
 	cands := make([dynamic]string, context.temp_allocator)
 	if p.ctx.sim != nil do append(&cands, probe_name(p.ctx.sim.voltage, net, "", "", ""))
 	append(&cands, tcat("v(", net, ")"), net)
@@ -615,7 +619,8 @@ passive_ac_current :: proc(p: ^Parser, ref: string) -> (Expr_Val, bool) {
 		kind := upper(sym.prefix)
 		if kind != "R" && kind != "C" && kind != "L" do return {}, false
 		if nonideal_active(&c, sym) do return {}, false // its pins see more than the bare element
-		x, ok := parse_eng(strings.trim_space(c.value))
+		v, _, _ := passive_value(kind[0] | 0x20, c.value, false)
+		x, ok := number_alone(v)
 		if !ok || x == 0 do return {}, false
 		err0 := p.ctx.err
 		va := probe_voltage(p, ni.names[ni.pin_net[ci][0]])
@@ -651,14 +656,15 @@ current_vector_names :: proc(sim: ^Simulator_Def, c: ^Comp, sym: ^Symbol, tag: s
 	// VACASK's part currents are its sense sources', named after the part
 	vk := sim.dialect == .Vacask
 	el := element_name(c.ref, sym, vk)
-	ref := c.ref if vk else el
+	if !vk && sim_is_ngspice(sim) do el = ngspice_name(el)
+	ref := sanitize(c.ref) if vk else el
 	lref := lower(ref)
 	// pins that name an element (a transformer's windings): that element's current; the part
 	// as a whole is its first pin's
 	for pd, k in sym.pins {
 		if len(pd.element) == 0 do continue
 		if len(tag) == 0 ? k != 0 : !(strings.equal_fold(pd.cur, tag) || strings.equal_fold(pd.name, tag)) do continue
-		pel, _ := strings.replace_all(pd.element, "{ref}", c.ref, context.temp_allocator)
+		pel, _ := strings.replace_all(pd.element, "{ref}", ref if vk else c.ref, context.temp_allocator)
 		lel := lower(pel)
 		// with non-ideal values across the winding: the 0 V source at the pin
 		if nonideal_active(c, sym) {

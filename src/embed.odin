@@ -16,6 +16,7 @@
 
 package vspice
 
+import "core:slice"
 import "core:strings"
 
 // Embedding: copies of the models and symbols a schematic uses, kept in the schematic file so
@@ -30,6 +31,36 @@ embedded_free :: proc(s: ^Schematic) {
 	clear(&s.embedded_files)
 }
 
+// The copies src has, added to dst's.
+embedded_copy :: proc(dst, src: ^Schematic, allocator := context.allocator) {
+	context.allocator = allocator
+	copies :: proc(dst: ^[dynamic]Embedded_Model, src: []Embedded_Model) {
+		if dst^ == nil do dst^ = make([dynamic]Embedded_Model)
+		for e in src do append(dst, Embedded_Model{strings.clone(e.name), strings.clone(e.from), strings.clone(e.text), e.pinned})
+	}
+	copies(&dst.embedded, src.embedded[:])
+	copies(&dst.embedded_files, src.embedded_files[:])
+	if dst.embedded_sym == nil do dst.embedded_sym = make([dynamic]string)
+	for t in src.embedded_sym do append(&dst.embedded_sym, strings.clone(t))
+}
+
+// The copies of src (a pasted part of another schematic) that dst needs: of the models and files
+// neither dst nor the library here has. (Symbols: registered when the text was read.)
+embedded_add_missing :: proc(dst, src: ^Schematic, sim: ^Simulator_Def, base_dir: string) {
+	local := sch_models(dst, sim, base_dir)
+	add: Schematic
+	add.embedded = make([dynamic]Embedded_Model, context.temp_allocator)
+	add.embedded_sym = make([dynamic]string, context.temp_allocator)
+	add.embedded_files = make([dynamic]Embedded_Model, context.temp_allocator)
+	for e in src.embedded do if e.from != FROM_BUILTIN && e.from != FROM_DEFAULT && model_find(e.name, e.from if e.pinned else "", local) == nil do append(&add.embedded, e)
+	outer: for e in src.embedded_files {
+		for x in dst.embedded_files do if x.name == e.name do continue outer
+		append(&add.embedded_files, e)
+	}
+	for t in src.embedded_sym do if !slice.contains(dst.embedded_sym[:], t) do append(&add.embedded_sym, t)
+	embedded_copy(dst, &add)
+}
+
 // Refreshes the copies (called before saving): the cards of every model and subcircuit the
 // parts and directives use (from .include files, imported models, :model-libraries and
 // Vspice's own models), with the cards those use in turn; and the symbols that are not built
@@ -37,18 +68,12 @@ embedded_free :: proc(s: ^Schematic) {
 // another version: it is what the schematic was simulated with (Import… on a part replaces
 // it, drop_embedded). Copies no longer used are dropped.
 sch_embed :: proc(s: ^Schematic, base_dir: string) {
-	copies_clone :: proc(list: []Embedded_Model) -> []Embedded_Model {
-		out := make([]Embedded_Model, len(list), context.temp_allocator)
-		for e, i in list do out[i] = {strings.clone(e.name, context.temp_allocator), strings.clone(e.from, context.temp_allocator), strings.clone(e.text, context.temp_allocator), e.pinned}
-		return out
-	}
-	old_models := copies_clone(s.embedded[:])
-	old_syms := make([dynamic]string, context.temp_allocator)
-	for t in s.embedded_sym do append(&old_syms, strings.clone(t, context.temp_allocator))
-	old_files := copies_clone(s.embedded_files[:])
+	old: Schematic
+	embedded_copy(&old, s, context.temp_allocator)
+	old_models, old_syms, old_files := old.embedded[:], old.embedded_sym[:], old.embedded_files[:]
 	embedded_free(s)
 	if !S.embed_models do return
-	defer lua_embed_files(s, base_dir, old_files[:]) // after the models: the Lua blocks among them
+	defer lua_embed_files(s, base_dir, old_files) // after the models: the Lua blocks among them
 	includes := make([dynamic]Lib_Entry, context.temp_allocator)
 	defined_here := make(map[string]bool, 16, context.temp_allocator)
 	{
@@ -57,11 +82,7 @@ sch_embed :: proc(s: ^Schematic, base_dir: string) {
 			if !t.directive do continue
 			for k in card_names(split_lines(t.text)) do defined_here[k] = true
 			for l in split_lines(t.text) {
-				p, inc := include_path(l, base_dir)
-				if !inc do continue
-				text, ok := read_text(p)
-				if !ok do continue
-				parse_lib_into(&includes, text, .Library, p)
+				if p, text, ok := include_text(l, base_dir); ok do parse_lib_into(&includes, text, .Library, p)
 			}
 		}
 	}
@@ -109,7 +130,7 @@ sch_embed :: proc(s: ^Schematic, base_dir: string) {
 			u := pop(&queue)
 			n := u.name
 			if seen[n] || defined_here[n] do continue
-			text, from, ok := find(n, u.user, includes[:], old_models[:])
+			text, from, ok := find(n, u.user, includes[:], old_models)
 			if !ok do continue
 			seen[n] = true
 			append(&s.embedded, Embedded_Model{strings.clone(n), strings.clone(from), strings.clone(text), false})

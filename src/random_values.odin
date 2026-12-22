@@ -59,12 +59,8 @@ random_schematic :: proc(nl: ^Netlist, s: ^Schematic, rr: Random_Run) -> ^Schema
 	if !any_call do return s
 	state := rand.create(transmute([]byte)tcat("Vspice random ", rr.seed))
 	d := Random_Draw{gen = rand.default_random_generator(&state), run = rr.run}
-	sr := new_clone(s^, context.temp_allocator)
-	sr.comps = make([dynamic]Comp, len(s.comps), context.temp_allocator)
-	copy(sr.comps[:], s.comps[:])
+	sr := sch_draft(s)
 	for &c in sr.comps do c.value = random_text(c.value, &d)
-	sr.texts = make([dynamic]Text, len(s.texts), context.temp_allocator)
-	copy(sr.texts[:], s.texts[:])
 	for &t in sr.texts do if t.directive do t.text = random_text(t.text, &d)
 	// a call not drawn (ngspice's gauss of three values) is no Monte Carlo
 	for c, i in sr.comps do if c.value != s.comps[i].value do nl.random = true

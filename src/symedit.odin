@@ -79,7 +79,7 @@ Symed_State :: struct {
 }
 
 Symed :: struct {
-	using tab:  Editor_Tab, // active, shown, dirty, confirm, msg
+	using tab:  Editor_Tab, // active, shown, dirty, msg
 	arena:      virtual.Arena,
 	using st:   Symed_State,
 	orig:       string, // the name it was opened with ("" new)
@@ -87,8 +87,8 @@ Symed :: struct {
 	model:      string, // subcircuit the symbol is for ("" none)
 	ports:      []string, // its ports as on the .subckt line
 	terms:      []string, // their terminal names
-	for_doc:    int, // the part that opened the editor (doc id, part index)
-	for_comp:   int,
+	for_doc:    int, // the part that opened the editor (doc id, its name: parts come and go meanwhile)
+	for_ref:    string,
 	tool:       Symed_Tool,
 	sel:        Symed_Sel,
 	sel_idx:    int,
@@ -145,7 +145,9 @@ gfx_clone :: proc(g: Gfx) -> Gfx {
 
 @(private = "file")
 pin_clone :: proc(p: Pin_Def) -> Pin_Def {
-	return {name = cl(p.name), at = p.at, cur = cl(p.cur), element = cl(p.element)}
+	r := p
+	r.name, r.cur, r.element = cl(p.name), cl(p.cur), cl(p.element)
+	return r
 }
 
 // A deep copy (in the arena) of a symbol's text fields; its pins and graphics are not copied.
@@ -211,7 +213,6 @@ push_undo :: proc() {
 	append(&symed.undo, state_clone(&symed.st))
 	clear(&symed.redo)
 	symed.dirty = true
-	symed.confirm = ""
 }
 
 @(private = "file")
@@ -231,9 +232,10 @@ undo_redo :: proc(from, to: ^[dynamic]Symed_State) {
 symed_open :: proc(src: ^Symbol, d: ^Doc = nil, ci := -1) {
 	if src != nil do for t in editors do if t.kind == .Symbol && (^Symed)(t).orig == src.name {
 		editor_tab_show(t)
-		if d != nil do symed.for_doc, symed.for_comp = d.id, ci
+		symed_opened_from(d, ci)
 		return
 	}
+	symbol_ready(src) // (its pins and drawing, when only the symbol index was read)
 	s := new(Symed)
 	if err := virtual.arena_init_growing(&s.arena); err != nil {
 		free(s)
@@ -242,7 +244,7 @@ symed_open :: proc(src: ^Symbol, d: ^Doc = nil, ci := -1) {
 	}
 	symed = s
 	editor_tab_add(&symed.tab, .Symbol)
-	symed.for_doc, symed.for_comp = -1, -1
+	symed.for_doc = -1
 	symed.zoom = 4
 	symed.label_pins = true
 	symed.template = -1
@@ -273,7 +275,7 @@ symed_open :: proc(src: ^Symbol, d: ^Doc = nil, ci := -1) {
 	e: ^Lib_Entry
 	comp: ^Comp
 	if d != nil && ci >= 0 && ci < len(d.sch.comps) {
-		symed.for_doc, symed.for_comp = d.id, ci
+		symed_opened_from(d, ci)
 		comp = &d.sch.comps[ci]
 		e = comp_entry(comp, sch_models(&d.sch, doc_sim(d), dir_of(d.path)))
 	}
@@ -303,6 +305,13 @@ symed_open :: proc(src: ^Symbol, d: ^Doc = nil, ci := -1) {
 	}
 	log.infof("symbol editor: opened in a tab (%s)", symed.sym.name)
 	status("symbol editor: draw with the tools above, Save when done (Esc: select tool)")
+}
+
+// The part the editor was opened from: a Save gives it the symbol.
+@(private = "file")
+symed_opened_from :: proc(d: ^Doc, ci: int) {
+	if d == nil || ci < 0 || ci >= len(d.sch.comps) do return
+	symed.for_doc, symed.for_ref = d.id, cl(d.sch.comps[ci].ref)
 }
 
 // Opens the editor on a new Lua block: a box with an input on the left and an output on the
@@ -544,7 +553,11 @@ set_msg :: proc(m: string, err := false) {editor_msg(&symed.tab, m, err)}
 
 // Writes the symbol to its file and reloads the library. False (with a message) when it
 // is not complete yet.
-symed_save :: proc() -> bool {
+symed_save :: proc() -> bool {return save_symbol(false)}
+
+// replace: another symbol of the same name is written over (the user said so).
+@(private = "file")
+save_symbol :: proc(replace: bool) -> bool {
 	s := current()
 	s.name = strings.trim_space(s.name)
 	if len(s.name) == 0 {set_msg("give the symbol a name", true); return false}
@@ -552,6 +565,15 @@ symed_save :: proc() -> bool {
 	for p, i in s.pins {
 		if len(p.name) == 0 {set_msg("every pin needs a name", true); return false}
 		if !unique_pin(p.name, i) {set_msg(tcat("two pins are called ", p.name), true); return false}
+	}
+	// another symbol with this name is replaced only when the user says so (before a Lua block's
+	// code is changed; a new block refuses the name itself)
+	if !replace && !symed.lua_new && s.name != symed.orig && symbol_find_index(s.name) != nil {
+		confirm("Replace the symbol", tcat("There is a symbol called ", s.name, ". Replacing it changes every part that uses it."), "Replace", proc() {
+			if !save_symbol(true) do quit_cancel()
+			else if app.quitting do request_quit()
+		}, quit_cancel, by_click = true)
+		return false
 	}
 	symed.code_note = ""
 	if symed.lua_new {
@@ -567,12 +589,6 @@ symed_save :: proc() -> bool {
 		set_msg("the netlist line is empty", true)
 		return false
 	}
-	// another symbol with this name is replaced only after a second click
-	if s.name != symed.orig && symbol_find(s.name) != nil && symed.confirm != "replace" {
-		symed.confirm = "replace"
-		set_msg(tcat("a symbol called ", s.name, " exists: Save again to replace it"), true)
-		return false
-	}
 	text := symbol_to_edn(&s)
 	tmpl := MY_SYMBOLS_TEMPLATE
 	head := tmpl[:strings.index(tmpl, "[]")]
@@ -580,24 +596,22 @@ symed_save :: proc() -> bool {
 	file := symed.file
 	// a copy under a new name goes to my-symbols.edn (the original stays where it is)
 	if s.name != symed.orig && len(symed.orig) > 0 && !strings.has_suffix(file, "my-symbols.edn") do file = path_join(user_symbols_dir(), "my-symbols.edn")
-	if !symbol_file_put(file, head, {s.name}, {text}) {
-		set_msg(tcat("cannot write ", file), true)
+	if e := symbol_file_put(file, head, {s.name}, {text}); len(e) > 0 {
+		set_msg(e, true)
 		return false
 	}
 	symbols_reload()
 	// the part the editor was opened from uses the symbol
-	for d in app.docs do if d.id == symed.for_doc && symed.for_comp < len(d.sch.comps) {
-		c := &d.sch.comps[symed.for_comp]
-		if c.sym != s.name {
+	for d in app.docs do if d.id == symed.for_doc {
+		if ci := find_comp(&d.sch, symed.for_ref); ci >= 0 && d.sch.comps[ci].sym != s.name {
 			doc_push_undo(d)
-			set_str(&c.sym, s.name)
+			set_str(&d.sch.comps[ci].sym, s.name)
 		}
 	}
 	symed.orig = cl(s.name)
 	symed.file = cl(file)
 	symed.sym.name = cl(s.name)
 	symed.dirty = false
-	symed.confirm = ""
 	saved := tcat("saved to ", file, "; ", symed.code_note) if len(symed.code_note) > 0 else tcat("saved to ", file)
 	symed.code_note = ""
 	set_msg(saved)
@@ -732,9 +746,7 @@ symed_draw :: proc(r: Rect) {
 @(private = "file")
 draw_toolbar_row :: proc(r: Rect) {
 	r := r
-	fill(r, th.bar)
-	line(r.x, r.y + r.h - 1, r.x + r.w, r.y + r.h - 1, th.border)
-	cut_left(&r, 6)
+	editor_bar_begin(&r)
 	for t in Symed_Tool {
 		label := SYMED_TOOLS[t]
 		key := fmt.tprintf("%v", SYMED_TOOL_KEYS[t])
@@ -1149,11 +1161,41 @@ num_field :: proc(id: string, r: Rect, x: ^f32) -> bool {
 	if commit {
 		if v, ok := parse_eng(text); ok && f32(v) != x^ {
 			push_undo()
-			x^ = f32(v)
+			x^ = f32(clampf(v, -1e4, 1e4)) // (a slip of the exponent: no pin where nobody finds it)
 			return true
 		}
 	}
 	return false
+}
+
+// The symbols "Start from" offers for its search, kept between frames (there may be thousands).
+@(private = "file")
+templates: struct {
+	built: bool,
+	gen:   int, // symbols_gen
+	q:     string,
+	names: [dynamic]string, // as the list shows them (owned)
+	syms:  [dynamic]^Symbol,
+	total: int,
+}
+
+@(private = "file")
+templates_update :: proc(q: string) {
+	t := &templates
+	if t.built && t.gen == symbols_gen && t.q == q do return
+	t.built, t.gen, t.total = true, symbols_gen, 0
+	set_str(&t.q, q)
+	for x in t.names do delete(x)
+	clear(&t.names)
+	clear(&t.syms)
+	words := strings.fields(lower(q), context.temp_allocator)
+	match: for s in symbols_by_category() do if s.kind == .Part {
+		t.total += 1
+		hay := lower(tcat(s.name, " ", s.desc, " ", s.category))
+		for w in words do if !strings.contains(hay, w) do continue match
+		append(&t.names, strings.clone(tcat(s.category, " – ", s.desc, "  (", s.name, ")")))
+		append(&t.syms, s)
+	}
 }
 
 @(private = "file")
@@ -1187,17 +1229,8 @@ draw_panel :: proc(r: Rect) {
 	// starting from another symbol: searched (there are thousands), then picked from the matches
 	sr := prow(&b, "Start from")
 	if live_field("symed.tsearch", sr, &symed_tsearch, "search: name, description, category …") do symed.template = 0
-	words := strings.fields(lower(symed_tsearch), context.temp_allocator)
-	all := make([dynamic]string, context.temp_allocator)
-	syms := make([dynamic]^Symbol, context.temp_allocator)
-	total := 0
-	match: for s in symbols_by_category() do if s.kind == .Part {
-		total += 1
-		hay := lower(tcat(s.name, " ", s.desc, " ", s.category))
-		for w in words do if !strings.contains(hay, w) do continue match
-		append(&all, tcat(s.category, " – ", s.desc, "  (", s.name, ")"))
-		append(&syms, s)
-	}
+	templates_update(symed_tsearch)
+	syms := templates.syms[:]
 	if symed.template >= len(syms) do symed.template = 0 if len(syms) > 0 else -1
 	rr := prow(&b, "")
 	ub := cut_right(&rr, text_w("Use") + 24)
@@ -1205,8 +1238,8 @@ draw_panel :: proc(r: Rect) {
 	if len(syms) == 0 {
 		text_in(rr, "No symbol matches the search.", th.muted, 0, fs(0.9), 4)
 	} else {
-		combo("symed.template", rr, all[:], &symed.template)
-		if hover(rr) && len(words) > 0 do tooltip(id_of("symed.template.n"), fmt.tprintf("%d of %d symbols match", len(syms), total))
+		combo("symed.template", rr, templates.names[:], &symed.template)
+		if hover(rr) && len(syms) < templates.total do tooltip(id_of("symed.template.n"), fmt.tprintf("%d of %d symbols match", len(syms), templates.total))
 	}
 	if button("symed.use", ub, "Use", symed.template >= 0 && symed.template < len(syms)) {
 		symbol_ready(syms[symed.template])
@@ -1248,7 +1281,7 @@ draw_panel :: proc(r: Rect) {
 		if commit && text != old {
 			nn := sanitize_pin(text)
 			if len(nn) == 0 || !unique_pin(nn, symed.sel_idx) {
-				set_msg(tcat("there is already a pin called ", nn), true)
+				set_msg(tcat("there is already a pin called ", nn) if len(nn) > 0 else "a pin needs a name", true)
 			} else {
 				push_undo()
 				rename_pin(symed.sel_idx, old, nn)
@@ -1329,11 +1362,10 @@ draw_panel :: proc(r: Rect) {
 rename_pin :: proc(k: int, old, nn: string) {
 	symed.pins[k].name = cl(nn)
 	for &g in symed.gfx do if g.kind == .Text && g.text == old do g.text = cl(nn)
-	if !symed.spice_auto {
-		a, _ := strings.replace_all(symed.sym.spice, tcat("{", old, "}"), tcat("{", nn, "}"), context.temp_allocator)
-		symed.sym.spice = cl(a)
-		b, _ := strings.replace_all(symed.sym.vacask.line, tcat("{", old, "}"), tcat("{", nn, "}"), context.temp_allocator)
-		symed.sym.vacask.line = cl(b)
+	for &p in symed.sym.phase.swap do if p == old do p = cl(nn)
+	if !symed.spice_auto do for line in ([?]^string{&symed.sym.spice, &symed.sym.defs, &symed.sym.vacask.line, &symed.sym.vacask.defs}) {
+		x, _ := strings.replace_all(line^, tcat("{", old, "}"), tcat("{", nn, "}"), context.temp_allocator)
+		line^ = cl(x)
 	}
 }
 

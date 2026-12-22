@@ -19,6 +19,7 @@ package lua_plugin
 import "base:runtime"
 import "core:c"
 import "core:fmt"
+import "core:strconv"
 import "core:strings"
 
 // What Vspice asks of a block's text (it loads this library to ask; Lua is only here):
@@ -73,7 +74,7 @@ vspice_lua_check :: proc "c" (text: [^]u8, text_len: c.size_t, name: cstring, di
 	} else {
 		for p in blk.spec.inputs do fmt.sbprintf(&b, "in\t%s\t%s\n", p.name, PIN_TYPE_NAMES[p.type])
 		for p in blk.spec.outputs do fmt.sbprintf(&b, "out\t%s\t%s\n", p.name, PIN_TYPE_NAMES[p.type])
-		for p in blk.spec.params do fmt.sbprintf(&b, "param\t%s\t%s\t%s\n", p.name, PARAM_KIND_NAMES[p.kind], ("true" if p.def != 0 else "false") if p.kind == .Bool else fmt.tprintf("%.17g", p.def))
+		for p in blk.spec.params do fmt.sbprintf(&b, "param\t%s\t%s\t%s\n", p.name, PARAM_KIND_NAMES[p.kind], ("true" if p.def != 0 else "false") if p.kind == .Bool else number_text(p.def))
 		if blk.spec.has_setup do strings.write_string(&b, "fn\tsetup\n")
 		if blk.spec.has_max_step do strings.write_string(&b, "fn\tmax_step\n")
 	}
@@ -83,6 +84,12 @@ vspice_lua_check :: proc "c" (text: [^]u8, text_len: c.size_t, name: cstring, di
 	n := min(len(s), int(cap))
 	if out != nil && n > 0 do copy(out[:n], s[:n])
 	return c.size_t(len(s))
+}
+
+// A number in the fewest digits that read back as it.
+@(private = "file")
+number_text :: proc(x: f64) -> string {
+	return strings.trim_prefix(strconv.write_float(make([]u8, 64, context.temp_allocator), x, 'g', -1, 64), "+")
 }
 
 @(private = "file")

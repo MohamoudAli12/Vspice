@@ -691,7 +691,7 @@ R5 d 0 1k
 .tran 1u 10u
 .end
 EOF
-check "xyce: reserved .subckt param" "$bin" --netlist "$work/xres.cir" --sim xyce ".SUBCKT OSC IN OUT TEMP PARAMS: freq_=1k"
+check "xyce: reserved .subckt param" "$bin" --netlist "$work/xres.cir" --sim xyce ".SUBCKT OSC IN OUT TEMP_n PARAMS: freq_=1k"
 check "xyce: reserved .param"  "$bin" --netlist "$work/xres.cir" --sim xyce ".PARAM vt_=2"
 check "xyce: reserved in use"  "$bin" --netlist "$work/xres.cir" --sim xyce "{IF(V(IN) > 0.5, vt_*freq_/1k, 0) + V(TEMP_n)}"
 check "xyce: reserved X param" "$bin" --netlist "$work/xres.cir" --sim xyce "OSC PARAMS: freq_=2k"
@@ -916,6 +916,11 @@ check "set program again"    cat "$work/pcfg/settings.edn" '["/opt/y/vacask" "-q
 mkdir -p "$work/bcfg"
 echo '{:ui {:layout :waves-sideways}}' >"$work/bcfg/settings.edn"
 check "config bad keyword"   env VSPICE_CONFIG_DIR="$work/bcfg" "$bin" --check-config ":ui :layout :waves-sideways is not one of :waves-top"
+
+mkdir -p "$work/tcfg"
+echo '{:schematic {:embed-models "yes"}}' >"$work/tcfg/settings.edn"
+cp "$work/rc_lowpass.edn" "$work/tcfg/t.edn"
+check "config not true or false" env VSPICE_CONFIG_DIR="$work/tcfg" "$bin" --set "$work/tcfg/t.edn" R1.value=2k ":schematic :embed-models should be true or false"
 
 # SPICE netlist opened as a schematic
 cat >"$work/buck.cir" <<'EOF'
@@ -2470,6 +2475,24 @@ else
 	check "lua: unknown parameter"  "$bin" --netlist "$work/lua_bad.edn" "Lua block x2 has no parameter gainx (it has: gain)"
 	check "lua: no programs"        "$bin" --import-model "$work/lua/escape.lua" "line 4: os.execute is not available in a Lua block"
 	check "lua: endless loop"       "$bin" --import-model "$work/lua/loop.lua" "too many instructions in one call"
+	# what a block does while it is checked never takes Vspice down: many prints, a _G or a pin
+	# table that raises errors, an endless loop that catches the limit's error, a finalizer
+	io='block = { inputs = {"a"}, outputs = {"y"} }' fn='function main(t, i, o) o.y = 1 end'
+	printf '%s\n%s\nfor k = 1, 12 do print("line " .. k .. string.rep("x", 9 * k)) end\n' "$io" "$fn" >"$work/lua/prints.lua"
+	printf 'setmetatable(_G, {__index = function(t, k) error("undefined " .. k) end})\n%s\n%s\n' "$io" "$fn" >"$work/lua/strict.lua"
+	printf '%s\nfunction main(t, i, o) o.y = nil; setmetatable(o, {__index = function() error("no") end}) end\n' "$io" >"$work/lua/outmeta.lua"
+	printf '%s\n%s\nwhile true do pcall(function() while true do end end) end\n' "$io" "$fn" >"$work/lua/pcalls.lua"
+	printf '%s\n%s\nsetmetatable({}, {__gc = function() while true do end end})\n' "$io" "$fn" >"$work/lua/gcloop.lua"
+	printf 'block = { inputs = {"a", "a"}, outputs = {"y"} }\n%s\n' "$fn" >"$work/lua/dupin.lua"
+	check "lua: many prints"        "$bin" --check-model "$work/lua/prints.lua" "no problems found"
+	check "lua: a strict _G"        "$bin" --check-model "$work/lua/strict.lua" "no problems found"
+	check "lua: output's metatable" "$bin" --check-model "$work/lua/outmeta.lua" "main set output y to a nil"
+	check "lua: a caught limit"     "$bin" --check-model "$work/lua/pcalls.lua" "too many instructions in one call"
+	check "lua: no finalizers"      "$bin" --check-model "$work/lua/gcloop.lua" "__gc is not available in a Lua block"
+	check "lua: two inputs, a name" "$bin" --check-model "$work/lua/dupin.lua" "two pins are named a"
+	# a state folder with a space in its path (Windows: a user's name)
+	mkdir -p "$work/a space"
+	VSPICE_CONFIG_DIR="$work/a space" check "lua: a space in the path" "$bin" --netlist "$work/lua_builtin.edn" "pre_osdi '"
 	check "lua: no hidden os"       "$bin" --import-model "$work/lua/hidden.lua" "attempt to call a nil value (field 'execute')"
 	echo "not for blocks" >"$work/outside.txt"
 	# its path as the block names it: with "/" on Windows too (sed reads "\" as an escape)
@@ -2659,6 +2682,109 @@ if ! command -v cygpath >/dev/null 2>&1; then
 	n=$(grep -c '"id": [12], "result"' <<<"$out")
 	[ "$n" = 2 ] && pass "mcp: a rebuilt program, each call answered once" || { fail "mcp: a rebuilt program, each call answered once ($n)"; sed 's/^/     /' <<<"$out"; }
 fi
+
+# Small circuits with known answers (spice_cases.txt), the simulators side by side
+spice_cases() { # simulator: a line for each case that is not right, and how many ran
+	local n=0 name trace want text r1 parts flags f got
+	while IFS='|' read -r name trace want text r1; do
+		case "$name" in '#'* | '') continue ;; esac
+		n=$((n + 1))
+		f="$work/cases/$1_$n.edn"
+		parts='' flags=''
+		if [ -n "$r1" ]; then
+			parts='{:symbol "res" :ref "R1" :value "'$r1'" :at [400 0]} {:symbol "res" :ref "R2" :value "1k" :at [800 0]}'
+			flags='{:name "in" :at [416 16]} {:name "out" :at [416 96]} {:name "out" :at [816 16]} {:name "0" :at [816 96]}'
+		fi
+		printf '%s\n' "{:vspice-schematic 1 :components [{:symbol \"voltage\" :ref \"V1\" :value \"5\" :at [0 0]} $parts] :wires [] :flags [{:name \"in\" :at [0 16]} {:name \"0\" :at [0 96]} $flags] :texts [{:at [0 300] :text \"$text\" :directive true}]}" >"$f"
+		got=$("$bin" --run "$f" --sim "$1" --trace "$trace" 2>&1)
+		awk -v g="$(sed -n 's/.*:traces \[{.*:final \([^ }]*\).*/\1/p' <<<"$got")" -v w="$want" 'BEGIN {
+			d = g - w; m = w; if (d < 0) d = -d; if (m < 0) m = -m
+			exit !(g != "" && d <= 0.003 * m + 1e-6) }' || printf '%s: wanted %s = %s, got %s\n' "$name" "$trace" "$want" "$(cut -c1-300 <<<"$got")"
+	done <"$root/tests/spice_cases.txt"
+	echo "ran $n"
+}
+mkdir -p "$work/cases"
+for sim in ngspice:ngspice xyce:Xyce vacask:vacask; do
+	command -v "${sim#*:}" >/dev/null 2>&1 && spice_cases "${sim%%:*}" >"$work/cases/${sim%%:*}.txt" 2>&1 &
+done
+wait
+for s in ngspice xyce vacask; do
+	[ -s "$work/cases/$s.txt" ] || continue
+	if [ "$(cat "$work/cases/$s.txt")" = "ran $(grep -c '^[^#]' "$root/tests/spice_cases.txt")" ]; then pass "small circuits on $s"; else
+		fail "small circuits on $s"
+		sed 's/^/     /' "$work/cases/$s.txt"
+	fi
+done
+
+# .meas: FROM and TO between a run's points, .measure, a card over two lines, a sweep going down
+one_text() { # file, the directive's text: V1 (5 V) from the net in to ground, and that directive
+	printf '%s\n' "{:vspice-schematic 1 :components [{:symbol \"voltage\" :ref \"V1\" :value \"5\" :at [0 0]}] :flags [{:name \"in\" :at [0 16]} {:name \"0\" :at [0 96]}] :texts [{:at [0 300] :text \"$2\" :directive true}]}" >"$1"
+}
+if command -v ngspice >/dev/null 2>&1; then
+	one_text "$work/ramp.edn" 'V2 a 0 PWL(0 0 10 10)\nRa a 0 1k\n.tran 1 10 0 1\n.meas tran mavg AVG V(a) FROM=1.2 TO=1.7\n.meas tran mrms RMS V(a) FROM=0 TO=10\n.meas tran mint INTEG V(a) FROM=2.5 TO=7.5\n.measure tran mword MAX\n+ V(a) TO=7.5'
+	out=$("$bin" --text --run "$work/ramp.edn" 2>&1)
+	check_text "meas: a window between the points" "measure mavg = 1.45" "$out"
+	check_text "meas: rms of a ramp"               "measure mrms = 5.774" "$out"
+	check_text "meas: integral in a window"        "measure mint = 25" "$out"
+	check_text "meas: .measure over two lines"     "measure mword = 7.5" "$out"
+	one_text "$work/down.edn" 'V2 a 0 0\nRa a 0 1k\n.dc V2 5 0 -1\n.meas dc x TRIG V(a) VAL=3.5 TARG V(a) VAL=1.5'
+	# MCP: a call after a run waits for it, so the answers come in the order of the calls
+	out=$({
+		mcp_call 1 run "{\"file\":\"$work/ramp.edn\"}"
+		mcp_call 2 add_comment "{\"file\":\"$work/ramp.edn\",\"text\":\"after\"}"
+		mcp_call 3 check_schematic "{\"file\":\"$work/ramp.edn\"}"
+	} | "$bin" --mcp 2>/dev/null | sed -n 's/.*"id": *\([0-9]*\).*/\1/p' | tr '\n' ' ')
+	check_text "mcp: answers in the order of the calls" "1 2 3" "$out"
+	check "meas: a sweep going down" "$bin" --text --run "$work/down.edn" "measure x = -2"
+fi
+
+# .asc files: UTF-8 (LTspice 24), tabs between the fields, a negative rotation
+printf 'Version 4\nSHEET 1 880 680\nSYMBOL cap 0 0 R-90\nSYMATTR InstName C1\nSYMATTR Value 4.7\302\265\nTEXT\t0\t200\tLeft\t2\t!.tran 1m\n' >"$work/u8.asc"
+"$bin" --import-asc "$work/u8.asc" "$work/u8.edn" >/dev/null 2>&1
+check_text "asc: UTF-8 and a negative rotation" ':value "4.7µ" :at [0 0] :rot 270' "$(cat "$work/u8.edn")"
+check_text "asc: a text with tabs"              ':text ".tran 1m" :directive true' "$(cat "$work/u8.edn")"
+
+# a non-ideal field as parts write it (0R05), of a part whose name has a "-"
+printf '%s\n' '{:vspice-schematic 1 :components [{:symbol "ind" :ref "L-1" :value "4u7" :attrs {"dcr" "0R05"} :at [0 0]}] :flags [{:name "a" :at [16 16]} {:name "0" :at [16 96]}] :texts [{:at [0 300] :text ".op" :directive true}]}' >"$work/0r05.edn"
+check "non-ideal: 0R05" "$bin" --netlist "$work/0r05.edn" " 0.05"
+
+# an .ac over two lines beside a .fra: the .fra's own transients leave out both
+sed 's/:text ".fra dec 10 10k 10Meg"/:text ".ac dec 10\\n+ 1 7k\\n.fra dec 10 10k 10Meg"/' "$work/fra_loop.edn" >"$work/fra_ac.edn"
+out=$("$bin" --netlist "$work/fra_ac.edn" 2>&1)
+if grep -q "^+ 1 7k\|^+ *7k" <<<"$out"; then fail "fra: an .ac's second line left behind"; else pass "fra: an .ac's second line left out"; fi
+
+# Files with a mistake in them are never written over: what they hold would be lost
+mkdir -p "$work/broken"
+brk=("env" "VSPICE_CONFIG_DIR=$work/broken/cfg" "$bin")
+info=$("${brk[@]}" --model-info 1N4148 I=2 2>&1 >/dev/null; find "$work/broken/cfg" -name model-info.edn)
+check "model-info: not a number"  "${brk[@]}" --model-info 1N4148 I=1-5 'I: "1-5" is not a number'
+if [ -f "$info" ]; then
+	printf '{"1n4148" {:I 2}\n "mine" {:V 5\n' >"$info"
+	check "model-info: a broken file is kept" "${brk[@]}" --model-info 1N4148 V=3 "first"
+	check_text "model-info: nothing of it lost" '"mine" {:V 5' "$(cat "$info")"
+else fail "model-info: its file ($info)"; fi
+printf '* one\n.subckt ONE a b\nR1 a b 1\n.ends\n' >"$work/broken/one.lib"
+sed 's/ONE/TWO/; s/one/two/' "$work/broken/one.lib" >"$work/broken/two.lib"
+"${brk[@]}" --import-model "$work/broken/one.lib" >/dev/null 2>&1
+sym=$(find "$work/broken/cfg" -name imported.edn)
+printf '[{:name "MINE" :pins [}\n' >"$sym"
+check "imported symbols: a broken file is kept" "${brk[@]}" --import-model "$work/broken/two.lib" "correct it first"
+check_text "imported symbols: nothing of it lost" 'MINE' "$(cat "$sym")"
+
+# A comment may start with dashes: a flag is one word
+printf '{:vspice-schematic 1}\n' >"$work/dashes.edn"
+"$bin" --add "$work/dashes.edn" comment "-- output stage --" >/dev/null 2>&1
+check_text "add: a comment that starts with dashes" '-- output stage --' "$(cat "$work/dashes.edn")"
+
+# A PDF of more directives than a page has room for: on several pages, all of them
+{
+	printf '{:vspice-schematic 1 :texts [{:at [0 0] :directive true :text ".op'
+	for i in $(seq 1 120); do printf '\\n.param long%03d=1' "$i"; done
+	printf '"}]}\n'
+} >"$work/longlist.edn"
+"$bin" --do "$work/longlist.edn" file/export-pdf "$work/longlist.pdf" --no-run --parts simulation >/dev/null 2>&1
+n=$(grep -ac '/Type /Page ' "$work/longlist.pdf")
+[ "$n" -ge 3 ] && pass "pdf: a long list goes over the pages" || fail "pdf: a long list goes over the pages ($n pages)"
 
 if [ "$fails" -gt 0 ]; then
 	echo "$fails command-line test(s) failed"

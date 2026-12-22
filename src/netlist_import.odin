@@ -33,7 +33,6 @@ is_netlist_ext :: proc(path: string) -> bool {
 	return false
 }
 
-// A circuit (element lines outside .subckt blocks), not just a model library.
 // The lines (spice_lines) define a model or a subcircuit.
 defines_models :: proc(lines: []string) -> bool {
 	for l in lines {
@@ -43,6 +42,7 @@ defines_models :: proc(lines: []string) -> bool {
 	return false
 }
 
+// A circuit (element lines outside .subckt blocks), not just a model library.
 is_circuit_netlist :: proc(text: string) -> bool {
 	// encrypted libraries ("<Encrypted Library>") and other binary files: their bytes
 	// can look like element lines
@@ -70,10 +70,18 @@ is_circuit_netlist :: proc(text: string) -> bool {
 
 @(private = "file")
 Placed :: struct {
-	sym:   ^Symbol,
-	ref:   string,
-	value: string,
-	nodes: []string, // one per symbol pin
+	sym:      ^Symbol,
+	sym_name: string, // to find sym again: a symbol added since moves the list it is in
+	ref:      string,
+	value:    string,
+	nodes:    []string, // one per symbol pin
+}
+
+@(private = "file")
+place :: proc(parts: ^[dynamic]Placed, p: Placed) {
+	p := p
+	p.sym_name = strings.clone(p.sym.name, context.temp_allocator)
+	append(parts, p)
 }
 
 netlist_import :: proc(text: string) -> (s: Schematic, warnings: [dynamic]string, err: string) {
@@ -184,7 +192,7 @@ netlist_import :: proc(text: string) -> (s: Schematic, warnings: [dynamic]string
 				p.value = rest(t, 5)
 				p.nodes = make([]string, 3, context.temp_allocator)
 				p.nodes[0], p.nodes[1], p.nodes[2] = f[1], f[2], f[3]
-				append(&parts, p)
+				place(&parts, p)
 				continue
 			}
 			// a bulk of its own: the 4-pin MOSFET (not a VDMOS: it has no bulk)
@@ -194,12 +202,8 @@ netlist_import :: proc(text: string) -> (s: Schematic, warnings: [dynamic]string
 			}
 		case 'x':
 			// a subcircuit: its symbol (one with that name, else a box made for it)
-			sub := ""
-			ni := 0
-			for k := len(f) - 1; k >= 1; k -= 1 do if !strings.contains(f[k], "=") && lower(f[k]) != "params:" {
-				sub, ni = f[k], k - 1
-				break
-			}
+			sub := x_line_subckt(t)
+			ni := len(card_words(t)) - 2
 			e: ^Lib_Entry
 			for &x in entries do if x.name == lower(sub) do e = &x
 			if e == nil do e = lib_find(sub)
@@ -223,7 +227,7 @@ netlist_import :: proc(text: string) -> (s: Schematic, warnings: [dynamic]string
 					} else {
 						for i in 0 ..< ni do p.nodes[i] = f[1 + i]
 					}
-					append(&parts, p)
+					place(&parts, p)
 					continue
 				}
 			}
@@ -240,8 +244,10 @@ netlist_import :: proc(text: string) -> (s: Schematic, warnings: [dynamic]string
 		p.value = rest(t, nn + 1)
 		p.nodes = make([]string, nn, context.temp_allocator)
 		for i in 0 ..< nn do p.nodes[i] = f[1 + i]
-		append(&parts, p)
+		place(&parts, p)
 	}
+	// every symbol is there now: the boxes made above moved the list the parts' symbols are in
+	for &p in parts do p.sym = symbol_find(p.sym_name)
 	import_transformers(&parts, &directives)
 	// layout: rows of parts in the order of the file, each pin with a stub and a label
 	snap :: proc(v: f32) -> i32 {return i32(v / 16 + (0.5 if v >= 0 else -0.5)) * 16}
@@ -268,7 +274,6 @@ netlist_import :: proc(text: string) -> (s: Schematic, warnings: [dynamic]string
 		c := Comp{sym = strings.clone(sym.name), ref = strings.clone(p.ref), value = strings.clone(p.value), pos = pos, attrs = make([dynamic]Attr)}
 		lt_instance_params(&c, &warnings) // an LTspice netlist's Rser= Lser= …: the part's ESR, ESL …
 		append(&s.comps, c)
-		cx, cy := (sym.lo.x + sym.hi.x) / 2, (sym.lo.y + sym.hi.y) / 2
 		for pin, k in sym.pins {
 			a := P{pos.x + pin.at.x, pos.y + pin.at.y}
 			// outwards from the nearest side of the symbol
@@ -281,7 +286,6 @@ netlist_import :: proc(text: string) -> (s: Schematic, warnings: [dynamic]string
 			case dl: d = {-32, 0}
 			case: d = {32, 0}
 			}
-			_ = cx; _ = cy
 			b := P{a.x + d.x, a.y + d.y}
 			append(&s.wires, Wire{a = a, b = b})
 			append(&s.flags, Flag{name = strings.clone(p.nodes[k]), pos = b})

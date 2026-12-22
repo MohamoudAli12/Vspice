@@ -19,6 +19,7 @@ package vspice
 import "base:runtime"
 import "core:fmt"
 import "core:hash"
+import "core:slice"
 import "core:strings"
 
 // Verilog-A devices: modules in .va files, run on VACASK (it compiles them with OpenVAF when
@@ -49,6 +50,12 @@ va_text :: proc(text: string) -> bool {
 	rest := text
 	for l in strings.split_lines_iterator(&rest) {
 		t := strings.trim_left_space(l)
+		// "(* desc = "…" *) module m(…)"
+		for strings.has_prefix(t, "(*") {
+			z := strings.index(t, "*)")
+			if z < 0 do break
+			t = strings.trim_left_space(t[z + 2:])
+		}
 		for kw in ([]string{"module", "macromodule"}) do if strings.has_prefix(t, kw) && len(t) > len(kw) && (t[len(kw)] == ' ' || t[len(kw)] == '\t' || t[len(kw)] == '(') do return true
 	}
 	return false
@@ -59,13 +66,6 @@ va_file :: proc(path: string) -> bool {
 	ext := file_ext_lower(path)
 	for x in VA_EXTS do if ext == x do return true
 	return false
-}
-
-// A part's symbol whose value names a Verilog-A module (the parts picker's Verilog-A tab).
-symbol_is_va :: proc(s: ^Symbol) -> bool {
-	if s.kind != .Part do return false
-	f := strings.fields(s.value, context.temp_allocator)
-	return len(f) > 0 && entry_is_va(lib_find_index(f[0]))
 }
 
 // The modules of a Verilog-A file as library entries (the file's whole text in each: it is
@@ -80,19 +80,24 @@ va_parse_into :: proc(list: ^[dynamic]Lib_Entry, text: string, origin: Lib_Origi
 
 // The `include lines of a Verilog-A file replaced by the files they name (from dir, the file's
 // folder), so that the copy Vspice keeps stands alone; OpenVAF's own headers stay as they are.
-// missing: the files not found (their lines stay).
-va_inline_includes :: proc(text, dir: string, depth := 0) -> (out: string, missing: []string) {
+// missing: the files not found (their lines stay). within: the files being copied in, around this
+// one: one of them again would never end.
+va_inline_includes :: proc(text, dir: string, within: []string = nil) -> (out: string, missing: []string) {
 	b := strings.builder_make(context.temp_allocator)
 	miss := make([dynamic]string, context.temp_allocator)
 	rest := text
 	for l in strings.split_lines_iterator(&rest) {
 		name, is_inc := va_include_name(l)
-		if !is_inc || va_std_header(name) || depth > 16 {
+		if !is_inc || va_std_header(name) {
 			strings.write_string(&b, l)
 			strings.write_byte(&b, '\n')
 			continue
 		}
-		p := name if is_abs(name) else path_join(dir, name)
+		p := abs_path(name if is_abs(name) else path_join(dir, name))
+		if slice.contains(within, p) {
+			fmt.sbprintf(&b, "// `include \"%s\" (in itself: left out by Vspice)\n", name)
+			continue
+		}
 		inc, ok := read_text(p, context.temp_allocator)
 		if !ok {
 			append(&miss, name)
@@ -100,7 +105,7 @@ va_inline_includes :: proc(text, dir: string, depth := 0) -> (out: string, missi
 			strings.write_byte(&b, '\n')
 			continue
 		}
-		sub, m2 := va_inline_includes(cr_only_lines(inc), dir_of(p), depth + 1)
+		sub, m2 := va_inline_includes(cr_only_lines(inc), dir_of(p), slice.concatenate([][]string{within, {p}}, context.temp_allocator))
 		append(&miss, ..m2)
 		fmt.sbprintf(&b, "// `include \"%s\" (copied in by Vspice)\n%s", name, sub)
 		if !strings.has_suffix(sub, "\n") do strings.write_byte(&b, '\n')
@@ -145,6 +150,7 @@ va_preprocess :: proc(text: string) -> string {
 	context.allocator = context.temp_allocator
 	src := va_strip_comments(text)
 	macros := make(map[string]Va_Macro, 64)
+	left := 64 << 20 // bytes of macros expanded: far more than any model has, less than one that never ends
 	conds := make([dynamic]Va_Cond)
 	b := strings.builder_make()
 	active :: proc(conds: []Va_Cond) -> bool {return len(conds) == 0 || conds[len(conds) - 1].active}
@@ -154,7 +160,7 @@ va_preprocess :: proc(text: string) -> string {
 		t := strings.trim_space(l)
 		if !strings.has_prefix(t, "`") {
 			if active(conds[:]) {
-				strings.write_string(&b, va_expand(l, macros, 0))
+				strings.write_string(&b, va_expand(l, macros, &left))
 				strings.write_byte(&b, '\n')
 			}
 			continue
@@ -213,7 +219,7 @@ va_preprocess :: proc(text: string) -> string {
 		case:
 			// a macro used at the start of a line (a CMC model's "`MPRnb(…)")
 			if active(conds[:]) {
-				strings.write_string(&b, va_expand(l, macros, 0))
+				strings.write_string(&b, va_expand(l, macros, &left))
 				strings.write_byte(&b, '\n')
 			}
 		}
@@ -225,13 +231,8 @@ va_preprocess :: proc(text: string) -> string {
 @(private = "file")
 va_word :: proc(s: string) -> (word, rest: string) {
 	n := 0
-	for n < len(s) && (is_ident_byte(s[n]) || s[n] == '$') do n += 1
+	for n < len(s) && (is_ident_char(s[n]) || s[n] == '$') do n += 1
 	return s[:n], s[n:]
-}
-
-@(private = "file")
-is_ident_byte :: proc(c: u8) -> bool {
-	return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_'
 }
 
 // The index after the string literal starting at s[i] (its closing quote, or the line's end).
@@ -276,8 +277,9 @@ va_strip_comments :: proc(s: string) -> string {
 // A line with the macros it uses expanded ("`NAME", "`NAME(a, b)"); unknown ones (`M_PI of
 // constants.vams) stay as they are.
 @(private = "file")
-va_expand :: proc(l: string, macros: map[string]Va_Macro, depth: int) -> string {
-	if strings.index_byte(l, '`') < 0 || depth > 32 do return l
+va_expand :: proc(l: string, macros: map[string]Va_Macro, left: ^int, depth := 0) -> string {
+	left^ -= len(l)
+	if strings.index_byte(l, '`') < 0 || depth > 32 || left^ < 0 do return l
 	b := strings.builder_make(context.temp_allocator)
 	i := 0
 	for i < len(l) {
@@ -333,7 +335,7 @@ va_expand :: proc(l: string, macros: map[string]Va_Macro, depth: int) -> string 
 				body = va_substitute(m.body, m.args, args[:])
 			}
 		}
-		strings.write_string(&b, va_expand(body, macros, depth + 1))
+		strings.write_string(&b, va_expand(body, macros, left, depth + 1))
 	}
 	return strings.to_string(b)
 }
@@ -351,7 +353,7 @@ va_substitute :: proc(body: string, formals, actuals: []string) -> string {
 			i = j
 			continue
 		}
-		if is_ident_byte(c) && !(c >= '0' && c <= '9') && (i == 0 || (!is_ident_byte(body[i - 1]) && body[i - 1] != '`' && body[i - 1] != '$')) {
+		if is_ident_char(c) && !(c >= '0' && c <= '9') && (i == 0 || (!is_ident_char(body[i - 1]) && body[i - 1] != '`' && body[i - 1] != '$')) {
 			w, _ := va_word(body[i:])
 			done := false
 			for f, k in formals do if f == w && k < len(actuals) {
@@ -410,12 +412,12 @@ va_tokens :: proc(s: string) -> []string {
 					for j < len(s) && s[j] >= '0' && s[j] <= '9' do j += 1
 				}
 			}
-			for j < len(s) && is_ident_byte(s[j]) do j += 1
+			for j < len(s) && is_ident_char(s[j]) do j += 1
 			append(&out, s[i:j])
 			i = j
-		case is_ident_byte(c) || c == '$' || c == '`' || c == '\\':
+		case is_ident_char(c) || c == '$' || c == '`' || c == '\\':
 			j := i + 1
-			for j < len(s) && (is_ident_byte(s[j]) || s[j] == '$') do j += 1
+			for j < len(s) && (is_ident_char(s[j]) || s[j] == '$') do j += 1
 			append(&out, s[i:j])
 			i = j
 		case:
@@ -505,7 +507,7 @@ VA_KEYWORDS := [?]string{"inout", "input", "output", "electrical", "thermal", "r
 
 @(private = "file")
 va_ident :: proc(w: string) -> bool {
-	if len(w) == 0 || !(is_ident_byte(w[0]) || w[0] == '\\') || (w[0] >= '0' && w[0] <= '9') do return false
+	if len(w) == 0 || !(is_ident_char(w[0]) || w[0] == '\\') || (w[0] >= '0' && w[0] <= '9') do return false
 	for k in VA_KEYWORDS do if w == k do return false
 	return true
 }
@@ -594,7 +596,7 @@ is_integer_text :: proc(s: string) -> bool {
 va_join :: proc(t: []string) -> string {
 	b := strings.builder_make(context.temp_allocator)
 	for w, k in t {
-		word :: proc(s: string) -> bool {return len(s) > 0 && (is_ident_byte(s[len(s) - 1]) || s[0] == '"')}
+		word :: proc(s: string) -> bool {return len(s) > 0 && (is_ident_char(s[len(s) - 1]) || s[0] == '"')}
 		if k > 0 && word(t[k - 1]) && word(w) do strings.write_byte(&b, ' ')
 		strings.write_string(&b, va_number_spice(w))
 	}

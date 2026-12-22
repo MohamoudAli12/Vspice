@@ -274,7 +274,7 @@ mcp_main :: proc() {
 			link_read(&mcp.rd, os.stdin)
 		} else if len(mcp.waiting) > 0 {
 			c := pop_front(&mcp.waiting)
-			mcp_handle(c.line)
+			mcp_handle(c.line, in_turn = true)
 			delete(c.id)
 			delete(c.line)
 			continue
@@ -349,9 +349,35 @@ mcp_carried :: proc() {
 	mcp_send()
 }
 
-// One message from the client.
+// Whether the text nests deeper than the JSON parser, which recurses, has the stack for.
 @(private = "file")
-mcp_handle :: proc(line: string) {
+json_too_deep :: proc(text: string) -> bool {
+	depth, in_str, esc := 0, false, false
+	for i in 0 ..< len(text) {
+		c := text[i]
+		switch {
+		case esc: esc = false
+		case in_str:
+			if c == '\\' do esc = true
+			else if c == '"' do in_str = false
+		case c == '"': in_str = true
+		case c == '[' || c == '{':
+			depth += 1
+			if depth > EDN_MAX_DEPTH do return true
+		case c == ']' || c == '}': depth -= 1
+		}
+	}
+	return false
+}
+
+// One message from the client. in_turn: a call that waited, now its turn (another that comes
+// while some still wait goes after them: calls are done in the order they were made).
+@(private = "file")
+mcp_handle :: proc(line: string, in_turn := false) {
+	if json_too_deep(line) {
+		mcp_error("null", -32700, "not JSON Vspice reads (nested too deeply)")
+		return
+	}
 	v, perr := json.parse_string(line, parse_integers = true, allocator = context.temp_allocator)
 	if perr != nil {
 		mcp_error("null", -32700, fmt.tprintf("not JSON (%v)", perr))
@@ -387,7 +413,7 @@ mcp_handle :: proc(line: string) {
 		em_vec_end(); em_map_end()
 		mcp_result_end()
 	case "tools/call":
-		if mcp.job.running {
+		if mcp.job.running || (len(mcp.waiting) > 0 && !in_turn) {
 			append(&mcp.waiting, Mcp_Call{strings.clone(id), strings.clone(line)})
 			return
 		}
@@ -504,8 +530,10 @@ mcp_args :: proc(t: ^Mcp_Tool, a: json.Object) -> (args: []string, err: string) 
 			n: i64
 			#partial switch x in v {
 			case json.Integer: n = x
-			case json.Float: n = i64(x)
-			case: return nil, tcat(p.name, " is a number")
+			case json.Float:
+				if x != f64(i64(x)) do return nil, tcat(p.name, " is a whole number")
+				n = i64(x)
+			case: return nil, tcat(p.name, " is a whole number")
 			}
 			if len(p.flag) > 0 do append(&out, p.flag)
 			append(&out, fmt.tprintf("%d", n))
@@ -540,7 +568,7 @@ mcp_lua_block :: proc(a: json.Object) -> (args: []string, err: string) {
 	dir := path_join(state_dir(), "mcp", "lua")
 	os.make_directory_all(dir)
 	path := path_join(dir, tcat(name, ".lua"))
-	if !write_text(path, code) do return nil, tcat("cannot write ", path)
+	if !write_text_safe(path, code) do return nil, tcat("cannot write ", path)
 	out := make([dynamic]string, context.temp_allocator)
 	append(&out, "--import-model", path, "--json")
 	return out[:], ""
@@ -622,7 +650,7 @@ mcp_result_end :: proc() {
 @(private = "file")
 mcp_tool_result :: proc(id, text: string, is_error: bool) {
 	text := text
-	if len(text) > MCP_MAX_TEXT do text = fmt.tprintf("%s\n… (cut: %d bytes in all)", text[:MCP_MAX_TEXT], len(text))
+	if len(text) > MCP_MAX_TEXT do text = fmt.tprintf("%s\n… (cut: %d bytes in all)", text_start(text, MCP_MAX_TEXT), len(text))
 	mcp_result_begin(id)
 	em_map()
 	em_key("content"); em_vec()

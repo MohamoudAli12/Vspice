@@ -153,7 +153,7 @@ block_open :: proc(b: ^Block, text, name: string, values: []f64 = nil, given: []
 	// (Vspice's check of a trusted block runs none of its code but the file: setup and main may
 	// write files or run programs, which only the simulation should do)
 	if b.spec.has_setup && !(b.sb.check && b.sb.full) {
-		lua.getglobal(L, "setup")
+		raw_global(L, "setup")
 		lua.rawgeti(L, lua.REGISTRYINDEX, lua.Integer(b.ref_done))
 		lua.getfield(L, -1, "state")
 		lua.remove(L, -2)
@@ -213,7 +213,7 @@ block_step :: proc(b: ^Block, t: f64, vin: []f64) -> (err: string) {
 		case .Int: lua.pushinteger(L, lua.Integer(math.round(v)))
 		case .Bool: lua.pushboolean(L, b32(v > 0.5))
 		}
-		lua.setfield(L, -2, strings.clone_to_cstring(p.name, context.temp_allocator))
+		raw_setfield(L, -2, strings.clone_to_cstring(p.name, context.temp_allocator))
 	}
 	lua.rawgeti(L, lua.REGISTRYINDEX, lua.Integer(b.ref_try))
 	lua.getfield(L, -1, "out")
@@ -225,7 +225,7 @@ block_step :: proc(b: ^Block, t: f64, vin: []f64) -> (err: string) {
 	lua.rawgeti(L, lua.REGISTRYINDEX, lua.Integer(b.ref_try))
 	lua.getfield(L, -1, "out")
 	for p, i in b.spec.outputs {
-		lua.getfield(L, -1, strings.clone_to_cstring(p.name, context.temp_allocator))
+		raw_field(L, -1, strings.clone_to_cstring(p.name, context.temp_allocator))
 		#partial switch lua.type(L, -1) {
 		case .NUMBER:
 			v := f64(lua.tonumber(L, -1))
@@ -270,7 +270,7 @@ block_step :: proc(b: ^Block, t: f64, vin: []f64) -> (err: string) {
 
 @(private = "file")
 global_ref :: proc(L: ^lua.State, name: cstring) -> c.int {
-	lua.getglobal(L, name)
+	raw_global(L, name)
 	return lua.L_ref(L, lua.REGISTRYINDEX)
 }
 
@@ -279,7 +279,7 @@ global_ref :: proc(L: ^lua.State, name: cstring) -> c.int {
 read_spec :: proc(b: ^Block) -> string {
 	L := b.sb.L
 	s := &b.spec
-	if lua.getglobal(L, "block") != c.int(lua.Type.TABLE) {
+	if raw_global(L, "block") != .TABLE {
 		lua.pop(L, 1)
 		return "no table named block (block = { inputs = …, outputs = …, params = … })"
 	}
@@ -291,14 +291,13 @@ read_spec :: proc(b: ^Block) -> string {
 	if len(e2) > 0 {lua.pop(L, 1); return e2}
 	if len(s.outputs) == 0 {lua.pop(L, 1); return "block.outputs: a block needs an output"}
 	seen := make(map[string]bool, 32, context.temp_allocator)
-	for p in s.inputs do seen[p.name] = true
-	for p in s.outputs {
+	for pins in ([2][]Pin{s.inputs, s.outputs}) do for p in pins {
 		if seen[p.name] {lua.pop(L, 1); return fmt.tprintf("two pins are named %s", p.name)}
 		seen[p.name] = true
 	}
 	// params: name = default
 	params := make([dynamic]Param)
-	if lua.getfield(L, -1, "params") == c.int(lua.Type.TABLE) {
+	if raw_field(L, -1, "params") == .TABLE {
 		lua.pushnil(L)
 		for lua.next(L, -2) != 0 {
 			if lua.type(L, -2) != .STRING {
@@ -328,6 +327,11 @@ read_spec :: proc(b: ^Block) -> string {
 				return fmt.tprintf("block.params: %s is no name for a parameter (letters, digits and _, not a pin's name)", k)
 			}
 			append(&params, p)
+			if math.is_nan(p.def) || math.is_inf(p.def) {
+				lua.pop(L, 4)
+				s.params = params[:]
+				return fmt.tprintf("block.params.%s: a finite number", k)
+			}
 			lua.pop(L, 1)
 		}
 	} else if lua.type(L, -1) != .NIL {
@@ -342,9 +346,9 @@ read_spec :: proc(b: ^Block) -> string {
 	slice.sort_by(params[:], proc(a, b: Param) -> bool {return a.name < b.name})
 	s.params = params[:]
 	is_fn :: proc(L: ^lua.State, name: cstring) -> bool {
-		t := lua.getglobal(L, name)
+		t := raw_global(L, name)
 		lua.pop(L, 1)
-		return t == c.int(lua.Type.FUNCTION)
+		return t == .FUNCTION
 	}
 	if !is_fn(L, "main") do return "no function main(t, input, output, state, params)"
 	s.has_setup = is_fn(L, "setup")
@@ -356,10 +360,10 @@ read_spec :: proc(b: ^Block) -> string {
 @(private = "file")
 read_pins :: proc(L: ^lua.State, field: cstring) -> (pins: []Pin, err: string) {
 	out := make([dynamic]Pin)
-	t := lua.getfield(L, -1, field)
+	t := raw_field(L, -1, field)
 	defer lua.pop(L, 1)
-	if t == c.int(lua.Type.NIL) do return out[:], ""
-	if t != c.int(lua.Type.TABLE) do return out[:], fmt.tprintf("block.%s: a list of pins, { {\"name\", \"double\"}, … }", field)
+	if t == .NIL do return out[:], ""
+	if t != .TABLE do return out[:], fmt.tprintf("block.%s: a list of pins, { {\"name\", \"double\"}, … }", field)
 	n := int(lua.rawlen(L, -1))
 	if n > MAX_PINS do return out[:], fmt.tprintf("block.%s: at most %d pins", field, MAX_PINS)
 	for i in 1 ..= n {

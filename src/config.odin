@@ -147,7 +147,7 @@ prefs_save :: proc() {
 	}
 	strings.write_string(&b, "}\n")
 	os.make_directory_all(config_dir())
-	if !write_text(prefs_path(), strings.to_string(b)) do log.errorf("cannot write %s", prefs_path())
+	if !write_text_safe(prefs_path(), strings.to_string(b)) do log.errorf("cannot write %s", prefs_path())
 }
 
 pref_value :: proc(key: string) -> (Edn, bool) {
@@ -210,6 +210,7 @@ pref_put_list :: proc(key: string, xs: []string) {
 config_errors: [dynamic]string
 
 config_error :: proc(msg: string) {
+	for e in config_errors do if e == msg do return // (a setting is read many times, some on every frame)
 	append(&config_errors, strings.clone(msg))
 	log.warn(one_line(msg))
 }

@@ -56,6 +56,7 @@ Edn_Parser :: struct {
 	pos:       int,
 	err:       string,
 	allocator: mem_Allocator,
+	depth:     int, // forms inside forms
 }
 
 mem_Allocator :: runtime.Allocator
@@ -117,6 +118,7 @@ edn_parse_all :: proc(src: string, allocator := context.allocator) -> (forms: [d
 	forms = make([dynamic]Edn, allocator)
 	for {
 		edn_skip(&p)
+		if len(p.err) > 0 do return forms, p.err
 		if p.pos >= len(p.src) do break
 		v, ok := edn_read(&p)
 		if !ok {
@@ -145,8 +147,7 @@ edn_skip :: proc(p: ^Edn_Parser) {
 			for p.pos < len(p.src) && p.src[p.pos] != '\n' do p.pos += 1
 		} else if c == '#' && p.pos + 1 < len(p.src) && p.src[p.pos + 1] == '_' {
 			p.pos += 2
-			edn_skip(p)
-			_, _ = edn_read(p)
+			if _, ok := edn_read(p); !ok do return // nothing after it to leave out: p.err says so
 		} else if c == '#' && p.pos + 1 < len(p.src) && p.src[p.pos + 1] == '!' {
 			for p.pos < len(p.src) && p.src[p.pos] != '\n' do p.pos += 1
 		} else {
@@ -183,6 +184,7 @@ edn_read_seq :: proc(p: ^Edn_Parser, close: u8, kind: Edn_Kind, start: int) -> (
 	v.items = make([dynamic]Edn, p.allocator)
 	for {
 		edn_skip(p)
+		if len(p.err) > 0 do return {}, false
 		if p.pos >= len(p.src) do return edn_fail(p, "unexpected end of input")
 		if p.src[p.pos] == close {
 			p.pos += 1
@@ -197,8 +199,15 @@ edn_read_seq :: proc(p: ^Edn_Parser, close: u8, kind: Edn_Kind, start: int) -> (
 	return v, true
 }
 
+// The deepest nesting read: a damaged or hostile file is an error, not a stack overflow.
+EDN_MAX_DEPTH :: 200
+
 edn_read :: proc(p: ^Edn_Parser) -> (Edn, bool) {
+	if p.depth >= EDN_MAX_DEPTH do return edn_fail(p, "nested too deeply")
+	p.depth += 1
+	defer p.depth -= 1
 	edn_skip(p)
+	if len(p.err) > 0 do return {}, false
 	if p.pos >= len(p.src) do return edn_fail(p, "unexpected end of input")
 	start := p.pos
 	c := p.src[p.pos]
@@ -218,6 +227,18 @@ edn_read :: proc(p: ^Edn_Parser) -> (Edn, bool) {
 		if p.pos + 1 < len(p.src) && p.src[p.pos + 1] == '{' {
 			p.pos += 2
 			return edn_read_seq(p, '}', .Set, start)
+		}
+		if p.pos + 1 < len(p.src) && p.src[p.pos + 1] == '#' {
+			// the numbers a decimal cannot write
+			v := Edn{kind = .Float, start = start}
+			switch t := edn_token(p); t {
+			case "##Inf": v.f = math.inf_f64(1)
+			case "##-Inf": v.f = math.inf_f64(-1)
+			case "##NaN": v.f = math.nan_f64()
+			case: return edn_fail(p, fmt.tprintf("unknown value %s", t))
+			}
+			v.end = p.pos
+			return v, true
 		}
 		// tagged literal: #tag value -> value
 		p.pos += 1
@@ -325,9 +346,6 @@ edn_read :: proc(p: ^Edn_Parser) -> (Edn, bool) {
 	case "nil": v.kind = .Nil
 	case "true": v.kind = .Bool; v.b = true
 	case "false": v.kind = .Bool; v.b = false
-	case "##Inf": v.kind = .Float; v.f = math.inf_f64(1)
-	case "##-Inf": v.kind = .Float; v.f = math.inf_f64(-1)
-	case "##NaN": v.kind = .Float; v.f = math.nan_f64()
 	case:
 		v.kind = .Symbol
 		v.s = strings.clone(t, p.allocator)
@@ -361,17 +379,19 @@ edn_quoted :: proc(s: string) -> string {
 
 // EDN number text: whole floats keep ".0" so they read back as doubles.
 edn_float_str :: proc(f: f64) -> string {
-	if f == math.round(f) && abs(f) < 1e15 do return fmt.tprintf("%d.0", i64(f))
-	// small ones with an exponent (fixed decimals would round 3.7e-12 F to 0)
-	if abs(f) < 1e-3 || abs(f) >= 1e15 {
-		s := fmt.tprintf("%.9g", f)
-		if !strings.contains_any(s, ".eE") do s = tcat(s, ".0")
-		return s
+	switch {
+	case math.is_nan(f): return "##NaN"
+	case math.is_inf(f): return "##Inf" if f > 0 else "##-Inf"
 	}
-	s := fmt.tprintf("%.10f", f)
-	s = strings.trim_right(s, "0")
-	if strings.has_suffix(s, ".") do s = tcat(s, "0")
-	return s
+	if f == math.round(f) && abs(f) < 1e15 do return fmt.tprintf("%d.0", i64(f))
+	// the fewest digits it reads back from, 12 at most (as a 32-bit number when it is one: 0.1, not
+	// 0.10000000149), with an exponent where it is very small or large
+	s := ""
+	for digits in 6 ..= 12 {
+		s = fmt.tprintf("%.*g", digits, f)
+		if v, ok := strconv.parse_f64(s); ok && (v == f || (f64(f32(f)) == f && f32(v) == f32(f))) do break
+	}
+	return s if strings.contains_any(s, ".e") else tcat(s, ".0")
 }
 
 edn_write :: proc(b: ^strings.Builder, v: Edn) {

@@ -79,6 +79,9 @@ are tagged by year and month, with a letter for each release in the month
   Fit a sheet from an earlier version again
 - Several datasheet sheets and symbols can be open at once, each in its own tab
 - *Back* in the model list returns to the parts picker, with its search as you left it
+- Saving or exporting over a file that exists asks first in a question of its own; only a click on
+  *Replace* replaces it
+- The built-in file browser stays fast in folders with thousands of files
 
 ### Fixed
 - Dialogs grow with the text size (`:font-size`), and long titles no longer run out of them
@@ -120,6 +123,25 @@ are tagged by year and month, with a letter for each release in the month
   lines of a `.param`
 - NetBSD: saving over a file no longer fails at times and leaves it empty. Building there needs
   Odin dev-2026-12 or later
+- Crashes when drawing a wire with operating-point values shown, clicking after emptying a
+  comment, choosing from a menu while the file changed on disk, and opening very deeply nested files
+- Moving a part, or copying it to another schematic, no longer drops the models saved in the schematic
+- A save that fails half way, such as on a full disk, leaves the file as it was
+- Opening an `.asc` file beside an `.edn` of the same name and saving no longer replaces the `.edn`
+- Quitting and then cancelling keeps every tab open; quitting during a run stops the simulator
+- Net labels that differ only in case (`OUT`, `out`) are one net, as in the simulators
+- A broken `model-info.edn` or symbol file is reported and kept, no longer written over
+- `.meas` uses the exact `FROM` and `TO` times, and `TRIG`/`TARG` work on a sweep going down
+- Values such as `4k7`, `0R05` and `1kΩ` run the same on every simulator; `1,5k`, `1 k` and `10u 16V`
+  get an error showing the correct form
+- LTspice import: UTF-8 files, tabs and negative rotations
+- Models made from datasheets with impossible numbers name them instead of giving a broken model
+- Imported model files: two models of one name, `AKO:` models, and `.PARAM` over several lines
+- The symbol editor keeps optional pins when saving
+- Long lists in a PDF export continue on the next page
+- `.step` with a huge number of points and `.fra` with too many frequencies are refused
+- ngspice: its corrections also apply to `.include`d files
+- MCP server: answers come in the order of the calls
 
 ---
 

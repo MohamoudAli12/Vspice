@@ -358,7 +358,7 @@ config_update_apply :: proc() -> (err: string) {
 		new_text, aerr := config_apply(f, text, config_default(f), mine[:], old)
 		if len(aerr) > 0 do return aerr
 		if !write_text(tcat(path, ".bak"), text) do return tcat("cannot write ", path, ".bak")
-		if !write_text(path, new_text) do return tcat("cannot write ", path)
+		if !write_text_safe(path, new_text) do return tcat("cannot write ", path)
 		done[f] = n
 	}
 	skipped := make([dynamic]string, context.temp_allocator)

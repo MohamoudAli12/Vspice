@@ -102,6 +102,17 @@ comp_free :: proc(c: ^Comp) {
 	delete(c.attrs)
 }
 
+// A copy of a schematic whose parts and texts can be changed for one netlist (their strings are
+// the schematic's; all of it is temporary).
+sch_draft :: proc(s: ^Schematic) -> ^Schematic {
+	d := new_clone(s^, context.temp_allocator)
+	d.comps = make([dynamic]Comp, len(s.comps), context.temp_allocator)
+	copy(d.comps[:], s.comps[:])
+	d.texts = make([dynamic]Text, len(s.texts), context.temp_allocator)
+	copy(d.texts[:], s.texts[:])
+	return d
+}
+
 sch_free :: proc(s: ^Schematic) {
 	for &c in s.comps do comp_free(&c)
 	for f in s.flags do delete(f.name)
@@ -183,7 +194,6 @@ comp_xf :: proc(c: ^Comp, p: [2]f32) -> [2]f32 {return xform_f(c.pos, c.rot, c.m
 
 comp_pin :: proc(c: ^Comp, s: ^Symbol, i: int) -> P {return xform_p(c.pos, c.rot, c.mirror, s.pins[i].at)}
 
-// Rotated bounding box of a part (schematic units).
 // A part whose symbol Vspice does not have (an LTspice chip, a symbol from elsewhere): the
 // circuit cannot be simulated without it.
 unknown_symbol_error :: proc(c: ^Comp) -> string {
@@ -203,10 +213,17 @@ comp_box :: proc(c: ^Comp) -> (lo, hi: [2]f32) {
 	return unknown_comp_bounds(c)
 }
 
+// Rotated bounding box of a part (schematic units).
 comp_bounds :: proc(c: ^Comp, s: ^Symbol) -> (lo, hi: [2]f32) {
 	a := comp_xf(c, s.lo)
 	b := comp_xf(c, s.hi)
 	return {min(a.x, b.x), min(a.y, b.y)}, {max(a.x, b.x), max(a.y, b.y)}
+}
+
+// The box lo … hi grown to hold p.
+box_add :: proc(lo, hi: ^[2]f32, p: [2]f32) {
+	lo.x = min(lo.x, p.x); lo.y = min(lo.y, p.y)
+	hi.x = max(hi.x, p.x); hi.y = max(hi.y, p.y)
 }
 
 // p lies on segment a-b (endpoints included).
@@ -270,6 +287,9 @@ uf_union :: proc(parent: []int, a, b: int) {
 	if ra != rb do parent[max(ra, rb)] = min(ra, rb)
 }
 
+// The net a label names: "GND" (any case) is ground, "0", as SPICE users write it.
+net_label_name :: proc(name: string) -> string {return "0" if strings.equal_fold(name, "gnd") else name}
+
 // Works out the nets. All results use the temp allocator.
 nets_build :: proc(s: ^Schematic, net_prefix := "N") -> Net_Info {
 	ni: Net_Info
@@ -328,26 +348,29 @@ nets_build :: proc(s: ^Schematic, net_prefix := "N") -> Net_Info {
 	first_of := make(map[string]int, 16, ta)
 	for f in s.flags {
 		i := idx[f.pos]
-		if j, ok := first_of[f.name]; ok do uf_union(parent, i, j)
-		else do first_of[f.name] = i
+		// (any case: the simulators read "OUT" and "out" as one node; "GND" is ground)
+		name := lower(net_label_name(f.name))
+		if j, ok := first_of[name]; ok do uf_union(parent, i, j)
+		else do first_of[name] = i
 	}
 	// net names
 	root_net := make(map[int]int, 64, ta)
 	root_name := make(map[int]string, 64, ta)
 	for f in s.flags {
 		r := uf_find(parent, idx[f.pos])
+		name := net_label_name(f.name)
 		if old, ok := root_name[r]; ok {
-			if old != f.name {
-				if old == "0" || f.name == "0" {
-					append(&ni.warnings, fmt.tprintf("net label \"%s\" is connected to ground", f.name if old == "0" else old))
+			if !strings.equal_fold(old, name) {
+				if old == "0" || name == "0" {
+					append(&ni.warnings, fmt.tprintf("net label \"%s\" is connected to ground", name if old == "0" else old))
 					root_name[r] = "0"
 				} else {
-					append(&ni.warnings, fmt.tprintf("one net has two names: \"%s\" and \"%s\" (\"%s\" is used)", old, f.name, min(old, f.name)))
-					root_name[r] = min(old, f.name)
+					append(&ni.warnings, fmt.tprintf("one net has two names: \"%s\" and \"%s\" (\"%s\" is used)", old, name, min(old, name)))
+					root_name[r] = min(old, name)
 				}
 			}
 		} else {
-			root_name[r] = f.name
+			root_name[r] = name
 		}
 	}
 	// unnamed nets numbered from top-left to bottom-right
@@ -430,6 +453,7 @@ parse_int_str :: proc(s: string) -> (int, bool) {
 	for ch in s {
 		if ch < '0' || ch > '9' do return 0, false
 		v = v * 10 + int(ch - '0')
+		if v > 1 << 53 do return 0, false // too long to count from
 	}
 	return v, true
 }
@@ -607,25 +631,31 @@ place_on_wire :: proc(s: ^Schematic, sym: ^Symbol, m: [2]f32, rot: u8, mirror: b
 // and removes zero-length and duplicate wires.
 wires_cleanup :: proc(s: ^Schematic) {
 	for i := len(s.wires) - 1; i >= 0; i -= 1 do if s.wires[i].a == s.wires[i].b do ordered_remove(&s.wires, i)
-	changed := true
-	for changed {
+	// the pins and labels, which merging wires does not change: looked up once
+	fixed := make(map[P]bool, 64, context.temp_allocator)
+	for f in s.flags do fixed[f.pos] = true
+	for pr in all_pins(s) do fixed[pr.p] = true
+	for changed := true; changed; {
 		changed = false
-		outer: for i in 0 ..< len(s.wires) {
-			for j in i + 1 ..< len(s.wires) {
-				if m, ok := try_merge(s, s.wires[i], s.wires[j]); ok {
-					m.sel = s.wires[i].sel || s.wires[j].sel
-					s.wires[i] = m
-					ordered_remove(&s.wires, j)
-					changed = true
-					break outer
+		for i := 0; i < len(s.wires); i += 1 {
+			for j := i + 1; j < len(s.wires); {
+				m, ok := try_merge(s, s.wires[i], s.wires[j], fixed)
+				if !ok {
+					j += 1
+					continue
 				}
+				m.sel = s.wires[i].sel || s.wires[j].sel
+				s.wires[i] = m
+				ordered_remove(&s.wires, j)
+				changed = true
+				j = i + 1 // (longer now: those passed over may join it)
 			}
 		}
 	}
 }
 
 @(private = "file")
-try_merge :: proc(s: ^Schematic, w1, w2: Wire) -> (Wire, bool) {
+try_merge :: proc(s: ^Schematic, w1, w2: Wire, fixed: map[P]bool) -> (Wire, bool) {
 	// collinear?
 	d1 := w1.b - w1.a
 	if !(on_line(w2.a, w1.a, d1) && on_line(w2.b, w1.a, d1)) do return {}, false
@@ -637,7 +667,7 @@ try_merge :: proc(s: ^Schematic, w1, w2: Wire) -> (Wire, bool) {
 	if hi1 == lo2 || hi2 == lo1 {
 		// end to end: only when the shared point has no other connection
 		shared := w1.b if (w1.b == w2.a || w1.b == w2.b) else w1.a
-		if point_busy(s, shared, w1, w2) do return {}, false
+		if fixed[shared] || point_busy(s, shared, w1, w2) do return {}, false
 	}
 	// the union: the two extreme endpoints
 	ps := [4]P{w1.a, w1.b, w2.a, w2.b}
@@ -654,15 +684,13 @@ on_line :: proc(p, a: P, d: P) -> bool {
 	return i64(d.x) * i64(p.y - a.y) - i64(d.y) * i64(p.x - a.x) == 0
 }
 
-// Something besides w1 and w2 connects at p (a pin, a flag or another wire).
+// Another wire than w1 and w2 connects at p.
 @(private = "file")
 point_busy :: proc(s: ^Schematic, p: P, w1, w2: Wire) -> bool {
 	for w in s.wires {
 		if (w.a == w1.a && w.b == w1.b) || (w.a == w2.a && w.b == w2.b) do continue
 		if on_segment(p, w.a, w.b) do return true
 	}
-	for f in s.flags do if f.pos == p do return true
-	for pr in all_pins(s) do if pr.p == p do return true
 	return false
 }
 
@@ -865,23 +893,19 @@ edn_str_of :: proc(v: Edn) -> string {
 sch_bounds :: proc(s: ^Schematic) -> (lo, hi: [2]f32, ok: bool) {
 	lo = {1e9, 1e9}
 	hi = {-1e9, -1e9}
-	add :: proc(lo, hi: ^[2]f32, p: [2]f32) {
-		lo.x = min(lo.x, p.x); lo.y = min(lo.y, p.y)
-		hi.x = max(hi.x, p.x); hi.y = max(hi.y, p.y)
-	}
 	for &c in s.comps {
 		a, b := comp_box(&c)
-		add(&lo, &hi, a); add(&lo, &hi, b)
+		box_add(&lo, &hi, a); box_add(&lo, &hi, b)
 		ok = true
 	}
-	for w in s.wires {add(&lo, &hi, pf(w.a)); add(&lo, &hi, pf(w.b)); ok = true}
-	for f in s.flags {add(&lo, &hi, pf(f.pos) - 16); add(&lo, &hi, pf(f.pos) + 16); ok = true}
+	for w in s.wires {box_add(&lo, &hi, pf(w.a)); box_add(&lo, &hi, pf(w.b)); ok = true}
+	for f in s.flags {box_add(&lo, &hi, pf(f.pos) - 16); box_add(&lo, &hi, pf(f.pos) + 16); ok = true}
 	for t in s.texts {
 		lines := split_lines(t.text)
 		w: f32 = 0
 		for l in lines do w = max(w, f32(len(l)) * 8)
-		add(&lo, &hi, pf(t.pos))
-		add(&lo, &hi, pf(t.pos) + {w, f32(len(lines)) * 18})
+		box_add(&lo, &hi, pf(t.pos))
+		box_add(&lo, &hi, pf(t.pos) + {w, f32(len(lines)) * 18})
 		ok = true
 	}
 	return

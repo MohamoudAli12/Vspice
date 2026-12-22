@@ -628,8 +628,6 @@ wave_find_trace :: proc(w: ^Wave_View, expr: string) -> Wave_Sel {
 @(private = "file")
 wave_trace_shown :: proc(w: ^Wave_View, expr: string) -> bool {return wave_find_trace(w, expr).pane >= 0}
 
-// A run finished, or its first plots were written (run_live): show its results. shown: the run's
-// plots were shown while it ran (its traces, probed meanwhile, stay).
 // The plot of r to show in w: the same kind of analysis as before, else the first that is not
 // an operating point (-1: none).
 wave_plot_of_kind :: proc(w: ^Wave_View, r: ^Run) -> int {
@@ -640,6 +638,8 @@ wave_plot_of_kind :: proc(w: ^Wave_View, r: ^Run) -> int {
 	return idx
 }
 
+// A run finished, or its first plots were written (run_live): show its results. shown: the run's
+// plots were shown while it ran (its traces, probed meanwhile, stay).
 // plot_traces: the traces of the .plot directives added (the shown tab's view; the others:
 // none, they are the user's own)
 wave_new_run :: proc(w: ^Wave_View, r: ^Run, sch: ^Schematic, sim: ^Simulator_Def, shown := false, plot_traces := true) {

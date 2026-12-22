@@ -180,6 +180,9 @@ lua_code_masked :: proc(t: ^testing.T) {
 	testing.expect_value(t, strings.count(code, "{"), 0)
 	testing.expect_value(t, strings.count(code, "}"), 0)
 	testing.expect(t, strings.contains(code, "w = '  '"), code)
+	// "\z" skips the newline after it: the string goes on
+	z := lualex.code("s = \"a\\z\n  b{\" x = {}", context.temp_allocator)
+	testing.expect(t, strings.count(z, "{") == 1 && strings.contains(z, "x = {}"), z)
 }
 
 // Pins drawn on a block's symbol go into its block table: added at the ends of its lists (a
@@ -206,6 +209,10 @@ lua_pins_set :: proc(t: ^testing.T) {
 		{"block = { inputs = { {\"en\", \"bool\"} }, outputs = { \"y\" } }\nfunction main(t, i, o, s)\n  o.y = i.en and 1 or s.en -- i.en\nend", {{"enable", "en"}}, {{"y", "y"}}, "block = { inputs = { {\"enable\", \"bool\"} }, outputs = { \"y\" } }\nfunction main(t, i, o, s)\n  o.y = i.enable and 1 or s.en -- i.en\nend"},
 		// deleted (not used): first, middle, last
 		{"block = { inputs = { \"a\", \"b\", \"c\" }, outputs = { \"y\" } }", {{"b", "b"}}, {{"y", "y"}}, "block = { inputs = { \"b\" }, outputs = { \"y\" } }"},
+		// renamed to the name of one deleted; a pin read as i["en"]
+		{"block = { inputs = { \"a\", \"b\" }, outputs = { \"y\" } }\nfunction main(t, i, o)\n  o.y = i[\"a\"] + i.a\nend", {{"b", "a"}}, {{"y", "y"}}, "block = { inputs = { \"b\" }, outputs = { \"y\" } }\nfunction main(t, i, o)\n  o.y = i[\"b\"] + i.b\nend"},
+		// two that change names
+		{"block = { inputs = { \"a\", \"b\" }, outputs = { \"y\" } }", {{"b", "a"}, {"a", "b"}}, {{"y", "y"}}, "block = { inputs = { \"b\", \"a\" }, outputs = { \"y\" } }"},
 		// moved, with its type, to the end of the outputs
 		{"block = { inputs = { {\"a\", \"int\"}, \"b\" }, outputs = { \"y\" } }", {{"b", "b"}}, {{"y", "y"}, {"a", "a"}}, "block = { inputs = { \"b\" }, outputs = { \"y\", {\"a\", \"int\"} } }"},
 		// the same pins: the text as it is

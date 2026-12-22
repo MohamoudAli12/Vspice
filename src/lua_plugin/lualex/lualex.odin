@@ -47,6 +47,8 @@ code :: proc(text: string, allocator := context.allocator) -> string {
 			for j < n && text[j] != ch && text[j] != '\n' {
 				if text[j] == '\\' do j += 1
 				j += 1
+				// "\z" skips the white space after it, newlines too
+				if j <= n && text[j - 1] == 'z' && text[j - 2] == '\\' do for j < n && strings.is_space(rune(text[j])) do j += 1
 			}
 			blank(b, i + 1, j)
 			i = j + 1

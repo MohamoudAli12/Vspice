@@ -271,19 +271,15 @@ parse_lib_into :: proc(list: ^[dynamic]Lib_Entry, text: string, origin: Lib_Orig
 		l := strings.trim_space(lines[i])
 		low := lower(l)
 		if strings.has_prefix(low, ".param") && len(low) > 6 && (low[6] == ' ' || low[6] == '\t') {
-			j := i + 1
-			full := l[6:]
-			for j < len(lines) && strings.has_prefix(strings.trim_space(lines[j]), "+") {
-				full = tcat(full, " ", strings.trim_space(lines[j])[1:])
-				j += 1
-			}
+			j := card_end(lines, i, proc(l: string) -> string {return strings.trim_space(l)})
+			full := card_joined(lines[i:j])[6:]
 			for a in param_assignments(full) do append(&globals, [2]string{strings.clone(a[0], context.temp_allocator), strings.clone(a[1], context.temp_allocator)})
 			i = j
 			continue
 		}
 		if strings.has_prefix(low, ".alias") {
-			f := strings.fields(low, context.temp_allocator)
-			if len(f) >= 3 && (len(f) < 4 || f[3] == "subckt") do append(&aliases, [2]string{f[1], f[2]})
+			f := strings.fields(l, context.temp_allocator)
+			if len(f) >= 3 && (len(f) < 4 || strings.equal_fold(f[3], "subckt")) do append(&aliases, [2]string{f[1], f[2]})
 			i += 1
 			continue
 		}
@@ -332,10 +328,11 @@ parse_lib_into :: proc(list: ^[dynamic]Lib_Entry, text: string, origin: Lib_Orig
 	}
 	// an alias: the same subcircuit under the other name (TI's ".ALIAS TLV2432A TLV2432 SUBCKT")
 	for a in aliases {
-		at, has := sub_at[a[1]]
+		of := lower(a[1])
+		at, has := sub_at[of]
 		if !has do continue
-		for e in list[first:] do if e.subckt && e.name == a[1] {
-			x := Lib_Entry{name = strings.clone(a[0]), shown = strings.clone(a[0]), subckt = true, text = strings.clone(e.text), origin = origin, file = strings.clone(file)}
+		for e in list[first:] do if e.subckt && e.name == of {
+			x := Lib_Entry{name = strings.clone(lower(a[0])), shown = strings.clone(a[0]), subckt = true, text = strings.clone(e.text), origin = origin, file = strings.clone(file)}
 			subckt_info(&x, lines, at)
 			append(list, x)
 			break
@@ -423,8 +420,8 @@ card_uses :: proc(queue: ^[dynamic]Card_Ref, text, user: string) {
 // The name as written in the card (models are stored lower case).
 entry_display_name :: proc(e: ^Lib_Entry) -> string {
 	if len(e.shown) > 0 do return e.shown
-	f := strings.fields(replace_parens(e.text), context.temp_allocator)
-	return f[1] if len(f) > 1 else e.name
+	name := card_name(e.text)
+	return name if len(name) > 0 else e.name
 }
 
 // Where a part's model comes from, for the part editor; "" when there is no such model.
@@ -474,9 +471,7 @@ sch_models :: proc(s: ^Schematic, sim: ^Simulator_Def, base_dir: string) -> []Li
 		}
 		parse_lib_into(&out, body, .Directive)
 		for l in split_lines(body) {
-			p, is_inc := include_path(l, base_dir)
-			if !is_inc do continue
-			if text, ok := read_text(p); ok do parse_lib_into(&out, text, .Library, p)
+			if p, text, ok := include_text(l, base_dir); ok do parse_lib_into(&out, text, .Library, p)
 		}
 	}
 	embedded_entries(s, &out)
@@ -500,12 +495,7 @@ param_assignments :: proc(text: string) -> [][2]string {
 		for i < len(t) && (t[i] == ' ' || t[i] == '\t') do i += 1
 		v := i
 		if i < len(t) && t[i] == '{' {
-			d := 0
-			for i < len(t) {
-				if t[i] == '{' do d += 1
-				if t[i] == '}' {d -= 1; if d == 0 {i += 1; break}}
-				i += 1
-			}
+			i = group_end(t, i)
 		} else {
 			for i < len(t) && t[i] != ' ' && t[i] != '\t' do i += 1
 		}
@@ -546,7 +536,7 @@ subckt_with_globals :: proc(text: string, globals: [][2]string) -> string {
 	hdr := 1
 	for hdr < len(lines) && strings.has_prefix(strings.trim_space(lines[hdr]), "+") do hdr += 1
 	head := strings.join(lines[:hdr], " ", context.temp_allocator)
-	for w in strings.fields(replace_parens(head), context.temp_allocator) do if eq := strings.index_byte(w, '='); eq > 0 do own[lower(w[:eq])] = true
+	for n in assigned_names(head) do own[n] = true
 	for l in lines {
 		t := strings.trim_space(l)
 		if len(t) > 7 && strings.equal_fold(t[:7], ".param ") do for a in param_assignments(t[7:]) do own[lower(a[0])] = true
@@ -577,15 +567,7 @@ subckt_calls :: proc(e: ^Lib_Entry) -> []string {
 	out := make([dynamic]string, context.temp_allocator)
 	for l in spice_cards(e.text) {
 		if l[0] != 'x' && l[0] != 'X' do continue
-		f := strings.fields(replace_parens(l), context.temp_allocator)
-		// X<name> <nodes…> <subckt> [PARAMS:] [k=v …]: the last word before the parameters
-		// ("k = v": replace_parens spaces the "=" out)
-		last := ""
-		for w, i in f[1:] {
-			if strings.contains_rune(w, '=') || strings.equal_fold(w, "params:") do break
-			if i + 2 < len(f) && f[i + 2] == "=" do break
-			last = w
-		}
+		last := x_line_subckt(l)
 		if len(last) > 0 && lower(last) != e.name do append(&out, strings.clone(lower(last), context.temp_allocator))
 	}
 	return out[:]

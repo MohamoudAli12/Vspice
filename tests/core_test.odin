@@ -392,11 +392,12 @@ fft_spectrum_exact :: proc(t: ^testing.T) {
 		k := int(math.round(3 * f0 / sp.df))
 		testing.expectf(t, abs(sp.amp[k] - 2) < 0.01, "%s: amplitude %v (want 2)", name, sp.amp[k])
 		testing.expectf(t, abs(sp.amp[0] - 0.5) < 0.01, "%s: DC %v (want 0.5)", name, sp.amp[0])
-		C.spectrum_free(&sp)
+		delete(sp.f)
+		delete(sp.amp)
 	}
 	sp, ok := C.spectrum_of(ts, sq, 0, T, C.fft_window_index("rectangular"))
 	testing.expect(t, ok, "square")
-	defer C.spectrum_free(&sp)
+	defer {delete(sp.f); delete(sp.amp)}
 	for h in 1 ..= 7 {
 		a := sp.amp[int(math.round(f64(h) * f0 / sp.df))]
 		want := 4 / (math.PI * f64(h)) if h % 2 == 1 else 0
@@ -951,7 +952,7 @@ fra_parse_test :: proc(t: ^testing.T) {
 	testing.expect(t, c.amp == 5e-3 && c.settle == 2e-3 && c.cycles == 8 && c.dtmax == 10e-9 && c.uic && c.startup)
 	c, err = C.fra_parse("lin 3 1k 3k")
 	testing.expect(t, len(err) == 0 && len(c.freqs) == 3 && c.freqs[1] == 2000)
-	for bad in ([?]string{"", "10k", "100k 100", "dec 10 1k", "1k 10k foo=1", "1k 10k amp=0", "1k 10k dec 10"}) {
+	for bad in ([?]string{"", "10k", "100k 100", "dec 10 1k", "1k 10k foo=1", "1k 10k amp=0", "1k 10k dec 10", "dec 1e300 1 1e9", "lin 1e12 1 1e9"}) {
 		_, e := C.fra_parse(bad)
 		testing.expectf(t, strings.contains(e, "Correct") || strings.contains(e, "amp="), "%q: %s", bad, e)
 	}
@@ -1119,7 +1120,7 @@ veriloga_test :: proc(t: ^testing.T) {
 	for m in va_models {
 		name, ports := m.name, m.ports
 		s := C.symbol_find(name)
-		testing.expectf(t, s != nil && C.symbol_is_va(s), "%s: no Verilog-A symbol", name)
+		testing.expectf(t, s != nil && s.kind == .Part && C.entry_is_va(C.lib_find_index(s.value)), "%s: no Verilog-A symbol", name)
 		if s == nil do continue
 		testing.expectf(t, len(s.pins) == ports && len(C.model_lookup(name, nil).ports) == ports, "%s: %d pins", name, len(s.pins))
 	}
@@ -1140,6 +1141,9 @@ veriloga_test :: proc(t: ^testing.T) {
 	testing.expect(t, m.params[1].name == "n" && m.params[1].def == "2" && m.params[1].kind == .Integer && m.params[1].instance)
 	testing.expect(t, m.params[2].name == "m" && m.params[2].def == "3" && m.params[2].instance)
 	testing.expect(t, m.params[3].name == "kind" && m.params[3].kind == .String)
+	testing.expect(t, C.va_text("(* desc = \"part\" *) module m(a, b);\nendmodule\n"))
+	// a macro that uses itself, and ones that each double the text: they end
+	testing.expect_value(t, len(C.va_modules(C.va_preprocess("`define A `A`A\nmodule m(a, b); `A endmodule\n"))), 1)
 	testing.expect(t, !C.va_text("* a SPICE library\n.model D D\n* endmodule in a comment\n"))
 }
 
@@ -1239,7 +1243,7 @@ X1 A B GAIN
 .ENDS
 ` + blk, "tps6102x.lib"), "tps61020")
 	// the file's part keeps its name when only test benches call it; blocks get the prefix
-	text, n := C.blocks_renamed(".SUBCKT TMUX7219 A B\nX1 A B GAIN\n.ENDS\n.SUBCKT TB P\nX_D0 P 0 TMUX7219\nX_D1 P 0 TMUX7219\n.ENDS\n" + blk, "TMUX7219")
+	text, n, _ := C.blocks_renamed_as(".SUBCKT TMUX7219 A B\nX1 A B GAIN\n.ENDS\n.SUBCKT TB P\nX_D0 P 0 TMUX7219\nX_D1 P 0 TMUX7219\n.ENDS\n" + blk, "TMUX7219")
 	testing.expect_value(t, n, 1)
 	testing.expect(t, strings.contains(text, ".SUBCKT TMUX7219 A B") && strings.contains(text, ".SUBCKT TMUX7219__GAIN"))
 }

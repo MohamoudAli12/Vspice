@@ -422,22 +422,18 @@ symbol_from_edn :: proc(m: Edn, src, ctx_in: string) -> (s: Symbol, ok: bool) {
 symbol_bounds :: proc(s: ^Symbol) {
 	lo := [2]f32{1e9, 1e9}
 	hi := [2]f32{-1e9, -1e9}
-	add :: proc(lo, hi: ^[2]f32, p: [2]f32) {
-		lo.x = min(lo.x, p.x); lo.y = min(lo.y, p.y)
-		hi.x = max(hi.x, p.x); hi.y = max(hi.y, p.y)
-	}
-	for p in s.pins do add(&lo, &hi, {f32(p.at.x), f32(p.at.y)})
+	for p in s.pins do box_add(&lo, &hi, {f32(p.at.x), f32(p.at.y)})
 	for g in s.gfx {
 		switch g.kind {
-		case .Line, .Poly, .Rect: for p in g.pts do add(&lo, &hi, p)
+		case .Line, .Poly, .Rect: for p in g.pts do box_add(&lo, &hi, p)
 		case .Circle, .Arc:
-			add(&lo, &hi, g.pts[0] - g.r)
-			add(&lo, &hi, g.pts[0] + g.r)
-		case .Text: add(&lo, &hi, g.pts[0])
+			box_add(&lo, &hi, g.pts[0] - g.r)
+			box_add(&lo, &hi, g.pts[0] + g.r)
+		case .Text: box_add(&lo, &hi, g.pts[0])
 		}
 	}
 	if s.kind == .Ground {
-		add(&lo, &hi, {-16, 0}); add(&lo, &hi, {16, 16})
+		box_add(&lo, &hi, {-16, 0}); box_add(&lo, &hi, {16, 16})
 	}
 	if lo.x > hi.x {lo = {-8, -8}; hi = {8, 8}}
 	s.lo, s.hi = lo, hi
@@ -576,8 +572,9 @@ symbol_to_edn :: proc(s: ^Symbol) -> string {
 }
 
 // Adds or replaces symbols (by name) in a symbol file; its leading ";;" comment lines stay
-// (head when the file is new).
-symbol_file_put :: proc(path, head: string, names, texts: []string) -> bool {
+// (head when the file is new). "" when written, else why not (a file that cannot be read is left
+// as it is: its symbols would be lost).
+symbol_file_put :: proc(path, head: string, names, texts: []string) -> string {
 	keep := make([dynamic]string, context.temp_allocator)
 	comments := head
 	replacing := make(map[string]bool, len(names), context.temp_allocator)
@@ -587,18 +584,16 @@ symbol_file_put :: proc(path, head: string, names, texts: []string) -> bool {
 		k := 0
 		for k < len(lines) && strings.has_prefix(strings.trim_left_space(lines[k]), ";") do k += 1
 		if k > 0 do comments = tcat(strings.join(lines[:k], "\n", context.temp_allocator), "\n")
-		if v, err := edn_parse(old, context.temp_allocator); len(err) == 0 && edn_is_coll(v) {
-			for m in v.items {
-				if replacing[edn_str(m, "name")] do continue
-				// kept as written (its layout and comments inside)
-				if m.end > m.start && m.end <= len(old) {
-					append(&keep, tcat(" ", old[m.start:m.end]))
-				} else {
-					b := strings.builder_make(context.temp_allocator)
-					strings.write_byte(&b, ' ')
-					edn_write(&b, m)
-					append(&keep, strings.to_string(b))
-				}
+		v, err := edn_parse(old, context.temp_allocator)
+		if len(err) == 0 && !edn_is_coll(v) && !is_blank(strings.join(lines[k:], "", context.temp_allocator)) do err = "expected a vector of symbol maps"
+		if len(err) > 0 do return tcat(path, ": ", err, ": correct it first (its symbols would be lost)")
+		for m in v.items {
+			if replacing[edn_str(m, "name")] do continue
+			// kept as written (its layout and comments inside)
+			if m.end > m.start && m.end <= len(old) {
+				append(&keep, tcat(" ", old[m.start:m.end]))
+			} else {
+				append(&keep, tcat(" ", edn_to_string(m, context.temp_allocator)))
 			}
 		}
 	}
@@ -612,5 +607,5 @@ symbol_file_put :: proc(path, head: string, names, texts: []string) -> bool {
 		strings.write_string(&b, "\n\n")
 	}
 	strings.write_string(&b, "]\n")
-	return write_text(path, strings.to_string(b))
+	return "" if write_text_safe(path, strings.to_string(b)) else tcat("cannot write ", path)
 }

@@ -248,7 +248,7 @@ action_hint_line :: proc(pairs: ..[2]string) -> string {
 }
 
 @(private = "file")
-apply_keys :: proc(m: Edn, src: string, user: bool) {
+apply_keys :: proc(m: Edn, src: string) {
 	if m.kind != .Map {
 		append(&shortcut_errors, strings.clone(tcat(src, ": expected a map {:action \"Key\" …}")))
 		return
@@ -309,12 +309,12 @@ shortcuts_load :: proc() {
 		append(&actions, a)
 	}
 	d, err := edn_parse(DEFAULT_SHORTCUTS, context.temp_allocator)
-	if len(err) == 0 do apply_keys(d, "built-in shortcuts", false)
+	if len(err) == 0 do apply_keys(d, "built-in shortcuts")
 	text, path := read_config_file("shortcuts.edn", DEFAULT_SHORTCUTS)
 	shortcuts_file = strings.clone(path)
 	u, uerr := edn_parse(text, context.temp_allocator)
 	if len(uerr) > 0 do append(&shortcut_errors, strings.clone(tcat("shortcuts.edn: ", uerr)))
-	else do apply_keys(u, "shortcuts.edn", true)
+	else do apply_keys(u, "shortcuts.edn")
 	// keys used twice in overlapping places
 	for i in 0 ..< len(actions) {
 		for j in i + 1 ..< len(actions) {

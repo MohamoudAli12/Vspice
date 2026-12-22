@@ -83,8 +83,25 @@ dsed_of :: proc(path: string) -> ^Editor_Tab {
 	return nil
 }
 
-// Opens a sheet in a tab of its own (path "": a new one, of device); one already open is shown.
-dsed_open :: proc(path: string, device := Device_Kind.Mosfet) -> bool {
+// A sheet's rows for the table: its device's values in their order (as a datasheet lists them),
+// empty where the sheet has none.
+@(private = "file")
+sheet_rows :: proc(sh: ^Datasheet) {
+	vs := make([dynamic]Sheet_Value)
+	for k in device_def(sh.device).values {
+		has := false
+		for v in sh.values do if v.kind == k {
+			append(&vs, v)
+			has = true
+		}
+		if !has do append(&vs, Sheet_Value{kind = k, value = no_value(), cond = no_conds()})
+	}
+	delete(sh.values)
+	sh.values = vs
+}
+
+// Opens a sheet in a tab of its own (path "": a new one); one already open is shown.
+dsed_open :: proc(path: string) -> bool {
 	if t := dsed_of(path); t != nil {
 		editor_tab_show(t)
 		return true
@@ -105,25 +122,10 @@ dsed_open :: proc(path: string, device := Device_Kind.Mosfet) -> bool {
 		if len(err) > 0 do status(err, true)
 		sheet_keep_pictures(&sh, dir_of(abs_path(path))) // (a sheet that only gives their paths)
 	} else {
-		sh.device = device
-		sh.name = strings.clone(device_def(device).part)
-		device_def(device).model_default(&sh)
+		sh.name = strings.clone(device_def(sh.device).part)
+		device_def(sh.device).model_default(&sh)
 	}
-	dev := device_def(sh.device)
-	// the device's values in their order (as a datasheet lists them), empty where the sheet has none
-	{
-		vs := make([dynamic]Sheet_Value)
-		for k in dev.values {
-			has := false
-			for v in sh.values do if v.kind == k {
-				append(&vs, v)
-				has = true
-			}
-			if !has do append(&vs, Sheet_Value{kind = k, value = no_value(), cond = no_conds()})
-		}
-		delete(sh.values)
-		sh.values = vs
-	}
+	sheet_rows(&sh)
 	dsed = new(Dsed)
 	editor_tab_add(&dsed.tab, .Datasheet)
 	dsed.sheet = sh
@@ -189,7 +191,7 @@ save_to :: proc(path: string) -> bool {
 		return false
 	}
 	s := given_sheet()
-	if !write_text(path, sheet_to_edn(&s)) {
+	if !write_text_safe(path, sheet_to_edn(&s)) {
 		set_msg(tcat("cannot write ", path), true)
 		return false
 	}
@@ -201,10 +203,8 @@ save_to :: proc(path: string) -> bool {
 }
 
 dsed_save_as :: proc(path: string) {
-	p := path
-	if !strings.has_suffix(lower(p), ".edn") do p = tcat(p, ".datasheet.edn")
-	if !save_to(p) {
-		app.quitting = false
+	if !save_to(path) {
+		quit_cancel()
 		return
 	}
 	if dsed.busy == "make-after-save" do set_str(&dsed.busy, "make")
@@ -213,7 +213,6 @@ dsed_save_as :: proc(path: string) {
 
 dsed_save :: proc() -> bool {
 	if len(dsed.path) == 0 {
-		app.dlg.name = strings.clone(tcat(dsed.sheet.name, ".datasheet.edn"))
 		dialog_open(.Datasheet_Save_As)
 		return false
 	}
@@ -371,9 +370,7 @@ keys :: proc() {
 @(private = "file")
 draw_bar :: proc(r: Rect) {
 	r := r
-	fill(r, th.bar)
-	line(r.x, r.y + r.h - 1, r.x + r.w, r.y + r.h - 1, th.border)
-	cut_left(&r, 6)
+	editor_bar_begin(&r)
 	sh := &dsed.sheet
 	lab := cut_left(&r, text_w("Part") + 12)
 	text_in(lab, "Part", th.muted, 0, fs(0.9), 4)
@@ -391,10 +388,14 @@ draw_bar :: proc(r: Rect) {
 		empty := len(sh.curves) == 0
 		for v in sh.values do if value_given(v) do empty = false
 		if combo("dsed.device", r_inset(cut_left(&r, 110 * ui_scale), 3), titles[:], &di, empty) && Device_Kind(di) != sh.device {
-			p := strings.clone(dsed.path, context.temp_allocator)
-			editor_close(&dsed.tab)
-			dsed_open(p, Device_Kind(di))
-			return
+			// (a new sheet's part name is its device's)
+			if sh.name == dev.part do set_str(&sh.name, device_def(Device_Kind(di)).part)
+			sh.device, sh.fitted, dsed.fit_ok = Device_Kind(di), false, false
+			dev = device_def(sh.device)
+			dev.model_default(sh)
+			clear(&sh.values)
+			sheet_rows(sh)
+			dsed.dirty = true
 		}
 		cut_left(&r, 6)
 	}
@@ -1423,9 +1424,9 @@ draw_plain_canvas :: proc(r: Rect, c: ^Curve) {
 	if x1 == x0 {x0 -= 1; x1 += 1}
 	if y1 == y0 {y0 -= abs(y0) * 0.1 + 1e-12; y1 += abs(y1) * 0.1 + 1e-12}
 	if !ylog {
-		m := (y1 - y0) * 0.08
+		m, lowest := (y1 - y0) * 0.08, y0
 		y0, y1 = y0 - m, y1 + m
-		if c.points[0][1] >= 0 && y0 < 0 && y0 > -(y1 - y0) * 0.2 do y0 = 0
+		if lowest >= 0 do y0 = max(y0, 0)
 	} else if y0 > 0 {
 		y0, y1 = y0 / 1.5, y1 * 1.5
 	} else {

@@ -363,22 +363,12 @@ bjt_ts :: proc(m: ^Bjt_Model, ic, ib1, ib2, tj: f64) -> f64 {
 // The library: the subcircuit <name> (C B E, parameter TJ) and <name>_TH (C B E TJ TC, or TA)
 
 bjt_lib_text :: proc(m: ^Bjt_Model, info: Lib_Info) -> string {
-	b := strings.builder_make(context.temp_allocator)
-	write_lib_header(&b, info, tcat("PNP" if m.pnp else "NPN", " transistor"), "C B E", &m.foster)
-	put_line(&b, ".subckt ", info.name, " C B E params: TJ=25")
-	write_bjt(&b, m, info.name, "C", "B", .Param)
-	put_line(&b, ".ends ", info.name)
-	// self-heating (with the datasheet's RthJC, RthJA or Zth): TJ a node
-	if m.nth == 0 do return strings.to_string(b)
-	nm := tcat(info.name, "_TH")
-	put_line(&b)
-	put_line(&b, ".subckt ", nm, " C B E TJ ", foster_pin(&m.foster))
-	put_line(&b, "Vpc C cp 0")
-	put_line(&b, "Vpb B bp 0")
-	write_bjt(&b, m, nm, "cp", "bp", .Node)
-	write_foster(&b, &m.foster, "V(C,E)*I(Vpc)+V(B,E)*I(Vpb)")
-	put_line(&b, ".ends ", nm)
-	return strings.to_string(b)
+	return device_lib_text(info, tcat("PNP" if m.pnp else "NPN", " transistor"), "C B E", &m.foster, m, proc(b: ^strings.Builder, m: ^Bjt_Model, name: string, tj: Tj_From) {
+		c := vsense(b, tj, "Vpc", "C", "cp")
+		base := vsense(b, tj, "Vpb", "B", "bp")
+		write_bjt(b, m, name, c, base, tj)
+		if tj == .Node do write_foster(b, &m.foster, "V(C,E)*I(Vpc)+V(B,E)*I(Vpb)")
+	})
 }
 
 // The name of the transport's source, by which an imported library's transistor is known

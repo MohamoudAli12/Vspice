@@ -40,6 +40,15 @@ STEP_MAX :: 500
 
 STEP_CORRECT :: "Correct: .step param R list 1k 2k 4.7k, .step param R 1k 10k 1k, .step dec param R 1k 100k 5 or .step temp list -40 25 85"
 
+// The number of values of so many steps, or an error when there are too many (compared before the
+// conversion: 1e60 is no int; written so that a NaN is an error too).
+@(private = "file")
+step_count :: proc(steps: f64) -> (count: int, err: string) {
+	n := math.floor(steps + 1e-9) + 1
+	if !(n <= STEP_MAX) do return 0, fmt.tprintf("%.0f values, more than the %d allowed. %s", n, STEP_MAX, STEP_CORRECT) if n < 1e15 else fmt.tprintf("more than the %d values allowed. %s", STEP_MAX, STEP_CORRECT)
+	return int(n), ""
+}
+
 // The values of the arguments of a .step line, or an error with the correct syntax.
 step_values :: proc(args: string) -> (vals: [dynamic]Step_Value, err: string) {
 	t := strings.fields(args, context.temp_allocator)
@@ -70,8 +79,8 @@ step_values :: proc(args: string) -> (vals: [dynamic]Step_Value, err: string) {
 		n, ok3 := parse_eng(t[2])
 		if !ok1 || !ok2 || !ok3 do return vals, fmt.tprintf("\"%s %s %s\" are not numbers. %s", t[0], t[1], t[2], STEP_CORRECT)
 		if start <= 0 || stop < start || n < 1 do return vals, fmt.tprintf("needs 0 < start <= stop and at least 1 point. %s", STEP_CORRECT)
-		count := int(math.floor(math.log(stop / start, per) * n + 1e-9)) + 1
-		if count > STEP_MAX do return vals, fmt.tprintf("%d values, more than the %d allowed. %s", count, STEP_MAX, STEP_CORRECT)
+		count, cerr := step_count(math.log(stop / start, per) * n)
+		if len(cerr) > 0 do return vals, cerr
 		for i in 0 ..< count do append(&vals, value(name, fmt.tprintf("%.6g", start * math.pow(per, f64(i) / n)), temp))
 		return vals, ""
 	}
@@ -90,8 +99,8 @@ step_values :: proc(args: string) -> (vals: [dynamic]Step_Value, err: string) {
 	if incr == 0 do return vals, fmt.tprintf("the increment is 0. %s", STEP_CORRECT)
 	steps := (stop - start) / incr
 	if steps < 0 do return vals, fmt.tprintf("stop is on the other side of start for this increment. %s", STEP_CORRECT)
-	count := int(math.floor(steps + 1e-9)) + 1
-	if count > STEP_MAX do return vals, fmt.tprintf("%d values, more than the %d allowed. %s", count, STEP_MAX, STEP_CORRECT)
+	count, cerr := step_count(steps)
+	if len(cerr) > 0 do return vals, cerr
 	for i in 0 ..< count {
 		v := start + f64(i) * incr
 		// 0.1 + 0.2 is 0.30000000000000004: 12 digits drop the rounding error, and a value that

@@ -24,14 +24,14 @@ import C "../src"
 
 @(test)
 plot_lines :: proc(t: ^testing.T) {
-	args, ok := C.plot_line_args("  .plot V(out), I(R1)  ")
+	args, ok := C.card_args("  .plot V(out), I(R1)  ", ".plot")
 	testing.expect(t, ok)
 	testing.expect_value(t, args, "V(out), I(R1)")
-	_, ok2 := C.plot_line_args(".plots V(out)")
+	_, ok2 := C.card_args(".plots V(out)", ".plot")
 	testing.expect(t, !ok2) // another card, not .plot
-	_, ok3 := C.plot_line_args(".tran 1m")
+	_, ok3 := C.card_args(".tran 1m", ".plot")
 	testing.expect(t, !ok3)
-	args4, ok4 := C.plot_line_args(".plot")
+	args4, ok4 := C.card_args(".plot", ".plot")
 	testing.expect(t, ok4)
 	testing.expect_value(t, args4, "")
 	parts := C.comma_split("V(a,b), I(R1) ,V(out)*2")

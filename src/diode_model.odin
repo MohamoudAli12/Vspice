@@ -165,23 +165,12 @@ diode_value_y :: proc(s: ^Datasheet, v: Sheet_Value) -> (f64, bool) {
 // The library: the subcircuit <name> (A K, parameter TJ) and <name>_TH (A K TJ TC, or TA)
 
 diode_lib_text :: proc(m: ^Diode_Model, info: Lib_Info) -> string {
-	b := strings.builder_make(context.temp_allocator)
-	write_lib_header(&b, info, "diode", "A K", &m.foster)
-	put_line(&b, ".subckt ", info.name, " A K params: TJ=25")
-	write_pn_diode(&b, &m.pn, tcat(info.name, "_d"), "A", "K", .Param)
-	write_leakage(&b, m, "A", .Param)
-	put_line(&b, ".ends ", info.name)
-	// self-heating (with the datasheet's RthJC, RthJA or Zth): TJ a node
-	if m.nth == 0 do return strings.to_string(b)
-	nm := tcat(info.name, "_TH")
-	put_line(&b)
-	put_line(&b, ".subckt ", nm, " A K TJ ", foster_pin(&m.foster))
-	put_line(&b, "Vpw A ap 0")
-	write_pn_diode(&b, &m.pn, tcat(nm, "_d"), "ap", "K", .Node)
-	write_leakage(&b, m, "ap", .Node)
-	write_foster(&b, &m.foster, "V(A,K)*I(Vpw)")
-	put_line(&b, ".ends ", nm)
-	return strings.to_string(b)
+	return device_lib_text(info, "diode", "A K", &m.foster, m, proc(b: ^strings.Builder, m: ^Diode_Model, name: string, tj: Tj_From) {
+		a := vsense(b, tj, "Vpw", "A", "ap")
+		write_pn_diode(b, &m.pn, tcat(name, "_d"), a, "K", tj)
+		write_leakage(b, m, a, tj)
+		if tj == .Node do write_foster(b, &m.foster, "V(A,K)*I(Vpw)")
+	})
 }
 
 // The reverse current beyond the diode's own (diode_dc).

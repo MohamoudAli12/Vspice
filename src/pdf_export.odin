@@ -286,6 +286,20 @@ para :: proc(e: ^Export, s: string, col: Color = {}, mono := false, size: f32 = 
 	}
 }
 
+// Cells side by side at xs, their lines under each other: kept together when a page has the
+// room, else going on over the page's end.
+@(private = "file")
+columns :: proc(e: ^Export, cells: [][]string, xs: []f32, cols: []Color, font: Pdf_Font) {
+	n := 1
+	for c in cells do n = max(n, len(c))
+	if h := f32(n) * (TEXT + 3); h <= e.paper.x - 2 * MARGIN - HEAD do need(e, h)
+	for k in 0 ..< n {
+		need(e, TEXT + 3)
+		for c, i in cells do if k < len(c) do pdf_text(c[k], xs[i], e.y, TEXT, cols[i % len(cols)], font)
+		e.y += TEXT + 3
+	}
+}
+
 // Rows of cells under bold heads; a cell too wide for its column wraps, the last column takes
 // what the others leave.
 @(private = "file")
@@ -309,18 +323,14 @@ table :: proc(e: ^Export, heads: []string, rows: [][]string) {
 	}
 	row :: proc(e: ^Export, cells: []string, cw: []f32, font: Pdf_Font, col: Color) {
 		cl := make([][]string, len(cells), context.temp_allocator)
-		n := 1
-		for s, c in cells {
-			cl[c] = wrap_text(s, cw[c] - 10, TEXT)
-			n = max(n, len(cl[c]))
-		}
-		need(e, f32(n) * (TEXT + 3) + 3)
+		xs := make([]f32, len(cells), context.temp_allocator)
 		x: f32 = MARGIN
-		for c in 0 ..< len(cells) {
-			for l, k in cl[c] do pdf_text(l, x, e.y + f32(k) * (TEXT + 3), TEXT, col, font)
+		for s, c in cells {
+			cl[c], xs[c] = wrap_text(s, cw[c] - 10, TEXT), x
 			x += cw[c]
 		}
-		e.y += f32(n) * (TEXT + 3) + 3
+		columns(e, cl, xs, {col}, font)
+		e.y += 3
 	}
 	row(e, heads, cw, .Bold, th.muted)
 	for r in rows do row(e, r, cw, .Sans, th.fg)
@@ -337,11 +347,7 @@ pairs :: proc(e: ^Export, kv: [][2]string) {
 	for p in kv do append(&rows, cells(p[0], p[1]))
 	cw := column_widths({}, rows[:], TEXT, 14)
 	for p in kv {
-		lines := wrap_text(p[1], text_width(e) - cw[0], TEXT)
-		need(e, f32(len(lines)) * (TEXT + 3))
-		pdf_text(p[0], MARGIN, e.y, TEXT, th.muted, .Sans)
-		for l, k in lines do pdf_text(l, MARGIN + cw[0], e.y + f32(k) * (TEXT + 3), TEXT, th.fg, .Sans)
-		e.y += f32(len(lines)) * (TEXT + 3)
+		columns(e, {{p[0]}, wrap_text(p[1], text_width(e) - cw[0], TEXT)}, {MARGIN, MARGIN + cw[0]}, {th.muted, th.fg}, .Sans)
 	}
 }
 

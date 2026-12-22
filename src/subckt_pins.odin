@@ -26,18 +26,11 @@ import "core:strings"
 
 // Fills ports, pins (terminal names) and dev of a subcircuit entry. lines[i] is its .subckt line.
 subckt_info :: proc(e: ^Lib_Entry, lines: []string, i: int) {
-	head := strings.trim_space(lines[i])
-	for next := i + 1; next < len(lines) && strings.has_prefix(strings.trim_space(lines[next]), "+"); next += 1 {
-		head = tcat(head, " ", strings.trim_space(lines[next])[1:])
-	}
-	f := strings.fields(head, context.temp_allocator)
-	ports := make([dynamic]string)
-	for t in f[2:] {
-		lt := lower(t)
-		if lt == "params:" || lt == "param:" || lt == "params" || strings.contains(t, "=") do break
-		append(&ports, strings.clone(t))
-	}
-	e.ports = ports[:]
+	head := card_words(card_joined(lines[i:card_end(lines, i, proc(l: string) -> string {return strings.trim_space(l)})]))
+	head = head[min(2, len(head)):]
+	ports := make([]string, len(head))
+	for t, k in head do ports[k] = strings.clone(t)
+	e.ports = ports
 	// terminal names from a comment: "* TERMINALS : D G S", "* pins: anode cathode",
 	// "*Pin order: Drain=10, Gate=50", "*PIN_ORDER" over lines of "* 1=E1  6=C1", "*PINS C B E",
 	// or a bare "*  C B E" of terminal names
@@ -331,11 +324,7 @@ element_nodes :: proc(l: string) -> []string {
 	case 'r', 'c', 'l', 'd', 'v', 'i', 'e', 'f', 'g', 'h', 'b', 'w': n = 2
 	case 'q', 'j': n = 3
 	case 'm', 's', 't': n = 4
-	case 'x':
-		for x, k in f[1:] {
-			if strings.contains(x, "=") || lower(x) == "params:" do break
-			n = k // the last one before the parameters is the subcircuit
-		}
+	case 'x': n = len(card_words(l)) - 2 // the last one before the parameters is the subcircuit
 	case: return nil
 	}
 	n = min(n, len(f) - 1)
@@ -838,10 +827,14 @@ entry_params :: proc(e: ^Lib_Entry) -> []Entry_Param {
 	lines := spice_lines(e.text)
 	for l in lines {
 		if !strings.has_prefix(lower(l), ".subckt") do continue
-		f := strings.fields(replace_parens(l), context.temp_allocator)
-		for i := 2; i + 2 < len(f); i += 1 do if f[i + 1] == "=" {
-			append(&out, Entry_Param{f[i], strings.trim(f[i + 2], "{}"), ""})
-			i += 2
+		// from the first name with "=" (after the ports)
+		s := strings.index_byte(l, '=')
+		for s > 0 && (l[s - 1] == ' ' || l[s - 1] == '\t') do s -= 1
+		for s > 0 && is_ident_char(l[s - 1]) do s -= 1
+		if s > 0 do for a in param_assignments(l[s:]) {
+			v := a[1]
+			if len(v) > 1 && v[0] == '{' && group_end(v, 0) == len(v) do v = strings.trim_space(v[1:len(v) - 1])
+			append(&out, Entry_Param{a[0], v, ""})
 		}
 		break
 	}

@@ -31,26 +31,17 @@ import "core:strings"
 // "+" and before a ";" comment.
 @(private = "file")
 card_spans :: proc(l: string) -> [][2]int {
-	out := make([dynamic][2]int, context.temp_allocator)
 	end := len(l)
 	if k := strings.index_byte(l, ';'); k >= 0 do end = k
 	i := 0
 	for i < end && (l[i] == ' ' || l[i] == '\t') do i += 1
 	if i < end && l[i] == '+' do i += 1
-	for i < end {
-		for i < end && strings.index_byte(" \t(),", l[i]) >= 0 do i += 1
-		j := i
-		for j < end && strings.index_byte(" \t(),", l[j]) < 0 do j += 1
-		if j > i do append(&out, [2]int{i, j})
-		i = j
-	}
-	return out[:]
+	return word_spans(l[:end], i, " \t(),")
 }
 
 // The first field that may name a model, by the element's letter (0: none): D a k model, Q c b
 // e [s] model, J/Z/W and PSpice's B (GaAsFET) after three nodes, M after four, S after four,
 // R/C/L after two ("R1 a b RMOD 1k"), K after its inductors, U (PSpice's digital) after its type.
-@(private = "file")
 model_field_from :: proc(letter: u8) -> int {
 	switch letter | 0x20 {
 	case 'd', 'r', 'c', 'l', 'k': return 3
@@ -100,13 +91,8 @@ card_named :: proc(text, name: string) -> string {
 	return strings.join(out, "\n", context.temp_allocator)
 }
 
-// The text with its building blocks named "<stem>__<name>", and how many were renamed.
-blocks_renamed :: proc(text, stem: string) -> (string, int) {
-	out, n, _ := blocks_renamed_as(text, stem)
-	return out, n
-}
-
-// The same, with the prefix given ("<stem>__", as a SPICE name).
+// The text with its building blocks named "<stem>__<name>", how many were renamed, and the prefix
+// ("<stem>__", as a SPICE name).
 blocks_renamed_as :: proc(text, stem: string) -> (string, int, string) {
 	lines := split_lines(text)
 	prefix := blocks_prefix(stem)
@@ -151,6 +137,15 @@ blocks_renamed_as :: proc(text, stem: string) -> (string, int, string) {
 		}
 	}
 	if len(defs) == 0 do return text, 0, prefix
+	// a card made from another ("AKO:<model>"): that model's name in it
+	for l, i in lines do if strings.has_prefix(lower(strings.trim_left_space(l)), ".model") {
+		sp := card_spans(l)
+		if len(sp) < 3 do continue
+		w := l[sp[2][0]:sp[2][1]]
+		if len(w) > 4 && strings.equal_fold(w[:4], "ako:") && defs[tcat("m:", lower(w[4:]))] {
+			append(&refs, Block_Ref{i, {sp[2][0] + 4, sp[2][1]}, tcat("m:", lower(w[4:]))})
+		}
+	}
 
 	// the names the subcircuits use
 	for body in bodies {
@@ -186,7 +181,7 @@ blocks_renamed_as :: proc(text, stem: string) -> (string, int, string) {
 			word :: proc(lines: []string, f: Field) -> string {return lines[f.line][f.span[0]:f.span[1]]}
 			is_param :: proc(lines: []string, fields: []Field, k: int) -> bool {
 				w := word(lines, fields[k])
-				if strings.contains_rune(w, '=') || strings.equal_fold(w, "params:") do return true
+				if strings.contains_rune(w, '=') || is_params_keyword(w) do return true
 				return k + 1 < len(fields) && strings.has_prefix(word(lines, fields[k + 1]), "=")
 			}
 			if t[0] | 0x20 == 'x' {

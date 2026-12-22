@@ -95,7 +95,8 @@ has_flag :: proc(args: []string, name: string) -> bool {
 	return false
 }
 
-// The arguments that are not flags or flag values.
+// The arguments that are not flags or flag values. A flag is one word: a comment's text such as
+// "-- output stage --" is none.
 @(private = "file")
 positional :: proc(args: []string) -> []string {
 	out := make([dynamic]string, context.temp_allocator)
@@ -105,7 +106,7 @@ positional :: proc(args: []string) -> []string {
 		is_vf := false
 		for f in VALUE_FLAGS do if a == f do is_vf = true
 		if is_vf {skip = true; continue}
-		if strings.has_prefix(a, "--") && len(a) > 2 do continue
+		if strings.has_prefix(a, "--") && len(a) > 2 && is_ident_start(a[2]) && !strings.contains_any(a, " \t\n") do continue
 		append(&out, a)
 	}
 	return out[:]
@@ -122,7 +123,7 @@ cli_sim :: proc(sch: ^Schematic, args: []string) -> ^Simulator_Def {
 	return sim
 }
 
-@(private = "file")
+// The schematic a command works on; the command fails when it cannot be read.
 cli_load :: proc(path: string) -> Schematic {
 	if !file_exists(path) do cli_fail(EXIT_FILE, "file", tcat("no such file: ", path))
 	sch, _, err := load_schematic_file(path)
@@ -136,8 +137,18 @@ cli_save :: proc(sch: ^Schematic, path: string, args: []string) -> string {
 	if o, ok := flag_value(args, "-o"); ok do out = o
 	if file_ext_lower(out) != "edn" do cli_fail(EXIT_USAGE, "usage", tcat("Vspice saves schematics as .edn, not ", out, " (use -o out.edn)"))
 	sch_embed(sch, dir_of(abs_path(out)))
-	if !write_text(out, sch_to_edn(sch)) do cli_fail(EXIT_FILE, "write", tcat("cannot write ", out))
+	if !write_text_safe(out, sch_to_edn(sch)) do cli_fail(EXIT_FILE, "write", tcat("cannot write ", out))
 	return out
+}
+
+XY_MAX :: 100_000_000
+
+// A part's rotation as typed: quarter turns.
+@(private = "file")
+parse_rot :: proc(s: string) -> u8 {
+	n, ok := strconv.parse_int(s)
+	if !ok do cli_usage("rot is 0..3 (quarter turns clockwise)")
+	return u8(((n % 4) + 4) % 4)
 }
 
 @(private = "file")
@@ -147,6 +158,8 @@ parse_xy :: proc(s: string) -> P {
 	x, ok1 := strconv.parse_f64(strings.trim_space(f[0]))
 	y, ok2 := strconv.parse_f64(strings.trim_space(f[1]))
 	if !ok1 || !ok2 do cli_usage(tcat("a point is x,y, not ", s))
+	// (far beyond any drawing; sums of two such points still fit an i32; written so that a NaN is refused)
+	if !(abs(x) <= XY_MAX && abs(y) <= XY_MAX) do cli_usage(fmt.tprintf("a point's x and y are between -%d and %d, not %s", XY_MAX, XY_MAX, s))
 	return {i32(x), i32(y)}
 }
 
@@ -279,7 +292,6 @@ cli_check :: proc(path: string, args: []string) {
 	// the file's own warnings (an import's); an unknown symbol is the netlist's error already
 	for w in warn do if !slice.contains(errors[:], w) do append(&warnings, w)
 	for w in nl.warnings do append(&warnings, w)
-	for w in nl.nets.warnings do append(&warnings, w)
 	if out_fmt == .Text {
 		for e in errors do fmt.println("error:", e)
 		for w in warnings do fmt.println("warning:", w)
@@ -327,10 +339,7 @@ cli_set :: proc(path: string, args: []string) {
 			if j := find_comp(&s, val); j >= 0 && j != ci do cli_fail(EXIT_PROBLEMS, "exists", tcat("there is already a part ", val))
 			set_str(&c.ref, val)
 		case "at", "pos": c.pos = parse_xy(val)
-		case "rot":
-			n, ok := strconv.parse_int(val)
-			if !ok do cli_usage("rot is 0..3 (quarter turns clockwise)")
-			c.rot = u8(((n % 4) + 4) % 4)
+		case "rot": c.rot = parse_rot(val)
 		case "mirror": c.mirror = val == "true" || val == "1" || val == "yes"
 		case "show-params": c.show_params = val == "true" || val == "1" || val == "yes"
 		case:
@@ -413,10 +422,7 @@ cli_add :: proc(path: string, args: []string) {
 		c := Comp{sym = strings.clone(sym.name), ref = strings.clone(ref), value = strings.clone(sym.value), lib = strings.clone(symbol_lib(sym)), pos = at, attrs = make([dynamic]Attr)}
 		if v, ok := flag_value(args, "--value"); ok do comp_set_value(&c, v)
 		if v, ok := flag_value(args, "--lib"); ok do set_str(&c.lib, v)
-		if v, ok := flag_value(args, "--rot"); ok {
-			n, _ := strconv.parse_int(v)
-			c.rot = u8(((n % 4) + 4) % 4)
-		}
+		if v, ok := flag_value(args, "--rot"); ok do c.rot = parse_rot(v)
 		c.mirror = has_flag(args, "--mirror")
 		append(&s.comps, c)
 		if S.cut_through do cut_wires_at_part(&s, len(s.comps) - 1, slice.clone(s.wires[:], context.temp_allocator))
@@ -1000,7 +1006,10 @@ cli_main :: proc(args: []string) -> bool {
 		path := need_file(args)
 		if file_exists(path) && !has_flag(args, "--force") do cli_fail(EXIT_FILE, "exists", tcat(path, " exists (--force replaces it)"))
 		s: Schematic
-		if v, ok := flag_value(args[2:], "--sim"); ok do s.simulator = v
+		if v, ok := flag_value(args[2:], "--sim"); ok {
+			if simulator_def(v) == nil do cli_fail(EXIT_USAGE, "usage", tcat("unknown simulator ", v, " (vspice --list simulators)"))
+			s.simulator = v
+		}
 		out := cli_save(&s, path, args[2:])
 		em_begin(); em_map(); em_key("file"); em_str(out); em_key("created"); em_bool(true); em_map_end(); em_print()
 	case "--check": load_config_once(); cli_check(need_file(args), args[2:])

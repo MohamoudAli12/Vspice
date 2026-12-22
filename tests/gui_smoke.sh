@@ -484,6 +484,25 @@ if ! grep -q ':recent \[\]' "$work/cfgfb/prefs.edn"; then
 	exit 1
 fi
 
+# Save as the name of a file that is there: a question of its own. Enter pressed again keeps the
+# file; only a click on its Replace button writes over it
+mkdir -p "$work/rep"
+cp "$root/examples/rc_lowpass.edn" "$work/rep/a.edn"
+ask="file/save-as;wait:0.2;type:there;key:enter;wait:0.3"
+echo '{:vspice-schematic 1}' >"$work/rep/there.edn"
+run replaceask "$ask;key:enter;key:enter;wait:0.2" "$work/rep/a.edn"
+if [ "$(cat "$work/rep/there.edn")" != '{:vspice-schematic 1}' ]; then
+	echo "FAIL: Save as: Enter alone replaced a file that was there"
+	exit 1
+fi
+run replaced "$ask;click:0.64,0.577;wait:0.3" "$work/rep/a.edn"
+shots="$shots replaceask replaced"
+if ! grep -q ':symbol' "$work/rep/there.edn"; then
+	echo "FAIL: Save as: Replace did not write the file"
+	tail -20 "$work/log.txt"
+	exit 1
+fi
+
 for f in $shots; do
 	if [ ! -s "$work/$f.png" ]; then
 		echo "FAIL: no screenshot $f.png"

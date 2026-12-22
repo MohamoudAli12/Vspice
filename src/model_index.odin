@@ -61,8 +61,7 @@ model_index_read :: proc() -> map[string]Index_File {
 		f := strings.split(line, "\t", context.temp_allocator)
 		switch {
 		case len(f) == 4 && f[0] == "F":
-			size, _ := strconv.parse_i64(f[2])
-			mt, _ := strconv.parse_i64(f[3])
+			size, mt := index_file_fields(f)
 			out[f[1]] = Index_File{path = f[1], size = size, mtime = mt, entries = make([dynamic]Index_Entry, context.temp_allocator)}
 			cur = &out[f[1]]
 		case len(f) == 11 && f[0] == "E" && cur != nil:
@@ -74,13 +73,6 @@ model_index_read :: proc() -> map[string]Index_File {
 		}
 	}
 	return out
-}
-
-@(private = "file")
-file_size_time :: proc(path: string) -> (size, mtime: i64) {
-	fi, err := os.stat(path, context.temp_allocator)
-	if err != nil do return -1, -1
-	return fi.size, fi.modification_time._nsec
 }
 
 // A library file into model_lib: from the index when it is unchanged there, else read.
@@ -121,13 +113,20 @@ model_lib_add :: proc(path: string, idx: map[string]Index_File) -> Index_File {
 	return f
 }
 
-@(private = "file")
-index_field :: proc(s: string) -> string {
-	if strings.index_any(s, "\t\n\r") < 0 do return s
-	r, _ := strings.replace_all(s, "\t", " ", context.temp_allocator)
-	r, _ = strings.replace_all(r, "\r", " ", context.temp_allocator)
-	r, _ = strings.replace_all(r, "\n", " ", context.temp_allocator)
-	return r
+// The line of a file in an index (the models', the symbols'): "F  path  size  mtime".
+index_file_line :: proc(b: ^strings.Builder, path: string, size, mtime: i64) {
+	strings.write_string(b, tcat("F\t", tsv_field(path), "\t"))
+	strings.write_i64(b, size)
+	strings.write_byte(b, '\t')
+	strings.write_i64(b, mtime)
+	strings.write_byte(b, '\n')
+}
+
+// The size and time of such a line, split at its tabs.
+index_file_fields :: proc(f: []string) -> (size, mtime: i64) {
+	size, _ = strconv.parse_i64(f[2])
+	mtime, _ = strconv.parse_i64(f[3])
+	return
 }
 
 // The index of the library files read (model_lib's entries of each).
@@ -135,20 +134,22 @@ model_index_write :: proc(files: []Index_File) {
 	b := strings.builder_make(context.temp_allocator)
 	strings.write_string(&b, MODEL_INDEX_HEAD)
 	strings.write_byte(&b, '\n')
-	at := make(map[string]int, len(files), context.temp_allocator)
-	for f, i in files do at[f.path] = i
+	// each file's entries, in their order
+	of := make(map[string][dynamic]^Lib_Entry, len(files), context.temp_allocator)
+	for &e in model_lib do if e.origin == .Library {
+		if e.file not_in of do of[e.file] = make([dynamic]^Lib_Entry, context.temp_allocator)
+		append(&of[e.file], &e)
+	}
 	written := make(map[string]bool, len(files), context.temp_allocator)
 	for f in files {
 		if f.size < 0 || written[f.path] do continue
 		written[f.path] = true
-		strings.write_string(&b, tcat("F\t", index_field(f.path), "\t", itoa(int(f.size)), "\t"))
-		strings.write_i64(&b, f.mtime)
-		strings.write_byte(&b, '\n')
-		for &e in model_lib {
-			if e.origin != .Library || e.file != f.path do continue
-			pins := "=" if pins_are_ports(&e) else strings.join(e.pins, " ", context.temp_allocator)
-			cat := e.cat if e.stub else catalog_entry_info(&e)
-			strings.write_string(&b, tcat("E\t", index_field(e.name), "\t", index_field(entry_display_name(&e)), "\t", "1" if e.subckt else "0", "\t", "1" if e.inner else "0", "\t", index_field(e.model_type), "\t", index_field(e.dev), "\t", index_field(e.src), "\t", index_field(strings.join(e.ports, " ", context.temp_allocator)), "\t", index_field(pins), "\t", index_field(cat), "\n"))
+		index_file_line(&b, f.path, f.size, f.mtime)
+		entries := of[f.path] // (a copy: "for e in of[key]" crashes for a file without entries)
+		for e in entries {
+			pins := "=" if pins_are_ports(e) else strings.join(e.pins, " ", context.temp_allocator)
+			cat := e.cat if e.stub else catalog_entry_info(e)
+			strings.write_string(&b, tcat("E\t", tsv_field(e.name), "\t", tsv_field(entry_display_name(e)), "\t", "1" if e.subckt else "0", "\t", "1" if e.inner else "0", "\t", tsv_field(e.model_type), "\t", tsv_field(e.dev), "\t", tsv_field(e.src), "\t", tsv_field(strings.join(e.ports, " ", context.temp_allocator)), "\t", tsv_field(pins), "\t", tsv_field(cat), "\n"))
 		}
 	}
 	os.make_directory_all(state_dir())

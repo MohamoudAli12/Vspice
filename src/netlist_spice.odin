@@ -29,12 +29,8 @@ netlist_spice :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, title: s
 	used_syms := make([dynamic]string, context.temp_allocator) // in the order the parts use them
 	lua_models := make([dynamic]string, context.temp_allocator) // the Lua blocks' (lua_spice_lines)
 	for &c, ci in s.comps {
-		sym := symbol_find(c.sym)
-		if sym == nil {
-			append(&nl.errors, unknown_symbol_error(&c))
-			continue
-		}
-		if sym.kind != .Part do continue
+		sym := part_symbol(nl, &c)
+		if sym == nil do continue
 		nodes := make([]string, len(sym.pins), context.temp_allocator)
 		for k in 0 ..< len(sym.pins) do nodes[k] = nl.nets.names[nl.nets.pin_net[ci][k]]
 		e := comp_subckt(&c, sym, nl.local)
@@ -137,7 +133,7 @@ netlist_spice :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, title: s
 				continue
 			}
 		}
-		fmt.sbprintf(&b, "%s\n", spice_fix_directive(l, nl.base_dir))
+		fmt.sbprintf(&b, "%s\n", spice_fix_directive(l))
 	}
 	if sim_is_xyce(sim) do xyce_analyses(nl, &b, s, sim, dl)
 	if !have_analysis && !nl.has_fra do append(&nl.errors, "no analysis: add a .tran, .ac, .dc or .op directive (Simulate › Edit simulation command)")
@@ -351,7 +347,7 @@ spice_subckt_instance :: proc(nl: ^Netlist, b: ^strings.Builder, c: ^Comp, sym: 
 }
 
 // LTspice accepts ".tran <stop>"; SPICE needs ".tran <step> <stop>".
-spice_fix_directive :: proc(line: string, base_dir := "") -> string {
+spice_fix_directive :: proc(line: string) -> string {
 	l := line
 	f := strings.fields(l, context.temp_allocator)
 	// LTspice's startup: the sources ramp up instead (startup_schematic)
@@ -362,12 +358,6 @@ spice_fix_directive :: proc(line: string, base_dir := "") -> string {
 			f = kept[:]
 			l = strings.join(f, " ", context.temp_allocator)
 		}
-	}
-	// relative .include / .lib paths: from the schematic's folder (the run may be elsewhere)
-	if p, ok := include_path(l, base_dir); ok && len(base_dir) > 0 && file_exists(p) {
-		cmd := f[0]
-		if lower(cmd) == ".lib" && len(f) >= 3 do return fmt.tprintf("%s \"%s\" %s", cmd, p, strings.join(f[2:], " ", context.temp_allocator))
-		return fmt.tprintf("%s \"%s\"", cmd, p)
 	}
 	if len(f) >= 3 && (lower(f[0]) == ".param" || lower(f[0]) == ".params") {
 		return tcat(f[0], " ", param_with_equals(strings.trim_space(strings.trim_space(l)[len(f[0]):])))
@@ -392,6 +382,24 @@ spice_fix_directive :: proc(line: string, base_dir := "") -> string {
 	return l
 }
 
+// The step and the stop time of a .tran, which a source's times it does not give are.
+Tran_Times :: struct {
+	step, stop: string,
+}
+
+// Those of a .tran's arguments; the step a thousandth of the stop time when it gives none, or 0
+// (LTspice's: it picks it).
+tran_times :: proc(args: string) -> (tm: Tran_Times, ok: bool) {
+	f := make([dynamic]string, context.temp_allocator)
+	for w in strings.fields(args, context.temp_allocator) do if lower(w) != "uic" && lower(w) != "startup" do append(&f, w)
+	if len(f) == 0 do return
+	tm.stop = f[1] if len(f) > 1 else f[0]
+	if len(f) > 1 do if v, num := parse_eng(f[0]); !num || v != 0 do return {f[0], f[1]}, true
+	tm.step = spice_tran_step(tm.stop)
+	if len(tm.step) == 0 do tm.step = tcat("{(", tm.stop, ")/1000}")
+	return tm, true
+}
+
 // The step of a .tran that gives none: a thousandth of its stop time (a number or {expression});
 // "" for another stop time.
 @(private = "file")
@@ -408,19 +416,10 @@ sim_is_ngspice :: proc(sim: ^Simulator_Def) -> bool {
 
 // What in a netlist only ngspice's PSpice compatibility mode reads (vendor models are mostly
 // written for PSpice): VSWITCH / ISWITCH models, TEMP in expressions, VALUE / TABLE / LAPLACE
-// sources. "" when there is none.
-pspice_feature :: proc(text: string, base_dir := "", depth := 0) -> string {
+// sources. "" when there is none. (Its .include'd files are in the text: inline_includes.)
+pspice_feature :: proc(text: string) -> string {
 	for l in spice_cards(text) {
 		low := lower(l)
-		// the files it .include's (their paths are absolute in a netlist Vspice wrote)
-		if p, inc := include_path(l, base_dir); inc {
-			if depth < 4 {
-				if t, ok := read_text(p, context.temp_allocator); ok {
-					if why := pspice_feature(t, dir_of(p), depth + 1); len(why) > 0 do return tcat(why, " in ", base_name(p))
-				}
-			}
-			continue
-		}
 		if strings.has_prefix(low, ".model") {
 			f := strings.fields(replace_parens(low), context.temp_allocator)
 			if len(f) >= 3 && (f[2] == "vswitch" || f[2] == "iswitch") do return tcat(upper(f[2]), " switch models")

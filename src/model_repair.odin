@@ -194,13 +194,7 @@ model_candidates :: proc(t_in: string) -> []string {
 	out := make([dynamic]string, context.temp_allocator)
 	if len(f) < 3 do return out[:]
 	if f[0][0] | 0x20 == 'x' {
-		// the last word before the parameters ("PARAMS: DELAY = 20N": "20N" is not the name)
-		last := ""
-		for k in 1 ..< len(f) {
-			if strings.contains_rune(f[k], '=') || lower(f[k]) == "params:" || (k + 1 < len(f) && f[k + 1] == "=") do break
-			last = f[k]
-		}
-		if len(last) > 0 do append(&out, lower(last))
+		if last := x_line_subckt(t); len(last) > 0 do append(&out, lower(last))
 		return out[:]
 	}
 	from := element_model_field(f[0][0])
@@ -214,20 +208,20 @@ model_candidates :: proc(t_in: string) -> []string {
 	return out[:]
 }
 
-// The model name a vendor's "*SRC=part;model;…" line gives a card or subcircuit ("" for none).
+// The part and the model a vendor's "*SRC=part;model;…" line above a card or subcircuit names
+// ("" for what it does not).
 @(private = "file")
-src_name :: proc(L: []Rline, start: int) -> string {
+src_names :: proc(L: []Rline, start: int) -> (part, model: string) {
 	for k := start - 1; k >= 0 && k >= start - 10; k -= 1 {
 		t := L[k].text
 		if len(t) == 0 do continue
 		if t[0] != '*' do break
 		if strings.has_prefix(upper(t), "*SRC=") {
 			f := strings.split(t[5:], ";", context.temp_allocator)
-			if len(f) >= 2 do return strings.trim_space(f[1])
-			return ""
+			return strings.trim_space(f[0]), strings.trim_space(f[1]) if len(f) >= 2 else ""
 		}
 	}
-	return ""
+	return
 }
 
 @(private = "file")
@@ -243,18 +237,7 @@ rcard_end :: proc(L: []Rline, k: int) -> int {return card_end(L, k, proc(l: Rlin
 
 // Token spans of a line: runs of anything but spaces, tabs and parentheses.
 @(private = "file")
-spans_of :: proc(s: string, from: int) -> [][2]int {
-	out := make([dynamic][2]int, context.temp_allocator)
-	i := from
-	for i < len(s) {
-		for i < len(s) && (s[i] == ' ' || s[i] == '\t' || s[i] == '(' || s[i] == ')') do i += 1
-		j := i
-		for j < len(s) && s[j] != ' ' && s[j] != '\t' && s[j] != '(' && s[j] != ')' do j += 1
-		if j > i do append(&out, [2]int{i, j})
-		i = j
-	}
-	return out[:]
-}
+spans_of :: proc(s: string, from: int) -> [][2]int {return word_spans(s, from, " \t()")}
 
 // Where the parameters of a card line start: after ".MODEL name type", or after the "+".
 @(private = "file")
@@ -294,8 +277,7 @@ model_repair :: proc(text: string, replacing := "") -> (fixed: string, rep: Repa
 			if drop[k] do continue
 			low := lower(l.text)
 			if strings.has_prefix(low, ".subckt") {
-				f := strings.fields(l.text, context.temp_allocator)
-				sub = f[1] if len(f) > 1 else ""
+				sub = card_name(l.text)
 			}
 			if strings.contains(low, "cdnenc") && len(sub) > 0 && !named[lower(sub)] {
 				named[lower(sub)] = true
@@ -335,8 +317,7 @@ repair_split :: proc(text: string, rep: ^Repair_Report) -> [dynamic]Rline {
 		if i == 0 do r = strings.trim_prefix(r, "\xef\xbb\xbf") // a UTF-8 byte-order mark
 		tt := strings.trim_space(r)
 		if lt := lower(tt); strings.has_prefix(lt, ".model") || strings.has_prefix(lt, ".subc") {
-			f := strings.fields(replace_parens(tt), context.temp_allocator)
-			part = f[1] if len(f) > 1 else ""
+			part = card_name(tt)
 		}
 		if len(tt) > 0 && tt[0] != '*' && tt[0] != ';' {
 			latin1 := !utf8.valid_string(r) && (strings.index_byte(r, 0xa0) >= 0 || strings.index_byte(r, 0xb5) >= 0)
@@ -377,8 +358,7 @@ repair_split :: proc(text: string, rep: ^Repair_Report) -> [dynamic]Rline {
 				k := -1
 				for kw in ([]string{" .subckt ", "\t.subckt ", " .model ", "\t.model "}) do if x := strings.index(lr, kw); x >= 0 && (k < 0 || x < k) do k = x
 				if k > 0 {
-					f := strings.fields(r[k:], context.temp_allocator)
-					part = f[1] if len(f) > 1 else part
+					if name := card_name(r[k:]); len(name) > 0 do part = name
 					add_item(rep, .Run_Together, i + 1, part, "")
 					append(&pre, Rline{strings.trim_right_space(r[:k]), i + 1})
 					append(&pre, Rline{strings.trim_space(r[k:]), i + 1})
@@ -418,13 +398,11 @@ repair_lines :: proc(pre: []Rline, rep: ^Repair_Report) -> [dynamic]Rline {
 		if lt := lower(t); strings.has_prefix(lt, ".subcket ") || strings.has_prefix(lt, ".subkt ") || strings.has_prefix(lt, ".subcircuit ") {
 			sp := strings.index_byte(t, ' ')
 			t = tcat(".SUBCKT", t[sp:])
-			f := strings.fields(t, context.temp_allocator)
-			part = f[1] if len(f) > 1 else ""
+			part = card_name(t)
 			add_item(rep, .Misspelt_Subckt, n, part, "")
 		}
 		if lt := lower(t); strings.has_prefix(lt, ".model") || strings.has_prefix(lt, ".subckt") {
-			f := strings.fields(replace_parens(t), context.temp_allocator)
-			part = f[1] if len(f) > 1 else ""
+			part = card_name(t)
 		}
 		if strings.has_prefix(t, ";") {
 			add_item(rep, .Comment_Semicolon, n, part, "")
@@ -590,8 +568,7 @@ repair_subckt_ends :: proc(L: []Rline, rep: ^Repair_Report) -> [dynamic]Rline {
 					x := L[k].text
 					if element_like(with_cont(L, k)) do last = k
 					else if strings.has_prefix(lower(x), ".model") {
-						f := strings.fields(replace_parens(x), context.temp_allocator)
-						if len(f) >= 2 && refs[lower(f[1])] do last = k
+						if refs[lower(card_name(x))] do last = k
 					}
 				}
 				for last + 1 < j && strings.has_prefix(L[last + 1].text, "+") do last += 1
@@ -612,8 +589,7 @@ repair_subckt_ends :: proc(L: []Rline, rep: ^Repair_Report) -> [dynamic]Rline {
 					last = m
 					for last + 1 < j && strings.has_prefix(L[last + 1].text, "+") do last += 1
 				}
-				f := strings.fields(t, context.temp_allocator)
-				add_item(rep, .Missing_Ends, L[i].n, f[1] if len(f) > 1 else "", "")
+				add_item(rep, .Missing_Ends, L[i].n, card_name(t), "")
 			}
 			for k in i ..= min(last, len(L) - 1) {
 				if is_body_text(L[k].text) && (enc[k] || !element_like(with_cont(L, k)) || pin_label_line(L[k].text)) do label(rep, &out, L[k], enc[k])
@@ -717,8 +693,7 @@ repair_models_after_ends :: proc(L: []Rline, rep: ^Repair_Report) -> [dynamic]Rl
 		if strings.has_prefix(lw, ".subckt") do d += 1
 		else if strings.has_prefix(lw, ".ends") do d = max(0, d - 1)
 		else if d == 0 && strings.has_prefix(lw, ".model") {
-			f := strings.fields(replace_parens(l.text), context.temp_allocator)
-			if len(f) > 1 do count[lower(f[1])] += 1
+			if name := card_name(l.text); len(name) > 0 do count[lower(name)] += 1
 		}
 	}
 	moved := make(map[int]bool)
@@ -735,8 +710,7 @@ repair_models_after_ends :: proc(L: []Rline, rep: ^Repair_Report) -> [dynamic]Rl
 			if d == 1 {
 				clear(&refs)
 				clear(&here)
-				f := strings.fields(L[k].text, context.temp_allocator)
-				sub = f[1] if len(f) > 1 else ""
+				sub = card_name(L[k].text)
 			}
 		} else if strings.has_prefix(lw, ".ends") {
 			d = max(0, d - 1)
@@ -759,8 +733,7 @@ repair_models_after_ends :: proc(L: []Rline, rep: ^Repair_Report) -> [dynamic]Rl
 		} else if d >= 1 {
 			if t := with_cont(L, k); element_like(t) do for c in model_candidates(t) do refs[c] = true
 			else if strings.has_prefix(lw, ".model") {
-				f := strings.fields(replace_parens(L[k].text), context.temp_allocator)
-				if len(f) > 1 do here[lower(f[1])] = true
+				if name := card_name(L[k].text); len(name) > 0 do here[lower(name)] = true
 			}
 		}
 		append(&out, L[k])
@@ -944,6 +917,8 @@ card_duplicate_params :: proc(card: []Rline, name: string, rep: ^Repair_Report) 
 			eq := strings.index_byte(tok, '=')
 			if eq <= 0 || eq == len(tok) - 1 do continue
 			key := upper(tok[:eq])
+			// a tolerance is of the parameter before it, each its own: "BF=100 DEV=50% IS=1f DEV=10%"
+			if tol, _, _ := strings.partition(key, "/"); tol == "DEV" || tol == "LOT" do continue // (DEV/GAUSS=…)
 			append(&occ, Occ{ci, s[0], s[1], key})
 			count[key] += 1
 		}
@@ -983,8 +958,7 @@ repair_blocks :: proc(L: []Rline, rep: ^Repair_Report) -> ([dynamic]Card_Block, 
 					strings.write_byte(&kb, ' ')
 				}
 			}
-			f := strings.fields(replace_parens(L[i].text), context.temp_allocator)
-			append(&blocks, Card_Block{i, e, f[1] if len(f) > 1 else "", strings.to_string(kb)})
+			append(&blocks, Card_Block{i, e, card_name(L[i].text), strings.to_string(kb)})
 			i = e
 			continue
 		}
@@ -1009,18 +983,8 @@ repair_blocks :: proc(L: []Rline, rep: ^Repair_Report) -> ([dynamic]Card_Block, 
 		case "D", "NPN", "PNP", "NMOS", "PMOS", "NJF", "PJF":
 		case: continue
 		}
-		part := ""
-		for k := b.start - 1; k >= 0 && k >= b.start - 10; k -= 1 {
-			x := L[k].text
-			if len(x) == 0 do continue
-			if x[0] != '*' do break
-			if strings.has_prefix(upper(x), "*SRC=") {
-				g := strings.split(x[5:], ";", context.temp_allocator)
-				if len(g) >= 2 && len(strings.trim_space(g[1])) > 0 do part = strings.trim_space(g[1])
-				else do part = strings.trim_space(g[0])
-				break
-			}
-		}
+		part, model := src_names(L, b.start)
+		if len(model) > 0 do part = model
 		if len(part) == 0 || top[lower(part)] do continue
 		L[b.start].text = tcat(t[:at], part, " ", t[at:])
 		add_item(rep, .Missing_Model_Name, L[b.start].n, part, tcat("was .MODEL ", f[1]))
@@ -1035,7 +999,7 @@ repair_blocks :: proc(L: []Rline, rep: ^Repair_Report) -> ([dynamic]Card_Block, 
 		defined[n] = true
 		if fi, ok := first[n]; ok {
 			// a copy's name over another part's description: the name the description gives
-			if nn := src_name(L[:], b.start); len(nn) > 0 && !strings.equal_fold(nn, b.name) && !top[lower(nn)] {
+			if _, nn := src_names(L, b.start); len(nn) > 0 && !strings.equal_fold(nn, b.name) && !top[lower(nn)] {
 				rename_block(L, b, nn)
 				add_item(rep, .Name_From_Src, L[b.start].n, b.name, tcat("now ", nn))
 				top[lower(nn)] = true
@@ -1097,16 +1061,12 @@ repair_blocks :: proc(L: []Rline, rep: ^Repair_Report) -> ([dynamic]Card_Block, 
 	return blocks, drop
 }
 
-// A card's name on its first line (and on its .ENDS) as nn.
+// A card's name on its first line (and on its .ENDS) as nn (card_named).
 @(private = "file")
 rename_block :: proc(L: []Rline, b: Card_Block, nn: string) {
-	t := L[b.start].text
-	k := strings.index(t, b.name)
-	if k < 0 do return
-	L[b.start].text = tcat(t[:k], nn, t[k + len(b.name):])
-	if e := L[b.end - 1].text; strings.has_prefix(lower(e), ".ends") {
-		if k = strings.index(e, b.name); k > 0 do L[b.end - 1].text = tcat(e[:k], nn, e[k + len(b.name):])
-	}
+	texts := make([dynamic]string)
+	for l in L[b.start:b.end] do append(&texts, l.text)
+	for t, k in strings.split(card_named(strings.join(texts[:], "\n"), nn), "\n") do L[b.start + k].text = t
 }
 
 // "N" for a subcircuit whose MOSFET models are all NMOS, "P" for all PMOS, else "".
@@ -1137,9 +1097,7 @@ repair_numeric_names :: proc(L: []Rline, blocks: []Card_Block, drop: map[int]boo
 		defined[lower(nn)] = true
 		renamed[lower(b.name)] = nn
 		add_item(rep, .Numeric_Name, L[b.start].n, b.name, tcat("now ", nn))
-		t := L[b.start].text
-		k := strings.index(t, b.name)
-		L[b.start].text = tcat(t[:k], nn, t[k + len(b.name):])
+		rename_block(L, b, nn)
 		b.name = nn
 	}
 	if len(renamed) > 0 {
@@ -1175,8 +1133,7 @@ repair_undefined :: proc(L: []Rline, blocks: []Card_Block, drop: map[int]bool, r
 	}
 	for li := 0; li < len(L); li += 1 {
 		if !strings.has_prefix(lower(L[li].text), ".subckt") || drop[li] do continue
-		f := strings.fields(L[li].text, context.temp_allocator)
-		sub := f[1] if len(f) > 1 else ""
+		sub := card_name(L[li].text)
 		e := li + 1
 		for e < len(L) && !strings.has_prefix(lower(L[e].text), ".ends") do e += 1
 		Local :: struct {name, typ: string}
@@ -1251,8 +1208,7 @@ repair_lt_functions :: proc(L: []Rline, drop: map[int]bool, rep: ^Repair_Report)
 		if digital do continue
 		low := lower(l.text)
 		if strings.has_prefix(low, ".subckt") {
-			f := strings.fields(l.text, context.temp_allocator)
-			sub = f[1] if len(f) > 1 else ""
+			sub = card_name(l.text)
 		} else if strings.has_prefix(low, ".ends") do sub = ""
 		for u in lt_funcs_used([]string{l.text}, funcs, sub) {
 			el := strings.fields(l.text, context.temp_allocator)[0]

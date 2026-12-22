@@ -75,8 +75,7 @@ symbol_index_begin :: proc() -> Symbol_Index {
 		f := strings.split(line, "\t", context.temp_allocator)
 		switch {
 		case len(f) == 4 && f[0] == "F":
-			size, _ := strconv.parse_i64(f[2])
-			mt, _ := strconv.parse_i64(f[3])
+			size, mt := index_file_fields(f)
 			sx.old[f[1]] = Sym_Index_File{path = f[1], size = size, mtime = mt, entries = make([dynamic]Sym_Index_Entry, context.temp_allocator)}
 			cur = &sx.old[f[1]]
 		case len(f) == 12 && f[0] == "S" && cur != nil:
@@ -90,15 +89,6 @@ symbol_index_begin :: proc() -> Symbol_Index {
 	return sx
 }
 
-@(private = "file")
-sym_field :: proc(s: string) -> string {
-	if strings.index_any(s, "\t\n\r") < 0 do return s
-	r, _ := strings.replace_all(s, "\t", " ", context.temp_allocator)
-	r, _ = strings.replace_all(r, "\r", " ", context.temp_allocator)
-	r, _ = strings.replace_all(r, "\n", " ", context.temp_allocator)
-	return r
-}
-
 // The index written again when a file was read in full, or one is gone.
 symbol_index_end :: proc(sx: ^Symbol_Index) {
 	changed := len(sx.files) != len(sx.old)
@@ -109,13 +99,9 @@ symbol_index_end :: proc(sx: ^Symbol_Index) {
 	strings.write_byte(&b, '\n')
 	for f in sx.files {
 		if !f.indexed do continue
-		strings.write_string(&b, tcat("F\t", sym_field(f.path), "\t"))
-		strings.write_i64(&b, f.size)
-		strings.write_byte(&b, '\t')
-		strings.write_i64(&b, f.mtime)
-		strings.write_byte(&b, '\n')
+		index_file_line(&b, f.path, f.size, f.mtime)
 		for e in f.entries {
-			strings.write_string(&b, tcat("S\t", sym_field(e.name), "\t", sym_field(e.desc), "\t", sym_field(e.category), "\t", sym_field(e.prefix), "\t", sym_field(e.key), "\t", sym_field(e.value), "\t", itoa(int(e.kind)), "\t", itoa(e.at[0]), "\t", itoa(e.at[1]), "\t", itoa(e.pins), "\t", sym_field(e.models), "\n"))
+			strings.write_string(&b, tcat("S\t", tsv_field(e.name), "\t", tsv_field(e.desc), "\t", tsv_field(e.category), "\t", tsv_field(e.prefix), "\t", tsv_field(e.key), "\t", tsv_field(e.value), "\t", itoa(int(e.kind)), "\t", itoa(e.at[0]), "\t", itoa(e.at[1]), "\t", itoa(e.pins), "\t", tsv_field(e.models), "\n"))
 		}
 	}
 	os.make_directory_all(state_dir())
@@ -125,8 +111,7 @@ symbol_index_end :: proc(sx: ^Symbol_Index) {
 // The symbols of a file into the library: from the index when the file is unchanged, else
 // read. False when it cannot be read.
 symbols_add_file :: proc(path: string, sx: ^Symbol_Index) -> bool {
-	size, mtime: i64 = -1, -1
-	if fi, err := os.stat(path, context.temp_allocator); err == nil do size, mtime = fi.size, fi.modification_time._nsec
+	size, mtime := file_size_time(path)
 	f := Sym_Index_File{path = path, size = size, mtime = mtime, entries = make([dynamic]Sym_Index_Entry, context.temp_allocator)}
 	if ix, ok := sx.old[path]; ok && ix.size == size && ix.mtime == mtime && size >= 0 {
 		for e in ix.entries {

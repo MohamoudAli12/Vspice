@@ -1,0 +1,50 @@
+# Small circuits with their answer, run on each simulator (cli_test.sh): what SPICE texts mean
+# must be the same on all of them.  name | trace | its last value | the directive's lines | R1
+# V1 (5 V) feeds the net in. With the last field, R1 of that value goes from in to out and R2 (1k)
+# from out to ground. Lines are separated by \n; nothing is escaped otherwise.
+temp port|V(out)|1.6667|Rl in 0 1k\n.op\n.subckt TP A TEMP\nR1 A TEMP 1k\nR2 TEMP 0 1k\nE9 Z 0 VALUE {V(TEMP)*2}\nR9 Z 0 1k\n.ends\nX1 in out TP\nRx out 0 1k|
+temp param|V(out)|1.25|Rl in 0 1k\n.op\n.subckt TP A B PARAMS: TEMP=1k\nR1 A B {TEMP}\n.ends\n.subckt TQ A B\nX1 A B TP PARAMS: TEMP = 3k\n.ends\nX1 in out TQ\nRx out 0 1k|
+vswitch vt vh|V(out)|0.005|Rl in 0 1k\n.op\n.model SM VSWITCH(VT=2.5 VH=0.1 RON=1 ROFF=1meg)\nVc c 0 2\nS1 in out c 0 SM\nRx out 0 1k|
+sw no roff|V(out)|5e-05|Rl in 0 1k\n.op\n.model SM SW(VT=2.5 RON=1)\nVc c 0 1\nS1 in out c 0 SM\nRx out 0 10meg|
+diode digit area|V(out)|0.574|Rl in 0 1k\n.op\n.model 1N9 D(IS=1e-14)\n.subckt DD a\nD1 a 0 1N9 100\n.ends\nR1 in out 1k\nX1 out DD|
+gnd port|V(out)|3.33333|Rl in 0 1k\n.op\n.subckt GP a gnd\nR1 a gnd 1k\n.ends\nR1 in out 1k\nX1 out m GP\nR2 m 0 1k|
+gnd inner|V(out)|2.5|Rl in 0 1k\n.op\n.subckt GQ a\nR1 a gnd 1k\n.ends\nR1 in out 1k\nX1 out GQ|
+gnd top|V(out)|2.5|Rl in 0 1k\n.op\nR1 in out 1k\nR2 out GND 1k|
+gnd expr|V(out)|10|Rl in 0 1k\n.op\nB1 out GND V=V(in,gnd)*2\nR2 out 0 1k|
+rcl tc plus|V(out)|1.6667|Rl in 0 1k\n.op\n.subckt Q1 a b\nR1 a b 1k\n+ TC=0.01,0\n.ends\nX1 in out Q1\nR2 out 0 1k\n.temp 127|
+self param suffix|V(out)|2.5|Rl in 0 1k\n.op\n.param B=2k AB=1\n.subckt SS a b PARAMS: AB=1 B={B}\nR1 a b {B}\n.ends\nX1 in out SS PARAMS: AB=3\nR2 out 0 2k|
+self spaced|V(out)|2.5|Rl in 0 1k\n.op\n.param B=2k\n.subckt SS a b PARAMS: AB = 1 B = {B}\nR1 a b {B}\n.ends\nX1 in out SS PARAMS: AB = 3\nR2 out 0 2k|
+pi second|V(out)|1.25|Rl in 0 1k\n.op\n.param a=1 pi=3k\nR1 in out {pi}\nR2 out 0 1k|
+m param|V(out)|1.25|Rl in 0 1k\n.op\n.subckt SS a b PARAMS: M=3k\nR1 a b {M}\n.ends\nX1 in out SS\nR2 out 0 1k|
+dollar comment|V(out)|2.5|Rl in 0 1k\n.op\nR1 in out 1k $ top\nR2 out 0 1k ; bottom|
+dollar port|V(out)|2.5|Rl in 0 1k\n.op\n.subckt DP $N_1 b\nR1 $N_1 b 1k\n.ends\nX1 in out DP\nR2 out 0 1k|
+ic_neg|V(out)|2.003|V2 q 0 0\nR1 in out 1k\nC1 0 out 1n IC={1-3}\n.tran 1n 1n uic|
+ic_sub|V(out)|1.004|.subckt s a b PARAMS: X=1\nR1 a b 1k\nC1 0 b 1n IC={X-3}\n.ends\nX1 in out s PARAMS: X=2\n.tran 1n 1n uic|
+dcres|V(out)|1|R1 in out 1k\nR2 out 0 1k\n.dc R1 1k 4k 1k|
+dctemp|V(out)|1.8315|R1 in out 1k TC=0.01\nR2 out 0 1k\n.dc TEMP 0 100 50|
+global|V(out)|1.66667|.global vdd\nRv in vdd 1k\n.subckt s o\nR1 vdd o 1k\n.ends\nX1 out s\nR2 out 0 1k\n.op|
+sin3|V(a)|1|V2 a 0 SIN(1 2)\nRa a 0 1k\n.tran 1u 50u 0 100n|
+exp4|V(a)|-0.000277|V2 a 0 EXP(0 5 1u 5u)\nRa a 0 1k\n.tran 1u 50u 0 100n|
+exp6|V(a)|0.03369|V2 a 0 EXP(0 5 {2u*2} 1u {20u+5u} 5u)\nRa a 0 1k\n.tran 1u 50u 0 100n|
+pwlpar|V(a)|2|V2 a 0 PWL((0,0) (10u,5) (50u,2))\nRa a 0 1k\n.tran 1u 50u 0 100n|
+pwlpar2|V(a)|2|V2 a 0 PWL ( 0,0 10u,5 50u,2 )\nRa a 0 1k\n.tran 1u 50u 0 100n|
+sffm|V(a)|0.70938|V2 a 0 SFFM(0 1 100k 5 10k)\nRa a 0 1k\n.tran 1u 52.5u 0 100n|
+bcomment|V(out)|10|B1 out 0 V=V(in)*2 ; twice\nR3 out 0 1k\n.op|
+params_sp|V(out)|2.5|.param a = 2 , b={a*2}\nR1 in out {b*1k}\nR2 out 0 4k\n.op|
+mult|V(out)|3.3333|R1 in out 1k m=2\nR2 out 0 1k\n.op|
+rbeh|V(out)|2.5|R1 in out R={1k*V(in)}\nR2 out 0 5k\n.op|
+acbare|V(a)|2|V2 a 0 DC 2 AC\nRa a 0 1k\n.tran 1u 50u 0 100n|
+a source at 0|V(out)|0|V2 a 0 1\nR1 a 0 1k\nR3 in out 1k\nH1 out 0 POLY(1) V2 0 0\n.op|
+value 4k7|V(out)|0.877193|.op|4k7
+value 1R5|V(out)|4.992511|.op|1R5
+value 0R1|V(out)|4.9995|.op|0R1
+value 1kΩ|V(out)|2.5|.op|1kΩ
+value 1K|V(out)|2.5|.op|1K
+value 1meg|V(out)|0.004995005|.op|1meg
+value 1MEG|V(out)|0.004995005|.op|1MEG
+value 100m|V(out)|4.9995|.op|100m
+value {2*1k}|V(out)|1.666667|.op|{2*1k}
+value R=1k|V(out)|2.5|.op|R=1k
+value 1k ; top|V(out)|2.5|.op|1k ; top
+value 2k $ top|V(out)|1.666667|.op|2k $ top
+value 1k7 tol=1|V(out)|1.851852|.op|1k7 tol=1

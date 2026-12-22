@@ -120,17 +120,16 @@ fra_parse :: proc(args: string) -> (c: Fra_Config, err: string) {
 	case c.cycles < 1: return c, "cycles= must be at least 1 (the periods measured at each frequency)"
 	}
 	fs := make([dynamic]f64, context.temp_allocator)
+	span := math.log10(f2 / f1) if mode == "dec" else math.log2(f2 / f1)
+	count := max(math.floor(per), 2) if mode == "lin" else math.floor(span * per + 1e-9) + 1
+	if !(count <= FRA_MAX) do return c, fmt.tprintf("%.6g frequencies, more than the %d allowed. %s", count, FRA_MAX, FRA_CORRECT)
+	n := int(count)
 	switch mode {
-	case "lin":
-		n := max(int(per), 2)
-		for i in 0 ..< n do append(&fs, f1 + (f2 - f1) * f64(i) / f64(n - 1))
+	case "lin": for i in 0 ..< n do append(&fs, f1 + (f2 - f1) * f64(i) / f64(n - 1))
 	case:
-		span := math.log10(f2 / f1) if mode == "dec" else math.log2(f2 / f1)
-		n := int(math.floor(span * per + 1e-9)) + 1
 		for i in 0 ..< n do append(&fs, f1 * math.pow(f64(10 if mode == "dec" else 2), f64(i) / per))
 		if fs[len(fs) - 1] < f2 * (1 - 1e-9) do append(&fs, f2)
 	}
-	if len(fs) > FRA_MAX do return c, fmt.tprintf("%d frequencies, more than the %d allowed. %s", len(fs), FRA_MAX, FRA_CORRECT)
 	c.freqs = fs[:]
 	return c, ""
 }
@@ -138,15 +137,9 @@ fra_parse :: proc(args: string) -> (c: Fra_Config, err: string) {
 // The stop time of the schematic's first .tran, or 0.
 @(private = "file")
 tran_stop_time :: proc(s: ^Schematic, sim: ^Simulator_Def) -> f64 {
-	for l in directive_lines(s, sim) {
-		if directive_cmd(l) != ".tran" do continue
-		pos := make([dynamic]f64, context.temp_allocator)
-		for w in strings.fields(l, context.temp_allocator)[1:] {
-			if v, ok := parse_eng(w); ok do append(&pos, v)
-			else do break
-		}
-		if len(pos) == 1 do return pos[0]
-		if len(pos) >= 2 do return pos[1]
+	for args in card_lines(s, sim, ".tran") do if tm, ok := tran_times(args); ok {
+		stop, _ := parse_eng(tm.stop)
+		return stop
 	}
 	return 0
 }
@@ -159,9 +152,7 @@ fra_schematic :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, point: i
 	for &c, i in s.comps do if is_fra_symbol(symbol_find(c.sym)) do append(&idx, i)
 	lines := card_lines(s, sim, ".fra")
 	if len(idx) == 0 && len(lines) == 0 do return s
-	sw := new_clone(s^, context.temp_allocator)
-	sw.comps = make([dynamic]Comp, len(s.comps), context.temp_allocator)
-	copy(sw.comps[:], s.comps[:])
+	sw := sch_draft(s)
 	for i in idx do sw.comps[i].value = "0"
 	if len(lines) == 0 do return sw
 	nl.has_fra = true
@@ -200,11 +191,14 @@ fra_schematic :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, point: i
 			continue
 		}
 		kept := make([dynamic]string, context.temp_allocator)
-		for l, n in split_lines(t.text) {
+		text_lines := split_lines(t.text)
+		for n := 0; n < len(text_lines); n += 1 {
+			l := text_lines[n]
 			cmd := directive_cmd(l)
 			if n > 0 || !strings.has_prefix(strings.trim_space(l), "#") {
 				if is_analysis_cmd(cmd) || cmd == ".four" {
 					if cmd != ".tran" do add_unique(&dropped, cmd)
+					n = card_end(text_lines, n, proc(l: string) -> string {return strings.trim_space(l)}) - 1 // its "+" lines too
 					continue
 				}
 			}

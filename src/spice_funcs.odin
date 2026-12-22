@@ -215,18 +215,6 @@ expr_funcs_rewritten :: proc(e: string, target: Func_Target, own: map[string]boo
 	return out
 }
 
-// Whether a netlist uses a function Vspice rewrites for this simulator (and not its own .func of
-// that name).
-funcs_to_rewrite :: proc(cards: []string, target: Func_Target) -> bool {
-	own := defined_funcs(cards)
-	for c in cards {
-		if strings.has_prefix(c, "*") do continue
-		low := lower(c)
-		if expr_funcs_rewritten(low, target, own) != low do return true
-	}
-	return false
-}
-
 // The netlist's expressions in the simulator's functions (ngspice or Xyce: expr_funcs_rewritten),
 // and for Xyce a B source's expression with a ternary in braces (Xyce reads ?: only there), its
 // ":" spaced (Xyce reads "a?b:c" with b a parameter as a name b:c).
@@ -404,15 +392,8 @@ operand_end :: proc(e: string, j: int) -> int {
 	c := e[j]
 	switch {
 	case (c >= '0' && c <= '9') || c == '.':
-		for k < len(e) && ((e[k] >= '0' && e[k] <= '9') || e[k] == '.') do k += 1
-		if k + 1 < len(e) && (e[k] == 'e' || e[k] == 'E') {
-			s := k + 1
-			if e[s] == '+' || e[s] == '-' do s += 1
-			if s < len(e) && e[s] >= '0' && e[s] <= '9' {
-				k = s
-				for k < len(e) && e[k] >= '0' && e[k] <= '9' do k += 1
-			}
-		}
+		n, _ := scan_number(e[k:])
+		k += max(n, 1)
 		for k < len(e) && is_ident_char(e[k]) do k += 1 // a scale factor: 2k, 5meg
 		return k
 	case is_ident_start(c):

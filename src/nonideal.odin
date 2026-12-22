@@ -211,7 +211,7 @@ nonideal_params :: proc(sym: ^Symbol, subckt := false) -> []Nonideal {
 nonideal_value :: proc(c: ^Comp, key: string) -> (string, bool) {
 	v := strings.trim_space(comp_attr(c, key))
 	if len(v) == 0 do return "", false
-	if x, ok := parse_eng(v); ok && x == 0 do return "", false
+	if x, ok := number_alone(v); ok && x == 0 do return "", false // ("0,05" and "0R05" are not 0)
 	return v, true
 }
 
@@ -259,7 +259,7 @@ nonideal_wrap :: proc(nl: ^Netlist, c: ^Comp, sym: ^Symbol, nodes: []string, sub
 	}
 	if len(set) == 0 do return
 	b := strings.builder_make(context.temp_allocator)
-	lref := lower(c.ref)
+	lref := sanitize(c.ref)
 	two := len(sym.pins) == 2
 	outer := slice.clone(nodes, context.temp_allocator)
 	// SPICE: 0 V sources that measure the currents at the pins, as on a real part (VACASK has
@@ -278,31 +278,39 @@ nonideal_wrap :: proc(nl: ^Netlist, c: ^Comp, sym: ^Symbol, nodes: []string, sub
 			model, param, sym := "vspice_r", "r", "res"
 			if kind == 'L' do model, param, sym = "vspice_l", "l", "ind"
 			if kind == 'C' do model, param, sym = "vspice_c", "c", "cap"
-			fmt.sbprintf(b, "%c%s_%s (%s %s) %s %s=%s\n", kind + ('a' - 'A'), lower(ref), key, n1, n2, model, param, vacask_value(val))
+			fmt.sbprintf(b, "%c%s_%s (%s %s) %s %s=%s\n", kind + ('a' - 'A'), sanitize(ref), key, n1, n2, model, param, vacask_value(val))
 			if needs != nil do append(needs, sym)
 		} else {
 			fmt.sbprintf(b, "%c%s_%s %s %s %s\n", kind, ref, key, n1, n2, val)
 		}
+	}
+	// a field's value as a part of that kind has it ("0R05")
+	element_value :: proc(nl: ^Netlist, c: ^Comp, p: Nonideal, kind: u8, vacask: bool) -> string {
+		v, _ := nonideal_value(c, p.key)
+		x, _, err := passive_value(kind | 0x20, v, vacask)
+		if len(err) > 0 do append(&nl.errors, fmt.tprintf("%s, %s: %s", c.ref, in_sentence(p.label), err))
+		return x
 	}
 	// the series chain from each pin to the element
 	inner := slice.clone(outer, context.temp_allocator)
 	count := make([]int, len(sym.pins), context.temp_allocator)
 	for p in set {
 		if p.role != .Series_R && p.role != .Series_L do continue
-		v, _ := nonideal_value(c, p.key)
+		kind: u8 = 'R' if p.role == .Series_R else 'L'
+		v := element_value(nl, c, p, kind, vacask)
 		k, _ := nonideal_pins(sym, p)
 		count[k] += 1
 		nx := fmt.tprintf("n_%s_%d", lref, count[k]) if two else fmt.tprintf("n_%s_%s_%d", lref, lower(sanitize(sym.pins[k].name)), count[k])
-		elem(&b, 'R' if p.role == .Series_R else 'L', c.ref, p.key, inner[k], nx, v, vacask, needs)
+		elem(&b, kind, c.ref, p.key, inner[k], nx, v, vacask, needs)
 		inner[k] = nx
 	}
 	for p in set {
 		v, _ := nonideal_value(c, p.key)
 		i, j := nonideal_pins(sym, p)
 		#partial switch p.role {
-		case .Shunt_R: elem(&b, 'R', c.ref, p.key, inner[i], inner[j], v, vacask, needs)
-		case .Parallel_R: elem(&b, 'R', c.ref, p.key, outer[i], outer[j], v, vacask, needs)
-		case .Parallel_C: elem(&b, 'C', c.ref, p.key, outer[i], outer[j], v, vacask, needs)
+		case .Shunt_R: elem(&b, 'R', c.ref, p.key, inner[i], inner[j], element_value(nl, c, p, 'R', vacask), vacask, needs)
+		case .Parallel_R: elem(&b, 'R', c.ref, p.key, outer[i], outer[j], element_value(nl, c, p, 'R', vacask), vacask, needs)
+		case .Parallel_C: elem(&b, 'C', c.ref, p.key, outer[i], outer[j], element_value(nl, c, p, 'C', vacask), vacask, needs)
 		case .Temp_R:
 			x, ok := parse_eng(v)
 			if !ok do append(&nl.errors, not_a_number(c, p, v))
@@ -340,7 +348,7 @@ nonideal_element :: proc(c: ^Comp, sym: ^Symbol, p: Nonideal, v: string, nodes: 
 	limit, ok := parse_eng(v)
 	if !ok || limit <= 0 do return "", fmt.tprintf("%s: the %s \"%s\" is not a number above 0", c.ref, in_sentence(p.label), v)
 	b := strings.builder_make(context.temp_allocator)
-	lref := lower(c.ref)
+	lref := sanitize(c.ref)
 	derivative :: proc(b: ^strings.Builder, ref, lref, expr: string, at_rest: f64) {
 		write_charge_sense(b, tcat(ref, "_x"), tcat("n_", lref, "_x"), tcat("n_", lref, "_dx"), expr, at_rest, 12)
 	}
@@ -403,8 +411,7 @@ nonideal_element :: proc(c: ^Comp, sym: ^Symbol, p: Nonideal, v: string, nodes: 
 	return strings.trim_right_space(strings.to_string(b)), ""
 }
 
-// Compares the parts' ratings with the run's results (transient, DC sweep, operating
-// point) and adds a warning for each one exceeded.
+// A rating of a part, and what the run is measured by for it.
 @(private = "file")
 Rating_Check :: struct {
 	ref, label, expr, unit, what: string,
@@ -460,6 +467,8 @@ ratings_load :: proc(r: ^Run, sch: ^Schematic, sim: ^Simulator_Def) -> bool {
 	return all
 }
 
+// Compares the parts' ratings with the run's results (transient, DC sweep, operating
+// point) and adds a warning for each one exceeded.
 ratings_check :: proc(r: ^Run, sch: ^Schematic, sim: ^Simulator_Def) {
 	if len(r.plots) == 0 do return
 	checks := rating_checks(r, sch, true)

@@ -30,7 +30,6 @@ Editor_Tab :: struct {
 	active:  bool, // open (its tab is there)
 	shown:   bool, // its tab is the current one (the schematic tabs stay beside it)
 	dirty:   bool,
-	confirm: string, // an action waiting for a second click: "replace" … (a literal)
 	msg:     string, // the editor's message (heap)
 	msg_err: bool,
 }
@@ -142,6 +141,13 @@ bar_button :: proc(r: ^Rect, id, label: string, right := false, enabled := true,
 	w := text_w(label) + 24
 	b := cut_right(r, w) if right else cut_left(r, w)
 	return tool_button(id, r_inset(b, 3), label, enabled, selected, tip, col)
+}
+
+// The bar's background, and its left margin.
+editor_bar_begin :: proc(r: ^Rect) {
+	fill(r^, th.bar)
+	line(r.x, r.y + r.h - 1, r.x + r.w, r.y + r.h - 1, th.border)
+	cut_left(r, 6)
 }
 
 // The bar's right end, the same in every editor: Close, Save.

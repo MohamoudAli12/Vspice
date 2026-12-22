@@ -224,7 +224,7 @@ draw_inline_edit :: proc(d: ^Doc, v: View, over: bool, msnap: P) {
 		old := c.value if in_.field == 2 else c.ref
 		if ns != old && (len(ns) > 0 || in_.field == 2) {
 			doc_push_undo(d)
-			if in_.field == 2 do set_str(&c.value, ns)
+			if in_.field == 2 do comp_set_value(c, ns)
 			else do set_str(&c.ref, ns)
 		}
 		in_.field = 0
@@ -426,6 +426,18 @@ sel_count :: proc(s: ^Schematic) -> int {
 	return n
 }
 
+// Whether the item is still there (an index kept from an earlier frame).
+hit_valid :: proc(s: ^Schematic, h: Hit) -> bool {
+	switch h.kind {
+	case .Comp: return h.idx < len(s.comps)
+	case .Wire: return h.idx < len(s.wires)
+	case .Flag: return h.idx < len(s.flags)
+	case .Text: return h.idx < len(s.texts)
+	case .None:
+	}
+	return true
+}
+
 hit_selected :: proc(s: ^Schematic, h: Hit) -> bool {
 	switch h.kind {
 	case .Comp: return s.comps[h.idx].sel
@@ -488,12 +500,16 @@ sch_copy_full :: proc(s: ^Schematic) -> Schematic {
 	for t in s.texts do append(&r.texts, Text{pos = t.pos, text = strings.clone(t.text), directive = t.directive, sel = t.sel})
 	r.simulator = strings.clone(s.simulator)
 	r.waves = strings.clone(s.waves)
+	embedded_copy(&r, s)
 	return r
 }
 
 sch_copy :: proc(d: ^Doc) {
 	if sel_count(&d.sch) == 0 do return
 	sel := sch_selection(&d.sch)
+	// with the copies the selected parts need: another schematic, or computer, may lack them
+	embedded_copy(&sel, &d.sch)
+	sch_embed(&sel, dir_of(d.path))
 	text := sch_to_edn(&sel)
 	sch_free(&sel)
 	set_str(&app.clipboard, text)
@@ -511,6 +527,7 @@ sch_paste_start :: proc(d: ^Doc, fallback: string) {
 	}
 	sch_free(&d.paste)
 	d.paste = s
+	register_embedded_symbols(&d.paste, d.path)
 	lo, hi, _ := sch_bounds(&s)
 	d.paste_anchor = snap_to((lo + hi) / 2, S.grid)
 	tool_set(d, .Paste)
@@ -737,7 +754,19 @@ draw_schematic :: proc(d: ^Doc, r: Rect) {
 	if over && (d.tool == .Probe || S.highlight_net && ui.alt) do hover_net = net_at(d, v, &ni, m)
 	if d.tool == .Probe && hover_net >= 0 do hit = {}
 	paint_schematic(d, v, &ni, hit, hover_net, true)
+	n_texts := len(s.texts)
 	draw_inline_edit(d, v, over, msnap)
+	// an emptied text is gone: what is under the mouse, found before, may be another one now
+	if len(s.texts) != n_texts do hit = sch_hit(d, v, m) if hit.kind != .None else Hit{}
+	// op voltage of the net under the mouse (before the tools: they change the wires ni is of)
+	if over && d.drag.kind == .None && op_shown(d) {
+		n := hover_net if hover_net >= 0 else net_at(d, v, &ni, m)
+		if n >= 0 {
+			name := ni.names[n]
+			if o, ok := op_voltage(&d.run, name); ok do tooltip(id_of(tcat("op.", name)), fmt.tprintf("%s = %s", o.expr, fmt_eng(o.value, o.unit, 5)))
+			else if name == "0" do tooltip(id_of("op.0"), "ground (0 V)")
+		}
+	}
 
 	// --- tools
 	if !over && d.drag.kind == .None {
@@ -750,15 +779,6 @@ draw_schematic :: proc(d: ^Doc, r: Rect) {
 	case .Place: interact_place(d, v, msnap, mp, over)
 	case .Paste: interact_paste(d, v, msnap, over)
 	case .Probe: interact_probe(d, v, &ni, hit, hover_net, over)
-	}
-	// op voltage of the net under the mouse
-	if over && d.drag.kind == .None && op_shown(d) {
-		n := hover_net if hover_net >= 0 else net_at(d, v, &ni, m)
-		if n >= 0 {
-			name := ni.names[n]
-			if o, ok := op_voltage(&d.run, name); ok do tooltip(id_of(tcat("op.", name)), fmt.tprintf("%s = %s", o.expr, fmt_eng(o.value, o.unit, 5)))
-			else if name == "0" do tooltip(id_of("op.0"), "ground (0 V)")
-		}
 	}
 	draw_overlays(d, v, r)
 }
@@ -873,6 +893,33 @@ draw_overlays :: proc(d: ^Doc, v: View, r: Rect) {
 	}
 }
 
+// Ends a drag of the selection, or of a part's name or value, where it is now, with its undo: the
+// button released, or an action in the middle of it (a tool's key, undo, another tab).
+drag_finish :: proc(d: ^Doc) {
+	s := &d.sch
+	kind := d.drag.kind
+	d.drag.kind = .None
+	#partial switch kind {
+	case .Move:
+		if d.drag.last_d != {} {
+			moved := make(map[P]bool, 32, context.temp_allocator)
+			for &c in s.comps do if c.sel {
+				if sym := symbol_find(c.sym); sym != nil do for _, k in sym.pins do moved[comp_pin(&c, sym, k)] = true
+			}
+			for w in s.wires do if w.sel {moved[w.a] = true; moved[w.b] = true}
+			for f in s.flags do if f.sel do moved[f.pos] = true
+			if S.rubber_band && !d.drag.detach do wires_orthogonalize(s, moved)
+			wires_cleanup(s)
+			doc_push_undo_text(d, d.drag.base)
+		}
+		sch_free(&move_base)
+	case .Comp_Text:
+		if d.drag.ci >= len(s.comps) do return
+		c := &s.comps[d.drag.ci]
+		if (c.ref_off if d.drag.field == 1 else c.val_off) != d.drag.off0 do doc_push_undo_text(d, d.drag.base)
+	}
+}
+
 @(private = "file")
 interact_select :: proc(d: ^Doc, v: View, r: Rect, hit: Hit, msnap: P, mp: [2]f32) {
 	s := &d.sch
@@ -944,21 +991,7 @@ interact_select :: proc(d: ^Doc, v: View, r: Rect, hit: Hit, msnap: P, mp: [2]f3
 			d.drag.last_d = delta
 			apply_move(d, delta)
 		}
-		if !ui.down[0] {
-			d.drag.kind = .None
-			if delta != {} {
-				moved := make(map[P]bool, 32, context.temp_allocator)
-				for &c in s.comps do if c.sel {
-					if sym := symbol_find(c.sym); sym != nil do for _, k in sym.pins do moved[comp_pin(&c, sym, k)] = true
-				}
-				for w in s.wires do if w.sel {moved[w.a] = true; moved[w.b] = true}
-				for f in s.flags do if f.sel do moved[f.pos] = true
-				if S.rubber_band && !d.drag.detach do wires_orthogonalize(s, moved)
-				wires_cleanup(s)
-				doc_push_undo_text(d, d.drag.base)
-			}
-			sch_free(&move_base)
-		}
+		if !ui.down[0] do drag_finish(d)
 	case .Box:
 		a := d.drag.start
 		rr := Rect{min(a.x, m.x), min(a.y, m.y), abs(m.x - a.x), abs(m.y - a.y)}
@@ -995,10 +1028,7 @@ interact_select :: proc(d: ^Doc, v: View, r: Rect, hit: Hit, msnap: P, mp: [2]f3
 		off := d.drag.off0 + P{i32(math.round(dd.x)), i32(math.round(dd.y))}
 		if d.drag.field == 1 do c.ref_off = off
 		else do c.val_off = off
-		if !ui.down[0] {
-			d.drag.kind = .None
-			if off != d.drag.off0 do doc_push_undo_text(d, d.drag.base)
-		}
+		if !ui.down[0] do drag_finish(d)
 	case .None, .Pan:
 	}
 	// context menu
@@ -1041,6 +1071,7 @@ hit_any_selected :: proc(s: ^Schematic) -> bool {return sel_count(s) > 0}
 @(private = "file")
 context_pick :: proc(d: ^Doc, idx: int) {
 	h := ctx_hit
+	if !hit_valid(&d.sch, h) do return
 	switch h.kind {
 	case .Comp:
 		switch idx {
@@ -1335,6 +1366,7 @@ interact_paste :: proc(d: ^Doc, v: View, msnap: P, over: bool) {
 		for w in p.wires do append(&s.wires, Wire{a = w.a + delta, b = w.b + delta, sel = true})
 		for f in p.flags do append(&s.flags, Flag{name = strings.clone(f.name), pos = f.pos + delta, rot = f.rot, sel = true})
 		for t in p.texts do append(&s.texts, Text{pos = t.pos + delta, text = strings.clone(t.text), directive = t.directive, sel = true})
+		embedded_add_missing(s, p, doc_sim(d), dir_of(d.path))
 		if S.cut_through do for _, i in p.comps do cut_wires_at_part(s, first + i, under, p, i)
 		wires_cleanup(s)
 		tool_set(d, .Select)

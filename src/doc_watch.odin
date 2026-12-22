@@ -75,7 +75,7 @@ doc_of_path :: proc(path: string) -> ^Doc {
 // The user is in the middle of something in the tab (or a dialog is open).
 @(private = "file")
 doc_busy :: proc(d: ^Doc) -> bool {
-	return app.dlg.kind != .None || d.drag.kind != .None || d.inline.field != 0 || d.wire_active
+	return app.dlg.kind != .None || d.drag.kind != .None || d.inline.field != 0 || d.wire_active || ui.popup_id != 0
 }
 
 @(private = "file")

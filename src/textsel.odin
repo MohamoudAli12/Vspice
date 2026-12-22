@@ -71,7 +71,7 @@ tsel_record :: proc(s: string, x, y, size: f32, mono: bool) {
 }
 
 @(private = "file")
-run_w :: proc(r: Run, s: string) -> f32 {return mono_w(s, r.size) if r.mono else text_w(s, r.size)}
+run_w :: proc(r: Run, s: string) -> f32 {return font_w(s, r.size, r.mono)}
 
 @(private = "file")
 pos_of :: proc(r: Run, off: int) -> Tsel_Pos {return {math.round(r.y + reg.sc), math.round(r.x), off}}
@@ -86,18 +86,7 @@ less :: proc(a, b: Tsel_Pos) -> bool {
 // The byte of run r nearest to screen x.
 @(private = "file")
 off_at :: proc(r: Run, x: f32) -> int {
-	if x <= r.x do return 0
-	prev := 0
-	for i := 0; i < len(r.s); {
-		n := 1
-		for i + n < len(r.s) && (r.s[i + n] & 0xC0) == 0x80 do n += 1
-		w0 := run_w(r, r.s[:i])
-		w1 := run_w(r, r.s[:i + n])
-		if x < r.x + (w0 + w1) / 2 do return i
-		prev = i + n
-		i += n
-	}
-	return prev
+	return text_at(r.s, x - r.x, r.size, r.mono)
 }
 
 // The run nearest to point m (the line under it, else the closest line), and whether m is on text.

@@ -231,10 +231,11 @@ cross_between :: proc(x, y: []f64, i: int, val: f64, edge: Meas_Edge) -> (t: f64
 // The first crossing of level val in the given direction with index n, at or after x = after.
 meas_cross :: proc(x, y: []f64, val: f64, edge: Meas_Edge, n: int, after: f64) -> (t: f64, ok: bool) {
 	count := 0
+	dir := -1.0 if len(x) > 1 && x[len(x) - 1] < x[0] else 1.0 // a .dc sweep may go down
 	for i in 0 ..< len(y) - 1 {
-		if x[i + 1] < after do continue
+		if dir * (x[i + 1] - after) < 0 do continue
 		at, hit := cross_between(x, y, i, val, edge)
-		if !hit do continue
+		if !hit || dir * (at - after) < 0 do continue
 		count += 1
 		if count == n do return at, true
 	}
@@ -292,6 +293,33 @@ meas_at :: proc(x, y: []f64, at: f64) -> (f64, bool) {
 	return 0, false
 }
 
+// The points of a waveform between FROM and TO, with its values there interpolated: a simulator's
+// points may be far apart where nothing happens.
+@(private = "file")
+meas_window :: proc(x, y: []f64, m: ^Meas) -> (wx, wy: []f64) {
+	if !m.has_from && !m.has_to do return x, y
+	inside :: proc(v: f64, m: ^Meas) -> bool {return (!m.has_from || v >= m.from) && (!m.has_to || v <= m.to)}
+	ox := make([dynamic]f64, 0, len(x) + 2, context.temp_allocator)
+	oy := make([dynamic]f64, 0, len(x) + 2, context.temp_allocator)
+	for i in 0 ..< len(x) {
+		if inside(x[i], m) {
+			append(&ox, x[i])
+			append(&oy, y[i])
+		}
+		if i + 1 == len(x) do break
+		// the ends between this point and the next, in the order of the sweep
+		ends := [2]f64{m.from, m.to}
+		has := [2]bool{m.has_from, m.has_to}
+		if x[i + 1] < x[i] do ends, has = {m.to, m.from}, {m.has_to, m.has_from}
+		for e, k in ends {
+			if !has[k] || !inside(e, m) || e <= min(x[i], x[i + 1]) || e >= max(x[i], x[i + 1]) do continue
+			append(&ox, e)
+			append(&oy, y[i] + (y[i + 1] - y[i]) * (e - x[i]) / (x[i + 1] - x[i]))
+		}
+	}
+	return ox[:], oy[:]
+}
+
 // The result of one measurement over one plot: its line, or the reason it cannot be made.
 // value and unit: the result as a number (the statistics of a Monte Carlo run).
 meas_on_plot :: proc(m: ^Meas, p: ^Plot, sch: ^Schematic, sim: ^Simulator_Def) -> (line, err: string, value: f64, unit: string) {
@@ -310,46 +338,33 @@ meas_on_plot :: proc(m: ^Meas, p: ^Plot, sch: ^Schematic, sim: ^Simulator_Def) -
 	defer delete(res.unit)
 	unit = strings.clone(res.unit, context.temp_allocator) // res.unit is freed on return
 	y := meas_values(res)
-	in_range := proc(xv: f64, m: ^Meas) -> bool {
-		return (!m.has_from || xv >= m.from) && (!m.has_to || xv <= m.to)
-	}
+	wx, wy := meas_window(x, y, m)
 	switch m.op {
 	case "MAX", "MIN", "PP":
-		best, at_x, lo, hi := 0.0, 0.0, 0.0, 0.0
-		found := false
-		for i in 0 ..< len(y) {
-			if !in_range(x[i], m) do continue
-			if !found {
-				lo, hi = y[i], y[i]
-				found = true
-			}
-			lo, hi = min(lo, y[i]), max(hi, y[i])
-		}
-		if !found do return "", "no points between FROM and TO", 0, ""
+		if len(wy) == 0 do return "", "no points between FROM and TO", 0, ""
+		best, at_x := 0.0, 0.0
+		lo, hi := wy[0], wy[0]
+		for v in wy do lo, hi = min(lo, v), max(hi, v)
 		switch m.op {
 		case "PP":
 			return fmt.tprintf("%s = %s", m.name, fmt_eng(hi - lo, unit)), "", hi - lo, unit
 		case "MAX", "MIN":
 			best = hi if m.op == "MAX" else lo
-			for i in 0 ..< len(y) do if in_range(x[i], m) && y[i] == best {
-				at_x = x[i]
+			for v, i in wy do if v == best {
+				at_x = wx[i]
 				break
 			}
 			return fmt.tprintf("%s = %s at %s", m.name, fmt_eng(best, unit), fmt_eng(at_x, xunit)), "", best, unit
 		}
 	case "AVG", "RMS", "INTEG":
-		// trapezoids over the points in range
+		// straight lines between the points (the integral of the line's square: exact)
 		sum, sq, span := 0.0, 0.0, 0.0
-		prev := -1
-		for i in 0 ..< len(y) {
-			if !in_range(x[i], m) do continue
-			if prev >= 0 {
-				dx := abs(x[i] - x[prev]) // a .dc sweep may go down
-				sum += (y[i] + y[prev]) / 2 * dx
-				sq += (y[i] * y[i] + y[prev] * y[prev]) / 2 * dx
-				span += dx
-			}
-			prev = i
+		for i in 1 ..< len(wy) {
+			a, b := wy[i - 1], wy[i]
+			dx := abs(wx[i] - wx[i - 1]) // a .dc sweep may go down
+			sum += (a + b) / 2 * dx
+			sq += (a * a + a * b + b * b) / 3 * dx
+			span += dx
 		}
 		if span <= 0 do return "", "no range to measure over", 0, ""
 		switch m.op {
@@ -388,7 +403,6 @@ meas_on_plot :: proc(m: ^Meas, p: ^Plot, sch: ^Schematic, sim: ^Simulator_Def) -
 	return "", "unknown measurement", 0, ""
 }
 
-// Every measurement of the run, over each plot of its analysis (a .step run has one per value).
 // The values of the vectors that the .meas of each analysis read: in one pass over its raw file.
 // False when some are not read (yet: raw_busy).
 meas_load :: proc(r: ^Run, sch: ^Schematic, sim: ^Simulator_Def) -> bool {
@@ -406,6 +420,7 @@ meas_load :: proc(r: ^Run, sch: ^Schematic, sim: ^Simulator_Def) -> bool {
 	return all
 }
 
+// Every measurement of the run, over each plot of its analysis (a .step run has one per value).
 meas_run :: proc(r: ^Run, sch: ^Schematic, sim: ^Simulator_Def) {
 	meas_load(r, sch, sim)
 	for line in r.meas_lines {

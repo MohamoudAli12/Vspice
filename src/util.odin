@@ -20,6 +20,7 @@ import "core:fmt"
 import "core:math"
 import os "core:os"
 import "core:path/filepath"
+import "core:slice"
 import "core:strconv"
 import "core:strings"
 import si "core:sys/info"
@@ -145,8 +146,11 @@ fmt_eng :: proc(v: f64, unit := "", digits := 4, allocator := context.temp_alloc
 		m = v / math.pow(10, f64(e * 3))
 		dec = max(digits - 1, 0)
 	}
-	num := fmt.tprintf("%.*f", dec, m)
-	if strings.contains(num, ".") {
+	num: string
+	// (past the largest and smallest prefix: with an exponent)
+	if am = abs(m); am >= 1e6 || am < 1e-3 do num = fmt.tprintf("%.*g", digits, m)
+	else do num = fmt.tprintf("%.*f", dec, m)
+	if strings.contains(num, ".") && !strings.contains(num, "e") {
 		num = strings.trim_right(num, "0")
 		num = strings.trim_right(num, ".")
 	}
@@ -193,8 +197,21 @@ is_blank :: proc(s: string) -> bool {return len(strings.trim_space(s)) == 0}
 itoa :: proc(i: int) -> string {return fmt.tprintf("%d", i)}
 
 split_lines :: proc(s: string) -> []string {
+	return strings.split(unix_lines(s), "\n", context.temp_allocator)
+}
+
+// The text at most n bytes long, not cut inside a character.
+text_start :: proc(s: string, n: int) -> string {
+	if len(s) <= n do return s
+	n := n
+	for n > 0 && (s[n] & 0xC0) == 0x80 do n -= 1
+	return s[:n]
+}
+
+// The text with lines ending in \n alone (Windows' clipboard and files have \r\n).
+unix_lines :: proc(s: string) -> string {
 	t, _ := strings.replace_all(s, "\r\n", "\n", context.temp_allocator)
-	return strings.split(t, "\n", context.temp_allocator)
+	return t
 }
 
 one_line :: proc(s: string) -> string {
@@ -206,7 +223,8 @@ one_line :: proc(s: string) -> string {
 }
 
 is_ident_start :: proc(c: u8) -> bool {return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_'}
-is_ident_char :: proc(c: u8) -> bool {return is_ident_start(c) || (c >= '0' && c <= '9')}
+is_ident_char :: proc(c: u8) -> bool {return is_ident_start(c) || is_digit(c)}
+is_digit :: proc(c: u8) -> bool {return c >= '0' && c <= '9'}
 
 // Letters, digits and "_" only (a digit first is allowed: "1n4148").
 is_identifier :: proc(t: string) -> bool {
@@ -315,6 +333,46 @@ write_text :: proc(path: string, text: string) -> bool {
 	return os.write_entire_file_from_bytes(path, transmute([]u8)text) == nil
 }
 
+// write_text for a file whose old text must not be lost when the new one cannot be written (a full
+// disk, a crash): written beside it, then renamed over it. The file a link points at is written,
+// its permissions kept. In a folder where no file can be made: written in place.
+write_text_safe :: proc(path: string, text: string) -> bool {
+	p := path
+	for _ in 0 ..< 16 {
+		to, err := os.read_link(p, context.temp_allocator)
+		if err != nil do break
+		p = to if is_abs(to) else path_join(dir_name(p), to)
+	}
+	fi, serr := os.stat(p, context.temp_allocator)
+	if serr != nil do return write_text(p, text) // a new file
+	// one the user may not write stays as it is (a rename would replace it all the same)
+	f, oerr := os.open(p, {.Write})
+	if oerr != nil do return false
+	os.close(f)
+	tmp := put_tmp_name(p)
+	if os.write_entire_file_from_bytes(tmp, nil) != nil do return write_text(p, text)
+	defer os.remove(tmp) // when it was not renamed
+	if !write_text(tmp, text) do return false
+	_ = os.chmod(tmp, fi.mode)
+	return rename_over(tmp, p)
+}
+
+@(private = "file")
+put_tmp_name :: proc(path: string) -> string {
+	// the process and the time: containers with one home folder can have the same process id
+	return fmt.tprintf("%s.%d-%x%s", path, os.get_pid(), time.now()._nsec, FILE_PUT_TMP)
+}
+
+// Tried for a while: Windows keeps a file that another program has open for a moment.
+@(private = "file")
+rename_over :: proc(tmp, path: string) -> bool {
+	for try in 0 ..< 10 {
+		if os.rename(tmp, path) == nil do return true
+		if try < 9 do time.sleep(20 * time.Millisecond)
+	}
+	return false
+}
+
 // The file with exactly this content, for the files several Vspices and simulators share: left
 // alone when it has it already, else written (missing, or cut short by a full disk) under a name
 // of its own and renamed, so that no one reads half of it and a program that has the old one
@@ -327,17 +385,11 @@ file_put :: proc(path: string, text: string) -> bool {
 		return ok && old == text
 	}
 	if has(path, text) do return true
-	// the process and the time: containers with one home folder can have the same process id
-	tmp := fmt.tprintf("%s.%d-%x%s", path, os.get_pid(), time.now()._nsec, FILE_PUT_TMP)
+	tmp := put_tmp_name(path)
 	defer os.remove(tmp) // when it was not renamed
 	if !write_text(tmp, text) do return false
-	for try in 0 ..< 10 {
-		if os.rename(tmp, path) == nil do return true
-		// Windows keeps a file that is loaded or being renamed: another Vspice's will do
-		if has(path, text) do return true
-		if try < 9 do time.sleep(20 * time.Millisecond)
-	}
-	return false
+	// (a file that is loaded stays: another Vspice's will do)
+	return rename_over(tmp, path) || has(path, text)
 }
 FILE_PUT_TMP :: ".part"
 
@@ -377,20 +429,41 @@ abs_path :: proc(path: string) -> string {
 
 // Modification time (ns) of a file, 0 when missing.
 file_mtime :: proc(path: string) -> i64 {
+	_, mtime := file_size_time(path)
+	return max(mtime, 0)
+}
+
+// A file's size and modification time (ns), -1 and -1 when missing.
+file_size_time :: proc(path: string) -> (size, mtime: i64) {
 	fi, err := os.stat(path, context.temp_allocator)
-	if err != nil do return 0
-	return fi.modification_time._nsec
+	if err != nil do return -1, -1
+	return fi.size, fi.modification_time._nsec
+}
+
+// A field of a tab-separated line: its tabs and line breaks as spaces.
+tsv_field :: proc(s: string) -> string {
+	if strings.index_any(s, "\t\n\r") < 0 do return s
+	b := make([]u8, len(s), context.temp_allocator)
+	for i in 0 ..< len(s) do b[i] = ' ' if s[i] == '\t' || s[i] == '\n' || s[i] == '\r' else s[i]
+	return string(b)
+}
+
+// A word for sh, as it is.
+sh_quote :: proc(s: string) -> string {
+	q, _ := strings.replace_all(s, "'", `'\''`, context.temp_allocator)
+	return tcat("'", q, "'")
 }
 
 // Directory listing: (dirs, files) sorted, names only; exts empty = all files.
-list_dir :: proc(dir: string, exts: []string, show_hidden := false) -> (dirs: [dynamic]string, files: [dynamic]string) {
+list_dir :: proc(dir: string, exts: []string, show_hidden := false, follow_links := false) -> (dirs: [dynamic]string, files: [dynamic]string) {
 	dirs = make([dynamic]string, context.temp_allocator)
 	files = make([dynamic]string, context.temp_allocator)
 	infos, err := os.read_directory_by_path(dir, -1, context.temp_allocator)
 	if err != nil do return
 	for fi in infos {
 		if !show_hidden && len(fi.name) > 0 && fi.name[0] == '.' do continue
-		if fi.type == .Directory {
+		// (a link to a folder: only where the user looks around, a walk of the folders could go round)
+		if fi.type == .Directory || (follow_links && fi.type == .Symlink && dir_exists(path_join(dir, fi.name))) {
 			append(&dirs, strings.clone(fi.name, context.temp_allocator))
 		} else {
 			e := file_ext_lower(fi.name)
@@ -405,13 +478,11 @@ list_dir :: proc(dir: string, exts: []string, show_hidden := false) -> (dirs: [d
 }
 
 sort_strings :: proc(a: []string) {
-	for i in 1 ..< len(a) {
-		j := i
-		for j > 0 && lower(a[j - 1]) > lower(a[j]) {
-			a[j - 1], a[j] = a[j], a[j - 1]
-			j -= 1
-		}
-	}
+	Key :: struct {low, s: string}
+	keys := make([]Key, len(a), context.temp_allocator)
+	for s, i in a do keys[i] = {lower(s), s}
+	slice.stable_sort_by(keys, proc(x, y: Key) -> bool {return x.low < y.low})
+	for k, i in keys do a[i] = k.s
 }
 
 // Opens a folder or file with the system's default application.

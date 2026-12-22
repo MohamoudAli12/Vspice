@@ -128,10 +128,6 @@ lua_plugin :: proc() -> (path, err: string) {
 		p.err = strings.clone(tcat("cannot write ", p.path))
 		return p.path, p.err
 	}
-	if strings.contains_any(p.path, " \t\"") {
-		p.err = strings.clone(tcat("the state folder's path has a space or a quote, which ngspice cannot read in a netlist: ", p.path))
-		return p.path, p.err
-	}
 	lib, ok := dynlib.load_library(p.path)
 	if !ok {
 		p.err = strings.clone(tcat("cannot load ", p.path, ": ", dynlib.last_error()))
@@ -512,8 +508,9 @@ hex_text :: proc(s: string) -> string {
 // folders its files are in (dir: the schematic's; lib: the models folder; emb: the
 // schematic's copies). value: the part's ("amp gain=3"); vacask: numbers as VACASK reads them.
 lua_use :: proc(e: ^Lib_Entry, value: string, vacask: bool, nl: ^Netlist) -> (model, model_line, tail, err: string) {
-	_, perr := lua_plugin()
+	plugin_path, perr := lua_plugin()
 	if len(perr) > 0 do return "", "", "", perr
+	if !vacask && strings.contains_any(plugin_path, "\"'") do return "", "", "", tcat("the state folder's path has a quote, which ngspice cannot read in a netlist (VACASK can): ", plugin_path)
 	entry_load(e)
 	ch := lua_check(e.text, lua_file_name(e), nl.base_dir, nl.lua_files)
 	if len(ch.err) > 0 do return "", "", "", ch.err
@@ -598,7 +595,8 @@ lua_ngspice_too_old :: proc(version: string) -> string {
 lua_spice_lines :: proc(b: ^strings.Builder, models: []string) {
 	if len(models) == 0 do return
 	path, _ := lua_plugin()
-	fmt.sbprintf(b, ".control\npre_osdi %s\n.endc\n", path)
+	// (in single quotes ngspice keeps a space in a path; double ones it takes as part of the name)
+	fmt.sbprintf(b, strings.contains_any(path, " \t") ? ".control\npre_osdi '%s'\n.endc\n" : ".control\npre_osdi %s\n.endc\n", path)
 	for m in models do fmt.sbprintf(b, "%s\n", m)
 }
 
@@ -729,9 +727,9 @@ lua_step_params :: proc(code: string) -> (inp, out: string) {
 	return
 }
 
-// Where the code reads a pin as <param>.<name>: the ranges of name.
+// Where the code (of text) reads a pin as <param>.<name> or <param>["<name>"]: the ranges of name.
 @(private = "file")
-lua_pin_uses :: proc(code, param, name: string) -> [][2]int {
+lua_pin_uses :: proc(text, code, param, name: string) -> [][2]int {
 	out := make([dynamic][2]int, context.temp_allocator)
 	if len(param) == 0 || len(name) == 0 do return out[:]
 	for i := 0; i < len(code); {
@@ -741,6 +739,13 @@ lua_pin_uses :: proc(code, param, name: string) -> [][2]int {
 		i = k + len(param)
 		if k > 0 && (is_ident_char(code[k - 1]) || code[k - 1] == '.') do continue
 		r := lua_skip_space(code, i)
+		if r < len(code) && code[r] == '[' {
+			// (the strings' text is blank in code: read in the text)
+			r = lua_skip_space(code, r + 1)
+			e := r + 1 + len(name)
+			if e < len(code) && (code[r] == '"' || code[r] == '\'') && code[e] == code[r] && text[r + 1:e] == name do append(&out, [2]int{r + 1, e})
+			continue
+		}
 		if r >= len(code) || code[r] != '.' || (r + 1 < len(code) && code[r + 1] == '.') do continue
 		r = lua_skip_space(code, r + 1)
 		e := r + len(name)
@@ -773,40 +778,60 @@ lua_apply :: proc(text: string, edits: []Lua_Edit) -> string {
 lua_set_pins :: proc(text: string, inputs, outputs: []Lua_Pin_Want) -> (res: string, err: string) {
 	want := [2][]Lua_Pin_Want{inputs, outputs}
 	ROLE := [2]string{"input", "output"}
+	text := text
 	code, _, lists, lerr := lua_lists(text)
 	if len(lerr) > 0 do return "", lerr
 	inp, out := lua_step_params(code)
 	params := [2]string{inp, out}
 	// where each pin goes: its list and its want; uses of one taken out or moved refused
 	find :: proc(want: [2][]Lua_Pin_Want, old: string) -> (list: int, w: Lua_Pin_Want) {
-		for l in 0 ..< 2 do for x in want[l] do if x.old == old do return l, x
+		if len(old) > 0 do for l in 0 ..< 2 do for x in want[l] do if x.old == old do return l, x
 		return -1, {}
 	}
 	refused := make([dynamic]string, context.temp_allocator)
-	edits := make([dynamic]Lua_Edit, context.temp_allocator)
 	for l in 0 ..< 2 do for it in lists[l].items {
-		to, w := find(want, it.name)
-		uses := lua_pin_uses(code, params[l], it.name)
+		to, _ := find(want, it.name)
+		uses := lua_pin_uses(text, code, params[l], it.name)
 		if to != l {
 			if len(uses) == 0 do continue
 			lines := make([dynamic]string, context.temp_allocator)
 			for u in uses do append(&lines, fmt.tprintf("%d", strings.count(text[:u[0]], "\n") + 1))
 			fate := "deleted" if to < 0 else tcat("now an ", ROLE[to])
 			append(&refused, fmt.tprintf("%s (%s) is used as %s.%s on line %s", it.name, fate, params[l], it.name, strings.join(lines[:], ", ", context.temp_allocator)))
-			continue
 		}
-		if w.name == it.name do continue
+	}
+	if len(refused) > 0 do return "", tcat(strings.join(refused[:], "; ", context.temp_allocator), ": change the code first (Edit Lua…)")
+	// a text without item i of a list, and its comma
+	without :: proc(text: string, items: []Lua_Item, i: int) -> string {
+		from, to := items[i].from, items[i].to
+		if i + 1 < len(items) do to = items[i + 1].from
+		else if i > 0 do from = items[i - 1].to
+		return tcat(text[:from], text[to:])
+	}
+	// taken out first: a pin renamed may take the name of one taken out
+	removing: for {
+		for l in 0 ..< 2 do for it, i in lists[l].items do if to, _ := find(want, it.name); to < 0 {
+			text = without(text, lists[l].items, i)
+			code, _, lists, _ = lua_lists(text)
+			continue removing
+		}
+		break
+	}
+	edits := make([dynamic]Lua_Edit, context.temp_allocator)
+	for l in 0 ..< 2 do for it in lists[l].items {
+		to, w := find(want, it.name)
+		if to != l || w.name == it.name do continue
+		uses := lua_pin_uses(text, code, params[l], it.name)
 		append(&edits, Lua_Edit{it.name_from, it.name_to, w.name})
 		for u in uses do append(&edits, Lua_Edit{u[0], u[1], w.name})
 	}
-	if len(refused) > 0 do return "", tcat(strings.join(refused[:], "; ", context.temp_allocator), ": change the code first (Edit Lua…)")
 	// moved pins: renamed in place first, moved below
 	for l in 0 ..< 2 do for it in lists[l].items {
 		to, w := find(want, it.name)
 		if to >= 0 && to != l && w.name != it.name do append(&edits, Lua_Edit{it.name_from, it.name_to, w.name})
 	}
 	res = lua_apply(text, edits[:])
-	// taken out (and moved): one at a time, the lists read again after each
+	// moved: taken out one at a time, the lists read again after each
 	moved := [2][dynamic][2]string{make([dynamic][2]string, context.temp_allocator), make([dynamic][2]string, context.temp_allocator)} // name, item
 	has :: proc(ws: []Lua_Pin_Want, name: string) -> bool {
 		for w in ws do if w.name == name do return true
@@ -817,11 +842,7 @@ lua_set_pins :: proc(text: string, inputs, outputs: []Lua_Pin_Want) -> (res: str
 		for l in 0 ..< 2 do for it, i in ls[l].items {
 			if has(want[l], it.name) do continue
 			if has(want[1 - l], it.name) do append(&moved[1 - l], [2]string{it.name, strings.clone(res[it.from:it.to], context.temp_allocator)})
-			items := ls[l].items
-			from, to := it.from, it.to
-			if i + 1 < len(items) do to = items[i + 1].from // with its comma
-			else if i > 0 do from = items[i - 1].to // the comma before it
-			res = tcat(res[:from], res[to:])
+			res = without(res, ls[l].items, i)
 			continue outer
 		}
 		break
@@ -892,7 +913,7 @@ lua_block_set_pins :: proc(e: ^Lib_Entry, inputs, outputs: []Lua_Pin_Want) -> (n
 	}
 	if in_user_models(path) do lua_trust(changed) // the user's own
 	if ch := lua_check(changed, base_name(path)); len(ch.err) > 0 do return "", tcat(base_name(path), " with these pins: ", ch.err)
-	if !write_text(path, changed) do return "", tcat("cannot write ", path)
+	if !write_text_safe(path, changed) do return "", tcat("cannot write ", path)
 	if res, ok := import_model_file(path); !ok do return "", res.message
 	library_reload()
 	return tcat(strings.join(said[:], ", ", context.temp_allocator), " in ", path), ""
