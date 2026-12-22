@@ -326,7 +326,7 @@ free_edn_path :: proc(path: string) -> string {
 save_doc :: proc(d: ^Doc, path: string) -> bool {
 	set_str(&d.sch.waves, doc_waves_save(d))
 	sch_embed(&d.sch, dir_of(path))
-	if !write_text_safe(path, sch_to_edn(&d.sch)) {
+	if !write_edn(path, sch_to_edn(&d.sch)) {
 		log.errorf("cannot write %s", path)
 		message("Cannot save", tcat("Could not write ", path))
 		return false

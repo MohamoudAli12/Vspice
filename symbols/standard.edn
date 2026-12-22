@@ -43,372 +43,822 @@
 
 [
  ;; ------------------------------------------------------------------ passives
- {:name "res" :desc "Resistor" :category "Passive" :prefix "R" :key "R" :value "1k" :editor :text
-  :vacask {:line "{ref} ({A} {B}) vspice_r r={value}" :load ["spice/resistor.osdi"] :models ["model vspice_r sp_resistor"]}
-  :pins [{:name "A" :at [16 16]} {:name "B" :at [16 96]}]
-  :spice "{ref} {A} {B} {value}"
-  :ref-at [36 44] :value-at [36 70]
+ {:name     "res"
+  :desc     "Resistor"
+  :category "Passive"
+  :prefix   "R"
+  :key      "R"
+  :value    "1k"
+  :editor   :text
+  :vacask   {:line   "{ref} ({A} {B}) vspice_r r={value}"
+             :load   ["spice/resistor.osdi"]
+             :models ["model vspice_r sp_resistor"]}
+  :pins     [{:name "A" :at [16 16]} {:name "B" :at [16 96]}]
+  :spice    "{ref} {A} {B} {value}"
+  :ref-at   [36 44]
+  :value-at [36 70]
   :graphics [[:line 16 16 16 28 4 32 28 40 4 48 28 56 4 64 28 72 4 80 16 84 16 96]]}
 
- {:name "cap" :desc "Capacitor" :category "Passive" :prefix "C" :key "C" :value "1u" :editor :text
-  :vacask {:line "{ref} ({A} {B}) vspice_c c={value}" :load ["spice/capacitor.osdi"] :models ["model vspice_c sp_capacitor"]}
-  :pins [{:name "A" :at [16 0]} {:name "B" :at [16 64]}]
-  :spice "{ref} {A} {B} {value}"
-  :ref-at [36 22] :value-at [36 48]
+ {:name     "cap"
+  :desc     "Capacitor"
+  :category "Passive"
+  :prefix   "C"
+  :key      "C"
+  :value    "1u"
+  :editor   :text
+  :vacask   {:line   "{ref} ({A} {B}) vspice_c c={value}"
+             :load   ["spice/capacitor.osdi"]
+             :models ["model vspice_c sp_capacitor"]}
+  :pins     [{:name "A" :at [16 0]} {:name "B" :at [16 64]}]
+  :spice    "{ref} {A} {B} {value}"
+  :ref-at   [36 22]
+  :value-at [36 48]
   :graphics [[:line 16 0 16 26] [:line 0 26 32 26] [:line 0 38 32 38] [:line 16 38 16 64]]}
 
- {:name "polcap" :desc "Polarised capacitor" :category "Passive" :prefix "C" :key nil :value "100u" :editor :text
-  :vacask {:line "{ref} ({A} {B}) vspice_c c={value}" :load ["spice/capacitor.osdi"] :models ["model vspice_c sp_capacitor"]}
-  :pins [{:name "A" :at [16 0]} {:name "B" :at [16 64]}]
-  :spice "{ref} {A} {B} {value}"
-  :ref-at [36 22] :value-at [36 48]
-  :graphics [[:line 16 0 16 24] [:rect 0 24 32 28] [:arc 16 62 24 -138 -42] [:line 16 38 16 64]
-             [:line 2 12 10 12] [:line 6 8 6 16]]}
+ {:name     "polcap"
+  :desc     "Polarised capacitor"
+  :category "Passive"
+  :prefix   "C"
+  :key      nil
+  :value    "100u"
+  :editor   :text
+  :vacask   {:line   "{ref} ({A} {B}) vspice_c c={value}"
+             :load   ["spice/capacitor.osdi"]
+             :models ["model vspice_c sp_capacitor"]}
+  :pins     [{:name "A" :at [16 0]} {:name "B" :at [16 64]}]
+  :spice    "{ref} {A} {B} {value}"
+  :ref-at   [36 22]
+  :value-at [36 48]
+  :graphics [[:line 16 0 16 24]
+             [:rect 0 24 32 28]
+             [:arc 16 62 24 -138 -42]
+             [:line 16 38 16 64]
+             [:line 2 12 10 12]
+             [:line 6 8 6 16]]}
 
- {:name "ind" :desc "Inductor" :category "Passive" :prefix "L" :key "L" :value "10u" :editor :text
-  :vacask {:line "{ref} ({A} {B}) vspice_l l={value}" :load ["spice/inductor.osdi"] :models ["model vspice_l sp_inductor"]}
-  :pins [{:name "A" :at [16 16]} {:name "B" :at [16 96]}]
-  :spice "{ref} {A} {B} {value}"
+ {:name     "ind"
+  :desc     "Inductor"
+  :category "Passive"
+  :prefix   "L"
+  :key      "L"
+  :value    "10u"
+  :editor   :text
+  :vacask   {:line   "{ref} ({A} {B}) vspice_l l={value}"
+             :load   ["spice/inductor.osdi"]
+             :models ["model vspice_l sp_inductor"]}
+  :pins     [{:name "A" :at [16 16]} {:name "B" :at [16 96]}]
+  :spice    "{ref} {A} {B} {value}"
   ;; the dot marks pin A, the end a K coupling takes as dotted: shown when coupled
-  :phase {:label "Show the phase dot (at the end a K coupling takes as dotted)"}
-  :ref-at [34 44] :value-at [34 70]
-  :graphics [[:line 16 16 16 24] [:arc 16 32 8 -90 90] [:arc 16 48 8 -90 90] [:arc 16 64 8 -90 90]
-             [:arc 16 80 8 -90 90] [:line 16 88 16 96] [:circle 6 28 3 :fill :phase-on]]}
+  :phase    {:label "Show the phase dot (at the end a K coupling takes as dotted)"}
+  :ref-at   [34 44]
+  :value-at [34 70]
+  :graphics [[:line 16 16 16 24]
+             [:arc 16 32 8 -90 90]
+             [:arc 16 48 8 -90 90]
+             [:arc 16 64 8 -90 90]
+             [:arc 16 80 8 -90 90]
+             [:line 16 88 16 96]
+             [:circle 6 28 3 :fill :phase-on]]}
 
  ;; ferrite bead (models/standard.lib): the value is "ferrite" and the parameters that differ
  ;; from the defaults: Rdc L R C (Rdc in series with L, R and C in parallel)
- {:name "ferrite" :desc "Ferrite bead (600 Ω at 100 MHz: Rdc, then L, R and C in parallel)" :category "Passive"
-  :prefix "FB" :key nil :value "ferrite" :editor :text
-  :vacask {:line "{ref} ({A} {B}) {value}"}
-  :pins [{:name "A" :at [16 16]} {:name "B" :at [16 96]}]
-  :spice "X{ref} {A} {B} {value}"
-  :ref-at [36 44] :value-at [36 70]
+ {:name     "ferrite"
+  :desc     "Ferrite bead (600 Ω at 100 MHz: Rdc, then L, R and C in parallel)"
+  :category "Passive"
+  :prefix   "FB"
+  :key      nil
+  :value    "ferrite"
+  :editor   :text
+  :vacask   {:line "{ref} ({A} {B}) {value}"}
+  :pins     [{:name "A" :at [16 16]} {:name "B" :at [16 96]}]
+  :spice    "X{ref} {A} {B} {value}"
+  :ref-at   [36 44]
+  :value-at [36 70]
   :graphics [[:line 16 16 16 40] [:poly 4 44 28 36 28 68 4 76 :fill] [:line 16 72 16 96]]}
 
  ;; Transformers: one inductor per winding (Lp, Ls, Lt: the winding's own inductance, so the
  ;; turns ratio is √(Ls/Lp)), coupled with k (1 = ideal; 0.99… leaves leakage inductance).
  ;; The dots mark the winding ends of the same polarity. Winding resistance: a resistor in series.
- {:name "xfmr" :desc "Transformer (2 windings)" :category "Passive" :prefix "T" :key "X"
-  :value "Lp=1m Ls=1m k=0.999" :editor :text
-  :vacask {:line "l{ref}_p ({P1} {P2}) vspice_l l={Lp}\nl{ref}_s ({S1} {S2}) vspice_l l={Ls}\nk{ref} () mutual k={k} ind1=\"l{ref}_p\" ind2=\"l{ref}_s\""
-           :load ["spice/inductor.osdi"] :models ["model vspice_l sp_inductor" "model mutual mutual"]}
-  :pins [{:name "P1" :at [0 0] :element "L{ref}_P"} {:name "P2" :at [0 96] :element "L{ref}_P"}
-         {:name "S1" :at [96 0] :element "L{ref}_S"} {:name "S2" :at [96 96] :element "L{ref}_S"}]
-  :spice "L{ref}_P {P1} {P2} {Lp}\nL{ref}_S {S1} {S2} {Ls}\nK{ref} L{ref}_P L{ref}_S {k}"
+ {:name     "xfmr"
+  :desc     "Transformer (2 windings)"
+  :category "Passive"
+  :prefix   "T"
+  :key      "X"
+  :value    "Lp=1m Ls=1m k=0.999"
+  :editor   :text
+  :vacask   {:line   "l{ref}_p ({P1} {P2}) vspice_l l={Lp}
+l{ref}_s ({S1} {S2}) vspice_l l={Ls}
+k{ref} () mutual k={k} ind1=\"l{ref}_p\" ind2=\"l{ref}_s\""
+             :load   ["spice/inductor.osdi"]
+             :models ["model vspice_l sp_inductor" "model mutual mutual"]}
+  :pins     [{:name "P1" :at [0 0]   :element "L{ref}_P"}
+             {:name "P2" :at [0 96]  :element "L{ref}_P"}
+             {:name "S1" :at [96 0]  :element "L{ref}_S"}
+             {:name "S2" :at [96 96] :element "L{ref}_S"}]
+  :spice    "L{ref}_P {P1} {P2} {Lp}
+L{ref}_S {S1} {S2} {Ls}
+K{ref} L{ref}_P L{ref}_S {k}"
   ;; out of phase: the secondary wound the other way (its dot at S2), as an inverting winding
   ;; or a differential-mode choke
-  :phase {:label "Out of phase (the second winding's dot at its other end)" :swap ["S1" "S2"]}
-  :ref-at [108 34] :value-at [108 58]
-  :graphics [[:line 0 0 32 0 32 16] [:arc 32 24 8 -90 90] [:arc 32 40 8 -90 90] [:arc 32 56 8 -90 90]
-             [:arc 32 72 8 -90 90] [:line 32 80 32 96 0 96]
-             [:line 45 10 45 86] [:line 51 10 51 86]
-             [:line 96 0 64 0 64 16] [:arc 64 24 8 90 270] [:arc 64 40 8 90 270] [:arc 64 56 8 90 270]
-             [:arc 64 72 8 90 270] [:line 64 80 64 96 96 96]
-             [:circle 21 16 3 :fill] [:circle 75 16 3 :fill :phase-off] [:circle 75 80 3 :fill :phase-on]]}
+  :phase    {:label "Out of phase (the second winding's dot at its other end)" :swap ["S1" "S2"]}
+  :ref-at   [108 34]
+  :value-at [108 58]
+  :graphics [[:line 0 0 32 0 32 16]
+             [:arc 32 24 8 -90 90]
+             [:arc 32 40 8 -90 90]
+             [:arc 32 56 8 -90 90]
+             [:arc 32 72 8 -90 90]
+             [:line 32 80 32 96 0 96]
+             [:line 45 10 45 86]
+             [:line 51 10 51 86]
+             [:line 96 0 64 0 64 16]
+             [:arc 64 24 8 90 270]
+             [:arc 64 40 8 90 270]
+             [:arc 64 56 8 90 270]
+             [:arc 64 72 8 90 270]
+             [:line 64 80 64 96 96 96]
+             [:circle 21 16 3 :fill]
+             [:circle 75 16 3 :fill :phase-off]
+             [:circle 75 80 3 :fill :phase-on]]}
 
- {:name "xfmr3" :desc "Transformer (3 windings: reset, centre tap, auxiliary …)" :category "Passive" :prefix "T"
-  :key "Shift+X" :value "Lp=1m Ls=1m Lt=1m k=0.999" :editor :text
-  :vacask {:line "l{ref}_p ({P1} {P2}) vspice_l l={Lp}\nl{ref}_s ({S1} {S2}) vspice_l l={Ls}\nl{ref}_t ({T1} {T2}) vspice_l l={Lt}\nk{ref}_ps () mutual k={kps|k} ind1=\"l{ref}_p\" ind2=\"l{ref}_s\"\nk{ref}_pt () mutual k={kpt|k} ind1=\"l{ref}_p\" ind2=\"l{ref}_t\"\nk{ref}_st () mutual k={kst|k} ind1=\"l{ref}_s\" ind2=\"l{ref}_t\""
-           :load ["spice/inductor.osdi"] :models ["model vspice_l sp_inductor" "model mutual mutual"]}
-  :pins [{:name "P1" :at [0 64] :element "L{ref}_P"} {:name "P2" :at [0 160] :element "L{ref}_P"}
-         {:name "S1" :at [96 0] :element "L{ref}_S"} {:name "S2" :at [96 96] :element "L{ref}_S"}
-         {:name "T1" :at [96 128] :element "L{ref}_T"} {:name "T2" :at [96 224] :element "L{ref}_T"}]
+ {:name     "xfmr3"
+  :desc     "Transformer (3 windings: reset, centre tap, auxiliary …)"
+  :category "Passive"
+  :prefix   "T"
+  :key      "Shift+X"
+  :value    "Lp=1m Ls=1m Lt=1m k=0.999"
+  :editor   :text
+  :vacask   {:line   "l{ref}_p ({P1} {P2}) vspice_l l={Lp}
+l{ref}_s ({S1} {S2}) vspice_l l={Ls}
+l{ref}_t ({T1} {T2}) vspice_l l={Lt}
+k{ref}_ps () mutual k={kps|k} ind1=\"l{ref}_p\" ind2=\"l{ref}_s\"
+k{ref}_pt () mutual k={kpt|k} ind1=\"l{ref}_p\" ind2=\"l{ref}_t\"
+k{ref}_st () mutual k={kst|k} ind1=\"l{ref}_s\" ind2=\"l{ref}_t\""
+             :load   ["spice/inductor.osdi"]
+             :models ["model vspice_l sp_inductor" "model mutual mutual"]}
+  :pins     [{:name "P1" :at [0 64]   :element "L{ref}_P"}
+             {:name "P2" :at [0 160]  :element "L{ref}_P"}
+             {:name "S1" :at [96 0]   :element "L{ref}_S"}
+             {:name "S2" :at [96 96]  :element "L{ref}_S"}
+             {:name "T1" :at [96 128] :element "L{ref}_T"}
+             {:name "T2" :at [96 224] :element "L{ref}_T"}]
   ;; kps, kpt, kst (optional) set the coupling of one pair of windings; k is the rest
-  :spice "L{ref}_P {P1} {P2} {Lp}\nL{ref}_S {S1} {S2} {Ls}\nL{ref}_T {T1} {T2} {Lt}\nK{ref}_PS L{ref}_P L{ref}_S {kps|k}\nK{ref}_PT L{ref}_P L{ref}_T {kpt|k}\nK{ref}_ST L{ref}_S L{ref}_T {kst|k}"
-  :ref-at [108 34] :value-at [108 58]
-  :graphics [[:line 0 64 32 64 32 80] [:arc 32 88 8 -90 90] [:arc 32 104 8 -90 90] [:arc 32 120 8 -90 90]
-             [:arc 32 136 8 -90 90] [:line 32 144 32 160 0 160]
-             [:line 45 10 45 214] [:line 51 10 51 214]
-             [:line 96 0 64 0 64 16] [:arc 64 24 8 90 270] [:arc 64 40 8 90 270] [:arc 64 56 8 90 270]
-             [:arc 64 72 8 90 270] [:line 64 80 64 96 96 96]
-             [:line 96 128 64 128 64 144] [:arc 64 152 8 90 270] [:arc 64 168 8 90 270] [:arc 64 184 8 90 270]
-             [:arc 64 200 8 90 270] [:line 64 208 64 224 96 224]
-             [:circle 21 80 3 :fill] [:circle 75 16 3 :fill] [:circle 75 144 3 :fill]]}
+  :spice    "L{ref}_P {P1} {P2} {Lp}
+L{ref}_S {S1} {S2} {Ls}
+L{ref}_T {T1} {T2} {Lt}
+K{ref}_PS L{ref}_P L{ref}_S {kps|k}
+K{ref}_PT L{ref}_P L{ref}_T {kpt|k}
+K{ref}_ST L{ref}_S L{ref}_T {kst|k}"
+  :ref-at   [108 34]
+  :value-at [108 58]
+  :graphics [[:line 0 64 32 64 32 80]
+             [:arc 32 88 8 -90 90]
+             [:arc 32 104 8 -90 90]
+             [:arc 32 120 8 -90 90]
+             [:arc 32 136 8 -90 90]
+             [:line 32 144 32 160 0 160]
+             [:line 45 10 45 214]
+             [:line 51 10 51 214]
+             [:line 96 0 64 0 64 16]
+             [:arc 64 24 8 90 270]
+             [:arc 64 40 8 90 270]
+             [:arc 64 56 8 90 270]
+             [:arc 64 72 8 90 270]
+             [:line 64 80 64 96 96 96]
+             [:line 96 128 64 128 64 144]
+             [:arc 64 152 8 90 270]
+             [:arc 64 168 8 90 270]
+             [:arc 64 184 8 90 270]
+             [:arc 64 200 8 90 270]
+             [:line 64 208 64 224 96 224]
+             [:circle 21 80 3 :fill]
+             [:circle 75 16 3 :fill]
+             [:circle 75 144 3 :fill]]}
 
  ;; two coupled inductors on one core, wired as two inductors (pins at their ends)
  ;; (Lp, Ls: each inductance; k the coupling, 1 = ideal)
- {:name "lcoupled" :like "xfmr" :desc "Coupled inductors (2, with k)" :category "Passive" :prefix "L"
-  :key nil :value "Lp=10u Ls=10u k=0.99"
-  :pins [{:name "P1" :at [16 0] :element "L{ref}_P"} {:name "P2" :at [16 96] :element "L{ref}_P"}
-         {:name "S1" :at [64 0] :element "L{ref}_S"} {:name "S2" :at [64 96] :element "L{ref}_S"}]
-  :ref-at [84 34] :value-at [84 58]
-  :graphics [[:line 16 0 16 16] [:arc 16 24 8 -90 90] [:arc 16 40 8 -90 90] [:arc 16 56 8 -90 90]
-             [:arc 16 72 8 -90 90] [:line 16 80 16 96]
-             [:line 64 0 64 16] [:arc 64 24 8 90 270] [:arc 64 40 8 90 270] [:arc 64 56 8 90 270]
-             [:arc 64 72 8 90 270] [:line 64 80 64 96]
-             [:line 37 10 37 86] [:line 43 10 43 86]
-             [:circle 4 16 3 :fill] [:circle 76 16 3 :fill :phase-off] [:circle 76 80 3 :fill :phase-on]]}
+ {:name     "lcoupled"
+  :like     "xfmr"
+  :desc     "Coupled inductors (2, with k)"
+  :category "Passive"
+  :prefix   "L"
+  :key      nil
+  :value    "Lp=10u Ls=10u k=0.99"
+  :pins     [{:name "P1" :at [16 0]  :element "L{ref}_P"}
+             {:name "P2" :at [16 96] :element "L{ref}_P"}
+             {:name "S1" :at [64 0]  :element "L{ref}_S"}
+             {:name "S2" :at [64 96] :element "L{ref}_S"}]
+  :ref-at   [84 34]
+  :value-at [84 58]
+  :graphics [[:line 16 0 16 16]
+             [:arc 16 24 8 -90 90]
+             [:arc 16 40 8 -90 90]
+             [:arc 16 56 8 -90 90]
+             [:arc 16 72 8 -90 90]
+             [:line 16 80 16 96]
+             [:line 64 0 64 16]
+             [:arc 64 24 8 90 270]
+             [:arc 64 40 8 90 270]
+             [:arc 64 56 8 90 270]
+             [:arc 64 72 8 90 270]
+             [:line 64 80 64 96]
+             [:line 37 10 37 86]
+             [:line 43 10 43 86]
+             [:circle 4 16 3 :fill]
+             [:circle 76 16 3 :fill :phase-off]
+             [:circle 76 80 3 :fill :phase-on]]}
 
  ;; coupling of inductors placed on their own (K), named in the value with the coupling
  ;; factor: "L1 L2 0.99", "L1 L2 L3 1" (each pair). No pins: placed anywhere, as LTspice's K
  ;; directive; drawn as a tag, not as windings, as nothing is wired to it.
- {:name "coupling" :desc "Coupling of placed inductors (K: names them and k)" :category "Passive" :prefix "K" :key nil
-  :value "L1 L2 1" :editor :text :probe :none
-  :vacask {:line "{spice}"}
-  :pins []
-  :spice "{ref} {value}"
-  :ref-at [72 8] :value-at [72 28]
+ {:name     "coupling"
+  :desc     "Coupling of placed inductors (K: names them and k)"
+  :category "Passive"
+  :prefix   "K"
+  :key      nil
+  :value    "L1 L2 1"
+  :editor   :text
+  :probe    :none
+  :vacask   {:line "{spice}"}
+  :pins     []
+  :spice    "{ref} {value}"
+  :ref-at   [72 8]
+  :value-at [72 28]
   :graphics [[:rect 0 0 64 32] [:line 12 6 12 26] [:line 18 6 18 26] [:text 30 16 "K" :size 16]]}
 
  ;; lossless transmission line (T): port 1 P1/N1, port 2 P2/N2; Z0= the characteristic
  ;; impedance, TD= the delay (or F= and NL=, its length in wavelengths at F)
- {:name "tline" :desc "Transmission line, lossless (T)" :category "Passive" :prefix "T" :key nil
-  :value "Z0=50 TD=1n" :editor :text
-  :vacask {:line "{spice}"}
-  :pins [{:name "P1" :at [0 32]} {:name "N1" :at [0 80]} {:name "P2" :at [128 32]} {:name "N2" :at [128 80]}]
-  :spice "{ref} {P1} {N1} {P2} {N2} {value}"
-  :ref-at [48 -12] :value-at [40 96]
+ {:name     "tline"
+  :desc     "Transmission line, lossless (T)"
+  :category "Passive"
+  :prefix   "T"
+  :key      nil
+  :value    "Z0=50 TD=1n"
+  :editor   :text
+  :vacask   {:line "{spice}"}
+  :pins     [{:name "P1" :at [0 32]} {:name "N1" :at [0 80]} {:name "P2" :at [128 32]} {:name "N2" :at [128 80]}]
+  :spice    "{ref} {P1} {N1} {P2} {N2} {value}"
+  :ref-at   [48 -12]
+  :value-at [40 96]
   ;; a coax: the conductor (P1 to P2) through its shield (N1, N2), one line, not two
-  :graphics [[:line 24 16 104 16] [:line 24 48 104 48] [:circle 24 32 16] [:arc 104 32 16 -90 90]
+  :graphics [[:line 24 16 104 16]
+             [:line 24 48 104 48]
+             [:circle 24 32 16]
+             [:arc 104 32 16 -90 90]
              [:line 0 32 128 32]
-             [:line 0 80 48 80 48 48] [:line 128 80 80 80 80 48]]}
+             [:line 0 80 48 80 48 48]
+             [:line 128 80 80 80 80 48]]}
 
  ;; ------------------------------------------------------------------ diodes
- {:name "diode" :desc "Diode" :category "Diodes" :prefix "D" :key "D" :value "D" :editor :model :models ["D"]
-  :cur "d"
-  :vacask {:line "{ref} ({A} {K}) {value}"}
-  :pins [{:name "A" :at [16 0]} {:name "K" :at [16 64]}]
-  :spice "{ref} {A} {K} {value}"
-  :ref-at [38 22] :value-at [38 46]
+ {:name     "diode"
+  :desc     "Diode"
+  :category "Diodes"
+  :prefix   "D"
+  :key      "D"
+  :value    "D"
+  :editor   :model
+  :models   ["D"]
+  :cur      "d"
+  :vacask   {:line "{ref} ({A} {K}) {value}"}
+  :pins     [{:name "A" :at [16 0]} {:name "K" :at [16 64]}]
+  :spice    "{ref} {A} {K} {value}"
+  :ref-at   [38 22]
+  :value-at [38 46]
   :graphics [[:line 16 0 16 18] [:poly 0 18 32 18 16 46 :fill] [:line 0 46 32 46] [:line 16 46 16 64]]}
 
- {:name "zener" :desc "Zener diode" :category "Diodes" :prefix "D" :key "Z" :value "DZ" :editor :model :models ["D"]
-  :cur "d"
-  :vacask {:line "{ref} ({A} {K}) {value}"}
-  :pins [{:name "A" :at [16 0]} {:name "K" :at [16 64]}]
-  :spice "{ref} {A} {K} {value}"
-  :ref-at [38 22] :value-at [38 46]
+ {:name     "zener"
+  :desc     "Zener diode"
+  :category "Diodes"
+  :prefix   "D"
+  :key      "Z"
+  :value    "DZ"
+  :editor   :model
+  :models   ["D"]
+  :cur      "d"
+  :vacask   {:line "{ref} ({A} {K}) {value}"}
+  :pins     [{:name "A" :at [16 0]} {:name "K" :at [16 64]}]
+  :spice    "{ref} {A} {K} {value}"
+  :ref-at   [38 22]
+  :value-at [38 46]
   :graphics [[:line 16 0 16 18] [:poly 0 18 32 18 16 46 :fill] [:line -4 40 0 46 32 46 36 52] [:line 16 46 16 64]]}
 
- {:name "schottky" :desc "Schottky diode" :category "Diodes" :prefix "D" :key nil :value "DS" :editor :model :models ["D"]
-  :cur "d"
-  :vacask {:line "{ref} ({A} {K}) {value}"}
-  :pins [{:name "A" :at [16 0]} {:name "K" :at [16 64]}]
-  :spice "{ref} {A} {K} {value}"
-  :ref-at [38 22] :value-at [38 46]
-  :graphics [[:line 16 0 16 18] [:poly 0 18 32 18 16 46 :fill] [:line 4 40 0 40 0 46 32 46 32 52 28 52] [:line 16 46 16 64]]}
+ {:name     "schottky"
+  :desc     "Schottky diode"
+  :category "Diodes"
+  :prefix   "D"
+  :key      nil
+  :value    "DS"
+  :editor   :model
+  :models   ["D"]
+  :cur      "d"
+  :vacask   {:line "{ref} ({A} {K}) {value}"}
+  :pins     [{:name "A" :at [16 0]} {:name "K" :at [16 64]}]
+  :spice    "{ref} {A} {K} {value}"
+  :ref-at   [38 22]
+  :value-at [38 46]
+  :graphics [[:line 16 0 16 18]
+             [:poly 0 18 32 18 16 46 :fill]
+             [:line 4 40 0 40 0 46 32 46 32 52 28 52]
+             [:line 16 46 16 64]]}
 
- {:name "led" :desc "Light-emitting diode" :category "Diodes" :prefix "D" :key nil :value "LED" :editor :model :models ["D"]
-  :cur "d"
-  :vacask {:line "{ref} ({A} {K}) {value}"}
-  :pins [{:name "A" :at [16 0]} {:name "K" :at [16 64]}]
-  :spice "{ref} {A} {K} {value}"
-  :ref-at [44 22] :value-at [44 46]
-  :graphics [[:line 16 0 16 18] [:poly 0 18 32 18 16 46 :fill] [:line 0 46 32 46] [:line 16 46 16 64]
-             [:line 30 26 42 16] [:poly 42 16 36 17 41 22 :fill] [:line 34 34 46 24] [:poly 46 24 40 25 45 30 :fill]]}
+ {:name     "led"
+  :desc     "Light-emitting diode"
+  :category "Diodes"
+  :prefix   "D"
+  :key      nil
+  :value    "LED"
+  :editor   :model
+  :models   ["D"]
+  :cur      "d"
+  :vacask   {:line "{ref} ({A} {K}) {value}"}
+  :pins     [{:name "A" :at [16 0]} {:name "K" :at [16 64]}]
+  :spice    "{ref} {A} {K} {value}"
+  :ref-at   [44 22]
+  :value-at [44 46]
+  :graphics [[:line 16 0 16 18]
+             [:poly 0 18 32 18 16 46 :fill]
+             [:line 0 46 32 46]
+             [:line 16 46 16 64]
+             [:line 30 26 42 16]
+             [:poly 42 16 36 17 41 22 :fill]
+             [:line 34 34 46 24]
+             [:poly 46 24 40 25 45 30 :fill]]}
 
  ;; ------------------------------------------------------------------ sources
- {:name "voltage" :desc "Voltage source (DC, pulse, sine, PWL, AC)" :category "Sources" :prefix "V" :key "V"
-  :value "5" :editor :source :probe :source
-  :vacask {:line "{ref} ({P} {N}) vsource {source}"}
-  :pins [{:name "P" :at [0 16]} {:name "N" :at [0 96]}]
-  :spice "{ref} {P} {N} {value}"
-  :ref-at [44 44] :value-at [44 70]
-  :graphics [[:line 0 16 0 20] [:circle 0 56 36] [:line 0 92 0 96]
-             [:line -7 38 7 38] [:line 0 31 0 45] [:line -7 74 7 74]]}
+ {:name     "voltage"
+  :desc     "Voltage source (DC, pulse, sine, PWL, AC)"
+  :category "Sources"
+  :prefix   "V"
+  :key      "V"
+  :value    "5"
+  :editor   :source
+  :probe    :source
+  :vacask   {:line "{ref} ({P} {N}) vsource {source}"}
+  :pins     [{:name "P" :at [0 16]} {:name "N" :at [0 96]}]
+  :spice    "{ref} {P} {N} {value}"
+  :ref-at   [44 44]
+  :value-at [44 70]
+  :graphics [[:line 0 16 0 20]
+             [:circle 0 56 36]
+             [:line 0 92 0 96]
+             [:line -7 38 7 38]
+             [:line 0 31 0 45]
+             [:line -7 74 7 74]]}
 
- {:name "current" :desc "Current source (DC, pulse, sine, PWL, AC)" :category "Sources" :prefix "I" :key "I"
-  :value "1m" :editor :source :probe :sense
-  :vacask {:line "{ref} ({P} {N}) isource {source}"}
-  :pins [{:name "P" :at [0 0]} {:name "N" :at [0 80]}]
-  :spice "{ref} {P} {N} {value}"
-  :ref-at [40 30] :value-at [40 56]
-  :graphics [[:line 0 0 0 8] [:circle 0 40 32] [:line 0 72 0 80]
-             [:line 0 22 0 52] [:poly -7 48 7 48 0 60 :fill]]}
+ {:name     "current"
+  :desc     "Current source (DC, pulse, sine, PWL, AC)"
+  :category "Sources"
+  :prefix   "I"
+  :key      "I"
+  :value    "1m"
+  :editor   :source
+  :probe    :sense
+  :vacask   {:line "{ref} ({P} {N}) isource {source}"}
+  :pins     [{:name "P" :at [0 0]} {:name "N" :at [0 80]}]
+  :spice    "{ref} {P} {N} {value}"
+  :ref-at   [40 30]
+  :value-at [40 56]
+  :graphics [[:line 0 0 0 8] [:circle 0 40 32] [:line 0 72 0 80] [:line 0 22 0 52] [:poly -7 48 7 48 0 60 :fill]]}
 
- {:name "fra" :desc "FRA injection (loop gain for .fra)" :category "Sources" :prefix "FRA" :key nil
-  :value "" :editor :text :probe :none
-  :vacask {:line "v{ref} ({FB} {OUT}) vsource {source}"}
-  :pins [{:name "OUT" :at [-48 0]} {:name "FB" :at [48 0]}]
-  :spice "V{ref} {FB} {OUT} {value}"
-  :ref-at [-16 -34]
-  :graphics [[:line -48 0 -24 0] [:circle 0 0 24] [:line 24 0 48 0] [:line -14 -0 -11.7 -4 -9.3 -6.9 -7 -8 -4.7 -6.9 -2.3 -4 0 -0 2.3 4 4.7 6.9 7 8 9.3 6.9 11.7 4 14 0]
-             [:text -46 -16 "OUT" :size 9] [:text 30 -16 "FB" :size 9]]}
+ {:name     "fra"
+  :desc     "FRA injection (loop gain for .fra)"
+  :category "Sources"
+  :prefix   "FRA"
+  :key      nil
+  :value    ""
+  :editor   :text
+  :probe    :none
+  :vacask   {:line "v{ref} ({FB} {OUT}) vsource {source}"}
+  :pins     [{:name "OUT" :at [-48 0]} {:name "FB" :at [48 0]}]
+  :spice    "V{ref} {FB} {OUT} {value}"
+  :ref-at   [-16 -34]
+  :graphics [[:line -48 0 -24 0]
+             [:circle 0 0 24]
+             [:line 24 0 48 0]
+             [:line -14 -0 -11.7 -4 -9.3 -6.9 -7 -8 -4.7 -6.9 -2.3 -4 0 -0 2.3 4 4.7 6.9 7 8 9.3 6.9 11.7 4 14 0]
+             [:text -46 -16 "OUT" :size 9]
+             [:text 30 -16 "FB" :size 9]]}
 
- {:name "bv" :desc "Behavioural voltage source  V=…" :category "Sources" :prefix "B" :key "B"
-  :value "V=V(in)*2" :editor :text :probe :device
-  :vacask {:line "{ref} ({P} {N}) {expr}"}
-  :pins [{:name "P" :at [0 16]} {:name "N" :at [0 96]}]
-  :spice "{ref} {P} {N} {value}"
-  :ref-at [44 44] :value-at [44 70]
-  :graphics [[:line 0 16 0 20] [:circle 0 56 36] [:line 0 92 0 96]
-             [:line -7 38 7 38] [:line 0 31 0 45] [:line -7 74 7 74] [:text -5 50 "B" :size 13]]}
+ {:name     "bv"
+  :desc     "Behavioural voltage source  V=…"
+  :category "Sources"
+  :prefix   "B"
+  :key      "B"
+  :value    "V=V(in)*2"
+  :editor   :text
+  :probe    :device
+  :vacask   {:line "{ref} ({P} {N}) {expr}"}
+  :pins     [{:name "P" :at [0 16]} {:name "N" :at [0 96]}]
+  :spice    "{ref} {P} {N} {value}"
+  :ref-at   [44 44]
+  :value-at [44 70]
+  :graphics [[:line 0 16 0 20]
+             [:circle 0 56 36]
+             [:line 0 92 0 96]
+             [:line -7 38 7 38]
+             [:line 0 31 0 45]
+             [:line -7 74 7 74]
+             [:text -5 50 "B" :size 13]]}
 
- {:name "bi" :desc "Behavioural current source  I=…" :category "Sources" :prefix "B" :key nil
-  :value "I=V(in)/1k" :editor :text :probe :sense
-  :vacask {:line "{ref} ({P} {N}) {expr}"}
-  :pins [{:name "P" :at [0 0]} {:name "N" :at [0 80]}]
-  :spice "{ref} {P} {N} {value}"
-  :ref-at [40 30] :value-at [40 56]
-  :graphics [[:line 0 0 0 8] [:circle 0 40 32] [:line 0 72 0 80]
-             [:line 0 22 0 52] [:poly -7 48 7 48 0 60 :fill]]}
+ {:name     "bi"
+  :desc     "Behavioural current source  I=…"
+  :category "Sources"
+  :prefix   "B"
+  :key      nil
+  :value    "I=V(in)/1k"
+  :editor   :text
+  :probe    :sense
+  :vacask   {:line "{ref} ({P} {N}) {expr}"}
+  :pins     [{:name "P" :at [0 0]} {:name "N" :at [0 80]}]
+  :spice    "{ref} {P} {N} {value}"
+  :ref-at   [40 30]
+  :value-at [40 56]
+  :graphics [[:line 0 0 0 8] [:circle 0 40 32] [:line 0 72 0 80] [:line 0 22 0 52] [:poly -7 48 7 48 0 60 :fill]]}
 
- {:name "e" :desc "Voltage-controlled voltage source (E)" :category "Sources" :prefix "E" :key "E" :value "1" :editor :text
-  :vacask {:line "{ref} ({P} {N} {CP} {CN}) vcvs gain={value}"}
-  :pins [{:name "P" :at [0 16]} {:name "N" :at [0 96]} {:name "CP" :at [-48 32]} {:name "CN" :at [-48 80]}]
-  :spice "{ref} {P} {N} {CP} {CN} {value}"
-  :ref-at [40 44] :value-at [40 70]
-  :graphics [[:line 0 16 0 24] [:poly 0 24 32 56 0 88 -32 56 :body] [:line 0 88 0 96]
-             [:line -48 32 -24 32] [:line -48 80 -24 80] [:line -6 40 6 40] [:line 0 34 0 46] [:line -6 72 6 72]
-             [:text -42 16 "+" :size 11] [:text -42 84 "−" :size 11]]}
+ {:name     "e"
+  :desc     "Voltage-controlled voltage source (E)"
+  :category "Sources"
+  :prefix   "E"
+  :key      "E"
+  :value    "1"
+  :editor   :text
+  :vacask   {:line "{ref} ({P} {N} {CP} {CN}) vcvs gain={value}"}
+  :pins     [{:name "P" :at [0 16]} {:name "N" :at [0 96]} {:name "CP" :at [-48 32]} {:name "CN" :at [-48 80]}]
+  :spice    "{ref} {P} {N} {CP} {CN} {value}"
+  :ref-at   [40 44]
+  :value-at [40 70]
+  :graphics [[:line 0 16 0 24]
+             [:poly 0 24 32 56 0 88 -32 56 :body]
+             [:line 0 88 0 96]
+             [:line -48 32 -24 32]
+             [:line -48 80 -24 80]
+             [:line -6 40 6 40]
+             [:line 0 34 0 46]
+             [:line -6 72 6 72]
+             [:text -42 16 "+" :size 11]
+             [:text -42 84 "−" :size 11]]}
 
- {:name "g" :desc "Voltage-controlled current source (G)" :category "Sources" :prefix "G" :key nil :value "1m" :editor :text
-  :vacask {:line "{ref} ({P} {N} {CP} {CN}) vccs gain={value}"}
-  :pins [{:name "P" :at [0 16]} {:name "N" :at [0 96]} {:name "CP" :at [-48 32]} {:name "CN" :at [-48 80]}]
-  :spice "{ref} {P} {N} {CP} {CN} {value}"
-  :ref-at [40 44] :value-at [40 70]
-  :graphics [[:line 0 16 0 24] [:poly 0 24 32 56 0 88 -32 56 :body] [:line 0 88 0 96]
-             [:line -48 32 -24 32] [:line -48 80 -24 80] [:line 0 40 0 68] [:poly -6 64 6 64 0 74 :fill]
-             [:text -42 16 "+" :size 11] [:text -42 84 "−" :size 11]]}
+ {:name     "g"
+  :desc     "Voltage-controlled current source (G)"
+  :category "Sources"
+  :prefix   "G"
+  :key      nil
+  :value    "1m"
+  :editor   :text
+  :vacask   {:line "{ref} ({P} {N} {CP} {CN}) vccs gain={value}"}
+  :pins     [{:name "P" :at [0 16]} {:name "N" :at [0 96]} {:name "CP" :at [-48 32]} {:name "CN" :at [-48 80]}]
+  :spice    "{ref} {P} {N} {CP} {CN} {value}"
+  :ref-at   [40 44]
+  :value-at [40 70]
+  :graphics [[:line 0 16 0 24]
+             [:poly 0 24 32 56 0 88 -32 56 :body]
+             [:line 0 88 0 96]
+             [:line -48 32 -24 32]
+             [:line -48 80 -24 80]
+             [:line 0 40 0 68]
+             [:poly -6 64 6 64 0 74 :fill]
+             [:text -42 16 "+" :size 11]
+             [:text -42 84 "−" :size 11]]}
 
  ;; Current-controlled sources: the current into CP and out of CN (a 0 V source between them,
  ;; V<ref>_c) controls the output. F: an output current (gain A/A), H: a voltage (gain V/A).
- {:name "f" :desc "Current-controlled current source (F)" :category "Sources" :prefix "F" :key nil :value "1" :editor :text
-  :vacask {:line "{spice}"}
-  :pins [{:name "P" :at [0 16]} {:name "N" :at [0 96]} {:name "CP" :at [-48 32]} {:name "CN" :at [-48 80]}]
-  :spice "V{ref}_c {CP} {CN} 0\n{ref} {P} {N} V{ref}_c {value}"
-  :ref-at [40 44] :value-at [40 70]
-  :graphics [[:line 0 16 0 24] [:poly 0 24 32 56 0 88 -32 56 :body] [:line 0 88 0 96]
-             [:line -48 32 -40 32 -40 80 -48 80] [:poly -45 52 -35 52 -40 62 :fill] [:line 0 40 0 68] [:poly -6 64 6 64 0 74 :fill]]}
+ {:name     "f"
+  :desc     "Current-controlled current source (F)"
+  :category "Sources"
+  :prefix   "F"
+  :key      nil
+  :value    "1"
+  :editor   :text
+  :vacask   {:line "{spice}"}
+  :pins     [{:name "P" :at [0 16]} {:name "N" :at [0 96]} {:name "CP" :at [-48 32]} {:name "CN" :at [-48 80]}]
+  :spice    "V{ref}_c {CP} {CN} 0
+{ref} {P} {N} V{ref}_c {value}"
+  :ref-at   [40 44]
+  :value-at [40 70]
+  :graphics [[:line 0 16 0 24]
+             [:poly 0 24 32 56 0 88 -32 56 :body]
+             [:line 0 88 0 96]
+             [:line -48 32 -40 32 -40 80 -48 80]
+             [:poly -45 52 -35 52 -40 62 :fill]
+             [:line 0 40 0 68]
+             [:poly -6 64 6 64 0 74 :fill]]}
 
- {:name "h" :desc "Current-controlled voltage source (H)" :category "Sources" :prefix "H" :key nil :value "1" :editor :text
-  :vacask {:line "{spice}"}
-  :pins [{:name "P" :at [0 16]} {:name "N" :at [0 96]} {:name "CP" :at [-48 32]} {:name "CN" :at [-48 80]}]
-  :spice "V{ref}_c {CP} {CN} 0\n{ref} {P} {N} V{ref}_c {value}"
-  :ref-at [40 44] :value-at [40 70]
-  :graphics [[:line 0 16 0 24] [:poly 0 24 32 56 0 88 -32 56 :body] [:line 0 88 0 96]
-             [:line -48 32 -40 32 -40 80 -48 80] [:poly -45 52 -35 52 -40 62 :fill]
-             [:line -6 40 6 40] [:line 0 34 0 46] [:line -6 72 6 72]]}
+ {:name     "h"
+  :desc     "Current-controlled voltage source (H)"
+  :category "Sources"
+  :prefix   "H"
+  :key      nil
+  :value    "1"
+  :editor   :text
+  :vacask   {:line "{spice}"}
+  :pins     [{:name "P" :at [0 16]} {:name "N" :at [0 96]} {:name "CP" :at [-48 32]} {:name "CN" :at [-48 80]}]
+  :spice    "V{ref}_c {CP} {CN} 0
+{ref} {P} {N} V{ref}_c {value}"
+  :ref-at   [40 44]
+  :value-at [40 70]
+  :graphics [[:line 0 16 0 24]
+             [:poly 0 24 32 56 0 88 -32 56 :body]
+             [:line 0 88 0 96]
+             [:line -48 32 -40 32 -40 80 -48 80]
+             [:poly -45 52 -35 52 -40 62 :fill]
+             [:line -6 40 6 40]
+             [:line 0 34 0 46]
+             [:line -6 72 6 72]]}
 
- {:name "sw" :desc "Voltage-controlled switch (S)" :category "Sources" :prefix "S" :key "Shift+S" :value "SW"
-  :editor :model :models ["SW"]
-  :vacask {:line "{ref} ({P} {N} {CP} {CN}) {value}"}
-  :pins [{:name "P" :at [0 16]} {:name "N" :at [0 96]} {:name "CP" :at [-48 32]} {:name "CN" :at [-48 80]}]
-  :spice "{ref} {P} {N} {CP} {CN} {value}"
-  :ref-at [24 44] :value-at [24 70]
-  :graphics [[:line 0 16 0 34] [:circle 0 38 4] [:line 2 76 14 42] [:circle 0 76 4] [:line 0 80 0 96]
-             [:line -48 32 -28 32] [:line -48 80 -28 80] [:rect -32 28 -16 84 :body]
-             [:line -16 56 6 56] [:text -40 18 "+" :size 11] [:text -40 86 "−" :size 11]]}
+ {:name     "sw"
+  :desc     "Voltage-controlled switch (S)"
+  :category "Sources"
+  :prefix   "S"
+  :key      "Shift+S"
+  :value    "SW"
+  :editor   :model
+  :models   ["SW"]
+  :vacask   {:line "{ref} ({P} {N} {CP} {CN}) {value}"}
+  :pins     [{:name "P" :at [0 16]} {:name "N" :at [0 96]} {:name "CP" :at [-48 32]} {:name "CN" :at [-48 80]}]
+  :spice    "{ref} {P} {N} {CP} {CN} {value}"
+  :ref-at   [24 44]
+  :value-at [24 70]
+  :graphics [[:line 0 16 0 34]
+             [:circle 0 38 4]
+             [:line 2 76 14 42]
+             [:circle 0 76 4]
+             [:line 0 80 0 96]
+             [:line -48 32 -28 32]
+             [:line -48 80 -28 80]
+             [:rect -32 28 -16 84 :body]
+             [:line -16 56 6 56]
+             [:text -40 18 "+" :size 11]
+             [:text -40 86 "−" :size 11]]}
 
  ;; current-controlled switch (W): on when the current into CP and out of CN passes IT+IH,
  ;; off below IT-IH (a CSW model)
- {:name "csw" :desc "Current-controlled switch (W)" :category "Sources" :prefix "W" :key nil :value "CSW"
-  :editor :model :models ["CSW"]
-  :vacask {:line "{spice}"}
-  :pins [{:name "P" :at [0 16]} {:name "N" :at [0 96]} {:name "CP" :at [-48 32]} {:name "CN" :at [-48 80]}]
-  :spice "V{ref}_c {CP} {CN} 0\n{ref} {P} {N} V{ref}_c {value}"
-  :ref-at [24 44] :value-at [24 70]
-  :graphics [[:line 0 16 0 34] [:circle 0 38 4] [:line 2 76 14 42] [:circle 0 76 4] [:line 0 80 0 96]
-             [:line -48 32 -28 32 -28 80 -48 80] [:poly -33 52 -23 52 -28 62 :fill] [:line -28 56 6 56]]}
+ {:name     "csw"
+  :desc     "Current-controlled switch (W)"
+  :category "Sources"
+  :prefix   "W"
+  :key      nil
+  :value    "CSW"
+  :editor   :model
+  :models   ["CSW"]
+  :vacask   {:line "{spice}"}
+  :pins     [{:name "P" :at [0 16]} {:name "N" :at [0 96]} {:name "CP" :at [-48 32]} {:name "CN" :at [-48 80]}]
+  :spice    "V{ref}_c {CP} {CN} 0
+{ref} {P} {N} V{ref}_c {value}"
+  :ref-at   [24 44]
+  :value-at [24 70]
+  :graphics [[:line 0 16 0 34]
+             [:circle 0 38 4]
+             [:line 2 76 14 42]
+             [:circle 0 76 4]
+             [:line 0 80 0 96]
+             [:line -48 32 -28 32 -28 80 -48 80]
+             [:poly -33 52 -23 52 -28 62 :fill]
+             [:line -28 56 6 56]]}
 
  ;; ------------------------------------------------------------------ transistors
- {:name "npn" :desc "NPN bipolar transistor" :category "Transistors" :prefix "Q" :key "Q" :value "NPN"
-  :editor :model :models ["NPN"]
-  :vacask {:line "{ref} ({C} {B} {E}) {value}"}
-  :pins [{:name "C" :at [64 0] :cur "c"} {:name "B" :at [0 48] :cur "b"} {:name "E" :at [64 96] :cur "e"}]
-  :spice "{ref} {C} {B} {E} {value}"
-  :ref-at [72 40] :value-at [72 64]
-  :graphics [[:line 0 48 16 48] [:line 16 16 16 80] [:rect 14 16 18 80] [:line 16 34 64 10 64 0]
-             [:line 16 62 64 86 64 96] [:poly 58 83 45 82 50 72 :fill]]}
+ {:name     "npn"
+  :desc     "NPN bipolar transistor"
+  :category "Transistors"
+  :prefix   "Q"
+  :key      "Q"
+  :value    "NPN"
+  :editor   :model
+  :models   ["NPN"]
+  :vacask   {:line "{ref} ({C} {B} {E}) {value}"}
+  :pins     [{:name "C" :at [64 0] :cur "c"} {:name "B" :at [0 48] :cur "b"} {:name "E" :at [64 96] :cur "e"}]
+  :spice    "{ref} {C} {B} {E} {value}"
+  :ref-at   [72 40]
+  :value-at [72 64]
+  :graphics [[:line 0 48 16 48]
+             [:line 16 16 16 80]
+             [:rect 14 16 18 80]
+             [:line 16 34 64 10 64 0]
+             [:line 16 62 64 86 64 96]
+             [:poly 58 83 45 82 50 72 :fill]]}
 
- {:name "pnp" :desc "PNP bipolar transistor" :category "Transistors" :prefix "Q" :key "Shift+Q" :value "PNP"
-  :editor :model :models ["PNP"]
-  :vacask {:line "{ref} ({C} {B} {E}) {value}"}
-  :pins [{:name "C" :at [64 96] :cur "c"} {:name "B" :at [0 48] :cur "b"} {:name "E" :at [64 0] :cur "e"}]
-  :spice "{ref} {C} {B} {E} {value}"
-  :ref-at [72 40] :value-at [72 64]
-  :graphics [[:line 0 48 16 48] [:line 16 16 16 80] [:rect 14 16 18 80] [:line 16 34 64 10 64 0]
-             [:line 16 62 64 86 64 96] [:poly 22 31 35 31 30 21 :fill]]}
+ {:name     "pnp"
+  :desc     "PNP bipolar transistor"
+  :category "Transistors"
+  :prefix   "Q"
+  :key      "Shift+Q"
+  :value    "PNP"
+  :editor   :model
+  :models   ["PNP"]
+  :vacask   {:line "{ref} ({C} {B} {E}) {value}"}
+  :pins     [{:name "C" :at [64 96] :cur "c"} {:name "B" :at [0 48] :cur "b"} {:name "E" :at [64 0] :cur "e"}]
+  :spice    "{ref} {C} {B} {E} {value}"
+  :ref-at   [72 40]
+  :value-at [72 64]
+  :graphics [[:line 0 48 16 48]
+             [:line 16 16 16 80]
+             [:rect 14 16 18 80]
+             [:line 16 34 64 10 64 0]
+             [:line 16 62 64 86 64 96]
+             [:poly 22 31 35 31 30 21 :fill]]}
 
- {:name "nmos" :desc "N-channel MOSFET" :category "Transistors" :prefix "M" :key "M" :value "NMOS"
-  :editor :model :models ["NMOS" "VDMOS"]
-  :vacask {:line "{ref} ({D} {G} {S} {S}) {value}"}
-  :pins [{:name "D" :at [48 0] :cur "d"} {:name "G" :at [0 80] :cur "g"} {:name "S" :at [48 96] :cur "s"}]
-  :spice "{ref} {D} {G} {S} {S} {value}"
-  :ref-at [60 40] :value-at [60 64]
-  :graphics [[:line 0 80 16 80] [:line 16 32 16 80] [:line 24 28 24 42] [:line 24 50 24 62] [:line 24 70 24 84]
-             [:line 24 36 48 36 48 0] [:line 24 76 48 76 48 96] [:line 24 56 48 56 48 76] [:poly 25 56 36 51 36 61 :fill]]}
+ {:name     "nmos"
+  :desc     "N-channel MOSFET"
+  :category "Transistors"
+  :prefix   "M"
+  :key      "M"
+  :value    "NMOS"
+  :editor   :model
+  :models   ["NMOS" "VDMOS"]
+  :vacask   {:line "{ref} ({D} {G} {S} {S}) {value}"}
+  :pins     [{:name "D" :at [48 0] :cur "d"} {:name "G" :at [0 80] :cur "g"} {:name "S" :at [48 96] :cur "s"}]
+  :spice    "{ref} {D} {G} {S} {S} {value}"
+  :ref-at   [60 40]
+  :value-at [60 64]
+  :graphics [[:line 0 80 16 80]
+             [:line 16 32 16 80]
+             [:line 24 28 24 42]
+             [:line 24 50 24 62]
+             [:line 24 70 24 84]
+             [:line 24 36 48 36 48 0]
+             [:line 24 76 48 76 48 96]
+             [:line 24 56 48 56 48 76]
+             [:poly 25 56 36 51 36 61 :fill]]}
 
- {:name "pmos" :desc "P-channel MOSFET" :category "Transistors" :prefix "M" :key "Shift+M" :value "PMOS"
-  :editor :model :models ["PMOS" "VDMOS"]
-  :vacask {:line "{ref} ({D} {G} {S} {S}) {value}"}
-  :pins [{:name "D" :at [48 96] :cur "d"} {:name "G" :at [0 16] :cur "g"} {:name "S" :at [48 0] :cur "s"}]
-  :spice "{ref} {D} {G} {S} {S} {value}"
-  :ref-at [60 40] :value-at [60 64]
-  :graphics [[:line 0 16 16 16] [:line 16 16 16 64] [:line 24 12 24 26] [:line 24 34 24 46] [:line 24 54 24 68]
-             [:line 24 20 48 20 48 0] [:line 24 60 48 60 48 96] [:line 24 40 48 40 48 20] [:poly 37 40 26 35 26 45 :fill]]}
+ {:name     "pmos"
+  :desc     "P-channel MOSFET"
+  :category "Transistors"
+  :prefix   "M"
+  :key      "Shift+M"
+  :value    "PMOS"
+  :editor   :model
+  :models   ["PMOS" "VDMOS"]
+  :vacask   {:line "{ref} ({D} {G} {S} {S}) {value}"}
+  :pins     [{:name "D" :at [48 96] :cur "d"} {:name "G" :at [0 16] :cur "g"} {:name "S" :at [48 0] :cur "s"}]
+  :spice    "{ref} {D} {G} {S} {S} {value}"
+  :ref-at   [60 40]
+  :value-at [60 64]
+  :graphics [[:line 0 16 16 16]
+             [:line 16 16 16 64]
+             [:line 24 12 24 26]
+             [:line 24 34 24 46]
+             [:line 24 54 24 68]
+             [:line 24 20 48 20 48 0]
+             [:line 24 60 48 60 48 96]
+             [:line 24 40 48 40 48 20]
+             [:poly 37 40 26 35 26 45 :fill]]}
 
  ;; MOSFETs with the bulk on a pin of its own (B): the body effect, the bulk diodes to it
- {:name "nmos4" :desc "N-channel MOSFET, 4 pins (bulk B)" :category "Transistors" :prefix "M" :key nil :value "NMOS"
-  :editor :model :models ["NMOS"]
-  :vacask {:line "{ref} ({D} {G} {S} {B}) {value}"}
-  :pins [{:name "D" :at [48 0] :cur "d"} {:name "G" :at [0 80] :cur "g"} {:name "S" :at [48 96] :cur "s"}
-         {:name "B" :at [80 48] :cur "b"}]
-  :spice "{ref} {D} {G} {S} {B} {value}"
-  :ref-at [60 20] :value-at [60 76]
-  :graphics [[:line 0 80 16 80] [:line 16 24 16 80] [:line 24 24 24 38] [:line 24 42 24 54] [:line 24 58 24 84]
-             [:line 24 32 48 32 48 0] [:line 24 76 48 76 48 96] [:line 24 48 80 48] [:poly 25 48 36 43 36 53 :fill]]}
+ {:name     "nmos4"
+  :desc     "N-channel MOSFET, 4 pins (bulk B)"
+  :category "Transistors"
+  :prefix   "M"
+  :key      nil
+  :value    "NMOS"
+  :editor   :model
+  :models   ["NMOS"]
+  :vacask   {:line "{ref} ({D} {G} {S} {B}) {value}"}
+  :pins     [{:name "D" :at [48 0]  :cur "d"}
+             {:name "G" :at [0 80]  :cur "g"}
+             {:name "S" :at [48 96] :cur "s"}
+             {:name "B" :at [80 48] :cur "b"}]
+  :spice    "{ref} {D} {G} {S} {B} {value}"
+  :ref-at   [60 20]
+  :value-at [60 76]
+  :graphics [[:line 0 80 16 80]
+             [:line 16 24 16 80]
+             [:line 24 24 24 38]
+             [:line 24 42 24 54]
+             [:line 24 58 24 84]
+             [:line 24 32 48 32 48 0]
+             [:line 24 76 48 76 48 96]
+             [:line 24 48 80 48]
+             [:poly 25 48 36 43 36 53 :fill]]}
 
- {:name "pmos4" :desc "P-channel MOSFET, 4 pins (bulk B)" :category "Transistors" :prefix "M" :key nil :value "PMOS"
-  :editor :model :models ["PMOS"]
-  :vacask {:line "{ref} ({D} {G} {S} {B}) {value}"}
-  :pins [{:name "D" :at [48 96] :cur "d"} {:name "G" :at [0 16] :cur "g"} {:name "S" :at [48 0] :cur "s"}
-         {:name "B" :at [80 48] :cur "b"}]
-  :spice "{ref} {D} {G} {S} {B} {value}"
-  :ref-at [60 20] :value-at [60 76]
-  :graphics [[:line 0 16 16 16] [:line 16 16 16 72] [:line 24 12 24 38] [:line 24 42 24 54] [:line 24 58 24 72]
-             [:line 24 20 48 20 48 0] [:line 24 64 48 64 48 96] [:line 24 48 80 48] [:poly 37 48 26 43 26 53 :fill]]}
+ {:name     "pmos4"
+  :desc     "P-channel MOSFET, 4 pins (bulk B)"
+  :category "Transistors"
+  :prefix   "M"
+  :key      nil
+  :value    "PMOS"
+  :editor   :model
+  :models   ["PMOS"]
+  :vacask   {:line "{ref} ({D} {G} {S} {B}) {value}"}
+  :pins     [{:name "D" :at [48 96] :cur "d"}
+             {:name "G" :at [0 16]  :cur "g"}
+             {:name "S" :at [48 0]  :cur "s"}
+             {:name "B" :at [80 48] :cur "b"}]
+  :spice    "{ref} {D} {G} {S} {B} {value}"
+  :ref-at   [60 20]
+  :value-at [60 76]
+  :graphics [[:line 0 16 16 16]
+             [:line 16 16 16 72]
+             [:line 24 12 24 38]
+             [:line 24 42 24 54]
+             [:line 24 58 24 72]
+             [:line 24 20 48 20 48 0]
+             [:line 24 64 48 64 48 96]
+             [:line 24 48 80 48]
+             [:poly 37 48 26 43 26 53 :fill]]}
 
  ;; JFETs: the gate's arrow points into an N channel, out of a P channel
- {:name "njf" :desc "N-channel JFET" :category "Transistors" :prefix "J" :key "J" :value "NJF"
-  :editor :model :models ["NJF"]
-  :vacask {:line "{ref} ({D} {G} {S}) {value}"}
-  :pins [{:name "D" :at [48 0] :cur "d"} {:name "G" :at [0 64] :cur "g"} {:name "S" :at [48 96] :cur "s"}]
-  :spice "{ref} {D} {G} {S} {value}"
-  :ref-at [60 40] :value-at [60 64]
-  :graphics [[:line 0 64 24 64] [:rect 22 20 26 76] [:line 24 32 48 32 48 0] [:line 24 64 48 64 48 96]
+ {:name     "njf"
+  :desc     "N-channel JFET"
+  :category "Transistors"
+  :prefix   "J"
+  :key      "J"
+  :value    "NJF"
+  :editor   :model
+  :models   ["NJF"]
+  :vacask   {:line "{ref} ({D} {G} {S}) {value}"}
+  :pins     [{:name "D" :at [48 0] :cur "d"} {:name "G" :at [0 64] :cur "g"} {:name "S" :at [48 96] :cur "s"}]
+  :spice    "{ref} {D} {G} {S} {value}"
+  :ref-at   [60 40]
+  :value-at [60 64]
+  :graphics [[:line 0 64 24 64]
+             [:rect 22 20 26 76]
+             [:line 24 32 48 32 48 0]
+             [:line 24 64 48 64 48 96]
              [:poly 22 64 11 59 11 69 :fill]]}
 
- {:name "pjf" :desc "P-channel JFET" :category "Transistors" :prefix "J" :key "Shift+J" :value "PJF"
-  :editor :model :models ["PJF"]
-  :vacask {:line "{ref} ({D} {G} {S}) {value}"}
-  :pins [{:name "D" :at [48 96] :cur "d"} {:name "G" :at [0 32] :cur "g"} {:name "S" :at [48 0] :cur "s"}]
-  :spice "{ref} {D} {G} {S} {value}"
-  :ref-at [60 40] :value-at [60 64]
-  :graphics [[:line 0 32 24 32] [:rect 22 20 26 76] [:line 24 32 48 32 48 0] [:line 24 64 48 64 48 96]
+ {:name     "pjf"
+  :desc     "P-channel JFET"
+  :category "Transistors"
+  :prefix   "J"
+  :key      "Shift+J"
+  :value    "PJF"
+  :editor   :model
+  :models   ["PJF"]
+  :vacask   {:line "{ref} ({D} {G} {S}) {value}"}
+  :pins     [{:name "D" :at [48 96] :cur "d"} {:name "G" :at [0 32] :cur "g"} {:name "S" :at [48 0] :cur "s"}]
+  :spice    "{ref} {D} {G} {S} {value}"
+  :ref-at   [60 40]
+  :value-at [60 64]
+  :graphics [[:line 0 32 24 32]
+             [:rect 22 20 26 76]
+             [:line 24 32 48 32 48 0]
+             [:line 24 64 48 64 48 96]
              [:poly 3 32 14 27 14 37 :fill]]}
 
  ;; ------------------------------------------------------------------ amplifiers
- {:name "opamp" :desc "Op-amp (single pole, 100 dB, 10 MHz GBW)" :category "Amplifiers" :prefix "U" :key "U"
-  :value "vspice_opamp" :editor :text :probe :none
-  :vacask {:line "{ref} ({In+} {In-} {Out}) {value}" :load ["spice/resistor.osdi" "spice/capacitor.osdi"]
-           :models ["model vspice_r sp_resistor" "model vspice_c sp_capacitor" "model vccs vccs" "model vcvs vcvs"]
-           :defs "subckt vspice_opamp (inp inn out)\n  rin (inp inn) vspice_r r=10e6\n  g1 (0 int inp inn) vccs gain=1e-3\n  r1 (int 0) vspice_r r=100e6\n  c1 (int 0) vspice_c c=15.9e-12\n  e1 (out 0 int 0) vcvs gain=1\nends"}
-  :pins [{:name "In-" :at [-32 48]} {:name "In+" :at [-32 80]} {:name "Out" :at [32 64]}]
-  :spice "X{ref} {In+} {In-} {Out} {value}"
-  :ref-at [8 28] :value-at [8 104]
-  :defs ".subckt vspice_opamp inp inn out\nRin inp inn 10Meg\nG1 0 int inp inn 1m\nR1 int 0 100Meg\nC1 int 0 15.9p\nE1 out 0 int 0 1\n.ends vspice_opamp"
+ {:name     "opamp"
+  :desc     "Op-amp (single pole, 100 dB, 10 MHz GBW)"
+  :category "Amplifiers"
+  :prefix   "U"
+  :key      "U"
+  :value    "vspice_opamp"
+  :editor   :text
+  :probe    :none
+  :vacask   {:line   "{ref} ({In+} {In-} {Out}) {value}"
+             :load   ["spice/resistor.osdi" "spice/capacitor.osdi"]
+             :models ["model vspice_r sp_resistor" "model vspice_c sp_capacitor" "model vccs vccs" "model vcvs vcvs"]
+             :defs   "subckt vspice_opamp (inp inn out)
+  rin (inp inn) vspice_r r=10e6
+  g1 (0 int inp inn) vccs gain=1e-3
+  r1 (int 0) vspice_r r=100e6
+  c1 (int 0) vspice_c c=15.9e-12
+  e1 (out 0 int 0) vcvs gain=1
+ends"}
+  :pins     [{:name "In-" :at [-32 48]} {:name "In+" :at [-32 80]} {:name "Out" :at [32 64]}]
+  :spice    "X{ref} {In+} {In-} {Out} {value}"
+  :ref-at   [8 28]
+  :value-at [8 104]
+  :defs     ".subckt vspice_opamp inp inn out
+Rin inp inn 10Meg
+G1 0 int inp inn 1m
+R1 int 0 100Meg
+C1 int 0 15.9p
+E1 out 0 int 0 1
+.ends vspice_opamp"
   :graphics [[:poly -32 32 32 64 -32 96 :body] [:line -26 48 -18 48] [:line -26 80 -18 80] [:line -22 76 -22 84]]}
 
  ;; universal op-amps (models/standard.lib): the value is the level (uopamp1, uopamp2, uopamp3)
  ;; and the parameters that differ from the defaults: Avol GBW Slew ilimit rail Vos phimargin en
  ;; enk in ink Rin
- {:name "uopamp2" :desc "Universal op-amp, level 2 (slew rate, output swing to the supplies, current limit)"
-  :category "Amplifiers" :prefix "U" :key nil
-  :value "uopamp2" :editor :text :probe :none
-  :vacask {:line "{ref} ({In+} {In-} {V+} {V-} {Out}) {value}"}
+ {:name     "uopamp2"
+  :desc     "Universal op-amp, level 2 (slew rate, output swing to the supplies, current limit)"
+  :category "Amplifiers"
+  :prefix   "U"
+  :key      nil
+  :value    "uopamp2"
+  :editor   :text
+  :probe    :none
+  :vacask   {:line "{ref} ({In+} {In-} {V+} {V-} {Out}) {value}"}
   ;; LTspice's UniversalOpAmp2 pinout (its .asc files import pin for pin)
-  :pins [{:name "In-" :at [-32 -16]} {:name "In+" :at [-32 16]} {:name "V+" :at [0 -32]} {:name "V-" :at [0 32]}
-         {:name "Out" :at [32 0]}]
-  :spice "X{ref} {In+} {In-} {V+} {V-} {Out} {value}"
-  :ref-at [-40 -44] :value-at [8 48]
-  :graphics [[:poly -32 -32 32 0 -32 32 :body] [:line -26 -16 -18 -16] [:line -26 16 -18 16] [:line -22 12 -22 20]
-             [:line 0 -32 0 -16] [:line 0 16 0 32]]}
+  :pins     [{:name "In-" :at [-32 -16]}
+             {:name "In+" :at [-32 16]}
+             {:name "V+"  :at [0 -32]}
+             {:name "V-"  :at [0 32]}
+             {:name "Out" :at [32 0]}]
+  :spice    "X{ref} {In+} {In-} {V+} {V-} {Out} {value}"
+  :ref-at   [-40 -44]
+  :value-at [8 48]
+  :graphics [[:poly -32 -32 32 0 -32 32 :body]
+             [:line -26 -16 -18 -16]
+             [:line -26 16 -18 16]
+             [:line -22 12 -22 20]
+             [:line 0 -32 0 -16]
+             [:line 0 16 0 32]]}
 
- {:name "uopamp1" :like "uopamp2" :desc "Universal op-amp, level 1 (linear, one pole)"
-  :value "uopamp1"}
+ {:name "uopamp1" :like "uopamp2" :desc "Universal op-amp, level 1 (linear, one pole)" :value "uopamp1"}
 
- {:name "uopamp3" :like "uopamp2" :desc "Universal op-amp, level 3 (level 2 and a second pole: phimargin)"
+ {:name  "uopamp3"
+  :like  "uopamp2"
+  :desc  "Universal op-amp, level 3 (level 2 and a second pole: phimargin)"
   :value "uopamp3"}
 
  ;; ------------------------------------------------------------------ digital
@@ -417,99 +867,177 @@
  ;; vhigh=5 vlow=0 (the output levels; an input is high above their middle) td=10n (the delay),
  ;; e.g. "and2 vhigh=3.3 td=2n". Flip-flops change on CLK's rising edge; S and R (high, open:
  ;; inactive) set and reset them at once.
- {:name "inv" :desc "Inverter (NOT gate)" :category "Digital" :prefix "U" :key nil
-  :value "inv" :editor :text :probe :none
-  :vacask {:line "{ref} ({A} {Y}) {value}"}
-  :pins [{:name "A" :at [0 32]} {:name "Y" :at [96 32]}]
-  :spice "X{ref} {A} {Y} {value}"
-  :ref-at [24 -6] :value-at [24 62]
+ {:name     "inv"
+  :desc     "Inverter (NOT gate)"
+  :category "Digital"
+  :prefix   "U"
+  :key      nil
+  :value    "inv"
+  :editor   :text
+  :probe    :none
+  :vacask   {:line "{ref} ({A} {Y}) {value}"}
+  :pins     [{:name "A" :at [0 32]} {:name "Y" :at [96 32]}]
+  :spice    "X{ref} {A} {Y} {value}"
+  :ref-at   [24 -6]
+  :value-at [24 62]
   :graphics [[:line 0 32 16 32] [:poly 16 8 72 32 16 56 :body] [:circle 76 32 4] [:line 80 32 96 32]]}
 
- {:name "buf" :desc "Buffer" :category "Digital" :prefix "U" :key nil
-  :value "buf" :editor :text :probe :none
-  :vacask {:line "{ref} ({A} {Y}) {value}"}
-  :pins [{:name "A" :at [0 32]} {:name "Y" :at [96 32]}]
-  :spice "X{ref} {A} {Y} {value}"
-  :ref-at [24 -6] :value-at [24 62]
+ {:name     "buf"
+  :desc     "Buffer"
+  :category "Digital"
+  :prefix   "U"
+  :key      nil
+  :value    "buf"
+  :editor   :text
+  :probe    :none
+  :vacask   {:line "{ref} ({A} {Y}) {value}"}
+  :pins     [{:name "A" :at [0 32]} {:name "Y" :at [96 32]}]
+  :spice    "X{ref} {A} {Y} {value}"
+  :ref-at   [24 -6]
+  :value-at [24 62]
   :graphics [[:line 0 32 16 32] [:poly 16 8 80 32 16 56 :body] [:line 80 32 96 32]]}
 
- {:name "and2" :desc "AND gate, 2 inputs" :category "Digital" :prefix "U" :key nil
-  :value "and2" :editor :text :probe :none
-  :vacask {:line "{ref} ({A} {B} {Y}) {value}"}
-  :pins [{:name "A" :at [0 16]} {:name "B" :at [0 48]} {:name "Y" :at [96 32]}]
-  :spice "X{ref} {A} {B} {Y} {value}"
-  :ref-at [24 -14] :value-at [24 70]
-  :graphics [[:poly 16 0 48 0 56.3 1.1 64 4.3 70.6 9.4 75.7 16 78.9 23.7 80 32 78.9 40.3 75.7 48 70.6 54.6 64 59.7 56.3 62.9 48 64 16 64 :body]
+ {:name     "and2"
+  :desc     "AND gate, 2 inputs"
+  :category "Digital"
+  :prefix   "U"
+  :key      nil
+  :value    "and2"
+  :editor   :text
+  :probe    :none
+  :vacask   {:line "{ref} ({A} {B} {Y}) {value}"}
+  :pins     [{:name "A" :at [0 16]} {:name "B" :at [0 48]} {:name "Y" :at [96 32]}]
+  :spice    "X{ref} {A} {B} {Y} {value}"
+  :ref-at   [24 -14]
+  :value-at [24 70]
+  :graphics [[:poly 16    0     48    0     56.3  1.1   64    4.3   70.6  9.4   75.7  16    78.9  23.7  80    32
+              78.9  40.3  75.7  48    70.6  54.6  64    59.7  56.3  62.9  48    64    16    64    :body]
              [:line 0 16 16 16]
              [:line 0 48 16 48]
              [:line 80 32 96 32]]}
 
- {:name "nand2" :desc "NAND gate, 2 inputs" :category "Digital" :prefix "U" :key nil
-  :value "nand2" :editor :text :probe :none
-  :vacask {:line "{ref} ({A} {B} {Y}) {value}"}
-  :pins [{:name "A" :at [0 16]} {:name "B" :at [0 48]} {:name "Y" :at [96 32]}]
-  :spice "X{ref} {A} {B} {Y} {value}"
-  :ref-at [24 -14] :value-at [24 70]
-  :graphics [[:poly 16 0 48 0 56.3 1.1 64 4.3 70.6 9.4 75.7 16 78.9 23.7 80 32 78.9 40.3 75.7 48 70.6 54.6 64 59.7 56.3 62.9 48 64 16 64 :body]
+ {:name     "nand2"
+  :desc     "NAND gate, 2 inputs"
+  :category "Digital"
+  :prefix   "U"
+  :key      nil
+  :value    "nand2"
+  :editor   :text
+  :probe    :none
+  :vacask   {:line "{ref} ({A} {B} {Y}) {value}"}
+  :pins     [{:name "A" :at [0 16]} {:name "B" :at [0 48]} {:name "Y" :at [96 32]}]
+  :spice    "X{ref} {A} {B} {Y} {value}"
+  :ref-at   [24 -14]
+  :value-at [24 70]
+  :graphics [[:poly 16    0     48    0     56.3  1.1   64    4.3   70.6  9.4   75.7  16    78.9  23.7  80    32
+              78.9  40.3  75.7  48    70.6  54.6  64    59.7  56.3  62.9  48    64    16    64    :body]
              [:line 0 16 16 16]
              [:line 0 48 16 48]
              [:circle 84 32 4]
              [:line 88 32 96 32]]}
 
- {:name "or2" :desc "OR gate, 2 inputs" :category "Digital" :prefix "U" :key nil
-  :value "or2" :editor :text :probe :none
-  :vacask {:line "{ref} ({A} {B} {Y}) {value}"}
-  :pins [{:name "A" :at [0 16]} {:name "B" :at [0 48]} {:name "Y" :at [96 32]}]
-  :spice "X{ref} {A} {B} {Y} {value}"
-  :ref-at [24 -14] :value-at [24 70]
-  :graphics [[:poly 80 32 73.8 39.5 67 46 59.8 51.5 52 56 43.8 59.5 35 62 25.8 63.5 16 64 19.1 56 21.2 48 22.6 40 23 32 22.6 24 21.2 16 19.1 8 16 0 25.8 0.5 35 2 43.8 4.5 52 8 59.8 12.5 67 18 73.8 24.5 :body]
+ {:name     "or2"
+  :desc     "OR gate, 2 inputs"
+  :category "Digital"
+  :prefix   "U"
+  :key      nil
+  :value    "or2"
+  :editor   :text
+  :probe    :none
+  :vacask   {:line "{ref} ({A} {B} {Y}) {value}"}
+  :pins     [{:name "A" :at [0 16]} {:name "B" :at [0 48]} {:name "Y" :at [96 32]}]
+  :spice    "X{ref} {A} {B} {Y} {value}"
+  :ref-at   [24 -14]
+  :value-at [24 70]
+  :graphics [[:poly 80    32    73.8  39.5  67    46    59.8  51.5  52    56    43.8  59.5  35    62    25.8  63.5
+              16    64    19.1  56    21.2  48    22.6  40    23    32    22.6  24    21.2  16    19.1  8     16
+              0     25.8  0.5   35    2     43.8  4.5   52    8     59.8  12.5  67    18    73.8  24.5  :body]
              [:line 0 16 21.2 16]
              [:line 0 48 21.2 48]
              [:line 80 32 96 32]]}
 
- {:name "nor2" :desc "NOR gate, 2 inputs" :category "Digital" :prefix "U" :key nil
-  :value "nor2" :editor :text :probe :none
-  :vacask {:line "{ref} ({A} {B} {Y}) {value}"}
-  :pins [{:name "A" :at [0 16]} {:name "B" :at [0 48]} {:name "Y" :at [96 32]}]
-  :spice "X{ref} {A} {B} {Y} {value}"
-  :ref-at [24 -14] :value-at [24 70]
-  :graphics [[:poly 80 32 73.8 39.5 67 46 59.8 51.5 52 56 43.8 59.5 35 62 25.8 63.5 16 64 19.1 56 21.2 48 22.6 40 23 32 22.6 24 21.2 16 19.1 8 16 0 25.8 0.5 35 2 43.8 4.5 52 8 59.8 12.5 67 18 73.8 24.5 :body]
+ {:name     "nor2"
+  :desc     "NOR gate, 2 inputs"
+  :category "Digital"
+  :prefix   "U"
+  :key      nil
+  :value    "nor2"
+  :editor   :text
+  :probe    :none
+  :vacask   {:line "{ref} ({A} {B} {Y}) {value}"}
+  :pins     [{:name "A" :at [0 16]} {:name "B" :at [0 48]} {:name "Y" :at [96 32]}]
+  :spice    "X{ref} {A} {B} {Y} {value}"
+  :ref-at   [24 -14]
+  :value-at [24 70]
+  :graphics [[:poly 80    32    73.8  39.5  67    46    59.8  51.5  52    56    43.8  59.5  35    62    25.8  63.5
+              16    64    19.1  56    21.2  48    22.6  40    23    32    22.6  24    21.2  16    19.1  8     16
+              0     25.8  0.5   35    2     43.8  4.5   52    8     59.8  12.5  67    18    73.8  24.5  :body]
              [:line 0 16 21.2 16]
              [:line 0 48 21.2 48]
              [:circle 84 32 4]
              [:line 88 32 96 32]]}
 
- {:name "xor2" :desc "XOR gate, 2 inputs" :category "Digital" :prefix "U" :key nil
-  :value "xor2" :editor :text :probe :none
-  :vacask {:line "{ref} ({A} {B} {Y}) {value}"}
-  :pins [{:name "A" :at [0 16]} {:name "B" :at [0 48]} {:name "Y" :at [96 32]}]
-  :spice "X{ref} {A} {B} {Y} {value}"
-  :ref-at [24 -14] :value-at [24 70]
-  :graphics [[:poly 80 32 73.8 39.5 67 46 59.8 51.5 52 56 43.8 59.5 35 62 25.8 63.5 16 64 19.1 56 21.2 48 22.6 40 23 32 22.6 24 21.2 16 19.1 8 16 0 25.8 0.5 35 2 43.8 4.5 52 8 59.8 12.5 67 18 73.8 24.5 :body]
+ {:name     "xor2"
+  :desc     "XOR gate, 2 inputs"
+  :category "Digital"
+  :prefix   "U"
+  :key      nil
+  :value    "xor2"
+  :editor   :text
+  :probe    :none
+  :vacask   {:line "{ref} ({A} {B} {Y}) {value}"}
+  :pins     [{:name "A" :at [0 16]} {:name "B" :at [0 48]} {:name "Y" :at [96 32]}]
+  :spice    "X{ref} {A} {B} {Y} {value}"
+  :ref-at   [24 -14]
+  :value-at [24 70]
+  :graphics [[:poly 80    32    73.8  39.5  67    46    59.8  51.5  52    56    43.8  59.5  35    62    25.8  63.5
+              16    64    19.1  56    21.2  48    22.6  40    23    32    22.6  24    21.2  16    19.1  8     16
+              0     25.8  0.5   35    2     43.8  4.5   52    8     59.8  12.5  67    18    73.8  24.5  :body]
              [:line 0 16 21.2 16]
              [:line 0 48 21.2 48]
              [:line 8 64 11.1 56 13.2 48 14.6 40 15 32 14.6 24 13.2 16 11.1 8 8 0]
              [:line 80 32 96 32]]}
 
- {:name "xnor2" :desc "XNOR gate, 2 inputs" :category "Digital" :prefix "U" :key nil
-  :value "xnor2" :editor :text :probe :none
-  :vacask {:line "{ref} ({A} {B} {Y}) {value}"}
-  :pins [{:name "A" :at [0 16]} {:name "B" :at [0 48]} {:name "Y" :at [96 32]}]
-  :spice "X{ref} {A} {B} {Y} {value}"
-  :ref-at [24 -14] :value-at [24 70]
-  :graphics [[:poly 80 32 73.8 39.5 67 46 59.8 51.5 52 56 43.8 59.5 35 62 25.8 63.5 16 64 19.1 56 21.2 48 22.6 40 23 32 22.6 24 21.2 16 19.1 8 16 0 25.8 0.5 35 2 43.8 4.5 52 8 59.8 12.5 67 18 73.8 24.5 :body]
+ {:name     "xnor2"
+  :desc     "XNOR gate, 2 inputs"
+  :category "Digital"
+  :prefix   "U"
+  :key      nil
+  :value    "xnor2"
+  :editor   :text
+  :probe    :none
+  :vacask   {:line "{ref} ({A} {B} {Y}) {value}"}
+  :pins     [{:name "A" :at [0 16]} {:name "B" :at [0 48]} {:name "Y" :at [96 32]}]
+  :spice    "X{ref} {A} {B} {Y} {value}"
+  :ref-at   [24 -14]
+  :value-at [24 70]
+  :graphics [[:poly 80    32    73.8  39.5  67    46    59.8  51.5  52    56    43.8  59.5  35    62    25.8  63.5
+              16    64    19.1  56    21.2  48    22.6  40    23    32    22.6  24    21.2  16    19.1  8     16
+              0     25.8  0.5   35    2     43.8  4.5   52    8     59.8  12.5  67    18    73.8  24.5  :body]
              [:line 0 16 21.2 16]
              [:line 0 48 21.2 48]
              [:line 8 64 11.1 56 13.2 48 14.6 40 15 32 14.6 24 13.2 16 11.1 8 8 0]
              [:circle 84 32 4]
              [:line 88 32 96 32]]}
 
- {:name "dff" :desc "D flip-flop (rising edge, set S, reset R)" :category "Digital" :prefix "U" :key nil
-  :value "dff" :editor :text :probe :none
-  :vacask {:line "{ref} ({D} {CLK} {S} {R} {Q} {QN}) {value}"}
-  :pins [{:name "D" :at [0 32]} {:name "CLK" :at [0 96]} {:name "Q" :at [128 32]} {:name "QN" :at [128 96] :optional true} {:name "S" :at [64 0] :optional true} {:name "R" :at [64 144] :optional true}]
-  :spice "X{ref} {D} {CLK} {S} {R} {Q} {QN} {value}"
-  :ref-at [120 0] :value-at [120 128]
+ {:name     "dff"
+  :desc     "D flip-flop (rising edge, set S, reset R)"
+  :category "Digital"
+  :prefix   "U"
+  :key      nil
+  :value    "dff"
+  :editor   :text
+  :probe    :none
+  :vacask   {:line "{ref} ({D} {CLK} {S} {R} {Q} {QN}) {value}"}
+  :pins     [{:name "D"   :at [0 32]}
+             {:name "CLK" :at [0 96]}
+             {:name "Q"   :at [128 32]}
+             {:name "QN"  :at [128 96] :optional true}
+             {:name "S"   :at [64 0]   :optional true}
+             {:name "R"   :at [64 144] :optional true}]
+  :spice    "X{ref} {D} {CLK} {S} {R} {Q} {QN} {value}"
+  :ref-at   [120 0]
+  :value-at [120 128]
   :graphics [[:rect 16 16 112 128 :body]
              [:line 0 32 16 32]
              [:text 21 32 "D" :size 11]
@@ -525,12 +1053,25 @@
              [:text 61 24 "S" :size 11]
              [:text 61 120 "R" :size 11]]}
 
- {:name "jkff" :desc "JK flip-flop (rising edge, set S, reset R)" :category "Digital" :prefix "U" :key nil
-  :value "jkff" :editor :text :probe :none
-  :vacask {:line "{ref} ({J} {K} {CLK} {S} {R} {Q} {QN}) {value}"}
-  :pins [{:name "J" :at [0 32]} {:name "CLK" :at [0 64]} {:name "K" :at [0 96]} {:name "Q" :at [128 32]} {:name "QN" :at [128 96] :optional true} {:name "S" :at [64 0] :optional true} {:name "R" :at [64 144] :optional true}]
-  :spice "X{ref} {J} {K} {CLK} {S} {R} {Q} {QN} {value}"
-  :ref-at [120 0] :value-at [120 128]
+ {:name     "jkff"
+  :desc     "JK flip-flop (rising edge, set S, reset R)"
+  :category "Digital"
+  :prefix   "U"
+  :key      nil
+  :value    "jkff"
+  :editor   :text
+  :probe    :none
+  :vacask   {:line "{ref} ({J} {K} {CLK} {S} {R} {Q} {QN}) {value}"}
+  :pins     [{:name "J"   :at [0 32]}
+             {:name "CLK" :at [0 64]}
+             {:name "K"   :at [0 96]}
+             {:name "Q"   :at [128 32]}
+             {:name "QN"  :at [128 96] :optional true}
+             {:name "S"   :at [64 0]   :optional true}
+             {:name "R"   :at [64 144] :optional true}]
+  :spice    "X{ref} {J} {K} {CLK} {S} {R} {Q} {QN} {value}"
+  :ref-at   [120 0]
+  :value-at [120 128]
   :graphics [[:rect 16 16 112 128 :body]
              [:line 0 32 16 32]
              [:text 21 32 "J" :size 11]
@@ -548,12 +1089,24 @@
              [:text 61 24 "S" :size 11]
              [:text 61 120 "R" :size 11]]}
 
- {:name "tff" :desc "T flip-flop (toggles on the rising edge while T is high; set S, reset R)" :category "Digital" :prefix "U" :key nil
-  :value "tff" :editor :text :probe :none
-  :vacask {:line "{ref} ({T} {CLK} {S} {R} {Q} {QN}) {value}"}
-  :pins [{:name "T" :at [0 32]} {:name "CLK" :at [0 96]} {:name "Q" :at [128 32]} {:name "QN" :at [128 96] :optional true} {:name "S" :at [64 0] :optional true} {:name "R" :at [64 144] :optional true}]
-  :spice "X{ref} {T} {CLK} {S} {R} {Q} {QN} {value}"
-  :ref-at [120 0] :value-at [120 128]
+ {:name     "tff"
+  :desc     "T flip-flop (toggles on the rising edge while T is high; set S, reset R)"
+  :category "Digital"
+  :prefix   "U"
+  :key      nil
+  :value    "tff"
+  :editor   :text
+  :probe    :none
+  :vacask   {:line "{ref} ({T} {CLK} {S} {R} {Q} {QN}) {value}"}
+  :pins     [{:name "T"   :at [0 32]}
+             {:name "CLK" :at [0 96]}
+             {:name "Q"   :at [128 32]}
+             {:name "QN"  :at [128 96] :optional true}
+             {:name "S"   :at [64 0]   :optional true}
+             {:name "R"   :at [64 144] :optional true}]
+  :spice    "X{ref} {T} {CLK} {S} {R} {Q} {QN} {value}"
+  :ref-at   [120 0]
+  :value-at [120 128]
   :graphics [[:rect 16 16 112 128 :body]
              [:line 0 32 16 32]
              [:text 21 32 "T" :size 11]
@@ -569,12 +1122,22 @@
              [:text 61 24 "S" :size 11]
              [:text 61 120 "R" :size 11]]}
 
- {:name "dlatch" :desc "D latch (follows D while EN is high)" :category "Digital" :prefix "U" :key nil
-  :value "dlatch" :editor :text :probe :none
-  :vacask {:line "{ref} ({D} {EN} {Q} {QN}) {value}"}
-  :pins [{:name "D" :at [0 32]} {:name "EN" :at [0 96]} {:name "Q" :at [128 32]} {:name "QN" :at [128 96] :optional true}]
-  :spice "X{ref} {D} {EN} {Q} {QN} {value}"
-  :ref-at [120 0] :value-at [120 128]
+ {:name     "dlatch"
+  :desc     "D latch (follows D while EN is high)"
+  :category "Digital"
+  :prefix   "U"
+  :key      nil
+  :value    "dlatch"
+  :editor   :text
+  :probe    :none
+  :vacask   {:line "{ref} ({D} {EN} {Q} {QN}) {value}"}
+  :pins     [{:name "D"  :at [0 32]}
+             {:name "EN" :at [0 96]}
+             {:name "Q"  :at [128 32]}
+             {:name "QN" :at [128 96] :optional true}]
+  :spice    "X{ref} {D} {EN} {Q} {QN} {value}"
+  :ref-at   [120 0]
+  :value-at [120 128]
   :graphics [[:rect 16 16 112 128 :body]
              [:line 0 32 16 32]
              [:text 21 32 "D" :size 11]
@@ -586,12 +1149,22 @@
              [:text 98 96 "Q" :size 11]
              [:line 98 88 106 88]]}
 
- {:name "srlatch" :desc "SR latch (set S, reset R)" :category "Digital" :prefix "U" :key nil
-  :value "srlatch" :editor :text :probe :none
-  :vacask {:line "{ref} ({S} {R} {Q} {QN}) {value}"}
-  :pins [{:name "S" :at [0 32]} {:name "R" :at [0 96]} {:name "Q" :at [128 32]} {:name "QN" :at [128 96] :optional true}]
-  :spice "X{ref} {S} {R} {Q} {QN} {value}"
-  :ref-at [120 0] :value-at [120 128]
+ {:name     "srlatch"
+  :desc     "SR latch (set S, reset R)"
+  :category "Digital"
+  :prefix   "U"
+  :key      nil
+  :value    "srlatch"
+  :editor   :text
+  :probe    :none
+  :vacask   {:line "{ref} ({S} {R} {Q} {QN}) {value}"}
+  :pins     [{:name "S"  :at [0 32]}
+             {:name "R"  :at [0 96]}
+             {:name "Q"  :at [128 32]}
+             {:name "QN" :at [128 96] :optional true}]
+  :spice    "X{ref} {S} {R} {Q} {QN} {value}"
+  :ref-at   [120 0]
+  :value-at [120 128]
   :graphics [[:rect 16 16 112 128 :body]
              [:line 0 32 16 32]
              [:text 21 32 "S" :size 11]
@@ -608,178 +1181,342 @@
  ;; parts picker shows them on its Verilog-A tab). The value is the module and the parameters
  ;; that differ from its defaults ("va_opamp gbw=10Meg sr=5Meg"); the part dialog lists them.
  ;; The pins meet the module's ports in the order of the :spice line.
- {:name "va_opamp" :desc "Op-amp, Verilog-A (one pole, slew rate, output swing to the supplies)"
-  :category "Amplifiers" :prefix "U" :key nil
-  :value "va_opamp" :editor :text :probe :none
-  :pins [{:name "In-" :at [-32 -16]} {:name "In+" :at [-32 16]} {:name "V+" :at [0 -32]} {:name "V-" :at [0 32]}
-         {:name "Out" :at [32 0]}]
-  :spice "X{ref} {In+} {In-} {Out} {V+} {V-} {value}"
-  :vacask {:line "{ref} ({In+} {In-} {Out} {V+} {V-}) {value}"}
-  :ref-at [-40 -44] :value-at [8 48]
-  :graphics [[:poly -32 -32 32 0 -32 32 :body] [:line -26 -16 -18 -16] [:line -26 16 -18 16] [:line -22 12 -22 20]
-             [:line 0 -32 0 -16] [:line 0 16 0 32] [:text -14 -6 "VA" :size 8]]}
+ {:name     "va_opamp"
+  :desc     "Op-amp, Verilog-A (one pole, slew rate, output swing to the supplies)"
+  :category "Amplifiers"
+  :prefix   "U"
+  :key      nil
+  :value    "va_opamp"
+  :editor   :text
+  :probe    :none
+  :pins     [{:name "In-" :at [-32 -16]}
+             {:name "In+" :at [-32 16]}
+             {:name "V+"  :at [0 -32]}
+             {:name "V-"  :at [0 32]}
+             {:name "Out" :at [32 0]}]
+  :spice    "X{ref} {In+} {In-} {Out} {V+} {V-} {value}"
+  :vacask   {:line "{ref} ({In+} {In-} {Out} {V+} {V-}) {value}"}
+  :ref-at   [-40 -44]
+  :value-at [8 48]
+  :graphics [[:poly -32 -32 32 0 -32 32 :body]
+             [:line -26 -16 -18 -16]
+             [:line -26 16 -18 16]
+             [:line -22 12 -22 20]
+             [:line 0 -32 0 -16]
+             [:line 0 16 0 32]
+             [:text -14 -6 "VA" :size 8]]}
 
- {:name "va_ntc" :desc "NTC thermistor, Verilog-A (B constant, warmed by its own power)"
-  :category "Passive" :prefix "R" :key nil
-  :value "va_ntc" :editor :text
-  :pins [{:name "A" :at [16 16]} {:name "B" :at [16 96]}]
-  :spice "X{ref} {A} {B} {value}"
-  :vacask {:line "{ref} ({A} {B}) {value}"}
-  :ref-at [40 44] :value-at [40 70]
-  :graphics [[:line 16 16 16 32] [:rect 6 32 26 80] [:line 16 80 16 96]
-             [:line 0 84 8 84 32 28] [:text 30 20 "-t" :size 9]]}
+ {:name     "va_ntc"
+  :desc     "NTC thermistor, Verilog-A (B constant, warmed by its own power)"
+  :category "Passive"
+  :prefix   "R"
+  :key      nil
+  :value    "va_ntc"
+  :editor   :text
+  :pins     [{:name "A" :at [16 16]} {:name "B" :at [16 96]}]
+  :spice    "X{ref} {A} {B} {value}"
+  :vacask   {:line "{ref} ({A} {B}) {value}"}
+  :ref-at   [40 44]
+  :value-at [40 70]
+  :graphics [[:line 16 16 16 32]
+             [:rect 6 32 26 80]
+             [:line 16 80 16 96]
+             [:line 0 84 8 84 32 28]
+             [:text 30 20 "-t" :size 9]]}
 
- {:name "va_memristor" :desc "Memristor, Verilog-A (HP linear ion drift, Joglekar window)"
-  :category "Passive" :prefix "M" :key nil
-  :value "va_memristor" :editor :text
-  :pins [{:name "P" :at [16 16]} {:name "N" :at [16 96]}]
-  :spice "X{ref} {P} {N} {value}"
-  :vacask {:line "{ref} ({P} {N}) {value}"}
-  :ref-at [40 44] :value-at [40 70]
-  :graphics [[:line 16 16 16 32] [:rect 4 32 28 80] [:rect 4 72 28 80 :fill]
-             [:line 16 36 10 36 10 46 22 46 22 56 10 56 10 66 16 66 16 72] [:line 16 80 16 96]]}
+ {:name     "va_memristor"
+  :desc     "Memristor, Verilog-A (HP linear ion drift, Joglekar window)"
+  :category "Passive"
+  :prefix   "M"
+  :key      nil
+  :value    "va_memristor"
+  :editor   :text
+  :pins     [{:name "P" :at [16 16]} {:name "N" :at [16 96]}]
+  :spice    "X{ref} {P} {N} {value}"
+  :vacask   {:line "{ref} ({P} {N}) {value}"}
+  :ref-at   [40 44]
+  :value-at [40 70]
+  :graphics [[:line 16 16 16 32]
+             [:rect 4 32 28 80]
+             [:rect 4 72 28 80 :fill]
+             [:line 16 36 10 36 10 46 22 46 22 56 10 56 10 66 16 66 16 72]
+             [:line 16 80 16 96]]}
 
- {:name "va_solar_cell" :desc "Solar cell or panel, Verilog-A (one-diode model, irradiance g)"
-  :category "Sources" :prefix "U" :key nil
-  :value "va_solar_cell" :editor :text
-  :pins [{:name "P" :at [16 0]} {:name "N" :at [16 96]}]
-  :spice "X{ref} {P} {N} {value}"
-  :vacask {:line "{ref} ({P} {N}) {value}"}
-  :ref-at [52 34] :value-at [52 58]
-  :graphics [[:line 16 0 16 24] [:rect -8 24 40 72 :body] [:poly 4 40 28 40 16 58 :fill] [:line 4 58 28 58]
-             [:line 16 72 16 96] [:line -24 6 -8 22] [:line -14 22 -8 22 -8 16] [:line -36 18 -20 34] [:line -26 34 -20 34 -20 28]]}
+ {:name     "va_solar_cell"
+  :desc     "Solar cell or panel, Verilog-A (one-diode model, irradiance g)"
+  :category "Sources"
+  :prefix   "U"
+  :key      nil
+  :value    "va_solar_cell"
+  :editor   :text
+  :pins     [{:name "P" :at [16 0]} {:name "N" :at [16 96]}]
+  :spice    "X{ref} {P} {N} {value}"
+  :vacask   {:line "{ref} ({P} {N}) {value}"}
+  :ref-at   [52 34]
+  :value-at [52 58]
+  :graphics [[:line 16 0 16 24]
+             [:rect -8 24 40 72 :body]
+             [:poly 4 40 28 40 16 58 :fill]
+             [:line 4 58 28 58]
+             [:line 16 72 16 96]
+             [:line -24 6 -8 22]
+             [:line -14 22 -8 22 -8 16]
+             [:line -36 18 -20 34]
+             [:line -26 34 -20 34 -20 28]]}
 
  ;; From VA-Models (https://github.com/dwarning/VA-Models), under their own licences (in each
  ;; file): the Hefner IGBT, Qucs' photodiode and phototransistor (GPL 2 or later), and the
  ;; Angelov FETs (MIT).
- {:name "va_igbt" :desc "IGBT, Verilog-A (Hefner's model: tail current, avalanche)"
-  :category "Transistors" :prefix "Q" :key nil
-  :value "va_igbt" :editor :text
-  :pins [{:name "C" :at [64 0]} {:name "G" :at [0 48]} {:name "E" :at [64 96]}]
-  :spice "X{ref} {C} {G} {E} {value}"
-  :vacask {:line "{ref} ({C} {G} {E}) {value}"}
-  :ref-at [72 40] :value-at [72 64]
-  :graphics [[:line 0 48 10 48] [:line 10 24 10 72] [:rect 18 16 22 80] [:line 20 34 64 10 64 0]
-             [:line 20 62 64 86 64 96] [:poly 58 83 45 82 50 72 :fill]]}
+ {:name     "va_igbt"
+  :desc     "IGBT, Verilog-A (Hefner's model: tail current, avalanche)"
+  :category "Transistors"
+  :prefix   "Q"
+  :key      nil
+  :value    "va_igbt"
+  :editor   :text
+  :pins     [{:name "C" :at [64 0]} {:name "G" :at [0 48]} {:name "E" :at [64 96]}]
+  :spice    "X{ref} {C} {G} {E} {value}"
+  :vacask   {:line "{ref} ({C} {G} {E}) {value}"}
+  :ref-at   [72 40]
+  :value-at [72 64]
+  :graphics [[:line 0 48 10 48]
+             [:line 10 24 10 72]
+             [:rect 18 16 22 80]
+             [:line 20 34 64 10 64 0]
+             [:line 20 62 64 86 64 96]
+             [:poly 58 83 45 82 50 72 :fill]]}
 
- {:name "va_angelov" :desc "GaN or GaAs FET, Verilog-A (Angelov's model)"
-  :category "Transistors" :prefix "Q" :key nil
-  :value "va_angelov" :editor :text
-  :pins [{:name "D" :at [48 0]} {:name "G" :at [0 64]} {:name "S" :at [48 96]}]
-  :spice "X{ref} {D} {G} {S} {value}"
-  :vacask {:line "{ref} ({D} {G} {S}) {value}"}
-  :ref-at [60 40] :value-at [60 64]
+ {:name     "va_angelov"
+  :desc     "GaN or GaAs FET, Verilog-A (Angelov's model)"
+  :category "Transistors"
+  :prefix   "Q"
+  :key      nil
+  :value    "va_angelov"
+  :editor   :text
+  :pins     [{:name "D" :at [48 0]} {:name "G" :at [0 64]} {:name "S" :at [48 96]}]
+  :spice    "X{ref} {D} {G} {S} {value}"
+  :vacask   {:line "{ref} ({D} {G} {S}) {value}"}
+  :ref-at   [60 40]
+  :value-at [60 64]
   :graphics [[:line 0 64 24 64] [:rect 22 20 26 76] [:line 24 32 48 32 48 0] [:line 24 64 48 64 48 96]]}
 
- {:name "va_angelov_gan" :desc "GaN FET, Verilog-A (Angelov's model: thermal node T, RF node)"
-  :category "Transistors" :prefix "Q" :key nil
-  :value "va_angelov_gan" :editor :text
-  :pins [{:name "D" :at [48 0]} {:name "G" :at [0 64]} {:name "S" :at [48 96]} {:name "T" :at [0 96]}
-         {:name "RF" :at [0 32]}]
-  :spice "X{ref} {D} {G} {S} {T} {RF} {value}"
-  :vacask {:line "{ref} ({D} {G} {S} {T} {RF}) {value}"}
-  :ref-at [60 40] :value-at [60 64]
-  :graphics [[:line 0 64 24 64] [:rect 22 20 26 76] [:line 24 32 48 32 48 0] [:line 24 64 48 64 48 96]
-             [:line 0 96 12 96] [:text 4 82 "T" :size 9] [:line 0 32 12 32] [:text 0 18 "RF" :size 9]]}
+ {:name     "va_angelov_gan"
+  :desc     "GaN FET, Verilog-A (Angelov's model: thermal node T, RF node)"
+  :category "Transistors"
+  :prefix   "Q"
+  :key      nil
+  :value    "va_angelov_gan"
+  :editor   :text
+  :pins     [{:name "D"  :at [48 0]}
+             {:name "G"  :at [0 64]}
+             {:name "S"  :at [48 96]}
+             {:name "T"  :at [0 96]}
+             {:name "RF" :at [0 32]}]
+  :spice    "X{ref} {D} {G} {S} {T} {RF} {value}"
+  :vacask   {:line "{ref} ({D} {G} {S} {T} {RF}) {value}"}
+  :ref-at   [60 40]
+  :value-at [60 64]
+  :graphics [[:line 0 64 24 64]
+             [:rect 22 20 26 76]
+             [:line 24 32 48 32 48 0]
+             [:line 24 64 48 64 48 96]
+             [:line 0 96 12 96]
+             [:text 4 82 "T" :size 9]
+             [:line 0 32 12 32]
+             [:text 0 18 "RF" :size 9]]}
 
- {:name "va_photodiode" :desc "Photodiode, Verilog-A (pin Light: the optical power in W, as volts)"
-  :category "Diodes" :prefix "D" :key nil
-  :value "va_photodiode" :editor :text
-  :pins [{:name "A" :at [16 64]} {:name "K" :at [16 0]} {:name "Light" :at [-32 16]}]
-  :spice "X{ref} {A} {K} {Light} {value}"
-  :vacask {:line "{ref} ({A} {K} {Light}) {value}"}
-  :ref-at [38 22] :value-at [38 46]
-  :graphics [[:line 16 64 16 46] [:poly 0 46 32 46 16 18 :fill] [:line 0 18 32 18] [:line 16 18 16 0]
-             [:line -32 16 -16 16 -2 30] [:line -8 30 -2 30 -2 24] [:line -16 30 -4 42] [:line -10 42 -4 42 -4 36]]}
+ {:name     "va_photodiode"
+  :desc     "Photodiode, Verilog-A (pin Light: the optical power in W, as volts)"
+  :category "Diodes"
+  :prefix   "D"
+  :key      nil
+  :value    "va_photodiode"
+  :editor   :text
+  :pins     [{:name "A" :at [16 64]} {:name "K" :at [16 0]} {:name "Light" :at [-32 16]}]
+  :spice    "X{ref} {A} {K} {Light} {value}"
+  :vacask   {:line "{ref} ({A} {K} {Light}) {value}"}
+  :ref-at   [38 22]
+  :value-at [38 46]
+  :graphics [[:line 16 64 16 46]
+             [:poly 0 46 32 46 16 18 :fill]
+             [:line 0 18 32 18]
+             [:line 16 18 16 0]
+             [:line -32 16 -16 16 -2 30]
+             [:line -8 30 -2 30 -2 24]
+             [:line -16 30 -4 42]
+             [:line -10 42 -4 42 -4 36]]}
 
- {:name "va_phototransistor" :desc "Phototransistor, Verilog-A (pins Light: power in W, Wavelength: nm, as volts)"
-  :category "Transistors" :prefix "Q" :key nil
-  :value "va_phototransistor" :editor :text
-  :pins [{:name "C" :at [64 0]} {:name "B" :at [0 48]} {:name "E" :at [64 96]} {:name "Light" :at [-32 16]}
-         {:name "Wavelength" :at [0 96]}]
-  :spice "X{ref} {C} {B} {E} {Light} {Wavelength} {value}"
-  :vacask {:line "{ref} ({C} {B} {E} {Light} {Wavelength}) {value}"}
-  :ref-at [72 40] :value-at [72 64]
-  :graphics [[:line 0 48 16 48] [:line 16 16 16 80] [:rect 14 16 18 80] [:line 16 34 64 10 64 0]
-             [:line 16 62 64 86 64 96] [:poly 58 83 45 82 50 72 :fill]
-             [:line -32 16 -20 16 -6 30] [:line -12 30 -6 30 -6 24] [:line -20 32 -8 44] [:line -14 44 -8 44 -8 38]
-             [:line 0 96 8 96 8 84] [:text 12 82 "nm" :size 9]]}
+ {:name     "va_phototransistor"
+  :desc     "Phototransistor, Verilog-A (pins Light: power in W, Wavelength: nm, as volts)"
+  :category "Transistors"
+  :prefix   "Q"
+  :key      nil
+  :value    "va_phototransistor"
+  :editor   :text
+  :pins     [{:name "C"          :at [64 0]}
+             {:name "B"          :at [0 48]}
+             {:name "E"          :at [64 96]}
+             {:name "Light"      :at [-32 16]}
+             {:name "Wavelength" :at [0 96]}]
+  :spice    "X{ref} {C} {B} {E} {Light} {Wavelength} {value}"
+  :vacask   {:line "{ref} ({C} {B} {E} {Light} {Wavelength}) {value}"}
+  :ref-at   [72 40]
+  :value-at [72 64]
+  :graphics [[:line 0 48 16 48]
+             [:line 16 16 16 80]
+             [:rect 14 16 18 80]
+             [:line 16 34 64 10 64 0]
+             [:line 16 62 64 86 64 96]
+             [:poly 58 83 45 82 50 72 :fill]
+             [:line -32 16 -20 16 -6 30]
+             [:line -12 30 -6 30 -6 24]
+             [:line -20 32 -8 44]
+             [:line -14 44 -8 44 -8 38]
+             [:line 0 96 8 96 8 84]
+             [:text 12 82 "nm" :size 9]]}
 
  ;; ------------------------------------------------------------------ Lua blocks
  ;; Blocks in models/lua, run on ngspice and VACASK (the parts picker shows them on its Lua
  ;; blocks tab). Inputs are voltages to ground, outputs ideal voltage sources. The value is the
  ;; block and the parameters that differ ("lua_pwm freq=200k dead=50n"); the part dialog lists
  ;; them. Inputs on the left, outputs on the right, in the block's order.
- {:name "lua_pwm" :desc "PWM generator, Lua (high- and low-side outputs, dead time; duty 0 to 1 V)"
-  :category "Sources" :prefix "U" :key nil
-  :value "lua_pwm" :editor :text
-  :pins [{:name "duty" :at [-32 32]} {:name "hi" :at [128 16]} {:name "lo" :at [128 48]}]
-  :spice "X{ref} {duty} {hi} {lo} {value}"
-  :vacask {:line "{ref} ({duty} {hi} {lo}) {value}"}
-  :ref-at [104 84] :value-at [104 104]
-  :graphics [[:rect 0 0 96 64 :body] [:line -32 32 0 32] [:text 4 26 "duty" :size 9]
-             [:line 96 16 128 16] [:text 78 10 "hi" :size 9] [:line 96 48 128 48] [:text 78 42 "lo" :size 9]
+ {:name     "lua_pwm"
+  :desc     "PWM generator, Lua (high- and low-side outputs, dead time; duty 0 to 1 V)"
+  :category "Sources"
+  :prefix   "U"
+  :key      nil
+  :value    "lua_pwm"
+  :editor   :text
+  :pins     [{:name "duty" :at [-32 32]} {:name "hi" :at [128 16]} {:name "lo" :at [128 48]}]
+  :spice    "X{ref} {duty} {hi} {lo} {value}"
+  :vacask   {:line "{ref} ({duty} {hi} {lo}) {value}"}
+  :ref-at   [104 84]
+  :value-at [104 104]
+  :graphics [[:rect 0 0 96 64 :body]
+             [:line -32 32 0 32]
+             [:text 4 26 "duty" :size 9]
+             [:line 96 16 128 16]
+             [:text 78 10 "hi" :size 9]
+             [:line 96 48 128 48]
+             [:text 78 42 "lo" :size 9]
              [:line 38 44 38 22 48 22 48 44 62 44 62 22 72 22]]}
 
- {:name "lua_pid" :desc "PID controller, Lua (discrete: sample rate, output limits, anti-windup)"
-  :category "Control" :prefix "U" :key nil
-  :value "lua_pid" :editor :text
-  :pins [{:name "ref" :at [-32 16]} {:name "fb" :at [-32 48]} {:name "out" :at [128 32]}]
-  :spice "X{ref} {ref} {fb} {out} {value}"
-  :vacask {:line "{ref} ({ref} {fb} {out}) {value}"}
-  :ref-at [104 84] :value-at [104 104]
-  :graphics [[:rect 0 0 96 64 :body] [:line -32 16 0 16] [:text 4 10 "ref" :size 9] [:line -32 48 0 48] [:text 4 42 "fb" :size 9]
-             [:line 96 32 128 32] [:text 71 26 "out" :size 9] [:text 36 26 "PID" :size 9]]}
+ {:name     "lua_pid"
+  :desc     "PID controller, Lua (discrete: sample rate, output limits, anti-windup)"
+  :category "Control"
+  :prefix   "U"
+  :key      nil
+  :value    "lua_pid"
+  :editor   :text
+  :pins     [{:name "ref" :at [-32 16]} {:name "fb" :at [-32 48]} {:name "out" :at [128 32]}]
+  :spice    "X{ref} {ref} {fb} {out} {value}"
+  :vacask   {:line "{ref} ({ref} {fb} {out}) {value}"}
+  :ref-at   [104 84]
+  :value-at [104 104]
+  :graphics [[:rect 0 0 96 64 :body]
+             [:line -32 16 0 16]
+             [:text 4 10 "ref" :size 9]
+             [:line -32 48 0 48]
+             [:text 4 42 "fb" :size 9]
+             [:line 96 32 128 32]
+             [:text 71 26 "out" :size 9]
+             [:text 36 26 "PID" :size 9]]}
 
- {:name "lua_adc" :desc "ADC, Lua (bits, input range, sample rate; the code and its voltage)"
-  :category "Digital" :prefix "U" :key nil
-  :value "lua_adc" :editor :text
-  :pins [{:name "vin" :at [-32 32]} {:name "code" :at [128 16]} {:name "vq" :at [128 48]}]
-  :spice "X{ref} {vin} {code} {vq} {value}"
-  :vacask {:line "{ref} ({vin} {code} {vq}) {value}"}
-  :ref-at [104 84] :value-at [104 104]
-  :graphics [[:rect 0 0 96 64 :body] [:line -32 32 0 32] [:text 4 26 "vin" :size 9]
-             [:line 96 16 128 16] [:text 64 10 "code" :size 9] [:line 96 48 128 48] [:text 78 42 "vq" :size 9]
+ {:name     "lua_adc"
+  :desc     "ADC, Lua (bits, input range, sample rate; the code and its voltage)"
+  :category "Digital"
+  :prefix   "U"
+  :key      nil
+  :value    "lua_adc"
+  :editor   :text
+  :pins     [{:name "vin" :at [-32 32]} {:name "code" :at [128 16]} {:name "vq" :at [128 48]}]
+  :spice    "X{ref} {vin} {code} {vq} {value}"
+  :vacask   {:line "{ref} ({vin} {code} {vq}) {value}"}
+  :ref-at   [104 84]
+  :value-at [104 104]
+  :graphics [[:rect 0 0 96 64 :body]
+             [:line -32 32 0 32]
+             [:text 4 26 "vin" :size 9]
+             [:line 96 16 128 16]
+             [:text 64 10 "code" :size 9]
+             [:line 96 48 128 48]
+             [:text 78 42 "vq" :size 9]
              [:text 36 26 "ADC" :size 9]]}
 
- {:name "lua_dac" :desc "DAC, Lua (bits, output range, optional zero-order hold)"
-  :category "Digital" :prefix "U" :key nil
-  :value "lua_dac" :editor :text
-  :pins [{:name "code" :at [-32 32]} {:name "vout" :at [128 32]}]
-  :spice "X{ref} {code} {vout} {value}"
-  :vacask {:line "{ref} ({code} {vout}) {value}"}
-  :ref-at [104 84] :value-at [104 104]
-  :graphics [[:rect 0 0 96 64 :body] [:line -32 32 0 32] [:text 4 26 "code" :size 9]
-             [:line 96 32 128 32] [:text 64 26 "vout" :size 9] [:text 36 46 "DAC" :size 9]]}
+ {:name     "lua_dac"
+  :desc     "DAC, Lua (bits, output range, optional zero-order hold)"
+  :category "Digital"
+  :prefix   "U"
+  :key      nil
+  :value    "lua_dac"
+  :editor   :text
+  :pins     [{:name "code" :at [-32 32]} {:name "vout" :at [128 32]}]
+  :spice    "X{ref} {code} {vout} {value}"
+  :vacask   {:line "{ref} ({code} {vout}) {value}"}
+  :ref-at   [104 84]
+  :value-at [104 104]
+  :graphics [[:rect 0 0 96 64 :body]
+             [:line -32 32 0 32]
+             [:text 4 26 "code" :size 9]
+             [:line 96 32 128 32]
+             [:text 64 26 "vout" :size 9]
+             [:text 36 46 "DAC" :size 9]]}
 
- {:name "lua_rms" :desc "RMS and average meter, Lua (over each window, held)"
-  :category "Measurement" :prefix "U" :key nil
-  :value "lua_rms" :editor :text
-  :pins [{:name "vin" :at [-32 32]} {:name "rms" :at [128 16]} {:name "avg" :at [128 48]}]
-  :spice "X{ref} {vin} {rms} {avg} {value}"
-  :vacask {:line "{ref} ({vin} {rms} {avg}) {value}"}
-  :ref-at [104 84] :value-at [104 104]
-  :graphics [[:rect 0 0 96 64 :body] [:line -32 32 0 32] [:text 4 26 "vin" :size 9]
-             [:line 96 16 128 16] [:text 71 10 "rms" :size 9] [:line 96 48 128 48] [:text 71 42 "avg" :size 9]]}
+ {:name     "lua_rms"
+  :desc     "RMS and average meter, Lua (over each window, held)"
+  :category "Measurement"
+  :prefix   "U"
+  :key      nil
+  :value    "lua_rms"
+  :editor   :text
+  :pins     [{:name "vin" :at [-32 32]} {:name "rms" :at [128 16]} {:name "avg" :at [128 48]}]
+  :spice    "X{ref} {vin} {rms} {avg} {value}"
+  :vacask   {:line "{ref} ({vin} {rms} {avg}) {value}"}
+  :ref-at   [104 84]
+  :value-at [104 104]
+  :graphics [[:rect 0 0 96 64 :body]
+             [:line -32 32 0 32]
+             [:text 4 26 "vin" :size 9]
+             [:line 96 16 128 16]
+             [:text 71 10 "rms" :size 9]
+             [:line 96 48 128 48]
+             [:text 71 42 "avg" :size 9]]}
 
- {:name "lua_comparator" :desc "Comparator, Lua (hysteresis, delay, leading-edge blanking)"
-  :category "Amplifiers" :prefix "U" :key nil
-  :value "lua_comparator" :editor :text
-  :pins [{:name "inp" :at [-32 16]} {:name "inn" :at [-32 48]} {:name "blank" :at [-32 80]} {:name "out" :at [128 48]}]
-  :spice "X{ref} {inp} {inn} {blank} {out} {value}"
-  :vacask {:line "{ref} ({inp} {inn} {blank} {out}) {value}"}
-  :ref-at [104 116] :value-at [104 136]
-  :graphics [[:rect 0 0 96 96 :body] [:line -32 16 0 16] [:text 4 10 "inp" :size 9] [:line -32 48 0 48] [:text 4 42 "inn" :size 9]
-             [:line -32 80 0 80] [:text 4 74 "blank" :size 9] [:line 96 48 128 48] [:text 71 42 "out" :size 9]
-             [:line 52 84 52 64 82 64] [:line 46 84 76 84 76 64]]}
+ {:name     "lua_comparator"
+  :desc     "Comparator, Lua (hysteresis, delay, leading-edge blanking)"
+  :category "Amplifiers"
+  :prefix   "U"
+  :key      nil
+  :value    "lua_comparator"
+  :editor   :text
+  :pins     [{:name "inp"   :at [-32 16]}
+             {:name "inn"   :at [-32 48]}
+             {:name "blank" :at [-32 80]}
+             {:name "out"   :at [128 48]}]
+  :spice    "X{ref} {inp} {inn} {blank} {out} {value}"
+  :vacask   {:line "{ref} ({inp} {inn} {blank} {out}) {value}"}
+  :ref-at   [104 116]
+  :value-at [104 136]
+  :graphics [[:rect 0 0 96 96 :body]
+             [:line -32 16 0 16]
+             [:text 4 10 "inp" :size 9]
+             [:line -32 48 0 48]
+             [:text 4 42 "inn" :size 9]
+             [:line -32 80 0 80]
+             [:text 4 74 "blank" :size 9]
+             [:line 96 48 128 48]
+             [:text 71 42 "out" :size 9]
+             [:line 52 84 52 64 82 64]
+             [:line 46 84 76 84 76 64]]}
 
  ;; ------------------------------------------------------------------ net flags (drawn by Vspice)
- {:name "ground" :desc "Ground (net 0)" :category "Nets" :kind :ground :key "G"
-  :pins [{:name "0" :at [0 0]}]
+ {:name     "ground"
+  :desc     "Ground (net 0)"
+  :category "Nets"
+  :kind     :ground
+  :key      "G"
+  :pins     [{:name "0" :at [0 0]}]
   ;; a short lead from the pin, then the triangle
   :graphics [[:line 0 0 0 16] [:line -16 16 16 16 0 32 -16 16]]}
 
- {:name "label" :desc "Net label" :category "Nets" :kind :label :key nil
-  :pins [{:name "net" :at [0 0]}]
-  :graphics []}
-]
+ {:name "label" :desc "Net label" :category "Nets" :kind :label :key nil :pins [{:name "net" :at [0 0]}] :graphics []}]

@@ -137,7 +137,7 @@ cli_save :: proc(sch: ^Schematic, path: string, args: []string) -> string {
 	if o, ok := flag_value(args, "-o"); ok do out = o
 	if file_ext_lower(out) != "edn" do cli_fail(EXIT_USAGE, "usage", tcat("Vspice saves schematics as .edn, not ", out, " (use -o out.edn)"))
 	sch_embed(sch, dir_of(abs_path(out)))
-	if !write_text_safe(out, sch_to_edn(sch)) do cli_fail(EXIT_FILE, "write", tcat("cannot write ", out))
+	if !write_edn(out, sch_to_edn(sch)) do cli_fail(EXIT_FILE, "write", tcat("cannot write ", out))
 	return out
 }
 
@@ -1065,7 +1065,7 @@ cli_datasheet_model :: proc(args: []string) {
 	if o, has := flag_value(args, "-o"); has do lib = o
 	lib_text := sheet_lib_text(&sh, base_name(path), res.lines[:])
 	if !write_text(lib, lib_text) do cli_fail(EXIT_FILE, "write", tcat("cannot write ", lib))
-	if !write_text(path, sheet_to_edn(&sh)) do cli_fail(EXIT_FILE, "write", tcat("cannot write ", path))
+	if !write_edn(path, sheet_to_edn(&sh)) do cli_fail(EXIT_FILE, "write", tcat("cannot write ", path))
 	for l in res.lines do fmt.println(l)
 	fmt.println("model written to", lib)
 	if has_flag(args, "--import") {

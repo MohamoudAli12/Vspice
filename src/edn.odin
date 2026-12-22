@@ -156,7 +156,7 @@ edn_skip :: proc(p: ^Edn_Parser) {
 	}
 }
 
-@(private = "file")
+// Whether a byte ends an EDN word (a number, keyword, symbol).
 is_delim :: proc(c: u8) -> bool {
 	switch c {
 	case ' ', '\t', '\n', '\r', ',', '(', ')', '[', ']', '{', '}', '"', ';', '\f': return true

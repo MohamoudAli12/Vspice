@@ -194,10 +194,29 @@ upper :: proc(s: string) -> string {
 	return string(b)
 }
 is_blank :: proc(s: string) -> bool {return len(strings.trim_space(s)) == 0}
+
+// Whether s is a whole number: digits, after a minus sign or not ("-12", not "1.0" nor "1e3").
+is_integer_text :: proc(s: string) -> bool {
+	x := strings.trim_prefix(s, "-")
+	if len(x) == 0 do return false
+	for c in transmute([]u8)x do if c < '0' || c > '9' do return false
+	return true
+}
 itoa :: proc(i: int) -> string {return fmt.tprintf("%d", i)}
 
 split_lines :: proc(s: string) -> []string {
 	return strings.split(unix_lines(s), "\n", context.temp_allocator)
+}
+
+// A text without line breaks cut into lines of n characters, each on a line of its own (a line
+// break first): an EDN file's long base64 data.
+text_lines_of :: proc(s: string, n: int) -> string {
+	b := strings.builder_make(0, len(s) + len(s) / n + 2, context.temp_allocator)
+	for k := 0; k < len(s); k += n {
+		strings.write_byte(&b, '\n')
+		strings.write_string(&b, s[k:min(k + n, len(s))])
+	}
+	return strings.to_string(b)
 }
 
 // The text at most n bytes long, not cut inside a character.

@@ -765,7 +765,7 @@ sch_to_edn :: proc(s: ^Schematic) -> string {
 	strings.write_string(&b, "]")
 	if len(s.waves) > 0 do fmt.sbprintf(&b, "\n :waves %s", s.waves)
 	if len(s.embedded) + len(s.embedded_sym) + len(s.embedded_files) > 0 {
-		strings.write_string(&b, "\n ;; copies of the models and symbols this schematic uses, so that it simulates on any\n ;; computer with Vspice (used before the models of the computer that opens it; refreshed on every save, keeping\n ;; the copies; :schematic :embed-models in settings.edn); :files, the files and modules its Lua\n ;; blocks read (used where the computer has none of the name)")
+		strings.write_string(&b, "\n ;; copies of the models and symbols this schematic uses, so that it simulates on any\n ;; computer with Vspice (used before the models of the computer that opens it; refreshed on\n ;; every save, keeping the copies; :schematic :embed-models in settings.edn); :files, the files\n ;; and modules its Lua blocks read (used where the computer has none of the name)")
 		copies :: proc(b: ^strings.Builder, list: []Embedded_Model) {
 			for e, i in list {
 				if i > 0 do strings.write_string(b, "\n                     ")

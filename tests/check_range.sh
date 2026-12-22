@@ -1,4 +1,11 @@
-# For the test scripts (cli_test.sh, converter_test.sh), which define pass and fail.
+# For the test scripts (cli_test.sh, converter_test.sh, gui_smoke.sh); check_range needs their pass
+# and fail.
+
+# flat FILE [TEXT]: a file Vspice wrote, as one line (its lines are broken at 120 columns); with a
+# text, from it on
+flat() {
+	if [ $# -gt 1 ]; then tr -s ' \n' ' ' <"$1" | grep -o -- "$2.*" | cut -c1-600; else tr -s ' \n' ' ' <"$1"; fi
+}
 
 # check_range NAME MEASURE LOW HIGH command…: the command's "measure MEASURE = <number> V" (or
 # mV, µV, nV) lies between LOW and HIGH volts

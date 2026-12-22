@@ -590,7 +590,7 @@ model_info_put :: proc(key: string, mi: Model_Info) -> string {
 		strings.write_byte(&b, '}')
 	}
 	strings.write_string(&b, "}\n")
-	if !write_text_safe(model_info_path(), strings.to_string(b)) do return tcat("cannot write ", model_info_path())
+	if !write_edn(model_info_path(), strings.to_string(b)) do return tcat("cannot write ", model_info_path())
 	info_gen += 1
 	return ""
 }

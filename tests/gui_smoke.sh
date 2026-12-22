@@ -24,6 +24,7 @@ set -u
 bin=${1:-./vspice}
 case "$bin" in /*) ;; *) bin="$PWD/$bin" ;; esac
 root=$(cd "$(dirname "$0")/.." && pwd)
+. "$root/tests/check_range.sh"
 
 work=$(mktemp -d)
 [ -z "${KEEP_SCREENSHOTS:-}" ] && trap 'rm -rf "$work"' EXIT
@@ -148,7 +149,7 @@ if ! grep -q "reloaded .*outside.edn: changed outside Vspice" "$work/cfg-outside
 	exit 1
 fi
 # the panes set outside are the tab's: shown, and kept when it saves
-if ! grep -qF ':panes [["V(out)" "V(in)"] ["I(R1)"]]' "$work/outside.edn"; then
+if ! flat "$work/outside.edn" | grep -qF ':panes [["V(out)" "V(in)"] ["I(R1)"]]'; then
 	echo "FAIL: the waveform panes set outside Vspice were not taken by the open tab"
 	grep -o ':waves.*' "$work/outside.edn"
 	exit 1
@@ -241,7 +242,7 @@ fi
 # the model table's editor: a rating and a datasheet link typed in and saved go to model-info.edn
 run save "place/component;type:1N4742;click:0.307,0.33;click:0.3,0.254;click:0.379,0.731;type:0.2;click:0.464,0.799;type:https://example.com/1n4742.pdf;click:0.739,0.767"
 shots="$shots save"
-if ! grep -qF '{"1n4742" {:I 0.2 :datasheet "https://example.com/1n4742.pdf"}}' "$work/cfg/data/model-info.edn" 2>/dev/null; then
+if ! flat "$work/cfg/data/model-info.edn" 2>/dev/null | grep -qF '{"1n4742" {:I 0.2 :datasheet "https://example.com/1n4742.pdf"}}'; then
 	echo "FAIL: IF = 0.2 and a datasheet typed in the model table's editor and saved are not in model-info.edn"
 	cat "$work/cfg/data/model-info.edn" 2>&1 | tail -5
 	exit 1
@@ -252,7 +253,7 @@ placed() { grep -c "placing zener with the model 1N4742" "$work/cfg/state/vspice
 n=$(placed)
 run dsenter "place/component;type:1N4742;click:0.307,0.33;click:0.3,0.254;click:0.464,0.799;type:https://example.com/enter.pdf;key:enter"
 shots="$shots dsenter"
-if ! grep -qF ':datasheet "https://example.com/enter.pdf"' "$work/cfg/data/model-info.edn" 2>/dev/null || [ "$(placed)" != "$n" ]; then
+if ! { flat "$work/cfg/data/model-info.edn" | grep -qF ':datasheet "https://example.com/enter.pdf"'; } 2>/dev/null || [ "$(placed)" != "$n" ]; then
 	echo "FAIL: Enter in the model table's datasheet field: not saved, or the model placed ($n placings before, $(placed) after)"
 	cat "$work/cfg/data/model-info.edn" 2>&1 | tail -3
 	exit 1
@@ -260,7 +261,7 @@ fi
 # typed and not saved, then Place: kept with the model placed
 run dsplace "place/component;type:1N4742;click:0.307,0.33;click:0.3,0.254;click:0.464,0.799;type:https://example.com/place.pdf;click:0.826,0.843"
 shots="$shots dsplace"
-if ! grep -qF ':datasheet "https://example.com/place.pdf"' "$work/cfg/data/model-info.edn" 2>/dev/null || [ "$(placed)" != "$((n + 1))" ]; then
+if ! { flat "$work/cfg/data/model-info.edn" | grep -qF ':datasheet "https://example.com/place.pdf"'; } 2>/dev/null || [ "$(placed)" != "$((n + 1))" ]; then
 	echo "FAIL: a datasheet typed in the model table and then Place: not saved, or not placed"
 	cat "$work/cfg/data/model-info.edn" 2>&1 | tail -3
 	exit 1
@@ -273,9 +274,9 @@ cp "$root/examples/rc_lowpass.edn" "$work/ds/g.edn"
 printf '%%PDF-1.4\n' >"$work/ds/d1.pdf"
 run dsbrowse "edit:D1;click:0.639,0.432;dblclick:0.29,0.294;click:0.676,0.715;file/save" "$work/ds/g.edn"
 shots="$shots dsbrowse"
-if ! grep -qF ':attrs {"datasheet" "d1.pdf"}' "$work/ds/g.edn"; then
+if ! flat "$work/ds/g.edn" | grep -qF ':attrs {"datasheet" "d1.pdf"}'; then
 	echo "FAIL: the datasheet picked in D1's editor is not saved as d1.pdf"
-	grep -o ':ref "D1"[^}]*}' "$work/ds/g.edn"
+	flat "$work/ds/g.edn" | grep -o ':ref "D1"[^}]*}'
 	exit 1
 fi
 printf '#!/bin/sh\necho "$1" >>"%s/opened.txt"\n' "$work" >"$work/openwith.sh"
@@ -329,11 +330,12 @@ if ! grep -q "tab: rc_lowpass.edn (the symbol editor stays open in its tab)" "$w
 fi
 # two more sheets opened beside one with unsaved changes (its model taken out, fitted again): each
 # has its own tab, and the first, shown again and saved, has its model
-sed '/^ :model /d' "$root/examples/demofet.datasheet.edn" >"$work/kept.datasheet.edn"
+# (the model is the sheet's last key: its lines, to the end, out)
+sed '/^ :model /,$d' "$root/examples/demofet.datasheet.edn" >"$work/kept.datasheet.edn"
 echo "}" >>"$work/kept.datasheet.edn"
 run datasheets "click:0.763,0.112;model/datasheet;model/datasheet;click:0.16,0.082;file/save" "$work/kept.datasheet.edn"
 shots="$shots datasheets"
-if [ "$(grep -c "opened a new sheet" "$work/cfg/state/vspice.log")" != 2 ] || ! grep -q ":model {" "$work/kept.datasheet.edn"; then
+if [ "$(grep -c "opened a new sheet" "$work/cfg/state/vspice.log")" != 2 ] || ! flat "$work/kept.datasheet.edn" | grep -q ":model {"; then
 	echo "FAIL: a new datasheet sheet took the place of the one with unsaved changes"
 	grep -i "datasheet" "$work/cfg/state/vspice.log" | tail -5
 	exit 1
@@ -353,7 +355,8 @@ cat >"$work/pic.datasheet.edn" <<EOS
  :curves [{:kind :ciss :points [[1 1e-9] [10 5e-10]] :image {:file "start.png" :x [100 0 900 20] :y [800 0 100 2e-9] :set [0 1 2 3]}}]}
 EOS
 run datasheet-picture "file/save" "$work/pic.datasheet.edn"
-if ! grep -q "$(base64 -w0 "$work/start.png" | cut -c1-200)" "$work/pic.datasheet.edn"; then
+# (in lines of 100)
+if ! grep -q "^$(base64 -w0 "$work/start.png" | cut -c1-100)$" "$work/pic.datasheet.edn"; then
 	echo "FAIL: saving a datasheet's sheet did not save its picture in it"
 	tail -5 "$work/log.txt"
 	exit 1
@@ -399,7 +402,7 @@ fi
 cp "$root/examples/rc_lowpass.edn" "$work/dir.edn"
 run directive "key:.;type:param k=2;key:enter;file/save" "$work/dir.edn"
 shots="$shots directive"
-if ! grep -q '".param k=2" :directive true' "$work/dir.edn"; then
+if ! flat "$work/dir.edn" | grep -q '".param k=2" :directive true'; then
 	echo "FAIL: \".\" then \"param k=2\" and Enter on the schematic did not place the directive .param k=2"
 	grep -n "texts" -A4 "$work/dir.edn"
 	exit 1
@@ -442,8 +445,8 @@ fi
 cp "$root/examples/rc_lowpass.edn" "$work/tabs.edn"
 VSPICE_CONFIG_DIR="$work/cfgtab" VSPICE_SCALE=1 run tabs "edit:R1;type:2.2k;key:tab;type:https://x.com/r.pdf;key:tab;type:5n;key:tab;rclick:0.55,0.337;click:0.57,0.380;rclick:0.55,0.608;click:0.57,0.677;click:0.676,0.696;file/save" "$work/tabs.edn"
 shots="$shots tabs"
-if ! grep -q ':value "2.2k" .*:attrs {"lser" "5n" "pmax" "R1" "datasheet" "https://x.com/r.pdf"}' "$work/tabs.edn"; then
-	echo "FAIL: Tab and the fields' copy and paste: $(grep -o '{:symbol "res"[^}]*}' "$work/tabs.edn")"
+if ! flat "$work/tabs.edn" | grep -q ':value "2.2k" .*:attrs {"lser" "5n" "pmax" "R1" "datasheet" "https://x.com/r.pdf"}'; then
+	echo "FAIL: Tab and the fields' copy and paste: $(flat "$work/tabs.edn" | grep -o '{:symbol "res"[^}]*}')"
 	tail -20 "$work/log.txt"
 	exit 1
 fi
@@ -458,12 +461,12 @@ EOS
 # and "Show the parameters on the schematic" ticked: saved with the part
 VSPICE_CONFIG_DIR="$work/cfgfb" run fbparam "edit:FB1;click:0.486,0.627;key:backspace;key:backspace;click:0.39,0.432;click:0.676,0.677;file/save" "$work/fb.edn"
 shots="$shots fbparam"
-if ! grep -q ':value "ferrite C=1p"' "$work/fb.edn"; then
-	echo "FAIL: an emptied parameter field did not take R=1k out of the value: $(grep -o ':value "[^"]*"' "$work/fb.edn")"
+if ! flat "$work/fb.edn" | grep -q ':value "ferrite C=1p"'; then
+	echo "FAIL: an emptied parameter field did not take R=1k out of the value: $(flat "$work/fb.edn" | grep -o ':value "[^"]*"')"
 	tail -20 "$work/log.txt"
 	exit 1
 fi
-if ! grep -q ':show-params true' "$work/fb.edn"; then
+if ! flat "$work/fb.edn" | grep -q ':show-params true'; then
 	echo "FAIL: \"Show the parameters on the schematic\" ticked was not saved with the part"
 	tail -20 "$work/log.txt"
 	exit 1
@@ -473,14 +476,14 @@ fi
 # (the run's own): so it comes first in the list again; then the list cleared
 VSPICE_CONFIG_DIR="$work/cfgfb" run recent "menu:File/Open recent/fb.edn"
 shots="$shots recent"
-if ! grep -q ':recent \["[^"]*/fb.edn"' "$work/cfgfb/prefs.edn"; then
-	echo "FAIL: File › Open recent › fb.edn did not open it: $(grep -o ':recent \[[^]]*\]' "$work/cfgfb/prefs.edn")"
+if ! flat "$work/cfgfb/prefs.edn" | grep -q ':recent \["[^"]*/fb.edn"'; then
+	echo "FAIL: File › Open recent › fb.edn did not open it: $(flat "$work/cfgfb/prefs.edn" | grep -o ':recent \[[^]]*\]')"
 	tail -20 "$work/log.txt"
 	exit 1
 fi
 VSPICE_CONFIG_DIR="$work/cfgfb" run recentclear "menu:File/Open recent/Clear the list"
-if ! grep -q ':recent \[\]' "$work/cfgfb/prefs.edn"; then
-	echo "FAIL: File › Open recent › Clear the list left $(grep -o ':recent \[[^]]*\]' "$work/cfgfb/prefs.edn")"
+if ! flat "$work/cfgfb/prefs.edn" | grep -q ':recent \[\]'; then
+	echo "FAIL: File › Open recent › Clear the list left $(flat "$work/cfgfb/prefs.edn" | grep -o ':recent \[[^]]*\]')"
 	exit 1
 fi
 

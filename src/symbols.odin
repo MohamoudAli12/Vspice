@@ -607,5 +607,5 @@ symbol_file_put :: proc(path, head: string, names, texts: []string) -> string {
 		strings.write_string(&b, "\n\n")
 	}
 	strings.write_string(&b, "]\n")
-	return "" if write_text_safe(path, strings.to_string(b)) else tcat("cannot write ", path)
+	return "" if write_edn(path, strings.to_string(b)) else tcat("cannot write ", path)
 }

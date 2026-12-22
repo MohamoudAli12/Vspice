@@ -583,14 +583,6 @@ va_param_decl :: proc(t: []string, at: int, attrs: string, out: ^[dynamic]Va_Par
 	return i + 1
 }
 
-@(private = "file")
-is_integer_text :: proc(s: string) -> bool {
-	x := strings.trim_prefix(s, "-")
-	if len(x) == 0 do return false
-	for c in transmute([]u8)x do if c < '0' || c > '9' do return false
-	return true
-}
-
 // An expression's tokens as text: spaces only between two words ("1.0e-3", "2*`M_PI", "a + b").
 @(private = "file")
 va_join :: proc(t: []string) -> string {

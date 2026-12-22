@@ -15,8 +15,8 @@
   :font-size     14          ; base UI text size in pixels at 100 %
   :font-gamma    0.8         ; text edge sharpness: 1 = as the font is drawn, lower = fuller and crisper (0.3–2)
   :layout        :waves-top  ; where the waveform pane goes: :waves-top :waves-bottom :waves-left :waves-right
-  :split         0.42        ; share of the window for the waveform pane (dragging the divider changes it for this session)
-  :show-waves    :after-run  ; :always, :after-run (when there is something to show) or :never (View > Waveforms toggles it)
+  :split         0.42        ; the waveform pane's share of the window (dragging the divider changes it for now)
+  :show-waves    :after-run  ; :always, :after-run (when there is something to show) or :never (View > Waveforms)
   ;; the toolbar: true (the standard one), false (none), or its items in order:
   ;;   :new :open :save :undo :redo :wire :ground :label :parts :directive :sim-command
   ;;   :probe :simulator :run, :sep (a separator), a symbol's name ("res", "npn", "JFE2325" …:
@@ -26,7 +26,7 @@
                   "res" "cap" "ind" "diode" "voltage" :parts :directive :sep
                   :sim-command :probe :simulator :run]
   :statusbar     true
-  :parts-sidebar false       ; the parts on the left of the window (a list to place them from; View > Parts sidebar folds it)
+  :parts-sidebar false       ; a list of parts to place, on the left of the window (View > Parts sidebar)
   :antialias     true        ; 4x MSAA for smooth lines (takes effect at the next start)
   :fps           60          ; frame rate limit
   :vsync         true
@@ -64,14 +64,14 @@
   :zoom-max             12.0
   :initial-zoom         1.5
   :wire-routing         :manhattan  ; :manhattan (two straight segments, Space flips the corner) or :direct
-  :cut-through-parts    true        ; a part dropped on a wire, or a wire drawn through a part, is in series, not shorted
+  :cut-through-parts    true        ; a part dropped on a wire, or a wire drawn through a part: in series
   :auto-end-wire        true        ; a wire ends by itself when you click on a pin or another wire
   :continue-placing     true        ; keep placing the same part after each click (Esc or right-click stops)
   :rubber-band-wires    true        ; dragging parts drags the wires connected to them (Ctrl+drag detaches)
   :fit-on-open          true
   :hover-highlight      true        ; highlight the part, wire or net under the mouse
   :highlight-net        true        ; while probing, the whole net under the mouse lights up
-  :show-op-values       true        ; after an operating point run (.op), the voltages and currents are written on the schematic (View > Operating point hides them)
+  :show-op-values       true        ; .op runs: voltages and currents on the schematic (View > Operating point)
   :pan-with-right-drag  false       ; pan with the right button too (middle button and Space+drag always pan)
   :auto-name-nets       "N"         ; prefix of the names of unnamed nets in the netlist (N001 …)
   :undo-levels          200}
@@ -83,13 +83,13 @@
   :grid              true
   :grid-style        :dashed   ; :solid :dashed :dotted
   :minor-grid        false
-  :spare-window      true      ; keep a waveform window ready (hidden) once there are results: Waveforms › In their own window opens it at once
+  :spare-window      true      ; a hidden waveform window kept ready, so that it opens at once
   :font-size         12
   :legend            :top      ; :top or :none (trace names above each pane)
   :hover-readout     true      ; vertical line and value of the nearest trace under the mouse
   :snap-to-trace     true      ; cursors and markers sit on the trace (else at the mouse height)
   :cursor-readout    :box      ; :box (floating box in the pane corner) or :statusbar
-  :ac-display        :bode     ; :bode (magnitude in dB + phase), :bode-split (phase in a plot below), :magnitude, :db, :phase, :real-imag
+  :ac-display        :bode     ; :bode (dB + phase), :bode-split (phase below), :magnitude, :db, :phase, :real-imag
   :phase-dashed      true      ; phase traces dashed (Bode plots)
   :step-runs         :together ; a .step run: :together (every run in one plot, one entry in the
                                ; analysis list) or :separate (each run an entry of its own, showing that run)
@@ -125,7 +125,7 @@
   :load-last-results false            ; on opening a schematic, show its last run's results (from its run
                                       ; folder) without running it again; also Simulate › Load last results
   :default-models   true              ; add .model D D, NPN, PNP, NMOS, PMOS … when the netlist needs them
-  :model-libraries  []                ; .lib / .mod files .include'd in every netlist (models/standard.lib is always available)
+  :model-libraries  []                ; .lib / .mod files .include'd in every netlist (models/standard.lib always is)
   :extra-lines      []                ; SPICE lines added to every netlist, e.g. [".options reltol=1e-4"]
   :lua-full-access  false             ; your own Lua blocks (the data folder's models/, imported or made
                                       ; there) use all of Lua: files anywhere, programs (os.execute),

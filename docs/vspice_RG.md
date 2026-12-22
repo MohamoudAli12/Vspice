@@ -59,6 +59,12 @@ While you type a directive or a part's value, the syntax of the card (`.tran`, `
 `SFFM(`, `AM(`) at the cursor is shown under it, with the parameter you are at lit and
 described.
 
+Schematics, datasheet sheets, symbols and the other EDN files Vspice saves have lines of at
+most 120 characters. A map's keys are on lines of their own with their values in one column.
+Parts, flags, wires and a curve's points are tables with their columns aligned. Comments and
+blank lines are kept. Strings and comments are never split, so a long line of a note, a
+directive or a model can make its line longer. Vspice reads any layout and saves in this one.
+
 ---
 
 ## 2 Directives
@@ -940,7 +946,8 @@ editor, where the files are found, and saved.
 - An image's `:x` and `:y` are two known points per axis, `[pixel value pixel value]`. Its
   `:file` is the name of one of the `:pictures`, or a picture's path (from the sheet's folder, or
   absolute).
-- `:pictures` has each picture once: the PNG, JPG or BMP file, unchanged, in base64.
+- `:pictures` has each picture once: the PNG, JPG or BMP file, unchanged, in base64, in lines of
+  100 characters.
 - A P-channel or PNP part's numbers, and a JFET's VGS, are typed as the datasheet writes them and taken by magnitude.
 
 **The fit.** Least squares on the relative error, in groups. A MOSFET's: the DC curves and

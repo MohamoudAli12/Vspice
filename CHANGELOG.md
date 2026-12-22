@@ -57,6 +57,12 @@ are tagged by year and month, with a letter for each release in the month
   wire is cut between its pins
 
 ### Changed
+- Schematics, datasheet sheets, symbols and the other EDN files Vspice saves are laid out for
+  reading, in lines of at most 120 characters: a map's values in one column after its keys;
+  parts, flags, wires and a curve's points as tables with aligned columns. Comments and blank
+  lines are kept, and a file in any layout opens as before
+- A datasheet sheet's pictures are saved in lines of 100 characters; earlier versions of Vspice
+  open such a sheet without its pictures
 - Dialogs show less text: shorter titles, and no explanations you do not need
 - *Measurements* is a button next to the analysis selector in the waveform view, no longer an
   entry in its drop-down

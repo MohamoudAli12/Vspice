@@ -99,3 +99,42 @@ library_params_continued :: proc(t: ^testing.T) {
 	C.parse_lib_into(&list, ".PARAM A=1\n* why\n+ B={A*2}\n.SUBCKT P a b\nR1 a b {B}\n.ENDS\n", .Library, "p.lib")
 	testing.expect(t, len(list) == 1 && strings.contains(list[0].text, ".PARAM A=1\n.PARAM B={A*2}"), list[0].text if len(list) > 0 else "")
 }
+
+// The layout of the EDN files Vspice writes: lines of at most 120 columns where the text allows,
+// read back as the same values, the same after a second pass.
+@(test)
+edn_file_layout :: proc(t: ^testing.T) {
+	b := strings.builder_make(context.temp_allocator)
+	strings.write_string(&b, "{:name \"x\" :points [")
+	for i in 0 ..< 60 do strings.write_string(&b, "[0.0001234 642.25] ")
+	strings.write_string(&b, "] :text \"line one\\nline two \\\"quoted\\\" \\\\ back\" :attrs {\"a\" \"1\"   \"b\" \"2\"}")
+	strings.write_string(&b, " :long \"")
+	for _ in 0 ..< 30 do strings.write_string(&b, "word ")
+	strings.write_string(&b, "\" :image {:file \"a-rather-long-name-of-a-picture-file.png\" :xlog true}}")
+	text := strings.to_string(b)
+	out := C.edn_pretty(text)
+	a, e1 := C.edn_parse(text, context.temp_allocator)
+	o, e2 := C.edn_parse(out, context.temp_allocator)
+	testing.expect(t, len(e1) == 0 && len(e2) == 0 && C.edn_to_string(a) == C.edn_to_string(o), out)
+	testing.expect_value(t, C.edn_pretty(out), out)
+	for l in strings.split_lines(out, context.temp_allocator) {
+		if strings.contains(l, "word word") do continue // a line of a string, too long alone
+		testing.expectf(t, strings.rune_count(l) <= 120, "%d columns: %s", strings.rune_count(l), l)
+		// a pair of numbers is kept together; a key with its value
+		testing.expectf(t, !strings.has_suffix(l, "[0.0001234") && !strings.has_suffix(l, ":file"), "broken inside: %s", l)
+	}
+	testing.expect(t, strings.contains(out, "\"line one\nline two \\\"quoted\\\" \\\\ back\""), out)
+	// a datasheet's picture: its base64 in lines of 100, read back the same
+	data := make([]u8, 1000, context.temp_allocator)
+	copy(data, "\x89PNG\r\n\x1a\n")
+	for i in 8 ..< len(data) do data[i] = u8(i * 7)
+	s, e0 := C.sheet_from_edn(`{:vspice-datasheet 1 :device :diode :name "P" :curves [{:kind :forward :points [[0.5 0.001] [0.8 0.1]]}]}`)
+	defer C.sheet_free(&s)
+	testing.expect(t, len(e0) == 0, e0)
+	s.curves[0].image.file = C.sheet_keep_picture(&s, "p.png", data)
+	file := C.edn_pretty(C.sheet_to_edn(&s))
+	for l in strings.split_lines(file, context.temp_allocator) do testing.expectf(t, strings.rune_count(l) <= 120, "%s", l)
+	s2, err := C.sheet_from_edn(file)
+	defer C.sheet_free(&s2)
+	testing.expect(t, len(err) == 0 && len(s2.pictures) == 1 && string(s2.pictures[0].data) == string(data), err)
+}

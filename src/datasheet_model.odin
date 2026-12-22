@@ -38,7 +38,7 @@ import "core:time"
 //    :curves [{:kind :transfer :vds 5 :tj 25 :points [[3 0.8] [4 20] …]
 //              :image {:file "transfer.png" :x [px val px val] :y [px val px val] :xlog false :ylog true}} …]
 //    :model {…}       ; the last fit (the device's)
-//    :pictures [{:file "transfer.png" :data "<base64>"} …]}
+//    :pictures [{:file "transfer.png" :data "<base64, in lines>"} …]}
 //
 // (A {:vspice-mosfet 1 :channel :p …} file, as the first ones were, reads as a MOSFET's.)
 
@@ -575,7 +575,8 @@ sheet_from_edn :: proc(text: string) -> (s: Datasheet, err: string) {
 	}
 	if ps, ok := edn_get(m, "pictures"); ok && edn_is_coll(ps) {
 		for p, i in ps.items {
-			file, b64 := edn_str(p, "file"), edn_str(p, "data")
+			file := edn_str(p, "file")
+			b64 := strings.join(strings.fields(edn_str(p, "data"), context.temp_allocator), "", context.temp_allocator) // (in lines)
 			data: []u8
 			if len(b64) % 4 == 0 do data, _ = base64.decode(b64)
 			if len(file) == 0 || len(picture_type(data)) == 0 {
@@ -645,7 +646,7 @@ sheet_to_edn :: proc(s: ^Datasheet) -> string {
 		if !used do continue
 		x := emap()
 		emap_put(&x, "file", es(p.file))
-		emap_put(&x, "data", es(base64.encode(p.data, allocator = context.temp_allocator)))
+		emap_put(&x, "data", es(text_lines_of(base64.encode(p.data, allocator = context.temp_allocator), 100)))
 		append(&pics.items, x)
 	}
 	if len(pics.items) > 0 do emap_put(&m, "pictures", pics)

@@ -151,7 +151,7 @@ cli_embed :: proc(args: []string) {
 		for n in differing do fmt.printfln("differs  %s: the library here has another version (--update uses it)", copy_ref_text(n))
 	}
 	sch_embed(&sch, dir_of(p))
-	if !write_text_safe(p, sch_to_edn(&sch)) do cli_fail(EXIT_FILE, "write", tcat("cannot write ", p))
+	if !write_edn(p, sch_to_edn(&sch)) do cli_fail(EXIT_FILE, "write", tcat("cannot write ", p))
 	for e in sch.embedded do fmt.printfln("model    %s (from %s)", e.name, e.from)
 	for e in sch.embedded_files do fmt.printfln("file     %s (from %s)", e.name, e.from)
 	for t in sch.embedded_sym {
@@ -244,7 +244,7 @@ cli_import_asc :: proc(args: []string) {
 	sch, warnings, err := load_schematic_file(args[1])
 	if len(err) > 0 do cli_fail(EXIT_FILE, "parse", err)
 	for w in warnings do fmt.eprintln("warning:", w)
-	if !write_text(args[2], sch_to_edn(&sch)) do cli_fail(EXIT_FILE, "write", tcat("cannot write ", args[2]))
+	if !write_edn(args[2], sch_to_edn(&sch)) do cli_fail(EXIT_FILE, "write", tcat("cannot write ", args[2]))
 }
 
 // --set-program <simulator> <path>: the program a simulator runs, as Simulate › Simulators… sets it.

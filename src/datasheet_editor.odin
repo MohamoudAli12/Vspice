@@ -191,7 +191,7 @@ save_to :: proc(path: string) -> bool {
 		return false
 	}
 	s := given_sheet()
-	if !write_text_safe(path, sheet_to_edn(&s)) {
+	if !write_edn(path, sheet_to_edn(&s)) {
 		set_msg(tcat("cannot write ", path), true)
 		return false
 	}

@@ -147,7 +147,7 @@ prefs_save :: proc() {
 	}
 	strings.write_string(&b, "}\n")
 	os.make_directory_all(config_dir())
-	if !write_text_safe(prefs_path(), strings.to_string(b)) do log.errorf("cannot write %s", prefs_path())
+	if !write_edn(prefs_path(), strings.to_string(b)) do log.errorf("cannot write %s", prefs_path())
 }
 
 pref_value :: proc(key: string) -> (Edn, bool) {
