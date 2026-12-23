@@ -328,7 +328,8 @@ parse_primary :: proc(p: ^Parser) -> Expr_Val {
 	}
 	if (c >= '0' && c <= '9') || c == '.' {
 		start := p.pos
-		for p.pos < len(p.src) && (is_ident(p.src[p.pos]) || ((p.src[p.pos] == '+' || p.src[p.pos] == '-') && (p.src[p.pos - 1] == 'e' || p.src[p.pos - 1] == 'E'))) do p.pos += 1
+		// (any non-ASCII byte too: "2.2µ", "1kΩ"; parse_eng says whether it is a number)
+		for p.pos < len(p.src) && (is_ident(p.src[p.pos]) || p.src[p.pos] >= 0x80 || ((p.src[p.pos] == '+' || p.src[p.pos] == '-') && (p.src[p.pos - 1] == 'e' || p.src[p.pos - 1] == 'E'))) do p.pos += 1
 		x, ok := parse_eng(p.src[start:p.pos])
 		if !ok do return fail(p, fmt.tprintf("bad number \"%s\"", p.src[start:p.pos]))
 		cv := const_val(x)

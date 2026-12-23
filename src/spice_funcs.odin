@@ -52,9 +52,14 @@ import "core:strings"
 // VACASK has no expressions of its own here: its behavioural sources are Verilog-A modules
 // (bs_expr), with the same meanings.
 
+// The longest arguments a call is rewritten with: a rewrite that uses an argument several times
+// (int, u, limit …) grows them as 3^depth when nested, and no real expression comes near.
+REWRITE_MAX_ARGS :: 1 << 16
+
 // e with each call of the function name (case ignored, a whole word) replaced by what rewrite
 // makes of its arguments (and data), which are rewritten first (a call inside an argument too).
-// A call whose brackets are not closed stays as it is.
+// A call whose brackets are not closed, or whose arguments are longer than REWRITE_MAX_ARGS,
+// stays as it is.
 call_rewrite :: proc(e, name: string, rewrite: proc(args: []string, data: rawptr) -> string, data: rawptr = nil) -> string {
 	low := lower(e)
 	b := strings.builder_make(context.temp_allocator)
@@ -95,7 +100,10 @@ call_rewrite :: proc(e, name: string, rewrite: proc(args: []string, data: rawptr
 		args := make([]string, len(cuts) - 1, context.temp_allocator)
 		for c in 0 ..< len(args) do args[c] = call_rewrite(strings.trim_space(e[cuts[c] + 1:cuts[c + 1]]), name, rewrite, data)
 		strings.write_string(&b, e[i:at])
-		strings.write_string(&b, rewrite(args, data))
+		size := 0
+		for a in args do size += len(a)
+		if size <= REWRITE_MAX_ARGS do strings.write_string(&b, rewrite(args, data))
+		else do fmt.sbprintf(&b, "%s(%s)", e[at:j], strings.join(args, ",", context.temp_allocator))
 		i = close + 1
 	}
 	strings.write_string(&b, e[i:])

@@ -163,7 +163,12 @@ harmonics_of :: proc(t, y: []f64, t0, t1, f0: f64, nharm: int, allocator := cont
 	i1 := min(lower_bound(t, t1), len(t))
 	// at least 4 grid points per simulated point and 32 per period of the highest harmonic
 	periods := (t1 - t0) * f0
-	n := max(4 * (i1 - i0), int(math.ceil(32 * f64(nharm) * periods)), 1024)
+	// bounded, as is the grid times the harmonics (the work): a long run keeps at least 16 points
+	// per period of the highest harmonic (fewer fold what is above it onto it), else there is no
+	// result
+	cap := min(f64(1 << 24), 2e8 / f64(nharm))
+	n := int(min(max(f64(4 * (i1 - i0)), math.ceil(32 * f64(nharm) * periods), 1024), cap))
+	if f64(n) < 16 * f64(nharm) * periods do return
 	g := resample_even(t, y, t0, t1, n)
 	h = make([]Harmonic, nharm + 1, allocator)
 	mean := 0.0
@@ -174,10 +179,15 @@ harmonics_of :: proc(t, y: []f64, t0, t1, f0: f64, nharm: int, allocator := cont
 		// the phase against the run's time 0, not the window's start
 		w := 2 * math.PI * f64(k) * f0
 		dt := (t1 - t0) / f64(n)
+		// the sine and cosine turned on by one step each point (a few times faster than
+		// computed anew), and computed anew now and then, so that no error builds up
+		rs, rc := math.sincos(w * dt)
+		sa, ca: f64
 		for v, i in g {
-			a := w * (t0 + f64(i) * dt)
-			s += v * math.sin(a)
-			c += v * math.cos(a)
+			if i % 256 == 0 do sa, ca = math.sincos(w * (t0 + f64(i) * dt))
+			s += v * sa
+			c += v * ca
+			sa, ca = sa * rc + ca * rs, ca * rc - sa * rs
 		}
 		s, c = 2 * s / f64(n), 2 * c / f64(n)
 		h[k] = {f64(k) * f0, math.sqrt(s * s + c * c), math.atan2(c, s) * 180 / math.PI}

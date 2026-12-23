@@ -416,6 +416,41 @@ noise_integrated :: proc(t: ^testing.T) {
 	testing.expect(t, ok2 && tot2.vecs[1].name == "i(inoise_total)" && tot2.vecs[1].unit == "A")
 }
 
+// DERIV at a point of the run: the slope there, not of the line before it (x², slope 2x).
+@(test)
+slope_of_a_curve :: proc(t: ^testing.T) {
+	x := f64s(0, 0.1, 0.2, 0.3, 0.4)
+	y := f64s(0, 0.01, 0.04, 0.09, 0.16)
+	for at in ([?]f64{0.12, 0.17, 0.2, 0.25, 0.3}) {
+		s, ok := C.meas_slope(x, y, at)
+		testing.expectf(t, ok && abs(s - 2 * at) < 1e-9, "slope at %v: %v", at, s)
+	}
+	// a triangle: the ramp's slope up to its corner
+	x = f64s(0, 1, 2, 3, 4, 5)
+	y = f64s(0, 1, 2, 3, 2, 1)
+	for at in ([?]f64{1.5, 2.9, 3.1, 3.5}) {
+		s, ok := C.meas_slope(x, y, at)
+		testing.expectf(t, ok && abs(s - (1 if at < 3 else -1)) < 1e-9, "triangle's slope at %v: %v", at, s)
+	}
+}
+
+// A blank line among a model's lines is no element.
+@(test)
+lt_funcs_blank_line :: proc(t: ^testing.T) {
+	testing.expect_value(t, len(C.lt_funcs_used({"R1 a 0 1", "  ", ""})), 0)
+}
+
+// A number in a trace with µ, as Vspice writes values.
+@(test)
+micro_in_a_trace :: proc(t: ^testing.T) {
+	setup()
+	p := C.Plot{name = "Transient Analysis", npoints = 1}
+	append(&p.vecs, C.Vec{name = "time", unit = "s", re = f64s(0)})
+	s: C.Schematic
+	res := C.expr_eval("2µ*3", &p, &s, C.simulator_def("ngspice"))
+	testing.expectf(t, len(res.err) == 0 && len(res.re) > 0 && abs(res.re[0] - 6e-6) < 1e-15, "%v", res)
+}
+
 // Powers of real numbers in an .ac: real, with their sign. A trace's value: its magnitude, also
 // where its imaginary part is 0 all along.
 @(test)

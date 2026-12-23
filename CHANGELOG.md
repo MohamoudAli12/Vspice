@@ -177,6 +177,13 @@ are tagged by year and month, with a letter for each release in the month
   an `.ac` value, as `.meas` does
 - `.noise` with a current source as its input: the input noise is in A/√Hz and its total in A
 - VACASK: `.ac lin 1` gives one point
+- ngspice: counters and dividers made of flip-flops count correctly with larger time steps
+- Traces and `.plot` take numbers with `µ` and `Ω` (`V(in)*2µ`)
+- Large schematics open, check and run faster: finding the nets no longer slows down with the
+  square of their size
+- VACASK: a subcircuit that contains itself no longer hangs Vspice
+- Models with blank lines in their text, and deeply nested functions such as `int()`, no longer
+  crash Vspice or use up its memory
 
 ---
 

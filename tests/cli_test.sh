@@ -2790,7 +2790,7 @@ for sim in ngspice:ngspice xyce:Xyce vacask:vacask; do
 	out=$("$bin" --text --run "$work/inoise.edn" --sim "$s" 2>&1)
 	check_text "$s: noise of a current input"     "pA/√Hz" "$out"
 	check_text "$s: its total"                    "i(inoise_total)" "$out"
-	check_text "$s: a flip-flop's delay"          "measure d = 21." "$("$bin" --text --run "$work/ffd.edn" --sim "$s" 2>&1)"
+	check_text "$s: a flip-flop's delay"          "measure d = 20." "$("$bin" --text --run "$work/ffd.edn" --sim "$s" 2>&1)"
 done
 
 # .asc files: UTF-8 (LTspice 24), tabs between the fields, a negative rotation
@@ -2840,6 +2840,32 @@ check_text "add: a comment that starts with dashes" '-- output stage --' "$(cat 
 "$bin" --do "$work/longlist.edn" file/export-pdf "$work/longlist.pdf" --no-run --parts simulation >/dev/null 2>&1
 n=$(grep -ac '/Type /Page ' "$work/longlist.pdf")
 [ "$n" -ge 3 ] && pass "pdf: a long list goes over the pages" || fail "pdf: a long list goes over the pages ($n pages)"
+
+# Input that crashed or hung: an unfinished PWL(, a "pwl" in a comment,
+# .four with too many harmonics, a subcircuit inside itself, int() nested deep
+one_text "$work/pwl.edn" 'V2 a 0 PWL(\n.tran 1u 1m'
+check "vacask: an unfinished PWL(" "$bin" --netlist "$work/pwl.edn" --sim vacask 'type="pwl"'
+one_text "$work/pwlc.edn" 'V2 a 0 1 ;a PWL( in a comment\nR2 a 0 1k\n.op'
+check "xyce: pwl in a comment" "$bin" --netlist "$work/pwlc.edn" --sim xyce 'V2 a 0 1'
+one_text "$work/fourn.edn" '.tran 1u 2m\n.four 1k 2000000000 1 V(in)'
+check "four: too many harmonics" "$bin" --check "$work/fourn.edn" "harmonics, 1 to 1000"
+one_text "$work/selfsub.edn" 'X9 in SS\n.subckt SS a\nX1 a SS\nX2 a SS\nC1 a 0 1n IC=1\n.ends\n.tran 1u 1m uic'
+check "vacask: a subcircuit inside itself" "$bin" --netlist "$work/selfsub.edn" --sim vacask "x9 (in) ss"
+deep=1
+for _ in $(seq 25); do deep="int($deep)"; done
+one_text "$work/deep.edn" ".param R={$deep}\\nR2 in 0 {R}\\n.op"
+check "vacask: int() nested deep" "$bin" --netlist "$work/deep.edn" --sim vacask "parameters r=int(int("
+out=$(printf '%s\n' '{"jsonrpc":"2.0","method":"tools/call","params":{"name":"list","arguments":{}}}' '{"jsonrpc":"2.0","id":7,"method":"ping"}' | "$bin" --mcp 2>/dev/null)
+[ "$(grep -c . <<<"$out")" = 1 ] && pass "mcp: no answer to a notification" || { fail "mcp: no answer to a notification"; sed 's/^/     /' <<<"$out"; }
+
+# A counter of flip-flops counts, at the time step its .tran gives (8 ns; td is 10 ns)
+if command -v ngspice >/dev/null 2>&1; then
+	cp "$root/examples/digital_counter.edn" "$work/counter.edn"
+	for q in 0 1; do "$bin" --add "$work/counter.edn" directive ".meas tran p$q TRIG V(q$q) VAL=2.5 RISE=1 TARG V(q$q) VAL=2.5 RISE=2" >/dev/null 2>&1; done
+	out=$("$bin" --text --run "$work/counter.edn" --sim ngspice 2>&1)
+	check_text "counter: the first stage halves the clock"      "measure p0 = 2" "$out"
+	check_text "counter: the second stage halves it once more"  "measure p1 = 4" "$out"
+fi
 
 if [ "$fails" -gt 0 ]; then
 	echo "$fails command-line test(s) failed"

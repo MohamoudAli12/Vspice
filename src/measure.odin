@@ -70,6 +70,7 @@ Meas :: struct {
 }
 
 MEAS_CORRECT :: "Correct: .meas tran vmax MAX V(out)"
+FOUR_MAX_HARMONICS :: 1000
 FOUR_CORRECT :: "Correct: .four 1k V(out) (or .four 1k 9 1 V(out): 9 harmonics over the last period)"
 FOUR_CARD :: ".four " // how a .four line is marked among the measurement lines (meas_items)
 MEAS_TRIG_CORRECT :: "Correct: .meas tran delay TRIG V(in) VAL=0.5 RISE=1 TARG V(out) VAL=0.9 RISE=1"
@@ -312,8 +313,8 @@ four_parse :: proc(args: string) -> (ms: []Meas, err: string) {
 		if i >= len(t) do break
 		v, num := number_alone(t[i]) // (not "3*V(in)", an output)
 		if !num do break
-		if v != math.floor(v) || (k == 0 && v < 1) || (k == 1 && v < 1 && v != -1) {
-			what := "harmonics, 1 or more" if k == 0 else "periods, 1 or more (-1: all of the run)"
+		if v != math.floor(v) || (k == 0 && (v < 1 || v > FOUR_MAX_HARMONICS)) || (k == 1 && ((v < 1 && v != -1) || v > 1e9)) {
+			what := fmt.tprintf("harmonics, 1 to %d", FOUR_MAX_HARMONICS) if k == 0 else "periods, 1 or more (-1: all of the run)"
 			return nil, fmt.tprintf("\"%s\" is not a number of %s. %s", t[i], what, FOUR_CORRECT)
 		}
 		counts[k] = int(v)
@@ -404,13 +405,28 @@ meas_cross :: proc(x, y: []f64, val: f64, edge: Meas_Edge, n: int, after: f64) -
 	return
 }
 
-// The slope of y at x (x increasing or not), of the straight line between the points around it.
+// The slope of y at x (x increasing or not): that of the straight line between the points
+// around it, taken as the slope at its middle, and moved to x by how fast the slope changes
+// (a line's own slope at one of its ends is off by half a step's curvature). That change is the
+// smaller of those to the line before and after, and none when they differ in sign: a ramp
+// keeps its slope up to its corner.
 meas_slope :: proc(x, y: []f64, at: f64) -> (f64, bool) {
+	// how fast the slope changes from line i to line j (0 without a line j, or where x turns)
+	change :: proc(x, y: []f64, i, j: int) -> f64 {
+		if j < 0 || j >= len(x) - 1 || (x[j + 1] - x[j]) * (x[i + 1] - x[i]) <= 0 do return 0
+		si := (y[i + 1] - y[i]) / (x[i + 1] - x[i])
+		sj := (y[j + 1] - y[j]) / (x[j + 1] - x[j])
+		return (sj - si) / ((x[j] + x[j + 1]) / 2 - (x[i] + x[i + 1]) / 2)
+	}
 	if len(x) < 2 do return 0, false
 	eps := 1e-9 * abs(x[len(x) - 1] - x[0])
 	for i in 0 ..< len(x) - 1 {
 		if min(x[i], x[i + 1]) - eps <= at && at <= max(x[i], x[i + 1]) + eps && x[i + 1] != x[i] {
-			return (y[i + 1] - y[i]) / (x[i + 1] - x[i]), true
+			s := (y[i + 1] - y[i]) / (x[i + 1] - x[i])
+			before, after := change(x, y, i, i - 1), change(x, y, i, i + 1)
+			if before * after <= 0 do return s, true
+			c := before if abs(before) < abs(after) else after
+			return s + c * (at - (x[i] + x[i + 1]) / 2), true
 		}
 	}
 	return 0, false
@@ -547,7 +563,7 @@ four_on_plot :: proc(m: ^Meas, p: ^Plot, sch: ^Schematic, sim: ^Simulator_Def) -
 	}
 	ok: bool
 	if h, ok = harmonics_of(x, y, t1 - f64(periods) * period, t1, m.freq, m.nharm); !ok {
-		return nil, "", "the run has too few points", unit
+		return nil, "", "the run has too few points, or too many periods for that many harmonics", unit
 	}
 	// a constant (or a signal without that frequency): its harmonics are rounding errors, and so
 	// would their ratio be

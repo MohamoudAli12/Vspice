@@ -1049,13 +1049,15 @@ vacask_source :: proc(v: string, tm: Tran_Times = {}) -> (string, string) {
 		}
 		toks = out
 	}
-	args :: proc(t: string) -> []string {
+	// what is between the brackets (all after "(" when the ")" is not typed yet)
+	inner :: proc(t: string) -> string {
 		o := strings.index_byte(t, '(')
 		c := strings.last_index_byte(t, ')')
-		if o < 0 do return {}
+		if o < 0 do return ""
 		if c < o do c = len(t)
-		return value_words(t[o + 1:c])
+		return t[o + 1:c]
 	}
+	args :: proc(t: string) -> []string {return value_words(inner(t))}
 	i := 0
 	for i < len(toks) {
 		tk := toks[i]
@@ -1122,7 +1124,7 @@ vacask_source :: proc(v: string, tm: Tran_Times = {}) -> (string, string) {
 		case strings.has_prefix(lt, "pwl("):
 			strings.write_string(&b, " type=\"pwl\" wave=[")
 			last := ""
-			for x, k in pwl_words(tk[strings.index_byte(tk, '(') + 1:len(tk) - 1]) {
+			for x, k in pwl_words(inner(tk)) {
 				if k > 0 do strings.write_string(&b, ", ")
 				if k % 2 == 0 do last = vacask_value(x)
 				strings.write_string(&b, vacask_value(x))
@@ -1931,10 +1933,15 @@ VSPICE_BS_FUNCS :: `  analog function real vspice_ramp; input u, e; real u, e;
 // expression out: for this instance (path; its ports' nodes as the caller names them; the
 // parameters it is given, as numbers or expressions of numbers) and the instances inside it,
 // each value with the parameters replaced by theirs. .ic lines go to o.dir_ic, IC= to o.dev_ic
-// (used with uic); a value Vspice cannot work out is left out, with a warning.
+// (used with uic); a value Vspice cannot work out is left out, with a warning. within: the
+// subcircuits this one is inside; one instantiating itself (no simulator runs it) is not
+// walked again, or two such lines would be 2^30 walks.
 @(private = "file")
-vacask_subckt_ics :: proc(nl: ^Netlist, o: ^Vacask_Out, e: ^Lib_Entry, path: string, ports: []string, args: map[string]string, depth := 0) {
-	if depth > 30 || len(e.text) == 0 do return
+vacask_subckt_ics :: proc(nl: ^Netlist, o: ^Vacask_Out, e: ^Lib_Entry, path: string, ports: []string, args: map[string]string, within: []^Lib_Entry = nil) {
+	if len(within) > 30 || len(e.text) == 0 || slice.contains(within, e) do return
+	inside := make([]^Lib_Entry, len(within) + 1, context.temp_allocator)
+	copy(inside, within)
+	inside[len(within)] = e
 	lines, _ := subckt_nested_split(spice_lines(subckt_gnd_resolved(e), false))
 	if len(lines) == 0 do return
 	sc := Ic_Scope{exprs = make(map[string]string, 16, context.temp_allocator), done = make(map[string]string, 16, context.temp_allocator), nodes = make(map[string]string, 8, context.temp_allocator), path = path}
@@ -1983,7 +1990,7 @@ vacask_subckt_ics :: proc(nl: ^Netlist, o: ^Vacask_Out, e: ^Lib_Entry, path: str
 			if sub == nil || !sub.subckt do continue
 			sub_ports := make([]string, len(plain) - 1, context.temp_allocator)
 			for x, i in plain[:len(plain) - 1] do sub_ports[i] = ic_node(&sc, x)
-			vacask_subckt_ics(nl, o, sub, tcat(path, ":", sanitize(lower(f[0]))), sub_ports, sub_args, depth + 1)
+			vacask_subckt_ics(nl, o, sub, tcat(path, ":", sanitize(lower(f[0]))), sub_ports, sub_args, inside)
 		}
 	}
 	if len(sc.unknown) > 0 do add_unique(&nl.warnings, fmt.tprintf("VACASK: an initial condition in %s (subcircuit %s) left out: it uses %s, which Vspice cannot work out", path, e.name, sc.unknown))

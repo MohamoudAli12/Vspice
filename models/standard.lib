@@ -265,7 +265,10 @@ E1 q 0 qs 0 1
 
 * an edge-triggered flip-flop: a master latch, open while CLK is low, then a slave, open while it
 * is high (their thresholds apart, so that they are never open together); the next state is
-* n1*x1 + nq*q + n1q*x1*q + n2q*x2*q of the inputs x1, x2 and the state q
+* n1*x1 + nq*q + n1q*x1*q + n2q*x2*q of the inputs x1, x2 and the state q. The slave is slower than
+* the master (tau): a time step longer than the edge between the thresholds would else run the next
+* state round the loop, and a counter's stages all switch together on ngspice. The outputs' delay is
+* shortened by what the slave adds, so that it stays about td
 .subckt vspice_ff x1 x2 clk s r q qn params: vhigh=5 vlow=0 td=10n n1=0 nq=0 n1q=0 n2q=0
 X1 x1 l1 vspice_din vhigh={vhigh} vlow={vlow}
 X2 x2 l2 vspice_din vhigh={vhigh} vlow={vlow}
@@ -276,9 +279,9 @@ Xcl clk cl vspice_din vhigh={vhigh} vlow={vlow} ofs=0.1
 Bm men 0 V={1-V(ce)}
 Bn nx 0 V={n1*V(l1)+nq*V(st)+n1q*V(l1)*V(st)+n2q*V(l2)*V(st)}
 Xm nx men ls lr m vspice_latch tau={td/20}
-Xsl m cl ls lr st vspice_latch tau={td/20}
-Xq st q vspice_dout vhigh={vhigh} vlow={vlow} td={td}
-Xqn st qn vspice_dout vhigh={vhigh} vlow={vlow} td={td} pol=-1
+Xsl m cl ls lr st vspice_latch tau={td/6}
+Xq st q vspice_dout vhigh={vhigh} vlow={vlow} td={0.85*td}
+Xqn st qn vspice_dout vhigh={vhigh} vlow={vlow} td={0.85*td} pol=-1
 .ends vspice_ff
 
 * gates (parts inv, buf, and2, nand2, or2, nor2, xor2, xnor2): inputs a b, output y

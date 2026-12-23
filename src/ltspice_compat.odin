@@ -162,7 +162,9 @@ lt_funcs_used :: proc(cards: []string, funcs: map[string]bool = nil, in_sub := "
 			continue
 		}
 		if strings.has_prefix(low, ".model") || strings.has_prefix(low, ".lib") || strings.has_prefix(low, ".option") do continue
-		f0 := strings.fields(c, context.temp_allocator)[0]
+		words := strings.fields(c, context.temp_allocator)
+		if len(words) == 0 do continue // (a blank line of a model's text)
+		f0 := words[0]
 		// PSpice's TABLE sources ("E1 a b TABLE {V(x)} = …"), not the function
 		source := low[0] == 'e' || low[0] == 'g'
 		el := f0 if len(sub) == 0 else tcat(f0, " in subcircuit ", sub)

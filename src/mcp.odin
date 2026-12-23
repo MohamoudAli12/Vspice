@@ -392,6 +392,8 @@ mcp_handle :: proc(line: string, in_turn := false) {
 	idv, has_id := msg["id"]
 	id := mcp_id_text(idv) if has_id else ""
 	params, _ := msg["params"].(json.Object)
+	// without an id it is a notification: no answer, and no tool run for nobody to hear of
+	if !has_id && !strings.has_prefix(method, "notifications/") do return
 	switch method {
 	case "initialize":
 		version := MCP_PROTOCOLS[0]

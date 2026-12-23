@@ -336,11 +336,27 @@ nets_build :: proc(s: ^Schematic, net_prefix := "N") -> Net_Info {
 	for w in s.wires do uf_union(parent, idx[w.a], idx[w.b])
 	// a point inside a wire connects to it (T junctions, pins on wires)
 	inside := make([]int, len(pts), ta) // how many wires pass through the point
+	// only the wires of the point's row and column, and the slanted ones, can
+	rows, cols := make(map[i32][dynamic]int, 64, ta), make(map[i32][dynamic]int, 64, ta)
+	slanted := make([dynamic]int, ta)
+	put :: proc(m: ^map[i32][dynamic]int, key: i32, k: int) {
+		if key not_in m^ do m[key] = make([dynamic]int, context.temp_allocator)
+		append(&m[key], k)
+	}
+	for w, k in s.wires {
+		if w.a.y == w.b.y do put(&rows, w.a.y, k)
+		else if w.a.x == w.b.x do put(&cols, w.a.x, k)
+		else do append(&slanted, k)
+	}
 	for p, i in pts {
-		for w in s.wires {
-			if in_segment(p, w.a, w.b) {
-				uf_union(parent, i, idx[w.a])
-				inside[i] += 1
+		row, col := rows[p.y], cols[p.x]
+		for near in ([3][]int{row[:], col[:], slanted[:]}) {
+			for k in near {
+				w := s.wires[k]
+				if in_segment(p, w.a, w.b) {
+					uf_union(parent, i, idx[w.a])
+					inside[i] += 1
+				}
 			}
 		}
 	}
@@ -377,16 +393,11 @@ nets_build :: proc(s: ^Schematic, net_prefix := "N") -> Net_Info {
 	order := make([dynamic]int, ta)
 	for i in 0 ..< len(pts) do if uf_find(parent, i) == i do append(&order, i)
 	// sort the roots by the position of their point
-	sort_pts := pts[:]
-	for i in 1 ..< len(order) {
-		j := i
-		for j > 0 {
-			pa, pb := sort_pts[order[j - 1]], sort_pts[order[j]]
-			if pa.y < pb.y || (pa.y == pb.y && pa.x <= pb.x) do break
-			order[j - 1], order[j] = order[j], order[j - 1]
-			j -= 1
-		}
-	}
+	slice.sort_by_with_data(order[:], proc(a, b: int, data: rawptr) -> bool {
+		at := ([^]P)(data)
+		pa, pb := at[a], at[b]
+		return pa.y < pb.y || (pa.y == pb.y && pa.x < pb.x)
+	}, raw_data(pts))
 	used := make(map[string]bool, 64, ta)
 	for _, n in root_name do used[lower(n)] = true
 	auto_n := 1

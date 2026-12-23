@@ -681,8 +681,8 @@ source_args_read :: proc(l: string, pwl: ^bool) -> string {
 	}
 	pwl^ = false
 	if len(l) == 0 || (l[0] | 0x20 != 'v' && l[0] | 0x20 != 'i') do return l
-	low := lower(l)
-	at := len(l) - len(after_words(l, 3)) // (the value: a name may have "sin(" in it)
+	low := lower(l[:inline_comment_at(l)]) // (a comment's "pwl" or "sin" is none)
+	at := min(len(l) - len(after_words(l, 3)), len(low)) // (the value: a name may have "sin(" in it)
 	if k := strings.index(low[at:], "pwl"); k >= 0 {
 		k += at + 3
 		rest := strings.trim_left(low[k:], "( \t")
@@ -693,10 +693,10 @@ source_args_read :: proc(l: string, pwl: ^bool) -> string {
 	if k := strings.index(low[at:], "sin"); k >= 0 {
 		// LTspice's and ngspice's SINE: Xyce knows it as SIN ("Invalid DC value \"SINE\"")
 		e := at + k + 3
-		if e + 1 < len(l) && low[e] == 'e' && (l[e + 1] == '(' || l[e + 1] == ' ' || l[e + 1] == '\t') && (at + k == 0 || !is_ident_char(l[at + k - 1])) {
+		if e < len(low) && e + 1 < len(l) && low[e] == 'e' && (l[e + 1] == '(' || l[e + 1] == ' ' || l[e + 1] == '\t') && (at + k == 0 || !is_ident_char(l[at + k - 1])) {
 			return source_args_read(tcat(l[:e], l[e + 1:]), pwl)
 		}
-		o := strings.index_byte(l[at + k:], '(')
+		o := strings.index_byte(l[at + k:len(low)], '(')
 		if o < 0 do return l
 		o += at + k
 		c := group_end(l, o)

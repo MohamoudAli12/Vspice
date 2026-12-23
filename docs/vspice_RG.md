@@ -163,8 +163,8 @@ Measures the results of a run. The results appear in the status bar, the viewer'
 
 Fourier analysis of a transient: the harmonics of `FREQ` and the total harmonic distortion of
 each expression, over the last `NPERIODS` periods of the run (1 by default; `-1`: every whole
-period the run has). `NHARMONICS` is the number of harmonics after the fundamental (9 by
-default). The outputs are separated by spaces or commas, and any trace expression works:
+period the run has). `NHARMONICS` is the number of harmonics (9 by
+default, 1000 at most). The outputs are separated by spaces or commas, and any trace expression works:
 `V(out)`, `I(R1)`, `V(a,b)`.
 
 - The THD is the square root of the sum of the squares of harmonics 2 and up, over the
