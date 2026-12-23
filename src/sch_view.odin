@@ -1053,6 +1053,7 @@ interact_select :: proc(d: ^Doc, v: View, r: Rect, hit: Hit, msnap: P, mp: [2]f3
 	if over && ui.pressed[1] && d.drag.kind == .None && !S.pan_right_drag {
 		ctx_hit = hit
 		ctx_point = msnap
+		ctx_at = mp
 		if hit.kind != .None && !hit_selected(s, hit) {
 			sch_select_all(d, false)
 			hit_set_sel(s, hit, true)
@@ -1061,6 +1062,7 @@ interact_select :: proc(d: ^Doc, v: View, r: Rect, hit: Hit, msnap: P, mp: [2]f3
 		switch hit.kind {
 		case .Comp:
 			its := [?]string{"Edit…\tEnter", "Rotate\tCtrl+R", "Mirror\tCtrl+E", "Copy\tCtrl+C", "Delete\tDel", "-", "Probe current", "Probe voltages at the pins", "-", "Edit symbol…", "Reset name and value positions", "-", "Open datasheet", ""}
+			its[6] = tcat("Probe ", probe_current_name(&s.comps[hit.idx], ctx_at))
 			its[13] = comp_model_item(s, hit.idx, doc_sim(d), dir_of(d.path)) // Show SPICE model / Lua code
 			items = slice.clone(its[:], context.temp_allocator)
 		case .Wire: items = {"Probe voltage", "Name this net…", "-", "Delete\tDel"}
@@ -1077,7 +1079,8 @@ interact_select :: proc(d: ^Doc, v: View, r: Rect, hit: Hit, msnap: P, mp: [2]f3
 }
 
 ctx_hit: Hit
-ctx_point: P
+ctx_point: P // on the grid
+ctx_at: [2]f32 // where the mouse was, in schematic units
 
 // The right-click menu on the empty canvas: label and action ("-": a line between)
 @(private = "file")
@@ -1098,7 +1101,7 @@ context_pick :: proc(d: ^Doc, idx: int) {
 		case 2: sch_mirror(d)
 		case 3: sch_copy(d)
 		case 4: sch_delete_selection(d)
-		case 6: probe_comp(d, h.idx, -1, false, false)
+		case 6: probe_comp(d, h.idx, probe_pin(&d.sch.comps[h.idx], ctx_at), false, false)
 		case 7:
 			ni := nets_build(&d.sch, S.net_prefix)
 			for n in ni.pin_net[h.idx] do if ni.names[n] != "0" do doc_add_trace(d, fmt.tprintf("V(%s)", ni.names[n]), false)
@@ -1405,6 +1408,61 @@ sch_reselect_last :: proc(d: ^Doc, nc, nf, nt: int) {
 	for i in max(0, len(s.texts) - nt) ..< len(s.texts) do s.texts[i].sel = true
 }
 
+// The pin whose current a probe at p (schematic units) measures: the nearest one of a part with
+// more than two; -1, the part's own current, of any other. A gate's or base's bar divides the
+// part: its pin has all of its side, and nothing past it.
+probe_pin :: proc(c: ^Comp, p: [2]f32) -> int {
+	sym := symbol_find(c.sym)
+	if sym == nil || len(sym.pins) <= 2 do return -1
+	best, pin, best_rank := f32(1e18), -1, 3
+	for _, k in sym.pins {
+		at := pf(comp_pin(c, sym, k))
+		rank := 1 // 0: p is on the side of its bar, 2: past it
+		if end, ok := pin_bar(sym, k); ok {
+			e := comp_xf(c, end)
+			d := (p - e) * (e - at)
+			rank = 0 if d.x + d.y <= 0 else 2
+		}
+		dd := vlen(at - p)
+		if rank < best_rank || rank == best_rank && dd < best do best, pin, best_rank = dd, k, rank
+	}
+	return pin
+}
+
+// Where the straight lead of pin k ends on a bar drawn across it (a transistor's gate or base), in
+// the symbol's coordinates.
+pin_bar :: proc(sym: ^Symbol, k: int) -> (end: [2]f32, ok: bool) {
+	BAR_MIN :: 24 // shorter: a piece of a MOSFET's channel, a tick
+	BAR_THICK :: 6 // a bar drawn as a rectangle; thicker: a body
+	at := pf(sym.pins[k].at)
+	for lead in sym.gfx {
+		if lead.kind != .Line || len(lead.pts) != 2 do continue
+		if lead.pts[0] == at do end = lead.pts[1]
+		else if lead.pts[1] == at do end = lead.pts[0]
+		else do continue
+		d := end - at
+		if (d.x == 0) == (d.y == 0) do continue
+		along := 0 if d.x != 0 else 1
+		across := 1 - along
+		for bar in sym.gfx {
+			if bar.kind != .Line && bar.kind != .Rect || len(bar.pts) != 2 do continue
+			a, b := bar.pts[0], bar.pts[1]
+			if abs(a[along] - b[along]) > (BAR_THICK if bar.kind == .Rect else 0) || abs(a[across] - b[across]) < BAR_MIN do continue
+			if end[along] < min(a[along], b[along]) || end[along] > max(a[along], b[along]) do continue
+			if end[across] < min(a[across], b[across]) || end[across] > max(a[across], b[across]) do continue
+			return end, true
+		}
+	}
+	return {}, false
+}
+
+// The current a probe at p measures, as its trace is named: Ic(Q1), Id(M1), I(R1).
+probe_current_name :: proc(c: ^Comp, p: [2]f32) -> string {
+	pin := probe_pin(c, p)
+	if pin < 0 do return fmt.tprintf("I(%s)", c.ref)
+	return comp_current_expr(c, symbol_find(c.sym), pin)
+}
+
 // Adds the current of part ci (pin k, -1 = the part) to the waveforms.
 probe_comp :: proc(d: ^Doc, ci, pin: int, power, new_pane: bool) {
 	c := &d.sch.comps[ci]
@@ -1438,7 +1496,7 @@ interact_probe :: proc(d: ^Doc, v: View, ni: ^Net_Info, hit: Hit, hover_net: int
 		rl.DrawLineEx({m.x + 4, m.y - 4}, {m.x + 16, m.y - 16}, 3, rlc(col))
 		rl.DrawCircleV({m.x + 3, m.y - 3}, 3, rlc(col))
 		if hover_net >= 0 do draw_text(tcat("V(", ni.names[hover_net], ")"), m.x + 18, m.y - 30, col, fs(0.9))
-		else if hit.kind == .Comp do draw_text(tcat("I(", d.sch.comps[hit.idx].ref, ")"), m.x + 18, m.y - 30, col, fs(0.9))
+		else if hit.kind == .Comp do draw_text(probe_current_name(&d.sch.comps[hit.idx], to_sch(v, m)), m.x + 18, m.y - 30, col, fs(0.9))
 	}
 	if over && ui.pressed[0] {
 		d.probe_from = hover_net
@@ -1467,18 +1525,7 @@ interact_probe :: proc(d: ^Doc, v: View, ni: ^Net_Info, hit: Hit, hover_net: int
 			}
 		} else if probe_press_comp >= 0 && hit.kind == .Comp && hit.idx == probe_press_comp {
 			c := &d.sch.comps[hit.idx]
-			sym := symbol_find(c.sym)
-			pin := -1
-			if sym != nil && len(sym.pins) > 2 {
-				// the pin nearest the mouse
-				best := f32(1e9)
-				mp := to_sch(v, m)
-				for _, k in sym.pins {
-					dd := vlen(pf(comp_pin(c, sym, k)) - mp)
-					if dd < best {best = dd; pin = k}
-				}
-			}
-			probe_comp(d, hit.idx, pin, ui.alt, new_pane)
+			probe_comp(d, hit.idx, probe_pin(c, to_sch(v, m)), ui.alt, new_pane)
 		}
 		d.probe_from = -1
 		probe_press_comp = -1

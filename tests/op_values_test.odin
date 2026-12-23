@@ -93,4 +93,39 @@ pin_current_names :: proc(t: ^testing.T) {
 	res := C.Comp{sym = "res", ref = "R1"}
 	testing.expect_value(t, C.comp_current_expr(&q, C.symbol_find("npn"), 0), "Ic(Q1)")
 	testing.expect_value(t, C.comp_current_expr(&res, C.symbol_find("res"), 0), "I(R1)")
+	// a probe: the terminal nearest the mouse, also of a part turned and mirrored
+	m := C.Comp{sym = "nmos", ref = "M1", pos = {160, 320}, rot = 1, mirror = true}
+	for c in ([]^C.Comp{&q, &m}) {
+		sym := C.symbol_find(c.sym)
+		for name, k in ([]string{"Ic(Q1)", "Ib(Q1)", "Ie(Q1)"} if c == &q else []string{"Id(M1)", "Ig(M1)", "Is(M1)"}) {
+			testing.expect_value(t, C.probe_current_name(c, C.pf(C.comp_pin(c, sym, k)) + 5), name)
+		}
+	}
+	// the bar of a base or gate divides the part, however it is turned
+	Spot :: struct {
+		sym:  string,
+		at:   [2]f32,
+		name: string,
+	}
+	for s in ([]Spot{
+		{"npn", {20, 46}, "Ic(X)"}, {"npn", {20, 50}, "Ie(X)"}, {"npn", {12, 18}, "Ib(X)"}, {"npn", {12, 78}, "Ib(X)"},
+		{"pnp", {20, 46}, "Ie(X)"}, {"pnp", {20, 50}, "Ic(X)"}, {"pnp", {8, 48}, "Ib(X)"},
+		{"nmos", {20, 78}, "Is(X)"}, {"nmos", {20, 40}, "Id(X)"}, {"nmos", {10, 34}, "Ig(X)"},
+		{"pmos", {20, 18}, "Is(X)"}, {"pmos", {20, 60}, "Id(X)"}, {"pmos", {10, 60}, "Ig(X)"},
+		{"nmos4", {20, 78}, "Is(X)"}, {"nmos4", {70, 48}, "Ib(X)"}, {"nmos4", {10, 30}, "Ig(X)"},
+		{"njf", {28, 60}, "Is(X)"}, {"njf", {28, 30}, "Id(X)"}, {"njf", {10, 30}, "Ig(X)"},
+	}) {
+		for rot in u8(0) ..< 4 do for mirror in ([]bool{false, true}) {
+			c := C.Comp{sym = s.sym, ref = "X", pos = {160, -320}, rot = rot, mirror = mirror}
+			got := C.probe_current_name(&c, C.comp_xf(&c, s.at))
+			testing.expectf(t, got == s.name, "%s at %v, rot %d, mirror %v: %s, not %s", s.sym, s.at, rot, mirror, got, s.name)
+		}
+	}
+	// (only gates, bases and a diode's cathode have one)
+	for &sym in C.symbols do if len(sym.pins) > 2 do for pin, k in sym.pins {
+		if _, bar := C.pin_bar(&sym, k); bar do testing.expectf(t, pin.name == "G" || pin.name == "B" || pin.name == "K", "%s: a bar at pin %s", sym.name, pin.name)
+	}
+	testing.expect_value(t, C.probe_current_name(&res, {0, 90}), "I(R1)")
+	unknown := C.Comp{sym = "no such part", ref = "X1"}
+	testing.expect_value(t, C.probe_current_name(&unknown, {}), "I(X1)")
 }

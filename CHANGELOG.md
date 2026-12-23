@@ -102,6 +102,8 @@ are tagged by year and month, with a letter for each release in the month
 - Saving or exporting over a file that exists asks first in a question of its own; only a click on
   *Replace* replaces it
 - The built-in file browser stays fast in folders with thousands of files
+- Probing a transistor names the terminal under the mouse (`Ic(Q1)`, `Id(M1)`), in the right-click
+  menu too; the base or gate is probed on its own side of the bar only
 
 ### Fixed
 - Xyce: `SINE(…)` sources run (written as `SIN`), and a `.print` no longer stops the run: it is
