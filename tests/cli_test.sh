@@ -2687,6 +2687,7 @@ fi
 spice_cases() { # simulator: a line for each case that is not right, and how many ran
 	local n=0 name trace want text r1 parts flags f got
 	while IFS='|' read -r name trace want text r1; do
+		r1=${r1%$'\r'} # (Git on Windows checks the file out with CRLF)
 		case "$name" in '#'* | '') continue ;; esac
 		n=$((n + 1))
 		f="$work/cases/$1_$n.edn"
