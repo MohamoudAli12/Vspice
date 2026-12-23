@@ -253,6 +253,28 @@ word_spans :: proc(s: string, from: int, seps: string) -> [][2]int {
 	return out[:]
 }
 
+// How many subcircuits a netlist is in after line l, from the depth before it (they nest):
+// SPICE's .subckt and .ends, VACASK's subckt and ends.
+subckt_depth :: proc(depth: int, l: string, vacask := false) -> int {
+	cmd := directive_cmd(l)
+	if cmd == ("subckt" if vacask else ".subckt") do return depth + 1
+	if strings.has_prefix(cmd, "ends" if vacask else ".ends") do return max(depth - 1, 0) // (".ends;" too)
+	return depth
+}
+
+// The line with the .ends of the subcircuit that starts at line from, past those of the ones in it.
+// In a file that leaves one out, the first .ends; len(lines) when there is none.
+subckt_end :: proc(lines: []string, from: int) -> int {
+	first := len(lines)
+	depth := 0
+	for l, k in lines[from:] {
+		depth = subckt_depth(depth, l)
+		if depth == 0 do return from + k
+		if first == len(lines) && directive_cmd(l) == ".ends" do first = from + k
+	}
+	return first
+}
+
 // "10k", "4.7u", "1Meg", "2.2nF", "1e-6" – a number with an optional SI prefix and unit letters.
 is_number_token :: proc(t: string) -> bool {
 	i, ok := scan_number(t)

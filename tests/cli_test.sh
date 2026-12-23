@@ -2748,6 +2748,51 @@ for sim in ngspice:ngspice xyce:Xyce vacask:vacask; do
 	check_text "meas: PARAM on ${sim%%:*}" "measure r = 1.083" "$out"
 done
 
+# on every simulator: the AC currents of a diode, a transistor's pins and a resistor with an
+# expression (gm = IC/VT, by hand from the operating point 1 mA); a .step of R beside a subcircuit's
+# own R; a subcircuit in a subcircuit; .ac lin 1; the noise referred to a current source; a
+# flip-flop's delay
+cat >"$work/accur.edn" <<'EOS'
+{:vspice-schematic 1
+ :components [{:symbol "voltage" :ref "V1" :value "DC 1 AC 1" :at [0 0]}
+              {:symbol "res" :ref "R1" :value "{RV}" :at [96 0]}
+              {:symbol "current" :ref "I1" :value "1m" :at [192 0]}
+              {:symbol "diode" :ref "D1" :value "DX" :at [288 0]}
+              {:symbol "cap" :ref "C1" :value "1" :at [384 0]}
+              {:symbol "ind" :ref "L1" :value "1m" :at [480 0]}
+              {:symbol "ind" :ref "L2" :value "1m" :at [576 0]}]
+ :flags [{:name "in" :at [0 16]} {:name "0" :at [0 96]} {:name "in" :at [112 16]} {:name "0" :at [112 96]}
+         {:name "0" :at [192 0]} {:name "d" :at [192 80]} {:name "d" :at [304 0]} {:name "0" :at [304 64]}
+         {:name "in" :at [400 0]} {:name "d" :at [400 64]} {:name "l" :at [496 16]} {:name "0" :at [496 96]}
+         {:name "s" :at [592 16]} {:name "0" :at [592 96]}]
+ :texts [{:at [0 200] :directive true :text ".param RV=500\n.model DX D(IS=1e-14)\nK1 L1 L2 0.5\nRl in l 1\nRs s 0 1u\n.ac dec 1 1k 10k\n.temp 27\n.meas ac id FIND I(D1) AT=1k\n.meas ac ir FIND I(R1) AT=1k\n.meas ac il FIND I(L1) AT=1k"}]}
+EOS
+one_text "$work/stepsub.edn" 'X1 in 0 SR\nR2 in 0 {R}\n.param R=1k\n.subckt SR a b\n.param R=500\nR1 a b {R}\n.ends\n.step param R list 1k 5k\n.dc V1 4 5 1\n.meas dc isrc FIND I(V1) AT=5'
+printf '%s\n' '* nested' 'V1 in 0 1' 'X1 in 0 OUTER' '.subckt OUTER a b' '.subckt INNER c d' 'R1 c d 1k' '.ends INNER' 'X2 a b INNER' 'R3 a b 1k' '.ends OUTER' 'R9 in 0 1k' '.op' '.end' >"$work/nested.cir"
+one_text "$work/lin1.edn" 'V2 a 0 AC 1\nR2 a 0 1k\n.ac lin 1 1k 1k'
+one_text "$work/inoise.edn" 'I2 0 a DC 0 AC 1\nR2 a 0 1k\n.noise V(a) I2 dec 10 1k 10k'
+one_text "$work/ffd.edn" 'V2 clk 0 PULSE(0 5 1u 1n 1n 1u 2u)\n.tran 1n 2u\n.meas tran d TRIG V(clk) VAL=2.5 CROSS=1 TARG V(q) VAL=2.5 CROSS=1'
+"$bin" --add "$work/ffd.edn" dff U1 --value "dff td=20n" --at 400,0 >/dev/null 2>&1
+for p in D:in CLK:clk Q:q; do "$bin" --add "$work/ffd.edn" label "${p#*:}" --to "U1.${p%%:*}" >/dev/null 2>&1; done
+for p in S R; do "$bin" --add "$work/ffd.edn" ground --to "U1.$p" >/dev/null 2>&1; done
+for sim in ngspice:ngspice xyce:Xyce vacask:vacask; do
+	command -v "${sim#*:}" >/dev/null 2>&1 || continue
+	s=${sim%%:*}
+	out=$("$bin" --text --run "$work/accur.edn" --sim "$s" 2>&1)
+	check_text "$s: AC current of a diode"        "measure id = 38.6" "$out"
+	check_text "$s: AC current of R={RV}"         "measure ir = 2 mA" "$out"
+	check_text "$s: AC current of a coupled L"    "measure il = 207.6 mA" "$out"
+	out=$("$bin" --text --run "$work/stepsub.edn" --sim "$s" 2>&1)
+	check_text "$s: .step, a subcircuit's own R"  "measure isrc = -15 mA" "$out"
+	check_text "$s: .step, the second value"      "measure isrc = -11 mA" "$out"
+	check_text "$s: a subcircuit in a subcircuit" "-3 mA" "$("$bin" --text --run "$work/nested.cir" --sim "$s" 2>&1)"
+	check_text "$s: .ac lin 1 is one point"       ", 1 points, complex)" "$("$bin" --text --run "$work/lin1.edn" --sim "$s" 2>&1)"
+	out=$("$bin" --text --run "$work/inoise.edn" --sim "$s" 2>&1)
+	check_text "$s: noise of a current input"     "pA/√Hz" "$out"
+	check_text "$s: its total"                    "i(inoise_total)" "$out"
+	check_text "$s: a flip-flop's delay"          "measure d = 21." "$("$bin" --text --run "$work/ffd.edn" --sim "$s" 2>&1)"
+done
+
 # .asc files: UTF-8 (LTspice 24), tabs between the fields, a negative rotation
 printf 'Version 4\nSHEET 1 880 680\nSYMBOL cap 0 0 R-90\nSYMATTR InstName C1\nSYMATTR Value 4.7\302\265\nTEXT\t0\t200\tLeft\t2\t!.tran 1m\n' >"$work/u8.asc"
 "$bin" --import-asc "$work/u8.asc" "$work/u8.edn" >/dev/null 2>&1

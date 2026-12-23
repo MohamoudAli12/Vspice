@@ -114,44 +114,35 @@ step_values :: proc(args: string) -> (vals: [dynamic]Step_Value, err: string) {
 // The netlist of one .step run: the value of the parameter is set where the netlist defines it
 // (Xyce keeps the first definition of a parameter and VACASK refuses a second one, so a line
 // appended at the end would not work). A parameter the netlist does not define gets a new line.
+// A subcircuit's parameter of the same name is its own: left as it is.
 step_netlist :: proc(text, assign: string, vacask: bool) -> string {
 	eq := strings.index_byte(assign, '=')
 	name, value := assign[:eq], assign[eq + 1:]
 	out := make([dynamic]string, context.temp_allocator)
 	done := false
+	depth := 0
+	last := -1 // the line a new definition goes before: VACASK's control block, SPICE's .end
 	for l in split_lines(text) {
-		f := strings.fields(l, context.temp_allocator)
-		if len(f) < 2 {
-			append(&out, l)
-			continue
-		}
-		key := lower(f[0])
+		depth = subckt_depth(depth, l, vacask)
+		append(&out, l)
+		if depth > 0 do continue
+		key := directive_cmd(l)
+		if key == "control" && vacask && last < 0 || key == ".end" && !vacask do last = len(out) - 1
 		// VACASK: the parameters line, and the control block's var line of a parameter an
 		// analysis uses
 		is_def := (key == "parameters" || key == "var") if vacask else (key == ".param" || key == ".params")
-		if !is_def {
-			append(&out, l)
-			continue
-		}
+		if !is_def do continue
 		if a, b, ok := param_value_span(l, name); ok {
-			append(&out, tcat(l[:a], value, l[b:]))
+			out[len(out) - 1] = tcat(l[:a], value, l[b:])
 			done = true
-		} else {
-			append(&out, l)
 		}
 	}
-	text2 := strings.join(out[:], "\n", context.temp_allocator)
-	if done do return text2
-	if vacask {
-		// before the control block
-		cut := strings.index(text2, "\ncontrol")
-		if cut < 0 do return tcat(text2, "\nparameters ", assign, "\n")
-		return tcat(text2[:cut + 1], "parameters ", assign, "\n", text2[cut + 1:])
+	if !done {
+		line := tcat("parameters " if vacask else ".param ", assign)
+		if last >= 0 do inject_at(&out, last, line)
+		else do append(&out, line, "")
 	}
-	line := tcat(".param ", assign, "\n")
-	cut := strings.last_index(text2, "\n.end")
-	if cut < 0 do return tcat(text2, "\n", line)
-	return tcat(text2[:cut + 1], line, text2[cut + 1:])
+	return strings.join(out[:], "\n", context.temp_allocator)
 }
 
 // Where the value of name is in a .param (or VACASK parameters) line: l[a:b]. The forms

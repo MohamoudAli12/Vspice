@@ -69,6 +69,7 @@ Run :: struct {
 	measures:   [dynamic]string, // their results, one line each
 	meas_rows:  [dynamic]Meas_Row, // the same results, for the measurement table
 	random:     bool, // a Monte Carlo run (random functions in the values): statistics of the .meas
+	noise_currents: []bool, // of each .noise, whether its input is a current source (the input noise is in A)
 	steps:      [dynamic]Run_Step, // one per simulator process
 	jobs:       int, // how many steps run at a time
 	errs:       [dynamic]string, // raw files that could not be read
@@ -104,6 +105,7 @@ run_free :: proc(r: ^Run) {
 	delete(r.steps)
 	for e in r.errs do delete(e)
 	delete(r.errs)
+	delete(r.noise_currents)
 	fra_run_free(&r.fra)
 	r^ = {}
 }
@@ -258,6 +260,7 @@ run_setup :: proc(r: ^Run, sch: ^Schematic, doc_path: string, doc_id: int, sim: 
 	nl := run_netlist(sch, doc_path, stem, sim)
 	r.net_text = strings.clone(nl.text)
 	r.random = nl.random
+	r.noise_currents = slice.clone(noise_inputs_current(sch, sim))
 	for n in nl.nets.names do if v := result_net_name(n, sim); v != lower(n) {
 		pair := [2]string{v, lower(n)}
 		if r.dialect != .Vacask do for &x in pair do x = tcat("v(", x, ")")
@@ -569,7 +572,7 @@ run_collect :: proc(r: ^Run, k: int) {
 		if len(nerr) > 0 do append(&r.errs, strings.clone(nerr))
 		else do append(out, np)
 	}
-	plots_tidy(out, r.dialect)
+	plots_tidy(out, r.dialect, r.noise_currents)
 	// the plots of a .step run say which value they are for
 	if len(label) > 0 {
 		for &p in out {
@@ -582,12 +585,21 @@ run_collect :: proc(r: ^Run, k: int) {
 
 // What Vspice makes of the plots a simulator wrote (a run's, a raw file opened in the waveform
 // viewer): the noise spectra's units and densities, and the integrated noise where the
-// simulator gives none (ngspice has its own, which is used).
-plots_tidy :: proc(out: ^[dynamic]Plot, dialect: Dialect) {
+// simulator gives none (ngspice has its own, which is used). noise_currents: of each noise
+// analysis, whether its input is a current source (noise_inputs_current); of a raw file by itself,
+// ngspice's name for the total that follows the spectra says it.
+plots_tidy :: proc(out: ^[dynamic]Plot, dialect: Dialect, noise_currents: []bool = nil) {
 	if dialect == .Vacask {
 		for &p in out do vacask_noise_density(&p)
 	}
-	for &p in out do noise_units(&p)
+	k := 0
+	for &p, i in out {
+		if plot_kind(&p) != "noise" || vec_index(&p, "onoise_spectrum") < 0 do continue
+		current := i + 1 < len(out) && vec_index(&out[i + 1], NOISE_TOTAL_CURRENT) >= 0
+		if k < len(noise_currents) do current = noise_currents[k]
+		noise_units(&p, current)
+		k += 1
+	}
 	has_totals := false
 	for &p in out do if strings.has_prefix(p.name, "Integrated Noise") do has_totals = true
 	if !has_totals {

@@ -308,12 +308,10 @@ parse_lib_into :: proc(list: ^[dynamic]Lib_Entry, text: string, origin: Lib_Orig
 		if strings.has_prefix(low, ".subckt") {
 			f := strings.fields(l, context.temp_allocator)
 			b := strings.builder_make(context.temp_allocator)
-			j := i
-			for j < len(lines) {
-				strings.write_string(&b, lines[j])
+			j := subckt_end(lines, i)
+			for k in i ..= min(j, len(lines) - 1) {
+				strings.write_string(&b, lines[k])
 				strings.write_byte(&b, '\n')
-				if strings.has_prefix(lower(strings.trim_space(lines[j])), ".ends") do break
-				j += 1
 			}
 			if len(f) >= 2 {
 				e := Lib_Entry{name = strings.clone(lower(f[1])), shown = strings.clone(f[1]), subckt = true, text = strings.clone(strings.trim_space(strings.to_string(b))), origin = origin, file = strings.clone(file)}

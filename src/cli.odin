@@ -941,7 +941,6 @@ Trace_Stat :: struct {
 	cycles:                int,
 }
 
-@(private = "file")
 cli_trace_stat :: proc(r: ^Run, s: ^Schematic, sim: ^Simulator_Def, expr: string, from, to: f64) -> Trace_Stat {
 	st := Trace_Stat{expr = expr}
 	if len(r.plots) == 0 {
@@ -969,15 +968,11 @@ cli_trace_stat :: proc(r: ^Run, s: ^Schematic, sim: ^Simulator_Def, expr: string
 	defer delete(res.err)
 	st.unit = strings.clone(res.unit, context.temp_allocator)
 	if len(res.re) == 0 do return st
-	value := proc(res: Eval_Result, i: int) -> f64 {
-		// a real result of a complex analysis (db, ph, mag) keeps its sign
-		if res.im == nil || res.im[i] == 0 do return res.re[i]
-		return abs_c(res.re[i], res.im[i])
-	}
+	// (a real result of a complex analysis, db() or ph(), keeps its sign)
+	values := meas_values(res)
 	x := plot_scale(&r.plots[idx])
 	n := 0
-	for i in 0 ..< len(res.re) do if x[i] >= from && x[i] <= to {
-		v := value(res, i)
+	for v, i in values do if x[i] >= from && x[i] <= to {
 		st.lo = v if n == 0 else min(st.lo, v)
 		st.hi = v if n == 0 else max(st.hi, v)
 		st.last = v

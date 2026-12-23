@@ -81,6 +81,8 @@ are tagged by year and month, with a letter for each release in the month
   (`:spare-window` under `:waveform` in settings.edn), and it appears placed and drawn; the
   waveforms stay in the schematic's window till it is on the screen; docking it puts them
   back at once, without a gap
+- `.meas` `TRIG … TARG`: the target's crossings are counted from the start of the run, as the
+  trigger's are; a target before the trigger gives a negative time
 - Settings files are updated to the new version (47bdc7a)
 - Settings and shortcuts Vspice no longer uses are offered for removal at any start, not only
   after an update
@@ -165,6 +167,16 @@ are tagged by year and month, with a letter for each release in the month
 - `.step` with a huge number of points and `.fra` with too many frequencies are refused
 - ngspice: its corrections also apply to `.include`d files
 - MCP server: answers come in the order of the calls
+- `.step param` changes only the circuit's own parameter, not one of the same name in a subcircuit
+- `.ac` currents of diodes, transistors, coupled inductors and parts with expressions; where a
+  current is not available, an error says how to measure it
+- Flip-flops and latches switch after their delay `td`, no longer about three times as long
+- Imported netlists and model files with a subcircuit inside a subcircuit are read whole, and run
+  on VACASK
+- Powers of negative values in `.ac` traces keep their sign, and `--trace` gives the magnitude of
+  an `.ac` value, as `.meas` does
+- `.noise` with a current source as its input: the input noise is in A/√Hz and its total in A
+- VACASK: `.ac lin 1` gives one point
 
 ---
 

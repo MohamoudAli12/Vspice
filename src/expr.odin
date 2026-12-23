@@ -167,7 +167,11 @@ binop :: proc(p: ^Parser, a, b: Expr_Val, op: u8) -> Expr_Val {
 		case '-': out[i] = x - y
 		case '*': out[i] = x * y
 		case '/': out[i] = x / y if y != 0 else complex(math.inf_f64(1), 0)
-		case '^': out[i] = cmplx.pow(x, y)
+		case '^':
+			// of real numbers a real one: the complex power leaves an imaginary rounding error,
+			// and (-3)^3 would be shown as its magnitude in an .ac
+			if a.real && b.real && (real(x) >= 0 || real(y) == math.floor(real(y))) do out[i] = complex(math.pow(real(x), real(y)), 0)
+			else do out[i] = cmplx.pow(x, y)
 		}
 	}
 	unit := ""
@@ -544,7 +548,11 @@ probe_current :: proc(p: ^Parser, tag, ref: string) -> Expr_Val {
 	append(&cands, tcat(sense_source(ref, "1"), ":flow(br)"))
 	found: ^Vec
 	found_name := ""
-	for c in cands do if v := find_vec(p, c); v != nil {found, found_name = v, c; break}
+	for c in cands {
+		// ngspice's device currents (@d1[id]) are of the operating point in an .ac, or 0
+		if p.ctx.plot.complex && strings.has_prefix(c, "i(@") do continue
+		if v := find_vec(p, c); v != nil {found, found_name = v, c; break}
+	}
 	// ngspice gives a P-channel MOSFET's or JFET's pin currents (@m1[id], @j1[is]) with the
 	// sign of the N-channel one: current out of the pin. Into the pin, as for every other part.
 	// A winding's current (L1 of a transformer) flows into its first pin: out of its second
@@ -556,11 +564,12 @@ probe_current :: proc(p: ^Parser, tag, ref: string) -> Expr_Val {
 		for &x in val.v do x = -x
 		return val
 	}
-	// ngspice leaves R, C and L currents at zero in AC: compute them from the pin voltages
-	if p.ctx.plot.complex && len(tag) == 0 && (found == nil || vec_all_zero(found)) {
-		if v, ok := passive_ac_current(p, ref); ok do return v
-	}
 	if found != nil do return vec_val(p, found)
+	if p.ctx.plot.complex {
+		// an R or C has no sense source in an .ac (ac_sensed_pins): from its pins' voltages
+		if len(tag) == 0 do if v, ok := passive_ac_current(p, ref); ok do return v
+		return fail(p, fmt.tprintf("no AC current I%s(%s) in this run. Correct: a 0 V source in series with it (VS a b 0), then I(VS)", tag, ref))
+	}
 	return fail(p, fmt.tprintf("no current I%s(%s) in this run", tag, ref))
 }
 
@@ -613,14 +622,27 @@ element_second_pin :: proc(s: ^Schematic, ref, tag: string) -> bool {
 	return false
 }
 
+// A resistor or capacitor whose value is a plain number: its AC current follows from the voltage
+// across it. (Not one with a model, an expression or non-ideal values; an inductor may be coupled.)
 @(private = "file")
-vec_all_zero :: proc(v: ^Vec) -> bool {
-	for x in v.re do if x != 0 do return false
-	for x in v.im do if x != 0 do return false
-	return true
+plain_impedance :: proc(c: ^Comp, sym: ^Symbol) -> (kind: u8, x: f64, ok: bool) {
+	if len(sym.pins) != 2 || len(sym.prefix) != 1 || nonideal_active(c, sym) do return
+	kind = sym.prefix[0] | 0x20
+	if kind != 'r' && kind != 'c' do return
+	v, _, _ := passive_value(kind, c.value, false)
+	x, ok = number_alone(v)
+	return kind, x, ok && x != 0
 }
 
-// I = (V(A) - V(B)) / Z for a resistor, capacitor or inductor with a plain numeric value.
+// The pins of a part's own element (from its first) that get a 0 V source in a SPICE netlist with
+// an .ac: SPICE has no AC current of a device there (ngspice's @d1[id] is the operating point's,
+// Xyce has none). None for a plain resistor or capacitor (passive_ac_current) and a V source.
+ac_sensed_pins :: proc(c: ^Comp, sym: ^Symbol) -> int {
+	if _, _, plain := plain_impedance(c, sym); plain do return 0
+	return sensed_pins(sym)
+}
+
+// I = (V(A) - V(B)) / Z for a resistor or capacitor with a plain numeric value.
 @(private = "file")
 passive_ac_current :: proc(p: ^Parser, ref: string) -> (Expr_Val, bool) {
 	s := p.ctx.sch
@@ -629,13 +651,9 @@ passive_ac_current :: proc(p: ^Parser, ref: string) -> (Expr_Val, bool) {
 	for &c, ci in s.comps {
 		if !strings.equal_fold(c.ref, ref) do continue
 		sym := symbol_find(c.sym)
-		if sym == nil || len(sym.pins) != 2 do return {}, false
-		kind := upper(sym.prefix)
-		if kind != "R" && kind != "C" && kind != "L" do return {}, false
-		if nonideal_active(&c, sym) do return {}, false // its pins see more than the bare element
-		v, _, _ := passive_value(kind[0] | 0x20, c.value, false)
-		x, ok := number_alone(v)
-		if !ok || x == 0 do return {}, false
+		if sym == nil do return {}, false
+		kind, x, ok := plain_impedance(&c, sym)
+		if !ok do return {}, false
 		err0 := p.ctx.err
 		va := probe_voltage(p, ni.names[ni.pin_net[ci][0]])
 		vb := probe_voltage(p, ni.names[ni.pin_net[ci][1]])
@@ -652,9 +670,8 @@ passive_ac_current :: proc(p: ^Parser, ref: string) -> (Expr_Val, bool) {
 			w := 2 * math.PI * f[i]
 			z: complex128
 			switch kind {
-			case "R": z = complex(x, 0)
-			case "C": z = complex(0, -1 / (w * x)) if w > 0 else complex(1e300, 0)
-			case "L": z = complex(0, w * x) if w > 0 else complex(1e-300, 0)
+			case 'r': z = complex(x, 0)
+			case 'c': z = complex(0, -1 / (w * x)) if w > 0 else complex(1e300, 0)
 			}
 			out[i] = (a - b) / z
 		}
@@ -680,20 +697,18 @@ current_vector_names :: proc(sim: ^Simulator_Def, c: ^Comp, sym: ^Symbol, tag: s
 		if len(tag) == 0 ? k != 0 : !(strings.equal_fold(pd.cur, tag) || strings.equal_fold(pd.name, tag)) do continue
 		pel, _ := strings.replace_all(pd.element, "{ref}", ref if vk else c.ref, context.temp_allocator)
 		lel := lower(pel)
-		// with non-ideal values across the winding: the 0 V source at the pin
-		if nonideal_active(c, sym) {
-			sn := sense_source(c.ref, pd.name)
-			append(&out, tcat("i(", sn, ")"), tcat(sn, "#branch"))
-		}
+		// with non-ideal values across the winding, or in an .ac: the 0 V source at the pin
+		sn := sense_source(c.ref, pd.name)
+		append(&out, tcat("i(", sn, ")"), tcat(sn, "#branch"))
 		append(&out, probe_name(sim.current, pel, pel, "", ""), probe_name(sim.current, lel, lel, "", ""), tcat(lel, "#branch"))
 		// VACASK: the sense source at the pin
 		pin := sanitize(pd.name)
 		append(&out, probe_name(sim.pin_current, ref, ref, pd.cur, pin), probe_name(sim.pin_current, lref, lref, pd.cur, pin))
 		return out[:]
 	}
-	// a part with non-ideal values: the 0 V source at its first pin (SPICE; VACASK's
-	// sense source has the same name)
-	if len(tag) == 0 && sym.probe != .Source && len(sym.pins) > 0 && (sym.probe == .Sense || nonideal_active(c, sym)) {
+	// the 0 V source at its first pin, where the netlist has one (SPICE: a part with non-ideal
+	// values, a subcircuit instance, a part in an .ac; VACASK's sense source has the same name)
+	if len(tag) == 0 && sym.probe != .Source && len(sym.pins) > 0 {
 		sn := sense_source(c.ref, sym.pins[0].name)
 		append(&out, tcat("i(", sn, ")"), tcat(sn, "#branch"))
 	}
@@ -705,12 +720,6 @@ current_vector_names :: proc(sim: ^Simulator_Def, c: ^Comp, sym: ^Symbol, tag: s
 			append(&out, probe_name(sim.current, ref, ref, sym.cur, pin), probe_name(sim.current, lref, lref, sym.cur, pin))
 			// ngspice's current source: i(@i1[current])
 			if !vk do append(&out, tcat("i(@", lower(el), "[current])"))
-			// a part that is a subcircuit instance: the sense source Vspice puts at its pin (Xyce:
-			// its branch)
-			if len(pin) > 0 {
-				sn := sense_source(c.ref, sym.pins[0].name)
-				append(&out, tcat("i(", sn, ")"), tcat(sn, "#branch"))
-			}
 		}
 		return out[:]
 	}

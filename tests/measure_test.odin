@@ -90,6 +90,14 @@ step_forms :: proc(t: ^testing.T) {
 	testing.expect_value(t, out, "* t\n.param C=1n R=2k L = 1u\n.end\n")
 	out = C.step_netlist("* t\n.param RR=5 R2={R*2}\n.end\n", "R=2k", false)
 	testing.expect_value(t, out, "* t\n.param RR=5 R2={R*2}\n.param R=2k\n.end\n")
+	// a subcircuit's own parameter of the name stays, nested ones too; the new line goes to the top level
+	sub :: ".subckt S a b\n.subckt T a b\n.param R=5\n.ends\n.param R=1k\n.ends S\n"
+	out = C.step_netlist("* t\n" + sub + ".param R=1k\n.end\n", "R=2k", false)
+	testing.expect_value(t, out, "* t\n" + sub + ".param R=2k\n.end\n")
+	out = C.step_netlist("* t\n" + sub + ".end\n", "R=2k", false)
+	testing.expect_value(t, out, "* t\n" + sub + ".param R=2k\n.end\n")
+	out = C.step_netlist("subckt s (a b)\n  parameters R=1k\nends\nparameters R=1k\ncontrol\nendc\n", "R=2k", true)
+	testing.expect_value(t, out, "subckt s (a b)\n  parameters R=1k\nends\nparameters R=2k\ncontrol\nendc\n")
 	// a range's values without the rounding error of floating point
 	z, err3 := C.step_values("param C -0.3 0.3 0.1")
 	testing.expect_value(t, err3, "")
@@ -135,6 +143,9 @@ measurements :: proc(t: ^testing.T) {
 		{"tran x INTEG V(out)", "x = 4 V·s"},
 		{"tran x FIND V(out) AT=1.5", "x = 1.5 V at 1.5 s"},
 		{"tran x TRIG V(out) VAL=0.5 RISE=1 TARG V(out) VAL=1.5 FALL=1", "x = 2 s"},
+		// both counted from the start: the second crossing, and a target before the trigger
+		{"tran x TRIG V(out) VAL=0.5 CROSS=1 TARG V(out) VAL=0.5 CROSS=2", "x = 3 s"},
+		{"tran x TRIG V(out) VAL=0.5 FALL=1 TARG V(out) VAL=0.5 RISE=1", "x = -3 s"},
 		{"tran x WHEN V(out)=1.5 RISE=1", "x = 1.5 s"},
 		{"tran x WHEN V(out) = 1.5 FALL=LAST", "x = 2.5 s"},
 		{"tran x WHEN V(out)=1 TD=2", "x = 3 s"},
@@ -231,6 +242,10 @@ fourier :: proc(t: ^testing.T) {
 	ms2, err2 := C.four_parse("50 5 -1 V(a, b), I(R1)")
 	testing.expect_value(t, err2, "")
 	testing.expect(t, len(ms2) == 2 && ms2[0].nharm == 5 && ms2[0].nperiods == -1 && ms2[0].expr == "V(a, b)" && ms2[1].expr == "I(R1)")
+	// an output that starts with a number is an output
+	ms3, err3 := C.four_parse("1k 3*V(in) V(in)")
+	testing.expect_value(t, err3, "")
+	testing.expect(t, len(ms3) == 2 && ms3[0].expr == "3*V(in)" && ms3[0].nharm == 9)
 	for bad in ([?]string{"V(out)", "1k", "0 V(out)", "1k 0 V(out)", "1k 9 0 V(out)", "1k 2.5 V(out)"}) {
 		_, e := C.four_parse(bad)
 		testing.expectf(t, len(e) > 0, "%q is taken", bad)
@@ -248,6 +263,10 @@ fourier :: proc(t: ^testing.T) {
 	m.nperiods = 4
 	_, _, e4, _ := C.four_on_plot(&m, &p, nil, ng)
 	testing.expectf(t, strings.contains(e4, "shorter than 4 ms"), "%q", e4)
+	// a constant has no THD
+	m.nperiods, m.expr = 2, "V(out)*0+5"
+	_, _, e5, _ := C.four_on_plot(&m, &p, nil, ng)
+	testing.expectf(t, strings.contains(e5, "no signal at 1 kHz"), "%q", e5)
 
 	// a run: in the Measurements table a row for the THD, the DC value and each harmonic; the
 	// THD line in the log, as a .meas line
@@ -382,5 +401,43 @@ noise_integrated :: proc(t: ^testing.T) {
 		testing.expect_value(t, tot.name, "Integrated Noise")
 		testing.expect(t, abs(tot.vecs[0].re[0] - math.sqrt(f64(990))) < 1e-9, "the output total is not sqrt(990) V")
 		testing.expect(t, abs(tot.vecs[1].re[0] - math.sqrt(f64(990))) < 1e-9, "the input total is not sqrt(990) V")
+		testing.expect(t, tot.vecs[1].name == "v(inoise_total)" && tot.vecs[1].unit == "V")
 	}
+	// referred to a current source: in A
+	s := rc_with_plot(".noise V(out) I1 dec 10 1 1k\n.noise V(out, in) V1 dec 10 1 1k")
+	amps := C.noise_inputs_current(&s, C.simulator_def("ngspice"))
+	testing.expectf(t, len(amps) == 2 && amps[0] && !amps[1], "%v", amps)
+	q := C.Plot{name = p.name, npoints = 3}
+	for v in p.vecs do append(&q.vecs, C.Vec{name = v.name, re = v.re})
+	C.noise_units(&q, true)
+	testing.expect_value(t, q.vecs[1].unit, "V/√Hz")
+	testing.expect_value(t, q.vecs[2].unit, "A/√Hz")
+	tot2, ok2 := C.noise_totals(&q)
+	testing.expect(t, ok2 && tot2.vecs[1].name == "i(inoise_total)" && tot2.vecs[1].unit == "A")
+}
+
+// Powers of real numbers in an .ac: real, with their sign. A trace's value: its magnitude, also
+// where its imaginary part is 0 all along.
+@(test)
+ac_signs :: proc(t: ^testing.T) {
+	setup()
+	ng := C.simulator_def("ngspice")
+	r: C.Run
+	p := C.Plot{name = "AC Analysis", npoints = 2, complex = true}
+	append(&p.vecs, C.Vec{name = "frequency", unit = "Hz", re = f64s(1, 2), im = f64s(0, 0)})
+	append(&p.vecs, C.Vec{name = "v(e)", unit = "V", re = f64s(-3, -3), im = f64s(0, 0)})
+	append(&p.vecs, C.Vec{name = "i(@d1[id])", unit = "A", re = f64s(0.5, 0.5), im = f64s(0, 0)})
+	append(&r.plots, p)
+	s: C.Schematic
+	cases := [?]struct {
+		src:  string,
+		want: f64,
+	}{{"V(e)", 3}, {"(0-3)^3", -27}, {"(db(V(e))-20)^3", math.pow(20 * math.log10(f64(3)) - 20, 3)}, {"2^0.5", math.sqrt(f64(2))}, {"re(V(e))", -3}}
+	for c in cases {
+		st := C.cli_trace_stat(&r, &s, ng, c.src, 0, 10)
+		testing.expectf(t, len(st.err) == 0 && abs(st.last - c.want) < 1e-9, "%s: %v (%s), want %v", c.src, st.last, st.err, c.want)
+	}
+	// ngspice's @d1[id] in an .ac is the operating point's: not taken for the AC current
+	st := C.cli_trace_stat(&r, &s, ng, "I(D1)", 0, 10)
+	testing.expectf(t, strings.contains(st.err, "no AC current I(D1)"), "%q %v", st.err, st.last)
 }

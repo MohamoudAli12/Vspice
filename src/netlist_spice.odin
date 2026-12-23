@@ -28,6 +28,9 @@ netlist_spice :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, title: s
 	check_pins(nl, s)
 	used_syms := make([dynamic]string, context.temp_allocator) // in the order the parts use them
 	lua_models := make([dynamic]string, context.temp_allocator) // the Lua blocks' (lua_spice_lines)
+	dl := directive_lines(s, sim, nl.temp)
+	has_ac := false
+	for l in dl do has_ac ||= directive_cmd(l) == ".ac"
 	for &c, ci in s.comps {
 		sym := part_symbol(nl, &c)
 		if sym == nil do continue
@@ -51,9 +54,14 @@ netlist_spice :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, title: s
 			// its own X line (an imported subcircuit's symbol: a MOSFET's <name>_TH, an
 			// op-amp): sense sources at the pins it uses, as a part whose value is a subcircuit
 			strings.write_string(&b, fill_template(nl, sym.spice, &c, sym, sense_pins(&b, &c, sym, nodes, template_pins(sym)), false))
-		} else if sym.probe == .Sense && len(nodes) > 0 && !ni.sensed {
-			strings.write_string(&b, fill_template(nl, sym.spice, &c, sym, sense_pins(&b, &c, sym, nodes, {0}), false))
-		} else do strings.write_string(&b, fill_template(nl, sym.spice, &c, sym, nodes, false))
+		} else {
+			// 0 V sources where SPICE gives no current of the element itself
+			sensed := 0
+			if !ni.sensed do sensed = ac_sensed_pins(&c, sym) if has_ac else 1 if sym.probe == .Sense else 0
+			pins := make([]int, sensed, context.temp_allocator)
+			for &p, k in pins do p = k
+			strings.write_string(&b, fill_template(nl, sym.spice, &c, sym, sense_pins(&b, &c, sym, nodes, pins), false))
+		}
 		strings.write_string(&b, ni.suffix)
 		strings.write_byte(&b, '\n')
 		add_unique(&used_syms, sym.name)
@@ -67,7 +75,6 @@ netlist_spice :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, title: s
 	}
 	lua_spice_lines(&b, lua_models[:])
 	nl.has_lua = len(lua_models) > 0
-	dl := directive_lines(s, sim, nl.temp)
 	defined := card_names(dl)
 	for &e in nl.local do if e.origin != .Embedded do defined[e.name] = true // in the directives or the files they include
 	for name in used_syms {
@@ -149,10 +156,8 @@ spice_elements :: proc(text: string) -> map[string]bool {
 	for l in split_lines(text) {
 		t := strings.trim_space(l)
 		if len(t) == 0 || t[0] == '*' || t[0] == '+' do continue
-		cmd := directive_cmd(t)
-		if cmd == ".subckt" do depth += 1
-		else if cmd == ".ends" do depth = max(depth - 1, 0)
-		else if t[0] != '.' && depth == 0 do out[lower(strings.fields(t, context.temp_allocator)[0])] = true
+		depth = subckt_depth(depth, t)
+		if t[0] != '.' && depth == 0 do out[lower(strings.fields(t, context.temp_allocator)[0])] = true
 	}
 	return out
 }

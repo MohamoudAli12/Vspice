@@ -310,7 +310,7 @@ four_parse :: proc(args: string) -> (ms: []Meas, err: string) {
 	i := 1
 	for k in 0 ..< 2 {
 		if i >= len(t) do break
-		v, num := parse_eng(t[i])
+		v, num := number_alone(t[i]) // (not "3*V(in)", an output)
 		if !num do break
 		if v != math.floor(v) || (k == 0 && v < 1) || (k == 1 && v < 1 && v != -1) {
 			what := "harmonics, 1 or more" if k == 0 else "periods, 1 or more (-1: all of the run)"
@@ -526,6 +526,9 @@ meas_eval :: proc(expr: string, p: ^Plot, sch: ^Schematic, sim: ^Simulator_Def) 
 	return x, meas_values(res), strings.clone(res.unit, context.temp_allocator), xunit, ""
 }
 
+// A fundamental below this part of the waveform's peak is the simulator's rounding, not a signal.
+FOUR_NO_SIGNAL :: 1e-9
+
 // The harmonics of a .four output over the last periods of a transient plot (Meas.nperiods
 // of them), and the line saying its THD; or why they cannot be had.
 four_on_plot :: proc(m: ^Meas, p: ^Plot, sch: ^Schematic, sim: ^Simulator_Def) -> (h: []Harmonic, line, err, unit: string) {
@@ -545,6 +548,13 @@ four_on_plot :: proc(m: ^Meas, p: ^Plot, sch: ^Schematic, sim: ^Simulator_Def) -
 	ok: bool
 	if h, ok = harmonics_of(x, y, t1 - f64(periods) * period, t1, m.freq, m.nharm); !ok {
 		return nil, "", "the run has too few points", unit
+	}
+	// a constant (or a signal without that frequency): its harmonics are rounding errors, and so
+	// would their ratio be
+	peak := 0.0
+	for v, i in y do if x[i] >= t1 - f64(periods) * period do peak = max(peak, abs(v))
+	if h[1].mag <= peak * FOUR_NO_SIGNAL {
+		return nil, "", fmt.tprintf("%s has no signal at %s, so no THD. Correct: the frequency of the signal after .four", m.expr, fmt_eng(m.freq, "Hz")), unit
 	}
 	thd := harmonic_thd(h) * 100
 	line = fmt.tprintf("%s = THD %s, fundamental %s at %s", m.name, fmt_eng(thd, "%"), fmt_eng(h[1].mag, unit), fmt_eng(m.freq, "Hz"))
@@ -630,9 +640,11 @@ meas_on_plot :: proc(m: ^Meas, p: ^Plot, sch: ^Schematic, sim: ^Simulator_Def) -
 		}
 		ty := meas_values(tres)
 		t1, ok1 := meas_cross(x, y, m.val, m.edge, m.n, x[0])
-		if !ok1 do return "", fmt.tprintf("the trigger %s never crosses VAL=%s", m.expr, fmt_eng(m.val, unit)), 0, ""
-		t2, ok2 := meas_cross(x, ty, m.targ_val, m.targ_edge, m.targ_n, t1)
-		if !ok2 do return "", fmt.tprintf("the target %s never crosses VAL=%s after %s", m.targ, fmt_eng(m.targ_val, tres.unit), fmt_eng(t1, xunit)), 0, ""
+		if !ok1 do return "", fmt.tprintf("the trigger %s never crosses VAL=%s%s", m.expr, fmt_eng(m.val, unit), " that many times" if m.n > 1 else ""), 0, ""
+		// both counted from the start of the run, as ngspice, Xyce and LTspice do: a target before
+		// the trigger gives a negative time
+		t2, ok2 := meas_cross(x, ty, m.targ_val, m.targ_edge, m.targ_n, x[0])
+		if !ok2 do return "", fmt.tprintf("the target %s never crosses VAL=%s%s", m.targ, fmt_eng(m.targ_val, tres.unit), " that many times" if m.targ_n > 1 else ""), 0, ""
 		return fmt.tprintf("%s = %s", m.name, fmt_eng(t2 - t1, xunit)), "", t2 - t1, xunit
 	}
 	return "", "unknown measurement", 0, ""

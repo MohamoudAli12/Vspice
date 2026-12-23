@@ -21,12 +21,16 @@ import "core:strconv"
 import "core:strings"
 
 // Noise results of Xyce and VACASK, shown as ngspice shows them: onoise_spectrum and
-// inoise_spectrum in V/√Hz, so one .plot line works on every simulator.
+// inoise_spectrum in V/√Hz (the input's in A/√Hz for a current source), so one .plot line works on
+// every simulator.
 //   Xyce writes its noise analysis to a text file beside the netlist (<netlist>_noise.dat), with
 //   V²/Hz power densities: the square root gives V/√Hz.
 //   VACASK writes its noise analysis as a raw file whose onoise and n(…) are V²/Hz: the same.
 
 NOISE_PLOT :: "Noise Spectral Density Curves"
+
+// ngspice's name for the total noise referred to a current source.
+NOISE_TOTAL_CURRENT :: "i(inoise_total)"
 
 // The noise file of an Xyce run: frequency, Re and Im of the output, then the output and input
 // noise power densities after a ZONE line.
@@ -59,15 +63,15 @@ xyce_noise_read :: proc(path: string) -> (p: Plot, err: string) {
 	p.file = strings.clone(path)
 	p.npoints = len(freq)
 	append(&p.vecs, Vec{name = strings.clone("frequency"), unit = strings.clone("Hz"), re = freq[:]})
-	append(&p.vecs, Vec{name = strings.clone("onoise_spectrum"), unit = strings.clone("V/√Hz"), re = onoise[:]})
-	append(&p.vecs, Vec{name = strings.clone("inoise_spectrum"), unit = strings.clone("V/√Hz"), re = inoise[:]})
+	append(&p.vecs, Vec{name = strings.clone("onoise_spectrum"), re = onoise[:]}) // (their units: noise_units)
+	append(&p.vecs, Vec{name = strings.clone("inoise_spectrum"), re = inoise[:]})
 	return p, ""
 }
 
 // VACASK's noise densities are power densities (V²/Hz): onoise and the per-instance n(…)
 // become the square root, in V/√Hz, and onoise is named onoise_spectrum as in ngspice.
 // VACASK has no input-referred spectrum: it is the output spectrum over the power gain
-// (its gain vector, |H|²), as the VACASK docs give: inoise = onoise / sqrt(gain), in V/√Hz.
+// (its gain vector, |H|²), as the VACASK docs give: inoise = onoise / sqrt(gain).
 vacask_noise_density :: proc(p: ^Plot) {
 	if plot_kind(p) != "noise" do return
 	// the same name on every simulator: VACASK calls it "Small-Signal Noise Analysis"
@@ -90,18 +94,28 @@ vacask_noise_density :: proc(p: ^Plot) {
 	if len(gain) == 0 || len(gain) != len(onoise) do return
 	in_ := make([]f64, len(onoise))
 	for i in 0 ..< len(onoise) do if gain[i] > 0 do in_[i] = onoise[i] / math.sqrt(gain[i])
-	append(&p.vecs, Vec{name = strings.clone("inoise_spectrum"), unit = strings.clone("V/√Hz"), re = in_})
+	append(&p.vecs, Vec{name = strings.clone("inoise_spectrum"), re = in_})
 }
 
-// ngspice's raw file gives no unit to its noise spectra: they are V/√Hz, as on the other simulators.
-noise_units :: proc(p: ^Plot) {
-	if plot_kind(p) != "noise" do return
+// The units of a noise plot's spectra, which no simulator writes: V/√Hz, and A/√Hz for the noise
+// referred to an input that is a current source.
+noise_units :: proc(p: ^Plot, input_current: bool) {
 	for &v in p.vecs do if v.name == "onoise_spectrum" || v.name == "inoise_spectrum" {
-		if len(v.unit) == 0 {
-			delete(v.unit)
-			v.unit = strings.clone("V/√Hz")
-		}
+		set_str(&v.unit, "A/√Hz" if input_current && v.name == "inoise_spectrum" else "V/√Hz")
 	}
+}
+
+// Of each .noise of a schematic, in order: whether its input is a current source.
+noise_inputs_current :: proc(s: ^Schematic, sim: ^Simulator_Def) -> []bool {
+	out := make([dynamic]bool, context.temp_allocator)
+	for args in card_lines(s, sim, ".noise") {
+		// V(out) or V(out,ref), then the source
+		f := strings.fields(args[strings.index_byte(args, ')') + 1:], context.temp_allocator)
+		kind: u8
+		if len(f) > 0 do _, kind = vacask_part(s, f[0])
+		append(&out, kind == 'i')
+	}
+	return out[:]
 }
 
 // The integrated noise of a noise analysis: the spectrum squared, integrated over the sweep
@@ -109,11 +123,14 @@ noise_units :: proc(p: ^Plot) {
 // out as ngspice's "Integrated Noise" plot, so the three simulators show the same thing.
 noise_totals :: proc(p: ^Plot) -> (t: Plot, ok: bool) {
 	f, on, in_: []f64
+	in_name, in_unit := "v(inoise_total)", "V"
 	for v in p.vecs {
 		switch v.name {
 		case "frequency": f = v.re
 		case "onoise_spectrum": on = v.re
-		case "inoise_spectrum": in_ = v.re
+		case "inoise_spectrum":
+			in_ = v.re
+			if v.unit == "A/√Hz" do in_name, in_unit = NOISE_TOTAL_CURRENT, "A"
 		}
 	}
 	if len(f) < 2 || len(on) != len(f) || len(in_) != len(f) do return {}, false
@@ -125,7 +142,7 @@ noise_totals :: proc(p: ^Plot) -> (t: Plot, ok: bool) {
 	append(&t.vecs, Vec{name = strings.clone("v(onoise_total)"), unit = strings.clone("V"), re = out})
 	inn := make([]f64, 1)
 	inn[0] = noise_band_rms(f, in_)
-	append(&t.vecs, Vec{name = strings.clone("v(inoise_total)"), unit = strings.clone("V"), re = inn})
+	append(&t.vecs, Vec{name = strings.clone(in_name), unit = strings.clone(in_unit), re = inn})
 	return t, true
 }
 

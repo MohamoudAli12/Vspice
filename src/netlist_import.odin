@@ -58,9 +58,7 @@ is_circuit_netlist :: proc(text: string) -> bool {
 	depth := 0
 	for l, i in lines {
 		if i == 0 && l[0] == '*' do continue // the title
-		low := lower(l)
-		if strings.has_prefix(low, ".subckt") do depth += 1
-		if strings.has_prefix(low, ".ends") do depth = max(0, depth - 1)
+		depth = subckt_depth(depth, l)
 		if depth > 0 || l[0] == '*' || l[0] == '.' || l[0] == '+' do continue
 		// an element ("R1 a b 1k"), not a vendor's label line ("Inc. BJTs", "Transistor")
 		if element_like(l) do return true
@@ -114,11 +112,13 @@ netlist_import :: proc(text: string) -> (s: Schematic, warnings: [dynamic]string
 	parts := make([dynamic]Placed, context.temp_allocator)
 	lines := spice_lines(strings.join(raw[1:], "\n", context.temp_allocator))
 	in_block := "" // ".subckt" or ".control": copied as they are
+	depth := 0
 	for l in lines {
 		low := lower(l)
+		depth = subckt_depth(depth, l)
 		if len(in_block) > 0 {
 			append(&directives, l)
-			if (in_block == ".subckt" && strings.has_prefix(low, ".ends")) || (in_block == ".control" && strings.has_prefix(low, ".endc")) do in_block = ""
+			if (in_block == ".subckt" && depth == 0) || (in_block == ".control" && strings.has_prefix(low, ".endc")) do in_block = ""
 			continue
 		}
 		if l[0] == '*' do continue

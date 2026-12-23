@@ -214,7 +214,8 @@ editor: the one set by `:ui :editor` or `VSPICE_EDITOR`, else one Vspice finds.
 - **[Reference guide](docs/vspice_RG.md):** every directive, trace expression, built-in
   part and simulator difference, and the full command line.
 - **[`examples/`](examples/):** one schematic per feature, with comments explaining each line.
-  They run on all three simulators.
+  They run on all three simulators, except the Lua blocks' (`lua_*.edn`), which run on
+  ngspice and VACASK.
 
 ## Developing
 

@@ -32,8 +32,8 @@
                      :text      ".meas tran tdelay TRIG V(in) VAL=0.5 CROSS=1 TARG V(out) VAL=0.5 CROSS=1"
                      :directive true}
                     {:at   [0 688]
-                     :text "The target's count starts after the trigger: the delay after the second edge of V(in)."}
+                     :text "Both counts start at the start of the run: the delay after the second edge of V(in)."}
                     {:at        [0 720]
-                     :text      ".meas tran tdelay2 TRIG V(in) VAL=0.5 CROSS=2 TARG V(out) VAL=0.5 CROSS=1"
+                     :text      ".meas tran tdelay2 TRIG V(in) VAL=0.5 CROSS=2 TARG V(out) VAL=0.5 CROSS=2"
                      :directive true}]
  :waves            {:plot "tran" :panes [["V(in)" "V(out)"]]}}

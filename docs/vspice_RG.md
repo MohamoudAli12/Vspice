@@ -130,7 +130,9 @@ Measures the results of a run. The results appear in the status bar, the viewer'
   an error.
 - `TRIG … TARG` gives the x from the trigger's crossing of its `VAL` to the target's. `RISE=n`,
   `FALL=n` or `CROSS=n` picks the n-th rising, falling or any crossing; without one, the first.
-  `LAST` in place of `n` picks the last one. The target is searched after the trigger.
+  `LAST` in place of `n` picks the last one. Both are counted from the start of the run, so the
+  period after the third rising edge is `RISE=3` to `RISE=4`; a target before the trigger gives a
+  negative time.
 - `WHEN EXPR=v` gives the x where the expression crosses `v`, picked the same way. The value can
   be another expression: `WHEN V(a)=V(b)`. `TD=x` skips the crossings before `x`; `FROM` and `TO`
   limit the search.
@@ -166,7 +168,7 @@ default). The outputs are separated by spaces or commas, and any trace expressio
 `V(out)`, `I(R1)`, `V(a,b)`.
 
 - The THD is the square root of the sum of the squares of harmonics 2 and up, over the
-  fundamental, in percent.
+  fundamental, in percent. An output with no signal at `FREQ` (a constant one) is an error.
 - The results are in the waveform viewer's **Measurements** table, with the `.meas` results:
   for each output a row with its THD and fundamental, a row with its DC value, and a row per
   harmonic (magnitude, phase, and percentage of the fundamental). The command line's `--run`
@@ -433,7 +435,7 @@ Only the signals you plot or measure are loaded, so large results can still be v
 |---|---|---|
 | `frequency` | Hz | Frequency points |
 | `onoise_spectrum` | V/√Hz | Output noise density at `OUT` |
-| `inoise_spectrum` | V/√Hz | Input-referred noise density |
+| `inoise_spectrum` | V/√Hz, or A/√Hz for a current source | Input-referred noise density |
 
 The names, units and plot name (*Noise Spectral Density Curves*) are the same on all three
 simulators.
@@ -445,7 +447,8 @@ v(onoise_total) = sqrt( ∫ onoise_spectrum² df )
 v(inoise_total) = sqrt( ∫ inoise_spectrum² df )
 ```
 
-The totals are in the viewer's **Values** table. Use a fine sweep (`dec 50` or more) when they
+With a current source as the input, the second is `i(inoise_total)`, in A. The totals are in the
+viewer's **Values** table. Use a fine sweep (`dec 50` or more) when they
 matter.
 
 ### 4.4 FRA results

@@ -453,10 +453,8 @@ netlist_top_lines :: proc(b: ^strings.Builder) -> (lines: []string, top: []bool)
 	top = make([]bool, len(lines), context.temp_allocator)
 	depth := 0
 	for l, i in lines {
-		cmd := directive_cmd(l)
-		if cmd == ".subckt" do depth += 1
-		if cmd == ".ends" do depth = max(depth - 1, 0)
-		top[i] = depth == 0 && cmd != ".ends"
+		depth = subckt_depth(depth, l)
+		top[i] = depth == 0 && directive_cmd(l) != ".ends"
 	}
 	return
 }

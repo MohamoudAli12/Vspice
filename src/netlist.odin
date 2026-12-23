@@ -735,6 +735,13 @@ part_symbol :: proc(nl: ^Netlist, c: ^Comp) -> ^Symbol {
 // The 0 V source that measures the current into a pin.
 sense_source :: proc(ref, pin: string) -> string {return tcat("vsns_", sanitize(ref), "_", sanitize(pin))}
 
+// How many pins of a part, from its first, a sense source each gives all its currents: one of a
+// two-pin part's, none of a V source (its own current) or a part without a current to probe.
+sensed_pins :: proc(sym: ^Symbol) -> int {
+	if sym.kind != .Part || sym.probe == .None || sym.probe == .Source do return 0
+	return 1 if len(sym.pins) == 2 else len(sym.pins)
+}
+
 // A net's name (lower case) as the simulator writes it in its results.
 result_net_name :: proc(net: string, sim: ^Simulator_Def) -> string {
 	if sim.dialect == .Vacask do return vacask_net(net)

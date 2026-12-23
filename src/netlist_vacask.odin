@@ -336,18 +336,14 @@ vacask_directives :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, vb: 
 			for l in split_lines(own) do vacask_own[strings.trim_space(l)] = true
 		}
 	}
-	in_subckt := false
+	depth := 0
 	for l in dl {
 		t := strings.trim_space(l)
 		if len(t) > 0 && !vacask_own[t] do t = strings.trim_space(t[:inline_comment_at(t)])
 		if len(t) == 0 || t[0] == '*' do continue
 		// .subckt blocks and .include files are read into nl.local and translated when used
-		lt := lower(t)
-		if strings.has_prefix(lt, ".subckt") do in_subckt = true
-		if in_subckt {
-			if strings.has_prefix(lt, ".ends") do in_subckt = false
-			continue
-		}
+		depth = subckt_depth(depth, t)
+		if depth > 0 || directive_cmd(t) == ".ends" do continue
 		if _, inc := include_path(t, nl.base_dir); inc do continue
 		if t[0] == '+' do continue
 		if t[0] != '.' {
@@ -373,7 +369,7 @@ vacask_directives :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, vb: 
 		case ".ac":
 			n_ac += 1
 			if len(f) < 5 do continue // said by analysis_check
-			append(&vb.control, fmt.tprintf("analysis ac%d ac from=%s to=%s mode=\"%s\" points=%s%s", n_ac, vacask_value(f[3]), vacask_value(f[4]), lower(f[1]), vacask_points(f[1], f[2]), ns))
+			append(&vb.control, fmt.tprintf("analysis ac%d ac %s%s", n_ac, vacask_freqs(f[1:5]), ns))
 		case ".noise":
 			// .noise V(out) V1 dec points fstart fstop: after replace_parens, f = .noise V out V1 dec points fstart fstop
 			if len(f) < 8 do continue // said by analysis_check
@@ -383,7 +379,7 @@ vacask_directives :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, vb: 
 			}
 			n_noise += 1
 			src, _ := vacask_part(s, f[3])
-			append(&vb.control, fmt.tprintf("analysis noise%d noise out=[\"%s\"] in=\"%s\" from=%s to=%s mode=\"%s\" points=%s%s", n_noise, vacask_net(f[2]), src, vacask_value(f[6]), vacask_value(f[7]), lower(f[4]), vacask_points(f[4], f[5]), ns))
+			append(&vb.control, fmt.tprintf("analysis noise%d noise out=[\"%s\"] in=\"%s\" %s%s", n_noise, vacask_net(f[2]), src, vacask_freqs(f[4:8]), ns))
 		case ".dc":
 			n_dc += 1
 			if len(f) < 5 do continue // said by analysis_check
@@ -427,13 +423,11 @@ vacask_directives :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, vb: 
 @(private = "file")
 vacask_node_values :: proc(nl: ^Netlist, dl: []string, card: string, into: ^[dynamic]string) {
 	net :: proc(n: string, data: rawptr) -> string {return vacask_net(n)}
-	in_subckt := false // a subcircuit's (a .cir's .subckt block): its own nodes, not the circuit's
+	depth := 0 // in a subcircuit (a .cir's .subckt block): its own nodes, not the circuit's
 	for l in dl {
 		t := strings.trim_space(l)
-		cmd := directive_cmd(t)
-		if cmd == ".subckt" do in_subckt = true
-		if cmd == ".ends" do in_subckt = false
-		if in_subckt do continue
+		depth = subckt_depth(depth, t)
+		if depth > 0 do continue
 		if len(t) <= len(card) || lower(t[:len(card)]) != card || (t[len(card)] != ' ' && t[len(card)] != '\t') do continue
 		if !node_values_into(t[len(card):], net, nil, nil, into) do append(&nl.warnings, tcat("cannot read ", t))
 	}
@@ -472,7 +466,6 @@ node_values_into :: proc(t: string, node: proc(n: string, data: rawptr) -> strin
 // The name of the part ref in the netlist and the letter of its kind, for the lines that name one
 // (.save I(R1), .dc V1 …, .noise V(out) V1 …): a part of the schematic, else an element of a
 // directive.
-@(private = "file")
 vacask_part :: proc(s: ^Schematic, ref: string) -> (name: string, kind: u8) {
 	for &c in s.comps do if strings.equal_fold(c.ref, ref) {
 		if sym := symbol_find(c.sym); sym != nil do return element_name(c.ref, sym, true), sym.prefix[0] | 0x20 if len(sym.prefix) > 0 else 0
@@ -784,12 +777,9 @@ vacask_va_use :: proc(nl: ^Netlist, vb: ^Vacask_Build, e: ^Lib_Entry, value: str
 	return strings.join(inst[:], " ", context.temp_allocator), ""
 }
 
-// The pins of a part that get a VACASK sense source (two-pin parts: the first pin).
+// The pins of a part that get a VACASK sense source.
 vacask_sensed :: proc(sym: ^Symbol, sim: ^Simulator_Def) -> int {
-	if !sim.sense_currents || sym.kind != .Part do return 0
-	if sym.probe == .None || sym.probe == .Source do return 0
-	if len(sym.pins) == 2 do return 1
-	return len(sym.pins)
+	return sensed_pins(sym) if sim.sense_currents else 0
 }
 
 // ngspice's ".options k=v …" as VACASK options (into opts, in order; a later key replaces
@@ -829,15 +819,19 @@ set_option :: proc(opts: ^[dynamic][2]string, k, v: string) {
 	append(opts, [2]string{k, v})
 }
 
-// The points of a VACASK sweep. For lin, SPICE gives the number of frequencies and VACASK the
-// number of intervals (points + 1 frequencies), so lin N becomes N - 1: the same frequencies.
-// dec and oct count points per decade or octave on both.
+// The frequencies of an .ac or .noise as VACASK has them, from SPICE's words: dec|oct|lin, the
+// points, the start and the stop. For lin, SPICE gives the number of frequencies and VACASK the
+// number of intervals (points + 1 frequencies), so lin N becomes N - 1: the same frequencies;
+// lin 1, the start frequency alone, is a list of one. dec and oct count points per decade or
+// octave on both.
 @(private = "file")
-vacask_points :: proc(mode, points: string) -> string {
-	if lower(mode) != "lin" do return points
-	n, ok := strconv.parse_int(points)
-	if !ok || n < 2 do return points
-	return fmt.tprintf("%d", n - 1)
+vacask_freqs :: proc(f: []string) -> string {
+	mode, points, from := lower(f[0]), f[1], vacask_value(f[2])
+	if n, ok := strconv.parse_int(points); ok && mode == "lin" {
+		if n == 1 do return fmt.tprintf("values=[%s]", from)
+		points = fmt.tprintf("%d", n - 1)
+	}
+	return fmt.tprintf("from=%s to=%s mode=\"%s\" points=%s", from, vacask_value(f[3]), mode, points)
 }
 
 // A subcircuit parameter's value: as vacask_value, but a whole number as a real ("1000000.0").
@@ -1409,6 +1403,38 @@ subckt_gnd_resolved :: proc(e: ^Lib_Entry) -> string {
 	return gnd_resolved(e.text)
 }
 
+// A subcircuit's lines without those of the subcircuits defined in it, and those.
+@(private = "file")
+subckt_nested_split :: proc(lines: []string) -> (own, nested: []string) {
+	o := make([dynamic]string, context.temp_allocator)
+	n := make([dynamic]string, context.temp_allocator)
+	for i := 0; i < len(lines); i += 1 {
+		if i > 0 && directive_cmd(lines[i]) == ".subckt" {
+			end := min(subckt_end(lines, i), len(lines) - 1)
+			append(&n, ..lines[i:end + 1])
+			i = end
+		} else do append(&o, lines[i])
+	}
+	return o[:], n[:]
+}
+
+// The subcircuits defined in subcircuit e (their lines), to translate like the netlist's own when
+// they are used. One with the name of another would be taken for it: an error.
+@(private = "file")
+vacask_nested_subckts :: proc(nl: ^Netlist, o: ^Vacask_Out, e: ^Lib_Entry, nested: []string) {
+	if len(nested) == 0 do return
+	context.allocator = context.temp_allocator
+	found := make([dynamic]Lib_Entry)
+	parse_lib_into(&found, strings.join(nested, "\n"), .Directive, e.file)
+	for f in found {
+		if !f.subckt do continue
+		taken := o.done[f.name]
+		for x in o.local do taken ||= x.name == f.name
+		if taken do append(&nl.errors, fmt.tprintf("VACASK, subcircuit %s: the subcircuit %s in it has the name of another one. Correct: a name of its own", e.name, f.name))
+	}
+	o.local = slice.concatenate([][]Lib_Entry{o.local, found[:]})
+}
+
 // Writes the VACASK form of a SPICE subcircuit (and of the subcircuits it uses) to o.defs.
 vacask_subckt :: proc(nl: ^Netlist, o: ^Vacask_Out, e: ^Lib_Entry) {
 	if o.done[e.name] do return
@@ -1416,7 +1442,8 @@ vacask_subckt :: proc(nl: ^Netlist, o: ^Vacask_Out, e: ^Lib_Entry) {
 	outer, outer_file := o.sub, o.sub_file
 	o.sub, o.sub_file = e.name, e.file
 	defer o.sub, o.sub_file = outer, outer_file
-	lines := spice_lines(subckt_gnd_resolved(e))
+	lines, nested := subckt_nested_split(spice_lines(subckt_gnd_resolved(e)))
+	vacask_nested_subckts(nl, o, e, nested)
 	n_funcs := len(o.funcs)
 	defer resize(&o.funcs, n_funcs)
 	for l in lines do if f, ok := spice_func_parse(l); ok do append(&o.funcs, f)
@@ -1908,7 +1935,7 @@ VSPICE_BS_FUNCS :: `  analog function real vspice_ramp; input u, e; real u, e;
 @(private = "file")
 vacask_subckt_ics :: proc(nl: ^Netlist, o: ^Vacask_Out, e: ^Lib_Entry, path: string, ports: []string, args: map[string]string, depth := 0) {
 	if depth > 30 || len(e.text) == 0 do return
-	lines := spice_lines(subckt_gnd_resolved(e), false)
+	lines, _ := subckt_nested_split(spice_lines(subckt_gnd_resolved(e), false))
 	if len(lines) == 0 do return
 	sc := Ic_Scope{exprs = make(map[string]string, 16, context.temp_allocator), done = make(map[string]string, 16, context.temp_allocator), nodes = make(map[string]string, 8, context.temp_allocator), path = path}
 	for p, i in e.ports do if i < len(ports) do sc.nodes[lower(p)] = ports[i]
