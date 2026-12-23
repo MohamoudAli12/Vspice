@@ -68,6 +68,18 @@ two wires instead, place it between them with one pin on each.
 
 `:cut-through-parts false` in settings.edn leaves the wires as they are.
 
+## Keep grounds and labels off the circuit
+
+Grounds and net labels are drawn where they cover nothing. One that would lie on a part, a wire, a
+text or another label is turned, or drawn at the end of a short line from its point. It moves by
+itself as the circuit around it changes, in the PDF too. Where there is no empty place nearby, it
+goes where it covers the least.
+
+Only the drawing changes: the flag stays connected at its point, and the file keeps the place and
+rotation you gave it. That rotation is used whenever there is room for it.
+
+`:avoid-overlaps false` in settings.edn draws them exactly as placed.
+
 ## Read the voltages and currents of a DC circuit
 
 Goal: the bias point of a circuit, read on the schematic.

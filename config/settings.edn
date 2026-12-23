@@ -65,6 +65,7 @@
   :initial-zoom         1.5
   :wire-routing         :manhattan  ; :manhattan (two straight segments, Space flips the corner) or :direct
   :cut-through-parts    true        ; a part dropped on a wire, or a wire drawn through a part: in series
+  :avoid-overlaps       true        ; grounds and net labels are drawn clear of parts, wires and texts
   :auto-end-wire        true        ; a wire ends by itself when you click on a pin or another wire
   :continue-placing     true        ; keep placing the same part after each click (Esc or right-click stops)
   :rubber-band-wires    true        ; dragging parts drags the wires connected to them (Ctrl+drag detaches)

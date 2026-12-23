@@ -136,7 +136,7 @@ draw_op_values :: proc(d: ^Doc, v: View, ni: ^Net_Info) {
 	sz := S.text_size * v.z * 0.9
 	if sz < 4 do return
 	last := d.run.op_values[len(d.run.op_values) - 1].plot
-	taken := drawn_rects(d, v)
+	taken := drawn_rects(s, v, true)
 	pins := all_pins(s)
 	labels := make([dynamic]Op_Label, context.temp_allocator)
 	spots := make([dynamic]Rect, context.temp_allocator)
@@ -154,7 +154,8 @@ draw_op_values :: proc(d: ^Doc, v: View, ni: ^Net_Info) {
 		w := text_w(t, sz)
 		y := fr.y + (fr.h - sz) / 2
 		right, left := Rect{fr.x + fr.w + 4, y, w, sz}, Rect{fr.x - w - 4, y, w, sz}
-		append(&spots, left if f.rot % 4 == 2 else right, Rect{fr.x, fr.y - sz - 2, w, sz}, Rect{fr.x, fr.y + fr.h + 2, w, sz}, right if f.rot % 4 == 2 else left)
+		to_left := flag_shown(f).rot == 2
+		append(&spots, left if to_left else right, Rect{fr.x, fr.y - sz - 2, w, sz}, Rect{fr.x, fr.y + fr.h + 2, w, sz}, right if to_left else left)
 		place_label(v, &taken, &labels, spots[:], {s = t, col = th.s_op_value})
 	}
 	for name, n in ni.names {
@@ -278,70 +279,4 @@ place_label :: proc(v: View, taken: ^Taken, labels: ^[dynamic]Op_Label, spots: [
 	l.r = spots[best]
 	append(labels, l)
 	taken_add(taken, l.r)
-}
-
-// The rectangles drawn in an area, by the cells of a grid they reach into: what a label covers is
-// looked up in its own cells only (a large schematic has thousands).
-@(private = "file")
-Taken :: struct {
-	r:          Rect,
-	cols, rows: int,
-	cells:      [][dynamic]Rect,
-}
-@(private = "file")
-TAKEN_CELL :: f32(64)
-
-@(private = "file")
-taken_make :: proc(r: Rect) -> (t: Taken) {
-	t.r, t.cols, t.rows = r, int(r.w / TAKEN_CELL) + 1, int(r.h / TAKEN_CELL) + 1
-	t.cells = make([][dynamic]Rect, t.cols * t.rows, context.temp_allocator)
-	for &c in t.cells do c.allocator = context.temp_allocator
-	return
-}
-
-// The cells r reaches into: the first and last column and row (none: outside the area).
-@(private = "file")
-taken_span :: proc(t: ^Taken, r: Rect) -> (x0, x1, y0, y1: int) {
-	if r_overlap(r, t.r) <= 0 do return 0, -1, 0, -1
-	at :: proc(v: f32, n: int) -> int {return clamp(int(v / TAKEN_CELL), 0, n - 1)}
-	return at(r.x - t.r.x, t.cols), at(r.x + r.w - t.r.x, t.cols), at(r.y - t.r.y, t.rows), at(r.y + r.h - t.r.y, t.rows)
-}
-
-@(private = "file")
-taken_add :: proc(t: ^Taken, r: Rect) {
-	x0, x1, y0, y1 := taken_span(t, r)
-	for y in y0 ..= y1 do for x in x0 ..= x1 do append(&t.cells[y * t.cols + x], r)
-}
-
-// How much of r is taken.
-@(private = "file")
-taken_area :: proc(t: ^Taken, r: Rect) -> (area: f32) {
-	x0, x1, y0, y1 := taken_span(t, r)
-	for y in y0 ..= y1 do for x in x0 ..= x1 do for o in t.cells[y * t.cols + x] do area += r_overlap(r, o)
-	return
-}
-
-// What the drawing has on the screen already: its parts and their names and values, labels, texts
-// and wires.
-@(private = "file")
-drawn_rects :: proc(d: ^Doc, v: View) -> Taken {
-	s := &d.sch
-	out := taken_make(v.r)
-	for &c in s.comps {
-		lo, hi := comp_box(&c)
-		a, b := to_scr(v, lo), to_scr(v, hi)
-		taken_add(&out, {a.x, a.y, b.x - a.x, b.y - a.y})
-		sym := symbol_find(c.sym)
-		if sym == nil do continue
-		ref, val := comp_texts(v, &c, sym)
-		if ref.show do taken_add(&out, ref.r)
-		if val.show do taken_add(&out, val.r)
-	}
-	for f in s.flags do taken_add(&out, flag_rect(v, f))
-	for t in s.texts do taken_add(&out, text_rect(v, t))
-	for w in s.wires {
-		a, b := to_scr(v, pf(w.a)), to_scr(v, pf(w.b))
-		taken_add(&out, {min(a.x, b.x) - 1, min(a.y, b.y) - 1, abs(b.x - a.x) + 2, abs(b.y - a.y) + 2})
-	}
-	return out
 }

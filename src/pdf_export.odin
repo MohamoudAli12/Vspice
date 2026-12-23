@@ -204,6 +204,7 @@ page_schematic :: proc(e: ^Export) {
 	pg := page_new(e, th.s_bg)
 	page_header(e, pg, th.s_text, th.s_ref)
 	r := page_body(pg)
+	flags_layout(&d.sch)
 	lo, hi, ok := sch_bounds(&d.sch)
 	if !ok {
 		draw_text("The schematic is empty.", r.x, r.y, th.s_ref, 11)

@@ -283,33 +283,50 @@ draw_inline_text :: proc(d: ^Doc, v: View, over: bool, msnap: P) {
 	}
 }
 
-draw_flag :: proc(v: View, f: Flag, col: Color, lw: f32) {
+// A flag where the layout puts it (flag_shown), with the lead to it.
+draw_flag :: proc(v: View, flag: Flag, col: Color, lw: f32) {
+	f := flag_shown(flag)
 	p := to_scr(v, pf(f.pos))
+	if f.pos != flag.pos {
+		a := to_scr(v, pf(flag.pos))
+		line(a.x, a.y, p.x, p.y, col, lw)
+		disc(p, lw / 2, col)
+	}
 	if is_ground(f) {
 		if g := symbol_find("ground"); g != nil do draw_symbol_gfx(v, g, f.pos, f.rot, false, col, lw)
 		return
 	}
 	sz := S.text_size * v.z
 	if sz < 4 do return
-	tw := text_w(f.name, sz)
-	pad := sz * 0.3
-	h := sz + pad
-	// a tag pointing at the connection point
-	dir := f.rot % 4
-	r: Rect
-	switch dir {
-	case 2: r = {p.x - tw - 2 * pad - h / 2, p.y - h / 2, tw + 2 * pad, h}
-	case 1: r = {p.x - (tw + 2 * pad) / 2, p.y + h / 2, tw + 2 * pad, h}
-	case 3: r = {p.x - (tw + 2 * pad) / 2, p.y - h * 1.5, tw + 2 * pad, h}
-	case: r = {p.x + h / 2, p.y - h / 2, tw + 2 * pad, h}
-	}
-	line(p.x, p.y, r.x if dir == 0 else (r.x + r.w if dir == 2 else r.x + r.w / 2), r.y + r.h / 2 if dir % 2 == 0 else (r.y if dir == 1 else r.y + r.h), col, lw)
+	r, tip := label_tag(v, f)
+	line(p.x, p.y, tip.x, tip.y, col, lw)
 	fill_round(r, alpha(th.s_bg, 220), 3)
 	stroke_round(r, col, 3, max(1, lw * 0.7))
+	pad := sz * LABEL_PAD
 	draw_text(f.name, r.x + pad, r.y + pad / 2, col, sz)
 }
 
-flag_rect :: proc(v: View, f: Flag) -> Rect {
+// The space around a label's text in its tag, of the text's size.
+@(private = "file")
+LABEL_PAD :: 0.3
+
+// A label's tag at its point (f as shown), and where the line from the point meets the tag.
+label_tag :: proc(v: View, f: Flag) -> (r: Rect, tip: [2]f32) {
+	p := to_scr(v, pf(f.pos))
+	sz := S.text_size * v.z
+	h := sz * (1 + LABEL_PAD)
+	w := text_w(f.name, sz) + 2 * sz * LABEL_PAD
+	switch f.rot % 4 {
+	case 2: return {p.x - w - h / 2, p.y - h / 2, w, h}, {p.x - h / 2, p.y}
+	case 1: return {p.x - w / 2, p.y + h / 2, w, h}, {p.x, p.y + h / 2}
+	case 3: return {p.x - w / 2, p.y - h * 1.5, w, h}, {p.x, p.y - h / 2}
+	}
+	return {p.x + h / 2, p.y - h / 2, w, h}, {p.x + h / 2, p.y}
+}
+
+// The box of a flag where it is drawn (without its lead), to click on.
+flag_rect :: proc(v: View, flag: Flag) -> Rect {
+	f := flag_shown(flag)
 	p := to_scr(v, pf(f.pos))
 	if is_ground(f) {
 		// the lead and the triangle (below the pin, then turned with the symbol), not the pin
@@ -681,6 +698,7 @@ draw_schematic :: proc(d: ^Doc, r: Rect) {
 	// refit when the view changes size (the waveforms appear) unless zoomed by hand
 	if d.fitted && !d.user_view && (abs(d.last_rect.x - r.w) > 2 || abs(d.last_rect.y - r.h) > 2) do d.fitted = false
 	d.last_rect = {r.w, r.h}
+	flags_layout(s)
 	if !d.fitted {
 		if S.fit_on_open || len(s.comps) > 0 do sch_fit(d, r)
 		d.fitted = true
@@ -1283,7 +1301,9 @@ interact_place :: proc(d: ^Doc, v: View, msnap: P, mp: [2]f32, over: bool) {
 			// over a wire: along it, to go in series
 			if p, r, ok := place_on_wire(s, sym, mp, rot, d.place_mirror, S.grid); ok do pos, rot = p, r
 		}
-		draw_symbol_gfx(v, sym, pos, rot, d.place_mirror, col, lw)
+		// (a ground where it will be drawn)
+		if d.place_kind == .Ground do draw_flag(v, flag_fitted(s, {name = "0", pos = pos, rot = rot}), col, lw)
+		else do draw_symbol_gfx(v, sym, pos, rot, d.place_mirror, col, lw)
 		for p in sym.pins {
 			pp := to_scr(v, pf(xform_p(pos, rot, d.place_mirror, p.at)))
 			rl.DrawCircleLinesV({pp.x, pp.y}, 3 * ui_scale, rlc(th.s_pin))
@@ -1305,7 +1325,7 @@ interact_place :: proc(d: ^Doc, v: View, msnap: P, mp: [2]f32, over: bool) {
 		}
 	case .Label:
 		f := Flag{name = d.place_text, pos = msnap, rot = d.place_rot}
-		draw_flag(v, f, col, line_w(v, S.wire_width))
+		draw_flag(v, flag_fitted(s, f), col, line_w(v, S.wire_width))
 		if ui.pressed[0] {
 			doc_push_undo(d)
 			append(&s.flags, Flag{name = strings.clone(d.place_text), pos = msnap, rot = d.place_rot})

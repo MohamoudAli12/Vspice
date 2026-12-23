@@ -65,6 +65,8 @@ are tagged by year and month, with a letter for each release in the month
   and lists them in a table in place of the waveforms; *View › Operating point* hides them
 - Drop a part on a wire to insert it in series: a new two-pin part turns along the wire, and the
   wire is cut between its pins
+- Grounds and net labels are drawn clear of parts, wires, texts and each other;
+  `:avoid-overlaps false` in settings.edn draws them exactly as placed
 
 ### Changed
 - Schematics, datasheet sheets, symbols and the other EDN files Vspice saves are laid out for

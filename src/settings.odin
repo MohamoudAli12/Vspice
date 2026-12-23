@@ -107,6 +107,7 @@ Settings :: struct {
 	initial_zoom:     f32,
 	wire_routing:     string,
 	cut_through:      bool,
+	avoid_overlaps:   bool,
 	auto_end_wire:    bool,
 	continue_placing: bool,
 	rubber_band:      bool,
@@ -405,6 +406,7 @@ settings_apply :: proc() {
 	s.initial_zoom = f32(clampf(cfg_f("schematic", "initial-zoom"), 0.1, 20))
 	s.wire_routing = cfg_s("schematic", "wire-routing")
 	s.cut_through = cfg_b("schematic", "cut-through-parts")
+	s.avoid_overlaps = cfg_b("schematic", "avoid-overlaps")
 	s.auto_end_wire = cfg_b("schematic", "auto-end-wire")
 	s.continue_placing = cfg_b("schematic", "continue-placing")
 	s.rubber_band = cfg_b("schematic", "rubber-band-wires")

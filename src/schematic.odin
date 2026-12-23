@@ -60,6 +60,10 @@ Flag :: struct {
 	pos:  P,
 	rot:  u8, // label text direction / ground orientation
 	sel:  bool,
+	// where it is drawn, to keep clear of the rest (flags_layout; not saved): the end of a lead
+	// from pos, and quarter turns from rot
+	stub: P,
+	turn: u8,
 }
 
 Text :: struct {
@@ -910,7 +914,10 @@ sch_bounds :: proc(s: ^Schematic) -> (lo, hi: [2]f32, ok: bool) {
 		ok = true
 	}
 	for w in s.wires {box_add(&lo, &hi, pf(w.a)); box_add(&lo, &hi, pf(w.b)); ok = true}
-	for f in s.flags {box_add(&lo, &hi, pf(f.pos) - 16); box_add(&lo, &hi, pf(f.pos) + 16); ok = true}
+	for f in s.flags {
+		for p in ([2]P{f.pos, flag_shown(f).pos}) {box_add(&lo, &hi, pf(p) - 16); box_add(&lo, &hi, pf(p) + 16)}
+		ok = true
+	}
 	for t in s.texts {
 		lines := split_lines(t.text)
 		w: f32 = 0
