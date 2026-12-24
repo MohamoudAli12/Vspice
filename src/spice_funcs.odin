@@ -55,6 +55,8 @@ import "core:strings"
 // The longest arguments a call is rewritten with: a rewrite that uses an argument several times
 // (int, u, limit …) grows them as 3^depth when nested, and no real expression comes near.
 REWRITE_MAX_ARGS :: 1 << 16
+// The longest a short expression may become with all its functions rewritten.
+REWRITE_MAX :: 1 << 18
 
 // e with each call of the function name (case ignored, a whole word) replaced by what rewrite
 // makes of its arguments (and data), which are rewritten first (a call inside an argument too).
@@ -215,7 +217,12 @@ table_as_ternary :: proc(a: []string, _: rawptr = nil) -> string {
 // is a XOR). own: the .func's of the text, whose names stay theirs.
 expr_funcs_rewritten :: proc(e: string, target: Func_Target, own: map[string]bool = nil) -> string {
 	out := e
-	for r in FUNC_REWRITES do if target in r.on && !func_defined(own, "", r.name) do out = call_rewrite(out, r.name, r.rewrite)
+	for r in FUNC_REWRITES do if target in r.on && !func_defined(own, "", r.name) {
+		out = call_rewrite(out, r.name, r.rewrite)
+		// different functions nested in each other grow it too: left as it was, for the simulator to
+		// say which function it does not have
+		if len(out) > REWRITE_MAX && len(out) > 8 * len(e) do return e
+	}
 	if target != .Ngspice && strings.contains_rune(out, '^') {
 		s, _ := strings.replace_all(out, "^", "**", context.temp_allocator)
 		out = s

@@ -98,3 +98,14 @@ stats_test :: proc(t: ^testing.T) {
 	testing.expect_value(t, st.lo, 1.0)
 	testing.expect_value(t, st.hi, 3.0)
 }
+
+// Every run its own numbers, however long the stepped parameter's name is.
+@(test)
+random_long_name :: proc(t: ^testing.T) {
+	seen := make(map[string]bool, context.temp_allocator)
+	for k in 1 ..= 200 {
+		r, _ := drawn({"{mc(1k,0.05)}"}, {seed = C.tcat("a_rather_long_monte_carlo_run_number=", C.itoa(k))})
+		seen[r.comps[0].value] = true
+	}
+	testing.expectf(t, len(seen) >= 198, "%d different values in 200 runs", len(seen))
+}

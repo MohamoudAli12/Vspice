@@ -476,3 +476,59 @@ ac_signs :: proc(t: ^testing.T) {
 	st := C.cli_trace_stat(&r, &s, ng, "I(D1)", 0, 10)
 	testing.expectf(t, strings.contains(st.err, "no AC current I(D1)"), "%q %v", st.err, st.last)
 }
+
+// A point near the low end of a wide logarithmic sweep (0.1 Hz … 1 GHz) is between its own
+// neighbours; the end of a sweep may be missed by a rounding error, no more.
+@(test)
+value_at_wide_sweep :: proc(t: ^testing.T) {
+	x, y := make([]f64, 101, context.temp_allocator), make([]f64, 101, context.temp_allocator)
+	for i in 0 ..< len(x) {
+		x[i] = math.pow(10, -1 + f64(i) / 10)
+		y[i] = 3 * x[i]
+	}
+	for at in ([?]f64{0.1, 0.5, 1, 2, 7, 1e3, 1e9}) {
+		v, ok := C.meas_at(x, y, at)
+		testing.expectf(t, ok && abs(v / (3 * at) - 1) < 1e-9, "at %v: %v", at, v)
+		s, sok := C.meas_slope(x, y, at)
+		testing.expectf(t, sok && abs(s - 3) < 1e-6, "slope at %v: %v", at, s)
+	}
+	_, below := C.meas_at(x, y, 0.09)
+	testing.expect(t, !below, "a point before the sweep has a value")
+	v, ok := C.meas_at({0, -1, -1.9999999999999996}, {0, 1, 2}, -2)
+	testing.expect(t, ok && v == 2, "the end of a sweep, missed by a rounding error")
+}
+
+// The integrated noise between points a decade's tenth apart: exact for 1/f noise and white noise.
+@(test)
+noise_flicker_integrated :: proc(t: ^testing.T) {
+	N :: 31
+	p := C.Plot{name = "Noise Spectral Density Curves", npoints = N}
+	f, s := make([]f64, N), make([]f64, N)
+	for i in 0 ..< N {
+		f[i] = math.pow(10, f64(i) / 10)
+		s[i] = 1 / math.sqrt(f[i])
+	}
+	append(&p.vecs, C.Vec{name = "frequency", re = f}, C.Vec{name = "onoise_spectrum", re = s}, C.Vec{name = "inoise_spectrum", re = s})
+	tot, ok := C.noise_totals(&p)
+	want := math.sqrt(math.ln(f64(1000)))
+	testing.expectf(t, ok && abs(tot.vecs[0].re[0] / want - 1) < 1e-9, "%v, want %v", tot.vecs[0].re[0], want)
+}
+
+// Division by zero keeps its sign and 0/0 has no value; d() is exact for a parabola on uneven
+// steps; an expression nested too deep is an error, not a crash.
+@(test)
+expr_edges :: proc(t: ^testing.T) {
+	x := f64s(0, 1, 1.5, 4, 5)
+	y := f64s(0, 1, 2.25, 16, 25)
+	p := C.Plot{name = "Transient Analysis", npoints = 5}
+	append(&p.vecs, C.Vec{name = "time", unit = "s", re = x}, C.Vec{name = "v(a)", unit = "V", re = y})
+	r := C.expr_eval("-V(a)/0", &p, nil, nil)
+	testing.expect(t, math.is_nan(r.re[0]) && math.is_inf(r.re[1], -1), "0/0 and -1/0")
+	r = C.expr_eval("d(V(a))", &p, nil, nil)
+	for i in 1 ..< 4 do testing.expectf(t, abs(r.re[i] - 2 * x[i]) < 1e-12, "d() at %v: %v", x[i], r.re[i])
+	deep := C.tcat(strings.repeat("(", 100_000, context.temp_allocator), "1", strings.repeat(")", 100_000, context.temp_allocator))
+	r = C.expr_eval(deep, &p, nil, nil)
+	testing.expect(t, strings.contains(r.err, "nested more than"), "deep brackets")
+	r = C.expr_eval(C.tcat(strings.repeat("(", 100, context.temp_allocator), "1", strings.repeat(")", 100, context.temp_allocator)), &p, nil, nil)
+	testing.expect_value(t, r.err, "")
+}

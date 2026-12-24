@@ -96,6 +96,7 @@ Plot_Check :: struct {
 	pos:  int,
 	refs: [dynamic]Plot_Ref,
 	err:  string,
+	depth: int, // as expr.odin's Parser
 }
 
 @(private = "file")
@@ -153,6 +154,12 @@ pc_prod :: proc(c: ^Plot_Check) {
 
 @(private = "file")
 pc_unary :: proc(c: ^Plot_Check) {
+	c.depth += 1
+	defer c.depth -= 1
+	if c.depth > EXPR_MAX_DEPTH {
+		pc_fail(c, expr_too_deep())
+		return
+	}
 	ch := pc_peek(c)
 	if ch == '-' || ch == '+' {
 		c.pos += 1

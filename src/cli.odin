@@ -825,7 +825,7 @@ cli_netlist_or_run :: proc(path: string, netlist_only: bool, args: []string, loa
 			pi = k
 			break
 		}
-		if !write_csv(&r.plots[pi], csv) do cli_fail(EXIT_FILE, "write", tcat("cannot write ", csv), raw_notes_take())
+		if !write_csv(r.plots[:], pi, csv) do cli_fail(EXIT_FILE, "write", tcat("cannot write ", csv), raw_notes_take())
 	}
 	// the list below has every vector's last value: all of them read (those the memory has no
 	// room for are left out of it, with a warning)

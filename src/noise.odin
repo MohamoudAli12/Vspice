@@ -119,7 +119,7 @@ noise_inputs_current :: proc(s: ^Schematic, sim: ^Simulator_Def) -> []bool {
 }
 
 // The integrated noise of a noise analysis: the spectrum squared, integrated over the sweep
-// (trapezoidal rule), and the square root: the RMS noise voltage over the band. Named and laid
+// (noise_band_rms), and the square root: the RMS noise voltage over the band. Named and laid
 // out as ngspice's "Integrated Noise" plot, so the three simulators show the same thing.
 noise_totals :: proc(p: ^Plot) -> (t: Plot, ok: bool) {
 	f, on, in_: []f64
@@ -146,9 +146,24 @@ noise_totals :: proc(p: ^Plot) -> (t: Plot, ok: bool) {
 	return t, true
 }
 
+// Between two points the density is taken as a power of the frequency, S = S0·(f/f0)^a, a straight
+// line on the logarithmic axes a noise sweep has (exact for white and 1/f noise; straight lines
+// on linear axes give a 1/f noise 0.4 % too much at 10 points per decade).
 @(private = "file")
 noise_band_rms :: proc(f, s: []f64) -> f64 {
 	sum := 0.0
-	for i in 0 ..< len(f) - 1 do sum += 0.5 * (s[i] * s[i] + s[i + 1] * s[i + 1]) * abs(f[i + 1] - f[i])
+	for i in 0 ..< len(f) - 1 {
+		f0, f1, s0, s1 := f[i], f[i + 1], s[i] * s[i], s[i + 1] * s[i + 1]
+		if f1 < f0 do f0, f1, s0, s1 = f1, f0, s1, s0
+		if f0 <= 0 || f1 == f0 || s0 <= 0 || s1 <= 0 {
+			sum += 0.5 * (s0 + s1) * (f1 - f0)
+			continue
+		}
+		// ∫ S df = S0·f0·(r^(a+1) − 1)/(a + 1), r = f1/f0; S0·f0·ln r for a = −1
+		l := math.ln(f1 / f0)
+		e := math.ln(s1 / s0) + l // (a + 1)·ln r
+		// (e^x − 1)/x, written so that it stays exact near 0
+		sum += s0 * f0 * l * (math.exp(e / 2) * math.sinh(e / 2) / (e / 2) if abs(e) > 1e-12 else 1)
+	}
 	return math.sqrt(sum)
 }

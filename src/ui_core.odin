@@ -334,7 +334,7 @@ fill_round :: proc(r: Rect, c: Color, rad: f32 = 4) {
 		rl.DrawRectangleRec(rlr(q), rlc(c))
 		return
 	}
-	rl.DrawRectangleRounded(rlr(q), 2 * rr / min(q.w, q.h), 8, rlc(c))
+	rl.DrawRectangleRounded(rlr(q), 2 * rr / min(q.w, q.h), corner_segments(rr), rlc(c))
 }
 
 // The rectangle with its edges on whole pixels.
@@ -360,8 +360,18 @@ stroke_round :: proc(r: Rect, c: Color, rad: f32 = 4, t: f32 = 1) {
 		rl.DrawRectangleLinesEx(rlr({q.x - tt / 2, q.y - tt / 2, q.w + tt, q.h + tt}), tt, rlc(c))
 		return
 	}
-	rl.DrawRectangleRoundedLinesEx(rlr(q), 2 * rr / min(q.w, q.h), 8, tt, rlc(c))
+	rl.DrawRectangleRoundedLinesEx(rlr(q), 2 * rr / min(q.w, q.h), corner_segments(rr), tt, rlc(c))
 }
+
+// The straight pieces a circle of radius r pixels is drawn with: as few as look round (within
+// 0.1 pixel), an even number.
+circle_segments :: proc(r: f32) -> i32 {
+	return clamp(i32(math.ceil(3.6 * math.sqrt(max(r, 0)))) * 2, 8, 36)
+}
+
+// Of a rounded corner, a quarter of one (4 at least: with fewer raylib takes a number of its own).
+@(private = "file")
+corner_segments :: proc(r: f32) -> i32 {return clamp((circle_segments(r) + 3) / 4, 4, 8)}
 
 // Text on the selection colour: white or black, whichever reads better.
 sel_fg :: proc() -> Color {
@@ -393,7 +403,7 @@ polyline :: proc(pts: [][2]f32, t: f32, c: Color) {
 // A filled circle.
 disc :: proc(p: [2]f32, r: f32, c: Color) {
 	if pdf_out != nil do pdf_circle(p, r, c)
-	else do rl.DrawCircleV(p, r, rlc(c))
+	else do rl.DrawCircleSector(p, r, 0, 360, circle_segments(r), rlc(c))
 }
 
 // A circle's outline t wide, centred on the radius r.

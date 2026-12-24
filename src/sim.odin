@@ -35,6 +35,7 @@ Run_State :: enum u8 {Idle, Running, Done, Failed}
 Run_Step :: struct {
 	label:    string, // "R=2k" for a .step run, "" for a single run
 	netlist:  string,
+	value:    Maybe(Step_Value), // a .step's: its netlist is written when it starts (run_step_netlist)
 	raw:      string, // where the results are (a simulator writing a raw file per analysis: Run.dir)
 	log_path: string,
 	out_path: string, // the simulator's output (stdout and stderr)
@@ -70,6 +71,10 @@ Run :: struct {
 	meas_rows:  [dynamic]Meas_Row, // the same results, for the measurement table
 	random:     bool, // a Monte Carlo run (random functions in the values): statistics of the .meas
 	noise_currents: []bool, // of each .noise, whether its input is a current source (the input noise is in A)
+	stem:       string, // the run's files are named after (run_dir_for)
+	sch:        ^Schematic, // a .step run: the circuit it was started with, and its file
+	doc_path:   string,
+	dc_outers:  []Dc_Outer, // of each .dc, its second source
 	steps:      [dynamic]Run_Step, // one per simulator process
 	jobs:       int, // how many steps run at a time
 	errs:       [dynamic]string, // raw files that could not be read
@@ -106,6 +111,12 @@ run_free :: proc(r: ^Run) {
 	for e in r.errs do delete(e)
 	delete(r.errs)
 	delete(r.noise_currents)
+	dc_outers_free(r.dc_outers)
+	delete(r.stem); delete(r.doc_path)
+	if r.sch != nil {
+		sch_free(r.sch)
+		free(r.sch)
+	}
 	fra_run_free(&r.fra)
 	r^ = {}
 }
@@ -253,7 +264,7 @@ run_setup :: proc(r: ^Run, sch: ^Schematic, doc_path: string, doc_id: int, sim: 
 	r.sim_name = strings.clone(sim.name)
 	r.dialect, r.raw_files = sim.dialect, sim.raw
 	dir, stem := run_dir_for(doc_path, doc_id, sim.dialect)
-	r.dir = strings.clone(dir)
+	r.dir, r.stem = strings.clone(dir), strings.clone(stem)
 	if write do os.make_directory_all(dir)
 	ext := "sim" if sim.dialect == .Vacask else "net"
 
@@ -261,6 +272,7 @@ run_setup :: proc(r: ^Run, sch: ^Schematic, doc_path: string, doc_id: int, sim: 
 	r.net_text = strings.clone(nl.text)
 	r.random = nl.random
 	r.noise_currents = slice.clone(noise_inputs_current(sch, sim))
+	r.dc_outers = dc_outers(sch, sim)
 	for n in nl.nets.names do if v := result_net_name(n, sim); v != lower(n) {
 		pair := [2]string{v, lower(n)}
 		if r.dialect != .Vacask do for &x in pair do x = tcat("v(", x, ")")
@@ -293,20 +305,22 @@ run_setup :: proc(r: ^Run, sch: ^Schematic, doc_path: string, doc_id: int, sim: 
 		step_dir = path_join(dir, set)
 		if write do os.make_directory_all(step_dir)
 	}
+	cmd := run_command(sim, &nl)
+	if write && len(nl.steps) > 0 {
+		// the circuit as it is now: it may be edited while the steps run
+		r.sch = new_clone(sch_copy_full(sch))
+		r.doc_path = strings.clone(doc_path)
+	}
 	for k in 0 ..< n {
 		text := nl.text
 		label := ""
+		value: Maybe(Step_Value)
 		step_stem := stem
 		if len(nl.steps) > 0 {
 			label = nl.steps[k].label
-			st := nl.steps[k]
-			// random functions: each run its own numbers, from its .step value; a temperature
-			// step: the netlist at its temperature
-			if nl.random || len(st.temp) > 0 {
-				draw := step_draw(st, k) if nl.random else Random_Run{}
-				text = run_netlist(sch, doc_path, stem, sim, draw = draw, temp = st.temp).text
-			}
-			if len(st.temp) == 0 do text = step_netlist(text, st.assign, sim.dialect == .Vacask)
+			// written when the step starts (run_launch): a run of many steps does not hold up the window
+			if write do value = step_value_clone(nl.steps[k])
+			else do text = run_step_netlist(r, nl.steps[k], k, sch, doc_path, sim)
 			step_stem = tcat(stem, ".", set, itoa(k + 1))
 		} else if nl.fra.on {
 			label = fra_label(nl.fra.freqs[k])
@@ -320,7 +334,8 @@ run_setup :: proc(r: ^Run, sch: ^Schematic, doc_path: string, doc_id: int, sim: 
 		st := Run_Step{
 			label    = strings.clone(label),
 			netlist  = strings.clone(netlist),
-			raw      = strings.clone(tcat(netlist, ".raw") if nl.xyce_print_raw else path_join(step_dir, tcat(step_stem, ".raw"))),
+			value    = value,
+			raw     = strings.clone(tcat(netlist, ".raw") if nl.xyce_print_raw else path_join(step_dir, tcat(step_stem, ".raw"))),
 			log_path = strings.clone(path_join(step_dir, tcat(step_stem, ".log"))),
 			out_path = strings.clone(path_join(step_dir, tcat(step_stem, ".out"))),
 		}
@@ -331,16 +346,34 @@ run_setup :: proc(r: ^Run, sch: ^Schematic, doc_path: string, doc_id: int, sim: 
 				stale = true
 				if k == 0 && rok do set_str(&r.net_text, old)
 			}
-		} else if !write_text(st.netlist, text) {
+		} else if value == nil && !write_text(st.netlist, text) {
 			r.state = .Failed
 			r.message = fmt.aprintf("cannot write %s", st.netlist)
 			run_step_free(&st)
 			return false, false
 		}
-		for c in run_command(sim, &nl, &st, dir) do append(&st.cmd, strings.clone(c))
+		for c in cmd do append(&st.cmd, strings.clone(run_command_arg(c, &st, dir)))
 		append(&r.steps, st)
 	}
 	return stale, true
+}
+
+// The netlist of the k-th step of a .step: the run's (r.net_text) with its value; random
+// functions: each run its own numbers, from its value; a temperature step: at its temperature.
+@(private = "file")
+run_step_netlist :: proc(r: ^Run, st: Step_Value, k: int, sch: ^Schematic, doc_path: string, sim: ^Simulator_Def) -> string {
+	text := r.net_text
+	if r.random || len(st.temp) > 0 {
+		draw := step_draw(st, k) if r.random else Random_Run{}
+		text = run_netlist(sch, doc_path, r.stem, sim, draw = draw, temp = st.temp).text
+	}
+	if len(st.temp) > 0 do return text
+	return step_netlist(text, st.assign, r.dialect == .Vacask)
+}
+
+@(private = "file")
+step_value_clone :: proc(v: Step_Value) -> Step_Value {
+	return {label = strings.clone(v.label), assign = strings.clone(v.assign), temp = strings.clone(v.temp)}
 }
 
 // Starts the steps that wait, up to r.jobs running.
@@ -357,26 +390,30 @@ run_launch_next :: proc(r: ^Run) {
 	}
 }
 
-// The command line of a step: the simulator's :command with the step's files.
+// An argument of a run's command line (run_command) with the step's files.
 @(private = "file")
-run_command :: proc(sim: ^Simulator_Def, nl: ^Netlist, st: ^Run_Step, dir: string) -> []string {
+run_command_arg :: proc(a: string, st: ^Run_Step, dir: string) -> string {
+	x := a
+	x, _ = strings.replace_all(x, "{netlist}", st.netlist, context.temp_allocator)
+	x, _ = strings.replace_all(x, "{raw}", st.raw, context.temp_allocator)
+	x, _ = strings.replace_all(x, "{log}", st.log_path, context.temp_allocator)
+	x, _ = strings.replace_all(x, "{dir}", dir, context.temp_allocator)
+	return x
+}
+
+// The command line of a run: the simulator's :command, its {netlist}, {raw} … still to be
+// replaced by each step's (run_command_arg).
+@(private = "file")
+run_command :: proc(sim: ^Simulator_Def, nl: ^Netlist) -> []string {
 	cmd := make([dynamic]string, context.temp_allocator)
-	for a in sim.command {
-		x := a
-		x, _ = strings.replace_all(x, "{netlist}", st.netlist, context.temp_allocator)
-		x, _ = strings.replace_all(x, "{raw}", st.raw, context.temp_allocator)
-		x, _ = strings.replace_all(x, "{log}", st.log_path, context.temp_allocator)
-		x, _ = strings.replace_all(x, "{dir}", dir, context.temp_allocator)
-		if strings.has_prefix(x, "~/") do x = path_join(home_dir(), x[2:])
-		append(&cmd, x)
-	}
+	for a in sim.command do append(&cmd, path_join(home_dir(), a[2:]) if strings.has_prefix(a, "~/") else a)
 	// the program as find_program finds it (shown in Diagnostics and PDFs): on Windows a name
 	// would be found by the system, which takes ngspice.exe, the GUI build, not ngspice_con
 	if len(cmd) > 0 do if p, ok := find_program(cmd[0]); ok do cmd[0] = p
 	// Xyce with a .print … format=raw line, or a noise-only netlist (its noise is in the
 	// _noise.dat file, and -r would only add the transfer function): no -r
 	if nl.xyce_print_raw || nl.xyce_noise_only {
-		for i := 1; i + 1 < len(cmd); i += 1 do if cmd[i] == "-r" && cmd[i + 1] == st.raw {
+		for i := 1; i + 1 < len(cmd); i += 1 do if cmd[i] == "-r" && cmd[i + 1] == "{raw}" {
 			remove_range(&cmd, i, i + 2)
 			break
 		}
@@ -391,6 +428,7 @@ run_command :: proc(sim: ^Simulator_Def, nl: ^Netlist, st: ^Run_Step, dir: strin
 @(private = "file")
 run_step_free :: proc(st: ^Run_Step) {
 	delete(st.label); delete(st.netlist); delete(st.raw); delete(st.log_path); delete(st.out_path)
+	if v, is := st.value.?; is {delete(v.label); delete(v.assign); delete(v.temp)}
 	for c in st.cmd do delete(c)
 	delete(st.cmd)
 	delete(st.log_text)
@@ -415,6 +453,15 @@ run_launch :: proc(r: ^Run, k: int) {
 	os.remove(st.raw)
 	os.remove(tcat(st.netlist, "_noise.dat"))
 	os.remove(st.log_path)
+	if v, is := st.value.?; is {
+		sim := simulator_def(r.sim_id)
+		if sim == nil || !write_text(st.netlist, run_step_netlist(r, v, k, r.sch, r.doc_path, sim)) {
+			run_kill_all(r)
+			r.state = .Failed
+			set_str(&r.message, fmt.tprintf("cannot write %s", st.netlist) if sim != nil else tcat(r.sim_name, " is no longer in settings.edn"))
+			return
+		}
+	}
 	out, oerr := create_for_child(st.out_path)
 	if oerr == nil do st.out_file = out
 	log.infof("run: %s", strings.join(st.cmd[:], " ", context.temp_allocator))
@@ -447,18 +494,6 @@ run_stop :: proc(r: ^Run) {
 	for &p in r.plots do plot_live_end(&p)
 	r.state = .Failed
 	set_str(&r.message, "stopped")
-}
-
-// Adds a part of the simulator log: the whole log of a single run, or a headed part of a .step run.
-@(private = "file")
-run_log_add :: proc(r: ^Run, header, text: string) {
-	old := r.log_text
-	if len(header) > 0 {
-		r.log_text = strings.concatenate({old, header, "\n", text, "\n\n"})
-	} else {
-		r.log_text = strings.clone(text)
-	}
-	delete(old)
 }
 
 // Called every frame; returns true when the run has just finished.
@@ -497,9 +532,12 @@ run_poll :: proc(r: ^Run) -> bool {
 run_finish :: proc(r: ^Run) {
 	raw_now()
 	// every step has finished: the logs and plots in the order of the steps
-	for &st in r.steps {
-		if len(r.steps) == 1 do run_log_add(r, "", st.log_text)
-		else do run_log_add(r, tcat("== ", st.label, " =="), st.log_text)
+	delete(r.log_text)
+	if len(r.steps) == 1 do r.log_text = strings.clone(r.steps[0].log_text)
+	else {
+		b := strings.builder_make()
+		for &st in r.steps do fmt.sbprintf(&b, "== %s ==\n%s\n\n", st.label, st.log_text)
+		r.log_text = strings.to_string(b)
 	}
 	// the plots shown while it ran: their values read so far to the finished plots
 	live := r.plots
@@ -572,15 +610,10 @@ run_collect :: proc(r: ^Run, k: int) {
 		if len(nerr) > 0 do append(&r.errs, strings.clone(nerr))
 		else do append(out, np)
 	}
+	plots_split_sweeps(out, r.dc_outers)
 	plots_tidy(out, r.dialect, r.noise_currents)
 	// the plots of a .step run say which value they are for
-	if len(label) > 0 {
-		for &p in out {
-			old := p.name
-			p.name = strings.concatenate({old, " [", label, "]"})
-			delete(old)
-		}
-	}
+	if len(label) > 0 do for &p in out do plot_label(&p, label)
 }
 
 // What Vspice makes of the plots a simulator wrote (a run's, a raw file opened in the waveform
@@ -601,7 +634,16 @@ plots_tidy :: proc(out: ^[dynamic]Plot, dialect: Dialect, noise_currents: []bool
 		k += 1
 	}
 	has_totals := false
-	for &p in out do if strings.has_prefix(p.name, "Integrated Noise") do has_totals = true
+	for &p, i in out do if strings.has_prefix(p.name, "Integrated Noise") {
+		has_totals = true
+		// ngspice's input total is not the integral of its own input spectrum (12 % off for an
+		// RC low-pass): taken from the spectrum before it
+		if i == 0 do continue
+		if t, ok := noise_totals(&out[i - 1]); ok {
+			if v := vec_find(&p, t.vecs[1].name); v != nil && len(v.re) == 1 do v.re[0] = t.vecs[1].re[0]
+			plot_free(&t)
+		}
+	}
 	if !has_totals {
 		n := len(out)
 		for i in 0 ..< n {
@@ -671,9 +713,11 @@ run_plot_names :: proc(r: ^Run, p: ^Plot) {
 // While a run of one simulator process goes (the GUI's: raw_background): every RUN_LIVE_EVERY,
 // the plots it has written so far go into r.plots, read as they grow (raw.odin plot_grow: the
 // vectors the waveform viewer asks for). appeared: plots are new; changed: they have more points.
-// A .step or .fra run, and a raw file in ASCII, show nothing until they are done.
+// A .step or .fra run, one with a .dc of two sources (its curves are not told apart before), and
+// a raw file in ASCII, show nothing until they are done.
 run_live :: proc(r: ^Run) -> (appeared, changed: bool) {
 	if r.state != .Running || len(r.steps) != 1 || r.fra.on || !raw_background do return
+	for o in r.dc_outers do if len(o.name) > 0 do return
 	if time.tick_since(r.live_at) < RUN_LIVE_EVERY do return
 	r.live_at = time.tick_now()
 	st := &r.steps[0]

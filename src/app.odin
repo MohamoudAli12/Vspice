@@ -36,6 +36,7 @@ Doc :: struct {
 	id:          int,
 	path:        string,
 	sch:         Schematic,
+	shown:       Sch_Shown, // what drawing it needs of all of it (sch_cache.odin)
 	dirty:       bool,
 	undo, redo:  [dynamic]string,
 	// view
@@ -159,6 +160,7 @@ doc_free :: proc(d: ^Doc) {
 	run_stop(&d.run)
 	run_free(&d.run)
 	sch_free(&d.sch)
+	sch_shown_free(&d.shown)
 	sch_free(&d.paste)
 	for s in d.undo do delete(s)
 	for s in d.redo do delete(s)

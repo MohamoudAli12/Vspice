@@ -1055,7 +1055,7 @@ file_dialog_take :: proc(d: ^Doc, kind: Dialog_Kind, path: string) {
 		case .Export_CSV:
 			if wave_trace_count(&d.wave) == 0 {
 				if d.run.state == .Done && len(d.run.plots) > 0 {
-					file_written("Export CSV", p, write_csv(&d.run.plots[clamp(d.wave.plot_idx, 0, len(d.run.plots) - 1)], p), "all vectors written to ")
+					file_written("Export CSV", p, write_csv(d.run.plots[:], clamp(d.wave.plot_idx, 0, len(d.run.plots) - 1), p), "all vectors written to ")
 				} else do message("Export CSV", "There are no waveforms yet.")
 			} else do file_written("Export CSV", p, wave_export_csv(&d.wave, p), "waveforms written to ")
 		}

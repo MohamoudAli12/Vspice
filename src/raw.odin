@@ -69,6 +69,7 @@ Plot :: struct {
 	avail:    int,
 	// of a file the simulator is still writing (a run that is going): read as it grows
 	live:     ^Plot_Live,
+	part:     int, // 1, 2 …: which curve of a .dc of two sources (plots_split_sweeps); 0: a whole analysis
 }
 
 // A plot being written (plot_grow): the vectors asked for (plot_load notes them), and their
@@ -133,6 +134,13 @@ plot_step_label :: proc(p: ^Plot) -> string {
 	i := strings.index(p.name, " [")
 	if i < 0 || !strings.has_suffix(p.name, "]") do return ""
 	return p.name[i + 2:len(p.name) - 1]
+}
+
+// Labels a plot with a value; one that has a label gets it in front: "[R=2k VG=1]".
+plot_label :: proc(p: ^Plot, label: string) {
+	had := plot_step_label(p)
+	base := p.name[:strings.index(p.name, " [")] if len(had) > 0 else p.name
+	set_str(&p.name, tcat(base, " [", label, " " if len(had) > 0 else "", had, "]"))
 }
 
 plot_kind :: proc(p: ^Plot) -> string {
@@ -954,10 +962,13 @@ read_f64 :: proc(d: []u8, off: int) -> f64 {
 	return v
 }
 
-// Writes one plot as CSV (complex values as magnitude and phase).
-write_csv :: proc(p: ^Plot, path: string) -> bool {
+// Writes plot idx as CSV (complex values as magnitude and phase); of a .dc of two sources all its
+// curves, one after the other.
+write_csv :: proc(plots: []Plot, idx: int, path: string) -> bool {
 	raw_now()
-	if !plot_load_all(p) do return false
+	parts := plot_parts(plots, idx)
+	for &q in parts do if !plot_load_all(&q) do return false
+	p := &parts[0]
 	b := strings.builder_make(context.temp_allocator)
 	for v, k in p.vecs {
 		if k > 0 do strings.write_byte(&b, ',')
@@ -965,8 +976,8 @@ write_csv :: proc(p: ^Plot, path: string) -> bool {
 		else do fmt.sbprintf(&b, "\"%s\"", v.name)
 	}
 	strings.write_byte(&b, '\n')
-	for i in 0 ..< p.npoints {
-		for v, k in p.vecs {
+	for q in parts do for i in 0 ..< q.npoints {
+		for v, k in q.vecs {
 			if k > 0 do strings.write_byte(&b, ',')
 			if p.complex && k > 0 do fmt.sbprintf(&b, "%.12g,%.6g", abs_c(v.re[i], v.im[i]), phase_deg(v.re[i], v.im[i]))
 			else do fmt.sbprintf(&b, "%.12g", v.re[i])

@@ -1716,3 +1716,22 @@ place_onto_wire :: proc(t: ^testing.T) {
 	_, _, ok = C.place_on_wire(&s, res, {60, 40}, 0, false, 16)
 	testing.expect(t, !ok, "no wire there")
 }
+
+// A tone above the band of a long waveform's spectrum does not show in it as a lower one.
+@(test)
+fft_no_folding :: proc(t: ^testing.T) {
+	N :: 40_000
+	ts, ys := make([]f64, N, context.temp_allocator), make([]f64, N, context.temp_allocator)
+	for i in 0 ..< N {
+		ts[i] = f64(i) / N
+		ys[i] = math.sin(2 * math.PI * 100 * ts[i]) + math.sin(2 * math.PI * 4196 * ts[i])
+	}
+	sp, ok := C.spectrum_of(ts, ys, 0, 1, C.fft_window_index("hann"), max_n = 4096)
+	defer {delete(sp.f); delete(sp.amp)}
+	testing.expect(t, ok && sp.n == 4096)
+	for a, k in sp.amp {
+		if abs(k - 100) <= 2 do continue
+		testing.expectf(t, a < 1e-3, "%v Hz: %v", sp.f[k], a)
+	}
+	testing.expectf(t, abs(sp.amp[100] - 1) < 0.01, "the 100 Hz tone: %v", sp.amp[100])
+}

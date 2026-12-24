@@ -45,6 +45,7 @@ results_read :: proc(r: ^Run, path: string) -> (err: string) {
 		if len(rerr) > 0 && len(plots) == 0 do err = rerr
 		else {
 			if len(rerr) > 0 do append(&r.warnings, strings.clone(rerr))
+			plots_split_sweeps(&plots)
 			plots_tidy(&plots, .Spice)
 			append(&r.plots, ..plots[:])
 		}

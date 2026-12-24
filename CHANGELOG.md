@@ -104,6 +104,9 @@ are tagged by year and month, with a letter for each release in the month
 - The built-in file browser stays fast in folders with thousands of files
 - Probing a transistor names the terminal under the mouse (`Ic(Q1)`, `Id(M1)`), in the right-click
   menu too; the base or gate is probed on its own side of the bar only
+- Monte Carlo runs draw other random numbers than earlier versions did
+- Large schematics are drawn faster, and `.step` and Monte Carlo runs of many steps start and
+  finish without a long pause
 
 ### Fixed
 - Xyce: `SINE(…)` sources run (written as `SIN`), and a `.print` no longer stops the run: it is
@@ -188,6 +191,16 @@ are tagged by year and month, with a letter for each release in the month
 - VACASK: a subcircuit that contains itself no longer hangs Vspice
 - Models with blank lines in their text, and deeply nested functions such as `int()`, no longer
   crash Vspice or use up its memory
+- A `.dc` of two sources gives a labelled curve for each value of the second source, and each
+  `.meas` a result per curve; it was drawn and measured as one line
+- `.meas` with `AT=` gives the right value at the low end of a wide frequency sweep
+- Every Monte Carlo run has its own random numbers, however long the stepped parameter's name is
+- The spectrum of a long waveform no longer shows false peaks from frequencies above its range
+- Integrated noise is more accurate, and ngspice's input noise total agrees with Xyce's and VACASK's
+- `d(x)` is right where the time steps are uneven
+- Dividing by zero in a trace or `.meas` keeps the sign, and points of `0/0` are left out
+- Tables whose x values go up and then down are drawn and scaled as they are
+- An expression nested too deeply gets an error; it crashed Vspice
 
 ---
 

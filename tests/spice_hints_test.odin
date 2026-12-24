@@ -16,6 +16,7 @@
 
 package vspice_tests
 
+import "core:strings"
 import "core:testing"
 import C "../src"
 
@@ -150,4 +151,14 @@ syntax_source_fields :: proc(t: ^testing.T) {
 	testing.expect_value(t, len(C.src_fields(1)), 8)
 	testing.expect_value(t, C.src_fields(1)[5].name, "Ton")
 	testing.expect_value(t, len(C.src_fields(4)), 1)
+}
+
+// Different functions nested in each other, each writing its argument several times: the
+// expression stays as it was when it would become megabytes; a usual one is rewritten.
+@(test)
+nested_funcs_bounded :: proc(t: ^testing.T) {
+	e := "V(a)"
+	for _ in 0 ..< 6 do e = C.tcat("atan2(round(fmod(u(", e, "),2)),1)")
+	testing.expect(t, len(C.expr_funcs_rewritten(e, .Ngspice)) <= C.REWRITE_MAX, "a nested expression grew without bound")
+	testing.expect(t, !strings.contains(C.expr_funcs_rewritten("u(uramp(V(a)))", .Ngspice), "uramp"), "a usual expression is not rewritten")
 }

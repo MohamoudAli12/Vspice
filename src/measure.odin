@@ -418,18 +418,30 @@ meas_slope :: proc(x, y: []f64, at: f64) -> (f64, bool) {
 		sj := (y[j + 1] - y[j]) / (x[j + 1] - x[j])
 		return (sj - si) / ((x[j] + x[j + 1]) / 2 - (x[i] + x[i + 1]) / 2)
 	}
-	if len(x) < 2 do return 0, false
-	eps := 1e-9 * abs(x[len(x) - 1] - x[0])
-	for i in 0 ..< len(x) - 1 {
-		if min(x[i], x[i + 1]) - eps <= at && at <= max(x[i], x[i + 1]) + eps && x[i + 1] != x[i] {
-			s := (y[i + 1] - y[i]) / (x[i + 1] - x[i])
-			before, after := change(x, y, i, i - 1), change(x, y, i, i + 1)
-			if before * after <= 0 do return s, true
-			c := before if abs(before) < abs(after) else after
-			return s + c * (at - (x[i] + x[i + 1]) / 2), true
-		}
+	i, xi, ok := meas_interval(x, at)
+	if !ok do return 0, false
+	s := (y[i + 1] - y[i]) / (x[i + 1] - x[i])
+	before, after := change(x, y, i, i - 1), change(x, y, i, i + 1)
+	if before * after <= 0 do return s, true
+	c := before if abs(before) < abs(after) else after
+	return s + c * (xi - (x[i] + x[i + 1]) / 2), true
+}
+
+// The two neighbouring points of a sweep (up or down) that at lies between: i and i + 1, and at
+// itself, moved onto the sweep's first or last point when it misses it by a rounding error (a
+// .dc's last point can be -5.000000000000002). That error is of the end's own size, not of the
+// whole sweep's: 1e-9 of a sweep to 1 GHz is 1 Hz, many points of its low end.
+@(private = "file")
+meas_interval :: proc(x: []f64, at: f64) -> (i: int, on: f64, ok: bool) {
+	n := len(x)
+	for k in 0 ..< n - 1 do if x[k + 1] != x[k] && min(x[k], x[k + 1]) <= at && at <= max(x[k], x[k + 1]) do return k, at, true
+	if n < 2 do return
+	for k in ([2]int{0, n - 2}) {
+		end := x[0] if k == 0 else x[n - 1]
+		step := abs(x[k + 1] - x[k])
+		if step > 0 && abs(at - end) <= max(1e-6 * step, 1e-9 * abs(end)) do return k, end, true
 	}
-	return 0, false
+	return
 }
 
 // The point where a measurement's WHEN expression crosses its value (the crossing m.n of
@@ -483,19 +495,11 @@ meas_values :: proc(res: Eval_Result) -> []f64 {
 	return out
 }
 
-// Value of y at x (x increasing), by linear interpolation.
+// Value of y at x = at (x going up or down), by linear interpolation.
 meas_at :: proc(x, y: []f64, at: f64) -> (f64, bool) {
-	// either way: a .dc sweep may go down (.dc V1 0 -5 -0.1); its last point may miss the stop
-	// value by a rounding error (-5.000000000000002)
-	if len(x) < 2 do return 0, false
-	eps := 1e-9 * abs(x[len(x) - 1] - x[0])
-	for i in 0 ..< len(x) - 1 {
-		if min(x[i], x[i + 1]) - eps <= at && at <= max(x[i], x[i + 1]) + eps {
-			if x[i + 1] == x[i] do return y[i], true
-			return y[i] + (y[i + 1] - y[i]) * (at - x[i]) / (x[i + 1] - x[i]), true
-		}
-	}
-	return 0, false
+	i, xi, ok := meas_interval(x, at)
+	if !ok do return 0, false
+	return y[i] + (y[i + 1] - y[i]) * (xi - x[i]) / (x[i + 1] - x[i]), true
 }
 
 // The points of a waveform between FROM and TO, with its values there interpolated: a simulator's
@@ -539,7 +543,21 @@ meas_eval :: proc(expr: string, p: ^Plot, sch: ^Schematic, sim: ^Simulator_Def) 
 		delete(res.err)
 	}
 	if len(res.err) > 0 do return nil, nil, "", "", strings.clone(res.err, context.temp_allocator)
-	return x, meas_values(res), strings.clone(res.unit, context.temp_allocator), xunit, ""
+	y = meas_values(res)
+	// points without a value (V(a)/V(b) where both are 0) are left out
+	gaps := false
+	for v in y do if math.is_nan(v) do gaps = true
+	if gaps {
+		n := 0
+		kept := make([]f64, len(y), context.temp_allocator)
+		for v, i in y do if !math.is_nan(v) {
+			kept[n], y[n] = x[i], v
+			n += 1
+		}
+		if n < 2 do return nil, nil, "", "", tcat(expr, " has no value there (0/0)")
+		x, y = kept[:n], y[:n]
+	}
+	return x, y, strings.clone(res.unit, context.temp_allocator), xunit, ""
 }
 
 // A fundamental below this part of the waveform's peak is the simulator's rounding, not a signal.

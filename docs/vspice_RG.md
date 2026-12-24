@@ -220,6 +220,11 @@ are shades of its colour.
 `:waveform :step-runs :separate` in `settings.edn` makes each run an entry of its own. Each
 `.meas` gives a row per run.
 
+A `.dc` of two sources is shown the same way: `.dc VD 0 5 0.1 VG 1 4 1` gives a curve for each
+value of `VG`, labelled `VG=1` … `VG=4`, and each `.meas` a row per curve. With a `.step` too, a
+curve's label has both values: `R=1k VG=2`. `--csv` writes all the curves of the `.dc`, one after
+the other.
+
 ```
 .param R=1k
 .step param R list 1k 2.2k 4.7k
@@ -257,7 +262,7 @@ The runs are the same on every simulator and every time:
 Each `.meas` also gets a **Monte Carlo** row over all runs:
 
 ```
-trise over 50 runs: mean 2.192 µs, σ 92.8 ns (4.23 %), min 1.999 µs, max 2.39 µs
+trise over 50 runs: mean 2.185 µs, σ 93.92 ns (4.3 %), min 2.004 µs, max 2.393 µs
 ```
 
 ### 2.5 `.noise`
@@ -368,6 +373,9 @@ the real part: on AC results compare `mag(V(out))` or `db(V(out))`.
 In `min`, `max` and `if`, a one-point argument applies to every point. The number of arguments
 is checked before the run. An error found while evaluating, after the run, is a warning in the
 viewer and in `--trace`'s output.
+
+A number divided by 0 is infinite, with its sign. `0/0` has no value: the point is not drawn, and
+`.meas` leaves it out. An expression can be nested up to 200 deep.
 
 ```
 if(V(out) > 0.5, V(out), 0)     V(out) only while it is above 0.5 V

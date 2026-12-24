@@ -152,3 +152,13 @@ expr_calls_names :: proc(t: ^testing.T) {
 	testing.expect(t, !C.expr_calls("print(V(a))", "int"), "part of a longer name")
 	testing.expect(t, !C.expr_calls("d(V(out))", "int"))
 }
+
+// Whether x can be searched: not of a loop that ends where it began or above (a hysteresis sweep).
+@(test)
+sorted_x :: proc(t: ^testing.T) {
+	m, up: C.Minmax
+	testing.expect(t, C.x_sorted(&m, {0, 1, 1, 2}))
+	testing.expect(t, !C.x_sorted(&m, {0, 1, 1, 2, 1, 0}), "a loop taken as sorted")
+	testing.expect(t, !C.x_sorted(&m, {0, 1, 1, 2, 1, 0, 3}))
+	testing.expect(t, C.x_sorted(&up, {0, 1, 2}) && C.x_sorted(&up, {0, 1, 2, 3, 4}))
+}

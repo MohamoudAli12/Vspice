@@ -914,7 +914,7 @@ nice_step :: proc(span: f64, n: int) -> f64 {
 // mm: ys summed up (minmax.odin), used when xs is sorted.
 data_range :: proc(xs, ys: []f64, mm: ^Minmax, x0, x1: f64) -> (lo, hi: f64, ok: bool) {
 	n := min(len(xs), len(ys))
-	if mm != nil && n > 1 && xs[n - 1] >= xs[0] {
+	if mm != nil && n > 1 && x_sorted(mm, xs[:n]) {
 		minmax_extend(mm, ys)
 		i0, i1 := view_range(xs[:n], x0, x1)
 		return minmax_range(mm, ys, i0, i1 + 1)
@@ -1236,7 +1236,7 @@ trace_points :: proc(w: ^Wave_View, ys: []f64, mm: ^Minmax, pr: Rect, y0_in, y1_
 	out := make([dynamic]rl.Vector2, 0, min(n, int(pr.w) * 4 + 8), context.temp_allocator)
 	if n == 0 do return out[:]
 	i0, i1 := 0, n - 1
-	monotonic := n > 1 && xs[n - 1] >= xs[0]
+	monotonic := n > 1 && x_sorted(mm, xs[:n])
 	if monotonic do i0, i1 = view_range(xs[:n], w.x0, w.x1)
 	if i1 < i0 do return out[:]
 	if !S.w_decimate || (i1 - i0) < int(pr.w) * 3 || !monotonic {

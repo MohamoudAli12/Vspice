@@ -2024,7 +2024,7 @@ if command -v ngspice >/dev/null 2>&1; then
 	check "ngspice M bulk -2 V"  "$bin" --text --run "$work/mos4.edn" "  v(d2)                        4.831 V"
 	check "ngspice K"            "$bin" --text --run "$work/coupling.edn" "measure vs = 997.9 mV at 10 kHz"
 	check "ngspice ferrite at 100 MHz" "$bin" --text --run "$work/ferrite.edn" "measure z100 = 604.9 V at 100 MHz"
-	check "ngspice monte carlo" "$bin" --text --run "$work/monte_carlo.edn" "measure trise over 50 runs: mean 2.21"
+	check "ngspice monte carlo" "$bin" --text --run "$work/monte_carlo.edn" "measure trise over 50 runs: mean 2.18"
 	if [ -f "$work/monte_carlo/mc/monte_carlo.mc1.raw" ] && [ ! -e "$work/monte_carlo/step" ] && [ -z "$(ls "$work"/monte_carlo.mc1.* "$work"/monte_carlo/monte_carlo.mc1.* 2>/dev/null)" ]; then pass "monte carlo files in their folder"; else fail "monte carlo files in their folder"; fi
 	check "ngspice wc corner 0" "$bin" --text --run "$work/wc.edn" "measure i1 = 1.111 mA at 1 V  (DC transfer characteristic [run=0])"
 	check "ngspice wc corner 1" "$bin" --text --run "$work/wc.edn" "measure i1 = 909.1 µA at 1 V  (DC transfer characteristic [run=1])"
@@ -2127,7 +2127,7 @@ if command -v Xyce >/dev/null 2>&1; then
 	check "xyce M bulk -2 V"  "$bin" --text --run "$work/mos4.edn" --sim xyce "  V(D2)                        4.831 V"
 	check "xyce K"            "$bin" --text --run "$work/coupling.edn" --sim xyce "measure vs = 997.9 mV at 10 kHz"
 	check "xyce ferrite at 100 MHz" "$bin" --text --run "$work/ferrite.edn" --sim xyce "measure z100 = 604.9 V at 100 MHz"
-	check "xyce monte carlo" "$bin" --text --run "$work/monte_carlo.edn" --sim xyce "measure trise over 50 runs: mean 2.21"
+	check "xyce monte carlo" "$bin" --text --run "$work/monte_carlo.edn" --sim xyce "measure trise over 50 runs: mean 2.18"
 	check "xyce wc corner 0" "$bin" --text --run "$work/wc.edn" --sim xyce "measure i1 = 1.111 mA at 1 V  (DC transfer characteristic [run=0])"
 	check "xyce wc corner 1" "$bin" --text --run "$work/wc.edn" --sim xyce "measure i1 = 909.1 µA at 1 V  (DC transfer characteristic [run=1])"
 	check "xyce wc corner 2" "$bin" --text --run "$work/wc.edn" --sim xyce "measure i2 = 909.1 µA at 1 V  (DC transfer characteristic [run=2])"
@@ -2193,7 +2193,7 @@ if command -v vacask >/dev/null 2>&1; then
 	check "vacask M bulk -2 V"  "$bin" --text --run "$work/mos4.edn" --sim vacask "  d2                           4.831 V"
 	check "vacask K"            "$bin" --text --run "$work/coupling.edn" --sim vacask "measure vs = 997.9 mV at 10 kHz"
 	check "vacask ferrite at 100 MHz" "$bin" --text --run "$work/ferrite.edn" --sim vacask "measure z100 = 604.9 V at 100 MHz"
-	check "vacask monte carlo" "$bin" --text --run "$work/monte_carlo.edn" --sim vacask "measure trise over 50 runs: mean 2.21"
+	check "vacask monte carlo" "$bin" --text --run "$work/monte_carlo.edn" --sim vacask "measure trise over 50 runs: mean 2.18"
 	if [ -f "$work/monte_carlo/vacask/mc/monte_carlo.mc1.sim" ]; then pass "vacask monte carlo in its folder"; else fail "vacask monte carlo in its folder"; fi
 	check "vacask wc corner 0" "$bin" --text --run "$work/wc.edn" --sim vacask "measure i1 = 1.111 mA at 1 V  (DC transfer characteristic [run=0])"
 	check "vacask wc corner 1" "$bin" --text --run "$work/wc.edn" --sim vacask "measure i1 = 909.1 µA at 1 V  (DC transfer characteristic [run=1])"
@@ -2738,6 +2738,16 @@ if command -v ngspice >/dev/null 2>&1; then
 	check_text "mcp: answers in the order of the calls" "1 2 3" "$out"
 	check "meas: a sweep going down" "$bin" --text --run "$work/down.edn" "measure x = -2"
 fi
+# a .dc of two sources: a curve per value of the second, each measured by itself; the CSV has all
+one_text "$work/twodc.edn" 'VD d 0 0\nVG g 0 0\nB1 o 0 V=V(d)*V(g)\nR1 o 0 1k\n.dc VD 0 4 1 VG 1 3 1\n.meas dc area INTEG V(o)'
+for sim_exe in ngspice:ngspice xyce:Xyce vacask:vacask; do
+	sim=${sim_exe%:*}
+	command -v "${sim_exe#*:}" >/dev/null 2>&1 || continue
+	out=$("$bin" --text --run "$work/twodc.edn" --sim "$sim" --csv "$work/twodc.csv" 2>&1)
+	check_text "$sim: .dc of two sources, first curve" "measure area = 8 V²  (DC transfer characteristic [VG=1])" "$out"
+	check_text "$sim: .dc of two sources, last curve"  "measure area = 24 V²  (DC transfer characteristic [VG=3])" "$out"
+	check_text "$sim: .dc of two sources, CSV rows"    "16" "$(grep -c , "$work/twodc.csv")"
+done
 
 # .four (Vspice's, on every simulator), WHEN and PARAM: a diode clipping a sine (SINE: Xyce's SIN)
 one_text "$work/clip.edn" "V2 a 0 SINE(0 1 1k)\nR2 a b 1k\nD2 b 0 DX\n.model DX D\n.tran 10u 5m\n.four 1k V(b)\n.meas tran t1 WHEN V(a)=0.5 RISE=2\n.meas tran r PARAM='t1*1000'"

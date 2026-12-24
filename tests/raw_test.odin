@@ -18,6 +18,7 @@ package vspice_tests
 
 import "core:fmt"
 import os "core:os"
+import "core:slice"
 import "core:strings"
 import "core:testing"
 import "core:time"
@@ -369,4 +370,57 @@ transformer_pin_currents :: proc(t: ^testing.T) {
 			testing.expectf(t, r.err == "" && len(r.re) == 1 && r.re[0] == e.want, "%s %s: %v %s, want %v", c.sim, e.x, r.re, r.err, e.want)
 		}
 	}
+}
+
+// A raw file's one plot of these columns, in ASCII.
+@(private = "file")
+raw_ascii :: proc(name: string, vars: []string, rows: [][]f64) -> []u8 {
+	b := strings.builder_make(context.temp_allocator)
+	fmt.sbprintf(&b, "Title: t\nDate: d\nPlotname: %s\nFlags: real\nNo. Variables: %d\nNo. Points: %d\nVariables:\n", name, len(vars), len(rows))
+	for v, i in vars do fmt.sbprintf(&b, "\t%d\t%s\tvoltage\n", i, v)
+	strings.write_string(&b, "Values:\n")
+	for r, i in rows {
+		fmt.sbprintf(&b, "%d", i)
+		for v in r do fmt.sbprintf(&b, "\t%v\n", v)
+	}
+	return b.buf[:]
+}
+
+// A .dc of two sources is a plot per value of the second, whichever source the simulator writes
+// first; a sweep of one source stays as it is.
+@(test)
+raw_sweep_curves :: proc(t: ^testing.T) {
+	setup()
+	os.unset_env("VSPICE_FREE_MEMORY")
+	outers := []C.Dc_Outer{{"VG", 1, 0.5}}
+	inner, outer := make([dynamic][]f64, context.temp_allocator), make([dynamic][]f64, context.temp_allocator)
+	for g in ([?]f64{1, 1.5, 2}) do for d in 0 ..< 4 {
+		append(&inner, slice.clone([]f64{f64(d), f64(d) * g}, context.temp_allocator))
+		append(&outer, slice.clone([]f64{g, f64(d), f64(d) * g}, context.temp_allocator))
+	}
+	files := [?][]u8{raw_ascii("DC transfer characteristic", {"v(v-sweep)", "v(o)"}, inner[:]), raw_ascii("DC transfer characteristic", {"vg", "vd", "v(o)"}, outer[:])}
+	for data, k in files {
+		for named in ([?]bool{true, false}) {
+			plots := read_fresh(t, data)
+			C.plots_split_sweeps(&plots, outers if named else nil)
+			testing.expect_value(t, len(plots), 3)
+			if len(plots) != 3 do continue
+			p := &plots[1]
+			want := "DC transfer characteristic [VG=1.5]" if named else "DC transfer characteristic [sweep=2]" if k == 0 else "DC transfer characteristic [vg=1.5]"
+			testing.expect_value(t, p.name, want)
+			testing.expect_value(t, p.npoints, 4)
+			testing.expect_value(t, C.plot_scale(p)[3], 3)
+			v := C.vec_find(p, "v(o)")
+			testing.expect(t, v != nil && len(v.re) == 4 && v.re[2] == 3, "v(o) of the second curve")
+			testing.expect_value(t, len(C.plot_parts(plots[:], 2)), 3)
+			// a .step's value goes in front
+			C.plot_label(p, "R=2k")
+			testing.expect(t, strings.has_prefix(C.plot_step_label(p), "R=2k "), p.name)
+			for &q in plots do C.plot_free(&q)
+			delete(plots)
+		}
+	}
+	one := read_fresh(t, raw_ascii("DC transfer characteristic", {"v(v-sweep)", "v(o)"}, inner[:4]))
+	C.plots_split_sweeps(&one, outers)
+	testing.expect(t, len(one) == 1 && one[0].name == "DC transfer characteristic", "a sweep of one source was split")
 }

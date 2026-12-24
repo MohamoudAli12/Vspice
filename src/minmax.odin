@@ -56,6 +56,21 @@ MM_BLOCK :: 16
 Minmax :: struct {
 	n:      int, // the points summed up
 	levels: [dynamic][dynamic][2]f64, // level k: blocks of MM_BLOCK^(k+1) points, {min, max} ({+inf, -inf}: none)
+	// of the waveform's x values: how many were looked at, and whether one goes back (x_sorted)
+	x_n:    int,
+	x_back: bool,
+}
+
+// Whether the x values of the waveform summed up in m never go back, so that they can be searched:
+// not those of a loop (a sweep up and down in a table). Looks at each value once.
+x_sorted :: proc(m: ^Minmax, xs: []f64) -> bool {
+	if len(xs) < m.x_n do m.x_n, m.x_back = 0, false
+	for i in max(m.x_n, 1) ..< len(xs) do if xs[i] < xs[i - 1] {
+		m.x_back = true
+		break
+	}
+	m.x_n = len(xs)
+	return !m.x_back
 }
 
 minmax_free :: proc(m: ^Minmax) {

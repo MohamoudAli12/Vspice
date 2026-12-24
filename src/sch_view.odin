@@ -698,7 +698,7 @@ draw_schematic :: proc(d: ^Doc, r: Rect) {
 	// refit when the view changes size (the waveforms appear) unless zoomed by hand
 	if d.fitted && !d.user_view && (abs(d.last_rect.x - r.w) > 2 || abs(d.last_rect.y - r.h) > 2) do d.fitted = false
 	d.last_rect = {r.w, r.h}
-	flags_layout(s)
+	ni := sch_shown(d)
 	if !d.fitted {
 		if S.fit_on_open || len(s.comps) > 0 do sch_fit(d, r)
 		d.fitted = true
@@ -766,19 +766,18 @@ draw_schematic :: proc(d: ^Doc, r: Rect) {
 		}
 	}
 
-	ni := nets_build(s, S.net_prefix)
 	hit := sch_hit(d, v, m) if over && d.drag.kind == .None else Hit{}
 	hover_net := -1
-	if over && (d.tool == .Probe || S.highlight_net && ui.alt) do hover_net = net_at(d, v, &ni, m)
+	if over && (d.tool == .Probe || S.highlight_net && ui.alt) do hover_net = net_at(d, v, ni, m)
 	if d.tool == .Probe && hover_net >= 0 do hit = {}
-	paint_schematic(d, v, &ni, hit, hover_net, true)
+	paint_schematic(d, v, ni, hit, hover_net, true)
 	n_texts := len(s.texts)
 	draw_inline_edit(d, v, over, msnap)
 	// an emptied text is gone: what is under the mouse, found before, may be another one now
 	if len(s.texts) != n_texts do hit = sch_hit(d, v, m) if hit.kind != .None else Hit{}
 	// op voltage of the net under the mouse (before the tools: they change the wires ni is of)
 	if over && d.drag.kind == .None && op_shown(d) {
-		n := hover_net if hover_net >= 0 else net_at(d, v, &ni, m)
+		n := hover_net if hover_net >= 0 else net_at(d, v, ni, m)
 		if n >= 0 {
 			name := ni.names[n]
 			if o, ok := op_voltage(&d.run, name); ok do tooltip(id_of(tcat("op.", name)), fmt.tprintf("%s = %s", o.expr, fmt_eng(o.value, o.unit, 5)))
@@ -796,7 +795,7 @@ draw_schematic :: proc(d: ^Doc, r: Rect) {
 	case .Wire: interact_wire(d, v, msnap, over)
 	case .Place: interact_place(d, v, msnap, mp, over)
 	case .Paste: interact_paste(d, v, msnap, over)
-	case .Probe: interact_probe(d, v, &ni, hit, hover_net, over)
+	case .Probe: interact_probe(d, v, ni, hit, hover_net, over)
 	}
 	draw_overlays(d, v, r)
 }
@@ -813,6 +812,7 @@ paint_schematic :: proc(d: ^Doc, v: View, ni: ^Net_Info, hit_in: Hit, hover_in: 
 
 	// --- wires
 	for w, i in s.wires {
+		if !in_view(v, pf(w.a), pf(w.b)) do continue
 		col := th.s_wire
 		width := ww
 		if w.sel && live do col = th.s_select
@@ -829,6 +829,14 @@ paint_schematic :: proc(d: ^Doc, v: View, ni: ^Net_Info, hit_in: Hit, hover_in: 
 	// --- parts
 	for &c, i in s.comps {
 		sym := symbol_find(c.sym)
+		// its box, and that where its texts were dragged to
+		b0, b1 := comp_box(&c)
+		lo, hi := b0, b1
+		for off in ([2]P{c.ref_off, c.val_off}) {
+			box_add(&lo, &hi, b0 + pf(off))
+			box_add(&lo, &hi, b1 + pf(off))
+		}
+		if !in_view(v, lo, hi, max(len(c.ref), min(len(c.value), 44))) do continue
 		if sym == nil {
 			p := to_scr(v, pf(c.pos))
 			draw_text(tcat("? ", c.sym), p.x, p.y, th.s_select if c.sel && live else th.err, S.text_size * v.z)
@@ -846,6 +854,7 @@ paint_schematic :: proc(d: ^Doc, v: View, ni: ^Net_Info, hit_in: Hit, hover_in: 
 	}
 	// --- flags
 	for f, i in s.flags {
+		if !in_view(v, pf(f.pos), pf(f.pos + f.stub), len(f.name)) do continue
 		col := th.s_ground if is_ground(f) else th.s_label
 		if f.sel && live do col = th.s_select
 		else if hit.kind == .Flag && hit.idx == i && S.hover_highlight do col = th.s_hover
@@ -863,12 +872,14 @@ paint_schematic :: proc(d: ^Doc, v: View, ni: ^Net_Info, hit_in: Hit, hover_in: 
 	// --- junctions and open pins
 	jr := max(2, S.junction_radius * ui_scale * clampf32(v.z / ui_scale / 1.5, 0.6, 2))
 	for j in ni.junctions {
+		if !in_view(v, pf(j), pf(j)) do continue
 		p := to_scr(v, pf(j))
 		disc(p, jr, th.s_junction)
 	}
 	if S.pin_radius > 0 {
 		pr := S.pin_radius * ui_scale * clampf32(v.z / ui_scale / 1.5, 0.6, 2)
 		for op in ni.open_pins {
+			if !in_view(v, pf(op), pf(op)) do continue
 			p := to_scr(v, pf(op))
 			stroke({p.x - pr, p.y - pr, 2 * pr, 2 * pr}, th.s_pin, max(1, lw * 0.7))
 		}

@@ -131,7 +131,13 @@ Parser :: struct {
 	src: string,
 	pos: int,
 	ctx: ^Expr_Ctx,
+	depth: int, // the brackets, signs and powers it is in now
 }
+
+// The deepest an expression is nested: more would overflow the stack (1 MB on Windows).
+EXPR_MAX_DEPTH :: 200
+
+expr_too_deep :: proc() -> string {return fmt.tprintf("nested more than %d deep", EXPR_MAX_DEPTH)}
 
 @(private = "file")
 skip_ws :: proc(p: ^Parser) {for p.pos < len(p.src) && (p.src[p.pos] == ' ' || p.src[p.pos] == '\t') do p.pos += 1}
@@ -155,6 +161,14 @@ const_val :: proc(x: f64) -> Expr_Val {
 	return {v = v, real = true}
 }
 
+// x/0: infinite with x's sign (a complex one: of infinite size), 0/0 no value (NaN: not drawn, not
+// measured).
+@(private = "file")
+over_zero :: proc(x: complex128) -> complex128 {
+	if x == 0 || math.is_nan(real(x)) || math.is_nan(imag(x)) do return complex(math.nan_f64(), 0)
+	return complex(math.inf_f64(-1 if imag(x) == 0 && real(x) < 0 else 1), 0)
+}
+
 @(private = "file")
 binop :: proc(p: ^Parser, a, b: Expr_Val, op: u8) -> Expr_Val {
 	n := max(len(a.v), len(b.v))
@@ -166,7 +180,7 @@ binop :: proc(p: ^Parser, a, b: Expr_Val, op: u8) -> Expr_Val {
 		case '+': out[i] = x + y
 		case '-': out[i] = x - y
 		case '*': out[i] = x * y
-		case '/': out[i] = x / y if y != 0 else complex(math.inf_f64(1), 0)
+		case '/': out[i] = x / y if y != 0 else over_zero(x)
 		case '^':
 			// of real numbers a real one: the complex power leaves an imaginary rounding error,
 			// and (-3)^3 would be shown as its magnitude in an .ac
@@ -266,6 +280,10 @@ parse_prod :: proc(p: ^Parser) -> Expr_Val {
 
 @(private = "file")
 parse_unary :: proc(p: ^Parser) -> Expr_Val {
+	// (every nesting comes through here: a bracket, an argument, a sign, a power)
+	p.depth += 1
+	defer p.depth -= 1
+	if p.depth > EXPR_MAX_DEPTH do return fail(p, expr_too_deep())
 	c := peek(p)
 	if c == '-' {
 		p.pos += 1
@@ -447,6 +465,16 @@ call_func :: proc(p: ^Parser, name: string, args: []Expr_Val) -> Expr_Val {
 		x := plot_scale(p.ctx.plot)
 		for i in 0 ..< len(a.v) {
 			i0, i1 := max(i - 1, 0), min(i + 1, len(a.v) - 1)
+			h0, h1 := x[i] - x[i0], x[i1] - x[i]
+			// the slopes to both sides, the nearer point's counting more: exact for a parabola
+			// whatever the steps. Next to a step far shorter than the other (a simulator's at a
+			// corner) the plain slope across both: the short one's is mostly rounding
+			if h0 * h1 > 0 && max(abs(h0), abs(h1)) < 1000 * min(abs(h0), abs(h1)) {
+				d0 := (a.v[i] - a.v[i0]) / complex(h0, 0)
+				d1 := (a.v[i1] - a.v[i]) / complex(h1, 0)
+				out[i] = (d0 * complex(h1, 0) + d1 * complex(h0, 0)) / complex(h0 + h1, 0)
+				continue
+			}
 			dx := x[i1] - x[i0]
 			out[i] = (a.v[i1] - a.v[i0]) / complex(dx, 0) if dx != 0 else 0
 		}

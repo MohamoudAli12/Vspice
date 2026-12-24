@@ -115,12 +115,19 @@ spectrum_of :: proc(t, y: []f64, t0, t1: f64, window: int, max_n := 1 << 18, all
 	// at least 4 grid points per simulated point on average, power of two
 	n := 1024
 	for n < 4 * cnt && n < max_n do n <<= 1
-	re := resample_even(t, y, t0, t1, n)
-	im := make([]f64, n, context.temp_allocator)
+	// a waveform of more points than that: what is above the spectrum's band would be folded into
+	// it as false peaks. So it is sampled at its own rate and filtered down to 2n points, of whose
+	// spectrum the n/2 lowest bins, which nothing is folded into, are kept.
+	m := n
+	for m < 2 * cnt && m < FFT_MAX_SAMPLES do m <<= 1
+	re := resample_even(t, y, t0, t1, m)
+	for len(re) > 2 * n do re = decimate_half(re)
+	m = len(re)
+	im := make([]f64, m, context.temp_allocator)
 	T := t1 - t0
 	wsum := 0.0
-	for k in 0 ..< n {
-		w := window_at(window, f64(k) / f64(n))
+	for k in 0 ..< m {
+		w := window_at(window, f64(k) / f64(m))
 		re[k] *= w
 		wsum += w
 	}
@@ -137,6 +144,34 @@ spectrum_of :: proc(t, y: []f64, t0, t1: f64, window: int, max_n := 1 << 18, all
 	sp.f_max = sp.f[nb - 1]
 	sp.n = n
 	return sp, true
+}
+
+// The most points a waveform is sampled at before it is filtered down (256 MB).
+@(private = "file")
+FFT_MAX_SAMPLES :: 1 << 25
+
+// Every second point of an even, periodic waveform (len a power of two), after a low-pass filter:
+// flat up to 1/8 of its sampling rate, -70 dB from 3/8 on (a half-band filter: its even taps are 0),
+// so that nothing above folds into the lower half of the result's band. In g's own memory.
+@(private = "file")
+decimate_half :: proc(g: []f64) -> []f64 {
+	TAPS :: 6 // on each side: 1, 3 … 11 points away
+	h: [TAPS]f64
+	sum := 0.0
+	for &c, k in h {
+		d := f64(2 * k + 1)
+		c = math.sin(math.PI * d / 2) / (math.PI * d) * window_at(2, 0.5 + d / 24) // Blackman
+		sum += 2 * c
+	}
+	for &c in h do c *= 0.5 / sum
+	n, mask := len(g) / 2, len(g) - 1
+	out := make([]f64, n, context.temp_allocator)
+	for &o, i in out {
+		at := 2 * i
+		o = 0.5 * g[at]
+		for c, k in h do o += c * (g[(at + 2 * k + 1) & mask] + g[(at - 2 * k - 1) & mask])
+	}
+	return out
 }
 
 // y(t) on an even, periodic grid of n points over [t0, t1): t0, t0 + T/n … t1 - T/n, by linear

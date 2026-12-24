@@ -18,6 +18,7 @@ package vspice
 
 import "base:runtime"
 import "core:fmt"
+import "core:hash"
 import "core:math"
 import "core:math/rand"
 import "core:strings"
@@ -57,7 +58,8 @@ random_schematic :: proc(nl: ^Netlist, s: ^Schematic, rr: Random_Run) -> ^Schema
 	for c in s.comps do if has_random_call(c.value) do any_call = true
 	for t in s.texts do if t.directive && has_random_call(t.text) do any_call = true
 	if !any_call do return s
-	state := rand.create(transmute([]byte)tcat("Vspice random ", rr.seed))
+	// (hashed: a generator's seed has room for 32 bytes, and a parameter's name may be longer)
+	state := rand.create(hash.fnv64a(transmute([]byte)tcat("Vspice is awesome ", rr.seed)))
 	d := Random_Draw{gen = rand.default_random_generator(&state), run = rr.run}
 	sr := sch_draft(s)
 	for &c in sr.comps do c.value = random_text(c.value, &d)
