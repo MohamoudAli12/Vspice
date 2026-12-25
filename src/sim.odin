@@ -80,6 +80,7 @@ Run :: struct {
 	errs:       [dynamic]string, // raw files that could not be read
 	fra:        Fra_Run, // a .fra run: the loop gain from the steps' transients
 	vnames:     [dynamic][2]string, // a net's vector in the simulator's results, and its own name (result_net_name)
+	vunits:     [dynamic][2]string, // a net's vector (its own name), and what its voltage stands for (Net_Info.units)
 	// the .meas and the ratings wait for their vectors, read in the background (raw_poll)
 	results_waiting: bool,
 	live_at:    time.Tick, // run_live's last look at the raw files
@@ -104,6 +105,8 @@ run_free :: proc(r: ^Run) {
 	delete(r.measures)
 	for v in r.vnames {delete(v[0]); delete(v[1])}
 	delete(r.vnames)
+	for v in r.vunits {delete(v[0]); delete(v[1])}
+	delete(r.vunits)
 	for row in r.meas_rows do delete_meas_row(row)
 	delete(r.meas_rows)
 	for &st in r.steps do run_step_free(&st)
@@ -273,10 +276,11 @@ run_setup :: proc(r: ^Run, sch: ^Schematic, doc_path: string, doc_id: int, sim: 
 	r.random = nl.random
 	r.noise_currents = slice.clone(noise_inputs_current(sch, sim))
 	r.dc_outers = dc_outers(sch, sim)
-	for n in nl.nets.names do if v := result_net_name(n, sim); v != lower(n) {
-		pair := [2]string{v, lower(n)}
+	for n, i in nl.nets.names {
+		pair := [2]string{result_net_name(n, sim), lower(n)}
 		if r.dialect != .Vacask do for &x in pair do x = tcat("v(", x, ")")
-		append(&r.vnames, [2]string{strings.clone(pair[0]), strings.clone(pair[1])})
+		if pair[0] != pair[1] do append(&r.vnames, [2]string{strings.clone(pair[0]), strings.clone(pair[1])})
+		if u := nl.nets.units[i]; len(u) > 0 do append(&r.vunits, [2]string{strings.clone(pair[1]), strings.clone(u)})
 	}
 	for w in nl.warnings do append(&r.warnings, strings.clone(w))
 	for e in nl.plot_traces do append(&r.plot_traces, strings.clone(e))
@@ -706,6 +710,11 @@ run_plot_names :: proc(r: ^Run, p: ^Plot) {
 	for &v in p.vecs do for vn in r.vnames do if v.name == vn[0] {
 		delete(v.name)
 		v.name = strings.clone(vn[1])
+		break
+	}
+	// a temperature is a voltage to the simulator
+	for &v in p.vecs do for vu in r.vunits do if strings.equal_fold(v.name, vu[0]) {
+		set_str(&v.unit, vu[1])
 		break
 	}
 }

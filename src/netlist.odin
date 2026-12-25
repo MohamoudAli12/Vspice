@@ -212,6 +212,13 @@ phase_nodes :: proc(c: ^Comp, sym: ^Symbol, pin_nodes: []string) -> []string {
 
 fill_template :: proc(nl: ^Netlist, tmpl: string, c: ^Comp, sym: ^Symbol, pin_nodes: []string, vacask: bool) -> string {
 	tmpl := tmpl
+	// the value typed with its unit ("25 °C"): the number
+	c := c
+	if len(sym.unit) > 0 {
+		plain := new_clone(c^, context.temp_allocator)
+		plain.value = value_without_unit(c.value, sym.unit)
+		c = plain
+	}
 	pin_nodes := pin_nodes
 	pin_nodes = phase_nodes(c, sym, pin_nodes)
 	// a VDMOS (power MOSFET) has three nodes, d g s: the body is inside it. A fourth is its

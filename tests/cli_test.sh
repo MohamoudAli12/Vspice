@@ -109,6 +109,23 @@ for sim in ngspice:ngspice xyce:Xyce vacask:vacask; do
 	check "$s non-ideal: capacitor" "$bin" --text --run "$work/nonideal_parts.edn" --sim "$s" "measure ic = 6"
 	check "$s non-ideal: rating" "$bin" --text --run "$work/nonideal_parts.edn" --sim "$s" "above its VDS rating of 1 V"
 done
+# temperature parts: a source to ground, the value with or without its unit; the results in °C
+cat >"$work/temperature.edn" <<'EOS'
+{:vspice-schematic 1
+ :components [{:symbol "temperature" :ref "TA1" :value "-40 °C" :at [0 0]}
+              {:symbol "temperature" :ref "TA2" :value "{tamb}" :at [0 160]}
+              {:symbol "res" :ref "R1" :value "1k" :at [-80 32]}
+              {:symbol "res" :ref "R2" :value "1k" :at [-80 192]}]
+ :wires [[-64 48 0 48] [-64 208 0 208]]
+ :flags [{:name "cold" :at [-64 48]} {:name "hot" :at [-64 208]} {:name "0" :at [-64 128]} {:name "0" :at [-64 288]}]
+ :texts [{:at [160 0] :text ".param tamb=85" :directive true} {:at [160 32] :text ".op" :directive true}]}
+EOS
+check "temperature: its line"  "$bin" --netlist "$work/temperature.edn" "VTA1 cold 0 -40"
+for sim in ngspice:ngspice xyce:Xyce vacask:vacask; do
+	command -v "${sim#*:}" >/dev/null 2>&1 || continue
+	check "${sim%%:*} temperature: a number"    "$bin" --text --run "$work/temperature.edn" --sim "${sim%%:*}" " -40 °C"
+	check "${sim%%:*} temperature: a parameter" "$bin" --text --run "$work/temperature.edn" --sim "${sim%%:*}" " 85 °C"
+done
 # digital parts (models/standard.lib): their lines, then a run on each simulator there is,
 # whose .meas are logic levels named <case>_is<the level it must be>
 cp "$root/tests/digital_parts.edn" "$work/"

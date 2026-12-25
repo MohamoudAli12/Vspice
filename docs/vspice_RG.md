@@ -919,6 +919,13 @@ depends on which the datasheet gives:
 A thermal impedance graph is relative to the one the sheet gives. With both or none of them, set
 *Junction to: Case / Ambient* at the graph; when it is to the ambient, the model ends at `TA`.
 
+**Temperatures on the schematic.** Place a **Temperature** part (*Sources*) on `TA` or `TC` and
+type the temperature in °C: `25`, `-40`, a parameter `{tamb}` for `.step`, or a waveform such as
+`PWL(0 25 1 85)`. It needs no ground. It sets the net it is on only; `.temp` sets the temperature
+of the other parts. `TJ` can be left open: it then has a label of its own, named after the part
+(`TJ_Q1`), and is plotted as `V(TJ_Q1)`. The voltages of thermal nets are shown in °C on the
+schematic, in the tables and in the waveforms.
+
 **The MOSFET's model.** The channel is one behavioral source with gate, drain and source
 resistances outside it:
 

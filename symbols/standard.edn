@@ -17,6 +17,8 @@
 ;;   :pins      [{:name "A" :at [x y] :cur "c"} …]   :cur names the pin current for probing;
 ;;              :element "L{ref}_P" makes the pin's current that SPICE element's (a winding);
 ;;              :optional true: it may be left open, with no warning (a flip-flop's S, R, QN)
+;;              :unit "°C": its net's voltage is a temperature, and results show it so
+;;   :unit      written after the part's value on the schematic ("25 °C")
 ;;   :cur       current tag of a two-pin part (diode: "d" → ngspice i(@d1[id]))
 ;;   :probe     :device (default), :source (current of a V source), :none, :sense (the first
 ;;              pin's current from a 0 V source in series, on every simulator: current sources)
@@ -33,6 +35,7 @@
 ;;              [:circle cx cy r]     [:arc cx cy r from-deg to-deg]   (0° = right, 90° = down)
 ;;              [:poly x y x y … :fill]   closed polygon (:fill fills it with the line colour,
 ;;              :body with the symbol-fill colour)   [:text x y "+" :size 12]
+;;              :color "#FF7043" on an item: its own colour
 ;;              :phase-on / :phase-off on an item: drawn only with the phase option on / off
 ;;   :phase     {:label "Out of phase" :swap ["S1" "S2"]}: a checkbox in the part's dialog,
 ;;              labelled so; on, the :phase-on graphics are drawn in place of the :phase-off
@@ -404,6 +407,31 @@ K{ref}_ST L{ref}_S L{ref}_T {kst|k}"
              [:line -7 38 7 38]
              [:line 0 31 0 45]
              [:line -7 74 7 74]]}
+
+ ;; the temperature of a self-heating model's thermal pins (TA, TC): a source to ground, 1 V for 1 °C
+ {:name     "temperature"
+  :desc     "Temperature in °C, for the TA or TC pin of a self-heating model"
+  :category "Sources"
+  :prefix   "TA"
+  :value    "25"
+  :unit     "°C"
+  :probe    :none
+  :vacask   {:line "v{ref} ({T} 0) vsource {source}"}
+  :pins     [{:name "T" :at [0 48] :unit "°C"}]
+  :spice    "V{ref} {T} 0 {value}"
+  :ref-at   [92 32]
+  :value-at [94 58]
+  :graphics [[:line 0 48 16 48]
+             [:circle 52 48 36]
+             [:arc 52 30 4 180 360]
+             [:line 48 30 48 53.5]
+             [:line 56 30 56 53.5]
+             [:arc 52 60.4 8 -60 240]
+             [:rect 50.5 38 53.5 60 :fill :color "#FF7043"]
+             [:circle 52 60.4 4.6 :fill :color "#FF7043"]
+             [:line 61 31 66 31]
+             [:line 61 38 64 38]
+             [:line 61 45 66 45]]}
 
  {:name     "current"
   :desc     "Current source (DC, pulse, sine, PWL, AC)"

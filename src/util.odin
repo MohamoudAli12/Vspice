@@ -124,6 +124,26 @@ scan_number :: proc(t: string) -> (end: int, ok: bool) {
 
 ENG_PREFIX := [?]string{"a", "f", "p", "n", "µ", "m", "", "k", "M", "G", "T"}
 
+// A part's value without the unit its symbol writes after it: "25 °C", "25°C" or "25 C" is 25.
+value_without_unit :: proc(value, unit: string) -> string {
+	t := strings.trim_space(value)
+	if len(unit) == 0 do return value
+	for u in ([]string{unit, strings.trim_prefix(unit, "°")}) {
+		if !strings.has_suffix(t, u) do continue
+		n := strings.trim_space(t[:len(t) - len(u)])
+		if _, ok := parse_eng(n); ok || strings.has_suffix(n, "}") do return n
+	}
+	return t
+}
+
+// The same with it, as the schematic shows it: a number or a parameter "25 °C", "{tamb} °C"; a
+// waveform as it is.
+value_with_unit :: proc(value, unit: string) -> string {
+	t := value_without_unit(value, unit)
+	if _, ok := parse_eng(t); len(unit) > 0 && (ok || strings.has_prefix(t, "{") && strings.has_suffix(t, "}")) do return tcat(t, " ", unit)
+	return value
+}
+
 // Formats with an SI prefix: 4.7 µH
 fmt_eng :: proc(v: f64, unit := "", digits := 4, allocator := context.temp_allocator) -> string {
 	if math.is_nan(v) do return "NaN"
@@ -132,8 +152,8 @@ fmt_eng :: proc(v: f64, unit := "", digits := 4, allocator := context.temp_alloc
 	a := abs(v)
 	e := int(math.floor(math.log10(a) / 3))
 	e = clamp(e, -6, 4)
-	// dB, dBV, dBA, °, %: no prefix. A slope of them (dB/Hz, °/Hz) is an ordinary unit and has one.
-	log_unit := (strings.has_prefix(unit, "dB") || unit == "°" || unit == "%") && !strings.contains(unit, "/") && !strings.contains(unit, "·")
+	// dB, dBV, dBA, °, °C, %: no prefix. A slope of them (dB/Hz, °/Hz) is an ordinary unit and has one.
+	log_unit := (strings.has_prefix(unit, "dB") || unit == "°" || unit == DEG_C || unit == "%") && !strings.contains(unit, "/") && !strings.contains(unit, "·")
 	if log_unit do e = 0
 	m := v / math.pow(10, f64(e * 3))
 	am := abs(m)

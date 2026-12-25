@@ -270,6 +270,18 @@ Net_Info :: struct {
 	open_pins:  [dynamic]P,
 	warnings:   [dynamic]string,
 	label_of:   [dynamic]bool, // net has a user-given name
+	units:      [dynamic]string, // what the net's voltage stands for, by its pins ("°C"); "": volts
+	pin_flags:  [dynamic]Flag, // labels drawn at open pins that name their net (thermal_net_name); not in the schematic
+}
+
+// The direction of a label at pin k of a part (Flag.rot): away from the part, on the side of it
+// the pin is nearest to.
+@(private = "file")
+pin_label_rot :: proc(c: ^Comp, sym: ^Symbol, k: int) -> u8 {
+	lo, hi := comp_box(c)
+	p := pf(comp_pin(c, sym, k))
+	side := [4]f32{hi.x - p.x, hi.y - p.y, p.x - lo.x, p.y - lo.y} // right, down, left, up
+	return u8(slice.min_index(side[:]))
 }
 
 @(private = "file")
@@ -404,10 +416,20 @@ nets_build :: proc(s: ^Schematic, net_prefix := "N") -> Net_Info {
 	}, raw_data(pts))
 	used := make(map[string]bool, 64, ta)
 	for _, n in root_name do used[lower(n)] = true
+	// a net without a label that a pin names (a junction's temperature)
+	pin_name := make(map[int]string, 8, ta)
+	for &c, ci in s.comps do for p, k in pin_pts[ci] {
+		r := uf_find(parent, idx[p])
+		n := thermal_net_name(&c, symbol_find(c.sym), k)
+		if len(n) == 0 || r in root_name || r in pin_name || used[lower(n)] do continue
+		pin_name[r] = n
+		used[lower(n)] = true
+	}
 	auto_n := 1
 	for r in order {
 		name, named := root_name[r]
-		if !named {
+		if !named do name = pin_name[r]
+		if len(name) == 0 {
 			for {
 				name = fmt.tprintf("%s%03d", net_prefix, auto_n)
 				auto_n += 1
@@ -424,6 +446,10 @@ nets_build :: proc(s: ^Schematic, net_prefix := "N") -> Net_Info {
 		nets := make([]int, len(pp), ta)
 		for p, k in pp do nets[k] = ni.point_net[p]
 		append(&ni.pin_net, nets)
+	}
+	ni.units = make([dynamic]string, len(ni.names), ta)
+	for &c, ci in s.comps do for net, k in ni.pin_net[ci] {
+		if u := symbol_find(c.sym).pins[k].unit; len(u) > 0 && ni.names[net] != "0" do ni.units[net] = u
 	}
 	for w in s.wires do append(&ni.wire_net, ni.point_net[w.a])
 	for f in s.flags do append(&ni.flag_net, ni.point_net[f.pos])
@@ -444,6 +470,14 @@ nets_build :: proc(s: ^Schematic, net_prefix := "N") -> Net_Info {
 		n := ends[i] + 2 * inside[i] + pins_at[i]
 		if ends[i] + inside[i] > 0 && n >= 3 do append(&ni.junctions, p)
 		if pins_at[i] == 1 && optional_at[i] == 0 && ends[i] + inside[i] + flags_at[i] == 0 do append(&ni.open_pins, p)
+	}
+	ni.pin_flags = make([dynamic]Flag, ta)
+	for &c, ci in s.comps do for p, k in pin_pts[ci] {
+		i := idx[p]
+		if pins_at[i] != 1 || ends[i] + inside[i] + flags_at[i] > 0 do continue
+		sym := symbol_find(c.sym)
+		name := ni.names[ni.point_net[p]]
+		if name == thermal_net_name(&c, sym, k) do append(&ni.pin_flags, Flag{name = name, pos = p, rot = pin_label_rot(&c, sym, k)})
 	}
 	return ni
 }

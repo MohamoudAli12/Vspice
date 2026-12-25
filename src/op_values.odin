@@ -91,7 +91,7 @@ op_value_rows :: proc(r: ^Run, k: int, out: ^[dynamic]Meas_Row) -> bool {
 	n := len(out)
 	for o in r.op_values {
 		if o.plot != k do continue
-		append(out, Meas_Row{name = o.expr, measure = "voltage" if len(o.net) > 0 else "current", result = fmt_eng(o.value, o.unit, 5), analysis = p.name})
+		append(out, Meas_Row{name = o.expr, measure = "current" if len(o.net) == 0 else "temperature" if o.unit == DEG_C else "voltage", result = fmt_eng(o.value, o.unit, 5), analysis = p.name})
 	}
 	if len(out) == n do return false
 	for v in p.vecs {
@@ -145,9 +145,14 @@ draw_op_values :: proc(d: ^Doc, v: View, ni: ^Net_Info) {
 	volts := make(map[string]string, 64, context.temp_allocator) // by net, lower case
 	for o in d.run.op_values do if o.plot == last && len(o.net) > 0 do volts[lower(o.net)] = fmt_eng(o.value, o.unit)
 	flagged := make([]bool, len(ni.names), context.temp_allocator)
-	for f, i in s.flags {
-		flagged[ni.flag_net[i]] = true
-		t, ok := volts[lower(ni.names[ni.flag_net[i]])]
+	flags := make([dynamic]Flag, context.temp_allocator)
+	append(&flags, ..s.flags[:])
+	append(&flags, ..ni.pin_flags[:])
+	for f in ni.pin_flags do taken_add(&taken, flag_rect(v, f))
+	for f in flags {
+		n := ni.point_net[f.pos]
+		flagged[n] = true
+		t, ok := volts[lower(ni.names[n])]
 		if is_ground(f) || !ok do continue
 		clear(&spots)
 		fr := flag_rect(v, f)

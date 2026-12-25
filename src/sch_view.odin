@@ -52,8 +52,12 @@ draw_symbol_gfx :: proc(v: View, sym: ^Symbol, pos: P, rot: u8, mirror: bool, co
 		return {s.x, s.y}
 	}
 	body := th.s_symbol_fill
+	// an item's own colour, unless the part is marked (selected, under the mouse, being placed)
+	base, col := col, col
+	marked := col == th.s_select || col == th.s_hover || col == th.s_placing
 	for g in sym.gfx {
 		if g.phase == (.Off if phase_on else .On) do continue
+		col = g.color if g.color[3] > 0 && !marked else base
 		switch g.kind {
 		case .Line:
 			if len(g.pts) == 2 && g.pts[0] == g.pts[1] do continue
@@ -128,7 +132,7 @@ comp_texts_usual :: proc(v: View, c: ^Comp, sym: ^Symbol) -> (ref, val: Comp_Tex
 	sz := S.text_size * v.z
 	if sz < 5 do return
 	ref.s, ref.show = c.ref, S.show_refs
-	val.s, val.show = c.value, S.show_values && len(c.value) > 0
+	val.s, val.show = value_with_unit(c.value, sym.unit), S.show_values && len(c.value) > 0
 	// a name and its parameters: the name alone, unless the part shows them
 	if !c.show_params do if name, ok := value_named_params(c.value); ok do val.s = name
 	if len(val.s) > 40 do val.s = tcat(val.s[:38], "…")
@@ -413,6 +417,7 @@ net_at :: proc(d: ^Doc, v: View, ni: ^Net_Info, m: [2]f32) -> int {
 		if vlen(pf(pr.p) - p) <= tol * 1.3 do return ni.pin_net[pr.comp][pr.pin]
 	}
 	for f, i in d.sch.flags do if r_contains(flag_rect(v, f), m) do return ni.flag_net[i]
+	for f in ni.pin_flags do if r_contains(flag_rect(v, f), m) do return ni.point_net[f.pos]
 	return -1
 }
 
@@ -860,6 +865,10 @@ paint_schematic :: proc(d: ^Doc, v: View, ni: ^Net_Info, hit_in: Hit, hover_in: 
 		else if hit.kind == .Flag && hit.idx == i && S.hover_highlight do col = th.s_hover
 		if hover_net >= 0 && ni.flag_net[i] == hover_net do col = th.s_net_highlight
 		draw_flag(v, f, col, ww if !is_ground(f) else lw)
+	}
+	for f in ni.pin_flags {
+		if !in_view(v, pf(f.pos), pf(f.pos + f.stub), len(f.name)) do continue
+		draw_flag(v, f, th.s_net_highlight if hover_net >= 0 && ni.point_net[f.pos] == hover_net else th.s_label, ww)
 	}
 	// --- texts
 	for t, i in s.texts {

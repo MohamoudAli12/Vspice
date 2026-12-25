@@ -34,14 +34,13 @@ Sch_Shown :: struct {
 sch_shown :: proc(d: ^Doc) -> ^Net_Info {
 	c := &d.shown
 	if c.ready && c.key == sch_key(&d.sch) do return &c.nets
-	flags_layout(&d.sch)
 	if !c.ready {
 		_ = virtual.arena_init_growing(&c.arena)
 		c.ready = true
 	} else do virtual.arena_free_all(&c.arena)
 	{
 		context.temp_allocator = virtual.arena_allocator(&c.arena)
-		c.nets = nets_build(&d.sch, S.net_prefix)
+		c.nets = nets_laid_out(&d.sch)
 	}
 	c.key = sch_key(&d.sch) // (with the places the flags have now)
 	return &c.nets

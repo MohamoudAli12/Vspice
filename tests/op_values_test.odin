@@ -16,6 +16,7 @@
 
 package vspice_tests
 
+import "core:strings"
 import "core:testing"
 import C "../src"
 
@@ -67,6 +68,43 @@ op_values_of_the_schematic :: proc(t: ^testing.T) {
 	n := len(r.op_values)
 	C.op_values_build(&r, &s, ng)
 	testing.expect_value(t, len(r.op_values), n)
+}
+
+// A self-heating part's thermal pins: in °C, the junction's net named after the part, open
+// without a warning; a label of the user's wins.
+@(test)
+thermal_pins_in_celsius :: proc(t: ^testing.T) {
+	setup()
+	C.parse_symbols(`[{:name "q_th" :prefix "Q" :spice "X{ref} {C} {TJ} {TA} q_th" :graphics [[:circle 0 0 4 :fill :color "#FF7043"]]
+		:pins [{:name "C" :at [0 0]} {:name "TJ" :at [64 0]} {:name "TA" :at [64 32]}]}]`, "test")
+	sym := C.symbol_find("q_th")
+	testing.expect(t, sym.pins[0].unit == "" && sym.pins[1].unit == "°C" && sym.pins[2].unit == "°C", "the units of the pins")
+	testing.expect(t, sym.pins[1].optional && !sym.pins[2].optional, "TJ may be open, TA not")
+	written := C.symbol_to_edn(sym)
+	testing.expect(t, strings.contains(written, `:fill :color "#ff7043"]`), written)
+
+	s: C.Schematic
+	append(&s.comps, C.Comp{sym = "q_th", ref = "Q1"}, C.Comp{sym = "temperature", ref = "TA1", value = "25", pos = {64, -16}})
+	ni := C.nets_build(&s)
+	tj, ta := ni.pin_net[0][1], ni.pin_net[0][2]
+	testing.expect_value(t, ni.names[tj], "TJ_Q1")
+	testing.expect(t, ni.pin_net[1][0] == ta && ni.units[tj] == "°C" && ni.units[ta] == "°C" && ni.units[ni.pin_net[0][0]] == "", "the units of the nets")
+	testing.expect_value(t, len(ni.open_pins), 1) // C
+	// the open pin's label is drawn, to the right of the part; not with a label of the user's
+	testing.expect(t, len(ni.pin_flags) == 1 && ni.pin_flags[0].name == "TJ_Q1" && ni.pin_flags[0].rot == 0, "the label at TJ")
+	append(&s.flags, C.Flag{name = "hot", pos = {64, 0}})
+	ni = C.nets_build(&s)
+	testing.expect_value(t, ni.names[ni.pin_net[0][1]], "hot")
+	testing.expect_value(t, len(ni.pin_flags), 0)
+
+	testing.expect_value(t, C.fmt_eng(0.5, "°C"), "0.5 °C")
+	for v in ([]string{"25", "25 °C", "25°C", "25C"}) {
+		testing.expect_value(t, C.value_without_unit(v, "°C"), "25")
+		testing.expect_value(t, C.value_with_unit(v, "°C"), "25 °C")
+	}
+	testing.expect_value(t, C.value_with_unit("{tamb}", "°C"), "{tamb} °C")
+	testing.expect_value(t, C.value_with_unit("PWL(0 25 1 85)", "°C"), "PWL(0 25 1 85)")
+	testing.expect_value(t, C.value_with_unit("1k", ""), "1k")
 }
 
 // A run with nothing to draw opens as the table of values; one with a plot, as its plot.

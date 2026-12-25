@@ -80,6 +80,15 @@ flag_fitted :: proc(s: ^Schematic, f: Flag) -> Flag {
 	return g
 }
 
+// The nets of s, its flags and the labels of open pins (Net_Info.pin_flags) laid out: what
+// drawing it needs.
+nets_laid_out :: proc(s: ^Schematic) -> Net_Info {
+	flags_layout(s)
+	ni := nets_build(s, S.net_prefix)
+	for &f in ni.pin_flags do f = flag_fitted(s, f)
+	return ni
+}
+
 // A view with one pixel per schematic unit: the layout is the same at every zoom.
 @(private = "file")
 layout_view :: proc(s: ^Schematic) -> View {

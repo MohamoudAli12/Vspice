@@ -204,7 +204,7 @@ page_schematic :: proc(e: ^Export) {
 	pg := page_new(e, th.s_bg)
 	page_header(e, pg, th.s_text, th.s_ref)
 	r := page_body(pg)
-	flags_layout(&d.sch)
+	ni := nets_laid_out(&d.sch)
 	lo, hi, ok := sch_bounds(&d.sch)
 	if !ok {
 		draw_text("The schematic is empty.", r.x, r.y, th.s_ref, 11)
@@ -214,7 +214,6 @@ page_schematic :: proc(e: ^Export) {
 	w := max(hi.x - lo.x, 64) + 48
 	h := max(hi.y - lo.y, 64) + 48
 	v := View{r = r, c = {r.x + r.w / 2, r.y + r.h / 2}, cam = (lo + hi) / 2, z = min(r.w / w, r.h / h, 2)}
-	ni := nets_build(&d.sch, S.net_prefix)
 	push_clip(r)
 	paint_schematic(d, v, &ni, {}, -1, false)
 	pop_clip()

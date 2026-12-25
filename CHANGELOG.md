@@ -59,6 +59,10 @@ are tagged by year and month, with a letter for each release in the month
   example sheets
 - RthJA in datasheet sheets: the self-heating model then ends at the ambient temperature (`TA`)
   instead of the case (`TC`)
+- *Temperature* part (*Sources*): sets the ambient or case temperature of a self-heating model in
+  °C, without a ground. The junction (`TJ`) has a label of its own, `TJ_Q1`, and temperatures are
+  shown in °C on the schematic, in the tables and in the waveforms
+- Symbols can give a value or a pin a unit (`:unit "°C"`) and a shape its own colour (`:color`)
 - A datasheet sheet is saved with the pictures of its graphs, so the one file opens complete on
   another computer
 - A `.op` run writes every voltage and current on the schematic, with the currents' directions,

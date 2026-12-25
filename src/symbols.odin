@@ -52,6 +52,7 @@ Gfx :: struct {
 	text: string,
 	size: f32,
 	phase: Gfx_Phase,
+	color: Color, // its own colour (:color "#FF7043"); alpha 0: the symbol's
 }
 
 Pin_Def :: struct {
@@ -60,6 +61,7 @@ Pin_Def :: struct {
 	cur:      string,
 	element:  string, // the SPICE element whose current is the pin's ("L{ref}_P" in a transformer)
 	optional: bool, // may be left open: no warning, no open-pin mark (a flip-flop's S, R, QN)
+	unit:     string, // what its voltage stands for ("°C": a thermal pin); "": volts
 }
 
 Sym_Kind :: enum u8 {Part, Ground, Label}
@@ -73,6 +75,7 @@ Vacask_Def :: struct {
 
 Symbol :: struct {
 	name, desc, category, prefix, key, value: string,
+	unit:     string, // written after its value on the schematic ("25 °C")
 	editor:   Value_Editor,
 	models:   []string,
 	kind:     Sym_Kind,
@@ -281,6 +284,7 @@ symbol_from_edn :: proc(m: Edn, src, ctx_in: string) -> (s: Symbol, ok: bool) {
 	s.prefix = str(m, "prefix", "X", s.prefix, base)
 	s.key = strings.clone(edn_str(m, "key"))
 	s.value = str(m, "value", "", s.value, base)
+	s.unit = str(m, "unit", "", s.unit, base)
 	keyword :: proc(m: Edn, k: string, names: [$E]string, base_val: E, ctx: string) -> E {
 		v, has := edn_get(m, k)
 		if !has do return base_val
@@ -340,7 +344,7 @@ symbol_from_edn :: proc(m: Edn, src, ctx_in: string) -> (s: Symbol, ok: bool) {
 	if base != nil && !edn_has(m, "pins") do append(&pins, ..base.pins)
 	if pv, has := edn_get(m, "pins"); has && edn_is_coll(pv) {
 		for p in pv.items {
-			pd := Pin_Def{name = strings.clone(edn_str(p, "name")), cur = strings.clone(edn_str(p, "cur")), element = strings.clone(edn_str(p, "element")), optional = edn_bool(p, "optional")}
+			pd := Pin_Def{name = strings.clone(edn_str(p, "name")), cur = strings.clone(edn_str(p, "cur")), element = strings.clone(edn_str(p, "element")), optional = edn_bool(p, "optional"), unit = strings.clone(edn_str(p, "unit"))}
 			a, aok := at(p, "at")
 			if !aok {
 				config_error(tcat(ctx, ": pin without :at [x y]"))
@@ -351,6 +355,7 @@ symbol_from_edn :: proc(m: Edn, src, ctx_in: string) -> (s: Symbol, ok: bool) {
 		}
 	}
 	s.pins = pins[:]
+	thermal_pins_mark(s.pins)
 	// none written: a mistake; ":pins []" a part without any (a K coupling, named in its value)
 	if len(s.pins) == 0 && !edn_has(m, "pins") {
 		config_error(tcat(ctx, ": no :pins"))
@@ -372,8 +377,16 @@ symbol_from_edn :: proc(m: Edn, src, ctx_in: string) -> (s: Symbol, ok: bool) {
 			text := ""
 			size: f32 = 12
 			phase := Gfx_Phase.Any
+			color: Color
 			for k := rest; k < len(g.items); k += 1 {
 				it := g.items[k]
+				if it.kind == .Keyword && it.s == "color" && k + 1 < len(g.items) {
+					k += 1
+					c, cok := parse_color(g.items[k].s)
+					if cok do color = c
+					else do config_error(tcat(ctx, ": :color \"", g.items[k].s, "\" is not a colour. Correct: \"#FF7043\""))
+					continue
+				}
 				if it.kind == .Keyword && it.s == "phase-on" do phase = .On
 				if it.kind == .Keyword && it.s == "phase-off" do phase = .Off
 				if it.kind == .Keyword && it.s == "fill" do fill = .Line_Color
@@ -409,7 +422,7 @@ symbol_from_edn :: proc(m: Edn, src, ctx_in: string) -> (s: Symbol, ok: bool) {
 				config_error(tcat(ctx, ": unknown graphics item :", kw))
 				continue
 			}
-			gi.phase = phase
+			gi.phase, gi.color = phase, color
 			append(&gfx, gi)
 		}
 	}
@@ -472,6 +485,7 @@ symbol_to_edn :: proc(s: ^Symbol) -> string {
 	q(&b, "prefix", s.prefix)
 	if len(s.key) > 0 do q(&b, "key", s.key)
 	q(&b, "value", s.value, true)
+	q(&b, "unit", s.unit)
 	if s.editor != .Text do fmt.sbprintf(&b, " :editor :%s", VALUE_EDITOR_NAMES[s.editor])
 	switch s.kind {
 	case .Ground: strings.write_string(&b, " :kind :ground")
@@ -508,6 +522,7 @@ symbol_to_edn :: proc(s: ^Symbol) -> string {
 		fmt.sbprintf(&b, " :at [%d %d]", p.at.x, p.at.y)
 		q(&b, "cur", p.cur)
 		q(&b, "element", p.element)
+		q(&b, "unit", p.unit)
 		if p.optional do strings.write_string(&b, " :optional true")
 		strings.write_string(&b, "}")
 	}
@@ -562,8 +577,12 @@ symbol_to_edn :: proc(s: ^Symbol) -> string {
 			edn_quote(&b, g.text)
 			fmt.sbprintf(&b, " :size %s]", n(g.size))
 		}
-		if g.phase != .Any {
+		if g.color[3] > 0 {
 			strings.pop_byte(&b) // the item's "]"
+			fmt.sbprintf(&b, " :color \"%s\"]", color_hex(g.color))
+		}
+		if g.phase != .Any {
+			strings.pop_byte(&b)
 			strings.write_string(&b, " :phase-on]" if g.phase == .On else " :phase-off]")
 		}
 	}

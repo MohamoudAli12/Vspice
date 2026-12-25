@@ -40,6 +40,27 @@ foster_pin :: proc(f: ^Foster) -> string {return "TA" if f.ambient else "TC"}
 // Whether a subcircuit's line (lower case) is a <name>_TH's: its last pins TJ and foster_pin.
 thermal_subckt :: proc(low: string) -> bool {return strings.has_suffix(low, " tj tc") || strings.has_suffix(low, " tj ta")}
 
+thermal_pins :: proc(tj, outer: string) -> bool {return thermal_subckt(tcat(" ", lower(tj), " ", lower(outer)))}
+
+// The unit of a thermal pin or net: its voltage is a temperature, 1 V for 1 °C.
+DEG_C :: "°C"
+
+// The two thermal pins of a self-heating part's symbol (its last ones): in °C, and TJ, whose
+// temperature the part works out itself, may be left open.
+thermal_pins_mark :: proc(pins: []Pin_Def) {
+	n := len(pins)
+	if n < 2 || !thermal_pins(pins[n - 2].name, pins[n - 1].name) do return
+	pins[n - 2].unit, pins[n - 1].unit = DEG_C, DEG_C
+	pins[n - 2].optional = true
+}
+
+// The name of the net at pin k of a part when it has no label: a junction's temperature is
+// V(TJ_Q1) ("": numbered as any other).
+thermal_net_name :: proc(c: ^Comp, sym: ^Symbol, k: int) -> string {
+	p := &sym.pins[k]
+	return tcat("TJ_", c.ref) if p.unit == DEG_C && strings.equal_fold(p.name, "tj") else ""
+}
+
 // The thermal resistance it has, as a sheet's value (false: the other one).
 foster_value :: proc(f: ^Foster, k: Sheet_Value_Kind) -> (f64, bool) {
 	if f.ambient != (k == .Rthja) do return 0, false
@@ -133,7 +154,7 @@ tj_steady :: proc(rth: f64, data: rawptr, power: proc(data: rawptr, tj: f64) -> 
 // drawing kept. "" for any other symbol.
 th_symbol_repinned :: proc(old: ^Symbol, ports: []string) -> string {
 	n := len(ports)
-	if n < 2 || !thermal_subckt(tcat(" ", lower(ports[n - 2]), " ", lower(ports[n - 1]))) do return ""
+	if n < 2 || !thermal_pins(ports[n - 2], ports[n - 1]) do return ""
 	now := strings.to_upper(ports[n - 1], context.temp_allocator)
 	was := "TC" if now == "TA" else "TA"
 	has := false
