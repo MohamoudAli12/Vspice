@@ -1,0 +1,16 @@
+;; Vspice schematic (EDN)
+{:vspice-schematic 1
+ :components [{:symbol "ferrite" :ref "FB1" :value "ferrite" :at [-32 -32] :rot 90}
+              {:symbol "current" :ref "I1" :value "0 AC 1" :at [160 16]}]
+ :wires [[-288 96 -288 -16] [-288 -16 -128 -16] [-48 -16 160 -16] [160 -16 160 16]
+         [160 96 160 128]]
+ :flags [{:name "0" :at [-288 96]}
+         {:name "0" :at [160 128]}]
+ :texts [{:at [-48 160] :text ".ac dec 1000 1k 1000Meg" :directive true}]
+ :waves {:plot "ac" :panes [["V(N001)/I(FB1)"]]}
+ ;; copies of the models and symbols this schematic uses, so that it simulates on any
+ ;; computer with Vspice (used before the models of the computer that opens it; refreshed on every save, keeping
+ ;; the copies; :schematic :embed-models in settings.edn)
+ :embedded {:models [{:name "ferrite" :from "Vspice built-in"
+                      :text ".subckt ferrite A B params: Rdc=0.15 L=1.1u R=800 C=0.58p\nRdc A n {Rdc}\nLb n B {L}\nRp n B {R}\nCp n B {C}\n.ends ferrite"}]
+            :symbols []}}
