@@ -45,10 +45,12 @@ _ :: libc // Windows calls none of it (src/crt.odin)
 //     failed   why a run failed
 //     trace, pane, fft   an expression probed in the schematic
 //     action   a test hook's action, run inside the viewer
+//     theme    the theme picked in the schematic's window or another viewer's
 //     close    the window is no longer wanted (docked, the tab closed, Vspice quits); a viewer
 //              whose stdin ends without it (the schematic's process died) stays open
 //   viewer → schematic
 //     setup    the viewer's traces and panes (wave_save_setup): kept in the schematic's file
+//     theme    the theme picked in the viewer's window
 //     dock     the window was closed: the waveforms go back into the schematic's window
 //     acted    a test hook's action has been run (the schematic's screenshot waits for it)
 
@@ -224,14 +226,6 @@ Wave_Link :: struct {
 
 wave_links: [dynamic]^Wave_Link
 
-// A viewer started before it is wanted, its window hidden: popping the waveforms out hands it
-// the schematic, and it shows at once (no process and window to start then). Started once a
-// schematic has results, again after it is taken; not in the screenshot tests.
-@(private = "file")
-wave_spare: ^Wave_Link
-@(private = "file")
-wave_spare_after: f64 // when one may be started (after a spare that ended by itself: later)
-
 // Viewers of results files (File › Open results): not linked, only waited for when they end.
 @(private = "file")
 viewers_free: [dynamic]os.Process
@@ -319,40 +313,26 @@ link_doc_map :: proc(d: ^Doc, results: bool) -> string {
 	return fmt.tprintf("{{:id %d :path %s :sim %s :sch %s :waves %s :results %v}}", d.id, edn_quoted(d.path), edn_quoted(sim.id if sim != nil else ""), edn_quoted(sch_to_edn(&d.sch)), edn_quoted(doc_waves_save(d)), results)
 }
 
-// A linked viewer process, its window hidden till it has the schematic (doc_id -1 till then).
-@(private = "file")
-wave_link_start :: proc() -> (l: ^Wave_Link, err: string) {
-	p, to, from, e := viewer_start({}, true)
-	if len(e) > 0 do return nil, e
-	l = new(Wave_Link)
-	l.doc_id, l.proc_, l.to, l.from = -1, p, link_writer_start(to), from
-	return l, ""
-}
-
-// Moves d's waveforms into a viewer process: the spare one, else one started now. False (said)
+// Moves d's waveforms into a viewer process, its window hidden till it has them. False (said)
 // when it cannot be started.
 wave_link_open :: proc(d: ^Doc) -> bool {
 	if wave_link_of(d.id) != nil do return true
 	asked := rl.GetTime()
-	l := wave_spare
-	wave_spare = nil
-	if l != nil do log.infof("waveforms into the spare viewer (pid %d)", l.proc_.pid)
-	if l == nil {
-		err: string
-		l, err = wave_link_start()
-		if len(err) > 0 {
-			message("Waveform window", err)
-			return false
-		}
+	p, to, from, err := viewer_start({}, true)
+	if len(err) > 0 {
+		message("Waveform window", err)
+		return false
 	}
-	l.doc_id = d.id
+	l := new(Wave_Link)
+	l.doc_id, l.proc_, l.to, l.from = d.id, p, link_writer_start(to), from
 	l.asked = asked
 	append(&wave_links, l)
 	// where its window goes: beside this one (the viewer places it before it shows)
 	g := window_geometry(main_window())
-	m := link_doc_map(d, d.run.state == .Done)
+	// (a run stopped or failed part-way: what it had written is there to load too)
+	m := link_doc_map(d, d.run.state == .Done || (d.run.state == .Failed && len(d.run.plots) > 0))
 	link_send(l.to, "open", fmt.tprintf("%s :beside [%d %d %d %d]}}", m[:len(m) - 1], g[0], g[1], g[2], g[3]))
-	if d.run.state == .Running do link_send(l.to, "running", link_doc_map(d, false))
+	if d.run.state != .Done do wave_link_run(d) // it goes, was stopped or failed: said there too
 	return true
 }
 
@@ -384,10 +364,6 @@ wave_links_shutdown :: proc() {
 	if len(os.get_env("VSPICE_SCREENSHOT", context.temp_allocator)) > 0 {
 		for l in wave_links do _, _ = os.process_wait(l.proc_, 60 * 1e9)
 	}
-	if wave_spare != nil {
-		append(&wave_links, wave_spare)
-		wave_spare = nil
-	}
 	for l in wave_links do wave_link_close(l)
 	for l in wave_links {
 		_, err := os.process_wait(l.proc_, 2 * 1e9)
@@ -409,39 +385,21 @@ wave_link_run :: proc(d: ^Doc) {
 	}
 }
 
+// The theme picked: every viewer is told (not `from`, where it was picked).
+wave_links_theme :: proc(name: string, from: ^Wave_Link = nil) {
+	for l in wave_links do if l != from do link_send(l.to, "theme", name)
+}
+
+// The theme picked in a viewer's window: its schematic is told, which tells the other viewers.
+viewer_theme_picked :: proc(name: string) {
+	if viewer.linked do link_send(viewer_out(), "theme", name)
+}
+
 // A trace probed in the schematic (new_pane: in a pane of its own): into the waveform viewer,
 // and into its window too when it has one.
 doc_add_trace :: proc(d: ^Doc, expr: string, new_pane: bool) {
 	wave_add_trace(&d.wave, expr, new_pane)
 	if l := wave_link_of(d.id); l != nil do link_send(l.to, "pane" if new_pane else "trace", expr)
-}
-
-// The spare viewer: ended by itself (dropped, another later), or started when a schematic has
-// results to pop out.
-@(private = "file")
-wave_spare_poll :: proc() {
-	now := rl.GetTime()
-	if l := wave_spare; l != nil {
-		if _, err := os.process_wait(l.proc_, 0); err == .Timeout do return
-		log.warnf("the spare waveform viewer (pid %d) ended", l.proc_.pid)
-		wave_link_free(l)
-		wave_spare = nil
-		wave_spare_after = now + 60
-		return
-	}
-	if !S.w_spare_window || viewer.on || now < wave_spare_after do return
-	// the screenshot tests: each viewer's screenshot beside theirs, none from a spare
-	if len(os.get_env("VSPICE_SCREENSHOT", context.temp_allocator)) > 0 do return
-	want := false
-	for d in app.docs do if len(d.run.plots) > 0 && !waves_popped_out(d) do want = true
-	if !want do return
-	l, err := wave_link_start()
-	if len(err) > 0 {
-		log.warnf("spare waveform viewer: %s", err)
-		wave_spare_after = now + 60
-		return
-	}
-	wave_spare = l
 }
 
 // Whether a viewer has written (idle_poller, while asleep): its message is seen within
@@ -458,7 +416,6 @@ wave_links_written :: proc() -> bool {
 // Once a frame: what the viewers said, and which have ended.
 wave_links_poll :: proc() {
 	defer idle_poller = wave_links_written if len(wave_links) > 0 else nil
-	wave_spare_poll()
 	for i := 0; i < len(viewers_free); {
 		if _, err := os.process_wait(viewers_free[i], 0); err == .Timeout {
 			i += 1
@@ -478,7 +435,11 @@ wave_links_poll :: proc() {
 					doc_waves_load(d, payload)
 					wave_mark_dirty(&d.wave)
 				}
+			case "theme":
+				theme_set(payload)
+				wave_links_theme(payload, l)
 			case "dock":
+				if di >= 0 do app.docs[di].waves_docked = true
 				// the waveforms back in this window now, not once its process has ended
 				l.closing = true
 				l.shown = false
@@ -511,6 +472,7 @@ wave_links_poll :: proc() {
 			log.errorf("the waveform viewer of %s stopped (%s)", doc_title(app.docs[di]), why)
 			// not drawn in this process straight away: what crashed the viewer could crash it too
 			app.show_waves = false
+			app.docs[di].waves_docked = true
 			message("Waveform window", fmt.tprintf("The waveform window of %s stopped (%s). The schematic is not affected, and the traces are kept: Waveforms › In their own window opens it again; View › Waveforms shows them in this window.", doc_title(app.docs[di]), why))
 		} else {
 			log.infof("waveform viewer (pid %d) ended", l.proc_.pid)
@@ -520,11 +482,23 @@ wave_links_poll :: proc() {
 	}
 }
 
+// A run of d has something to show: its waveforms are shown (:show-waves), in their own window
+// with :waves-window :own-window, unless they were docked by hand.
+waves_show_run :: proc(d: ^Doc) {
+	if viewer.on || S.show_waves == .Never do return
+	app.show_waves = true
+	if S.waves_window != .Own_Window || d.waves_docked || len(d.run.plots) == 0 || waves_popped_out(d) do return
+	if wave_link_open(d) {
+		wave_link_of(d.id).shown = true // not in the schematic's window for the moment it takes to start
+	} else do d.waves_docked = true // (said once, not after every run)
+}
+
 // The waveforms of d: into a window of their own (a viewer process), or back into the main window.
 toggle_popout :: proc(d: ^Doc) {
 	if l := wave_link_of(d.id); l != nil {
 		wave_link_close(l)
 		app.show_waves = true
+		d.waves_docked = true
 		return
 	}
 	if wave_link_open(d) do status("waveforms in their own window (a process of its own: a crash there leaves the schematic alone); close it to put them back")
@@ -561,7 +535,6 @@ viewer_out_flush :: proc() {
 
 // After a frame: the viewer's window shown once it has something to show (a linked one: the
 // schematic's waveforms, placed beside it), and the schematic told (it drops its waveforms then).
-// A spare viewer stays hidden till it is handed a schematic.
 viewer_show_when_ready :: proc() {
 	if viewer.shown || (viewer.linked && !viewer.opened) do return
 	viewer.shown = true
@@ -585,7 +558,7 @@ viewer_poll :: proc() {
 		viewer.linked = false
 		viewer.waiting = false
 		idle_poller = nil
-		// a spare, never handed a schematic: nothing to keep open
+		// it ended before it sent its waveforms: nothing to keep open
 		if !viewer.opened {
 			app.quit = true
 			return
@@ -597,9 +570,9 @@ viewer_poll :: proc() {
 		return
 	}
 	// the schematic's messages wake this loop (idle_poller); a frame now and then besides, for
-	// the traces to send it (a spare draws none: it only looks whether its schematic has gone)
+	// the traces to send it
 	idle_poller = viewer_stdin_written
-	idle_redraw_at(rl.GetTime() + (0.5 if viewer.opened else 1))
+	idle_redraw_at(rl.GetTime() + 0.5)
 	for {
 		name, payload, ok := link_next(&viewer.rd)
 		if !ok do break
@@ -682,6 +655,7 @@ viewer_message :: proc(name, payload: string) {
 	case "trace": wave_add_trace(&d.wave, payload, false)
 	case "pane": wave_add_trace(&d.wave, payload, true)
 	case "fft": wave_add_fft(&d.wave, payload)
+	case "theme": theme_set(payload)
 	case "action":
 		// the test hook of a crash (in-waves:crash): the schematic's process must outlive it
 		if payload == "crash" {

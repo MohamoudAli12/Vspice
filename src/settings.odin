@@ -44,6 +44,10 @@ LAYOUT_NAMES := [Layout]string{.Waves_Top = "waves-top", .Waves_Right = "waves-r
 Show_Waves :: enum u8 {After_Run, Always, Never}
 SHOW_WAVES_NAMES := [Show_Waves]string{.After_Run = "after-run", .Always = "always", .Never = "never"}
 
+// Where the waveforms of a run show: in the schematic's window, or in one of their own.
+Waves_Window :: enum u8 {Docked, Own_Window}
+WAVES_WINDOW_NAMES := [Waves_Window]string{.Docked = "docked", .Own_Window = "own-window"}
+
 // A .step run in the waveform viewer: every run in one plot (one entry in the analysis list), or
 // each run an entry of its own that shows that run only.
 Step_Runs :: enum u8 {Together, Separate}
@@ -77,6 +81,7 @@ Settings :: struct {
 	layout:           Layout,
 	split:            f32,
 	show_waves:       Show_Waves,
+	waves_window:     Waves_Window,
 	toolbar:          bool,
 	toolbar_items:    [dynamic]Toolbar_Item,
 	editor, terminal: string,
@@ -125,7 +130,6 @@ Settings :: struct {
 	w_grid_style:     string,
 	w_minor_grid:     bool,
 	w_font_size:      f32,
-	w_spare_window:   bool, // a waveform window kept ready, hidden: popping out is instant
 	w_legend:         bool,
 	w_hover_readout:  bool,
 	w_snap:           bool,
@@ -376,6 +380,7 @@ settings_apply :: proc() {
 	s.layout = cfg_enum(LAYOUT_NAMES, Layout.Waves_Top, "ui", "layout")
 	s.split = f32(clampf(cfg_f("ui", "split"), 0.1, 0.9))
 	s.show_waves = cfg_enum(SHOW_WAVES_NAMES, Show_Waves.After_Run, "ui", "show-waves")
+	s.waves_window = cfg_enum(WAVES_WINDOW_NAMES, Waves_Window.Docked, "ui", "waves-window")
 	toolbar_apply(s)
 	s.editor = cfg_s("ui", "editor")
 	s.terminal = cfg_s("ui", "terminal")
@@ -425,7 +430,6 @@ settings_apply :: proc() {
 	s.w_grid_style = cfg_s("waveform", "grid-style")
 	s.w_minor_grid = cfg_b("waveform", "minor-grid")
 	s.w_font_size = f32(clampf(cfg_f("waveform", "font-size"), 6, 40))
-	s.w_spare_window = cfg_b("waveform", "spare-window")
 	s.w_legend = cfg_s("waveform", "legend") != "none"
 	s.w_hover_readout = cfg_b("waveform", "hover-readout")
 	s.w_snap = cfg_b("waveform", "snap-to-trace")

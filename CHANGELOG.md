@@ -70,6 +70,8 @@ are tagged by year and month, with a letter for each release in the month
 - 21 more themes: Catppuccin (Mocha, Macchiato, Frappé, Latte), Tokyo Night, Rosé Pine, Everforest,
   Kanagawa, Ayu, Night Owl, Palenight, VS Code Dark+, Synthwave '84 and One Light; every theme has
   its own schematic, waveform and trace colours
+- `:waves-window :own-window` under `:ui` in settings.edn: a run opens the waveforms in their own
+  window by itself; once docked, they stay docked until Vspice is restarted
 
 ### Changed
 - Schematics, datasheet sheets, symbols and the other EDN files Vspice saves are laid out for
@@ -82,10 +84,10 @@ are tagged by year and month, with a letter for each release in the month
 - *Measurements* is a button next to the analysis selector in the waveform view, no longer an
   entry in its drop-down
 - Waveforms with millions of points are drawn faster, also while the simulation is running
-- The waveform window opens at once: one is kept ready, hidden, once there are results
-  (`:spare-window` under `:waveform` in settings.edn), and it appears placed and drawn; the
-  waveforms stay in the schematic's window till it is on the screen; docking it puts them
-  back at once, without a gap
+- Vspice and its waveform window start faster. The waveform window appears placed and drawn, and
+  popped out by hand the waveforms stay in the schematic's window till it is on the screen;
+  docking it puts them back at once, without a gap
+- A theme picked in the schematic's window or its waveform window changes both
 - `.meas` `TRIG … TARG`: the target's crossings are counted from the start of the run, as the
   trigger's are; a target before the trigger gives a negative time
 - Settings files are updated to the new version (47bdc7a)
@@ -124,7 +126,8 @@ are tagged by year and month, with a letter for each release in the month
 - `.save I(…)` of a transformer on Xyce and VACASK, and of a resistor, capacitor or diode on
   VACASK
 - The waveform window shows a run's results as they are written, as the schematic's window
-  does, and shows the results of schematics with imported models (it showed nothing for them)
+  does, and what a stopped run had written; it shows the results of schematics with imported
+  models too (it showed nothing for them)
 - A large schematic no longer freezes Vspice while its waveform window is busy
 - *Edit Lua…* on a built-in Lua block opens an editable copy of it (the part uses the copy),
   and on a saved schematic opens the block's file from the models folder

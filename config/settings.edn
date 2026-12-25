@@ -17,6 +17,8 @@
   :layout        :waves-top  ; where the waveform pane goes: :waves-top :waves-bottom :waves-left :waves-right
   :split         0.42        ; the waveform pane's share of the window (dragging the divider changes it for now)
   :show-waves    :after-run  ; :always, :after-run (when there is something to show) or :never (View > Waveforms)
+  :waves-window  :docked     ; a run's waveforms: :docked (in the schematic's window) or :own-window (in a window
+                             ; of their own, opened by the run; docked by hand: they stay docked till Vspice restarts)
   ;; the toolbar: true (the standard one), false (none), or its items in order:
   ;;   :new :open :save :undo :redo :wire :ground :label :parts :directive :sim-command
   ;;   :probe :simulator :run, :sep (a separator), a symbol's name ("res", "npn", "JFE2325" …:
@@ -84,7 +86,6 @@
   :grid              true
   :grid-style        :dashed   ; :solid :dashed :dotted
   :minor-grid        false
-  :spare-window      true      ; a hidden waveform window kept ready, so that it opens at once
   :font-size         12
   :legend            :top      ; :top or :none (trace names above each pane)
   :hover-readout     true      ; vertical line and value of the nearest trace under the mouse

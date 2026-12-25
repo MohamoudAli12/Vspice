@@ -17,6 +17,7 @@
 package vspice
 
 import "core:fmt"
+import "core:log"
 import "core:strconv"
 import "core:strings"
 
@@ -274,6 +275,13 @@ theme_apply :: proc() {
 	}
 	if len(themes) > 0 do th = themes[0]
 	titlebar_apply_all()
+}
+
+// The theme picked, in this window or in another process's (wave_link.odin).
+theme_set :: proc(name: string) {
+	pref_put("theme", name)
+	theme_apply()
+	log.infof("theme %s", th.name)
 }
 
 trace_color :: proc(i: int) -> Color {

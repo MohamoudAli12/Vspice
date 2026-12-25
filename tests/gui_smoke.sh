@@ -59,6 +59,28 @@ if command -v ngspice >/dev/null 2>&1; then
 		grep -i "viewer\|crash" "$work/cfg/state/vspice.log" | tail -5
 		exit 1
 	fi
+	# a theme picked in the schematic's window goes to its waveform window, and the other way round
+	run theme "sim/run;trace:V(out);wave/pop-out;menu:View/Theme/Nord;in-waves:menu:View/Theme/Dracula"
+	for t in Nord Dracula; do
+		if [ "$(grep -c "theme $t\$" "$work/cfg/state/vspice.log")" -ne 2 ]; then
+			echo "FAIL: the theme $t was not taken by both the schematic's and the waveform window"
+			grep "theme " "$work/cfg/state/vspice.log" | tail -5
+			exit 1
+		fi
+	done
+	run themeback "menu:View/Theme/Dark"
+	# :waves-window :own-window: a run opens the waveform window by itself (screenshot
+	# ownwindow-waves.png); docked by hand, the next run leaves the waveforms docked
+	mkdir -p "$work/cfg-own"
+	printf '{:ui {:waves-window :own-window}}\n' >"$work/cfg-own/settings.edn"
+	VSPICE_CONFIG_DIR="$work/cfg-own" run ownwindow "sim/run;trace:V(out)"
+	VSPICE_CONFIG_DIR="$work/cfg-own" run owndocked "sim/run;trace:V(out);wave/pop-out;in-waves:wave/pop-out;wait:2;sim/run;wait:2"
+	if [ "$(grep -c "waveform viewer started" "$work/cfg-own/state/vspice.log")" -ne 2 ] || [ ! -f "$work/ownwindow-waves.png" ] ||
+		! grep -q "waveforms back in the schematic's window" "$work/cfg-own/state/vspice.log"; then
+		echo "FAIL: :waves-window :own-window: a run opens the window once, and not again after it was docked"
+		grep "viewer\|waveform" "$work/cfg-own/state/vspice.log" | tail -8
+		exit 1
+	fi
 	# the spectrum of V(out) in a pane of its own
 	run fft "sim/run;trace:V(out);fft:V(out)"
 	# right-click on the plot: the menu with "FFT of V(out)", and in the spectrum pane its settings
@@ -66,7 +88,7 @@ if command -v ngspice >/dev/null 2>&1; then
 	run fftpanemenu "sim/run;trace:V(out);fft:V(out);rclick:0.5,0.36"
 	# double-click on the plot: the marker / cursor menu
 	run dblclick "sim/run;trace:V(out);dblclick:0.5,0.25"
-	shots="start probed popout popout-waves docked crashed fft fftmenu fftpanemenu dblclick"
+	shots="start probed popout popout-waves docked crashed ownwindow ownwindow-waves owndocked fft fftmenu fftpanemenu dblclick"
 else
 	echo "ngspice is not installed: no simulation screenshot"
 	shots="start"
@@ -178,7 +200,15 @@ if command -v ngspice >/dev/null 2>&1; then
 		head -5 <<<"$loaded"
 		exit 1
 	fi
-	shots="$shots stopped"
+	# popped out after it was stopped: the waveform window has what the run had written
+	VSPICE_LOG=debug VSPICE_CONFIG_DIR="$work/cfg-stopped" VSPICE_ACTIONS="wait:1;sim/run;wait:1.5;sim/stop;wait:1;wave/pop-out;wait:2" VSPICE_SCREENSHOT="$work/stopped-popout.png" \
+		timeout 120 "${xvfb[@]}" "$bin" "$work/stopped.edn" >>"$work/log.txt" 2>&1
+	if ! grep -q "(waves) waveform window: .*: 1 plot" "$work/cfg-stopped/state/vspice.log"; then
+		echo "FAIL: a run stopped by hand, then popped out: the waveform window has no results"
+		tail -5 "$work/cfg-stopped/state/vspice.log"
+		exit 1
+	fi
+	shots="$shots stopped stopped-popout-waves"
 fi
 # typed into the picker's search as it opens: the Zener tile with the one model it matches, the
 # table with that search, and a double-click on its row places it

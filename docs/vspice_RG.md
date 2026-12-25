@@ -491,7 +491,8 @@ panes are saved with the schematic.
 **Own window.** *Waveforms › In their own window* (**Ctrl+Shift+W**, or *Pop out* above the
 plots) moves the waveforms into a window of their own. Probing and runs update it, and closing
 it (or *Dock*) puts the waveforms back. `:waveform :pop-out-full-screen true` opens it full
-screen.
+screen. `:ui :waves-window :own-window` opens the window by itself when a run has something to
+show; once you dock it, that schematic's waveforms stay docked until Vspice is restarted.
 
 ### 4.6 Results files
 

@@ -21,6 +21,8 @@ import "core:log"
 import os "core:os"
 import "core:strconv"
 import "core:strings"
+import "core:thread"
+import "core:time"
 
 // Set by make with a leading "v" (-define:VSPICE_VERSION=v2026-11): -define reads values made of
 // digits and dashes as numbers, the "v" keeps it a string. It is stripped here.
@@ -91,15 +93,53 @@ app_settings_changed :: proc() {
 
 config_loaded: bool
 
+startup_tick: time.Tick // the last step's end
+
+// How long each step of the start took, in the debug log.
+startup_step :: proc(what: string) {
+	now := time.tick_now()
+	if startup_tick != {} do log.debugf("start: %s %.1f ms", what, time.duration_milliseconds(time.tick_diff(startup_tick, now)))
+	startup_tick = now
+}
+
 load_config :: proc() {
+	load_settings()
+	load_libraries()
+	config_loaded = true
+}
+
+// What the window needs before it opens.
+load_settings :: proc() {
+	startup_step("")
 	prefs_load()
 	settings_load()
 	themes_load()
 	theme_apply()
+	startup_step("settings, themes")
+}
+
+@(private = "file")
+load_libraries :: proc() {
 	symbols_load()
 	models_load()
 	shortcuts_load()
+}
+
+// The rest of the config read by a thread while the window opens (gui_main: opening it takes the
+// graphics driver longer than reading them). Between the two nothing else of Vspice may run.
+load_libraries_start :: proc() -> ^thread.Thread {
+	return thread.create_and_start(proc() {
+		context.logger = app_logger
+		context.assertion_failure_proc = log_assertion_failure
+		load_libraries()
+	})
+}
+
+load_libraries_wait :: proc(t: ^thread.Thread) {
+	thread.join(t)
+	thread.destroy(t)
 	config_loaded = true
+	startup_step("symbols and models, after the window")
 }
 
 // The config loaded unless it is already (a command run by the MCP server, mcp.odin, in a fork
@@ -143,7 +183,7 @@ main :: proc() {
 	log.debugf("arguments: %v", rest)
 	if len(rest) > 0 && rest[0] == "--waves" {
 		// the waveform viewer, a process of its own (wave_link.odin)
-		load_config()
+		load_settings()
 		viewer.on = true
 		files := make([dynamic]string)
 		for a in rest[1:] {
@@ -163,6 +203,6 @@ main :: proc() {
 	if len(rest) > 0 && cli_main(rest) do return
 	// a mistyped command: an error, not a window (which a script would wait for)
 	if len(rest) > 0 && strings.has_prefix(rest[0], "--") && !file_exists(rest[0]) do cli_usage(tcat("unknown command ", rest[0], " (vspice --help lists them)"))
-	load_config()
+	load_settings()
 	gui_main(rest[:])
 }

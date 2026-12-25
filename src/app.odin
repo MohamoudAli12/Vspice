@@ -74,6 +74,7 @@ Doc :: struct {
 	wave:        Wave_View, // the waveforms of the shown tab (wave_tabs.odin)
 	wave_tabs:   [dynamic]Wave_Tab, // the waveform tabs (none: one); the shown one's view is in wave
 	wave_tab:    int,
+	waves_docked: bool, // docked by hand: a run does not open their own window again (:waves-window)
 	// changed outside Vspice (doc_watch.odin)
 	quit_unsaved: bool, // quitting: "Don't save" was answered for it
 	disk_retried: bool, // its file could not be read: looked at once more
@@ -533,7 +534,7 @@ on_run_done :: proc(d: ^Doc) {
 	}
 	run_results(d)
 	run_status(r)
-	if S.show_waves != .Never do app.show_waves = true
+	waves_show_run(d)
 	// probe straight away, whatever tool was active (placing parts, drawing wires …),
 	// unless the user is in the middle of a drag or a dialog
 	if S.probe_after_run && d.tool != .Probe && d.drag.kind == .None && app.dlg.kind == .None {
@@ -868,10 +869,11 @@ IMPORT_LABELS :: [?]string{"SPICE model…", "Multiple SPICE models…", "Verilo
 IMPORT_ACTIONS :: [?]string{"file/import-model", "file/import-models", "file/import-veriloga", "file/import-lua", "", "file/import-asc", "file/import-netlist"}
 
 pick_theme :: proc(name: string) {
-	pref_put("theme", name)
+	theme_set(name)
 	prefs_save()
 	if len(S.theme) > 0 && S.theme != name do status(tcat("settings.edn sets :ui :theme \"", S.theme, "\" – change it there"), true)
-	theme_apply()
+	if viewer.on do viewer_theme_picked(name)
+	else do wave_links_theme(name)
 }
 
 app_on_settings_changed :: proc() {
@@ -1593,6 +1595,7 @@ auto_ui_scale :: proc() -> f32 {
 
 // ---------------------------------------------------------------------------
 
+// The windows, once load_settings has run (the symbols and models are read here).
 gui_main :: proc(files: []string) {
 	app_settings_changed_hook = app_on_settings_changed
 	flags: rl.ConfigFlags = {.WINDOW_RESIZABLE}
@@ -1612,7 +1615,8 @@ gui_main :: proc(files: []string) {
 	rl.SetTraceLogLevel(.INFO) // its INFO lines go to the log at DEBUG (GPU details for the diagnostics)
 	w, h := i32(1400), i32(900)
 	sized := false // a size saved or asked for (else the default, grown to the screen's scale)
-	if wv, ok := pref_value("window"); ok && edn_is_coll(wv) && len(wv.items) == 2 {
+	// (a waveform viewer has a size of its own: window_place)
+	if wv, ok := pref_value("window"); ok && !viewer.on && edn_is_coll(wv) && len(wv.items) == 2 {
 		w, h = i32(edn_num(wv.items[0])), i32(edn_num(wv.items[1]))
 		sized = true
 	}
@@ -1627,7 +1631,10 @@ gui_main :: proc(files: []string) {
 			}
 		}
 	}
+	libraries := load_libraries_start()
 	rl.InitWindow(max(w, 640), max(h, 400), "Vspice waves" if viewer.on else "Vspice")
+	startup_step("window")
+	load_libraries_wait(libraries)
 	if !rl.IsWindowReady() {
 		// (every raylib call after this needs the window)
 		log.error("cannot open a window: no display, or no OpenGL (the commands of vspice --help work without)")
@@ -1684,6 +1691,7 @@ gui_main :: proc(files: []string) {
 	if len(config_errors) > 0 || len(shortcut_errors) > 0 do app_on_settings_changed()
 	// the first start of a new version: settings, actions, themes the files lack or no longer need
 	if !viewer.on do config_update_check()
+	startup_step("fonts, layout")
 	log.infof("GUI ready: %dx%d window, UI scale %.0f%%, theme %s, %d schematic(s)", rl.GetScreenWidth(), rl.GetScreenHeight(), ui_scale * 100, th.name, len(app.docs))
 	shot := os.get_env("VSPICE_SCREENSHOT", context.allocator)
 	frames := 0
@@ -1709,7 +1717,8 @@ gui_main :: proc(files: []string) {
 		raw_results_poll()
 		if viewer.on {
 			viewer_poll()
-			// a spare viewer, hidden till it is handed a schematic: nothing drawn, its pipe read
+			if !viewer.shown && viewer.opened do startup_step("schematic and results read")
+			// hidden till the schematic's waveforms have come: nothing drawn, its pipe read
 			if viewer.linked && !viewer.opened && !app.quit {
 				free_all(context.temp_allocator)
 				continue
@@ -1733,7 +1742,7 @@ gui_main :: proc(files: []string) {
 				d.run.live_shown = true
 				log.debugf("%s: results shown while it runs", doc_title(d))
 				wave_tabs_new_run(d)
-				if S.show_waves != .Never do app.show_waves = true
+				waves_show_run(d)
 			} else if appeared || changed {
 				d.wave.dirty = true
 				if !appeared do d.wave.grown = true // its plots only have more points
@@ -1769,7 +1778,10 @@ gui_main :: proc(files: []string) {
 		rl.EndDrawing()
 		// a frame that keeps the window from answering (a click in it can be lost): in the debug log
 		if ms := time.duration_milliseconds(time.tick_since(frame_start)); ms > 100 do log.debugf("frame took %.0f ms", ms)
-		if viewer.on do viewer_show_when_ready()
+		if viewer.on {
+			if !viewer.shown do startup_step("first frame")
+			viewer_show_when_ready()
+		}
 		popouts_frame()
 		free_all(context.temp_allocator)
 		frames += 1
