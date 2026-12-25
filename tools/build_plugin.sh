@@ -26,6 +26,7 @@
 # Linux, the BSDs, macOS: clang and ar. Windows: MSVC's cl and lib on PATH (a Developer prompt, or
 # ilammy/msvc-dev-cmd in CI), from Git Bash.
 set -euo pipefail
+[ -z "${VERBOSE:-}" ] || set -x # each command shown (make install, make VERBOSE=1)
 cd "$(dirname "$0")/.."
 
 LUA=src/lua_plugin/lua-5.4.9/src

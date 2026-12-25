@@ -19,7 +19,8 @@
 # NetBSD: GNU make (gmake), curl, clang and the X11 headers, see BSD below.
 #   make              optimised build  -> ./vspice
 #   make debug        debug build      -> ./vspice
-#   make install      build and install to ~/.local/bin (Linux: plus menu entry and icons)
+#   make install      build and install to ~/.local/bin (Linux: plus menu entry and icons), each step shown
+#   make VERBOSE=1    build with each step shown: the compiler's stages and times, the linker's command
 #   make uninstall    remove what install put there
 #   make test         vet + unit tests + command-line tests
 #   make vet          the compiler's checks for unused and shadowed names (all platforms, the BSDs too)
@@ -39,6 +40,9 @@ VERSION  ?= dev-$(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
 VERSION  := $(patsubst dev-unknown,dev,$(VERSION))
 
 ODINFLAGS ?=
+ifneq ($(VERBOSE),)
+ODINFLAGS += -show-timings -show-system-calls
+endif
 # Windows: a GUI program, so no console window opens with it (src/win_console_windows.odin)
 ifeq ($(OS),Windows_NT)
 ODINFLAGS += -subsystem:windows
@@ -107,6 +111,8 @@ build/version: FORCE
 built:
 	@if [ ! -e vspice ] || [ -n "$$(find $(SRC) $(PLUGIN_SRC) -newer vspice)" ]; then \
 		$(MAKE) --no-print-directory vspice; \
+	else \
+		echo "vspice is up to date, nothing to compile"; \
 	fi
 
 debug: $(BUILD_DEP)
@@ -123,11 +129,13 @@ FREEDESKTOP := $(if $(filter Linux FreeBSD OpenBSD NetBSD,$(UNAME)),yes,)
 # $(call install_file,MODE,FROM,TO): the folder made first (the BSDs' install has no -D)
 install_file = mkdir -p "$(dir $(3))" && install -m $(1) "$(2)" "$(3)"
 
+# exported: `built` compiles in a make of its own, and tools/build_plugin.sh reads it
+install: export VERBOSE := 1
 install: built
 	$(call install_file,755,vspice,$(BINDIR)/vspice)
 ifeq ($(FREEDESKTOP),yes)
-	@for f in $(ICONS); do d=$$(dirname $$f); s=$$(basename $$(dirname $$d)); mkdir -p "$$d" && install -m 644 assets/icons/$${s%x*}.png "$$f"; done
-	@mkdir -p build
+	@for f in $(ICONS); do d=$$(dirname $$f); s=$$(basename $$(dirname $$d)); (set -x; mkdir -p "$$d" && install -m 644 assets/icons/$${s%x*}.png "$$f") || exit 1; done
+	mkdir -p build
 	sed 's|^Exec=vspice|Exec=$(BINDIR)/vspice|' assets/vspice.desktop > build/vspice.desktop
 	$(call install_file,644,build/vspice.desktop,$(DESKTOP))
 	@echo "installed the menu entry $(DESKTOP) and icons under $(DATADIR)/icons/hicolor"
