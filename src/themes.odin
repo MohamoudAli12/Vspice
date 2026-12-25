@@ -31,11 +31,14 @@ Theme :: struct {
 	name:   string,
 	dark:   bool,
 	// ui
-	bg, panel, bar, fg, muted, accent, accent_fg, input, border, hover, pressed, sel, warn, ok, err, popup, shadow: Color,
+	bg, panel, bar, fg, muted, accent, accent_fg, input, border, hover, pressed, sel, warn, ok, err, popup,
+		shadow: Color,
 	// schematic
-	s_bg, s_grid, s_grid_major, s_wire, s_symbol, s_symbol_fill, s_pin, s_junction, s_ref, s_value, s_text, s_directive, s_label, s_ground, s_select, s_hover, s_net_highlight, s_op_value, s_op_current, s_select_box, s_placing: Color,
+	s_bg, s_grid, s_grid_major, s_wire, s_symbol, s_symbol_fill, s_pin, s_junction, s_ref, s_value, s_text, s_directive,
+		s_label, s_ground, s_select, s_hover, s_net_highlight, s_op_value, s_op_current, s_select_box, s_placing: Color,
 	// waveform
-	w_bg, w_plot, w_grid, w_axis, w_text, w_cursor1, w_cursor2, w_marker, w_hover, w_zoom_box, w_readout, w_readout_border: Color,
+	w_bg, w_plot, w_grid, w_axis, w_text, w_cursor1, w_cursor2, w_marker, w_hover, w_zoom_box, w_readout,
+		w_readout_border: Color,
 	traces: [dynamic]Color,
 }
 
@@ -57,17 +60,26 @@ theme_fields :: proc(t: ^Theme) -> []Color_Field {
 	add(&f, "ui", "hover", &t.hover); add(&f, "ui", "pressed", &t.pressed); add(&f, "ui", "sel", &t.sel)
 	add(&f, "ui", "warn", &t.warn); add(&f, "ui", "ok", &t.ok); add(&f, "ui", "err", &t.err)
 	add(&f, "ui", "popup", &t.popup); add(&f, "ui", "shadow", &t.shadow)
-	add(&f, "schematic", "bg", &t.s_bg); add(&f, "schematic", "grid", &t.s_grid); add(&f, "schematic", "grid-major", &t.s_grid_major)
-	add(&f, "schematic", "wire", &t.s_wire); add(&f, "schematic", "symbol", &t.s_symbol); add(&f, "schematic", "symbol-fill", &t.s_symbol_fill)
-	add(&f, "schematic", "pin", &t.s_pin); add(&f, "schematic", "junction", &t.s_junction); add(&f, "schematic", "ref", &t.s_ref)
-	add(&f, "schematic", "value", &t.s_value); add(&f, "schematic", "text", &t.s_text); add(&f, "schematic", "directive", &t.s_directive)
-	add(&f, "schematic", "label", &t.s_label); add(&f, "schematic", "ground", &t.s_ground); add(&f, "schematic", "select", &t.s_select)
+	add(&f, "schematic", "bg", &t.s_bg); add(&f, "schematic", "grid", &t.s_grid)
+	add(&f, "schematic", "grid-major", &t.s_grid_major)
+	add(&f, "schematic", "wire", &t.s_wire); add(&f, "schematic", "symbol", &t.s_symbol)
+	add(&f, "schematic", "symbol-fill", &t.s_symbol_fill)
+	add(&f, "schematic", "pin", &t.s_pin); add(&f, "schematic", "junction", &t.s_junction)
+	add(&f, "schematic", "ref", &t.s_ref)
+	add(&f, "schematic", "value", &t.s_value); add(&f, "schematic", "text", &t.s_text)
+	add(&f, "schematic", "directive", &t.s_directive)
+	add(&f, "schematic", "label", &t.s_label); add(&f, "schematic", "ground", &t.s_ground)
+	add(&f, "schematic", "select", &t.s_select)
 	add(&f, "schematic", "hover", &t.s_hover); add(&f, "schematic", "net-highlight", &t.s_net_highlight)
-	add(&f, "schematic", "op-value", &t.s_op_value); add(&f, "schematic", "op-current", &t.s_op_current); add(&f, "schematic", "select-box", &t.s_select_box); add(&f, "schematic", "placing", &t.s_placing)
+	add(&f, "schematic", "op-value", &t.s_op_value); add(&f, "schematic", "op-current", &t.s_op_current)
+	add(&f, "schematic", "select-box", &t.s_select_box); add(&f, "schematic", "placing", &t.s_placing)
 	add(&f, "waveform", "bg", &t.w_bg); add(&f, "waveform", "plot", &t.w_plot); add(&f, "waveform", "grid", &t.w_grid)
-	add(&f, "waveform", "axis", &t.w_axis); add(&f, "waveform", "text", &t.w_text); add(&f, "waveform", "cursor1", &t.w_cursor1)
-	add(&f, "waveform", "cursor2", &t.w_cursor2); add(&f, "waveform", "marker", &t.w_marker); add(&f, "waveform", "hover", &t.w_hover)
-	add(&f, "waveform", "zoom-box", &t.w_zoom_box); add(&f, "waveform", "readout", &t.w_readout); add(&f, "waveform", "readout-border", &t.w_readout_border)
+	add(&f, "waveform", "axis", &t.w_axis); add(&f, "waveform", "text", &t.w_text)
+	add(&f, "waveform", "cursor1", &t.w_cursor1)
+	add(&f, "waveform", "cursor2", &t.w_cursor2); add(&f, "waveform", "marker", &t.w_marker)
+	add(&f, "waveform", "hover", &t.w_hover)
+	add(&f, "waveform", "zoom-box", &t.w_zoom_box); add(&f, "waveform", "readout", &t.w_readout)
+	add(&f, "waveform", "readout-border", &t.w_readout_border)
 	return f[:]
 }
 
@@ -248,7 +260,10 @@ themes_parse :: proc(text, src: string) {
 			}
 		}
 		if len(t.traces) == 0 {
-			append(&t.traces, Color{0x4F, 0xC3, 0xF7, 255}, Color{0xFF, 0x70, 0x43, 255}, Color{0x9C, 0xCC, 0x65, 255}, Color{0xFF, 0xD5, 0x4F, 255}, Color{0xBA, 0x68, 0xC8, 255}, Color{0x4D, 0xB6, 0xAC, 255})
+			append(
+				&t.traces, Color{0x4F, 0xC3, 0xF7, 255}, Color{0xFF, 0x70, 0x43, 255}, Color{0x9C, 0xCC, 0x65, 255},
+				Color{0xFF, 0xD5, 0x4F, 255}, Color{0xBA, 0x68, 0xC8, 255}, Color{0x4D, 0xB6, 0xAC, 255},
+			)
 		}
 		dup := false
 		for x in themes do if x.name == t.name do dup = true

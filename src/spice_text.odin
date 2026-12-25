@@ -224,7 +224,9 @@ inline_comment_at :: proc(l: string) -> int {
 		case quote != 0: if c == quote do quote = 0
 		case c == '"': quote = c
 		case c == ';': return i
-		case c == '$' && (i == 0 || l[i - 1] == ' ' || l[i - 1] == '\t') && (i + 1 == len(l) || l[i + 1] == ' ' || l[i + 1] == '\t'): return i
+		case c == '$' && (i == 0 || l[i - 1] == ' ' || l[i - 1] == '\t') &&
+			(i + 1 == len(l) || l[i + 1] == ' ' || l[i + 1] == '\t'):
+			return i
 		}
 	}
 	return len(l)
@@ -281,7 +283,9 @@ is_number_token :: proc(t: string) -> bool {
 	if !ok do return false
 	// prefix and unit: letters only (µ allowed)
 	for ch in t[i:] {
-		if !((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || ch == 'µ' || ch == 'μ' || ch == '%' || ch == 'Ω') do return false
+		if !((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || ch == 'µ' || ch == 'μ' || ch == '%' || ch == 'Ω') {
+			return false
+		}
 	}
 	return true
 }
@@ -301,7 +305,9 @@ param_with_equals :: proc(rest: string) -> string {
 	sp := strings.index_any(r, " \t")
 	if sp <= 0 || !is_identifier(r[:sp]) do return r
 	name, val := r[:sp], strings.trim_space(r[sp:])
-	if is_number_token(val) || (strings.has_prefix(val, "{") && strings.has_suffix(val, "}")) do return tcat(name, "=", val)
+	if is_number_token(val) || (strings.has_prefix(val, "{") && strings.has_suffix(val, "}")) {
+		return tcat(name, "=", val)
+	}
 	return tcat(name, "={", val, "}")
 }
 
@@ -317,7 +323,9 @@ inline_includes :: proc(text, base_dir: string, depth := 0) -> string {
 		done := false
 		if depth < 4 {
 			if p, body, ok := include_text(l, base_dir); ok {
-				fmt.sbprintf(&b, "* from %s\n%s\n* end of %s", p, inline_includes(body, dir_of(p), depth + 1), base_name(p))
+				fmt.sbprintf(
+					&b, "* from %s\n%s\n* end of %s", p, inline_includes(body, dir_of(p), depth + 1), base_name(p),
+				)
 				done = true
 			}
 		}
@@ -366,7 +374,10 @@ pspice_paren_nodes :: proc(l: string) -> string {
 	if len(t) == 0 || strings.index_byte("eEgGfFhH", t[0]) < 0 do return l
 	if strings.index_any(t, "{=") >= 0 || strings.index_byte(t, '(') < 0 do return l
 	up := upper(t)
-	if strings.contains(up, "TABLE") || strings.contains(up, "VALUE") || strings.contains(up, "LAPLACE") || strings.contains(up, "FREQ") do return l
+	if strings.contains(up, "TABLE") || strings.contains(up, "VALUE") || strings.contains(up, "LAPLACE") ||
+			strings.contains(up, "FREQ") {
+		return l
+	}
 	r, _ := strings.replace_all(t, ",", " ", context.temp_allocator)
 	r, _ = strings.replace_all(r, "(", " ", context.temp_allocator)
 	r, _ = strings.replace_all(r, ")", " ", context.temp_allocator)
@@ -386,7 +397,9 @@ pspice_paren_nodes :: proc(l: string) -> string {
 // e with each name in it (an identifier: not after a letter, digit, '.' or '$') replaced by what
 // repl gives for it (the name itself to keep it). probes_kept: the nodes and parts that V(…) and
 // I(…) name are left as they are (a node may have a parameter's name).
-idents_rewritten :: proc(e: string, repl: proc(w: string, data: rawptr) -> string, data: rawptr, probes_kept := false) -> string {
+idents_rewritten :: proc(
+	e: string, repl: proc(w: string, data: rawptr) -> string, data: rawptr, probes_kept := false,
+) -> string {
 	b := strings.builder_make(context.temp_allocator)
 	paren, probe := 0, -1 // the ( depth, and that of the V(…) or I(…) inside
 	i := 0
@@ -406,7 +419,9 @@ idents_rewritten :: proc(e: string, repl: proc(w: string, data: rawptr) -> strin
 		j := i
 		for j < len(e) && is_ident_char(e[j]) do j += 1
 		w := e[i:j]
-		if probes_kept && j < len(e) && e[j] == '(' && probe < 0 && (lower(w) == "v" || lower(w) == "i") do probe = paren + 1
+		if probes_kept && j < len(e) && e[j] == '(' && probe < 0 && (lower(w) == "v" || lower(w) == "i") {
+			probe = paren + 1
+		}
 		strings.write_string(&b, w if probe >= 0 else repl(w, data))
 		i = j
 	}
@@ -421,7 +436,9 @@ Subckt_Scopes :: [][]string
 // to keep it): on the element, .subckt, .ic and .nodeset lines, outside {…} before the line's
 // first "=" and its PARAMS:, and in every V(…). The names of the elements, the parameters and
 // what else an expression reads stay.
-nodes_rewritten :: proc(text: string, words: []string, repl: proc(w: string, scopes: Subckt_Scopes) -> string) -> string {
+nodes_rewritten :: proc(
+	text: string, words: []string, repl: proc(w: string, scopes: Subckt_Scopes) -> string,
+) -> string {
 	low_all := lower(text)
 	any_word := false
 	for w in words do if strings.contains(low_all, w) do any_word = true
@@ -468,7 +485,9 @@ nodes_rewritten :: proc(text: string, words: []string, repl: proc(w: string, sco
 				case '}': brace = max(0, brace - 1)
 				case '(':
 					paren += 1
-					if vparen < 0 && i > 0 && l[i - 1] | 0x20 == 'v' && (i < 2 || !is_ident_char(l[i - 2])) do vparen = paren
+					if vparen < 0 && i > 0 && l[i - 1] | 0x20 == 'v' && (i < 2 || !is_ident_char(l[i - 2])) {
+						vparen = paren
+					}
 				case ')':
 					if paren == vparen do vparen = -1
 					paren = max(0, paren - 1)
@@ -541,9 +560,15 @@ reserved_params_renamed :: proc(text: string, names: []string, of_subckts: []str
 		case ".subckt":
 			if len(f) < 2 do continue
 			append(&scope, f[1])
-			for n in assigned_names(tl) do if slice.contains(names, n) || slice.contains(of_subckts, n) do defs[tcat(f[1], "|", n)] = true
+			for n in assigned_names(tl) {
+				if slice.contains(names, n) || slice.contains(of_subckts, n) do defs[tcat(f[1], "|", n)] = true
+			}
 		case ".param", ".params":
-			for n in assigned_names(tl) do if slice.contains(names, n) do defs[tcat(scope[len(scope) - 1] if len(scope) > 0 else "", "|", n)] = true
+			for n in assigned_names(tl) {
+				if slice.contains(names, n) {
+					defs[tcat(scope[len(scope) - 1] if len(scope) > 0 else "", "|", n)] = true
+				}
+			}
 		}
 	}
 	if len(defs) == 0 do return text
@@ -648,7 +673,10 @@ assignments :: proc(l: string) -> [][2]int {
 		case '(', '{': depth += 1
 		case ')', '}': depth = max(0, depth - 1)
 		case '=':
-			if depth > 0 || (i + 1 < len(l) && l[i + 1] == '=') || (i > 0 && strings.index_byte("=<>!", l[i - 1]) >= 0) do continue
+			if depth > 0 || (i + 1 < len(l) && l[i + 1] == '=') ||
+					(i > 0 && strings.index_byte("=<>!", l[i - 1]) >= 0) {
+				continue
+			}
 			j := i
 			for j > 0 && (l[j - 1] == ' ' || l[j - 1] == '\t') do j -= 1
 			k := j
@@ -702,10 +730,16 @@ dollar_nodes_renamed :: proc(text: string) -> string {
 		cmd := directive_cmd(t)
 		if cmd == ".control" do control = true
 		if cmd == ".endc" do control = false
-		if li > 0 && !control && len(t) > 0 && t[0] != '*' && (t[0] != '.' || cmd == ".subckt" || cmd == ".ic" || cmd == ".nodeset" || cmd == ".save" || cmd == ".noise") && strings.contains(l, "$") {
+		if li > 0 && !control && len(t) > 0 && t[0] != '*' &&
+				(t[0] != '.' || cmd == ".subckt" || cmd == ".ic" || cmd == ".nodeset" || cmd == ".save" ||
+				cmd == ".noise") &&
+				strings.contains(l, "$") {
 			for i in 0 ..< len(l) {
 				ch := l[i]
-				if ch == '$' && (i == 0 || l[i - 1] == ' ' || l[i - 1] == '\t' || l[i - 1] == '(' || l[i - 1] == ',') && i + 1 < len(l) && is_ident_char(l[i + 1]) do ch = '_'
+				if ch == '$' && (i == 0 || l[i - 1] == ' ' || l[i - 1] == '\t' || l[i - 1] == '(' || l[i - 1] == ',') &&
+						i + 1 < len(l) && is_ident_char(l[i + 1]) {
+					ch = '_'
+				}
 				strings.write_byte(&b, ch)
 			}
 		} else {
@@ -732,7 +766,11 @@ pi_param_added :: proc(text: string) -> string {
 		if depth == 0 && (cmd == ".param" || cmd == ".params") && slice.contains(assigned_names(t), "pi") do return text
 		if used || strings.index_byte(t, '{') < 0 do continue
 		for i := strings.index(t, "pi"); i >= 0; {
-			if (i == 0 || !is_ident_char(t[i - 1])) && (i + 2 >= len(t) || !(is_ident_char(t[i + 2]) || t[i + 2] == '(')) {used = true; break}
+			if (i == 0 || !is_ident_char(t[i - 1])) &&
+					(i + 2 >= len(t) || !(is_ident_char(t[i + 2]) || t[i + 2] == '(')) {
+				used = true
+				break
+			}
 			n := strings.index(t[i + 2:], "pi")
 			i = i + 2 + n if n >= 0 else -1
 		}
@@ -939,7 +977,8 @@ tran_uic :: proc(text: string) -> bool {
 // Whether a card (lower case) is an E or B source with IF() in its expression: a value that
 // jumps (PSpice's logic gates, "E_ABMGATE YINT 0 VALUE {IF(V(A) > 0.5, 1, 0)}").
 if_source_card :: proc(low: string) -> bool {
-	return len(low) > 0 && (low[0] == 'e' || low[0] == 'b') && (strings.contains(low, "if(") || strings.contains(low, "if ("))
+	return len(low) > 0 && (low[0] == 'e' || low[0] == 'b') &&
+		(strings.contains(low, "if(") || strings.contains(low, "if ("))
 }
 
 // The time step that follows the pulses of IF() logic (TI's LMR36503 turns its high side off with a
@@ -985,7 +1024,9 @@ voltage_nodes :: proc(e: string) -> []string {
 		if i > 0 && (is_ident_char(e[i - 1]) || e[i - 1] == '.' || e[i - 1] == '$') do continue
 		close := strings.index_byte(e[i + 2:], ')')
 		if close < 0 do break
-		for a in strings.split(e[i + 2:i + 2 + close], ",", context.temp_allocator) do append(&out, lower(strings.trim_space(a)))
+		for a in strings.split(e[i + 2:i + 2 + close], ",", context.temp_allocator) {
+			append(&out, lower(strings.trim_space(a)))
+		}
 		i += 1 + close
 	}
 	return out[:]
@@ -1015,7 +1056,9 @@ if_loops_delayed :: proc(text: string) -> string {
 	}
 	scopes := make([dynamic]Scope, context.temp_allocator)
 	stack := make([dynamic]int, context.temp_allocator)
-	append(&scopes, Scope{srcs = make([dynamic]Src, context.temp_allocator), caps = make(map[string]bool, 8, context.temp_allocator)})
+	append(&scopes, Scope{
+		srcs = make([dynamic]Src, context.temp_allocator), caps = make(map[string]bool, 8, context.temp_allocator),
+	})
 	append(&stack, 0)
 	for k := 0; k < len(lines); {
 		t := trimmed(lines[k])
@@ -1023,7 +1066,10 @@ if_loops_delayed :: proc(text: string) -> string {
 		m := card_end(lines, k, trimmed)
 		switch {
 		case strings.has_prefix(low, ".subckt"):
-			append(&scopes, Scope{srcs = make([dynamic]Src, context.temp_allocator), caps = make(map[string]bool, 8, context.temp_allocator)})
+			append(&scopes, Scope{
+				srcs = make([dynamic]Src, context.temp_allocator),
+				caps = make(map[string]bool, 8, context.temp_allocator),
+			})
 			append(&stack, len(scopes) - 1)
 		case strings.has_prefix(low, ".ends"):
 			if len(stack) > 1 do pop(&stack)
@@ -1034,8 +1080,12 @@ if_loops_delayed :: proc(text: string) -> string {
 			if len(f) >= 3 && card[0] == 'c' {
 				sc.caps[f[1]] = true
 				sc.caps[f[2]] = true
-			} else if len(f) >= 4 && if_source_card(card) && f[2] == "0" && !strings.contains(f[1], "(") && !(card[0] == 'b' && strings.has_prefix(f[3], "i")) {
-				append(&sc.srcs, Src{line = k, end = m, name = f[0], out = f[1], reads = voltage_nodes(strings.join(f[3:], " ", context.temp_allocator))})
+			} else if len(f) >= 4 && if_source_card(card) && f[2] == "0" && !strings.contains(f[1], "(") &&
+					!(card[0] == 'b' && strings.has_prefix(f[3], "i")) {
+				append(&sc.srcs, Src{
+					line = k, end = m, name = f[0], out = f[1],
+					reads = voltage_nodes(strings.join(f[3:], " ", context.temp_allocator)),
+				})
 			}
 		}
 		k = m
@@ -1106,7 +1156,10 @@ if_optran_added :: proc(text: string, cards: []string) -> string {
 	lines := split_lines(text)
 	for k := len(lines) - 1; k >= 0; k -= 1 {
 		if lower(strings.trim_space(lines[k])) != ".end" do continue
-		return tcat(strings.join(lines[:k], "\n", context.temp_allocator), "\n", block, strings.join(lines[k:], "\n", context.temp_allocator))
+		return tcat(
+			strings.join(lines[:k], "\n", context.temp_allocator), "\n", block,
+			strings.join(lines[k:], "\n", context.temp_allocator),
+		)
 	}
 	return tcat(text, "\n" if !strings.has_suffix(text, "\n") else "", block)
 }
@@ -1144,7 +1197,9 @@ table_pwl :: proc(card: string) -> (string, bool) {
 	for v in vals do if strings.has_prefix(v, "{") do has_param = true
 	if !has_param do return "", false
 	kind := "V" if card[0] | 0x20 == 'e' else "I"
-	return fmt.tprintf("B%s %s %s %s = pwl(%s, %s)", f[0], f[1], f[2], kind, expr, strings.join(vals, ", ", context.temp_allocator)), true
+	return fmt.tprintf(
+		"B%s %s %s %s = pwl(%s, %s)", f[0], f[1], f[2], kind, expr, strings.join(vals, ", ", context.temp_allocator),
+	), true
 }
 
 // An E/G TABLE line ("E1 n+ n- TABLE {expr} (x,y) …", "= ((x,y)…)", "x y x y …"): its words,
@@ -1255,7 +1310,10 @@ braced_area_named :: proc(text: string) -> string {
 		first := 4 if t[0] | 0x20 == 'q' else 3 // the model's place, or later (Q's substrate)
 		for k in first + 1 ..< len(f) {
 			w := f[k]
-			if strings.contains_rune(w, '=') || f[k - 1] == "=" || (k + 1 < len(f) && strings.has_prefix(f[k + 1], "=")) do break
+			if strings.contains_rune(w, '=') || f[k - 1] == "=" ||
+					(k + 1 < len(f) && strings.has_prefix(f[k + 1], "=")) {
+				break
+			}
 			braced := strings.has_prefix(w, "{") && strings.has_suffix(w, "}")
 			if !braced && !(diode && k == first + 1 && is_number_word(w)) do continue
 			// after the model: the word in its place, whatever its name ("1N4148"), or a later one
@@ -1348,7 +1406,9 @@ is_number_word :: proc(w: string) -> bool {
 	if !(c >= '0' && c <= '9') && !(c == '.' && len(w) > 1 && w[1] >= '0' && w[1] <= '9') do return false
 	for i in 1 ..< len(w) {
 		d := w[i]
-		if !(d >= '0' && d <= '9' || d == '.' || d == '+' || d == '-' || d >= 'a' && d <= 'z' || d >= 'A' && d <= 'Z') do return false
+		if !(d >= '0' && d <= '9' || d == '.' || d == '+' || d == '-' || d >= 'a' && d <= 'z' || d >= 'A' && d <= 'Z') {
+			return false
+		}
 	}
 	return true
 }
@@ -1367,7 +1427,10 @@ bsim3_level :: proc(l: string, to: string, only_7 := false) -> string {
 			e := j
 			for e < len(low) && low[e] >= '0' && low[e] <= '9' do e += 1
 			v := low[j:e]
-			if (v == "7" || v == "8" && !only_7) && v != to && (e == len(low) || !is_ident_char(low[e]) && low[e] != '.') do return tcat(l[:j], to, l[e:])
+			if (v == "7" || v == "8" && !only_7) && v != to &&
+					(e == len(low) || !is_ident_char(low[e]) && low[e] != '.') {
+				return tcat(l[:j], to, l[e:])
+			}
 			return l
 		}
 		n := strings.index(low[k + 5:], "level")

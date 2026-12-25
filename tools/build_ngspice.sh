@@ -38,7 +38,8 @@ if ! ls /usr/lib/libdl.* >/dev/null 2>&1; then
 	"$tools/libdl_stub.sh" "$work/stub"
 	export LDFLAGS="${LDFLAGS:-} -L$work/stub"
 fi
-fetch "https://sourceforge.net/projects/ngspice/files/ng-spice-rework/$version/ngspice-$version.tar.gz/download" "$sum" ngspice.tar.gz
+fetch "https://sourceforge.net/projects/ngspice/files/ng-spice-rework/$version/ngspice-$version.tar.gz/download" \
+	"$sum" ngspice.tar.gz
 tar xzf ngspice.tar.gz
 cd "ngspice-$version"
 # no OpenMP: OpenBSD's clang takes -fopenmp but the system has no omp.h, and the tests'

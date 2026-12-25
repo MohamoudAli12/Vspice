@@ -133,7 +133,8 @@ mt_load :: proc() {
 	mt.gen = catalog_gen()
 	add :: proc(r: Catalog_Row, a: mem.Allocator) {
 		x := r
-		x.name = strings.clone(r.name, a); x.key = strings.clone(r.key, a); x.lib = strings.clone(r.lib, a); x.kind = strings.clone(r.kind, a)
+		x.name = strings.clone(r.name, a); x.key = strings.clone(r.key, a); x.lib = strings.clone(r.lib, a)
+		x.kind = strings.clone(r.kind, a)
 		x.symbol = strings.clone(r.symbol, a); x.desc = strings.clone(r.desc, a); x.file = strings.clone(r.file, a)
 		x.sheet = strings.clone(r.sheet, a)
 		x.file_kind = strings.clone(r.file_kind, a); x.file_desc = strings.clone(r.file_desc, a)
@@ -177,7 +178,10 @@ mt_load :: proc() {
 					if ok do continue
 				}
 				if !ok {
-					row = {name = entry_display_name(&e), key = e.name, lib = entry_lib(&e), kind = e.model_type if !e.subckt else "Subcircuit", subckt = e.subckt}
+					row = {
+						name = entry_display_name(&e), key = e.name, lib = entry_lib(&e),
+						kind = e.model_type if !e.subckt else "Subcircuit", subckt = e.subckt,
+					}
 					for &x in row.rating do x = math.nan_f64()
 					row.file_rating = row.rating
 					row.file_kind = row.kind
@@ -186,7 +190,8 @@ mt_load :: proc() {
 					mt.hidden += 1
 					continue
 				}
-				row.file = "this schematic" if e.origin == .Directive else tcat("saved in the schematic (", e.file, ")") if e.origin == .Embedded else row.file
+				row.file = "this schematic" if e.origin == .Directive else
+					tcat("saved in the schematic (", e.file, ")") if e.origin == .Embedded else row.file
 				add(row, a)
 			}
 		}
@@ -210,14 +215,20 @@ mt_load :: proc() {
 @(private = "file")
 mt_update_shown :: proc() {
 	q := lower(strings.trim_space(mt.search))
-	key := tcat(q, "|", mt.kinds[mt.kind] if mt.kind < len(mt.kinds) else "", "|", fmt.tprint(int(mt.sort)), "|", "d" if mt.desc else "a")
+	key := tcat(
+		q, "|", mt.kinds[mt.kind] if mt.kind < len(mt.kinds) else "", "|", fmt.tprint(int(mt.sort)), "|",
+		"d" if mt.desc else "a",
+	)
 	if key == mt.shown_for do return
 	mt.shown_for = strings.clone(key, mt_alloc())
 	clear(&mt.shown)
 	kind := mt.kinds[mt.kind] if mt.kind > 0 && mt.kind < len(mt.kinds) else ""
 	for &r, i in mt.rows {
 		if len(kind) > 0 && r.kind != kind do continue
-		if len(q) > 0 && !strings.contains(lower(r.name), q) && !strings.contains(lower(r.desc), q) && !strings.contains(lower(r.file), q) do continue
+		if len(q) > 0 && !strings.contains(lower(r.name), q) && !strings.contains(lower(r.desc), q) &&
+				!strings.contains(lower(r.file), q) {
+			continue
+		}
 		append(&mt.shown, i)
 	}
 	slice.sort_by(mt.shown[:], proc(a, b: int) -> bool {
@@ -305,7 +316,12 @@ mt_headings :: proc() {
 
 draw_model_table :: proc(d: ^Doc) {
 	dl := &app.dlg
-	if dl.first_frame do log.infof("the model table (%s) in the %s window", mt.title, "parts" if cur_popout != nil && cur_popout.kind == .Parts else "main")
+	if dl.first_frame {
+		log.infof(
+			"the model table (%s) in the %s window", mt.title,
+			"parts" if cur_popout != nil && cur_popout.kind == .Parts else "main",
+		)
+	}
 	if mt.gen != catalog_gen() {
 		// the catalog changed (a model given a kind or ratings, a model imported): copy again
 		sel := mt.sel
@@ -313,11 +329,15 @@ draw_model_table :: proc(d: ^Doc) {
 		sel_c, kind_c := strings.clone(sel, context.temp_allocator), strings.clone(kind, context.temp_allocator)
 		search := strings.clone(mt.search, context.temp_allocator)
 		builtin := mt.builtin
-		place, sym, family, title := mt.place, strings.clone(mt.sym, context.temp_allocator), strings.clone(mt.family, context.temp_allocator), strings.clone(mt.title, context.temp_allocator)
+		place, sym, family, title := mt.place, strings.clone(mt.sym, context.temp_allocator), strings.clone(
+			mt.family, context.temp_allocator,
+		), strings.clone(mt.title, context.temp_allocator)
 		sort, desc := mt.sort, mt.desc
 		mt_reset()
 		mt.place, mt.sort, mt.desc, mt.builtin = place, sort, desc, builtin
-		mt.sym, mt.family, mt.title = strings.clone(sym, mt_alloc()), strings.clone(family, mt_alloc()), strings.clone(title, mt_alloc())
+		mt.sym, mt.family, mt.title = strings.clone(sym, mt_alloc()), strings.clone(
+			family, mt_alloc(),
+		), strings.clone(title, mt_alloc())
 		set_str(&mt.search, search)
 		mt_load()
 		for k, i in mt.kinds do if k == kind_c do mt.kind = i
@@ -327,7 +347,10 @@ draw_model_table :: proc(d: ^Doc) {
 	tr := cut_top(&b, fs(1.1) + 10)
 	back := false
 	if mt.place && (mt.picker || cur_popout != nil) {
-		back = button("mt.back", cut_left(&tr, text_w("Back") + fs() * 2.5 + 12), "Back", tip = "Back to the parts, as you left them (Esc)", icon = .Back)
+		back = button(
+			"mt.back", cut_left(&tr, text_w("Back") + fs() * 2.5 + 12), "Back",
+			tip = "Back to the parts, as you left them (Esc)", icon = .Back,
+		)
 		cut_left(&tr, 10)
 	}
 	text_in(tr, mt.title, th.fg, 0, fs(1.1), 0)
@@ -345,7 +368,16 @@ draw_model_table :: proc(d: ^Doc) {
 			mt.kind = 0
 			mt_load()
 		}
-		if hover(ar) do tooltip(id_of("mt.allkinds.tip"), tcat("Models of other kinds than a ", part_short_name(symbol_find(mt.sym)), "'s (Vspice sorts the models into kinds by their names and descriptions: tick to see one sorted wrongly)") if symbol_find(mt.sym) != nil else "")
+		if hover(ar) {
+			tooltip(
+				id_of("mt.allkinds.tip"),
+				tcat(
+					"Models of other kinds than a ", part_short_name(symbol_find(mt.sym)),
+					"'s (Vspice sorts the models into kinds by their names and descriptions: tick to see one sorted " +
+					"wrongly)",
+				) if symbol_find(mt.sym) != nil else "",
+			)
+		}
 	}
 	live_field("dlg.search", top, &mt.search, "search: name, description, file …")
 	combo("mt.kind", kr, mt.kinds[:], &mt.kind)
@@ -477,7 +509,14 @@ draw_model_table :: proc(d: ^Doc) {
 		}
 	}
 	scroll_end("mt.rows", lr, f32(len(mt.shown)) * ih)
-	if len(mt.shown) == 0 do text_in({lr.x, lr.y + 8, lr.w, fs() * 2}, "No model matches." if len(mt.rows) > 0 else "No models: import a SPICE model file (File › Import › SPICE model…).", th.muted, 1)
+	if len(mt.shown) == 0 {
+		text_in(
+			{lr.x, lr.y + 8, lr.w, fs() * 2},
+			"No model matches." if len(mt.rows) > 0 else
+			"No models: import a SPICE model file (File › Import › SPICE model…).",
+			th.muted, 1,
+		)
+	}
 
 	ed_enter := mt_editor(ed, sel_row)
 
@@ -608,17 +647,31 @@ mt_editor :: proc(r: Rect, row: ^Catalog_Row) -> (enter: bool) {
 	cut_right(&l3, 10)
 	lab(&l3, "Datasheet")
 	text_field("mt.ed.sheet", l3, &mt.ed_sheet, "a PDF file or a https:// link")
-	if button("mt.ed.browse", bb, browse_l, tip = "Pick a datasheet file (Save keeps it for this model)") do datasheet_browse(.Model_Table, mt.ed_sheet, "")
+	if button("mt.ed.browse", bb, browse_l, tip = "Pick a datasheet file (Save keeps it for this model)") {
+		datasheet_browse(.Model_Table, mt.ed_sheet, "")
+	}
 	// (the text being typed counts: it is the field's once the click on Open ends the editing)
 	typed := string(ui.edit_buf[:]) if field_focused("mt.ed.sheet") else mt.ed_sheet
-	if button("mt.ed.open", ob, open_l, len(strings.trim_space(typed)) > 0, tip = "Open the datasheet: a file in your PDF viewer, a link in your browser") {
+	if button(
+		"mt.ed.open", ob, open_l, len(strings.trim_space(typed)) > 0,
+		tip = "Open the datasheet: a file in your PDF viewer, a link in your browser",
+	) {
 		if e := datasheet_open(mt.ed_sheet, ""); len(e) > 0 do status_error(e)
 	}
 	// Save stands out while something is not saved (Place / Use saves it too)
 	dirty := mt_dirty(row) || enter || mt_typing_change()
 	if enter do mt_save(row)
-	else if button("mt.ed.save", sb, save_l, primary = dirty, tip = "Keep these for this model (in model-info.edn; the model file is not changed). Enter in a field, and Place, save them too.") do mt_save(row)
-	if button("mt.ed.reset", rb, reset_l, card(row.mine) > 0, tip = "Forget what you gave this model: the file's kind and ratings, no datasheet") {
+	else if button(
+		"mt.ed.save", sb, save_l, primary = dirty,
+		tip = "Keep these for this model (in model-info.edn; the model file is not changed). Enter in a field, and " +
+		"Place, save them too.",
+	) {
+		mt_save(row)
+	}
+	if button(
+		"mt.ed.reset", rb, reset_l, card(row.mine) > 0,
+		tip = "Forget what you gave this model: the file's kind and ratings, no datasheet",
+	) {
 		if e := model_info_put(row.key, {}); len(e) > 0 do status_error(e)
 		else do status(tcat(row.name, ": the file's values"))
 		mt.ed_key = ""
@@ -630,7 +683,11 @@ mt_editor :: proc(r: Rect, row: ^Catalog_Row) -> (enter: bool) {
 @(private = "file")
 mt_dirty :: proc(row: ^Catalog_Row) -> bool {
 	if mt.ed_kind < len(mt.ed_kinds) && mt.ed_kinds[mt.ed_kind] != row.kind do return true
-	for q in Rating do if q in device_ratings(row.file_kind) && strings.trim_space(mt.ed_val[q]) != rating_text(row.rating[q], q) do return true
+	for q in Rating {
+		if q in device_ratings(row.file_kind) && strings.trim_space(mt.ed_val[q]) != rating_text(row.rating[q], q) {
+			return true
+		}
+	}
 	return strings.trim_space(mt.ed_desc) != row.desc || strings.trim_space(mt.ed_sheet) != row.sheet
 }
 

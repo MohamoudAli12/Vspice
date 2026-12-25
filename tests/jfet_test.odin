@@ -54,14 +54,24 @@ jfet_fit_finds_a_known_model :: proc(t: ^testing.T) {
 		testing.expectf(t, res.err == "" && res.worst < 3, "%q, worst curve %.2f %% RMS", res.err, res.worst)
 		for v in s.values {
 			x, ok := C.jfet_value_y(&s, v)
-			testing.expectf(t, ok && abs(x / C.value_nominal(v) - 1) < 0.05, "%v: datasheet %g, model %g", v.kind, C.value_nominal(v), x)
+			testing.expectf(
+				t, ok && abs(x / C.value_nominal(v) - 1) < 0.05, "%v: datasheet %g, model %g", v.kind,
+				C.value_nominal(v), x,
+			)
 		}
 		s.fitted = true
 		s2, err := C.sheet_from_edn(C.sheet_to_edn(&s))
 		a, b := C.jfet_of(&s), C.jfet_of(&s2)
-		testing.expectf(t, err == "" && s2.fitted && s2.p_type == p && abs(a.vto - b.vto) < 1e-6 && abs(a.gs.cjo / b.gs.cjo - 1) < 1e-6, "the model kept: %q %v", err, b^)
+		testing.expectf(
+			t,
+			err == "" && s2.fitted && s2.p_type == p && abs(a.vto - b.vto) < 1e-6 &&
+			abs(a.gs.cjo / b.gs.cjo - 1) < 1e-6,
+			"the model kept: %q %v", err, b^,
+		)
 		text := C.sheet_lib_text(&s, "t.edn", nil)
-		for want in ([]string{".subckt TEST D G S params: TJ=25", ".subckt TEST_TH D G S TJ TA"}) do testing.expectf(t, strings.contains(text, want), "%s in the library:\n%s", want, text)
+		for want in ([]string{".subckt TEST D G S params: TJ=25", ".subckt TEST_TH D G S TJ TA"}) {
+			testing.expectf(t, strings.contains(text, want), "%s in the library:\n%s", want, text)
+		}
 		e: C.Lib_Entry
 		e.text = strings.clone(text[strings.index(text, ".subckt"):])
 		C.subckt_info(&e, C.split_lines(e.text), 0)
@@ -82,5 +92,8 @@ leakage_rises_by_an_activation_energy :: proc(t: ^testing.T) {
 	res := C.sheet_fit(&s)
 	m := C.jfet_of(&s)
 	hot, hotter := C.leak_i(&m.leak, 15, 100), C.leak_i(&m.leak, 15, 250)
-	testing.expectf(t, res.err == "" && abs(hot / 2e-7 - 1) < 1e-6 && hotter < 1e-3, "%q: %g A at 100 °C, %g A at 250 °C", res.err, hot, hotter)
+	testing.expectf(
+		t, res.err == "" && abs(hot / 2e-7 - 1) < 1e-6 && hotter < 1e-3, "%q: %g A at 100 °C, %g A at 250 °C", res.err,
+		hot, hotter,
+	)
 }

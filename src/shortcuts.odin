@@ -127,13 +127,26 @@ ACTION_INFO := [?]Action_Info {
 	{"file/import-model", "Import a SPICE model file (makes symbols for its subcircuits)", .Global, false},
 	{"file/import-veriloga", "Import a Verilog-A file (.va): a part for each module, run on VACASK", .Global, false},
 	{"file/import-lua", "Import a Lua block (.lua): a part that runs its code on ngspice or VACASK", .Global, false},
-	{"lua/new", "New Lua block: a part whose behaviour is Lua code (its symbol in the symbol editor, inputs left and outputs right; Save writes the code and opens it in your editor)", .Global, false},
+	{
+		"lua/new",
+		"New Lua block: a part whose behaviour is Lua code (its symbol in the symbol editor, inputs left and outputs " +
+		"right; Save writes the code and opens it in your editor)",
+		.Global, false,
+	},
 	{"file/import-models", "Import many SPICE model files at once", .Global, false},
 	{"file/import-asc", "Import an LTspice schematic (.asc) as a schematic", .Global, false},
 	{"file/import-netlist", "Import a SPICE netlist as a schematic", .Global, false},
-	{"file/update-models", "Use your library's versions of the models (and Lua blocks' files) saved in the schematic that differ (as vspice --embed --update)", .Global, false},
+	{
+		"file/update-models",
+		"Use your library's versions of the models (and Lua blocks' files) saved in the schematic that differ (as " +
+		"vspice --embed --update)",
+		.Global, false,
+	},
 	{"symbol/new", "New symbol (the symbol editor)", .Global, false},
-	{"model/datasheet", "A device's model from its datasheet's values and curves (the datasheet model editor)", .Global, false},
+	{
+		"model/datasheet", "A device's model from its datasheet's values and curves (the datasheet model editor)",
+		.Global, false,
+	},
 	{"symbol/edit", "Edit the selected part's symbol", .Schematic, false},
 	{"wave/pop-out", "Waveforms in their own window / back", .Global, false},
 	{"view/full-screen", "Full screen (the waveform window or the main window)", .Global, false},
@@ -261,10 +274,14 @@ apply_keys :: proc(m: Edn, src: string) {
 			if strings.has_prefix(name, "place/") {
 				sym := symbol_find(name[6:])
 				if sym == nil {
-					append(&shortcut_errors, strings.clone(fmt.tprintf("%s: :%s – there is no symbol \"%s\"", src, name, name[6:])))
+					append(&shortcut_errors, strings.clone(
+						fmt.tprintf("%s: :%s – there is no symbol \"%s\"", src, name, name[6:]),
+					))
 					continue
 				}
-				append(&actions, Action{name = strings.clone(name), desc = strings.clone(tcat("Place ", sym.desc)), ctx = .Schematic})
+				append(&actions, Action{
+					name = strings.clone(name), desc = strings.clone(tcat("Place ", sym.desc)), ctx = .Schematic,
+				})
 				a = &actions[len(actions) - 1]
 			} else {
 				append(&shortcut_errors, strings.clone(fmt.tprintf("%s: unknown action :%s", src, name)))
@@ -277,7 +294,10 @@ apply_keys :: proc(m: Edn, src: string) {
 		case .String: append(&keys, v.s)
 		case .Vector, .List: for x in v.items do if x.kind == .String do append(&keys, x.s)
 		case .Nil:
-		case: append(&shortcut_errors, strings.clone(fmt.tprintf("%s: :%s must be \"Key\", [\"Key\" …] or nil", src, name)))
+		case:
+			append(
+				&shortcut_errors, strings.clone(fmt.tprintf("%s: :%s must be \"Key\", [\"Key\" …] or nil", src, name)),
+			)
 		}
 		for k in keys {
 			c, ok := parse_chord(k)
@@ -295,16 +315,23 @@ shortcuts_load :: proc() {
 	for &a in actions do delete(a.keys)
 	clear(&actions)
 	clear(&shortcut_errors)
-	for info in ACTION_INFO do append(&actions, Action{name = info.name, desc = info.desc, ctx = info.ctx, repeat = info.repeat})
+	for info in ACTION_INFO {
+		append(&actions, Action{name = info.name, desc = info.desc, ctx = info.ctx, repeat = info.repeat})
+	}
 	// symbol keys
 	for &s in symbols {
 		if len(s.key) == 0 do continue
 		c, ok := parse_chord(s.key)
 		if !ok {
-			append(&shortcut_errors, strings.clone(fmt.tprintf("%s: symbol \"%s\" – unknown :key \"%s\"", s.source, s.name, s.key)))
+			append(&shortcut_errors, strings.clone(
+				fmt.tprintf("%s: symbol \"%s\" – unknown :key \"%s\"", s.source, s.name, s.key),
+			))
 			continue
 		}
-		a := Action{name = strings.clone(tcat("place/", s.name)), desc = strings.clone(tcat("Place ", s.desc)), ctx = .Schematic}
+		a := Action{
+			name = strings.clone(tcat("place/", s.name)), desc = strings.clone(tcat("Place ", s.desc)),
+			ctx = .Schematic,
+		}
 		append(&a.keys, c)
 		append(&actions, a)
 	}
@@ -321,7 +348,9 @@ shortcuts_load :: proc() {
 			a, b := &actions[i], &actions[j]
 			if a.ctx != b.ctx && a.ctx != .Global && b.ctx != .Global do continue
 			for ka in a.keys do for kb in b.keys do if ka == kb {
-				append(&shortcut_errors, strings.clone(fmt.tprintf("%s is used by both :%s and :%s", chord_name(ka), a.name, b.name)))
+				append(&shortcut_errors, strings.clone(
+					fmt.tprintf("%s is used by both :%s and :%s", chord_name(ka), a.name, b.name),
+				))
 			}
 		}
 	}

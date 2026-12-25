@@ -30,8 +30,13 @@ op_run :: proc(s: ^C.Schematic) -> C.Run {
 	op := C.Plot{name = "Operating Point", npoints = 1}
 	v :: proc(name, unit: string, x: f64) -> C.Vec {return {name = name, unit = unit, re = f64s(x)}}
 	ni := C.nets_build(s)
-	for n in ni.names do if n != "0" do append(&op.vecs, v(C.tcat("v(", C.lower(n), ")"), "V", 0.5 if n == "out" else 1))
-	append(&op.vecs, v("i(v1)", "A", -0.5e-3), v("i(@r1[i])", "A", 0.5e-3), v("v(x1.inner)", "V", 7), v("@m1[gm]", "S", 2e-3))
+	for n in ni.names {
+		if n != "0" do append(&op.vecs, v(C.tcat("v(", C.lower(n), ")"), "V", 0.5 if n == "out" else 1))
+	}
+	append(
+		&op.vecs, v("i(v1)", "A", -0.5e-3), v("i(@r1[i])", "A", 0.5e-3), v("v(x1.inner)", "V", 7),
+		v("@m1[gm]", "S", 2e-3),
+	)
 	append(&r.plots, op)
 	return r
 }
@@ -75,23 +80,34 @@ op_values_of_the_schematic :: proc(t: ^testing.T) {
 @(test)
 thermal_pins_in_celsius :: proc(t: ^testing.T) {
 	setup()
-	C.parse_symbols(`[{:name "q_th" :prefix "Q" :spice "X{ref} {C} {TJ} {TA} q_th" :graphics [[:circle 0 0 4 :fill :color "#FF7043"]]
+	C.parse_symbols(`[{:name "q_th" :prefix "Q" :spice "X{ref} {C} {TJ} {TA} q_th"
+		:graphics [[:circle 0 0 4 :fill :color "#FF7043"]]
 		:pins [{:name "C" :at [0 0]} {:name "TJ" :at [64 0]} {:name "TA" :at [64 32]}]}]`, "test")
 	sym := C.symbol_find("q_th")
-	testing.expect(t, sym.pins[0].unit == "" && sym.pins[1].unit == "°C" && sym.pins[2].unit == "°C", "the units of the pins")
+	testing.expect(
+		t, sym.pins[0].unit == "" && sym.pins[1].unit == "°C" && sym.pins[2].unit == "°C", "the units of the pins",
+	)
 	testing.expect(t, sym.pins[1].optional && !sym.pins[2].optional, "TJ may be open, TA not")
 	written := C.symbol_to_edn(sym)
 	testing.expect(t, strings.contains(written, `:fill :color "#ff7043"]`), written)
 
 	s: C.Schematic
-	append(&s.comps, C.Comp{sym = "q_th", ref = "Q1"}, C.Comp{sym = "temperature", ref = "TA1", value = "25", pos = {64, -16}})
+	append(
+		&s.comps, C.Comp{sym = "q_th", ref = "Q1"},
+		C.Comp{sym = "temperature", ref = "TA1", value = "25", pos = {64, -16}},
+	)
 	ni := C.nets_build(&s)
 	tj, ta := ni.pin_net[0][1], ni.pin_net[0][2]
 	testing.expect_value(t, ni.names[tj], "TJ_Q1")
-	testing.expect(t, ni.pin_net[1][0] == ta && ni.units[tj] == "°C" && ni.units[ta] == "°C" && ni.units[ni.pin_net[0][0]] == "", "the units of the nets")
+	testing.expect(
+		t, ni.pin_net[1][0] == ta && ni.units[tj] == "°C" && ni.units[ta] == "°C" && ni.units[ni.pin_net[0][0]] == "",
+		"the units of the nets",
+	)
 	testing.expect_value(t, len(ni.open_pins), 1) // C
 	// the open pin's label is drawn, to the right of the part; not with a label of the user's
-	testing.expect(t, len(ni.pin_flags) == 1 && ni.pin_flags[0].name == "TJ_Q1" && ni.pin_flags[0].rot == 0, "the label at TJ")
+	testing.expect(
+		t, len(ni.pin_flags) == 1 && ni.pin_flags[0].name == "TJ_Q1" && ni.pin_flags[0].rot == 0, "the label at TJ",
+	)
 	append(&s.flags, C.Flag{name = "hot", pos = {64, 0}})
 	ni = C.nets_build(&s)
 	testing.expect_value(t, ni.names[ni.pin_net[0][1]], "hot")
@@ -156,12 +172,18 @@ pin_current_names :: proc(t: ^testing.T) {
 		for rot in u8(0) ..< 4 do for mirror in ([]bool{false, true}) {
 			c := C.Comp{sym = s.sym, ref = "X", pos = {160, -320}, rot = rot, mirror = mirror}
 			got := C.probe_current_name(&c, C.comp_xf(&c, s.at))
-			testing.expectf(t, got == s.name, "%s at %v, rot %d, mirror %v: %s, not %s", s.sym, s.at, rot, mirror, got, s.name)
+			testing.expectf(
+				t, got == s.name, "%s at %v, rot %d, mirror %v: %s, not %s", s.sym, s.at, rot, mirror, got, s.name,
+			)
 		}
 	}
 	// (only gates, bases and a diode's cathode have one)
 	for &sym in C.symbols do if len(sym.pins) > 2 do for pin, k in sym.pins {
-		if _, bar := C.pin_bar(&sym, k); bar do testing.expectf(t, pin.name == "G" || pin.name == "B" || pin.name == "K", "%s: a bar at pin %s", sym.name, pin.name)
+		if _, bar := C.pin_bar(&sym, k); bar {
+			testing.expectf(
+				t, pin.name == "G" || pin.name == "B" || pin.name == "K", "%s: a bar at pin %s", sym.name, pin.name,
+			)
+		}
 	}
 	testing.expect_value(t, C.probe_current_name(&res, {0, 90}), "I(R1)")
 	unknown := C.Comp{sym = "no such part", ref = "X1"}

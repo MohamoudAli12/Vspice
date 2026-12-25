@@ -67,7 +67,9 @@ decode_text :: proc(data: []u8) -> string {
 asc_import :: proc(data: []u8) -> (s: Schematic, warnings: [dynamic]string, err: string) {
 	text := decode_text(data)
 	warnings = make([dynamic]string, context.temp_allocator)
-	if !strings.has_prefix(strings.trim_space(text), "Version") do return {}, warnings, "not an LTspice schematic (no \"Version\" line)"
+	if !strings.has_prefix(strings.trim_space(text), "Version") {
+		return {}, warnings, "not an LTspice schematic (no \"Version\" line)"
+	}
 	s.comps = make([dynamic]Comp)
 	s.wires = make([dynamic]Wire)
 	s.flags = make([dynamic]Flag)
@@ -104,7 +106,9 @@ asc_import :: proc(data: []u8) -> (s: Schematic, warnings: [dynamic]string, err:
 				// LTspice writes the folder's "\" twice: "PowerProducts\\LT8648S"
 				name, _ := strings.replace_all(f[1], "\\\\", "\\", context.temp_allocator)
 				skipped[name] += 1
-				append(&s.comps, Comp{sym = strings.clone(name), pos = {num(f[2]), num(f[3])}, attrs = make([dynamic]Attr)})
+				append(&s.comps, Comp{
+					sym = strings.clone(name), pos = {num(f[2]), num(f[3])}, attrs = make([dynamic]Attr),
+				})
 				cur = len(s.comps) - 1
 				continue
 			}
@@ -121,7 +125,9 @@ asc_import :: proc(data: []u8) -> (s: Schematic, warnings: [dynamic]string, err:
 				pos = xform_p(pos, q, mirror, {0, ASC_FLIP_H})
 				q, mirror = (q + 2) % 4, !mirror
 			}
-			append(&s.comps, Comp{sym = strings.clone(mapped), pos = pos, rot = q, mirror = mirror, attrs = make([dynamic]Attr)})
+			append(&s.comps, Comp{
+				sym = strings.clone(mapped), pos = pos, rot = q, mirror = mirror, attrs = make([dynamic]Attr),
+			})
 			cur = len(s.comps) - 1
 		case "SYMATTR":
 			if cur < 0 || len(f) < 2 do continue
@@ -180,7 +186,13 @@ asc_import :: proc(data: []u8) -> (s: Schematic, warnings: [dynamic]string, err:
 	names := make([dynamic]string, context.temp_allocator)
 	for k in skipped do append(&names, k)
 	sort_strings(names[:])
-	for k in names do append(&warnings, fmt.tprintf("%d × LTspice symbol \"%s\" is not in Vspice's library: kept as a placeholder, and the circuit does not run until it is replaced", skipped[k], k))
+	for k in names {
+		append(&warnings, fmt.tprintf(
+			"%d × LTspice symbol \"%s\" is not in Vspice's library: kept as a placeholder, and the circuit does not " +
+			"run until it is replaced",
+			skipped[k], k,
+		))
+	}
 	wires_cleanup(&s)
 	return s, warnings, ""
 }
@@ -198,9 +210,15 @@ asc_uopamp_level :: proc(c: ^Comp, model: string, warnings: ^[dynamic]string) {
 	case m == "level.3a" || m == "level.3": set_str(&c.sym, "uopamp3")
 	case m == "level.3b":
 		set_str(&c.sym, "uopamp3")
-		append(warnings, fmt.tprintf("%s: LTspice's universal op-amp %s imported as level 3 (uopamp3), without its delay", who, model))
+		append(warnings, fmt.tprintf(
+			"%s: LTspice's universal op-amp %s imported as level 3 (uopamp3), without its delay", who, model,
+		))
 	case:
 		set_str(&c.sym, "uopamp3")
-		append(warnings, fmt.tprintf("%s: LTspice's universal op-amp %s imported as level 3 (uopamp3), without input capacitance or output resistance", who, model))
+		append(warnings, fmt.tprintf(
+			"%s: LTspice's universal op-amp %s imported as level 3 (uopamp3), without input capacitance or output " +
+			"resistance",
+			who, model,
+		))
 	}
 }

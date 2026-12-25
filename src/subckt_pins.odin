@@ -26,7 +26,9 @@ import "core:strings"
 
 // Fills ports, pins (terminal names) and dev of a subcircuit entry. lines[i] is its .subckt line.
 subckt_info :: proc(e: ^Lib_Entry, lines: []string, i: int) {
-	head := card_words(card_joined(lines[i:card_end(lines, i, proc(l: string) -> string {return strings.trim_space(l)})]))
+	head := card_words(
+		card_joined(lines[i:card_end(lines, i, proc(l: string) -> string {return strings.trim_space(l)})]),
+	)
 	head = head[min(2, len(head)):]
 	ports := make([]string, len(head))
 	for t, k in head do ports[k] = strings.clone(t)
@@ -66,11 +68,15 @@ subckt_info :: proc(e: ^Lib_Entry, lines: []string, i: int) {
 		rest := ""
 		keyed := false
 		// "PINOUT ORDER -IN +IN VCC VEE OUT" (LMH6642), before "pin" takes "OUT ORDER" for names
-		for kw in ([]string{"pinout order", "pinout", "pin_order", "pin order", "pins", "pin", "terminals", "terminal", "nodes", "node"}) {
+		for kw in ([]string{
+			"pinout order", "pinout", "pin_order", "pin order", "pins", "pin", "terminals", "terminal", "nodes", "node",
+		}) {
 			if k := strings.index(low, kw); k >= 0 {
 				// "PINS - D G S", but "PINOUT ORDER -IN +IN …" keeps its "-IN"
 				rest = strings.trim_left(w[k + len(kw):], " \t:")
-				if strings.has_prefix(rest, "- ") || strings.has_prefix(rest, "-\t") || rest == "-" do rest = strings.trim_left(rest[1:], " \t")
+				if strings.has_prefix(rest, "- ") || strings.has_prefix(rest, "-\t") || rest == "-" {
+					rest = strings.trim_left(rest[1:], " \t")
+				}
 				keyed = true
 				break
 			}
@@ -383,7 +389,10 @@ subckt_shape :: proc(e: ^Lib_Entry) -> (sh: Subckt_Shape) {
 	}
 	pairs := make([dynamic]Input_Pair, context.temp_allocator)
 	for a, i in legs do for b in legs[i + 1:] {
-		if a.name == b.name || a.kind != b.kind || a.tail != b.tail || a.drain == b.drain || a.gate == b.gate || !inner(e, a.tail) do continue
+		if a.name == b.name || a.kind != b.kind || a.tail != b.tail || a.drain == b.drain || a.gate == b.gate ||
+				!inner(e, a.tail) {
+			continue
+		}
 		// both direct, or through resistors within a factor of 2 (unequal ones model an offset)
 		if (a.r == 0) != (b.r == 0) || (a.r > 0 && max(a.r, b.r) > 2 * min(a.r, b.r)) do continue
 		append(&pairs, Input_Pair{{a.name, b.name}, {a.gate, b.gate}, {a.drain, b.drain}, a.tail})
@@ -420,7 +429,9 @@ opamp_comment_roles :: proc(comments: []string) -> (roles: [5]string, found: boo
 		}
 		role := ""
 		switch {
-		case strings.contains(low, "non-inverting") || strings.contains(low, "noninverting") || strings.contains(low, "non inverting"): role = "inp"
+		case strings.contains(low, "non-inverting") || strings.contains(low, "noninverting") ||
+			strings.contains(low, "non inverting"):
+			role = "inp"
 		case strings.contains(low, "inverting"): role = "inn"
 		case strings.contains(low, "positive") && strings.contains(low, "supply"): role = "vp"
 		case strings.contains(low, "negative") && strings.contains(low, "supply"): role = "vn"
@@ -448,7 +459,12 @@ mentions_pins :: proc(lines: []string) -> bool {
 		t := strings.trim_space(l)
 		if len(t) == 0 || t[0] != '*' do continue
 		low := lower(t)
-		for w in ([]string{"pinout", "pin order", "pin_order", "pins:", "connections", "inverting", "input", "in+", "+in", "in-", "-in"}) do if strings.contains(low, w) do return true
+		for w in ([]string{
+			"pinout", "pin order", "pin_order", "pins:", "connections", "inverting", "input", "in+", "+in", "in-",
+			"-in",
+		}) {
+			if strings.contains(low, w) do return true
+		}
 	}
 	return false
 }
@@ -545,13 +561,16 @@ opamp_port_roles :: proc(e: ^Lib_Entry, order: [5]string) -> []string {
 				for b in ns do if a != b do link(&near, a, b)
 			}
 		}
-		reach :: proc(near: map[string]map[string]bool, a, b: string) -> bool {return a == b || (a in near && near[a][b])}
+		reach :: proc(
+			near: map[string]map[string]bool, a, b: string,
+		) -> bool {return a == b || (a in near && near[a][b])}
 		pr := pr
 		for &x in pr.gates do x = node_group(&g, x)
 		for &x in pr.drains do x = node_group(&g, x)
 		pr.tail = node_group(&g, pr.tail)
 		// the inputs: one gate each
-		ins := (reach(near, at[0], pr.gates[0]) && reach(near, at[1], pr.gates[1])) || (reach(near, at[0], pr.gates[1]) && reach(near, at[1], pr.gates[0]))
+		ins := (reach(near, at[0], pr.gates[0]) && reach(near, at[1], pr.gates[1])) ||
+			(reach(near, at[0], pr.gates[1]) && reach(near, at[1], pr.gates[0]))
 		if !ins do continue
 		stage := [3]string{pr.tail, pr.drains[0], pr.drains[1]}
 		touches :: proc(near: map[string]map[string]bool, port: string, stage: [3]string) -> bool {
@@ -560,7 +579,10 @@ opamp_port_roles :: proc(e: ^Lib_Entry, order: [5]string) -> []string {
 		}
 		if !touches(near, at[2], stage) || !touches(near, at[3], stage) do continue
 		if touches(near, at[0], stage) || touches(near, at[1], stage) do continue
-		if touches(near, at[4], stage) || reach(near, at[4], pr.gates[0]) || reach(near, at[4], pr.gates[1]) || !used[at[4]] do continue
+		if touches(near, at[4], stage) || reach(near, at[4], pr.gates[0]) || reach(near, at[4], pr.gates[1]) ||
+				!used[at[4]] {
+			continue
+		}
 		names := [5]string{"In+", "In-", "V+", "V-", "Out"}
 		out := make([]string, 5)
 		for r, k in order {
@@ -610,7 +632,8 @@ node_groups_join_series :: proc(g: ^Node_Groups, lines: []string, letters: strin
 }
 
 // The main device of a subcircuit (NMOS, PMOS, NPN, PNP, NJF, PJF, D) from its first
-// transistor and the model that transistor uses (or the source a datasheet's transistor is made of); "" when there is none.
+// transistor and the model that transistor uses (or the source a datasheet's transistor is made of);
+// "" when there is none.
 @(private = "file")
 subckt_device :: proc(text: string, file_models: map[string]string) -> string {
 	types := make(map[string]string, 8, context.temp_allocator)
@@ -671,7 +694,9 @@ pin_role :: proc(s: string) -> string {
 opamp_port :: proc(name: string) -> string {
 	switch sanitize(strings.trim_space(name)) {
 	// "+" and "-" (OPA350's "+ - V+ V- OUT"), "+V" and "-V" (OPA227's "PINOUT ORDER +IN -IN +V -V OUT")
-	case "inp", "pin", "in_p", "ip", "vinp", "pvin", "nonin", "noninv", "non_inv", "ninv", "inplus", "in_plus", "plus", "p": return "inp"
+	case "inp", "pin", "in_p", "ip", "vinp", "pvin", "nonin", "noninv", "non_inv", "ninv", "inplus", "in_plus", "plus",
+		"p":
+		return "inp"
 	case "inn", "nin", "in_n", "im", "vinn", "nvin", "inv", "inm", "inminus", "in_minus", "minus", "n": return "inn"
 	case "out", "vout", "vo", "o", "output", "op_out", "outa": return "out"
 	case "vp", "vcc", "vdd", "vsp", "pvs", "vpos", "v_p", "vplus", "vs_p", "pvcc", "vccp", "vs", "pv": return "vp"
@@ -707,7 +732,12 @@ subckt_pin_map :: proc(e: ^Lib_Entry, sym: ^Symbol, c: ^Comp) -> (order: []int, 
 	explicit := comp_attr(c, "pinmap")
 	if len(explicit) > 0 {
 		names = strings.fields(explicit, context.temp_allocator)
-		if len(names) != n do return nil, fmt.tprintf("the pinmap attribute must name %d pins (one per port of %s: %s)", n, e.name, strings.join(e.ports, " ", context.temp_allocator))
+		if len(names) != n {
+			return nil, fmt.tprintf(
+				"the pinmap attribute must name %d pins (one per port of %s: %s)", n, e.name,
+				strings.join(e.ports, " ", context.temp_allocator),
+			)
+		}
 	}
 	has_role :: proc(sym: ^Symbol, r: string) -> bool {
 		for p in sym.pins do if pin_role(p.name) == r do return true
@@ -721,7 +751,11 @@ subckt_pin_map :: proc(e: ^Lib_Entry, sym: ^Symbol, c: ^Comp) -> (order: []int, 
 		// a pin not taken yet: a name given to two ports ("* 5=C1  6=C1" on a dual transistor)
 		// has a pin each, the second named c1_6 (its place in the port list) by auto_symbol
 		for p, j in sym.pins do if !used[j] && pin_role(p.name) == r {k = j; break}
-		if k < 0 do for p, j in sym.pins do if !used[j] && strings.equal_fold(p.name, fmt.tprintf("%s_%d", t, i + 1)) {k = j; break}
+		if k < 0 {
+			for p, j in sym.pins {
+				if !used[j] && strings.equal_fold(p.name, fmt.tprintf("%s_%d", t, i + 1)) {k = j; break}
+			}
+		}
 		if k < 0 do for p, j in sym.pins do if pin_role(p.name) == r {k = j; break}
 		// a MOSFET's bulk terminal goes to the source when the symbol has no bulk pin
 		if k < 0 && (r == "bulk" || r == "b") && !has_role(sym, "b") && !has_role(sym, "bulk") {
@@ -729,7 +763,9 @@ subckt_pin_map :: proc(e: ^Lib_Entry, sym: ^Symbol, c: ^Comp) -> (order: []int, 
 		}
 		if k < 0 {
 			ok = false
-			if len(explicit) > 0 do return nil, fmt.tprintf("pinmap: \"%s\" is not a pin of the symbol (%s)", t, pin_list(sym))
+			if len(explicit) > 0 {
+				return nil, fmt.tprintf("pinmap: \"%s\" is not a pin of the symbol (%s)", t, pin_list(sym))
+			}
 			break
 		}
 		order[i] = k
@@ -741,7 +777,11 @@ subckt_pin_map :: proc(e: ^Lib_Entry, sym: ^Symbol, c: ^Comp) -> (order: []int, 
 		copy(order, tp)
 		return order, ""
 	}
-	return nil, fmt.tprintf("subcircuit %s has %d ports (%s) and the symbol %d pins (%s); set the attribute pinmap to the symbol pins in port order", e.name, n, strings.join(e.ports, " ", context.temp_allocator), len(sym.pins), pin_list(sym))
+	return nil, fmt.tprintf(
+		"subcircuit %s has %d ports (%s) and the symbol %d pins (%s); set the attribute pinmap to the symbol pins in " +
+		"port order",
+		e.name, n, strings.join(e.ports, " ", context.temp_allocator), len(sym.pins), pin_list(sym),
+	)
 }
 
 @(private = "file")
@@ -762,7 +802,10 @@ comp_subckt :: proc(c: ^Comp, sym: ^Symbol, local: []Lib_Entry) -> ^Lib_Entry {
 	if entry_is_device(e) do return e
 	// a symbol whose own line already calls a subcircuit with as many pins keeps its line
 	t := strings.trim_space(sym.spice)
-	if len(t) > 0 && (t[0] == 'X' || t[0] == 'x') && len(template_pins(sym)) == len(e.ports) && len(comp_attr(c, "pinmap")) == 0 do return nil
+	if len(t) > 0 && (t[0] == 'X' || t[0] == 'x') && len(template_pins(sym)) == len(e.ports) &&
+			len(comp_attr(c, "pinmap")) == 0 {
+		return nil
+	}
 	return e
 }
 
@@ -780,7 +823,11 @@ entry_fits_symbol :: proc(e: ^Lib_Entry, sym: ^Symbol) -> bool {
 		for k in sym.models do if e.model_type == k do return true
 		return false
 	}
-	for k in sym.models do if e.dev == k || (k == "VDMOS" && (e.dev == "NMOS" || e.dev == "PMOS") && sym_dev_matches(sym, e.dev)) do return true
+	for k in sym.models {
+		if e.dev == k || (k == "VDMOS" && (e.dev == "NMOS" || e.dev == "PMOS") && sym_dev_matches(sym, e.dev)) {
+			return true
+		}
+	}
 	return len(sym.models) == 0 && len(e.ports) == (sym.pin_count if sym.stub else len(sym.pins))
 }
 

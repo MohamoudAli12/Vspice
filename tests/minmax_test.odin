@@ -54,7 +54,10 @@ minmax_ranges :: proc(t: ^testing.T) {
 		if k % 4 == 0 do j = min(i + rand.int_max(40), N) // short ranges too
 		lo, hi, ok := C.minmax_range(&m, ys, i, j)
 		wlo, whi, wok := scan(ys, i, j)
-		testing.expectf(t, ok == wok && (!ok || (lo == wlo && hi == whi)), "[%d, %d): got %v %v %v, want %v %v %v", i, j, lo, hi, ok, wlo, whi, wok)
+		testing.expectf(
+			t, ok == wok && (!ok || (lo == wlo && hi == whi)), "[%d, %d): got %v %v %v, want %v %v %v", i, j, lo, hi,
+			ok, wlo, whi, wok,
+		)
 	}
 	_, _, ok := C.minmax_range(&m, ys, 30_010, 30_090)
 	testing.expect(t, !ok, "a range of NaN only has no min and max")
@@ -85,7 +88,11 @@ minmax_ranges :: proc(t: ^testing.T) {
 	testing.expect(t, good, "series_resize keeps the values")
 	delete(s)
 
-	testing.expect(t, C.lower_bound([]f64{1, 2, 2, 3}, 2) == 1 && C.lower_bound([]f64{1, 2}, 5) == 2 && C.lower_bound([]f64{1, 2}, 0) == 0)
+	testing.expect(
+		t,
+		C.lower_bound([]f64{1, 2, 2, 3}, 2) == 1 && C.lower_bound([]f64{1, 2}, 5) == 2 &&
+		C.lower_bound([]f64{1, 2}, 0) == 0,
+	)
 }
 
 // A plot read in full: time and V(a) (its vectors in the temp allocator).

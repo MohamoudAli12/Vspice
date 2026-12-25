@@ -38,14 +38,18 @@ Step_Value :: struct {
 
 STEP_MAX :: 500
 
-STEP_CORRECT :: "Correct: .step param R list 1k 2k 4.7k, .step param R 1k 10k 1k, .step dec param R 1k 100k 5 or .step temp list -40 25 85"
+STEP_CORRECT :: "Correct: .step param R list 1k 2k 4.7k, .step param R 1k 10k 1k, .step dec param R 1k 100k 5 or " +
+	".step temp list -40 25 85"
 
 // The number of values of so many steps, or an error when there are too many (compared before the
 // conversion: 1e60 is no int; written so that a NaN is an error too).
 @(private = "file")
 step_count :: proc(steps: f64) -> (count: int, err: string) {
 	n := math.floor(steps + 1e-9) + 1
-	if !(n <= STEP_MAX) do return 0, fmt.tprintf("%.0f values, more than the %d allowed. %s", n, STEP_MAX, STEP_CORRECT) if n < 1e15 else fmt.tprintf("more than the %d values allowed. %s", STEP_MAX, STEP_CORRECT)
+	if !(n <= STEP_MAX) {
+		return 0, fmt.tprintf("%.0f values, more than the %d allowed. %s", n, STEP_MAX, STEP_CORRECT) if n < 1e15 else
+			fmt.tprintf("more than the %d values allowed. %s", STEP_MAX, STEP_CORRECT)
+	}
 	return int(n), ""
 }
 
@@ -64,21 +68,35 @@ step_values :: proc(args: string) -> (vals: [dynamic]Step_Value, err: string) {
 		name, t = "temp", t[1:]
 		if len(t) < 2 do return nil, fmt.tprintf("needs the temperatures. %s", STEP_CORRECT)
 	} else {
-		if len(t) < 4 || lower(t[0]) != "param" do return nil, fmt.tprintf("needs param, a name and the values (or temp and the temperatures). %s", STEP_CORRECT)
+		if len(t) < 4 || lower(t[0]) != "param" {
+			return nil, fmt.tprintf(
+				"needs param, a name and the values (or temp and the temperatures). %s", STEP_CORRECT,
+			)
+		}
 		name, t = t[1], t[2:]
-		if !is_identifier(name) || (name[0] >= '0' && name[0] <= '9') do return nil, fmt.tprintf("\"%s\" is not a parameter name. %s", name, STEP_CORRECT)
+		if !is_identifier(name) || (name[0] >= '0' && name[0] <= '9') {
+			return nil, fmt.tprintf("\"%s\" is not a parameter name. %s", name, STEP_CORRECT)
+		}
 	}
 	vals = make([dynamic]Step_Value, context.temp_allocator)
 	value :: proc(name, v: string, temp: bool) -> Step_Value {
 		return {label = tcat(name, "=", v), assign = tcat(name, "=", v), temp = v if temp else ""}
 	}
 	if per != 0 {
-		if len(t) != 3 do return vals, fmt.tprintf("needs a start, a stop and the points per %s. %s", "decade" if per == 10 else "octave", STEP_CORRECT)
+		if len(t) != 3 {
+			return vals, fmt.tprintf(
+				"needs a start, a stop and the points per %s. %s", "decade" if per == 10 else "octave", STEP_CORRECT,
+			)
+		}
 		start, ok1 := parse_eng(t[0])
 		stop, ok2 := parse_eng(t[1])
 		n, ok3 := parse_eng(t[2])
-		if !ok1 || !ok2 || !ok3 do return vals, fmt.tprintf("\"%s %s %s\" are not numbers. %s", t[0], t[1], t[2], STEP_CORRECT)
-		if start <= 0 || stop < start || n < 1 do return vals, fmt.tprintf("needs 0 < start <= stop and at least 1 point. %s", STEP_CORRECT)
+		if !ok1 || !ok2 || !ok3 {
+			return vals, fmt.tprintf("\"%s %s %s\" are not numbers. %s", t[0], t[1], t[2], STEP_CORRECT)
+		}
+		if start <= 0 || stop < start || n < 1 {
+			return vals, fmt.tprintf("needs 0 < start <= stop and at least 1 point. %s", STEP_CORRECT)
+		}
 		count, cerr := step_count(math.log(stop / start, per) * n)
 		if len(cerr) > 0 do return vals, cerr
 		for i in 0 ..< count do append(&vals, value(name, fmt.tprintf("%.6g", start * math.pow(per, f64(i) / n)), temp))
@@ -95,7 +113,9 @@ step_values :: proc(args: string) -> (vals: [dynamic]Step_Value, err: string) {
 	start, ok1 := parse_eng(t[0])
 	stop, ok2 := parse_eng(t[1])
 	incr, ok3 := parse_eng(t[2])
-	if !ok1 || !ok2 || !ok3 do return vals, fmt.tprintf("\"%s %s %s\" are not numbers. %s", t[0], t[1], t[2], STEP_CORRECT)
+	if !ok1 || !ok2 || !ok3 {
+		return vals, fmt.tprintf("\"%s %s %s\" are not numbers. %s", t[0], t[1], t[2], STEP_CORRECT)
+	}
 	if incr == 0 do return vals, fmt.tprintf("the increment is 0. %s", STEP_CORRECT)
 	steps := (stop - start) / incr
 	if steps < 0 do return vals, fmt.tprintf("stop is on the other side of start for this increment. %s", STEP_CORRECT)

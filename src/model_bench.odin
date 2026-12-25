@@ -38,7 +38,11 @@ bench_run :: proc(sim: ^Simulator_Def, dir, lib: string, lines: []string, exprs:
 	// one part: a schematic needs one (a resistor across ground)
 	r := Comp{sym = strings.clone("res"), ref = strings.clone("R99"), value = strings.clone("1k"), pos = {0, 0}}
 	append(&s.comps, r)
-	if sym := symbol_find("res"); sym != nil do for i in 0 ..< len(sym.pins) do append(&s.flags, Flag{name = strings.clone("0"), pos = comp_pin(&s.comps[0], sym, i)})
+	if sym := symbol_find("res"); sym != nil {
+		for i in 0 ..< len(sym.pins) {
+			append(&s.flags, Flag{name = strings.clone("0"), pos = comp_pin(&s.comps[0], sym, i)})
+		}
+	}
 	b := strings.builder_make(context.temp_allocator)
 	strings.write_string(&b, tcat(".include \"", lib, "\"\n"))
 	for l in lines {
@@ -139,7 +143,10 @@ check_row :: proc(rows: ^[dynamic]Check_Row, sim, what: string, out: Bench_Out, 
 }
 
 // A sweep's first result (sg: its sign) against Vspice's y at each point.
-check_sweep :: proc(rows: ^[dynamic]Check_Row, sim, what: string, out: Bench_Out, sg: f64, data: rawptr, y: proc(data: rawptr, x: f64) -> f64, floor_rel := 1e-4) {
+check_sweep :: proc(
+	rows: ^[dynamic]Check_Row, sim, what: string, out: Bench_Out, sg: f64, data: rawptr,
+	y: proc(data: rawptr, x: f64) -> f64, floor_rel := 1e-4,
+) {
 	want := make([]f64, len(out.x), context.temp_allocator)
 	got := make([]f64, len(out.x), context.temp_allocator)
 	for x, i in out.x {
@@ -170,7 +177,8 @@ bench_one :: proc(out: Bench_Out, k := 0) -> f64 {
 // case (or ambient) at tc, here 25 °C.
 check_tj :: proc(
 	rows: ^[dynamic]Check_Row, sim: Check_Sim, lib: string, rth: f64, data: rawptr, volts: []f64,
-	set: proc(data: rawptr, p, v: f64) -> bool, power: proc(data: rawptr, tj: f64) -> f64, lines: proc(data: rawptr) -> [dynamic]string,
+	set: proc(data: rawptr, p, v: f64) -> bool, power: proc(data: rawptr, tj: f64) -> f64,
+	lines: proc(data: rawptr) -> [dynamic]string,
 ) {
 	for rise in ([]f64{50, 20, 5}) do for v in volts {
 		if !set(data, rise / max(rth, 1e-3), v) do continue
@@ -180,7 +188,10 @@ check_tj :: proc(
 		all := lines(data)
 		append(&all, "VTC tc 0 25", ".op")
 		out := bench_run(sim.def, sim.dir, lib, all[:], {"V(tj)"})
-		check_row(rows, sim.def.name, fmt.tprintf("self-heating Tj (%.6g °C)", math.round(tj)), out, abs(bench_one(out) - tj), "°C")
+		check_row(
+			rows, sim.def.name, fmt.tprintf("self-heating Tj (%.6g °C)", math.round(tj)), out, abs(bench_one(out) - tj),
+			"°C",
+		)
 		return
 	}
 	append(rows, Check_Row{sim = sim.def.name, what = "self-heating Tj", fail = "runs away at every power tried"})
@@ -188,7 +199,10 @@ check_tj :: proc(
 
 // The same of a field-effect transistor (its pins D G S TJ TC) with the drain current id of model
 // m, at a drain voltage up to vd_top and a gate voltage up to vg_top.
-check_fet_tj :: proc(rows: ^[dynamic]Check_Row, sim: Check_Sim, lib, name: string, f: ^Fet, rth, vd_top, vg_top, sg: f64, m: rawptr, id: proc(m: rawptr, vg, vd, tj: f64) -> f64) {
+check_fet_tj :: proc(
+	rows: ^[dynamic]Check_Row, sim: Check_Sim, lib, name: string, f: ^Fet, rth, vd_top, vg_top, sg: f64, m: rawptr,
+	id: proc(m: rawptr, vg, vd, tj: f64) -> f64,
+) {
 	Bias :: struct {
 		f:                  ^Fet,
 		name:               string,
@@ -207,7 +221,10 @@ check_fet_tj :: proc(rows: ^[dynamic]Check_Row, sim: Check_Sim, lib, name: strin
 	}, proc(data: rawptr) -> [dynamic]string {
 		b := (^Bias)(data)
 		l := make([dynamic]string, context.temp_allocator)
-		append(&l, fmt.tprintf("VD d 0 %.6g", b.sg * b.vd), fmt.tprintf("VG g 0 %.6g", b.sg * b.vg), tcat("X1 d g 0 tj tc ", b.name, "_TH"))
+		append(
+			&l, fmt.tprintf("VD d 0 %.6g", b.sg * b.vd), fmt.tprintf("VG g 0 %.6g", b.sg * b.vg),
+			tcat("X1 d g 0 tj tc ", b.name, "_TH"),
+		)
 		return l
 	})
 }
@@ -238,7 +255,9 @@ check_sims :: proc(rows: ^[dynamic]Check_Row, lib, work: string) -> []Check_Sim 
 // (diode_recovery). part: the part's line, its anode at node a and its cathode at ground (sg
 // -1: the other way round); lib: its library without its capacitances, whose charge is not in
 // Qrr. A source drives the current; the recovered diode is clamped at 1 V of reverse voltage.
-check_recovery :: proc(rows: ^[dynamic]Check_Row, sim: Check_Sim, lib, part: string, d: ^Pn_Diode, test: Recovery_Test, sg := 1.0) {
+check_recovery :: proc(
+	rows: ^[dynamic]Check_Row, sim: Check_Sim, lib, part: string, d: ^Pn_Diode, test: Recovery_Test, sg := 1.0,
+) {
 	q, trr, irm := diode_recovery(d.tt, d.tm, test)
 	if q <= 0 || trr <= 0 do return
 	ramp := test.didt > 0
@@ -247,7 +266,8 @@ check_recovery :: proc(rows: ^[dynamic]Check_Row, sim: Check_Sim, lib, part: str
 	t1 := trr / 10
 	tz := t1 + test.if_ / test.didt if ramp else t1
 	stop := tz + 4 * trr
-	last := fmt.tprintf("%.9g %.9g", stop, -sg * test.didt * (stop - tz)) if ramp else fmt.tprintf("%.9g %.9g", t1 + step, -sg * test.ir)
+	last := fmt.tprintf("%.9g %.9g", stop, -sg * test.didt * (stop - tz)) if ramp else
+		fmt.tprintf("%.9g %.9g", t1 + step, -sg * test.ir)
 	v :: proc(x: f64) -> string {return fmt.tprintf("%.9g", x)}
 	lines := []string {
 		tcat("IT 0 a PWL(0 ", v(sg * test.if_), " ", v(t1), " ", v(sg * test.if_), " ", last, ")"),

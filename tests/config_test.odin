@@ -160,7 +160,12 @@ config_themes :: proc(t: ^testing.T) {
 	testing.expect_value(t, keys_of(cs), `+"Nord" -"Retro"`)
 	out, err := C.config_apply(.Themes, user, def, cs[:], {"Dark", "Retro"})
 	testing.expect_value(t, err, "")
-	testing.expect(t, strings.contains(out, `{:name "Dark" :bg "#111"}`) && strings.contains(out, `"Mine"`) && strings.contains(out, `{:name "Nord" :bg "#123"}`), out)
+	testing.expect(
+		t,
+		strings.contains(out, `{:name "Dark" :bg "#111"}`) && strings.contains(out, `"Mine"`) &&
+		strings.contains(out, `{:name "Nord" :bg "#123"}`),
+		out,
+	)
 	testing.expect(t, !strings.contains(out, "Retro"), out)
 	// with nothing recorded of the previous version, no theme is taken for a removed one
 	cs2, _ := C.config_changes(.Themes, user, def, {"Dark", "Nord"})

@@ -60,7 +60,8 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libx11-dev xvfb xauth libgl1-mesa-dri fonts-dejavu-core bison flex
+          sudo apt-get install -y --no-install-recommends libx11-dev xvfb xauth \
+            libgl1-mesa-dri fonts-dejavu-core bison flex
 
       - name: Set up MSVC
         if: runner.os == 'Windows'
@@ -80,7 +81,8 @@ jobs:
       - name: Unit tests
         run: |
           mkdir -p build
-          VSPICE_CONFIG_DIR="$PWD/build/testcfg" odin test tests -define:ODIN_TEST_THREADS=1 -define:ODIN_TEST_TRACK_MEMORY=false -out:"build/vspice-tests$EXE"
+          VSPICE_CONFIG_DIR="$PWD/build/testcfg" odin test tests -define:ODIN_TEST_THREADS=1 \
+            -define:ODIN_TEST_TRACK_MEMORY=false -out:"build/vspice-tests$EXE"
 
       - name: Build
         if: runner.os == 'Linux'
@@ -91,7 +93,9 @@ jobs:
       # its icon in Explorer (assets/vspice.rc -> assets/vspice.ico, compiled with rc.exe).
       - name: Build (Windows)
         if: runner.os == 'Windows'
-        run: odin build src -out:vspice.exe -o:speed -subsystem:windows -resource:assets/vspice.rc -define:VSPICE_VERSION="v$VERSION"
+        run: >-
+          odin build src -out:vspice.exe -o:speed -subsystem:windows -resource:assets/vspice.rc
+          -define:VSPICE_VERSION="v$VERSION"
 
       - name: Build (macOS universal)
         if: runner.os == 'macOS'
@@ -173,7 +177,9 @@ jobs:
             os: freebsd
             version: "15.1"
             # the X11 libraries and headers raylib is built with (the others have X11 in the system)
-            install: sudo pkg install -y git gmake bash curl bison flex llvm19 libX11 libXrandr libXinerama libXcursor libXi libXext xorgproto
+            install: >-
+              sudo pkg install -y git gmake bash curl bison flex llvm19
+              libX11 libXrandr libXinerama libXcursor libXi libXext xorgproto
           - name: openbsd-x86_64
             os: openbsd
             # 7.8 or later: Odin dev-2026-12 links stdout through __stdout, which 7.8 brought
@@ -222,7 +228,8 @@ jobs:
       # checkout, so it is not copied back and forth
       - name: Build Odin
         run: |
-          git -c advice.detachedHead=false clone --quiet --depth 1 --branch "${{ matrix.odin || env.ODIN_RELEASE }}" https://github.com/odin-lang/Odin "$HOME/odin"
+          git -c advice.detachedHead=false clone --quiet --depth 1 --branch "${{ matrix.odin || env.ODIN_RELEASE }}" \
+            https://github.com/odin-lang/Odin "$HOME/odin"
           cd "$HOME/odin"
           ./build_odin.sh release
           ./odin version

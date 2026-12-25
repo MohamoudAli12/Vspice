@@ -201,7 +201,11 @@ comp_pin :: proc(c: ^Comp, s: ^Symbol, i: int) -> P {return xform_p(c.pos, c.rot
 // A part whose symbol Vspice does not have (an LTspice chip, a symbol from elsewhere): the
 // circuit cannot be simulated without it.
 unknown_symbol_error :: proc(c: ^Comp) -> string {
-	return fmt.tprintf("%s: unknown symbol \"%s\": Vspice has no symbol of that name, so the circuit cannot run with it. Correct: replace the part with one of Vspice's (Parts…), or make the symbol (Place › New symbol…)", c.ref, c.sym)
+	return fmt.tprintf(
+		"%s: unknown symbol \"%s\": Vspice has no symbol of that name, so the circuit cannot run with it. Correct: " +
+		"replace the part with one of Vspice's (Parts…), or make the symbol (Place › New symbol…)",
+		c.ref, c.sym,
+	)
 }
 
 // The box of a part with no symbol: its "? name" label (as sch_view draws it), so it can be
@@ -394,10 +398,14 @@ nets_build :: proc(s: ^Schematic, net_prefix := "N") -> Net_Info {
 		if old, ok := root_name[r]; ok {
 			if !strings.equal_fold(old, name) {
 				if old == "0" || name == "0" {
-					append(&ni.warnings, fmt.tprintf("net label \"%s\" is connected to ground", name if old == "0" else old))
+					append(&ni.warnings, fmt.tprintf(
+						"net label \"%s\" is connected to ground", name if old == "0" else old,
+					))
 					root_name[r] = "0"
 				} else {
-					append(&ni.warnings, fmt.tprintf("one net has two names: \"%s\" and \"%s\" (\"%s\" is used)", old, name, min(old, name)))
+					append(&ni.warnings, fmt.tprintf(
+						"one net has two names: \"%s\" and \"%s\" (\"%s\" is used)", old, name, min(old, name),
+					))
 					root_name[r] = min(old, name)
 				}
 			}
@@ -477,7 +485,9 @@ nets_build :: proc(s: ^Schematic, net_prefix := "N") -> Net_Info {
 		if pins_at[i] != 1 || ends[i] + inside[i] + flags_at[i] > 0 do continue
 		sym := symbol_find(c.sym)
 		name := ni.names[ni.point_net[p]]
-		if name == thermal_net_name(&c, sym, k) do append(&ni.pin_flags, Flag{name = name, pos = p, rot = pin_label_rot(&c, sym, k)})
+		if name == thermal_net_name(&c, sym, k) {
+			append(&ni.pin_flags, Flag{name = name, pos = p, rot = pin_label_rot(&c, sym, k)})
+		}
 	}
 	return ni
 }
@@ -589,7 +599,9 @@ wires_span :: proc(wires: []Wire, a, b: P) -> bool {
 cut_wires_between :: proc(s: ^Schematic, a, b: P) {
 	stops := wire_stops(s, a, b)
 	u, v := a, a
-	for p, i in stops[1:] do if along(p, a, b) - along(stops[i], a, b) > along(v, a, b) - along(u, a, b) do u, v = stops[i], p
+	for p, i in stops[1:] {
+		if along(p, a, b) - along(stops[i], a, b) > along(v, a, b) - along(u, a, b) do u, v = stops[i], p
+	}
 	for i := len(s.wires) - 1; i >= 0; i -= 1 {
 		w := s.wires[i]
 		if !wire_on_line(w, a, b) do continue
@@ -637,7 +649,9 @@ wire_on_line :: proc(w: Wire, a, b: P) -> bool {return on_line(w.a, a, b - a) &&
 // Where a two-pin part placed with its middle at m goes when m is on a wire: turned along the
 // wire, both pins on it, clear of the wire's ends and of what connects to it. ok false: there is
 // no wire at m, or no room on it.
-place_on_wire :: proc(s: ^Schematic, sym: ^Symbol, m: [2]f32, rot: u8, mirror: bool, grid: int) -> (pos: P, r: u8, ok: bool) {
+place_on_wire :: proc(
+	s: ^Schematic, sym: ^Symbol, m: [2]f32, rot: u8, mirror: bool, grid: int,
+) -> (pos: P, r: u8, ok: bool) {
 	if len(sym.pins) != 2 do return
 	pins :: proc(sym: ^Symbol, rot: u8, mirror: bool) -> (a, d: P) {
 		a = xform_p({}, rot, mirror, sym.pins[0].at)
@@ -814,7 +828,13 @@ sch_to_edn :: proc(s: ^Schematic) -> string {
 	strings.write_string(&b, "]")
 	if len(s.waves) > 0 do fmt.sbprintf(&b, "\n :waves %s", s.waves)
 	if len(s.embedded) + len(s.embedded_sym) + len(s.embedded_files) > 0 {
-		strings.write_string(&b, "\n ;; copies of the models and symbols this schematic uses, so that it simulates on any\n ;; computer with Vspice (used before the models of the computer that opens it; refreshed on\n ;; every save, keeping the copies; :schematic :embed-models in settings.edn); :files, the files\n ;; and modules its Lua blocks read (used where the computer has none of the name)")
+		strings.write_string(
+			&b,
+			"\n ;; copies of the models and symbols this schematic uses, so that it simulates on any\n" +
+			" ;; computer with Vspice (used before the models of the computer that opens it; refreshed on\n" +
+			" ;; every save, keeping the copies; :schematic :embed-models in settings.edn); :files, the files\n" +
+			" ;; and modules its Lua blocks read (used where the computer has none of the name)",
+		)
 		copies :: proc(b: ^strings.Builder, list: []Embedded_Model) {
 			for e, i in list {
 				if i > 0 do strings.write_string(b, "\n                     ")
@@ -860,7 +880,9 @@ edn_rot :: proc(m: Edn) -> u8 {
 sch_from_edn :: proc(text: string) -> (s: Schematic, err: string) {
 	v, perr := edn_parse(text, context.temp_allocator)
 	if len(perr) > 0 do return {}, perr
-	if v.kind != .Map || !edn_has(v, "vspice-schematic") do return {}, "not a Vspice schematic (no :vspice-schematic key)"
+	if v.kind != .Map || !edn_has(v, "vspice-schematic") {
+		return {}, "not a Vspice schematic (no :vspice-schematic key)"
+	}
 	s.comps = make([dynamic]Comp)
 	s.wires = make([dynamic]Wire)
 	s.flags = make([dynamic]Flag)
@@ -897,10 +919,16 @@ sch_from_edn :: proc(text: string) -> (s: Schematic, err: string) {
 		}
 	}
 	if fv, ok := edn_get(v, "flags"); ok && edn_is_coll(fv) {
-		for m in fv.items do append(&s.flags, Flag{name = strings.clone(edn_str(m, "name")), pos = edn_p(m, "at"), rot = edn_rot(m)})
+		for m in fv.items {
+			append(&s.flags, Flag{name = strings.clone(edn_str(m, "name")), pos = edn_p(m, "at"), rot = edn_rot(m)})
+		}
 	}
 	if tv, ok := edn_get(v, "texts"); ok && edn_is_coll(tv) {
-		for m in tv.items do append(&s.texts, Text{pos = edn_p(m, "at"), text = strings.clone(edn_str(m, "text")), directive = edn_bool(m, "directive")})
+		for m in tv.items {
+			append(&s.texts, Text{
+				pos = edn_p(m, "at"), text = strings.clone(edn_str(m, "text")), directive = edn_bool(m, "directive"),
+			})
+		}
 	}
 	if wv, ok := edn_get(v, "waves"); ok && wv.kind == .Map {
 		s.waves = strings.clone(edn_to_string(wv))
@@ -911,14 +939,20 @@ sch_from_edn :: proc(text: string) -> (s: Schematic, err: string) {
 	if ev, ok := edn_get(v, "embedded"); ok && ev.kind == .Map {
 		if fv, ok2 := edn_get(ev, "files"); ok2 && edn_is_coll(fv) {
 			for m in fv.items do if m.kind == .Map {
-				append(&s.embedded_files, Embedded_Model{name = strings.clone(edn_str(m, "name")), from = strings.clone(edn_str(m, "from")), text = strings.clone(edn_str(m, "text"))})
+				append(&s.embedded_files, Embedded_Model{
+					name = strings.clone(edn_str(m, "name")), from = strings.clone(edn_str(m, "from")),
+					text = strings.clone(edn_str(m, "text")),
+				})
 			}
 		}
 		if mv, ok2 := edn_get(ev, "models"); ok2 && edn_is_coll(mv) {
 			for m in mv.items {
 				t := edn_str(m, "text")
 				if len(t) == 0 do continue
-				append(&s.embedded, Embedded_Model{strings.clone(lower(edn_str(m, "name"))), strings.clone(edn_str(m, "from")), strings.clone(t), edn_bool(m, "pinned")})
+				append(&s.embedded, Embedded_Model{
+					strings.clone(lower(edn_str(m, "name"))), strings.clone(edn_str(m, "from")), strings.clone(t),
+					edn_bool(m, "pinned"),
+				})
 			}
 		}
 		if sv, ok2 := edn_get(ev, "symbols"); ok2 && edn_is_coll(sv) {
@@ -971,7 +1005,9 @@ load_schematic_file :: proc(path: string) -> (s: Schematic, warnings: []string, 
 		sch, w, e := asc_import(data)
 		return sch, w[:], e
 	}
-	if why := unreadable_library(string(data)); len(why) > 0 && file_ext_lower(path) != "edn" do return {}, nil, tcat(base_name(path), why)
+	if why := unreadable_library(string(data)); len(why) > 0 && file_ext_lower(path) != "edn" {
+		return {}, nil, tcat(base_name(path), why)
+	}
 	if is_netlist_ext(path) || (file_ext_lower(path) != "edn" && is_circuit_netlist(string(data))) {
 		sch, w, e := netlist_import(string(data))
 		return sch, w[:], e

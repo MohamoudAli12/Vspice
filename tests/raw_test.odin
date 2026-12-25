@@ -32,7 +32,11 @@ import C "../src"
 @(private = "file")
 raw_binary :: proc() -> []u8 {
 	b := strings.builder_make(context.temp_allocator)
-	strings.write_string(&b, "Title: test\nDate: today\nPlotname: Transient Analysis\nFlags: real\nNo. Variables: 4\nNo. Points: 4\nVariables:\n\t0\ttime\ttime\n\t1\tv(out)\tvoltage\n\t2\ti(v1)\tcurrent\n\t3\tv(in)\tvoltage\nBinary:\n")
+	strings.write_string(
+		&b,
+		"Title: test\nDate: today\nPlotname: Transient Analysis\nFlags: real\nNo. Variables: 4\nNo. Points: 4\n" +
+		"Variables:\n\t0\ttime\ttime\n\t1\tv(out)\tvoltage\n\t2\ti(v1)\tcurrent\n\t3\tv(in)\tvoltage\nBinary:\n",
+	)
 	put :: proc(b: ^strings.Builder, x: f64) {
 		x := x
 		strings.write_bytes(b, (cast([^]u8)&x)[:8])
@@ -43,7 +47,11 @@ raw_binary :: proc() -> []u8 {
 		put(&b, -f64(i))
 		put(&b, 5)
 	}
-	strings.write_string(&b, "Title: test\nDate: today\nPlotname: Operating Point\nFlags: real\nNo. Variables: 2\nNo. Points: 1\nVariables:\n\t0\tv(out)\tvoltage\n\t1\tv(in)\tvoltage\nBinary:\n")
+	strings.write_string(
+		&b,
+		"Title: test\nDate: today\nPlotname: Operating Point\nFlags: real\nNo. Variables: 2\nNo. Points: 1\n" +
+		"Variables:\n\t0\tv(out)\tvoltage\n\t1\tv(in)\tvoltage\nBinary:\n",
+	)
 	put(&b, 7)
 	put(&b, 5)
 	return b.buf[:]
@@ -104,7 +112,15 @@ raw_memory_check :: proc(t: ^testing.T) {
 	testing.expect(t, p.vecs[1].re == nil, "values were read with too little memory")
 	notes := C.raw_notes_take()
 	testing.expect_value(t, len(notes), 1)
-	if len(notes) == 1 do testing.expect(t, strings.has_prefix(notes[0], "Not loaded: time, v(out) of raw_test.raw need 64 B of memory, and 40 B is free"), notes[0])
+	if len(notes) == 1 {
+		testing.expect(
+			t,
+			strings.has_prefix(
+				notes[0], "Not loaded: time, v(out) of raw_test.raw need 64 B of memory, and 40 B is free",
+			),
+			notes[0],
+		)
+	}
 	// the trace says why, and the refusal is not repeated
 	r := C.expr_eval("V(out)", p, nil, ng)
 	testing.expect(t, strings.has_prefix(r.err, "Not loaded:"), r.err)
@@ -117,7 +133,15 @@ raw_memory_check :: proc(t: ^testing.T) {
 	testing.expect_value(t, p.vecs[1].re[2], 20)
 	notes = C.raw_notes_take()
 	testing.expect_value(t, len(notes), 1)
-	if len(notes) == 1 do testing.expect(t, strings.has_prefix(notes[0], "Loaded time, v(out) of raw_test.raw: 64 B of memory, more than half of the 100 B"), notes[0])
+	if len(notes) == 1 {
+		testing.expect(
+			t,
+			strings.has_prefix(
+				notes[0], "Loaded time, v(out) of raw_test.raw: 64 B of memory, more than half of the 100 B",
+			),
+			notes[0],
+		)
+	}
 	// half or less: no warning
 	os.set_env("VSPICE_FREE_MEMORY", "1000")
 	testing.expect(t, C.plot_load_all(p))
@@ -190,7 +214,10 @@ raw_stopped_ngspice :: proc(t: ^testing.T) {
 	testing.expect_value(t, len(plots), 2)
 	if len(plots) == 2 {
 		testing.expect_value(t, plots[0].npoints, 0)
-		testing.expect(t, plots[1].npoints == 1 && C.plot_load_all(&plots[1]) && plots[1].vecs[0].re[0] == 7, "the plot after one with no points is wrong")
+		testing.expect(
+			t, plots[1].npoints == 1 && C.plot_load_all(&plots[1]) && plots[1].vecs[0].re[0] == 7,
+			"the plot after one with no points is wrong",
+		)
 	}
 	// ASCII: read up to the end
 	text, _ := strings.replace(RAW_ASCII, "No. Points: 3", "No. Points: 0", 1, context.temp_allocator)
@@ -243,7 +270,9 @@ raw_background_read :: proc(t: ^testing.T) {
 	p = &plots[0]
 	testing.expect(t, !C.plot_load_for(p, []string{"I(V1)"}, nil, ng))
 	C.raw_stop()
-	testing.expect(t, !C.raw_busy() && p.vecs[2].refused && p.vecs[2].re == nil, "a queued vector was read after the stop")
+	testing.expect(
+		t, !C.raw_busy() && p.vecs[2].refused && p.vecs[2].re == nil, "a queued vector was read after the stop",
+	)
 }
 
 // Polls until the background reading is done (5 s at most).
@@ -269,7 +298,9 @@ raw_growing_file :: proc(t: ^testing.T) {
 	header := full[:strings.index(full, "Binary:\n") + 8]
 	row := 4 * 8
 	writing, _ := strings.replace(header, "No. Points: 4\n", "No. Points: 0\n", 1, context.temp_allocator)
-	write :: proc(t: ^testing.T, s: string) {testing.expect(t, os.write_entire_file_from_bytes(RAW_PATH, transmute([]u8)s) == nil)}
+	write :: proc(t: ^testing.T, s: string) {
+		testing.expect(t, os.write_entire_file_from_bytes(RAW_PATH, transmute([]u8)s) == nil)
+	}
 	write(t, strings.concatenate({writing, full[len(header):len(header) + 2 * row]}, context.temp_allocator))
 	plots, err := C.raw_read(RAW_PATH)
 	testing.expect_value(t, err, "")
@@ -313,7 +344,10 @@ raw_growing_file :: proc(t: ^testing.T) {
 	C.plot_live_start(q)
 	C.plot_load_for(q, []string{"V(out)"}, nil, ng)
 	C.plot_live_end(q)
-	testing.expect(t, q.live == nil && q.npoints == 2 && !q.vecs[1].pending && q.vecs[1].re[1] == 10, "the values read are not kept")
+	testing.expect(
+		t, q.live == nil && q.npoints == 2 && !q.vecs[1].pending && q.vecs[1].re[1] == 10,
+		"the values read are not kept",
+	)
 	r := C.expr_eval("I(V1)", q, nil, ng)
 	testing.expect_value(t, r.err, "")
 	if len(r.re) == 2 do testing.expect_value(t, r.re[1], -1)
@@ -325,7 +359,8 @@ raw_growing_file :: proc(t: ^testing.T) {
 @(test)
 transformer_out_of_phase :: proc(t: ^testing.T) {
 	setup()
-	s, _ := C.sch_from_edn(`{:vspice-schematic 1 :components [{:symbol "xfmr" :ref "T1" :value "Lp=1m Ls=4m k=1" :at [0 0] :attrs {"phase" "on"}}]
+	s, _ := C.sch_from_edn(`{:vspice-schematic 1
+		:components [{:symbol "xfmr" :ref "T1" :value "Lp=1m Ls=4m k=1" :at [0 0] :attrs {"phase" "on"}}]
 		:flags [{:name "p1" :at [0 0]} {:name "p2" :at [0 96]} {:name "s1" :at [96 0]} {:name "s2" :at [96 96]}]}`)
 	defer C.sch_free(&s)
 	ng := C.simulator_def("ngspice")
@@ -333,14 +368,18 @@ transformer_out_of_phase :: proc(t: ^testing.T) {
 	testing.expect(t, strings.contains(nl.text, "LT1_P p1 p2 1m"), nl.text)
 	testing.expect(t, strings.contains(nl.text, "LT1_S s2 s1 4m"), nl.text)
 	// SPICE's secondary current, into its first node (now S2): -1 A, so 1 A into S1
-	raw := "Title: t\nDate: d\nPlotname: Transient Analysis\nFlags: real\nNo. Variables: 3\nNo. Points: 1\nVariables:\n\t0\ttime\ttime\n\t1\ti(@lt1_p[i])\tcurrent\n\t2\ti(@lt1_s[i])\tcurrent\nValues:\n0\t0\n\t2\n\t-1\n"
+	raw := "Title: t\nDate: d\nPlotname: Transient Analysis\nFlags: real\nNo. Variables: 3\nNo. Points: 1\n" +
+		"Variables:\n\t0\ttime\ttime\n\t1\ti(@lt1_p[i])\tcurrent\n\t2\ti(@lt1_s[i])\tcurrent\nValues:\n0\t0\n\t2\n" +
+		"\t-1\n"
 	plots := read_fresh(t, transmute([]u8)raw)
 	if len(plots) != 1 do return
 	p := &plots[0]
 	defer C.plot_free(p)
 	for e in ([?]struct {x: string, want: f64}{{"IP1(T1)", 2}, {"IP2(T1)", -2}, {"IS1(T1)", 1}, {"IS2(T1)", -1}}) {
 		r := C.expr_eval(e.x, p, &s, ng)
-		testing.expectf(t, r.err == "" && len(r.re) == 1 && r.re[0] == e.want, "%s: %v %s, want %v", e.x, r.re, r.err, e.want)
+		testing.expectf(
+			t, r.err == "" && len(r.re) == 1 && r.re[0] == e.want, "%s: %v %s, want %v", e.x, r.re, r.err, e.want,
+		)
 	}
 }
 
@@ -349,25 +388,41 @@ transformer_out_of_phase :: proc(t: ^testing.T) {
 @(test)
 transformer_pin_currents :: proc(t: ^testing.T) {
 	setup()
-	s, _ := C.sch_from_edn(`{:vspice-schematic 1 :components [{:symbol "xfmr" :ref "T1" :value "Lp=1m Ls=4m k=1" :at [0 0]}]}`)
+	s, _ := C.sch_from_edn(
+		`{:vspice-schematic 1 :components [{:symbol "xfmr" :ref "T1" :value "Lp=1m Ls=4m k=1" :at [0 0]}]}`,
+	)
 	defer C.sch_free(&s)
 	// each simulator's vectors (after time) and their values: 2 A into P1, 1 A out of S1
 	cases := [?]struct {sim, vars, vals: string} {
 		{"ngspice", "\t1\ti(@lt1_p[i])\tcurrent\n\t2\ti(@lt1_s[i])\tcurrent\n", "\t2\n\t-1\n"},
 		{"xyce", "\t1\tI(LT1_P)\tcurrent\n\t2\tI(LT1_S)\tcurrent\n", "\t2\n\t-1\n"},
-		{"vacask", "\t1\tvsns_t1_p1:flow(br)\tcurrent\n\t2\tvsns_t1_p2:flow(br)\tcurrent\n\t3\tvsns_t1_s1:flow(br)\tcurrent\n\t4\tvsns_t1_s2:flow(br)\tcurrent\n", "\t2\n\t-2\n\t-1\n\t1\n"},
+		{
+			"vacask",
+			"\t1\tvsns_t1_p1:flow(br)\tcurrent\n\t2\tvsns_t1_p2:flow(br)\tcurrent\n" +
+			"\t3\tvsns_t1_s1:flow(br)\tcurrent\n\t4\tvsns_t1_s2:flow(br)\tcurrent\n",
+			"\t2\n\t-2\n\t-1\n\t1\n",
+		},
 	}
 	for c in cases {
 		nv := strings.count(c.vars, "\n") + 1
-		raw := fmt.tprintf("Title: t\nDate: d\nPlotname: Transient Analysis\nFlags: real\nNo. Variables: %d\nNo. Points: 1\nVariables:\n\t0\ttime\ttime\n%sValues:\n0\t0\n%s", nv, c.vars, c.vals)
+		raw := fmt.tprintf(
+			"Title: t\nDate: d\nPlotname: Transient Analysis\nFlags: real\nNo. Variables: %d\nNo. Points: 1\n" +
+			"Variables:\n\t0\ttime\ttime\n%sValues:\n0\t0\n%s",
+			nv, c.vars, c.vals,
+		)
 		plots := read_fresh(t, transmute([]u8)raw)
 		if len(plots) != 1 do continue
 		p := &plots[0]
 		defer C.plot_free(p)
 		sim := C.simulator_def(c.sim)
-		for e in ([?]struct {x: string, want: f64}{{"I(T1)", 2}, {"IP1(T1)", 2}, {"IP2(T1)", -2}, {"IS1(T1)", -1}, {"IS2(T1)", 1}}) {
+		for e in ([?]struct {x: string, want: f64}{
+			{"I(T1)", 2}, {"IP1(T1)", 2}, {"IP2(T1)", -2}, {"IS1(T1)", -1}, {"IS2(T1)", 1},
+		}) {
 			r := C.expr_eval(e.x, p, &s, sim)
-			testing.expectf(t, r.err == "" && len(r.re) == 1 && r.re[0] == e.want, "%s %s: %v %s, want %v", c.sim, e.x, r.re, r.err, e.want)
+			testing.expectf(
+				t, r.err == "" && len(r.re) == 1 && r.re[0] == e.want, "%s %s: %v %s, want %v", c.sim, e.x, r.re, r.err,
+				e.want,
+			)
 		}
 	}
 }
@@ -376,7 +431,10 @@ transformer_pin_currents :: proc(t: ^testing.T) {
 @(private = "file")
 raw_ascii :: proc(name: string, vars: []string, rows: [][]f64) -> []u8 {
 	b := strings.builder_make(context.temp_allocator)
-	fmt.sbprintf(&b, "Title: t\nDate: d\nPlotname: %s\nFlags: real\nNo. Variables: %d\nNo. Points: %d\nVariables:\n", name, len(vars), len(rows))
+	fmt.sbprintf(
+		&b, "Title: t\nDate: d\nPlotname: %s\nFlags: real\nNo. Variables: %d\nNo. Points: %d\nVariables:\n", name,
+		len(vars), len(rows),
+	)
 	for v, i in vars do fmt.sbprintf(&b, "\t%d\t%s\tvoltage\n", i, v)
 	strings.write_string(&b, "Values:\n")
 	for r, i in rows {
@@ -398,7 +456,10 @@ raw_sweep_curves :: proc(t: ^testing.T) {
 		append(&inner, slice.clone([]f64{f64(d), f64(d) * g}, context.temp_allocator))
 		append(&outer, slice.clone([]f64{g, f64(d), f64(d) * g}, context.temp_allocator))
 	}
-	files := [?][]u8{raw_ascii("DC transfer characteristic", {"v(v-sweep)", "v(o)"}, inner[:]), raw_ascii("DC transfer characteristic", {"vg", "vd", "v(o)"}, outer[:])}
+	files := [?][]u8{
+		raw_ascii("DC transfer characteristic", {"v(v-sweep)", "v(o)"}, inner[:]),
+		raw_ascii("DC transfer characteristic", {"vg", "vd", "v(o)"}, outer[:]),
+	}
 	for data, k in files {
 		for named in ([?]bool{true, false}) {
 			plots := read_fresh(t, data)
@@ -406,7 +467,8 @@ raw_sweep_curves :: proc(t: ^testing.T) {
 			testing.expect_value(t, len(plots), 3)
 			if len(plots) != 3 do continue
 			p := &plots[1]
-			want := "DC transfer characteristic [VG=1.5]" if named else "DC transfer characteristic [sweep=2]" if k == 0 else "DC transfer characteristic [vg=1.5]"
+			want := "DC transfer characteristic [VG=1.5]" if named else
+				"DC transfer characteristic [sweep=2]" if k == 0 else "DC transfer characteristic [vg=1.5]"
 			testing.expect_value(t, p.name, want)
 			testing.expect_value(t, p.npoints, 4)
 			testing.expect_value(t, C.plot_scale(p)[3], 3)

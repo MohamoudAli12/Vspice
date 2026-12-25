@@ -77,7 +77,9 @@ netlist_cards_deep :: proc(text: string, base_dir := "", depth := 0) -> []string
 		}
 		if _, inc := include_path(l, base_dir); inc {
 			if depth < 4 {
-				if p, t, ok := include_text(l, base_dir); ok do append(&out, ..netlist_cards_deep(t, dir_of(p), depth + 1))
+				if p, t, ok := include_text(l, base_dir); ok {
+					append(&out, ..netlist_cards_deep(t, dir_of(p), depth + 1))
+				}
 			}
 			continue
 		}
@@ -161,7 +163,9 @@ lt_funcs_used :: proc(cards: []string, funcs: map[string]bool = nil, in_sub := "
 			sub = ""
 			continue
 		}
-		if strings.has_prefix(low, ".model") || strings.has_prefix(low, ".lib") || strings.has_prefix(low, ".option") do continue
+		if strings.has_prefix(low, ".model") || strings.has_prefix(low, ".lib") || strings.has_prefix(low, ".option") {
+			continue
+		}
 		words := strings.fields(c, context.temp_allocator)
 		if len(words) == 0 do continue // (a blank line of a model's text)
 		f0 := words[0]
@@ -171,7 +175,10 @@ lt_funcs_used :: proc(cards: []string, funcs: map[string]bool = nil, in_sub := "
 		seen := make(map[string]bool, 4, context.temp_allocator)
 		// a name followed by "(", the name starting the word
 		for i := 0; i < len(low); i += 1 {
-			if !is_ident_start(low[i]) || (i > 0 && (is_ident_char(low[i - 1]) || low[i - 1] == '.' || low[i - 1] == '@')) do continue
+			if !is_ident_start(low[i]) ||
+					(i > 0 && (is_ident_char(low[i - 1]) || low[i - 1] == '.' || low[i - 1] == '@')) {
+				continue
+			}
 			j := i
 			for j < len(low) && is_ident_char(low[j]) do j += 1
 			k := j
@@ -225,14 +232,20 @@ lt_func_where :: proc(fn: ^Lt_Func) -> string {
 }
 
 lt_func_message :: proc(u: Lt_Func_Use, sim_name: string) -> string {
-	msg := fmt.tprintf("%s: %s() is an LTspice function %s does not have (%s)", u.element, u.fn.name, sim_name, lt_func_where(u.fn))
+	msg := fmt.tprintf(
+		"%s: %s() is an LTspice function %s does not have (%s)", u.element, u.fn.name, sim_name, lt_func_where(u.fn),
+	)
 	if len(u.fn.instead) > 0 do msg = tcat(msg, ". Correct: ", u.fn.instead)
 	return msg
 }
 
 // The ideal-diode warning for a simulator that has none.
 lt_ideal_diode_message :: proc(model: string, params: []string, sim_name: string) -> string {
-	return fmt.tprintf("model %s: an LTspice ideal diode (%s): %s has no ideal diode and simulates a plain diode, with a wrong result. Correct: run it on ngspice", model, strings.join(params, ", ", context.temp_allocator), sim_name)
+	return fmt.tprintf(
+		"model %s: an LTspice ideal diode (%s): %s has no ideal diode and simulates a plain diode, with a wrong " +
+		"result. Correct: run it on ngspice",
+		model, strings.join(params, ", ", context.temp_allocator), sim_name,
+	)
 }
 
 // The cards of a netlist the circuit uses: its top-level lines, then each subcircuit an element
@@ -266,7 +279,10 @@ lt_used_cards :: proc(cards: []string) -> []string {
 	}
 	out := make([dynamic]string, context.temp_allocator)
 	used := make(map[string]bool, 8, context.temp_allocator)
-	refer :: proc(lines: []string, subs: map[string][dynamic]string, names, models: map[string]string, used: ^map[string]bool, out: ^[dynamic]string) {
+	refer :: proc(
+		lines: []string, subs: map[string][dynamic]string, names, models: map[string]string, used: ^map[string]bool,
+		out: ^[dynamic]string,
+	) {
 		for l in lines do for w in strings.fields(replace_parens(lower(l)), context.temp_allocator) {
 			if used[w] do continue
 			if m, ok := models[w]; ok {
@@ -304,7 +320,12 @@ lt_check_netlist :: proc(nl: ^Netlist, cards: []string, sim: ^Simulator_Def) {
 	for c in used {
 		mname, typ, _, _, ok := model_card(c)
 		if !ok do continue
-		if typ == "VDMOS" do append(&nl.errors, fmt.tprintf("model %s: VDMOS (an LTspice power MOSFET) is not a Xyce model. Correct: run it on ngspice or VACASK", mname))
+		if typ == "VDMOS" {
+			append(&nl.errors, fmt.tprintf(
+				"model %s: VDMOS (an LTspice power MOSFET) is not a Xyce model. Correct: run it on ngspice or VACASK",
+				mname,
+			))
+		}
 		lt_diode_warn(nl, c, "Xyce")
 	}
 }
@@ -482,7 +503,13 @@ startup_schematic :: proc(nl: ^Netlist, s: ^Schematic) -> ^Schematic {
 		if sym == nil || sym.editor != .Source do continue
 		v, ok, t0 := startup_value(c.value)
 		if ok do c.value = v
-		else if len(t0) > 0 do append(&nl.warnings, fmt.tprintf("%s: LTspice's startup would ramp it up from 0 too; Vspice ramps DC sources only, so this one is %s from t = 0", c.ref, t0))
+		else if len(t0) > 0 {
+			append(&nl.warnings, fmt.tprintf(
+				"%s: LTspice's startup would ramp it up from 0 too; Vspice ramps DC sources only, so this one is %s " +
+				"from t = 0",
+				c.ref, t0,
+			))
+		}
 	}
 	return sw
 }

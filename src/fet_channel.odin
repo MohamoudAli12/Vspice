@@ -172,7 +172,9 @@ fet_fields :: proc(f: ^Fet, fs: ^[dynamic]Model_Field) {
 	append(
 		fs,
 		..[]Model_Field {
-			{"vto", &f.vto}, {"kp", &f.kp}, {"theta", &f.theta}, {"dibl", &f.dibl}, {"vc", &f.vc}, {"xn", &f.xn}, {"knee", &f.knee},
+			{"vto", &f.vto}, {"kp", &f.kp}, {
+				"theta", &f.theta,
+			}, {"dibl", &f.dibl}, {"vc", &f.vc}, {"xn", &f.xn}, {"knee", &f.knee},
 			{"rd", &f.rd}, {"rs", &f.rs},
 			{"tcv", &f.tcv}, {"bex", &f.bex}, {"rd-tc1", &f.rd_tc1}, {"rd-tc2", &f.rd_tc2}, {"rs-tc1", &f.rs_tc1},
 		},
@@ -198,9 +200,17 @@ write_channel :: proc(b: ^strings.Builder, c: ^Channel, name, d, g, s: string, p
 	vto := num(c.vto)
 	if c.tcv != 0 do vto = tcat(vto, "+", num(c.tcv), "*", TJ_DT[tj])
 	drive := tcat(name, "o")
-	put_line(b, "B", drive, " ", drive, " 0 V=", soft_plus_text(tcat("V(", gp, ",", gm, ")+max(-", vds, ",0)-", vto, "+", num(c.dibl), "*abs(", vds, ")"), tcat(num(2 * max(c.xn, 1) * K_OVER_Q), "*", T)))
+	put_line(
+		b, "B", drive, " ", drive, " 0 V=",
+		soft_plus_text(
+			tcat("V(", gp, ",", gm, ")+max(-", vds, ",0)-", vto, "+", num(c.dibl), "*abs(", vds, ")"),
+			tcat(num(2 * max(c.xn, 1) * K_OVER_Q), "*", T),
+		),
+	)
 	ov := tcat("max(V(", drive, "),0)")
-	sat := tcat("(", num(c.vc), "*(sqrt(1+", num(2 / c.vc), "*", ov, ")-1)+", num(CHANNEL_VSAT_MIN), ")") if c.vc > 0 else tcat("(", ov, "+", num(CHANNEL_VSAT_MIN), ")")
+	sat := tcat(
+		"(", num(c.vc), "*(sqrt(1+", num(2 / c.vc), "*", ov, ")-1)+", num(CHANNEL_VSAT_MIN), ")",
+	) if c.vc > 0 else tcat("(", ov, "+", num(CHANNEL_VSAT_MIN), ")")
 	// Ve over VDS (of VDS over Vsat, kept where its power is a number)
 	h := tcat("pow(1+pow(min(abs(", vds, ")/", sat, ",1e9),", num(c.knee), "),", num(-1 / c.knee), ")")
 	i := num(c.kp)
@@ -216,7 +226,9 @@ write_channel :: proc(b: ^strings.Builder, c: ^Channel, name, d, g, s: string, p
 // JFET_CHANNEL).
 channel_type :: proc(l: string) -> string {
 	low := lower(l)
-	is :: proc(low, name, hi, lo: string) -> bool {return strings.has_prefix(low, tcat("b", name, " ", hi, " ", lo, " "))}
+	is :: proc(low, name, hi, lo: string) -> bool {
+		return strings.has_prefix(low, tcat("b", name, " ", hi, " ", lo, " "))
+	}
 	if is(low, MOS_CHANNEL, "d1", "s1") do return "NMOS"
 	if is(low, MOS_CHANNEL, "s1", "d1") do return "PMOS"
 	if is(low, JFET_CHANNEL, "d1", "s1") do return "NJF"

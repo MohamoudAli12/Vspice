@@ -38,7 +38,9 @@ RAW_FILES_NAMES := [Raw_Files]string{.Single = "single", .Per_Analysis = "per-an
 
 // Where the waveforms are, next to the schematic. View › Move the waveforms goes round in this order.
 Layout :: enum u8 {Waves_Top, Waves_Right, Waves_Bottom, Waves_Left}
-LAYOUT_NAMES := [Layout]string{.Waves_Top = "waves-top", .Waves_Right = "waves-right", .Waves_Bottom = "waves-bottom", .Waves_Left = "waves-left"}
+LAYOUT_NAMES := [Layout]string{
+	.Waves_Top = "waves-top", .Waves_Right = "waves-right", .Waves_Bottom = "waves-bottom", .Waves_Left = "waves-left",
+}
 
 // When the waveform area shows: always, after a run (when there is something to show), never.
 Show_Waves :: enum u8 {After_Run, Always, Never}
@@ -196,7 +198,9 @@ cfg_f :: proc(path: ..string) -> f64 {
 	if edn_is_num(v) do return edn_num(v)
 	d := defaults_value(..path)
 	if edn_is_num(d) {
-		config_error(fmt.tprintf("settings.edn: :%s should be a number", strings.join(path, " :", context.temp_allocator)))
+		config_error(
+			fmt.tprintf("settings.edn: :%s should be a number", strings.join(path, " :", context.temp_allocator)),
+		)
 		return edn_num(d)
 	}
 	return 0
@@ -206,7 +210,9 @@ cfg_b :: proc(path: ..string) -> bool {
 	v := cfg(..path)
 	if v.kind == .Bool do return v.b
 	if v.kind == .Nil do return false
-	config_error(fmt.tprintf("settings.edn: :%s should be true or false", strings.join(path, " :", context.temp_allocator)))
+	config_error(
+		fmt.tprintf("settings.edn: :%s should be true or false", strings.join(path, " :", context.temp_allocator)),
+	)
 	d := defaults_value(..path)
 	return d.kind == .Bool && d.b
 }
@@ -221,7 +227,10 @@ cfg_enum :: proc(names: [$E]string, fallback: E, path: ..string) -> E {
 	}
 	choices := make([dynamic]string, context.temp_allocator)
 	for n in names do append(&choices, tcat(":", n))
-	config_error(fmt.tprintf("settings.edn: :%s %s is not one of %s", strings.join(path, " :", context.temp_allocator), edn_to_string(v, context.temp_allocator), strings.join(choices[:], " ", context.temp_allocator)))
+	config_error(fmt.tprintf(
+		"settings.edn: :%s %s is not one of %s", strings.join(path, " :", context.temp_allocator),
+		edn_to_string(v, context.temp_allocator), strings.join(choices[:], " ", context.temp_allocator),
+	))
 	d := defaults_value(..path)
 	if e, ok := enum_from_name(names, d.s); ok do return e
 	return fallback
@@ -255,7 +264,10 @@ Toolbar_Item :: struct {
 	name, label: string,
 }
 
-TOOLBAR_BUTTONS :: [?]string{"new", "open", "save", "undo", "redo", "wire", "ground", "label", "parts", "directive", "sim-command", "probe", "simulator", "run"}
+TOOLBAR_BUTTONS :: [?]string{
+	"new", "open", "save", "undo", "redo", "wire", "ground", "label", "parts", "directive", "sim-command", "probe",
+	"simulator", "run",
+}
 
 // :ui :toolbar: true / false, or the items.
 @(private = "file")
@@ -284,7 +296,11 @@ toolbar_apply :: proc(s: ^Settings) {
 			known := false
 			for b in buttons do if b == x.s do known = true
 			if !known {
-				config_error(tcat("settings.edn: :ui :toolbar: no button :", x.s, " (:", strings.join(buttons[:], " :", context.temp_allocator), ", :sep, a symbol's name or {:action … :label …})"))
+				config_error(tcat(
+					"settings.edn: :ui :toolbar: no button :", x.s, " (:",
+					strings.join(buttons[:], " :", context.temp_allocator),
+					", :sep, a symbol's name or {:action … :label …})",
+				))
 				continue
 			}
 			append(&s.toolbar_items, Toolbar_Item{kind = .Button, name = strings.clone(x.s)})
@@ -301,7 +317,9 @@ toolbar_apply :: proc(s: ^Settings) {
 				continue
 			}
 			l := edn_str(x, "label")
-			append(&s.toolbar_items, Toolbar_Item{kind = .Action, name = strings.clone(a), label = strings.clone(l if len(l) > 0 else a)})
+			append(&s.toolbar_items, Toolbar_Item{
+				kind = .Action, name = strings.clone(a), label = strings.clone(l if len(l) > 0 else a),
+			})
 		case:
 			config_error("settings.edn: :ui :toolbar: items are :keywords, \"symbol names\" or {:action … :label …}")
 		}
@@ -453,7 +471,10 @@ settings_apply :: proc() {
 		defer delete(name)
 		s.w_fft_window = fft_window_index(name)
 		if s.w_fft_window < 0 {
-			config_error(fmt.tprintf("settings.edn: :waveform :fft-window :%s is not one of :%s", name, strings.join(FFT_WINDOWS[:], " :", context.temp_allocator)))
+			config_error(fmt.tprintf(
+				"settings.edn: :waveform :fft-window :%s is not one of :%s", name,
+				strings.join(FFT_WINDOWS[:], " :", context.temp_allocator),
+			))
 			s.w_fft_window = 0
 		}
 	}
@@ -467,7 +488,9 @@ settings_apply :: proc() {
 		s.w_fft_max_points = n
 		r := cfg_s("waveform", "fft-range")
 		defer delete(r)
-		if r != "shown" && r != "all" do config_error(fmt.tprintf("settings.edn: :waveform :fft-range :%s is not :shown or :all", r))
+		if r != "shown" && r != "all" {
+			config_error(fmt.tprintf("settings.edn: :waveform :fft-range :%s is not :shown or :all", r))
+		}
 		s.w_fft_all = r == "all"
 	}
 
@@ -563,9 +586,17 @@ settings_set_program :: proc(id, program: string) -> (err: string) {
 	inside :: proc(v: Edn) -> int {return v.start + 1}
 	sims, has_sims := edn_get(root, "simulators")
 	if !has_sims || sims.kind != .Map {
-		new_text = splice(text, root.end - 1, root.end - 1, fmt.tprintf("\n ;; set in Simulate › Simulators…\n :simulators {{:%s {{:command %s}}}\n", id, strings.to_string(full)))
+		new_text = splice(
+			text, root.end - 1, root.end - 1,
+			fmt.tprintf(
+				"\n ;; set in Simulate › Simulators…\n :simulators {{:%s {{:command %s}}}\n", id,
+				strings.to_string(full),
+			),
+		)
 	} else if sd, has_sd := edn_get(sims, id); !has_sd || sd.kind != .Map {
-		new_text = splice(text, inside(sims), inside(sims), fmt.tprintf(":%s {{:command %s}\n  ", id, strings.to_string(full)))
+		new_text = splice(
+			text, inside(sims), inside(sims), fmt.tprintf(":%s {{:command %s}\n  ", id, strings.to_string(full)),
+		)
 	} else if cmd, has_cmd := edn_get(sd, "command"); !has_cmd || cmd.kind != .Vector {
 		if has_cmd {
 			new_text = splice(text, cmd.start, cmd.end, strings.to_string(full))
@@ -604,7 +635,9 @@ settings_set :: proc(section, key, value: string) -> (err: string) {
 	switch {
 	case !has_sec || sec.kind != .Map:
 		if has_sec do return tcat("settings.edn: :", section, " is not a map {…}: fix it first")
-		new_text = tcat(text[:root.end - 1], fmt.tprintf("\n :%s {{:%s %s}\n", section, key, value), text[root.end - 1:])
+		new_text = tcat(
+			text[:root.end - 1], fmt.tprintf("\n :%s {{:%s %s}\n", section, key, value), text[root.end - 1:],
+		)
 	case:
 		if v, has := edn_get(sec, key); has {
 			new_text = tcat(text[:v.start], value, text[v.end:])
@@ -618,7 +651,9 @@ settings_set :: proc(section, key, value: string) -> (err: string) {
 	want, _ := edn_parse(value, context.temp_allocator)
 	s2, _ := edn_get(check, section)
 	got, gok := edn_get(s2, key)
-	if !gok || edn_to_string(got) != edn_to_string(want) do return tcat("could not update settings.edn (unexpected layout): set :", section, " :", key, " by hand")
+	if !gok || edn_to_string(got) != edn_to_string(want) {
+		return tcat("could not update settings.edn (unexpected layout): set :", section, " :", key, " by hand")
+	}
 	if !write_text_safe(settings_path, new_text) do return tcat("cannot write ", settings_path)
 	settings_reload()
 	return ""

@@ -110,9 +110,15 @@ descriptors_init :: proc "contextless" () {
 		case 0: name, desc = "$mfactor", "multiplier (ignored)"
 		case 1: name, desc, flags = "file", "the block's Lua file", OSDI_PARA_KIND_INST | OSDI_PARA_TY_STR
 		case 2: name, desc = "inputs", "the number of inputs (the descriptor's)"
-		case PARAM_DIR: name, desc, flags = "dir", "the schematic's folder, in hex: the block's files", OSDI_PARA_KIND_INST | OSDI_PARA_TY_STR
-		case PARAM_LIB: name, desc, flags = "lib", "the models folder, in hex: the block's files and modules", OSDI_PARA_KIND_INST | OSDI_PARA_TY_STR
-		case PARAM_EMB: name, desc, flags = "emb", "the schematic's copies of the block's files, in hex", OSDI_PARA_KIND_INST | OSDI_PARA_TY_STR
+		case PARAM_DIR:
+			name, desc, flags = "dir", "the schematic's folder, in hex: the block's files",
+				OSDI_PARA_KIND_INST | OSDI_PARA_TY_STR
+		case PARAM_LIB:
+			name, desc, flags = "lib", "the models folder, in hex: the block's files and modules",
+				OSDI_PARA_KIND_INST | OSDI_PARA_TY_STR
+		case PARAM_EMB:
+			name, desc, flags = "emb", "the schematic's copies of the block's files, in hex",
+				OSDI_PARA_KIND_INST | OSDI_PARA_TY_STR
 		case: name, desc = fmt.caprintf("p%d", k - 2), "a parameter of the block (by name order)"
 		}
 		param_names[k][0] = name
@@ -134,14 +140,20 @@ descriptors_init :: proc "contextless" () {
 			on := nin + o
 			set :: proc(ly: ^Layout, e: []Osdi_Jacobian_Entry, j, r, c: int, v: f64) {
 				ly.jac_rows[j], ly.jac_cols[j], ly.jac[j] = r, c, v
-				e[j] = {nodes = {u32(r), u32(c)}, react_ptr_off = OSDI_NONE, flags = OSDI_JACOBIAN_ENTRY_RESIST | OSDI_JACOBIAN_ENTRY_REACT_CONST}
+				e[j] = {
+					nodes = {u32(r), u32(c)}, react_ptr_off = OSDI_NONE,
+					flags = OSDI_JACOBIAN_ENTRY_RESIST | OSDI_JACOBIAN_ENTRY_REACT_CONST,
+				}
 			}
 			set(ly, entries, 3 * o, on, on, G_OUT)
 			set(ly, entries, 3 * o + 1, on, ref, -G_OUT)
 			set(ly, entries, 3 * o + 2, ref, on, -G_OUT)
 		}
 		ly.jac_rows[ly.njac - 1], ly.jac_cols[ly.njac - 1], ly.jac[ly.njac - 1] = ref, ref, G_OUT * f64(nout)
-		entries[ly.njac - 1] = {nodes = {u32(ref), u32(ref)}, react_ptr_off = OSDI_NONE, flags = OSDI_JACOBIAN_ENTRY_RESIST | OSDI_JACOBIAN_ENTRY_REACT_CONST}
+		entries[ly.njac - 1] = {
+			nodes = {u32(ref), u32(ref)}, react_ptr_off = OSDI_NONE,
+			flags = OSDI_JACOBIAN_ENTRY_RESIST | OSDI_JACOBIAN_ENTRY_REACT_CONST,
+		}
 		// the instance: Inst, then node_mapping [nodes]u32, jac_ptr [njac]^f64, residual [nodes]f64
 		off := align(size_of(Inst), 8)
 		ly.node_mapping = u32(off)
@@ -154,7 +166,10 @@ descriptors_init :: proc "contextless" () {
 		for n in 0 ..< ly.nodes {
 			name := fmt.caprintf("in%d", n + 1) if n < nin else fmt.caprintf("out%d", n - nin + 1) if n < ref else "ref"
 			res := OSDI_NONE if n < nin else ly.residual + u32(8 * n) // the inputs draw no current
-			nodes[n] = {name = name, units = "V", residual_units = "A", resist_residual_off = res, react_residual_off = OSDI_NONE, resist_limit_rhs_off = OSDI_NONE, react_limit_rhs_off = OSDI_NONE}
+			nodes[n] = {
+				name = name, units = "V", residual_units = "A", resist_residual_off = res,
+				react_residual_off = OSDI_NONE, resist_limit_rhs_off = OSDI_NONE, react_limit_rhs_off = OSDI_NONE,
+			}
 		}
 		inputs := make([]Osdi_Node_Pair, nin)
 		for i in 0 ..< nin do inputs[i] = {u32(i), u32(ref)}
@@ -271,7 +286,10 @@ dev_setup_model :: proc "c" (handle, model: rawptr, sim_params: ^Osdi_Sim_Paras,
 // counts are checked against the file's at the first eval (the simulator passes no
 // descriptor here; num_terminals is the netlist's count).
 @(private = "file")
-dev_setup_instance :: proc "c" (handle, inst, model: rawptr, temperature: f64, num_terminals: u32, sim_params: ^Osdi_Sim_Paras, res: ^Osdi_Init_Info) {
+dev_setup_instance :: proc "c" (
+	handle, inst, model: rawptr, temperature: f64, num_terminals: u32, sim_params: ^Osdi_Sim_Paras,
+	res: ^Osdi_Init_Info,
+) {
 	context = runtime.default_context()
 	defer free_all(context.temp_allocator)
 	res^ = {}
@@ -316,8 +334,13 @@ dev_setup_instance :: proc "c" (handle, inst, model: rawptr, temperature: f64, n
 		fail(i, e)
 		return
 	}
-	if i.given & 4 == 0 || int(i.inputs) != len(b.spec.inputs) || len(b.spec.inputs) + len(b.spec.outputs) + 1 != int(num_terminals) {
-		fail(i, fmt.tprintf("%s has %d inputs and %d outputs, and the netlist gives it %d pins (with ref) and inputs=%g: simulate again (Vspice writes the netlist anew)", base(file), len(b.spec.inputs), len(b.spec.outputs), num_terminals, i.inputs))
+	if i.given & 4 == 0 || int(i.inputs) != len(b.spec.inputs) ||
+			len(b.spec.inputs) + len(b.spec.outputs) + 1 != int(num_terminals) {
+		fail(i, fmt.tprintf(
+			"%s has %d inputs and %d outputs, and the netlist gives it %d pins (with ref) and inputs=%g: simulate " +
+			"again (Vspice writes the netlist anew)",
+			base(file), len(b.spec.inputs), len(b.spec.outputs), num_terminals, i.inputs,
+		))
 		block_close(b)
 		free(b)
 		return

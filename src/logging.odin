@@ -178,7 +178,8 @@ log_proc :: proc(data: rawptr, level: log.Level, text: string, options: log.Opti
 		date = fmt.tprintf("%04d-%02d-%02d", int(tm.tm_year) + 1900, int(tm.tm_mon) + 1, int(tm.tm_mday))
 		clock = fmt.tprintf("%02d:%02d:%02d.%03d", int(tm.tm_hour), int(tm.tm_min), int(tm.tm_sec), ms)
 	}
-	src_loc := fmt.tprintf("%s:%d", base_name(location.file_path), location.line) if location.line > 0 else location.file_path
+	src_loc := fmt.tprintf("%s:%d", base_name(location.file_path), location.line) if location.line > 0 else
+		location.file_path
 	msg := strings.trim_right_space(text)
 	// the waveform viewer's process writes into the same log: its lines say so
 	if viewer.on do msg = tcat("(waves) ", msg)

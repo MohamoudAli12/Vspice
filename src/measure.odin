@@ -152,7 +152,9 @@ meas_edge_word :: proc(tok, correct: string) -> (edge: Meas_Edge, n: int, is: bo
 	}
 	if u[len(key):] == "LAST" do return edge, -1, true, ""
 	k, ok := meas_number(tok, key)
-	if !ok || k < 1 || k != math.floor(k) do return edge, 0, true, fmt.tprintf("\"%s\" needs a count of 1 or more, or LAST. %s", tok, correct)
+	if !ok || k < 1 || k != math.floor(k) {
+		return edge, 0, true, fmt.tprintf("\"%s\" needs a count of 1 or more, or LAST. %s", tok, correct)
+	}
 	return edge, int(k), true, ""
 }
 
@@ -176,7 +178,9 @@ meas_range_word :: proc(m: ^Meas, tok: string) -> (is, ok: bool) {
 meas_when :: proc(m: ^Meas, t: []string, i: int) -> (next: int, err: string) {
 	is_opt :: proc(tok: string) -> bool {
 		u := upper(tok)
-		for k in ([?]string{"RISE=", "FALL=", "CROSS=", "TD=", "FROM=", "TO="}) do if strings.has_prefix(u, k) do return true
+		for k in ([?]string{"RISE=", "FALL=", "CROSS=", "TD=", "FROM=", "TO="}) {
+			if strings.has_prefix(u, k) do return true
+		}
 		return false
 	}
 	j := i
@@ -195,7 +199,9 @@ meas_when :: proc(m: ^Meas, t: []string, i: int) -> (next: int, err: string) {
 			if depth == 0 && eq < 0 && !strings.contains_rune("<>!=", rune(before)) && after != '=' do eq = k
 		}
 	}
-	if eq <= 0 || eq == len(cond) - 1 do return i, fmt.tprintf("WHEN needs an expression, \"=\" and a value. %s", MEAS_WHEN_CORRECT)
+	if eq <= 0 || eq == len(cond) - 1 {
+		return i, fmt.tprintf("WHEN needs an expression, \"=\" and a value. %s", MEAS_WHEN_CORRECT)
+	}
 	lhs, rhs := strings.trim_space(cond[:eq]), strings.trim_space(cond[eq + 1:])
 	if v, num := parse_eng(rhs); num {
 		m.cond, m.val = lhs, v
@@ -207,7 +213,9 @@ meas_when :: proc(m: ^Meas, t: []string, i: int) -> (next: int, err: string) {
 			m.edge, m.n = edge, n
 		} else if strings.has_prefix(upper(t[j]), "TD=") {
 			ok: bool
-			if m.td, ok = meas_number(t[j], "TD="); !ok do return j, fmt.tprintf("\"%s\" is not a number. %s", t[j], MEAS_WHEN_CORRECT)
+			if m.td, ok = meas_number(t[j], "TD="); !ok {
+				return j, fmt.tprintf("\"%s\" is not a number. %s", t[j], MEAS_WHEN_CORRECT)
+			}
 		} else if in_range, ok := meas_range_word(m, t[j]); in_range {
 			if !ok do return j, fmt.tprintf("\"%s\" is not a number. %s", t[j], MEAS_WHEN_CORRECT)
 		} else do break
@@ -220,19 +228,32 @@ meas_parse :: proc(args: string) -> (m: Meas, err: string) {
 	t := meas_tokens(args)
 	// PARAM='a/b' (its expression may have spaces in it)
 	is_param := len(t) >= 3 && strings.has_prefix(upper(t[2]), "PARAM=")
-	if len(t) < 4 && !is_param do return m, fmt.tprintf("needs an analysis, a name, a measurement and an expression. %s", MEAS_CORRECT)
+	if len(t) < 4 && !is_param {
+		return m, fmt.tprintf("needs an analysis, a name, a measurement and an expression. %s", MEAS_CORRECT)
+	}
 	m.analysis = lower(t[0])
 	if m.analysis != "tran" && m.analysis != "ac" && m.analysis != "dc" {
 		return m, fmt.tprintf("\"%s\" is not an analysis (tran, ac or dc). %s", t[0], MEAS_CORRECT)
 	}
-	if !is_identifier(t[1]) || (t[1][0] >= '0' && t[1][0] <= '9') do return m, fmt.tprintf("\"%s\" is not a name. %s", t[1], MEAS_CORRECT)
+	if !is_identifier(t[1]) || (t[1][0] >= '0' && t[1][0] <= '9') {
+		return m, fmt.tprintf("\"%s\" is not a name. %s", t[1], MEAS_CORRECT)
+	}
 	m.name = t[1]
 	if is_param {
 		m.op = "PARAM"
 		e := strings.trim_space(strings.join(t[2:], " ", context.temp_allocator)[len("PARAM="):])
-		if len(e) >= 2 && ((e[0] == '\'' && e[len(e) - 1] == '\'') || (e[0] == '"' && e[len(e) - 1] == '"') || (e[0] == '{' && e[len(e) - 1] == '}')) do e = e[1:len(e) - 1]
+		if len(e) >= 2 &&
+				((e[0] == '\'' && e[len(e) - 1] == '\'') || (e[0] == '"' && e[len(e) - 1] == '"') ||
+				(e[0] == '{' && e[len(e) - 1] == '}')) {
+			e = e[1:len(e) - 1]
+		}
 		m.expr = strings.trim_space(e)
-		if len(m.expr) == 0 do return m, fmt.tprintf("PARAM needs an expression of the measurements before it. Correct: .meas tran %s PARAM='vmax/vmin'", m.name)
+		if len(m.expr) == 0 {
+			return m, fmt.tprintf(
+				"PARAM needs an expression of the measurements before it. Correct: .meas tran %s PARAM='vmax/vmin'",
+				m.name,
+			)
+		}
 		_, e2 := plot_check_expr(m.expr, "Correct: .meas tran ratio PARAM='vmax/vmin'")
 		return m, e2
 	}
@@ -240,12 +261,23 @@ meas_parse :: proc(args: string) -> (m: Meas, err: string) {
 	i := 3
 	switch m.op {
 	case "MAX", "MIN", "AVG", "RMS", "PP", "INTEG", "FREQ":
-		if m.op == "FREQ" && m.analysis != "tran" do return m, fmt.tprintf("FREQ measures a transient. Correct: .meas tran %s FREQ V(out) FROM=1m TO=2m", m.name)
+		if m.op == "FREQ" && m.analysis != "tran" {
+			return m, fmt.tprintf("FREQ measures a transient. Correct: .meas tran %s FREQ V(out) FROM=1m TO=2m", m.name)
+		}
 		m.expr, i = meas_expr(t, i)
 		for i < len(t) {
 			is, ok := meas_range_word(&m, t[i])
-			if !is do return m, fmt.tprintf("\"%s\" is not an option of %s. Correct: .meas tran %s %s V(out) FROM=0 TO=1m", t[i], m.op, m.name, m.op)
-			if !ok do return m, fmt.tprintf("\"%s\" is not a number. Correct: .meas tran %s %s V(out) FROM=0 TO=1m", t[i], m.name, m.op)
+			if !is {
+				return m, fmt.tprintf(
+					"\"%s\" is not an option of %s. Correct: .meas tran %s %s V(out) FROM=0 TO=1m", t[i], m.op, m.name,
+					m.op,
+				)
+			}
+			if !ok {
+				return m, fmt.tprintf(
+					"\"%s\" is not a number. Correct: .meas tran %s %s V(out) FROM=0 TO=1m", t[i], m.name, m.op,
+				)
+			}
 			i += 1
 		}
 	case "FIND", "DERIV":
@@ -256,10 +288,14 @@ meas_parse :: proc(args: string) -> (m: Meas, err: string) {
 			break
 		}
 		if i >= len(t) || !strings.has_prefix(upper(t[i]), "AT=") {
-			return m, fmt.tprintf("%s needs AT=, the point to read, or WHEN. Correct: .meas tran %s %s V(out) AT=2m", m.op, m.name, m.op)
+			return m, fmt.tprintf(
+				"%s needs AT=, the point to read, or WHEN. Correct: .meas tran %s %s V(out) AT=2m", m.op, m.name, m.op,
+			)
 		}
 		at, ok := meas_number(t[i], "AT=")
-		if !ok do return m, fmt.tprintf("\"%s\" is not a number. Correct: .meas tran %s %s V(out) AT=2m", t[i], m.name, m.op)
+		if !ok {
+			return m, fmt.tprintf("\"%s\" is not a number. Correct: .meas tran %s %s V(out) AT=2m", t[i], m.name, m.op)
+		}
 		m.at = at
 		i += 1
 	case "WHEN":
@@ -272,7 +308,11 @@ meas_parse :: proc(args: string) -> (m: Meas, err: string) {
 		if len(e) > 0 do return m, e
 		m.val, m.edge, m.n, i = v, edge, n, next
 		if i >= len(t) || upper(t[i]) != "TARG" {
-			return m, fmt.tprintf("TRIG needs TARG, the target crossing. Correct: .meas tran %s TRIG V(in) VAL=0.5 RISE=1 TARG V(out) VAL=0.9 RISE=1", m.name)
+			return m, fmt.tprintf(
+				"TRIG needs TARG, the target crossing. Correct: .meas tran %s TRIG V(in) VAL=0.5 RISE=1 TARG V(out) " +
+				"VAL=0.9 RISE=1",
+				m.name,
+			)
 		}
 		i += 1
 		m.targ, i = meas_expr(t, i)
@@ -280,7 +320,10 @@ meas_parse :: proc(args: string) -> (m: Meas, err: string) {
 		if len(e2) > 0 do return m, e2
 		m.targ_val, m.targ_edge, m.targ_n, i = tv, tedge, tn, tnext
 	case:
-		return m, fmt.tprintf("\"%s\" is not a measurement (MAX MIN AVG RMS PP INTEG FREQ FIND DERIV WHEN TRIG PARAM=). %s", t[2], MEAS_CORRECT)
+		return m, fmt.tprintf(
+			"\"%s\" is not a measurement (MAX MIN AVG RMS PP INTEG FREQ FIND DERIV WHEN TRIG PARAM=). %s", t[2],
+			MEAS_CORRECT,
+		)
 	}
 	if i < len(t) do return m, fmt.tprintf("\"%s\" is not part of the measurement. %s", t[i], MEAS_CORRECT)
 	if len(m.expr) == 0 do return m, fmt.tprintf("needs an expression. %s", MEAS_CORRECT)
@@ -313,8 +356,10 @@ four_parse :: proc(args: string) -> (ms: []Meas, err: string) {
 		if i >= len(t) do break
 		v, num := number_alone(t[i]) // (not "3*V(in)", an output)
 		if !num do break
-		if v != math.floor(v) || (k == 0 && (v < 1 || v > FOUR_MAX_HARMONICS)) || (k == 1 && ((v < 1 && v != -1) || v > 1e9)) {
-			what := fmt.tprintf("harmonics, 1 to %d", FOUR_MAX_HARMONICS) if k == 0 else "periods, 1 or more (-1: all of the run)"
+		if v != math.floor(v) || (k == 0 && (v < 1 || v > FOUR_MAX_HARMONICS)) ||
+				(k == 1 && ((v < 1 && v != -1) || v > 1e9)) {
+			what := fmt.tprintf("harmonics, 1 to %d", FOUR_MAX_HARMONICS) if k == 0 else
+				"periods, 1 or more (-1: all of the run)"
 			return nil, fmt.tprintf("\"%s\" is not a number of %s. %s", t[i], what, FOUR_CORRECT)
 		}
 		counts[k] = int(v)
@@ -324,7 +369,9 @@ four_parse :: proc(args: string) -> (ms: []Meas, err: string) {
 	out := make([dynamic]Meas, context.temp_allocator)
 	for e in t[i:] {
 		if _, e2 := plot_check_expr(e, FOUR_CORRECT); len(e2) > 0 do return nil, e2
-		append(&out, Meas{name = e, analysis = "tran", op = "FOUR", expr = e, freq = freq, nharm = counts[0], nperiods = counts[1]})
+		append(&out, Meas{
+			name = e, analysis = "tran", op = "FOUR", expr = e, freq = freq, nharm = counts[0], nperiods = counts[1],
+		})
 	}
 	return out[:], ""
 }
@@ -355,7 +402,9 @@ meas_items :: proc(lines: []string) -> []Meas_Item {
 				append(&out, Meas_Item{err = err, label = tcat(".four \"", strings.trim_space(args), "\"")})
 				continue
 			}
-			for m in ms do append(&out, Meas_Item{m = m, label = tcat(".four \"", m.expr, "\""), example = FOUR_CORRECT})
+			for m in ms {
+				append(&out, Meas_Item{m = m, label = tcat(".four \"", m.expr, "\""), example = FOUR_CORRECT})
+			}
 			continue
 		}
 		m, err := meas_parse(line)
@@ -434,7 +483,9 @@ meas_slope :: proc(x, y: []f64, at: f64) -> (f64, bool) {
 @(private = "file")
 meas_interval :: proc(x: []f64, at: f64) -> (i: int, on: f64, ok: bool) {
 	n := len(x)
-	for k in 0 ..< n - 1 do if x[k + 1] != x[k] && min(x[k], x[k + 1]) <= at && at <= max(x[k], x[k + 1]) do return k, at, true
+	for k in 0 ..< n - 1 {
+		if x[k + 1] != x[k] && min(x[k], x[k + 1]) <= at && at <= max(x[k], x[k + 1]) do return k, at, true
+	}
 	if n < 2 do return
 	for k in ([2]int{0, n - 2}) {
 		end := x[0] if k == 0 else x[n - 1]
@@ -454,7 +505,9 @@ meas_when_at :: proc(m: ^Meas, p: ^Plot, sch: ^Schematic, sim: ^Simulator_Def) -
 	after := max(wx[0], m.td) if m.td > 0 else wx[0]
 	ok: bool
 	if at, ok = meas_cross(wx, wy, m.val, m.edge, m.n, after); !ok {
-		return 0, fmt.tprintf("%s never crosses %s%s", m.cond, fmt_eng(m.val, unit), " that many times" if m.n > 1 else "")
+		return 0, fmt.tprintf(
+			"%s never crosses %s%s", m.cond, fmt_eng(m.val, unit), " that many times" if m.n > 1 else "",
+		)
 	}
 	return at, ""
 }
@@ -531,7 +584,9 @@ meas_window :: proc(x, y: []f64, m: ^Meas) -> (wx, wy: []f64) {
 
 // An expression over a plot as real numbers (meas_values), with the plot's scale (time,
 // frequency, sweep) and both units; or why it cannot be.
-meas_eval :: proc(expr: string, p: ^Plot, sch: ^Schematic, sim: ^Simulator_Def) -> (x, y: []f64, unit, xunit, err: string) {
+meas_eval :: proc(
+	expr: string, p: ^Plot, sch: ^Schematic, sim: ^Simulator_Def,
+) -> (x, y: []f64, unit, xunit, err: string) {
 	if len(p.vecs) == 0 || p.npoints < 2 do return nil, nil, "", "", "the analysis has too few points"
 	x = plot_scale(p)
 	xunit = p.vecs[0].unit
@@ -565,7 +620,9 @@ FOUR_NO_SIGNAL :: 1e-9
 
 // The harmonics of a .four output over the last periods of a transient plot (Meas.nperiods
 // of them), and the line saying its THD; or why they cannot be had.
-four_on_plot :: proc(m: ^Meas, p: ^Plot, sch: ^Schematic, sim: ^Simulator_Def) -> (h: []Harmonic, line, err, unit: string) {
+four_on_plot :: proc(
+	m: ^Meas, p: ^Plot, sch: ^Schematic, sim: ^Simulator_Def,
+) -> (h: []Harmonic, line, err, unit: string) {
 	x, y: []f64
 	xunit: string
 	x, y, unit, xunit, err = meas_eval(m.expr, p, sch, sim)
@@ -577,7 +634,10 @@ four_on_plot :: proc(m: ^Meas, p: ^Plot, sch: ^Schematic, sim: ^Simulator_Def) -
 	if periods < 0 do periods = int(math.floor(span / period * (1 + 1e-9)))
 	if periods < 1 || f64(periods) * period > span * (1 + 1e-9) {
 		need := fmt_eng(max(f64(periods), 1) * period, xunit)
-		return nil, "", fmt.tprintf("the run is %s long, shorter than %s (%d period%s of %s). Correct: a .tran of at least %s", fmt_eng(span, xunit), need, max(periods, 1), "" if periods <= 1 else "s", fmt_eng(m.freq, "Hz"), need), unit
+		return nil, "", fmt.tprintf(
+			"the run is %s long, shorter than %s (%d period%s of %s). Correct: a .tran of at least %s",
+			fmt_eng(span, xunit), need, max(periods, 1), "" if periods <= 1 else "s", fmt_eng(m.freq, "Hz"), need,
+		), unit
 	}
 	ok: bool
 	if h, ok = harmonics_of(x, y, t1 - f64(periods) * period, t1, m.freq, m.nharm); !ok {
@@ -588,16 +648,23 @@ four_on_plot :: proc(m: ^Meas, p: ^Plot, sch: ^Schematic, sim: ^Simulator_Def) -
 	peak := 0.0
 	for v, i in y do if x[i] >= t1 - f64(periods) * period do peak = max(peak, abs(v))
 	if h[1].mag <= peak * FOUR_NO_SIGNAL {
-		return nil, "", fmt.tprintf("%s has no signal at %s, so no THD. Correct: the frequency of the signal after .four", m.expr, fmt_eng(m.freq, "Hz")), unit
+		return nil, "", fmt.tprintf(
+			"%s has no signal at %s, so no THD. Correct: the frequency of the signal after .four", m.expr,
+			fmt_eng(m.freq, "Hz"),
+		), unit
 	}
 	thd := harmonic_thd(h) * 100
-	line = fmt.tprintf("%s = THD %s, fundamental %s at %s", m.name, fmt_eng(thd, "%"), fmt_eng(h[1].mag, unit), fmt_eng(m.freq, "Hz"))
+	line = fmt.tprintf(
+		"%s = THD %s, fundamental %s at %s", m.name, fmt_eng(thd, "%"), fmt_eng(h[1].mag, unit), fmt_eng(m.freq, "Hz"),
+	)
 	return
 }
 
 // The result of one measurement over one plot: its line, or the reason it cannot be made.
 // value and unit: the result as a number (the statistics of a Monte Carlo run).
-meas_on_plot :: proc(m: ^Meas, p: ^Plot, sch: ^Schematic, sim: ^Simulator_Def) -> (line, err: string, value: f64, unit: string) {
+meas_on_plot :: proc(
+	m: ^Meas, p: ^Plot, sch: ^Schematic, sim: ^Simulator_Def,
+) -> (line, err: string, value: f64, unit: string) {
 	if m.op == "FOUR" {
 		h, l, e, _ := four_on_plot(m, p, sch, sim)
 		return l, e, harmonic_thd(h) * 100, "%"
@@ -674,11 +741,21 @@ meas_on_plot :: proc(m: ^Meas, p: ^Plot, sch: ^Schematic, sim: ^Simulator_Def) -
 		}
 		ty := meas_values(tres)
 		t1, ok1 := meas_cross(x, y, m.val, m.edge, m.n, x[0])
-		if !ok1 do return "", fmt.tprintf("the trigger %s never crosses VAL=%s%s", m.expr, fmt_eng(m.val, unit), " that many times" if m.n > 1 else ""), 0, ""
+		if !ok1 {
+			return "", fmt.tprintf(
+				"the trigger %s never crosses VAL=%s%s", m.expr, fmt_eng(m.val, unit),
+				" that many times" if m.n > 1 else "",
+			), 0, ""
+		}
 		// both counted from the start of the run, as ngspice, Xyce and LTspice do: a target before
 		// the trigger gives a negative time
 		t2, ok2 := meas_cross(x, ty, m.targ_val, m.targ_edge, m.targ_n, x[0])
-		if !ok2 do return "", fmt.tprintf("the target %s never crosses VAL=%s%s", m.targ, fmt_eng(m.targ_val, tres.unit), " that many times" if m.targ_n > 1 else ""), 0, ""
+		if !ok2 {
+			return "", fmt.tprintf(
+				"the target %s never crosses VAL=%s%s", m.targ, fmt_eng(m.targ_val, tres.unit),
+				" that many times" if m.targ_n > 1 else "",
+			), 0, ""
+		}
 		return fmt.tprintf("%s = %s", m.name, fmt_eng(t2 - t1, xunit)), "", t2 - t1, xunit
 	}
 	return "", "unknown measurement", 0, ""
@@ -702,7 +779,9 @@ meas_load :: proc(r: ^Run, sch: ^Schematic, sim: ^Simulator_Def) -> bool {
 
 // A PARAM measurement: its expression of the results measured before it on the same plot (vars,
 // a vector of one point each).
-meas_param :: proc(m: ^Meas, vars: []Vec, sch: ^Schematic, sim: ^Simulator_Def) -> (line, err: string, value: f64, unit: string) {
+meas_param :: proc(
+	m: ^Meas, vars: []Vec, sch: ^Schematic, sim: ^Simulator_Def,
+) -> (line, err: string, value: f64, unit: string) {
 	pp := Plot{name = "Measurements", npoints = 1, vecs = make([dynamic]Vec, context.temp_allocator)}
 	zero := make([]f64, 1, context.temp_allocator)
 	append(&pp.vecs, Vec{name = "index", re = zero})
@@ -764,26 +843,46 @@ meas_run :: proc(r: ^Run, sch: ^Schematic, sim: ^Simulator_Def) {
 			measure := tcat(m.op, " ", m.expr) if len(m.targ) == 0 else tcat(m.op, " ", m.expr, " → ", m.targ)
 			if m.op == "FOUR" do measure = fmt.tprintf("FOUR %s, %d harmonics", fmt_eng(m.freq, "Hz"), m.nharm)
 			result := strings.trim_prefix(res, tcat(m.name, " = "))
-			append(&r.meas_rows, Meas_Row{name = strings.clone(m.name), measure = strings.clone(measure), result = strings.clone(result), analysis = strings.clone(p.name)})
+			append(&r.meas_rows, Meas_Row{
+				name = strings.clone(m.name), measure = strings.clone(measure), result = strings.clone(result),
+				analysis = strings.clone(p.name),
+			})
 			if m.op != "FOUR" do continue
-			append(&r.meas_rows, Meas_Row{name = strings.clone(tcat(m.name, " DC")), measure = strings.clone("0 Hz"), result = strings.clone(fmt_eng(h[0].mag, unit)), analysis = strings.clone(p.name)})
+			append(&r.meas_rows, Meas_Row{
+				name = strings.clone(tcat(m.name, " DC")), measure = strings.clone("0 Hz"),
+				result = strings.clone(fmt_eng(h[0].mag, unit)), analysis = strings.clone(p.name),
+			})
 			for k in 1 ..< len(h) {
 				norm := 100 * h[k].mag / h[1].mag if h[1].mag != 0 else 0
 				append(&r.meas_rows, Meas_Row {
 					name     = strings.clone(fmt.tprintf("%s H%d", m.name, k)),
 					measure  = strings.clone(fmt_eng(h[k].freq, "Hz")),
-					result   = strings.clone(fmt.tprintf("%s ∠ %s, %s of H1", fmt_eng(h[k].mag, unit), fmt_eng(h[k].phase, "°"), fmt_eng(norm, "%"))),
+					result   = strings.clone(fmt.tprintf(
+						"%s ∠ %s, %s of H1", fmt_eng(h[k].mag, unit), fmt_eng(h[k].phase, "°"), fmt_eng(norm, "%"),
+					)),
 					analysis = strings.clone(p.name),
 				})
 			}
 		}
-		if !made do append(&r.warnings, strings.clone(fmt.tprintf("%s: the run has no %s analysis. Correct: add a .%s directive", it.label, m.analysis, m.analysis)))
+		if !made {
+			append(&r.warnings, strings.clone(
+				fmt.tprintf(
+					"%s: the run has no %s analysis. Correct: add a .%s directive", it.label, m.analysis, m.analysis,
+				),
+			))
+		}
 		// a Monte Carlo run: the spread of the measurement over its runs, before them
 		if r.random && len(values) > 1 {
 			st := stats_of(values[:])
-			result := fmt.tprintf("mean %s, σ %s (%.3g %%), min %s, max %s", fmt_eng(st.mean, vunit), fmt_eng(st.sigma, vunit), 100 * st.sigma / abs(st.mean) if st.mean != 0 else 0, fmt_eng(st.lo, vunit), fmt_eng(st.hi, vunit))
+			result := fmt.tprintf(
+				"mean %s, σ %s (%.3g %%), min %s, max %s", fmt_eng(st.mean, vunit), fmt_eng(st.sigma, vunit),
+				100 * st.sigma / abs(st.mean) if st.mean != 0 else 0, fmt_eng(st.lo, vunit), fmt_eng(st.hi, vunit),
+			)
 			inject_at(&r.measures, first_line, strings.clone(fmt.tprintf("%s over %d runs: %s", m.name, st.n, result)))
-			inject_at(&r.meas_rows, first_row, Meas_Row{name = strings.clone(m.name), measure = strings.clone(fmt.tprintf("over %d runs", st.n)), result = strings.clone(result), analysis = strings.clone("Monte Carlo")})
+			inject_at(&r.meas_rows, first_row, Meas_Row{
+				name = strings.clone(m.name), measure = strings.clone(fmt.tprintf("over %d runs", st.n)),
+				result = strings.clone(result), analysis = strings.clone("Monte Carlo"),
+			})
 		}
 	}
 	if len(r.measures) > 0 {

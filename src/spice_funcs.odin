@@ -62,7 +62,9 @@ REWRITE_MAX :: 1 << 18
 // makes of its arguments (and data), which are rewritten first (a call inside an argument too).
 // A call whose brackets are not closed, or whose arguments are longer than REWRITE_MAX_ARGS,
 // stays as it is.
-call_rewrite :: proc(e, name: string, rewrite: proc(args: []string, data: rawptr) -> string, data: rawptr = nil) -> string {
+call_rewrite :: proc(
+	e, name: string, rewrite: proc(args: []string, data: rawptr) -> string, data: rawptr = nil,
+) -> string {
 	low := lower(e)
 	b := strings.builder_make(context.temp_allocator)
 	i := 0
@@ -73,7 +75,8 @@ call_rewrite :: proc(e, name: string, rewrite: proc(args: []string, data: rawptr
 		j := at + len(name)
 		k := j
 		for k < len(e) && (e[k] == ' ' || e[k] == '\t') do k += 1
-		word := (at == 0 || (!is_ident_char(low[at - 1]) && low[at - 1] != '.' && low[at - 1] != '@')) && (j >= len(e) || !is_ident_char(low[j]))
+		word := (at == 0 || (!is_ident_char(low[at - 1]) && low[at - 1] != '.' && low[at - 1] != '@')) &&
+			(j >= len(e) || !is_ident_char(low[j]))
 		if !word || k >= len(e) || e[k] != '(' {
 			strings.write_string(&b, e[i:j])
 			i = j
@@ -100,7 +103,9 @@ call_rewrite :: proc(e, name: string, rewrite: proc(args: []string, data: rawptr
 		}
 		append(&cuts, close)
 		args := make([]string, len(cuts) - 1, context.temp_allocator)
-		for c in 0 ..< len(args) do args[c] = call_rewrite(strings.trim_space(e[cuts[c] + 1:cuts[c + 1]]), name, rewrite, data)
+		for c in 0 ..< len(args) {
+			args[c] = call_rewrite(strings.trim_space(e[cuts[c] + 1:cuts[c + 1]]), name, rewrite, data)
+		}
 		strings.write_string(&b, e[i:at])
 		size := 0
 		for a in args do size += len(a)
@@ -143,25 +148,61 @@ FUNC_REWRITES := []Func_Rewrite {
 			return tcat("(", x, " > 0 ? pow(", x, ",", y, ") : (", x, " < 0 ? 0-pow(0-", x, ",", y, ") : 0))")
 		}},
 	{"limit", {.Ngspice, .Xyce, .Vacask}, proc(a: []string, _: rawptr) -> string {
-			if len(a) != 3 do return tcat("limit(", strings.join(a, ",", context.temp_allocator), ")") // Xyce's random LIMIT(x,y)
-			return tcat("max(min(", arg(a, 0), ",max(", arg(a, 1), ",", arg(a, 2), ")),min(", arg(a, 1), ",", arg(a, 2), "))")
+			// Xyce's random LIMIT(x,y)
+			if len(a) != 3 do return tcat("limit(", strings.join(a, ",", context.temp_allocator), ")")
+			return tcat(
+				"max(min(", arg(a, 0), ",max(", arg(a, 1), ",", arg(a, 2), ")),min(", arg(a, 1), ",", arg(a, 2), "))",
+			)
 		}},
 	{"stp", {.Ngspice, .Vacask}, proc(a: []string, _: rawptr) -> string {return tcat("(", arg(a, 0), " > 0 ? 1 : 0)")}},
-	{"u", {.Ngspice, .Xyce, .Vacask}, proc(a: []string, _: rawptr) -> string {return tcat("(", arg(a, 0), " > 0 ? 1 : (", arg(a, 0), " < 0 ? 0 : 0.5))")}},
-	{"uramp", {.Ngspice, .Vacask}, proc(a: []string, _: rawptr) -> string {return tcat("(", arg(a, 0), " > 0 ? ", arg(a, 0), " : 0)")}},
-	{"sgn", {.Vacask}, proc(a: []string, _: rawptr) -> string {return tcat("(", arg(a, 0), " > 0 ? 1 : (", arg(a, 0), " < 0 ? 0-1 : 0))")}},
-	{"ternary_fcn", {.Xyce, .Vacask}, proc(a: []string, _: rawptr) -> string {return tcat("(", arg(a, 0), " ? ", arg(a, 1), " : ", arg(a, 2), ")")}},
-	{"if", {.Vacask}, proc(a: []string, _: rawptr) -> string {return tcat("(", arg(a, 0), " ? ", arg(a, 1), " : ", arg(a, 2), ")")}},
+	{
+		"u", {.Ngspice, .Xyce, .Vacask},
+		proc(a: []string, _: rawptr) -> string {
+			return tcat("(", arg(a, 0), " > 0 ? 1 : (", arg(a, 0), " < 0 ? 0 : 0.5))")
+		},
+	},
+	{
+		"uramp", {.Ngspice, .Vacask},
+		proc(a: []string, _: rawptr) -> string {return tcat("(", arg(a, 0), " > 0 ? ", arg(a, 0), " : 0)")},
+	},
+	{
+		"sgn", {.Vacask},
+		proc(a: []string, _: rawptr) -> string {
+			return tcat("(", arg(a, 0), " > 0 ? 1 : (", arg(a, 0), " < 0 ? 0-1 : 0))")
+		},
+	},
+	{
+		"ternary_fcn", {.Xyce, .Vacask},
+		proc(a: []string, _: rawptr) -> string {return tcat("(", arg(a, 0), " ? ", arg(a, 1), " : ", arg(a, 2), ")")},
+	},
+	{
+		"if", {.Vacask},
+		proc(a: []string, _: rawptr) -> string {return tcat("(", arg(a, 0), " ? ", arg(a, 1), " : ", arg(a, 2), ")")},
+	},
 	{"log", {.Xyce}, proc(a: []string, _: rawptr) -> string {return tcat("ln", arg(a, 0))}},
-	{"buf", {.Ngspice, .Xyce, .Vacask}, proc(a: []string, _: rawptr) -> string {return tcat("(", arg(a, 0), " > 0.5 ? 1 : 0)")}},
-	{"inv", {.Ngspice, .Xyce, .Vacask}, proc(a: []string, _: rawptr) -> string {return tcat("(", arg(a, 0), " > 0.5 ? 0 : 1)")}},
-	{"hypot", {.Ngspice, .Xyce}, proc(a: []string, _: rawptr) -> string {return tcat("sqrt(", arg(a, 0), "*", arg(a, 0), "+", arg(a, 1), "*", arg(a, 1), ")")}},
+	{
+		"buf", {.Ngspice, .Xyce, .Vacask},
+		proc(a: []string, _: rawptr) -> string {return tcat("(", arg(a, 0), " > 0.5 ? 1 : 0)")},
+	},
+	{
+		"inv", {.Ngspice, .Xyce, .Vacask},
+		proc(a: []string, _: rawptr) -> string {return tcat("(", arg(a, 0), " > 0.5 ? 0 : 1)")},
+	},
+	{
+		"hypot", {.Ngspice, .Xyce},
+		proc(a: []string, _: rawptr) -> string {
+			return tcat("sqrt(", arg(a, 0), "*", arg(a, 0), "+", arg(a, 1), "*", arg(a, 1), ")")
+		},
+	},
 	// atan2(y,x), the angle of (x,y) in -π…π, from atan; x = 0 not divided by
 	{"atan2", {.Ngspice, .Vacask}, proc(a: []string, _: rawptr) -> string {
 			y, x := arg(a, 0), arg(a, 1)
 			pi :: "3.141592653589793"
 			at := tcat("atan(", y, "/(", x, " != 0 ? ", x, " : 1))")
-			return tcat("(", x, " > 0 ? ", at, " : (", x, " < 0 ? ", at, "+(", y, " >= 0 ? ", pi, " : 0-", pi, ") : (", y, " > 0 ? ", pi, "/2 : (", y, " < 0 ? 0-", pi, "/2 : 0))))")
+			return tcat(
+				"(", x, " > 0 ? ", at, " : (", x, " < 0 ? ", at, "+(", y, " >= 0 ? ", pi, " : 0-", pi, ") : (", y,
+				" > 0 ? ", pi, "/2 : (", y, " < 0 ? 0-", pi, "/2 : 0))))",
+			)
 		}},
 	// fmod(x,y): x less the whole y's in it, with x's sign (C's)
 	{"fmod", {.Ngspice}, proc(a: []string, _: rawptr) -> string {
@@ -169,7 +210,12 @@ FUNC_REWRITES := []Func_Rewrite {
 			q := tcat(x, "/", y)
 			return tcat("(", x, "-", y, "*(", q, " >= 0 ? floor(", q, ") : 0-floor(0-", q, ")))")
 		}},
-	{"round", {.Ngspice, .Xyce}, proc(a: []string, _: rawptr) -> string {return tcat("(", arg(a, 0), " >= 0 ? floor(", arg(a, 0), "+0.5) : 0-floor(0.5-", arg(a, 0), "))")}},
+	{
+		"round", {.Ngspice, .Xyce},
+		proc(a: []string, _: rawptr) -> string {
+			return tcat("(", arg(a, 0), " >= 0 ? floor(", arg(a, 0), "+0.5) : 0-floor(0.5-", arg(a, 0), "))")
+		},
+	},
 	// ngspice's: halves to the even one (Xyce's and VACASK's own go away from 0)
 	{"nint", {.Xyce, .Vacask}, proc(a: []string, _: rawptr) -> string {
 			r := tcat("floor(", arg(a, 0), "+0.5)")
@@ -177,12 +223,22 @@ FUNC_REWRITES := []Func_Rewrite {
 		}},
 	// ngspice stops at the square root of a negative number, which its operating point can pass
 	// through on the way to a positive one ("sqrt(V(a)-0.6)" at V(a) = 0); Xyce's is 0 there
-	{"sqrt", {.Ngspice}, proc(a: []string, _: rawptr) -> string {return tcat("sqrt(max(", a[0] if len(a) > 0 else "0", ",0))")}},
-	{"int", {.Vacask}, proc(a: []string, _: rawptr) -> string {return tcat("(", arg(a, 0), " < 0 ? 0-floor(0-", arg(a, 0), ") : floor(", arg(a, 0), "))")}},
+	{
+		"sqrt", {.Ngspice},
+		proc(a: []string, _: rawptr) -> string {return tcat("sqrt(max(", a[0] if len(a) > 0 else "0", ",0))")},
+	},
+	{
+		"int", {.Vacask},
+		proc(a: []string, _: rawptr) -> string {
+			return tcat("(", arg(a, 0), " < 0 ? 0-floor(0-", arg(a, 0), ") : floor(", arg(a, 0), "))")
+		},
+	},
 	// ngspice's B sources have pwl(), its parameters not: ?: when the points are numbers
 	{"table", {.Ngspice}, proc(a: []string, _: rawptr) -> string {
 			t := table_as_ternary(a)
-			return tcat("pwl(", strings.join(a, ",", context.temp_allocator), ")") if strings.has_prefix(t, "table(") else t
+			return tcat(
+				"pwl(", strings.join(a, ",", context.temp_allocator), ")",
+			) if strings.has_prefix(t, "table(") else t
 		}},
 	{"table", {.Vacask}, table_as_ternary},
 }
@@ -272,7 +328,9 @@ xyce_ternary_braced :: proc(l: string) -> string {
 		rest := after_words(t, 3)
 		if eq := strings.index_byte(rest, '='); eq > 0 {
 			e := strings.trim_space(rest[eq + 1:])
-			if !strings.has_prefix(e, "{") do out = tcat(l[:len(l) - len(rest)], strings.trim_space(rest[:eq]), "={", e, "}")
+			if !strings.has_prefix(e, "{") {
+				out = tcat(l[:len(l) - len(rest)], strings.trim_space(rest[:eq]), "={", e, "}")
+			}
 		}
 	}
 	b := strings.builder_make(context.temp_allocator)
@@ -315,7 +373,9 @@ spice_func_parse :: proc(line: string) -> (f: Spice_Func, ok: bool) {
 	if o <= 0 || c < o do return
 	f.name = lower(strings.trim_space(r[:o]))
 	ps := make([dynamic]string, context.temp_allocator)
-	for x in strings.split(r[o + 1:c], ",", context.temp_allocator) do if len(strings.trim_space(x)) > 0 do append(&ps, lower(strings.trim_space(x)))
+	for x in strings.split(r[o + 1:c], ",", context.temp_allocator) {
+		if len(strings.trim_space(x)) > 0 do append(&ps, lower(strings.trim_space(x)))
+	}
 	f.params = ps[:]
 	b := strings.trim_space(r[c + 1:])
 	b = strings.trim_space(strings.trim_prefix(b, "="))
@@ -447,5 +507,7 @@ sffm_expr :: proc(v: string) -> (string, bool) {
 	if o < 0 || c < o || strings.trim_space(t[4:o]) != "" || c != len(t) - 1 do return "", false
 	a := value_words(t[o + 1:c])
 	if len(a) < 2 do return "", false
-	return fmt.tprintf("{{%s+%s*sin(2*pi*%s*time+%s*sin(2*pi*%s*time))}}", arg(a, 0), arg(a, 1), arg(a, 2), arg(a, 3), arg(a, 4)), true
+	return fmt.tprintf(
+		"{{%s+%s*sin(2*pi*%s*time+%s*sin(2*pi*%s*time))}}", arg(a, 0), arg(a, 1), arg(a, 2), arg(a, 3), arg(a, 4),
+	), true
 }

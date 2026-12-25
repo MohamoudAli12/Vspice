@@ -76,7 +76,9 @@ number_units :: proc(t: ^testing.T) {
 		{"10uH", "H"},
 		{"1kx", ""},
 	}
-	for c in cases do testing.expectf(t, C.number_unit(c.s) == c.unit, "%q: unit %q, want %q", c.s, C.number_unit(c.s), c.unit)
+	for c in cases {
+		testing.expectf(t, C.number_unit(c.s) == c.unit, "%q: unit %q, want %q", c.s, C.number_unit(c.s), c.unit)
+	}
 }
 
 // The unit of evaluated expressions over a plot with a voltage, a current and time.
@@ -162,7 +164,11 @@ quantities_read_with_their_units :: proc(t: ^testing.T) {
 	for c in cases {
 		v, ok := C.parse_quantity(c.text, c.unit)
 		testing.expectf(t, ok == c.ok, "%q in %s: ok %v", c.text, c.unit, ok)
-		if ok && c.ok do testing.expectf(t, abs(v - c.want) <= 1e-9 * abs(c.want), "%q in %s: %g, wanted %g", c.text, c.unit, v, c.want)
+		if ok && c.ok {
+			testing.expectf(
+				t, abs(v - c.want) <= 1e-9 * abs(c.want), "%q in %s: %g, wanted %g", c.text, c.unit, v, c.want,
+			)
+		}
 	}
 	v, _ := C.parse_quantity(C.show_quantity(100e6, "A/s"), "A/s")
 	testing.expectf(t, C.show_quantity(100, "°C/W") == "100 °C/W", "RthJC shown as %q", C.show_quantity(100, "°C/W"))

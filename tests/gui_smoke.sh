@@ -34,7 +34,8 @@ cp "$root/examples/rc_lowpass.edn" "$work/"
 run() { # screenshot name, actions[, schematic]
 	local xvfb=()
 	command -v xvfb-run >/dev/null 2>&1 && xvfb=(xvfb-run -a -s "-screen 0 1600x1000x24")
-	VSPICE_ACTIONS="$2" VSPICE_SCREENSHOT="$work/$1.png" timeout 120 "${xvfb[@]}" "$bin" "${3:-$work/rc_lowpass.edn}" >>"$work/log.txt" 2>&1
+	VSPICE_ACTIONS="$2" VSPICE_SCREENSHOT="$work/$1.png" timeout 120 "${xvfb[@]}" "$bin" "${3:-$work/rc_lowpass.edn}" \
+		>>"$work/log.txt" 2>&1
 }
 
 run start ""
@@ -54,7 +55,8 @@ if command -v ngspice >/dev/null 2>&1; then
 		tail -20 "$work/log.txt"
 		exit 1
 	}
-	if ! grep -q "waveform viewer of rc_lowpass.edn stopped (it crashed" "$work/cfg/state/vspice.log" || [ ! -f "$work/crashed.png" ]; then
+	if ! grep -q "waveform viewer of rc_lowpass.edn stopped (it crashed" "$work/cfg/state/vspice.log" ||
+		[ ! -f "$work/crashed.png" ]; then
 		echo "FAIL: a crash of the waveform window was not noticed by the schematic's process"
 		grep -i "viewer\|crash" "$work/cfg/state/vspice.log" | tail -5
 		exit 1
@@ -74,8 +76,10 @@ if command -v ngspice >/dev/null 2>&1; then
 	mkdir -p "$work/cfg-own"
 	printf '{:ui {:waves-window :own-window}}\n' >"$work/cfg-own/settings.edn"
 	VSPICE_CONFIG_DIR="$work/cfg-own" run ownwindow "sim/run;trace:V(out)"
-	VSPICE_CONFIG_DIR="$work/cfg-own" run owndocked "sim/run;trace:V(out);wave/pop-out;in-waves:wave/pop-out;wait:2;sim/run;wait:2"
-	if [ "$(grep -c "waveform viewer started" "$work/cfg-own/state/vspice.log")" -ne 2 ] || [ ! -f "$work/ownwindow-waves.png" ] ||
+	VSPICE_CONFIG_DIR="$work/cfg-own" run owndocked \
+		"sim/run;trace:V(out);wave/pop-out;in-waves:wave/pop-out;wait:2;sim/run;wait:2"
+	if [ "$(grep -c "waveform viewer started" "$work/cfg-own/state/vspice.log")" -ne 2 ] ||
+		[ ! -f "$work/ownwindow-waves.png" ] ||
 		! grep -q "waveforms back in the schematic's window" "$work/cfg-own/state/vspice.log"; then
 		echo "FAIL: :waves-window :own-window: a run opens the window once, and not again after it was docked"
 		grep "viewer\|waveform" "$work/cfg-own/state/vspice.log" | tail -8
@@ -88,7 +92,8 @@ if command -v ngspice >/dev/null 2>&1; then
 	run fftpanemenu "sim/run;trace:V(out);fft:V(out);rclick:0.5,0.36"
 	# double-click on the plot: the marker / cursor menu
 	run dblclick "sim/run;trace:V(out);dblclick:0.5,0.25"
-	shots="start probed popout popout-waves docked crashed ownwindow ownwindow-waves owndocked fft fftmenu fftpanemenu dblclick"
+	shots="start probed popout popout-waves docked crashed ownwindow ownwindow-waves owndocked fft fftmenu \
+fftpanemenu dblclick"
 else
 	echo "ngspice is not installed: no simulation screenshot"
 	shots="start"
@@ -116,7 +121,8 @@ cat >"$work/drop.edn" <<'EDN'
  :flags [{:name "0" :at [400 160]}]
  :texts [{:at [0 256] :text ".op" :directive true}]}
 EDN
-run drop "drag:0.4907,0.7289,0.4907,0.2167;click:0.3557,0.05;click:0.5,0.4133;key:escape;wait:0.3;file/save" "$work/drop.edn"
+run drop "drag:0.4907,0.7289,0.4907,0.2167;click:0.3557,0.05;click:0.5,0.4133;key:escape;wait:0.3;file/save" \
+	"$work/drop.edn"
 wires=$(tr -s ' \n' ' ' <"$work/drop.edn")
 if [[ $wires != *"[400 16 224 16] [144 16 0 16]"* || $wires != *"[0 96 144 96] [224 96 400 96]"* ]]; then
 	echo "FAIL: parts dropped on wires are not in series with them"
@@ -126,10 +132,12 @@ fi
 shots="$shots drop"
 # the waveform viewer by itself: a table (CSV) and an LTspice text export of an AC analysis
 printf 'time,V(out),I(R1)\n0,0,1e-3\n1e-3,0.5,0.5e-3\n2e-3,0.75,0.25e-3\n3e-3,0.875,0.125e-3\n' >"$work/t.csv"
-printf 'Freq.\tV(out)\n10\t(0dB,0\xc2\xb0)\n1000\t(-3.0103dB,-45\xc2\xb0)\n100000\t(-40dB,-89.4\xc2\xb0)\n' >"$work/ac.txt"
+printf 'Freq.\tV(out)\n10\t(0dB,0\xc2\xb0)\n1000\t(-3.0103dB,-45\xc2\xb0)\n100000\t(-40dB,-89.4\xc2\xb0)\n' \
+	>"$work/ac.txt"
 xvfb=()
 command -v xvfb-run >/dev/null 2>&1 && xvfb=(xvfb-run -a -s "-screen 0 1600x1000x24")
-VSPICE_SCREENSHOT="$work/viewer.png" timeout 120 "${xvfb[@]}" "$bin" --waves "$work/t.csv" "$work/ac.txt" >>"$work/log.txt" 2>&1
+VSPICE_SCREENSHOT="$work/viewer.png" timeout 120 "${xvfb[@]}" "$bin" --waves "$work/t.csv" "$work/ac.txt" \
+	>>"$work/log.txt" 2>&1
 if [ ! -f "$work/viewer.png" ] || ! grep -q "(waves) .*ac.txt: 1 plot" "$work/cfg/state/vspice.log"; then
 	echo "FAIL: vspice --waves did not open a CSV file and an LTspice text export"
 	grep -i "(waves)" "$work/cfg/state/vspice.log" | tail -5
@@ -154,9 +162,12 @@ cp "$root/examples/rc_lowpass.edn" "$work/outside.edn"
 	log="$work/cfg-outside/state/vspice.log"
 	for _ in $(seq 100); do grep -q "GUI ready" "$log" 2>/dev/null && break; sleep 0.2; done
 	sleep 1
-	VSPICE_CONFIG_DIR="$work/cfg-outside" "$bin" --add "$work/outside.edn" res RX --value 47k --at 400,-100 </dev/null >/dev/null 2>&1
-	VSPICE_CONFIG_DIR="$work/cfg-outside" "$bin" --add "$work/outside.edn" directive ".step param k LIST 1 2" --at 0,224 </dev/null >/dev/null 2>&1
-	VSPICE_CONFIG_DIR="$work/cfg-outside" "$bin" --set-panes "$work/outside.edn" "V(out), V(in)" "I(R1)" </dev/null >/dev/null 2>&1
+	VSPICE_CONFIG_DIR="$work/cfg-outside" "$bin" --add "$work/outside.edn" res RX --value 47k --at 400,-100 </dev/null \
+		>/dev/null 2>&1
+	VSPICE_CONFIG_DIR="$work/cfg-outside" "$bin" --add "$work/outside.edn" directive ".step param k LIST 1 2" \
+		--at 0,224 </dev/null >/dev/null 2>&1
+	VSPICE_CONFIG_DIR="$work/cfg-outside" "$bin" --set-panes "$work/outside.edn" "V(out), V(in)" "I(R1)" </dev/null \
+		>/dev/null 2>&1
 	if command -v ngspice >/dev/null 2>&1; then
 		sleep 1
 		VSPICE_CONFIG_DIR="$work/cfg-outside" "$bin" --run "$work/outside.edn" </dev/null >/dev/null 2>&1
@@ -176,7 +187,8 @@ if ! flat "$work/outside.edn" | grep -qF ':panes [["V(out)" "V(in)"] ["I(R1)"]]'
 	grep -o ':waves.*' "$work/outside.edn"
 	exit 1
 fi
-if command -v ngspice >/dev/null 2>&1 && ! grep -q "results of .*outside.edn changed outside Vspice" "$work/cfg-outside/state/vspice.log"; then
+if command -v ngspice >/dev/null 2>&1 &&
+	! grep -q "results of .*outside.edn changed outside Vspice" "$work/cfg-outside/state/vspice.log"; then
 	echo "FAIL: the results of a run in another process were not shown"
 	tail -5 "$work/cfg-outside/state/vspice.log"
 	exit 1
@@ -187,7 +199,8 @@ shots="$shots outside"
 if command -v ngspice >/dev/null 2>&1; then
 	sed -e 's/\.tran 20u/.tran 1u 10/' -e 's/:texts \[/:texts [{:at [0 208] :text ".save V(out)" :directive true} /' \
 		"$root/examples/rc_lowpass.edn" >"$work/stopped.edn"
-	VSPICE_CONFIG_DIR="$work/cfg-stopped" VSPICE_ACTIONS="wait:1;sim/run;wait:1.5;sim/stop;wait:4" VSPICE_SCREENSHOT="$work/stopped.png" \
+	VSPICE_CONFIG_DIR="$work/cfg-stopped" VSPICE_ACTIONS="wait:1;sim/run;wait:1.5;sim/stop;wait:4" \
+		VSPICE_SCREENSHOT="$work/stopped.png" \
 		timeout 120 "${xvfb[@]}" "$bin" "$work/stopped.edn" >>"$work/log.txt" 2>&1
 	if grep -q "stopped.edn changed outside Vspice" "$work/cfg-stopped/state/vspice.log"; then
 		echo "FAIL: a run stopped by hand was read again as a run made outside Vspice"
@@ -201,7 +214,9 @@ if command -v ngspice >/dev/null 2>&1; then
 		exit 1
 	fi
 	# popped out after it was stopped: the waveform window has what the run had written
-	VSPICE_LOG=debug VSPICE_CONFIG_DIR="$work/cfg-stopped" VSPICE_ACTIONS="wait:1;sim/run;wait:1.5;sim/stop;wait:1;wave/pop-out;wait:2" VSPICE_SCREENSHOT="$work/stopped-popout.png" \
+	VSPICE_LOG=debug VSPICE_CONFIG_DIR="$work/cfg-stopped" \
+		VSPICE_ACTIONS="wait:1;sim/run;wait:1.5;sim/stop;wait:1;wave/pop-out;wait:2" \
+		VSPICE_SCREENSHOT="$work/stopped-popout.png" \
 		timeout 120 "${xvfb[@]}" "$bin" "$work/stopped.edn" >>"$work/log.txt" 2>&1
 	if ! grep -q "(waves) waveform window: .*: 1 plot" "$work/cfg-stopped/state/vspice.log"; then
 		echo "FAIL: a run stopped by hand, then popped out: the waveform window has no results"
@@ -218,13 +233,19 @@ shots="$shots search"
 # note how they were started), and VSPICE_EDITOR first when it is set
 if [ "$(uname)" = Linux ]; then
 	mkdir -p "$work/bin"
-	for p in wezterm nvim myedit; do printf '#!/bin/sh\necho "%s $*" >>"%s/calls.txt"\n' "$p" "$work" >"$work/bin/$p"; chmod +x "$work/bin/$p"; done
+	for p in wezterm nvim myedit; do
+		printf '#!/bin/sh\necho "%s $*" >>"%s/calls.txt"\n' "$p" "$work" >"$work/bin/$p"
+		chmod +x "$work/bin/$p"
+	done
 	PATH="$work/bin:$PATH" run settings "help/settings"
 	VSPICE_EDITOR="$work/bin/myedit -w" PATH="$work/bin:$PATH" run settings2 "help/settings"
 	PATH="$work/bin:$PATH" run configdir "help/config-folder"
 	# :ui :editor of settings.edn, and a toolbar of the user's items
 	mkdir -p "$work/cfg2"
-	printf '{:ui {:editor "myedit --cfg" :toolbar [:open :sep "res" "njf" {:action "file/export-netlist" :label "Netlist"} :run]}}\n' >"$work/cfg2/settings.edn"
+	printf \
+		'{:ui {:editor "myedit --cfg" :toolbar [:open :sep "res" "njf" {:action "file/export-netlist" :label '\
+'"Netlist"} :run]}}\n' \
+		>"$work/cfg2/settings.edn"
 	VSPICE_CONFIG_DIR="$work/cfg2" PATH="$work/bin:$PATH" run toolbar "help/settings"
 	shots="$shots toolbar"
 	sleep 1
@@ -248,7 +269,9 @@ printf '.SUBCKT GA1 A B\nR1 A B 1k\n.ENDS\n' >"$work/libs/ga.lib"
 printf '.SUBCKT GF1 A B\n.PARAM ptrc1 7e-3\nR1 A B {1k*(1+ptrc1)}\n.ENDS\n' >"$work/libs/gf.lib"
 printf 'a circuit\nV1 1 0 1\nR1 1 0 1k\n.op\n.end\n' >"$work/libs/gc.cir"
 # the wrong kind opened from the picker: Back goes back to the search, another kind opened
-run back "place/component;wait:0.2;type:transistor;wait:0.2;click:0.402,0.606;wait:0.2;click:0.163,0.153;wait:0.2;click:0.307,0.606;wait:0.2;dblclick:0.3,0.254"
+run back \
+	"place/component;wait:0.2;type:transistor;wait:0.2;click:0.402,0.606;wait:0.2;click:0.163,0.153;wait:0.2;\
+click:0.307,0.606;wait:0.2;dblclick:0.3,0.254"
 shots="$shots back"
 if ! grep -q "placing npn with the model" "$work/cfg/state/vspice.log"; then
 	echo "FAIL: PNP opened in the parts picker, then back and NPN: no NPN to place"
@@ -257,9 +280,12 @@ if ! grep -q "placing npn with the model" "$work/cfg/state/vspice.log"; then
 fi
 # (the file dialog starts in the open schematic's folder)
 cp "$root/examples/rc_lowpass.edn" "$work/libs/"
-run importmany "menu:File/Import/Multiple SPICE models…;click:0.281,0.736;click:0.711,0.777;click:0.726,0.754" "$work/libs/rc_lowpass.edn"
+run importmany "menu:File/Import/Multiple SPICE models…;click:0.281,0.736;click:0.711,0.777;click:0.726,0.754" \
+	"$work/libs/rc_lowpass.edn"
 shots="$shots importmany"
-if [ ! -f "$work/cfg/data/models/ga.lib" ] || ! grep -q "Repaired by Vspice" "$work/cfg/data/models/gf.lib" 2>/dev/null || [ -f "$work/cfg/data/models/gc.cir" ]; then
+if [ ! -f "$work/cfg/data/models/ga.lib" ] ||
+	! grep -q "Repaired by Vspice" "$work/cfg/data/models/gf.lib" 2>/dev/null ||
+	[ -f "$work/cfg/data/models/gc.cir" ]; then
 	echo "FAIL: File › Import › Multiple SPICE models… did not import ga.lib and gf.lib (repaired) and leave out gc.cir"
 	ls "$work/cfg/data/models"
 	exit 1
@@ -270,9 +296,12 @@ if ! grep -q "placing zener with the model 1N4742" "$work/cfg/state/vspice.log";
 	exit 1
 fi
 # the model table's editor: a rating and a datasheet link typed in and saved go to model-info.edn
-run save "place/component;type:1N4742;click:0.307,0.33;click:0.3,0.254;click:0.379,0.731;type:0.2;click:0.464,0.799;type:https://example.com/1n4742.pdf;click:0.739,0.767"
+run save \
+	"place/component;type:1N4742;click:0.307,0.33;click:0.3,0.254;click:0.379,0.731;type:0.2;click:0.464,0.799;\
+type:https://example.com/1n4742.pdf;click:0.739,0.767"
 shots="$shots save"
-if ! flat "$work/cfg/data/model-info.edn" 2>/dev/null | grep -qF '{"1n4742" {:I 0.2 :datasheet "https://example.com/1n4742.pdf"}}'; then
+if ! flat "$work/cfg/data/model-info.edn" 2>/dev/null |
+	grep -qF '{"1n4742" {:I 0.2 :datasheet "https://example.com/1n4742.pdf"}}'; then
 	echo "FAIL: IF = 0.2 and a datasheet typed in the model table's editor and saved are not in model-info.edn"
 	cat "$work/cfg/data/model-info.edn" 2>&1 | tail -5
 	exit 1
@@ -281,17 +310,25 @@ fi
 # Enter that ended the typing was Place's, and what was typed was lost)
 placed() { grep -c "placing zener with the model 1N4742" "$work/cfg/state/vspice.log"; }
 n=$(placed)
-run dsenter "place/component;type:1N4742;click:0.307,0.33;click:0.3,0.254;click:0.464,0.799;type:https://example.com/enter.pdf;key:enter"
+run dsenter \
+	"place/component;type:1N4742;click:0.307,0.33;click:0.3,0.254;click:0.464,0.799;\
+type:https://example.com/enter.pdf;key:enter"
 shots="$shots dsenter"
-if ! { flat "$work/cfg/data/model-info.edn" | grep -qF ':datasheet "https://example.com/enter.pdf"'; } 2>/dev/null || [ "$(placed)" != "$n" ]; then
-	echo "FAIL: Enter in the model table's datasheet field: not saved, or the model placed ($n placings before, $(placed) after)"
+if ! { flat "$work/cfg/data/model-info.edn" | grep -qF ':datasheet "https://example.com/enter.pdf"'; } 2>/dev/null ||
+	[ "$(placed)" != "$n" ]; then
+	echo \
+		"FAIL: Enter in the model table's datasheet field: not saved, or the model placed ($n placings before, \
+$(placed) after)"
 	cat "$work/cfg/data/model-info.edn" 2>&1 | tail -3
 	exit 1
 fi
 # typed and not saved, then Place: kept with the model placed
-run dsplace "place/component;type:1N4742;click:0.307,0.33;click:0.3,0.254;click:0.464,0.799;type:https://example.com/place.pdf;click:0.826,0.843"
+run dsplace \
+	"place/component;type:1N4742;click:0.307,0.33;click:0.3,0.254;click:0.464,0.799;\
+type:https://example.com/place.pdf;click:0.826,0.843"
 shots="$shots dsplace"
-if ! { flat "$work/cfg/data/model-info.edn" | grep -qF ':datasheet "https://example.com/place.pdf"'; } 2>/dev/null || [ "$(placed)" != "$((n + 1))" ]; then
+if ! { flat "$work/cfg/data/model-info.edn" | grep -qF ':datasheet "https://example.com/place.pdf"'; } 2>/dev/null ||
+	[ "$(placed)" != "$((n + 1))" ]; then
 	echo "FAIL: a datasheet typed in the model table and then Place: not saved, or not placed"
 	cat "$work/cfg/data/model-info.edn" 2>&1 | tail -3
 	exit 1
@@ -340,7 +377,8 @@ fi
 # a run that fails in the simulator: its log shown straight away (it was a message pointing to
 # View › Simulator log)
 if command -v ngspice >/dev/null 2>&1; then
-	printf '* fails in ngspice\nV1 a 0 1\nR1 a b 1k\nD1 b 0 DX\n.model DX D(Is=1e-14 n=)\n.tran 1u 10u\n.end\n' >"$work/fail.cir"
+	printf '* fails in ngspice\nV1 a 0 1\nR1 a b 1k\nD1 b 0 DX\n.model DX D(Is=1e-14 n=)\n.tran 1u 10u\n.end\n' \
+		>"$work/fail.cir"
 	run failed "sim/run" "$work/fail.cir"
 	shots="$shots failed"
 	if ! grep -q "shown: ngspice failed – log" "$work/cfg/state/vspice.log"; then
@@ -365,7 +403,8 @@ sed '/^ :model /,$d' "$root/examples/demofet.datasheet.edn" >"$work/kept.datashe
 echo "}" >>"$work/kept.datasheet.edn"
 run datasheets "click:0.763,0.112;model/datasheet;model/datasheet;click:0.16,0.082;file/save" "$work/kept.datasheet.edn"
 shots="$shots datasheets"
-if [ "$(grep -c "opened a new sheet" "$work/cfg/state/vspice.log")" != 2 ] || ! flat "$work/kept.datasheet.edn" | grep -q ":model {"; then
+if [ "$(grep -c "opened a new sheet" "$work/cfg/state/vspice.log")" != 2 ] || ! flat "$work/kept.datasheet.edn" |
+	grep -q ":model {"; then
 	echo "FAIL: a new datasheet sheet took the place of the one with unsaved changes"
 	grep -i "datasheet" "$work/cfg/state/vspice.log" | tail -5
 	exit 1
@@ -397,7 +436,8 @@ cp "$work/cfg/settings.edn" "$work/settings.keep"
 sed -i 's/^  :hover-readout /  :old-thing 5 ; gone\n&/' "$work/cfg/settings.edn"
 run config-remove "click:0.754,0.798"
 shots="$shots config-remove"
-if grep -q ":old-thing" "$work/cfg/settings.edn" || ! cmp -s "$work/cfg/settings.edn" "$work/settings.keep" || ! grep -q ":old-thing" "$work/cfg/settings.edn.bak"; then
+if grep -q ":old-thing" "$work/cfg/settings.edn" || ! cmp -s "$work/cfg/settings.edn" "$work/settings.keep" ||
+	! grep -q ":old-thing" "$work/cfg/settings.edn.bak"; then
 	echo "FAIL: a setting no longer used was not offered for removal at the start"
 	diff "$work/settings.keep" "$work/cfg/settings.edn"
 	exit 1
@@ -458,13 +498,15 @@ fi
 # folder (pdf/pdf.pdf); the waveform page says the results are of the circuit before
 if command -v ngspice >/dev/null 2>&1; then
 	cp "$root/examples/rc_lowpass.edn" "$work/pdf.edn"
-	VSPICE_CONFIG_DIR="$work/cfgpdf" VSPICE_SCALE=1 run pdf "sim/run;trace:V(out);edit:R1;type:2.2k;key:enter;file/export-pdf;key:enter" "$work/pdf.edn"
+	VSPICE_CONFIG_DIR="$work/cfgpdf" VSPICE_SCALE=1 run pdf \
+		"sim/run;trace:V(out);edit:R1;type:2.2k;key:enter;file/export-pdf;key:enter" "$work/pdf.edn"
 	if [ "$(head -c 5 "$work/pdf/pdf.pdf" 2>/dev/null)" != "%PDF-" ]; then
 		echo "FAIL: File › Export PDF wrote no PDF in the results folder"
 		tail -20 "$work/log.txt"
 		exit 1
 	fi
-	if command -v pdftotext >/dev/null 2>&1 && ! pdftotext "$work/pdf/pdf.pdf" - | grep -q "changed after this simulation"; then
+	if command -v pdftotext >/dev/null 2>&1 && ! pdftotext "$work/pdf/pdf.pdf" - |
+		grep -q "changed after this simulation"; then
 		echo "FAIL: the PDF of a changed circuit does not say its waveforms are of the circuit before"
 		exit 1
 	fi
@@ -473,9 +515,13 @@ fi
 # Tab saves a field and goes on to the next; a field's right-click menu copies (Name) and pastes
 # (Power rating)
 cp "$root/examples/rc_lowpass.edn" "$work/tabs.edn"
-VSPICE_CONFIG_DIR="$work/cfgtab" VSPICE_SCALE=1 run tabs "edit:R1;type:2.2k;key:tab;type:https://x.com/r.pdf;key:tab;type:5n;key:tab;rclick:0.55,0.337;click:0.57,0.380;rclick:0.55,0.608;click:0.57,0.677;click:0.676,0.696;file/save" "$work/tabs.edn"
+VSPICE_CONFIG_DIR="$work/cfgtab" VSPICE_SCALE=1 run tabs \
+	"edit:R1;type:2.2k;key:tab;type:https://x.com/r.pdf;key:tab;type:5n;key:tab;rclick:0.55,0.337;click:0.57,0.380;\
+rclick:0.55,0.608;click:0.57,0.677;click:0.676,0.696;file/save" \
+	"$work/tabs.edn"
 shots="$shots tabs"
-if ! flat "$work/tabs.edn" | grep -q ':value "2.2k" .*:attrs {"lser" "5n" "pmax" "R1" "datasheet" "https://x.com/r.pdf"}'; then
+if ! flat "$work/tabs.edn" |
+	grep -q ':value "2.2k" .*:attrs {"lser" "5n" "pmax" "R1" "datasheet" "https://x.com/r.pdf"}'; then
 	echo "FAIL: Tab and the fields' copy and paste: $(flat "$work/tabs.edn" | grep -o '{:symbol "res"[^}]*}')"
 	tail -20 "$work/log.txt"
 	exit 1
@@ -489,10 +535,13 @@ cat >"$work/fb.edn" <<'EOS'
  :flags [{:name "a" :at [16 16]} {:name "0" :at [16 96]}]}
 EOS
 # and "Show the parameters on the schematic" ticked: saved with the part
-VSPICE_CONFIG_DIR="$work/cfgfb" run fbparam "edit:FB1;click:0.486,0.627;key:backspace;key:backspace;click:0.39,0.432;click:0.676,0.677;file/save" "$work/fb.edn"
+VSPICE_CONFIG_DIR="$work/cfgfb" run fbparam \
+	"edit:FB1;click:0.486,0.627;key:backspace;key:backspace;click:0.39,0.432;click:0.676,0.677;file/save" "$work/fb.edn"
 shots="$shots fbparam"
 if ! flat "$work/fb.edn" | grep -q ':value "ferrite C=1p"'; then
-	echo "FAIL: an emptied parameter field did not take R=1k out of the value: $(flat "$work/fb.edn" | grep -o ':value "[^"]*"')"
+	echo \
+		"FAIL: an emptied parameter field did not take R=1k out of the value: $(flat "$work/fb.edn" | grep -o ':value '\
+'"[^"]*"')"
 	tail -20 "$work/log.txt"
 	exit 1
 fi
@@ -507,7 +556,9 @@ fi
 VSPICE_CONFIG_DIR="$work/cfgfb" run recent "menu:File/Open recent/fb.edn"
 shots="$shots recent"
 if ! flat "$work/cfgfb/prefs.edn" | grep -q ':recent \["[^"]*/fb.edn"'; then
-	echo "FAIL: File › Open recent › fb.edn did not open it: $(flat "$work/cfgfb/prefs.edn" | grep -o ':recent \[[^]]*\]')"
+	echo \
+		"FAIL: File › Open recent › fb.edn did not open it: $(flat "$work/cfgfb/prefs.edn" | grep -o ':recent '\
+'\[[^]]*\]')"
 	tail -20 "$work/log.txt"
 	exit 1
 fi

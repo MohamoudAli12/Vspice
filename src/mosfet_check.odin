@@ -47,7 +47,9 @@ mos_check :: proc(sh: ^Datasheet, lib: string, work: string) -> [dynamic]Check_R
 	}
 	vg_max = min(vg_max, 20)
 	t_hot := 125.0
-	for &c in sh.curves do if c.kind == .Transfer && given(c.cond[.Tj]) && abs(c.cond[.Tj] - T_REF) > 10 do t_hot = c.cond[.Tj]
+	for &c in sh.curves {
+		if c.kind == .Transfer && given(c.cond[.Tj]) && abs(c.cond[.Tj] - T_REF) > 10 do t_hot = c.cond[.Tj]
+	}
 	bv := m.bv if m.bv > 0 else 100
 	cap_v := []f64{1, 0.1 * bv, 0.75 * bv}
 	// The benches' test points (they compare Vspice's model with the simulators', not with the
@@ -55,7 +57,9 @@ mos_check :: proc(sh: ^Datasheet, lib: string, work: string) -> [dynamic]Check_R
 	// gate charge at half the breakdown voltage (else 10 V) and the current at which the
 	// channel's resistance is a tenth of a volt's drop at 10 V of gate (any point does).
 	gc_vd, gc_id := 0.5 * bv if m.bv > 0 else 10, 0.1 / max(mos_rdson(m, 10, 1, T_REF), 1e-6)
-	for &c in sh.curves do if c.kind == .Gate_Charge && curve_usable(sh, &c) do gc_vd, gc_id = abs(c.cond[.Vdd]), abs(c.cond[.Id])
+	for &c in sh.curves {
+		if c.kind == .Gate_Charge && curve_usable(sh, &c) do gc_vd, gc_id = abs(c.cond[.Vdd]), abs(c.cond[.Id])
+	}
 	for x in sh.values do if x.kind == .Qg && value_usable(x) do gc_vd, gc_id = abs(x.cond[.Vdd]), abs(x.cond[.Id])
 	gc := mos_gate_charge(m, gc_vd, gc_id, T_REF, gate_charge_top(10))
 	gc_top := gc.vg[gc.n - 1]
@@ -79,25 +83,45 @@ mos_check :: proc(sh: ^Datasheet, lib: string, work: string) -> [dynamic]Check_R
 		N :: 40
 		// transfer at 25 °C and hot
 		for tj in ([]f64{T_REF, t_hot}) {
-			lines := []string{fmt.tprintf("VD d 0 %s", v(sg * vds_tr)), "VG g 0 0", fmt.tprintf("X1 d g 0 %s TJ=%s", name, v(tj)), fmt.tprintf(".dc VG 0 %s %s", v(sg * vg_max), v(sg * vg_max / N))}
+			lines := []string{
+				fmt.tprintf("VD d 0 %s", v(sg * vds_tr)), "VG g 0 0", fmt.tprintf("X1 d g 0 %s TJ=%s", name, v(tj)),
+				fmt.tprintf(".dc VG 0 %s %s", v(sg * vg_max), v(sg * vg_max / N)),
+			}
 			pt := Point{m = m, vd = vds_tr, tj = tj}
-			check_sweep(&rows, sim.name, fmt.tprintf("transfer %s °C", v(tj)), bench_run(sim, dir, lib, lines, {"I(VD)"}), -sg, &pt, transfer)
+			check_sweep(
+				&rows, sim.name, fmt.tprintf("transfer %s °C", v(tj)), bench_run(sim, dir, lib, lines, {"I(VD)"}), -sg,
+				&pt, transfer,
+			)
 		}
 		// output at 25 °C, the body diode, and both with the self-heating variant's junction held hot
 		dc :: proc(rows: ^[dynamic]Check_Row, sim: Check_Sim, lib, what, part: string, pt: Point, vd_max, sg: f64) {
 			pt := pt
 			top := -sg * vd_max if pt.diode else sg * vd_max
 			v :: proc(x: f64) -> string {return fmt.tprintf("%.6g", x)}
-			lines := []string{"VD d 0 0", tcat("VG g 0 ", v(sg * pt.vg)), part, tcat("VTJ tj 0 ", v(pt.tj)), "RTJ tj 0 1k", fmt.tprintf(".dc VD 0 %s %s", v(top), v(top / N))}
-			check_sweep(rows, sim.def.name, what, bench_run(sim.def, sim.dir, lib, lines, {"I(VD)"}), sg if pt.diode else -sg, &pt, output, 1e-3 if pt.diode else 1e-4)
+			lines := []string{
+				"VD d 0 0", tcat("VG g 0 ", v(sg * pt.vg)), part, tcat("VTJ tj 0 ", v(pt.tj)), "RTJ tj 0 1k",
+				fmt.tprintf(".dc VD 0 %s %s", v(top), v(top / N)),
+			}
+			check_sweep(
+				rows, sim.def.name, what, bench_run(sim.def, sim.dir, lib, lines, {"I(VD)"}), sg if pt.diode else -sg,
+				&pt, output, 1e-3 if pt.diode else 1e-4,
+			)
 		}
 		x1 := tcat("X1 d g 0 ", name)
 		th := tcat("X1 d g 0 tj 0 ", name, "_TH")
 		dc(&rows, cs, lib, "output 25 °C", x1, {m = m, vg = vgs_out, tj = T_REF}, vd_max, sg)
 		if m.is > 0 do dc(&rows, cs, lib, "body diode 25 °C", x1, {m = m, tj = T_REF, diode = true}, 1.2, sg)
 		if m.nth > 0 {
-			dc(&rows, cs, lib, fmt.tprintf("self-heating, output %s °C", v(t_hot)), th, {m = m, vg = vgs_out, tj = t_hot}, vd_max, sg)
-			if m.is > 0 do dc(&rows, cs, lib, fmt.tprintf("self-heating, diode %s °C", v(t_hot)), th, {m = m, tj = t_hot, diode = true}, 1, sg)
+			dc(
+				&rows, cs, lib, fmt.tprintf("self-heating, output %s °C", v(t_hot)), th,
+				{m = m, vg = vgs_out, tj = t_hot}, vd_max, sg,
+			)
+			if m.is > 0 {
+				dc(
+					&rows, cs, lib, fmt.tprintf("self-heating, diode %s °C", v(t_hot)), th,
+					{m = m, tj = t_hot, diode = true}, 1, sg,
+				)
+			}
 		}
 		// capacitances: copy 1 driven at the drain (Coss from its current, Crss from the gate's),
 		// copy 2 at the gate (Ciss)
@@ -117,9 +141,13 @@ mos_check :: proc(sh: ^Datasheet, lib: string, work: string) -> [dynamic]Check_R
 				last = bench_run(sim, dir, lib, lines, {"I(VD1)", "I(VG1)", "I(VG2)"})
 				if len(last.err) > 0 do break
 				w := 2 * math.PI * 1e6
-				im := proc(o: Bench_Out, k: int) -> f64 {return abs(o.ims[k][0]) if o.ims[k] != nil && len(o.ims[k]) > 0 else 0}
+				im := proc(o: Bench_Out, k: int) -> f64 {
+					return abs(o.ims[k][0]) if o.ims[k] != nil && len(o.ims[k]) > 0 else 0
+				}
 				ci, co, cr := mos_caps(m, vb)
-				worst = max(worst, max_rel([]f64{im(last, 0) / w, im(last, 1) / w, im(last, 2) / w}, []f64{co, cr, ci}, 0))
+				worst = max(
+					worst, max_rel([]f64{im(last, 0) / w, im(last, 1) / w, im(last, 2) / w}, []f64{co, cr, ci}, 0),
+				)
 			}
 			check_row(&rows, sim.name, "Ciss Coss Crss", last, worst)
 		}
@@ -177,7 +205,10 @@ mos_check :: proc(sh: ^Datasheet, lib: string, work: string) -> [dynamic]Check_R
 			worst := 0.0
 			last: Bench_Out
 			for tj in ([]f64{T_REF, t_hot}) {
-				lines := []string{fmt.tprintf("VD d 0 %s", v(sg * idss_v)), "VG g 0 0", fmt.tprintf("X1 d g 0 %s TJ=%s", name, v(tj)), ".op"}
+				lines := []string{
+					fmt.tprintf("VD d 0 %s", v(sg * idss_v)), "VG g 0 0", fmt.tprintf("X1 d g 0 %s TJ=%s", name, v(tj)),
+					".op",
+				}
 				last = bench_run(sim, dir, lib, lines, {"I(VD)"})
 				if len(last.err) > 0 || len(last.ys) == 0 || len(last.ys[0]) == 0 do break
 				worst = max(worst, max_rel([]f64{-sg * last.ys[0][0]}, []f64{mos_dc(m, 0, idss_v, tj)}))
@@ -186,7 +217,10 @@ mos_check :: proc(sh: ^Datasheet, lib: string, work: string) -> [dynamic]Check_R
 		}
 		// self-heating: the junction temperature at a moderate power, the case at 25 °C
 		if m.nth > 0 {
-			check_fet_tj(&rows, cs, lib, name, &m.fet, foster_rth(&m.foster), min(5, 0.2 * bv), 20, sg, m, proc(m: rawptr, vg, vd, tj: f64) -> f64 {return mos_dc((^Mos_Model)(m), vg, vd, tj)})
+			check_fet_tj(
+				&rows, cs, lib, name, &m.fet, foster_rth(&m.foster), min(5, 0.2 * bv), 20, sg, m,
+				proc(m: rawptr, vg, vd, tj: f64) -> f64 {return mos_dc((^Mos_Model)(m), vg, vd, tj)},
+			)
 		}
 	}
 	return rows

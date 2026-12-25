@@ -86,7 +86,10 @@ fra_parse :: proc(args: string) -> (c: Fra_Config, err: string) {
 			case "settle", "delay": c.settle = v
 			case "cycles": c.cycles = int(v)
 			case "dtmax", "maxstep": c.dtmax = v
-			case: return c, fmt.tprintf("\"%s\": unknown option (amp=, settle=, cycles=, dtmax=, uic, startup). %s", w, FRA_CORRECT)
+			case:
+				return c, fmt.tprintf(
+					"\"%s\": unknown option (amp=, settle=, cycles=, dtmax=, uic, startup). %s", w, FRA_CORRECT,
+				)
 			}
 			continue
 		}
@@ -105,7 +108,9 @@ fra_parse :: proc(args: string) -> (c: Fra_Config, err: string) {
 	}
 	// "dec 20 100 100k": the points, then the range; "100 100k": the range alone
 	if explicit {
-		if len(nums) != 3 do return c, fmt.tprintf("needs the number of points, a start and a stop frequency. %s", FRA_CORRECT)
+		if len(nums) != 3 {
+			return c, fmt.tprintf("needs the number of points, a start and a stop frequency. %s", FRA_CORRECT)
+		}
 		per = nums[0]
 		nums[0] = nums[1]
 		nums[1] = nums[2]
@@ -114,7 +119,10 @@ fra_parse :: proc(args: string) -> (c: Fra_Config, err: string) {
 	}
 	f1, f2 := nums[0], nums[1]
 	switch {
-	case f1 <= 0 || f2 <= f1: return c, fmt.tprintf("the frequencies must rise from above 0 (%s to %s). %s", fmt_eng(f1, "Hz"), fmt_eng(f2, "Hz"), FRA_CORRECT)
+	case f1 <= 0 || f2 <= f1:
+		return c, fmt.tprintf(
+			"the frequencies must rise from above 0 (%s to %s). %s", fmt_eng(f1, "Hz"), fmt_eng(f2, "Hz"), FRA_CORRECT,
+		)
 	case per < 1: return c, fmt.tprintf("the number of points must be at least 1. %s", FRA_CORRECT)
 	case c.amp <= 0: return c, "amp= must be above 0 (the injected amplitude in V, e.g. amp=10m)"
 	case c.cycles < 1: return c, "cycles= must be at least 1 (the periods measured at each frequency)"
@@ -122,7 +130,9 @@ fra_parse :: proc(args: string) -> (c: Fra_Config, err: string) {
 	fs := make([dynamic]f64, context.temp_allocator)
 	span := math.log10(f2 / f1) if mode == "dec" else math.log2(f2 / f1)
 	count := max(math.floor(per), 2) if mode == "lin" else math.floor(span * per + 1e-9) + 1
-	if !(count <= FRA_MAX) do return c, fmt.tprintf("%.6g frequencies, more than the %d allowed. %s", count, FRA_MAX, FRA_CORRECT)
+	if !(count <= FRA_MAX) {
+		return c, fmt.tprintf("%.6g frequencies, more than the %d allowed. %s", count, FRA_MAX, FRA_CORRECT)
+	}
 	n := int(count)
 	switch mode {
 	case "lin": for i in 0 ..< n do append(&fs, f1 + (f2 - f1) * f64(i) / f64(n - 1))
@@ -160,9 +170,22 @@ fra_schematic :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, point: i
 	if len(lines) > 1 {bad(nl, fmt.tprintf(".fra \"%s\": only one .fra line is allowed", lines[1])); return sw}
 	cfg, err := fra_parse(lines[0])
 	if len(err) > 0 {bad(nl, fmt.tprintf(".fra \"%s\": %s", lines[0], err)); return sw}
-	if len(idx) == 0 {bad(nl, ".fra needs an FRA part in the loop (Sources › FRA injection): OUT to the loop's output, FB to its feedback divider"); return sw}
-	if len(idx) > 1 {bad(nl, fmt.tprintf(".fra measures one loop: the schematic has %d FRA parts. Correct: keep one", len(idx))); return sw}
-	if len(card_lines(s, sim, ".step")) > 0 {bad(nl, ".fra and .step cannot run together. Correct: remove one (or comment it out)"); return sw}
+	if len(idx) == 0 {
+		bad(
+			nl,
+			".fra needs an FRA part in the loop (Sources › FRA injection): OUT to the loop's output, FB to its " +
+			"feedback divider",
+		)
+		return sw
+	}
+	if len(idx) > 1 {
+		bad(nl, fmt.tprintf(".fra measures one loop: the schematic has %d FRA parts. Correct: keep one", len(idx)))
+		return sw
+	}
+	if len(card_lines(s, sim, ".step")) > 0 {
+		bad(nl, ".fra and .step cannot run together. Correct: remove one (or comment it out)")
+		return sw
+	}
 	settle := cfg.settle if cfg.settle >= 0 else tran_stop_time(s, sim)
 	ci := idx[0]
 	sym := symbol_find(s.comps[ci].sym)
@@ -179,7 +202,13 @@ fra_schematic :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, point: i
 		amp    = cfg.amp,
 		cycles = cfg.cycles,
 	}
-	if nl.fra.x == nl.fra.y do append(&nl.errors, fmt.tprintf("%s: OUT and FB are the same net (%s): the FRA part must be in series in the loop, between the output and the feedback divider", s.comps[ci].ref, nl.fra.x))
+	if nl.fra.x == nl.fra.y {
+		append(&nl.errors, fmt.tprintf(
+			"%s: OUT and FB are the same net (%s): the FRA part must be in series in the loop, between the output " +
+			"and the feedback divider",
+			s.comps[ci].ref, nl.fra.x,
+		))
+	}
 	f := cfg.freqs[clamp(point, 0, len(cfg.freqs) - 1)]
 	sw.comps[ci].value = fmt.tprintf("SIN(0 %.6g %.9g %.9g)", cfg.amp, f, settle)
 	// the other analyses out; the transient of this frequency in
@@ -198,7 +227,8 @@ fra_schematic :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, point: i
 			if n > 0 || !strings.has_prefix(strings.trim_space(l), "#") {
 				if is_analysis_cmd(cmd) || cmd == ".four" {
 					if cmd != ".tran" do add_unique(&dropped, cmd)
-					n = card_end(text_lines, n, proc(l: string) -> string {return strings.trim_space(l)}) - 1 // its "+" lines too
+					// its "+" lines too
+					n = card_end(text_lines, n, proc(l: string) -> string {return strings.trim_space(l)}) - 1
 					continue
 				}
 			}
@@ -211,10 +241,16 @@ fra_schematic :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, point: i
 	stop := settle + f64(FRA_SKIP + cfg.cycles) / f
 	step := 1 / (f * FRA_SAMPLES)
 	if cfg.dtmax > 0 do step = min(step, cfg.dtmax)
-	tran := fmt.tprintf(".tran %.6g %.9g 0 %.6g%s%s", step, stop, step, " uic" if cfg.uic else "", " startup" if cfg.startup else "")
+	tran := fmt.tprintf(
+		".tran %.6g %.9g 0 %.6g%s%s", step, stop, step, " uic" if cfg.uic else "", " startup" if cfg.startup else "",
+	)
 	append(&sw.texts, Text{text = tran, directive = true})
 	if point == 0 && len(dropped) > 0 {
-		append(&nl.warnings, fmt.tprintf("with .fra only the FRA runs: %s %s not run (comment out the .fra to run %s)", strings.join(dropped[:], ", ", context.temp_allocator), "is" if len(dropped) == 1 else "are", "it" if len(dropped) == 1 else "them"))
+		append(&nl.warnings, fmt.tprintf(
+			"with .fra only the FRA runs: %s %s not run (comment out the .fra to run %s)",
+			strings.join(dropped[:], ", ", context.temp_allocator), "is" if len(dropped) == 1 else "are",
+			"it" if len(dropped) == 1 else "them",
+		))
 	}
 	return sw
 }
@@ -347,7 +383,9 @@ fra_finish :: proc(r: ^Run) {
 		vx, gx := fra_net_vec(tp, fr.x)
 		vy, gy := fra_net_vec(tp, fr.y)
 		if (vx == nil && !gx) || (vy == nil && !gy) {
-			append(&r.warnings, strings.clone(fmt.tprintf("FRA %s: the results have no V(%s) or V(%s)", fra_label(f), fr.x, fr.y)))
+			append(&r.warnings, strings.clone(
+				fmt.tprintf("FRA %s: the results have no V(%s) or V(%s)", fra_label(f), fr.x, fr.y),
+			))
 			continue
 		}
 		w := 2 * math.PI * f
@@ -378,35 +416,63 @@ fra_finish :: proc(r: ^Run) {
 		for &p in st.plots do plot_free(&p)
 		clear(&st.plots)
 	}
-	if len(failed) > 0 do append(&r.warnings, strings.clone(fmt.tprintf("FRA: no result at %s (see the log)", strings.join(failed[:], ", ", context.temp_allocator))))
-	if len(unsettled) > 0 do append(&r.warnings, strings.clone(fmt.tprintf("FRA: not in steady state at %s: the circuit still drifts, or the loop still rings, while it is measured (a low phase margin rings for long). Correct: a longer settle= on the .fra (now %s) if it has not started up, or more cycles= (now %d)", strings.join(unsettled[:], ", ", context.temp_allocator), strings.trim_space(fmt_eng(fr.settle, "s")), fr.cycles)))
+	if len(failed) > 0 {
+		append(&r.warnings, strings.clone(
+			fmt.tprintf("FRA: no result at %s (see the log)", strings.join(failed[:], ", ", context.temp_allocator)),
+		))
+	}
+	if len(unsettled) > 0 {
+		append(&r.warnings, strings.clone(
+			fmt.tprintf(
+				"FRA: not in steady state at %s: the circuit still drifts, or the loop still rings, while it is " +
+				"measured (a low phase margin rings for long). Correct: a longer settle= on the .fra (now %s) if it " +
+				"has not started up, or more cycles= (now %d)",
+				strings.join(unsettled[:], ", ", context.temp_allocator), strings.trim_space(fmt_eng(fr.settle, "s")),
+				fr.cycles,
+			),
+		))
+	}
 	n := len(freqs)
 	if n == 0 {
 		delete(freqs)
 		return
 	}
-	p := Plot{name = strings.clone(FRA_PLOT), title = strings.clone("FRA loop gain"), file = strings.clone(r.dir), complex = true, npoints = n}
+	p := Plot{
+		name = strings.clone(FRA_PLOT), title = strings.clone("FRA loop gain"), file = strings.clone(r.dir),
+		complex = true, npoints = n,
+	}
 	cvec :: proc(name, unit: string, z: []complex128) -> Vec {
-		v := Vec{name = strings.clone(name), unit = strings.clone(unit), re = make([]f64, len(z)), im = make([]f64, len(z))}
+		v := Vec{
+			name = strings.clone(name), unit = strings.clone(unit), re = make([]f64, len(z)), im = make([]f64, len(z)),
+		}
 		for c, i in z {
 			v.re[i] = real(c)
 			v.im[i] = imag(c)
 		}
 		return v
 	}
-	append(&p.vecs, Vec{name = strings.clone("frequency"), unit = strings.clone("Hz"), re = freqs[:], im = make([]f64, n)})
+	append(
+		&p.vecs, Vec{name = strings.clone("frequency"), unit = strings.clone("Hz"), re = freqs[:], im = make([]f64, n)},
+	)
 	append(&p.vecs, cvec("loop_gain", "", tg[:]))
 	if fr.x != "0" do append(&p.vecs, cvec(tcat("v(", fr.x, ")"), "V", xs[:]))
 	if fr.y != "0" do append(&p.vecs, cvec(tcat("v(", fr.y, ")"), "V", ys[:]))
 	append(&r.plots, p)
 	m := fra_margins(freqs[:], tg[:])
 	row :: proc(r: ^Run, name, measure, result: string) {
-		append(&r.meas_rows, Meas_Row{name = strings.clone(name), measure = strings.clone(measure), result = strings.clone(result), analysis = strings.clone(FRA_PLOT)})
+		append(&r.meas_rows, Meas_Row{
+			name = strings.clone(name), measure = strings.clone(measure), result = strings.clone(result),
+			analysis = strings.clone(FRA_PLOT),
+		})
 	}
 	fc := strings.trim_space(fmt_eng(m.fc, "Hz")) if m.has_fc else "none"
 	pm := fmt.tprintf("%.1f°", m.pm) if m.has_fc else "none (no crossover)"
-	gm := fmt.tprintf("%.1f dB at %s", m.gm, strings.trim_space(fmt_eng(m.f180, "Hz"))) if m.has_gm else "unlimited (the phase stays above -180°)"
-	row(r, "fc", "crossover, |loop_gain| = 0 dB", fc if m.has_fc else "none: |loop_gain| does not fall through 0 dB in the range")
+	gm := fmt.tprintf("%.1f dB at %s", m.gm, strings.trim_space(fmt_eng(m.f180, "Hz"))) if m.has_gm else
+		"unlimited (the phase stays above -180°)"
+	row(
+		r, "fc", "crossover, |loop_gain| = 0 dB",
+		fc if m.has_fc else "none: |loop_gain| does not fall through 0 dB in the range",
+	)
 	row(r, "pm", "phase margin, 180° + phase of loop_gain at fc", pm)
 	row(r, "gm", "gain margin, -|loop_gain| where the phase is -180°", gm)
 	append(&r.measures, strings.clone(fmt.tprintf("FRA: crossover %s, phase margin %s, gain margin %s", fc, pm, gm)))

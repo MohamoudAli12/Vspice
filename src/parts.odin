@@ -30,7 +30,10 @@ import "core:strings"
 
 // Categories in this order; any other category comes after them, alphabetically.
 @(private = "file")
-CATEGORY_ORDER := [?]string{"Passive", "Sources", "Diodes", "Transistors", "Amplifiers", "Digital", "Control", "Measurement", "Nets", "Subcircuits", "Imported"}
+CATEGORY_ORDER := [?]string{
+	"Passive", "Sources", "Diodes", "Transistors", "Amplifiers", "Digital", "Control", "Measurement", "Nets",
+	"Subcircuits", "Imported",
+}
 
 @(private = "file")
 category_rank :: proc(c: string) -> int {
@@ -45,7 +48,9 @@ parts_search: string
 // Verilog-A devices (VACASK only), built-in or imported, and the Lua blocks.
 Parts_Tab :: enum u8 {Builtin, Imported, Veriloga, Lua}
 @(private = "file")
-PARTS_TABS := [Parts_Tab]string{.Builtin = "Built-in", .Imported = "Imported", .Veriloga = "Verilog-A (VACASK)", .Lua = "Lua blocks"}
+PARTS_TABS := [Parts_Tab]string{
+	.Builtin = "Built-in", .Imported = "Imported", .Veriloga = "Verilog-A (VACASK)", .Lua = "Lua blocks",
+}
 @(private = "file")
 parts_tab: int
 
@@ -75,7 +80,9 @@ parts_panel :: proc(r: Rect, d: ^Doc) -> (picked: bool) {
 	live_field("parts.search", sr, &parts_search, "search: name, description, category, key …")
 	cut_top(&b, 8 * ui_scale)
 	tr := cut_top(&b, fs() + 12)
-	segmented("parts.tab", Rect{tr.x, tr.y, min(tr.w, 520 * ui_scale), tr.h}, slice.enumerated_array(&PARTS_TABS), &parts_tab)
+	segmented(
+		"parts.tab", Rect{tr.x, tr.y, min(tr.w, 520 * ui_scale), tr.h}, slice.enumerated_array(&PARTS_TABS), &parts_tab,
+	)
 	cut_top(&b, 8 * ui_scale)
 	tab := Parts_Tab(parts_tab)
 	// buttons at the bottom
@@ -84,8 +91,12 @@ parts_panel :: proc(r: Rect, d: ^Doc) -> (picked: bool) {
 	imp, imp_tip := "Import SPICE model…", ""
 	imp_dlg := Dialog_Kind.Import_Model
 	#partial switch tab {
-	case .Veriloga: imp, imp_tip, imp_dlg = "Import Verilog-A…", "Import a Verilog-A file (.va): a part for each module, run on VACASK", .Import_Veriloga
-	case .Lua: imp, imp_tip, imp_dlg = "Import Lua…", "Import a Lua block (.lua): a part that runs it on ngspice or VACASK", .Import_Lua
+	case .Veriloga:
+		imp, imp_tip, imp_dlg = "Import Verilog-A…", "Import a Verilog-A file (.va): a part for each module, run on " +
+			"VACASK", .Import_Veriloga
+	case .Lua:
+		imp, imp_tip, imp_dlg = "Import Lua…", "Import a Lua block (.lua): a part that runs it on ngspice or VACASK",
+			.Import_Lua
 	}
 	if button("parts.import", cut_left(&bot, text_w(imp) + 30), imp, tip = imp_tip) {
 		app.import_for = -1
@@ -93,12 +104,21 @@ parts_panel :: proc(r: Rect, d: ^Doc) -> (picked: bool) {
 	}
 	cut_left(&bot, 6)
 	if tab == .Lua {
-		if button("parts.newlua", cut_left(&bot, text_w("New Lua block…") + 30), "New Lua block…", tip = "A part whose behaviour is Lua code: its symbol (inputs left, outputs right), then the code in your editor") do symed_lua_new()
+		if button(
+			"parts.newlua", cut_left(&bot, text_w("New Lua block…") + 30), "New Lua block…",
+			tip = "A part whose behaviour is Lua code: its symbol (inputs left, outputs right), then the code in " +
+			"your editor",
+		) {
+			symed_lua_new()
+		}
 	} else if button("parts.newsym", cut_left(&bot, text_w("New symbol…") + 30), "New symbol…") do symed_open(nil)
 	if p := cur_popout; p != nil && p.kind == .Parts {
 		// in its own window: a way back into the main window (as loomer)
 		t := "Back into main window"
-		if button("parts.dock", cut_right(&bot, text_w(t) + 30), t, tip = "Show the parts as a dialog in the main window again") {
+		if button(
+			"parts.dock", cut_right(&bot, text_w(t) + 30), t,
+			tip = "Show the parts as a dialog in the main window again",
+		) {
 			pref_put_bool("parts-own-window", false)
 			p.close = true
 			dialog_open(.Part_Picker)
@@ -149,9 +169,15 @@ parts_panel :: proc(r: Rect, d: ^Doc) -> (picked: bool) {
 	}
 	if len(list) == 0 {
 		t := "No part matches the search."
-		if len(parts_search) == 0 && tab == .Veriloga do t = "No Verilog-A devices: import a .va file (Import Verilog-A…)."
-		if len(parts_search) == 0 && tab == .Lua do t = "No Lua blocks: make one (New Lua block…) or import a .lua file (Import Lua…)."
-		if len(parts_search) == 0 && tab == .Imported do t = "Nothing imported yet: import a model file (Import SPICE model…) or make a symbol (New symbol…)."
+		if len(parts_search) == 0 && tab == .Veriloga {
+			t = "No Verilog-A devices: import a .va file (Import Verilog-A…)."
+		}
+		if len(parts_search) == 0 && tab == .Lua {
+			t = "No Lua blocks: make one (New Lua block…) or import a .lua file (Import Lua…)."
+		}
+		if len(parts_search) == 0 && tab == .Imported {
+			t = "Nothing imported yet: import a model file (Import SPICE model…) or make a symbol (New symbol…)."
+		}
 		text_in({b.x, y, b.w, fs() * 2}, t, th.muted, 1)
 	}
 	scroll_end("parts.grid", b, y + sc - b.y + 8)
@@ -192,7 +218,10 @@ parts_cache: struct {
 parts_list_update :: proc(q: string, tab: Parts_Tab) {
 	pc := &parts_cache
 	cgen := catalog_gen()
-	if pc.built && pc.gen == symbols_gen && pc.agen == actions_gen && pc.cgen == cgen && pc.q == q && pc.tab == tab && pc.mgen == models_gen do return
+	if pc.built && pc.gen == symbols_gen && pc.agen == actions_gen && pc.cgen == cgen && pc.q == q && pc.tab == tab &&
+			pc.mgen == models_gen {
+		return
+	}
 	pc.built, pc.gen, pc.agen, pc.cgen, pc.tab, pc.mgen = true, symbols_gen, actions_gen, cgen, tab, models_gen
 	delete(pc.q)
 	pc.q = strings.clone(q)
@@ -215,7 +244,8 @@ parts_list_update :: proc(q: string, tab: Parts_Tab) {
 		k := keys[s.name]
 		// the Imported tab is all imported: its imported subcircuits' group is "Subcircuits"
 		cat := "Subcircuits" if tab == .Imported && s.category == "Imported" else s.category
-		if len(q) == 0 || strings.contains(lower(s.name), q) || strings.contains(lower(s.desc), q) || strings.contains(lower(cat), q) || lower(s.key) == q || lower(k) == q {
+		if len(q) == 0 || strings.contains(lower(s.name), q) || strings.contains(lower(s.desc), q) ||
+				strings.contains(lower(cat), q) || lower(s.key) == q || lower(k) == q {
 			kc := strings.clone(k)
 			append(&pc.keys, kc)
 			append(&pc.list, Part_Entry{s = s, key = kc, cat = cat})
@@ -231,11 +261,17 @@ parts_list_update :: proc(q: string, tab: Parts_Tab) {
 		for k, i in KINDS do if k.name == r.kind do ki = i
 		if ki < 0 do continue
 		kd := &KINDS[ki]
-		if len(q) == 0 || strings.contains(lower(r.name), q) || strings.contains(lower(r.desc), q) || strings.contains(lower(kd.name), q) || strings.contains(lower(kd.family), q) do counts[ki] += 1
+		if len(q) == 0 || strings.contains(lower(r.name), q) || strings.contains(lower(r.desc), q) ||
+				strings.contains(lower(kd.name), q) || strings.contains(lower(kd.family), q) {
+			counts[ki] += 1
+		}
 	}
 	// (the built-in subcircuits have symbols of their own: no Subcircuit tile on the built-in tab)
 	for &k, i in KINDS do if counts[i] > 0 && !(tab == .Builtin && k.device == "SUB") {
-		append(&pc.list, Part_Entry{s = symbol_find(k.symbol) if len(k.symbol) > 0 else nil, cat = k.family, kind = k.name, count = counts[i], builtin = tab == .Builtin})
+		append(&pc.list, Part_Entry{
+			s = symbol_find(k.symbol) if len(k.symbol) > 0 else nil, cat = k.family, kind = k.name, count = counts[i],
+			builtin = tab == .Builtin,
+		})
 	}
 	// the categories in CATEGORY_ORDER, the rest after them (still alphabetical); in a
 	// category the symbols, then the kinds
@@ -295,7 +331,9 @@ entry_note :: proc(e: ^Part_Entry) -> (text: string, col: Color) {
 @(private = "file")
 entry_placing :: proc(e: ^Part_Entry, d: ^Doc) -> bool {
 	s := e.s
-	return len(e.kind) == 0 && d != nil && d.tool == .Place && ((s.kind == .Part && d.place_kind == .Part && d.place_sym == s.name) || (s.kind == .Ground && d.place_kind == .Ground))
+	return len(e.kind) == 0 && d != nil && d.tool == .Place &&
+		((s.kind == .Part && d.place_kind == .Part && d.place_sym == s.name) ||
+		(s.kind == .Ground && d.place_kind == .Ground))
 }
 
 // The mouse on an entry shown in r (the grid's cell, the sidebar's row): its tooltip; a click
@@ -307,7 +345,10 @@ entry_input :: proc(e: ^Part_Entry, r: Rect, d: ^Doc) -> (hovered, picked: bool)
 	ui.hot = id
 	ui.cursor = .POINTING_HAND
 	if len(e.kind) > 0 {
-		tooltip(id, tcat(e.kind, " models built into Vspice" if e.builtin else " models of your libraries", ": click to pick one by its ratings"))
+		tooltip(id, tcat(
+			e.kind, " models built into Vspice" if e.builtin else " models of your libraries",
+			": click to pick one by its ratings",
+		))
 		if ui.pressed[0] {
 			// a search for models goes with it; one that names the kind or group does not
 			q := strings.trim_space(parts_search)
@@ -336,7 +377,10 @@ part_cell :: proc(e: ^Part_Entry, r: Rect, d: ^Doc) -> bool {
 	if placing || h do stroke_round(r, th.accent if placing else th.border, 6)
 	// the symbol, fitted into the top of the cell
 	pad := 10 * ui_scale
-	draw_symbol_fit(e.s, {r.x + pad, r.y + pad, r.w - 2 * pad, 64 * ui_scale - pad}, th.fg if h || placing else mix(th.panel, th.fg, 0.85))
+	draw_symbol_fit(
+		e.s, {r.x + pad, r.y + pad, r.w - 2 * pad, 64 * ui_scale - pad},
+		th.fg if h || placing else mix(th.panel, th.fg, 0.85),
+	)
 	// the name, and the shortcut under it
 	ny := r.y + 64 * ui_scale + 2
 	text_in({r.x, ny, r.w, fs() + 2}, fit_text(entry_name(e), r.w - 8), th.fg, 1, 0, 0)
@@ -388,8 +432,15 @@ parts_sidebar :: proc(r: ^Rect, d: ^Doc) -> (shown: bool) {
 	list := parts_cache.list[:]
 	b := cr
 	n := len(list)
-	head := card_header(&b, .Chip, th.ok, "Parts", fmt.tprintf("%d part%s · %s", n, "" if n == 1 else "s", PARTS_TABS[tab]))
-	if tool_button("dock.fold", cut_right(&head, head.h), "", true, false, with_keys("Fold the parts away", "view/parts-sidebar"), {}, .Left) do pref_put_bool("parts-sidebar", false)
+	head := card_header(
+		&b, .Chip, th.ok, "Parts", fmt.tprintf("%d part%s · %s", n, "" if n == 1 else "s", PARTS_TABS[tab]),
+	)
+	if tool_button(
+		"dock.fold", cut_right(&head, head.h), "", true, false, with_keys("Fold the parts away", "view/parts-sidebar"),
+		{}, .Left,
+	) {
+		pref_put_bool("parts-sidebar", false)
+	}
 	b = r_inset(b, 5 * ui_scale)
 	live_field("dock.search", cut_top(&b, fs() + 9), &parts_search, "search parts")
 	cut_top(&b, 4 * ui_scale)
@@ -445,7 +496,10 @@ parts_sidebar :: proc(r: ^Rect, d: ^Doc) -> (shown: bool) {
 			else if h do fill_round(row, th.hover, 6)
 			note, ncol := entry_note(e)
 			nw := text_w(note, fs(0.85))
-			text_in({row.x, row.y, row.w - nw - 10 * ui_scale, rh}, fit_text(entry_name(e), row.w - nw - 28 * ui_scale), th.fg, 0, 0, 8 * ui_scale)
+			text_in(
+				{row.x, row.y, row.w - nw - 10 * ui_scale, rh}, fit_text(entry_name(e), row.w - nw - 28 * ui_scale),
+				th.fg, 0, 0, 8 * ui_scale,
+			)
 			text_in(row, note, ncol, 2, fs(0.85), 8 * ui_scale)
 			if in_view {
 				if hovered, _ := entry_input(e, row, d); hovered {
@@ -495,7 +549,11 @@ parts_rail :: proc(r: Rect) {
 	card_panel(r)
 	b := r_inset(r, 4 * ui_scale)
 	bs := b.w
-	if tool_button("dock.open", cut_top(&b, bs), "", true, false, with_keys("Open the parts", "view/parts-sidebar"), {}, .Right) do pref_put_bool("parts-sidebar", true)
+	if tool_button(
+		"dock.open", cut_top(&b, bs), "", true, false, with_keys("Open the parts", "view/parts-sidebar"), {}, .Right,
+	) {
+		pref_put_bool("parts-sidebar", true)
+	}
 	cut_top(&b, 4 * ui_scale)
 	for g, gi in parts_cache.groups {
 		if b.h < bs do break

@@ -114,7 +114,9 @@ pdf_part_missing :: proc(d: ^Doc, p: Pdf_Part) -> string {
 		case .Done:
 		}
 		if len(wave_listed_plots(r)) == 0 do return "the run has no waveforms, only one-point results (see Values)"
-		if wave_trace_count(&d.wave) == 0 do return "no traces in the waveform viewer: click wires and parts to add them (on the command line: --trace)"
+		if wave_trace_count(&d.wave) == 0 {
+			return "no traces in the waveform viewer: click wires and parts to add them (on the command line: --trace)"
+		}
 	case .Measurements:
 		if r.state == .Running do return "the simulation is still running"
 		if len(r.meas_rows) == 0 do return "no .meas results"
@@ -241,7 +243,10 @@ page_waveforms :: proc(e: ^Export) {
 	draw_text(caption, r.x, r.y, th.w_text, 9)
 	cut_top(&r, 14)
 	if !run_current(&d.run, &d.sch, d.path, d.id) {
-		draw_text("The schematic was changed after this simulation: the waveforms are of the circuit as it was then.", r.x, r.y, th.err, 9)
+		draw_text(
+			"The schematic was changed after this simulation: the waveforms are of the circuit as it was then.", r.x,
+			r.y, th.err, 9,
+		)
 		cut_top(&r, 14)
 	}
 	paint_waves(d, r, fsz, false)
@@ -347,7 +352,10 @@ pairs :: proc(e: ^Export, kv: [][2]string) {
 	for p in kv do append(&rows, cells(p[0], p[1]))
 	cw := column_widths({}, rows[:], TEXT, 14)
 	for p in kv {
-		columns(e, {{p[0]}, wrap_text(p[1], text_width(e) - cw[0], TEXT)}, {MARGIN, MARGIN + cw[0]}, {th.muted, th.fg}, .Sans)
+		columns(
+			e, {{p[0]}, wrap_text(p[1], text_width(e) - cw[0], TEXT)}, {MARGIN, MARGIN + cw[0]}, {th.muted, th.fg},
+			.Sans,
+		)
 	}
 }
 
@@ -368,7 +376,9 @@ section_simulation :: proc(e: ^Export) {
 			prog = p if found else tcat(sim.command[0], " (not found)")
 		}
 		append(&kv, [2]string{"Program", prog})
-		if now := doc_sim(d); r.state != .Idle && now != nil && now.id != sim.id do append(&kv, [2]string{"Chosen now", tcat(now.name, " (the results are of ", sim.name, ")")})
+		if now := doc_sim(d); r.state != .Idle && now != nil && now.id != sim.id {
+			append(&kv, [2]string{"Chosen now", tcat(now.name, " (the results are of ", sim.name, ")")})
+		}
 	}
 	switch r.state {
 	case .Idle: append(&kv, [2]string{"Run", "not run yet"})
@@ -377,16 +387,35 @@ section_simulation :: proc(e: ^Export) {
 	case .Done:
 		append(&kv, [2]string{"Run", r.message if len(r.message) > 0 else "done"})
 		append(&kv, [2]string{"Time", fmt.tprintf("%.2f s", r.elapsed)})
-		if len(r.steps) > 1 do append(&kv, [2]string{"Runs", fmt.tprintf("%d (%s)", len(r.steps), "a .fra" if r.fra.on else "a Monte Carlo" if r.random else "a .step")})
-		if !run_current(r, &d.sch, d.path, d.id) do append(&kv, [2]string{"Results", "of the circuit before its last changes (run it again for the circuit as it is)"})
+		if len(r.steps) > 1 {
+			append(&kv, [2]string{
+				"Runs",
+				fmt.tprintf(
+					"%d (%s)", len(r.steps), "a .fra" if r.fra.on else "a Monte Carlo" if r.random else "a .step",
+				),
+			})
+		}
+		if !run_current(r, &d.sch, d.path, d.id) {
+			append(&kv, [2]string{
+				"Results", "of the circuit before its last changes (run it again for the circuit as it is)",
+			})
+		}
 	}
 	// the analyses and other directives of the schematic
 	dirs := make([dynamic]string, context.temp_allocator)
-	for t in d.sch.texts do if t.directive do for l in split_lines(t.text) do if len(strings.trim_space(l)) > 0 do append(&dirs, strings.trim_space(l))
-	append(&kv, [2]string{"Directives", strings.join(dirs[:], "\n", context.temp_allocator) if len(dirs) > 0 else "(none)"})
+	for t in d.sch.texts {
+		if t.directive {
+			for l in split_lines(t.text) do if len(strings.trim_space(l)) > 0 do append(&dirs, strings.trim_space(l))
+		}
+	}
+	append(&kv, [2]string{
+		"Directives", strings.join(dirs[:], "\n", context.temp_allocator) if len(dirs) > 0 else "(none)",
+	})
 	if r.state == .Done && len(r.plots) > 0 {
 		names := make([dynamic]string, context.temp_allocator)
-		for &p in r.plots do append(&names, fmt.tprintf("%s (%d point%s)", p.name, p.npoints, "" if p.npoints == 1 else "s"))
+		for &p in r.plots {
+			append(&names, fmt.tprintf("%s (%d point%s)", p.name, p.npoints, "" if p.npoints == 1 else "s"))
+		}
 		append(&kv, [2]string{"Results", strings.join(names[:], "\n", context.temp_allocator)})
 	}
 	pairs(e, kv[:])

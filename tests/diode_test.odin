@@ -57,15 +57,28 @@ diode_fit_finds_a_known_model :: proc(t: ^testing.T) {
 	fm := C.diode_of(&s)
 	for v in s.values {
 		x, ok := C.device_def(.Diode).value_y(&s, v)
-		testing.expectf(t, ok && abs(x / v.value[.Typ] - 1) < 0.03, "%v: datasheet %g, model %g", v.kind, v.value[.Typ], x)
+		testing.expectf(
+			t, ok && abs(x / v.value[.Typ] - 1) < 0.03, "%v: datasheet %g, model %g", v.kind, v.value[.Typ], x,
+		)
 	}
 	s.fitted = true
 	s2, err := C.sheet_from_edn(C.sheet_to_edn(&s))
 	m2 := C.diode_of(&s2)
-	testing.expectf(t, err == "" && s2.device == .Diode && s2.fitted && len(s2.values) == len(s.values) && len(s2.curves) == len(s.curves), "%q %v", err, s2.device)
-	testing.expectf(t, abs(m2.il / fm.il - 1) < 1e-6 && abs(m2.trs - fm.trs) < 1e-9 && m2.nth == fm.nth, "the model kept: %v", m2^)
+	testing.expectf(
+		t,
+		err == "" && s2.device == .Diode && s2.fitted && len(s2.values) == len(s.values) &&
+		len(s2.curves) == len(s.curves),
+		"%q %v", err, s2.device,
+	)
+	testing.expectf(
+		t, abs(m2.il / fm.il - 1) < 1e-6 && abs(m2.trs - fm.trs) < 1e-9 && m2.nth == fm.nth, "the model kept: %v", m2^,
+	)
 	text := C.sheet_lib_text(&s, "t.edn", nil)
-	for want in ([]string{".subckt TEST A K params: TJ=25", ".subckt TEST_TH A K TJ TC", "Blk K A I=", "Brr A K I=", "BV=10"}) do testing.expectf(t, strings.contains(text, want), "%s in the library:\n%s", want, text)
+	for want in ([]string{
+		".subckt TEST A K params: TJ=25", ".subckt TEST_TH A K TJ TC", "Blk K A I=", "Brr A K I=", "BV=10",
+	}) {
+		testing.expectf(t, strings.contains(text, want), "%s in the library:\n%s", want, text)
+	}
 }
 
 // The reverse current is the datasheet's, whatever IS the forward characteristic gives: one
@@ -126,5 +139,8 @@ diode_forward_bend_and_a_max_its_curve_passes :: proc(t: ^testing.T) {
 	res := C.sheet_fit(&s)
 	fm := C.diode_of(&s)
 	testing.expectf(t, res.worst < 1 && abs(fm.ikf / m.ikf - 1) < 0.2, "worst %.2f %%, IKF %g", res.worst, fm.ikf)
-	testing.expect(t, strings.contains(strings.join(res.lines[:], "\n", context.temp_allocator), "as the datasheet's curve"), "the max reported as passed")
+	testing.expect(
+		t, strings.contains(strings.join(res.lines[:], "\n", context.temp_allocator), "as the datasheet's curve"),
+		"the max reported as passed",
+	)
 }

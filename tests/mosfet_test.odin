@@ -52,12 +52,18 @@ mosfet_fit_finds_a_known_model :: proc(t: ^testing.T) {
 	add_curve(&s, &m, .Transfer, range_of(3.0, 8, 16), cond({.Vds, 5}, {.Tj, 150}))
 	for vg in ([]f64{4.5, 6, 10}) do add_curve(&s, &m, .Output, range_of(0.2, 10, 16), cond({.Vgs, vg}, {.Tj, 25}))
 	add_curve(&s, &m, .Rdson_Tj, range_of(-50, 175, 10), cond({.Vgs, 10}, {.Id, 50}), true)
-	for k in ([]C.Curve_Kind{.Ciss, .Coss, .Crss}) do add_curve(&s, &m, k, []f64{0.5, 1, 2, 5, 10, 20, 40, 60}, C.no_conds())
+	for k in ([]C.Curve_Kind{.Ciss, .Coss, .Crss}) {
+		add_curve(&s, &m, k, []f64{0.5, 1, 2, 5, 10, 20, 40, 60}, C.no_conds())
+	}
 	add_curve(&s, &m, .Diode, range_of(0.5, 1.1, 12), cond({.Tj, 25}))
 	add_curve(&s, &m, .Diode, range_of(0.35, 1.0, 12), cond({.Tj, 150}))
 	add_curve(&s, &m, .Zth, []f64{1e-5, 3e-5, 1e-4, 3e-4, 1e-3, 3e-3, 1e-2, 3e-2, 0.1, 1}, C.no_conds())
-	append(&s.values, C.Sheet_Value{kind = .Vth, value = column(.Typ, C.mos_vth(&m, 250e-6, 25)), cond = cond({.Id, 250e-6})})
-	append(&s.values, C.Sheet_Value{kind = .Rdson, value = column(.Typ, C.mos_rdson(&m, 10, 50, 25)), cond = cond({.Vgs, 10}, {.Id, 50})})
+	append(&s.values, C.Sheet_Value{
+		kind = .Vth, value = column(.Typ, C.mos_vth(&m, 250e-6, 25)), cond = cond({.Id, 250e-6}),
+	})
+	append(&s.values, C.Sheet_Value{
+		kind = .Rdson, value = column(.Typ, C.mos_rdson(&m, 10, 50, 25)), cond = cond({.Vgs, 10}, {.Id, 50}),
+	})
 	append(&s.values, C.Sheet_Value{kind = .Bvdss, value = column(.Typ, 60), cond = cond({.Id, 250e-6})})
 	append(&s.values, C.Sheet_Value{kind = .Rg, value = column(.Typ, 1.3), cond = C.no_conds()})
 	res := C.sheet_fit(&s)
@@ -96,14 +102,19 @@ mosfet_fit_models_gate_charge_recovery_and_leakage :: proc(t: ^testing.T) {
 	add_value(&s, &m, .Vsd, cond({.Id, 10}))
 	m.nth, m.rth, m.tau = 1, {0.6, 0, 0, 0, 0, 0}, {}
 	add_value(&s, &m, .Rthjc, C.no_conds())
-	testing.expectf(t, g.qgs > 0 && g.qgd > 0 && C.gate_charge_q(&g, 10) > g.qgs + g.qgd, "Qgs %g, Qgd %g, Qg %g", g.qgs, g.qgd, C.gate_charge_q(&g, 10))
+	testing.expectf(
+		t, g.qgs > 0 && g.qgd > 0 && C.gate_charge_q(&g, 10) > g.qgs + g.qgd, "Qgs %g, Qgd %g, Qg %g", g.qgs, g.qgd,
+		C.gate_charge_q(&g, 10),
+	)
 	res := C.sheet_fit(&s)
 	for l in res.lines do fmt.println(l)
 	testing.expectf(t, res.worst < 2, "worst curve %.2f %% RMS", res.worst)
 	fm := &s.model.(C.Mos_Model)
 	for v in s.values {
 		x, ok := C.mos_value_model(fm, v)
-		testing.expectf(t, ok && abs(x / v.value[.Typ] - 1) < 0.03, "%v: datasheet %g, model %g", v.kind, v.value[.Typ], x)
+		testing.expectf(
+			t, ok && abs(x / v.value[.Typ] - 1) < 0.03, "%v: datasheet %g, model %g", v.kind, v.value[.Typ], x,
+		)
 	}
 	// the library has the leakage, at TJ and in the self-heating variant
 	lib := C.mos_lib_text(fm, C.Lib_Info{name = "TEST"})
@@ -137,7 +148,11 @@ mosfet_points_joined_into_a_line :: proc(t: ^testing.T) {
 		prev = p[1]
 	}
 	// kept in the file
-	s, err := C.sheet_from_edn(`{:vspice-datasheet 1 :device :mosfet :name "J" :curves [{:kind :zth :join :straight :points [[1e-5 0.001] [0.1 1]]} {:kind :zth :points [[1e-5 0.001] [0.1 1]]}]}`)
+	s, err := C.sheet_from_edn(
+		`{:vspice-datasheet 1 :device :mosfet :name "J" ` +
+		`:curves [{:kind :zth :join :straight :points [[1e-5 0.001] [0.1 1]]} ` +
+		`{:kind :zth :points [[1e-5 0.001] [0.1 1]]}]}`,
+	)
 	testing.expect(t, err == "", err)
 	testing.expect(t, s.curves[0].straight && !s.curves[1].straight)
 	text := C.sheet_to_edn(&s)
@@ -153,14 +168,20 @@ mosfet_fit_from_a_few_clicks :: proc(t: ^testing.T) {
 	m := truth()
 	full, few: C.Datasheet
 	full.name, few.name = "FULL", "FEW"
-	both :: proc(full, few: ^C.Datasheet, m: ^C.Mos_Model, kind: C.Curve_Kind, all, clicks: []f64, conds: [C.Sheet_Cond]f64) {
+	both :: proc(
+		full, few: ^C.Datasheet, m: ^C.Mos_Model, kind: C.Curve_Kind, all, clicks: []f64, conds: [C.Sheet_Cond]f64,
+	) {
 		add_curve(full, m, kind, all, conds)
 		add_curve(few, m, kind, clicks, conds)
 	}
 	both(&full, &few, &m, .Transfer, range_of(3.4, 8, 24), []f64{3.4, 4, 5.5, 8}, cond({.Vds, 5}, {.Tj, 25}))
-	for vg in ([]f64{4.5, 6, 10}) do both(&full, &few, &m, .Output, range_of(0.2, 10, 24), []f64{0.2, 1, 2.5, 5, 10}, cond({.Vgs, vg}, {.Tj, 25}))
+	for vg in ([]f64{4.5, 6, 10}) {
+		both(&full, &few, &m, .Output, range_of(0.2, 10, 24), []f64{0.2, 1, 2.5, 5, 10}, cond({.Vgs, vg}, {.Tj, 25}))
+	}
 	both(&full, &few, &m, .Diode, range_of(0.5, 1.1, 24), []f64{0.5, 0.7, 0.9, 1.1}, cond({.Tj, 25}))
-	for k in ([]C.Curve_Kind{.Ciss, .Coss, .Crss}) do both(&full, &few, &m, k, []f64{0.5, 1, 2, 3, 5, 7, 10, 15, 20, 30, 40, 60}, []f64{0.5, 2, 10, 60}, C.no_conds())
+	for k in ([]C.Curve_Kind{.Ciss, .Coss, .Crss}) {
+		both(&full, &few, &m, k, []f64{0.5, 1, 2, 3, 5, 7, 10, 15, 20, 30, 40, 60}, []f64{0.5, 2, 10, 60}, C.no_conds())
+	}
 	vth := C.Sheet_Value{kind = .Vth, value = column(.Typ, C.mos_vth(&m, 250e-6, 25)), cond = cond({.Id, 250e-6})}
 	append(&few.values, vth)
 	res := C.sheet_fit(&few)
@@ -244,7 +265,9 @@ sheet_keeps_its_pictures :: proc(t: ^testing.T) {
 		p := C.sheet_picture(&s2, s2.curves[i].image.file)
 		testing.expectf(t, p != nil && string(p.data) == want, "curve %d: %s", i, s2.curves[i].image.file)
 	}
-	testing.expect(t, s2.curves[2].image.file == "g (2).png" && s2.curves[2].image.x == {1, 2, 3, 4}, s2.curves[2].image.file)
+	testing.expect(
+		t, s2.curves[2].image.file == "g (2).png" && s2.curves[2].image.x == {1, 2, 3, 4}, s2.curves[2].image.file,
+	)
 	testing.expect(t, s2.curves[3].image.file == "gone.png" && C.sheet_picture(&s2, "gone.png") == nil)
 	testing.expect(t, C.sheet_picture(&s2, "notes.png") == nil)
 	// one no curve uses any more is not saved; a damaged one is told
@@ -252,9 +275,14 @@ sheet_keeps_its_pictures :: proc(t: ^testing.T) {
 	s3, _ := C.sheet_from_edn(C.sheet_to_edn(&s2))
 	defer C.sheet_free(&s3)
 	testing.expectf(t, len(s3.pictures) == 1, "%d pictures", len(s3.pictures))
-	s4, err4 := C.sheet_from_edn(`{:vspice-datasheet 1 :device :mosfet :name "P" :pictures [{:file "x.png" :data "="} {:file "y.png" :data "iVBO*w0K"}]}`)
+	s4, err4 := C.sheet_from_edn(
+		`{:vspice-datasheet 1 :device :mosfet :name "P" ` +
+		`:pictures [{:file "x.png" :data "="} {:file "y.png" :data "iVBO*w0K"}]}`,
+	)
 	defer C.sheet_free(&s4)
-	testing.expect(t, len(s4.pictures) == 0 && strings.contains(err4, "item 1") && strings.contains(err4, "item 2"), err4)
+	testing.expect(
+		t, len(s4.pictures) == 0 && strings.contains(err4, "item 1") && strings.contains(err4, "item 2"), err4,
+	)
 }
 
 // A point's error with both axes uncertain: on a steep stretch of the data (RDS(on) against
@@ -306,10 +334,16 @@ mosfet_fit_finds_the_graphs_leads :: proc(t: ^testing.T) {
 	for vg in ([]f64{4.5, 10}) do add_value(&s, &m, .Rdson, cond({.Vgs, vg}, {.Id, 20}))
 	res := C.sheet_fit(&s)
 	fm := C.mos_of(&s)
-	testing.expectf(t, res.worst < 2 && abs(fm.test.r_out / 2e-3 - 1) < 0.1, "worst %.2f %%, leads %g", res.worst, fm.test.r_out)
+	testing.expectf(
+		t, res.worst < 2 && abs(fm.test.r_out / 2e-3 - 1) < 0.1, "worst %.2f %%, leads %g", res.worst, fm.test.r_out,
+	)
 	x, _ := C.mos_value_model(fm, s.values[2])
 	testing.expectf(t, abs(x / s.values[2].value[.Typ] - 1) < 0.02, "RDS(on) %g, model %g", s.values[2].value[.Typ], x)
-	testing.expect(t, strings.contains(strings.join(res.lines[:], "\n", context.temp_allocator), "the output characteristics have"), "the leads in the report")
+	testing.expect(
+		t,
+		strings.contains(strings.join(res.lines[:], "\n", context.temp_allocator), "the output characteristics have"),
+		"the leads in the report",
+	)
 }
 
 // Transfer lines swapped where they cross (the trace followed the other temperature's) differ
@@ -327,7 +361,13 @@ mosfet_fit_reports_swapped_lines :: proc(t: ^testing.T) {
 	}
 	for vg in ([]f64{5, 8.5}) do add_curve(&s, &m, .Output, range_of(0.2, 10, 16), cond({.Vgs, vg}, {.Tj, 25}))
 	res := C.sheet_fit(&s)
-	testing.expect(t, strings.contains(strings.join(res.lines[:], "\n", context.temp_allocator), "check that the lines are not swapped"), "swapped lines reported")
+	testing.expect(
+		t,
+		strings.contains(
+			strings.join(res.lines[:], "\n", context.temp_allocator), "check that the lines are not swapped",
+		),
+		"swapped lines reported",
+	)
 }
 
 // A root between two ends, and at the end it is past.
@@ -335,7 +375,10 @@ mosfet_fit_reports_swapped_lines :: proc(t: ^testing.T) {
 rising_root_finds_it :: proc(t: ^testing.T) {
 	want := 2.0
 	f :: proc(w: ^f64, x: f64) -> f64 {return x * x * x - w^}
-	testing.expectf(t, abs(C.rising_root(&want, 0, 100, f) - math.pow(f64(2), 1.0 / 3.0)) < 1e-12, "%g", C.rising_root(&want, 0, 100, f))
+	testing.expectf(
+		t, abs(C.rising_root(&want, 0, 100, f) - math.pow(f64(2), 1.0 / 3.0)) < 1e-12, "%g",
+		C.rising_root(&want, 0, 100, f),
+	)
 	testing.expect(t, C.rising_root(&want, 5, 9, f) == 5 && C.rising_root(&want, 0, 1, f) == 1, "the ends")
 }
 
@@ -378,7 +421,10 @@ value_limits_bound_the_model :: proc(t: ^testing.T) {
 	s.values[0] = rds
 	x, has = C.value_target(&s, rds)
 	testing.expectf(t, has && x == 0.041, "the typical: %g", x)
-	testing.expect(t, C.within_limit(rds, .Max, 0.043) && !C.within_limit(rds, .Max, 0.065) && C.within_limit(rds, .Min, 0), "max by magnitude, no min")
+	testing.expect(
+		t, C.within_limit(rds, .Max, 0.043) && !C.within_limit(rds, .Max, 0.065) && C.within_limit(rds, .Min, 0),
+		"max by magnitude, no min",
+	)
 	bv := C.Sheet_Value{kind = .Bvdss, value = column(.Min, -30)}
 	testing.expect(t, C.within_limit(bv, .Min, 32) && !C.within_limit(bv, .Min, -29), "min by magnitude")
 	text, off := C.value_fit_text(&s, rds, 0.0435)
@@ -397,8 +443,15 @@ value_limits_bound_the_model :: proc(t: ^testing.T) {
 	s.name, s.device = "X", .Mosfet
 	s2, err := C.sheet_from_edn(C.sheet_to_edn(&s))
 	defer delete(s2.values)
-	testing.expectf(t, err == "" && len(s2.values) == 1 && s2.values[0].value[.Typ] == 0.041 && s2.values[0].value[.Max] == 0.06 && !C.value_has(s2.values[0], .Min), "%q %v", err, s2.values[:])
-	s3, err3 := C.sheet_from_edn(`{:vspice-datasheet 1 :device :mosfet :name "Y" :values [{:kind :vsd :value -1.0 :id -1.0}]}`)
+	testing.expectf(
+		t,
+		err == "" && len(s2.values) == 1 && s2.values[0].value[.Typ] == 0.041 && s2.values[0].value[.Max] == 0.06 &&
+		!C.value_has(s2.values[0], .Min),
+		"%q %v", err, s2.values[:],
+	)
+	s3, err3 := C.sheet_from_edn(
+		`{:vspice-datasheet 1 :device :mosfet :name "Y" :values [{:kind :vsd :value -1.0 :id -1.0}]}`,
+	)
 	defer delete(s3.values)
 	testing.expectf(t, err3 == "" && len(s3.values) == 1 && s3.values[0].value[.Typ] == -1, "%q %v", err3, s3.values[:])
 }
@@ -436,13 +489,22 @@ thermal_to_case_or_ambient :: proc(t: ^testing.T) {
 		res := C.sheet_fit(&s)
 		report := strings.join(res.lines[:], "\n", context.temp_allocator)
 		m := s.model.(C.Diode_Model)
-		testing.expectf(t, m.foster.ambient == c.ambient && abs(C.foster_rth(&m.foster) / c.rth - 1) < 0.02, "case %d: ambient %v, Rth %g", i, m.foster.ambient, C.foster_rth(&m.foster))
+		testing.expectf(
+			t, m.foster.ambient == c.ambient && abs(C.foster_rth(&m.foster) / c.rth - 1) < 0.02,
+			"case %d: ambient %v, Rth %g", i, m.foster.ambient, C.foster_rth(&m.foster),
+		)
 		testing.expectf(t, strings.contains(report, c.line), "case %d: %s", i, report)
 		lib := C.sheet_lib_text(&s, "", nil)
-		testing.expectf(t, strings.contains(lib, ".subckt T_TH A K TJ TA" if c.ambient else ".subckt T_TH A K TJ TC"), "case %d: %s", i, lib)
+		testing.expectf(
+			t, strings.contains(lib, ".subckt T_TH A K TJ TA" if c.ambient else ".subckt T_TH A K TJ TC"),
+			"case %d: %s", i, lib,
+		)
 		back, err := C.sheet_from_edn(C.sheet_to_edn(&s))
 		defer C.sheet_free(&back)
-		testing.expectf(t, len(err) == 0 && back.model.(C.Diode_Model).foster.ambient == c.ambient, "case %d: read back (%s)", i, err)
+		testing.expectf(
+			t, len(err) == 0 && back.model.(C.Diode_Model).foster.ambient == c.ambient, "case %d: read back (%s)", i,
+			err,
+		)
 		if c.zth do testing.expect(t, back.curves[0].ambient == c.zth_ambient)
 	}
 }
@@ -492,12 +554,19 @@ zth_duty_cycles_and_normalized :: proc(t: ^testing.T) {
 	// through the file
 	s2, err := C.sheet_from_edn(C.sheet_to_edn(&s))
 	defer delete(s2.values)
-	testing.expectf(t, err == "" && len(s2.curves) == 4 && s2.curves[2].normalized && s2.curves[2].cond[.Duty] == 0.5 && !C.given(s2.curves[1].cond[.Duty]), "%q", err)
+	testing.expectf(
+		t,
+		err == "" && len(s2.curves) == 4 && s2.curves[2].normalized && s2.curves[2].cond[.Duty] == 0.5 &&
+		!C.given(s2.curves[1].cond[.Duty]),
+		"%q", err,
+	)
 	// without RthJC: the normalized curves are not used, and the report says why
 	clear(&s.values)
 	res = C.sheet_fit(&s)
 	why := false
-	for l in res.lines do if strings.contains(l, "normalized: give RthJC") && strings.contains(l, "(D 0.5)") do why = true
+	for l in res.lines {
+		if strings.contains(l, "normalized: give RthJC") && strings.contains(l, "(D 0.5)") do why = true
+	}
 	testing.expectf(t, why, "%v", res.lines[:])
 }
 
@@ -541,7 +610,10 @@ mosfet_vsd_as_the_diode_curve :: proc(t: ^testing.T) {
 	m.vto = 0.4
 	for i in ([]f64{1e-3, 0.1, 10}) {
 		v := C.mos_vsd(&m, i, 25)
-		testing.expectf(t, abs(C.mos_diode(&m, v, 25) / i - 1) < 1e-6, "%g A: VSD %g V, where the curve has %g A", i, v, C.mos_diode(&m, v, 25))
+		testing.expectf(
+			t, abs(C.mos_diode(&m, v, 25) / i - 1) < 1e-6, "%g A: VSD %g V, where the curve has %g A", i, v,
+			C.mos_diode(&m, v, 25),
+		)
 	}
 }
 
@@ -557,5 +629,8 @@ fit_with_a_parameter_at_its_bound :: proc(t: ^testing.T) {
 	res := C.sheet_fit(&s)
 	fm := C.diode_of(&s)
 	testing.expectf(t, fm.trs == C.TC1_HI, "TRS %g at its bound", fm.trs)
-	testing.expectf(t, abs(C.pn_vf(&fm.pn, 0.01, 25) / C.pn_vf(&m.pn, 0.01, 25) - 1) < 0.02 && res.worst < 25, "VF %g, worst %g", C.pn_vf(&fm.pn, 0.01, 25), res.worst)
+	testing.expectf(
+		t, abs(C.pn_vf(&fm.pn, 0.01, 25) / C.pn_vf(&m.pn, 0.01, 25) - 1) < 0.02 && res.worst < 25, "VF %g, worst %g",
+		C.pn_vf(&fm.pn, 0.01, 25), res.worst,
+	)
 }

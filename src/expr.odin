@@ -51,7 +51,9 @@ Eval_Result :: struct {
 // Evaluates an expression over a plot. The result is allocated with context.allocator.
 expr_eval :: proc(src: string, plot: ^Plot, sch: ^Schematic, sim: ^Simulator_Def) -> Eval_Result {
 	// the sweep (d(), int(), the AC currents use it)
-	if plot.npoints > 0 && (len(plot_scale(plot)) == 0 || len(plot_scale(plot)) < plot_points(plot)) do return {err = strings.clone(plot.load_err if len(plot.load_err) > 0 else "the analysis has no sweep values")}
+	if plot.npoints > 0 && (len(plot_scale(plot)) == 0 || len(plot_scale(plot)) < plot_points(plot)) {
+		return {err = strings.clone(plot.load_err if len(plot.load_err) > 0 else "the analysis has no sweep values")}
+	}
 	ctx := Expr_Ctx{plot = plot, sch = sch, sim = sim, n = plot_points(plot)}
 	v := expr_parse(src, &ctx)
 	if len(ctx.err) > 0 do return {err = strings.clone(ctx.err)}
@@ -184,8 +186,9 @@ binop :: proc(p: ^Parser, a, b: Expr_Val, op: u8) -> Expr_Val {
 		case '^':
 			// of real numbers a real one: the complex power leaves an imaginary rounding error,
 			// and (-3)^3 would be shown as its magnitude in an .ac
-			if a.real && b.real && (real(x) >= 0 || real(y) == math.floor(real(y))) do out[i] = complex(math.pow(real(x), real(y)), 0)
-			else do out[i] = cmplx.pow(x, y)
+			if a.real && b.real && (real(x) >= 0 || real(y) == math.floor(real(y))) {
+				out[i] = complex(math.pow(real(x), real(y)), 0)
+			} else do out[i] = cmplx.pow(x, y)
 		}
 	}
 	unit := ""
@@ -304,7 +307,8 @@ parse_unary :: proc(p: ^Parser) -> Expr_Val {
 }
 
 is_ident :: proc(c: u8) -> bool {
-	return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '@' || c == '#' || c == '.' || c == ':' || c == '[' || c == ']' || c == '$'
+	return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '@' ||
+		c == '#' || c == '.' || c == ':' || c == '[' || c == ']' || c == '$'
 }
 
 // Text of a balanced (…) starting at p.src[start] == '('; returns the end index after ')'.
@@ -347,7 +351,12 @@ parse_primary :: proc(p: ^Parser) -> Expr_Val {
 	if (c >= '0' && c <= '9') || c == '.' {
 		start := p.pos
 		// (any non-ASCII byte too: "2.2µ", "1kΩ"; parse_eng says whether it is a number)
-		for p.pos < len(p.src) && (is_ident(p.src[p.pos]) || p.src[p.pos] >= 0x80 || ((p.src[p.pos] == '+' || p.src[p.pos] == '-') && (p.src[p.pos - 1] == 'e' || p.src[p.pos - 1] == 'E'))) do p.pos += 1
+		for p.pos < len(p.src) &&
+				(is_ident(p.src[p.pos]) || p.src[p.pos] >= 0x80 ||
+				((p.src[p.pos] == '+' || p.src[p.pos] == '-') &&
+				(p.src[p.pos - 1] == 'e' || p.src[p.pos - 1] == 'E'))) {
+			p.pos += 1
+		}
 		x, ok := parse_eng(p.src[start:p.pos])
 		if !ok do return fail(p, fmt.tprintf("bad number \"%s\"", p.src[start:p.pos]))
 		cv := const_val(x)
@@ -409,7 +418,10 @@ parse_primary :: proc(p: ^Parser) -> Expr_Val {
 }
 
 @(private = "file")
-FUNCS := [?]string{"abs", "sqrt", "exp", "ln", "log", "log10", "db", "mag", "ph", "phase", "re", "real", "im", "imag", "sin", "cos", "tan", "atan", "d", "min", "max", "int", "if"}
+FUNCS := [?]string{
+	"abs", "sqrt", "exp", "ln", "log", "log10", "db", "mag", "ph", "phase", "re", "real", "im", "imag", "sin", "cos",
+	"tan", "atan", "d", "min", "max", "int", "if",
+}
 
 // SPICE's voltages through a function: VDB(out) is db(V(out)), VP phase, VM magnitude, VR and VI
 // the real and imaginary parts. The function of one (lower case), ok = false for another name.
@@ -572,7 +584,10 @@ probe_current :: proc(p: ^Parser, tag, ref: string) -> Expr_Val {
 			for n in current_vector_names(p.ctx.sim, &c, sym, tag) do append(&cands, n)
 		}
 	}
-	append(&cands, tcat("i(", ref, ")"), tcat("i(@", lower(ref), "[i", tag, "])"), tcat(lower(ref), ":flow(br)"), tcat(ref, "#branch"))
+	append(
+		&cands, tcat("i(", ref, ")"), tcat("i(@", lower(ref), "[i", tag, "])"), tcat(lower(ref), ":flow(br)"),
+		tcat(ref, "#branch"),
+	)
 	// VACASK: the sense source Vspice puts at the first node of an R, C, L or D written in a directive
 	append(&cands, tcat(sense_source(ref, "1"), ":flow(br)"))
 	found: ^Vec
@@ -586,7 +601,8 @@ probe_current :: proc(p: ^Parser, tag, ref: string) -> Expr_Val {
 	// sign of the N-channel one: current out of the pin. Into the pin, as for every other part.
 	// A winding's current (L1 of a transformer) flows into its first pin: out of its second
 	// (VACASK's sense source at that pin has the right sign already).
-	flip := found != nil && strings.has_prefix(found_name, "i(@") && p.ctx.sch != nil && p_channel_part(p.ctx.sch, p.ctx.sim, ref)
+	flip := found != nil && strings.has_prefix(found_name, "i(@") && p.ctx.sch != nil &&
+		p_channel_part(p.ctx.sch, p.ctx.sim, ref)
 	flip ||= found != nil && !strings.contains(found_name, "vsns_") && element_second_pin(p.ctx.sch, ref, tag)
 	if flip {
 		val := vec_val(p, found)
@@ -597,7 +613,10 @@ probe_current :: proc(p: ^Parser, tag, ref: string) -> Expr_Val {
 	if p.ctx.plot.complex {
 		// an R or C has no sense source in an .ac (ac_sensed_pins): from its pins' voltages
 		if len(tag) == 0 do if v, ok := passive_ac_current(p, ref); ok do return v
-		return fail(p, fmt.tprintf("no AC current I%s(%s) in this run. Correct: a 0 V source in series with it (VS a b 0), then I(VS)", tag, ref))
+		return fail(p, fmt.tprintf(
+			"no AC current I%s(%s) in this run. Correct: a 0 V source in series with it (VS a b 0), then I(VS)", tag,
+			ref,
+		))
 	}
 	return fail(p, fmt.tprintf("no current I%s(%s) in this run", tag, ref))
 }
@@ -639,7 +658,9 @@ element_second_pin :: proc(s: ^Schematic, ref, tag: string) -> bool {
 		sym := symbol_find(c.sym)
 		if sym == nil do return false
 		for pd, k in sym.pins {
-			if len(pd.element) == 0 || !(strings.equal_fold(pd.cur, tag) || strings.equal_fold(pd.name, tag)) do continue
+			if len(pd.element) == 0 || !(strings.equal_fold(pd.cur, tag) || strings.equal_fold(pd.name, tag)) {
+				continue
+			}
 			second := false
 			for q in sym.pins[:k] do if q.element == pd.element do second = true
 			sw := sym.phase.swap
@@ -729,10 +750,16 @@ current_vector_names :: proc(sim: ^Simulator_Def, c: ^Comp, sym: ^Symbol, tag: s
 		// with non-ideal values across the winding, or in an .ac: the 0 V source at the pin
 		sn := sense_source(c.ref, pd.name)
 		append(&out, tcat("i(", sn, ")"), tcat(sn, "#branch"))
-		append(&out, probe_name(sim.current, pel, pel, "", ""), probe_name(sim.current, lel, lel, "", ""), tcat(lel, "#branch"))
+		append(
+			&out, probe_name(sim.current, pel, pel, "", ""), probe_name(sim.current, lel, lel, "", ""),
+			tcat(lel, "#branch"),
+		)
 		// VACASK: the sense source at the pin
 		pin := sanitize(pd.name)
-		append(&out, probe_name(sim.pin_current, ref, ref, pd.cur, pin), probe_name(sim.pin_current, lref, lref, pd.cur, pin))
+		append(
+			&out, probe_name(sim.pin_current, ref, ref, pd.cur, pin),
+			probe_name(sim.pin_current, lref, lref, pd.cur, pin),
+		)
 		return out[:]
 	}
 	// the 0 V source at its first pin, where the netlist has one (SPICE: a part with non-ideal
@@ -743,10 +770,16 @@ current_vector_names :: proc(sim: ^Simulator_Def, c: ^Comp, sym: ^Symbol, tag: s
 	}
 	if len(tag) == 0 {
 		if sym.probe == .Source {
-			append(&out, probe_name(sim.source_current, el, el, "", ""), probe_name(sim.source_current, lower(el), lower(el), "", ""))
+			append(
+				&out, probe_name(sim.source_current, el, el, "", ""),
+				probe_name(sim.source_current, lower(el), lower(el), "", ""),
+			)
 		} else {
 			pin := sanitize(sym.pins[0].name) if len(sym.pins) > 0 else ""
-			append(&out, probe_name(sim.current, ref, ref, sym.cur, pin), probe_name(sim.current, lref, lref, sym.cur, pin))
+			append(
+				&out, probe_name(sim.current, ref, ref, sym.cur, pin),
+				probe_name(sim.current, lref, lref, sym.cur, pin),
+			)
 			// ngspice's current source: i(@i1[current])
 			if !vk do append(&out, tcat("i(@", lower(el), "[current])"))
 		}
@@ -759,7 +792,10 @@ current_vector_names :: proc(sim: ^Simulator_Def, c: ^Comp, sym: ^Symbol, tag: s
 			// value), the element's own current is not the pin's
 			sn := sense_source(c.ref, pd.name)
 			append(&out, tcat("i(", sn, ")"), tcat(sn, "#branch"))
-			append(&out, probe_name(sim.pin_current, ref, ref, pd.cur, pin), probe_name(sim.pin_current, lref, lref, pd.cur, pin))
+			append(
+				&out, probe_name(sim.pin_current, ref, ref, pd.cur, pin),
+				probe_name(sim.pin_current, lref, lref, pd.cur, pin),
+			)
 		}
 	}
 	return out[:]

@@ -105,7 +105,12 @@ doc_file_changed :: proc(path: string) {
 	if d.dirty {
 		sch_free(&sch)
 		set_str(&reload_path, path)
-		confirm(tcat(base_name(path), " changed on disk"), "It was changed outside Vspice, and this tab has changes that are not saved. Reload it (your version stays in Undo), or keep yours (saving then replaces the other changes).", "Reload", doc_reload_confirmed)
+		confirm(
+			tcat(base_name(path), " changed on disk"),
+			"It was changed outside Vspice, and this tab has changes that are not saved. Reload it (your version " +
+			"stays in Undo), or keep yours (saving then replaces the other changes).",
+			"Reload", doc_reload_confirmed,
+		)
 		return
 	}
 	doc_reload(d, sch)

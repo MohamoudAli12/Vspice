@@ -85,7 +85,9 @@ Run :: struct {
 	results_waiting: bool,
 	live_at:    time.Tick, // run_live's last look at the raw files
 	live_shown: bool, // its plots were shown while it ran
-	watched:    bool, // the run of another process (the waveform window's schematic): its results followed as they are written (run_watch)
+	// the run of another process (the waveform window's schematic): its results followed as they are
+	// written (run_watch)
+	watched:    bool,
 }
 
 run_free :: proc(r: ^Run) {
@@ -132,7 +134,8 @@ run_dir_for :: proc(doc_path: string, doc_id: int, dialect: Dialect) -> (dir, st
 	stem = stem_name(doc_path) if len(doc_path) > 0 else fmt.tprintf("untitled-%d", doc_id)
 	switch S.output_place {
 	case .Beside_Schematic:
-		dir = path_join(dir_name(abs_path(doc_path)), stem) if len(doc_path) > 0 else path_join(state_dir(), "runs", stem)
+		dir = path_join(dir_name(abs_path(doc_path)), stem) if len(doc_path) > 0 else
+			path_join(state_dir(), "runs", stem)
 	case .State_Folder:
 		dir = path_join(state_dir(), "runs", stem)
 	case .Folder:
@@ -144,10 +147,15 @@ run_dir_for :: proc(doc_path: string, doc_id: int, dialect: Dialect) -> (dir, st
 
 // The netlist of the schematic as its run builds it (stem: run_dir_for's); label: a .fra
 // point's, after the title.
-run_netlist :: proc(sch: ^Schematic, doc_path, stem: string, sim: ^Simulator_Def, label := "", fra_point := 0, draw := Random_Run{}, temp := "") -> Netlist {
+run_netlist :: proc(
+	sch: ^Schematic, doc_path, stem: string, sim: ^Simulator_Def, label := "", fra_point := 0, draw := Random_Run{},
+	temp := "",
+) -> Netlist {
 	title := tcat("Vspice: ", base_name(doc_path if len(doc_path) > 0 else stem))
 	if len(label) > 0 do title = tcat(title, " ", label)
-	return netlist_build(sch, sim, title, dir_of(abs_path(doc_path)) if len(doc_path) > 0 else "", fra_point, draw, temp)
+	return netlist_build(
+		sch, sim, title, dir_of(abs_path(doc_path)) if len(doc_path) > 0 else "", fra_point, draw, temp,
+	)
 }
 
 // Waits for a run to end (without the GUI: the command line, the model bench).
@@ -227,7 +235,11 @@ run_load :: proc(r: ^Run, sch: ^Schematic, doc_path: string, doc_id: int, sim: ^
 	for &st in r.steps do append(&files, ..run_raw_files(r, &st))
 	if len(files) == 0 {
 		r.state = .Failed
-		set_str(&r.message, fmt.tprintf("%s has no results of an earlier %s run of this schematic. Run it once (Simulate › Run): its results can then be loaded without running again.", r.dir, r.sim_name))
+		set_str(&r.message, fmt.tprintf(
+			"%s has no results of an earlier %s run of this schematic. Run it once (Simulate › Run): its results can " +
+			"then be loaded without running again.",
+			r.dir, r.sim_name,
+		))
 		return
 	}
 	when_ := ""
@@ -237,12 +249,21 @@ run_load :: proc(r: ^Run, sch: ^Schematic, doc_path: string, doc_id: int, sim: ^
 		run_collect(r, k)
 	}
 	if changed {
-		stale = fmt.tprintf("These results are of the run of %s, and the netlist was different then: the circuit (or the simulator) has been changed since. Run it again for results of the circuit as it is.", when_)
+		stale = fmt.tprintf(
+			"These results are of the run of %s, and the netlist was different then: the circuit (or the simulator) " +
+			"has been changed since. Run it again for results of the circuit as it is.",
+			when_,
+		)
 		append(&r.warnings, strings.clone(stale))
 	}
 	r.state = .Running
 	run_finish(r)
-	if r.state == .Done do set_str(&r.message, fmt.tprintf("%s: %d plot%s of the run of %s (loaded, not run again)", r.sim_name, len(r.plots), "" if len(r.plots) == 1 else "s", when_))
+	if r.state == .Done {
+		set_str(&r.message, fmt.tprintf(
+			"%s: %d plot%s of the run of %s (loaded, not run again)", r.sim_name, len(r.plots),
+			"" if len(r.plots) == 1 else "s", when_,
+		))
+	}
 	return
 }
 
@@ -261,7 +282,9 @@ run_watch :: proc(r: ^Run, sch: ^Schematic, doc_path: string, doc_id: int, sim: 
 // process with its files (written for a run, write; else compared with the files the last run
 // wrote). ok false when the netlist has errors (r.state .Failed); stale: a file differs.
 @(private = "file")
-run_setup :: proc(r: ^Run, sch: ^Schematic, doc_path: string, doc_id: int, sim: ^Simulator_Def, write: bool) -> (stale, ok: bool) {
+run_setup :: proc(
+	r: ^Run, sch: ^Schematic, doc_path: string, doc_id: int, sim: ^Simulator_Def, write: bool,
+) -> (stale, ok: bool) {
 	run_free(r)
 	r.sim_id = strings.clone(sim.id)
 	r.sim_name = strings.clone(sim.name)
@@ -285,14 +308,19 @@ run_setup :: proc(r: ^Run, sch: ^Schematic, doc_path: string, doc_id: int, sim: 
 	for w in nl.warnings do append(&r.warnings, strings.clone(w))
 	for e in nl.plot_traces do append(&r.plot_traces, strings.clone(e))
 	for e in nl.meas_lines do append(&r.meas_lines, strings.clone(e))
-	if nl.has_lua && sim_is_ngspice(sim) do if old := lua_ngspice_too_old(sim_version(sim)); len(old) > 0 do append(&nl.errors, old)
+	if nl.has_lua && sim_is_ngspice(sim) {
+		if old := lua_ngspice_too_old(sim_version(sim)); len(old) > 0 do append(&nl.errors, old)
+	}
 	if len(nl.errors) > 0 {
 		r.state = .Failed
 		r.message = strings.clone(strings.join(nl.errors[:], "\n", context.temp_allocator))
 		return false, false
 	}
 	if nl.fra.on {
-		r.fra = {on = true, x = strings.clone(nl.fra.x), y = strings.clone(nl.fra.y), freqs = slice.clone(nl.fra.freqs), settle = nl.fra.settle, amp = nl.fra.amp, cycles = nl.fra.cycles}
+		r.fra = {
+			on = true, x = strings.clone(nl.fra.x), y = strings.clone(nl.fra.y), freqs = slice.clone(nl.fra.freqs),
+			settle = nl.fra.settle, amp = nl.fra.amp, cycles = nl.fra.cycles,
+		}
 		// the loop gain is what an FRA shows: the .plot and .meas of the transient have no run
 		for e in r.plot_traces do delete(e)
 		clear(&r.plot_traces)
@@ -339,7 +367,9 @@ run_setup :: proc(r: ^Run, sch: ^Schematic, doc_path: string, doc_id: int, sim: 
 			label    = strings.clone(label),
 			netlist  = strings.clone(netlist),
 			value    = value,
-			raw     = strings.clone(tcat(netlist, ".raw") if nl.xyce_print_raw else path_join(step_dir, tcat(step_stem, ".raw"))),
+			raw     = strings.clone(
+				tcat(netlist, ".raw") if nl.xyce_print_raw else path_join(step_dir, tcat(step_stem, ".raw")),
+			),
 			log_path = strings.clone(path_join(step_dir, tcat(step_stem, ".log"))),
 			out_path = strings.clone(path_join(step_dir, tcat(step_stem, ".out"))),
 		}
@@ -365,7 +395,9 @@ run_setup :: proc(r: ^Run, sch: ^Schematic, doc_path: string, doc_id: int, sim: 
 // The netlist of the k-th step of a .step: the run's (r.net_text) with its value; random
 // functions: each run its own numbers, from its value; a temperature step: at its temperature.
 @(private = "file")
-run_step_netlist :: proc(r: ^Run, st: Step_Value, k: int, sch: ^Schematic, doc_path: string, sim: ^Simulator_Def) -> string {
+run_step_netlist :: proc(
+	r: ^Run, st: Step_Value, k: int, sch: ^Schematic, doc_path: string, sim: ^Simulator_Def,
+) -> string {
 	text := r.net_text
 	if r.random || len(st.temp) > 0 {
 		draw := step_draw(st, k) if r.random else Random_Run{}
@@ -423,7 +455,8 @@ run_command :: proc(sim: ^Simulator_Def, nl: ^Netlist) -> []string {
 		}
 	}
 	// PSpice models: ngspice's compatibility mode (unless the command sets one itself)
-	if len(nl.ngbehavior) > 0 && sim_is_ngspice(sim) && len(cmd) > 0 && !strings.contains(strings.join(sim.command, " ", context.temp_allocator), "ngbehavior") {
+	if len(nl.ngbehavior) > 0 && sim_is_ngspice(sim) && len(cmd) > 0 &&
+			!strings.contains(strings.join(sim.command, " ", context.temp_allocator), "ngbehavior") {
 		inject_at(&cmd, 1, "-D", tcat("ngbehavior=", nl.ngbehavior))
 	}
 	return cmd[:]
@@ -462,7 +495,11 @@ run_launch :: proc(r: ^Run, k: int) {
 		if sim == nil || !write_text(st.netlist, run_step_netlist(r, v, k, r.sch, r.doc_path, sim)) {
 			run_kill_all(r)
 			r.state = .Failed
-			set_str(&r.message, fmt.tprintf("cannot write %s", st.netlist) if sim != nil else tcat(r.sim_name, " is no longer in settings.edn"))
+			set_str(
+				&r.message,
+				fmt.tprintf("cannot write %s", st.netlist) if sim != nil else
+				tcat(r.sim_name, " is no longer in settings.edn"),
+			)
 			return
 		}
 	}
@@ -473,7 +510,11 @@ run_launch :: proc(r: ^Run, k: int) {
 	if err != nil {
 		run_kill_all(r)
 		r.state = .Failed
-		set_str(&r.message, fmt.tprintf("Could not start %s (\"%s\"): %v.\nIs it installed? Set its path under :simulators :%s :command in settings.edn.", r.sim_name, st.cmd[0], err, r.sim_id))
+		set_str(&r.message, fmt.tprintf(
+			"Could not start %s (\"%s\"): %v.\nIs it installed? Set its path under :simulators :%s :command in " +
+			"settings.edn.",
+			r.sim_name, st.cmd[0], err, r.sim_id,
+		))
 		if st.out_file != nil {os.close(st.out_file); st.out_file = nil}
 		return
 	}
@@ -521,7 +562,9 @@ run_poll :: proc(r: ^Run) -> bool {
 	if pending {
 		if S.timeout > 0 && r.elapsed > S.timeout {
 			run_stop(r)
-			set_str(&r.message, fmt.tprintf("stopped after the %.0f s timeout (:simulation :timeout in settings.edn)", S.timeout))
+			set_str(&r.message, fmt.tprintf(
+				"stopped after the %.0f s timeout (:simulation :timeout in settings.edn)", S.timeout,
+			))
 			return true
 		}
 		run_launch_next(r)
@@ -555,7 +598,9 @@ run_finish :: proc(r: ^Run) {
 		fra_finish(r)
 	} else {
 		for &st in r.steps {
-			if len(r.steps) > 1 && len(st.plots) == 0 do append(&r.warnings, strings.clone(fmt.tprintf("[%s]: no results", st.label)))
+			if len(r.steps) > 1 && len(st.plots) == 0 {
+				append(&r.warnings, strings.clone(fmt.tprintf("[%s]: no results", st.label)))
+			}
 			append(&r.plots, ..st.plots[:])
 			clear(&st.plots)
 		}
@@ -576,11 +621,16 @@ run_finish :: proc(r: ^Run) {
 	steps_note := ""
 	if r.fra.on do steps_note = fmt.tprintf(" (FRA: %d frequencies)", len(r.steps))
 	else if len(r.steps) > 1 do steps_note = fmt.tprintf(" (%d steps)", len(r.steps))
-	set_str(&r.message, fmt.tprintf("%s: %d plot%s%s, %.2f s", r.sim_name, len(r.plots), "" if len(r.plots) == 1 else "s", steps_note, r.elapsed))
+	set_str(&r.message, fmt.tprintf(
+		"%s: %d plot%s%s, %.2f s", r.sim_name, len(r.plots), "" if len(r.plots) == 1 else "s", steps_note, r.elapsed,
+	))
 	failed := 0
 	for &st in r.steps do if st.exit_code != 0 do failed += 1
-	if failed > 0 && len(r.steps) == 1 do set_str(&r.message, fmt.tprintf("%s (exit code %d – see the log)", r.message, last.exit_code))
-	else if failed > 0 do set_str(&r.message, fmt.tprintf("%s (%d of the runs failed – see the log)", r.message, failed))
+	if failed > 0 && len(r.steps) == 1 {
+		set_str(&r.message, fmt.tprintf("%s (exit code %d – see the log)", r.message, last.exit_code))
+	} else if failed > 0 {
+		set_str(&r.message, fmt.tprintf("%s (%d of the runs failed – see the log)", r.message, failed))
+	}
 }
 
 // Reads what step k wrote: its log, and its plots into st.plots (labelled with its value).
@@ -697,7 +747,8 @@ run_raw_files :: proc(r: ^Run, step: ^Run_Step) -> []string {
 @(private = "file")
 run_plot_names :: proc(r: ^Run, p: ^Plot) {
 	// VACASK's DC sweep (Vspice's "analysis dcN op" in a sweep) is named "Operating Point"
-	if r.dialect == .Vacask && strings.has_prefix(base_name(p.file), "dc") && p.npoints > 1 && strings.contains(lower(p.name), "operating") {
+	if r.dialect == .Vacask && strings.has_prefix(base_name(p.file), "dc") && p.npoints > 1 &&
+			strings.contains(lower(p.name), "operating") {
 		delete(p.name)
 		p.name = strings.clone("DC transfer characteristic")
 	}
@@ -769,12 +820,15 @@ RUN_LIVE_BUDGET :: i64(24 << 20)
 // initial conditions without one (TI's LMR50410 runs then, on each). "" when the .tran has UIC
 // already, or the log says nothing of the kind.
 op_failed_hint :: proc(log, net: string) -> string {
-	spice := strings.contains(log, "DC Operating Point Failed") || strings.contains(log, "operating point for transient simulation failed")
+	spice := strings.contains(log, "DC Operating Point Failed") ||
+		strings.contains(log, "operating point for transient simulation failed")
 	// VACASK (coreop.h): its netlist's analysis lines, "analysis tran1 tran … icmode=\"uic\""
-	vacask := (strings.contains(log, "Homotopy failed, ") || strings.contains(log, "Initial OP analysis failed")) && strings.contains(net, " tran step=")
+	vacask := (strings.contains(log, "Homotopy failed, ") || strings.contains(log, "Initial OP analysis failed")) &&
+		strings.contains(net, " tran step=")
 	if !spice && !vacask do return ""
 	if tran_uic(net) || strings.contains(net, "icmode=\"uic\"") do return ""
-	return "The operating point could not be found: add uic to the .tran (\".tran 500u uic\") to start from the initial conditions without one."
+	return "The operating point could not be found: add uic to the .tran (\".tran 500u uic\") to start from the " +
+		"initial conditions without one."
 }
 
 // Lines of a simulator log that look like errors (or its last lines).
@@ -790,7 +844,10 @@ log_errors :: proc(text: string) -> string {
 			for k := i + 1; k < len(lines) && k <= i + 5 && strings.has_prefix(lines[k], " "); k += 1 {
 				t := strings.trim_space(lines[k])
 				if strings.has_prefix(t, "at or near line") do at = t[len("at or near "):]
-				else if !(strings.contains(t, "/") && !strings.contains(t, " ")) do msg = tcat(msg, " " if len(msg) > 0 else "", t) // not the file's path
+				else if !(strings.contains(t, "/") && !strings.contains(t, " ")) {
+					// not the file's path
+					msg = tcat(msg, " " if len(msg) > 0 else "", t)
+				}
 			}
 			if strings.has_prefix(l, "Netlist warning") do continue
 			append(&out, fmt.tprintf("Netlist error, %s: %s", at, msg) if len(at) > 0 else tcat("Netlist error: ", msg))
@@ -804,14 +861,18 @@ log_errors :: proc(text: string) -> string {
 			for k := i + 1; k < len(lines) && k <= i + 4 && len(what) < 2; k += 1 {
 				t := strings.trim_space(lines[k])
 				if len(t) == 0 do continue
-				if strings.has_prefix(t, "Error in netlist") || strings.has_prefix(t, "Error on line") || strings.has_prefix(t, "Simulation interrupted") do break
+				if strings.has_prefix(t, "Error in netlist") || strings.has_prefix(t, "Error on line") ||
+						strings.has_prefix(t, "Simulation interrupted") {
+					break
+				}
 				append(&what, t)
 			}
 			head := strings.trim_space(l)
 			if c := strings.index(head, ", new internal"); c > 0 do head = head[:c] // "Error in netlist line no. 77"
 			head = strings.trim_suffix(head, ":")
 			dup := false
-			for x in out do if strings.has_prefix(x, head) do dup = true // its second message: "Cannot compute substitute"
+			// its second message: "Cannot compute substitute"
+			for x in out do if strings.has_prefix(x, head) do dup = true
 			if !dup do append(&out, tcat(head, ": ", strings.join(what[:], " | ", context.temp_allocator)))
 			if len(out) >= 12 do break
 			continue
@@ -825,7 +886,10 @@ log_errors :: proc(text: string) -> string {
 			continue
 		}
 		low := lower(l)
-		if strings.contains(low, "error") || strings.contains(low, "fatal") || strings.contains(low, "not found") || strings.contains(low, "failed") || strings.contains(low, "unknown") || strings.contains(low, "singular") || strings.contains(low, "too small") || strings.contains(low, "division by zero") {
+		if strings.contains(low, "error") || strings.contains(low, "fatal") || strings.contains(low, "not found") ||
+				strings.contains(low, "failed") || strings.contains(low, "unknown") ||
+				strings.contains(low, "singular") || strings.contains(low, "too small") ||
+				strings.contains(low, "division by zero") {
 			append(&out, strings.trim_space(l))
 		}
 		if len(out) >= 12 do break

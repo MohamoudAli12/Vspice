@@ -99,11 +99,13 @@ for target in "$@"; do
 			echo "build_plugin: odin's own link failed; linking its object file here"
 		obj=$(ls "$dir"/vspice_lua_odin*.o 2>/dev/null | head -1)
 		[ -n "$obj" ] || { echo "build_plugin: odin wrote no object file" >&2; exit 1; }
-		clang $([ "$os" = darwin ] && echo "-arch $arch -mmacosx-version-min=$MACOS_MIN") -fPIC -c src/lua_plugin/start.c -o "$dir/start.o"
+		clang $([ "$os" = darwin ] && echo "-arch $arch -mmacosx-version-min=$MACOS_MIN") -fPIC -c \
+			src/lua_plugin/start.c -o "$dir/start.o"
 		if [ "$os" != darwin ]; then
 			clang -shared -o "$dir/vspice_lua.osdi" "$obj" "$dir/start.o" "$dir/liblua.a" -Wl,-z,now -lm -lc
 		else
-			clang -dynamiclib -arch "$arch" -mmacosx-version-min=$MACOS_MIN -o "$dir/vspice_lua.osdi" "$obj" "$dir/start.o" "$dir/liblua.a"
+			clang -dynamiclib -arch "$arch" -mmacosx-version-min=$MACOS_MIN -o "$dir/vspice_lua.osdi" "$obj" \
+				"$dir/start.o" "$dir/liblua.a"
 		fi
 		;;
 	windows)
@@ -112,7 +114,8 @@ for target in "$@"; do
 			o="$dir/lua/$(basename "${f%.c}").obj"
 			# dashes, not slashes: Git Bash would take /c for a path. -MT: the static C
 			# runtime, which Odin's libc links (libucrt.lib)
-			cl -nologo -c -O2 -MT $LUA_DEFS -DLUA_USE_WINDOWS -D_CRT_SECURE_NO_WARNINGS "$f" -Fo"$o" >"$o.log" || { cat "$o.log"; exit 1; }
+			cl -nologo -c -O2 -MT $LUA_DEFS -DLUA_USE_WINDOWS -D_CRT_SECURE_NO_WARNINGS "$f" -Fo"$o" >"$o.log" ||
+				{ cat "$o.log"; exit 1; }
 			objs+=("$o")
 		done
 		lib -nologo -OUT:"$dir/lua.lib" "${objs[@]}"

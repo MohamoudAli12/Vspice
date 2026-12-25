@@ -140,7 +140,9 @@ source_editor_round_trip :: proc(t: ^testing.T) {
 		C.source_parse(c.value)
 		kind := C.SRC_KINDS[C.app.dlg.src_kind]
 		built := C.source_build()
-		testing.expectf(t, kind == c.kind && built == c.built, "%q: %s %q, expected %s %q", c.value, kind, built, c.kind, c.built)
+		testing.expectf(
+			t, kind == c.kind && built == c.built, "%q: %s %q, expected %s %q", c.value, kind, built, c.kind, c.built,
+		)
 	}
 }
 
@@ -159,6 +161,11 @@ syntax_source_fields :: proc(t: ^testing.T) {
 nested_funcs_bounded :: proc(t: ^testing.T) {
 	e := "V(a)"
 	for _ in 0 ..< 6 do e = C.tcat("atan2(round(fmod(u(", e, "),2)),1)")
-	testing.expect(t, len(C.expr_funcs_rewritten(e, .Ngspice)) <= C.REWRITE_MAX, "a nested expression grew without bound")
-	testing.expect(t, !strings.contains(C.expr_funcs_rewritten("u(uramp(V(a)))", .Ngspice), "uramp"), "a usual expression is not rewritten")
+	testing.expect(
+		t, len(C.expr_funcs_rewritten(e, .Ngspice)) <= C.REWRITE_MAX, "a nested expression grew without bound",
+	)
+	testing.expect(
+		t, !strings.contains(C.expr_funcs_rewritten("u(uramp(V(a)))", .Ngspice), "uramp"),
+		"a usual expression is not rewritten",
+	)
 }

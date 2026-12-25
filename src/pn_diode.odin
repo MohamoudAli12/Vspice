@@ -130,7 +130,8 @@ diode_i :: proc(is, n, rs, bv, ibv, v: f64, ikf := 0.0) -> f64 {
 	// vj + rs·i(vj) = v, increasing in vj
 	lo := min(v, -abs(bv) - 50) if bv > 0 else min(v, -50)
 	hi := max(v, 0)
-	vj := min(v, n * K_OVER_Q * T_SIM * math.ln(max(v, 0) / (max(rs, 1e-9) * is) + 1)) // forward: most of v on rs when large
+	// forward: most of v on rs when large
+	vj := min(v, n * K_OVER_Q * T_SIM * math.ln(max(v, 0) / (max(rs, 1e-9) * is) + 1))
 	for _ in 0 ..< 100 {
 		i := diode_ij(is, n, bv, ibv, vj)
 		f := vj + rs * i + pn_injection_v(n, ikf, i) - v
@@ -165,7 +166,8 @@ junction_q :: proc(cj, vj, mj, vd: f64) -> f64 {
 	q :: proc(cj, vj, k, vd: f64) -> f64 {return cj * vj / k * (1 - math.pow(1 - vd / vj, k))}
 	if vd < FC * vj do return q(cj, vj, k, vd)
 	u0 := FC * vj
-	return q(cj, vj, k, u0) + cj / math.pow(1 - FC, 1 + mj) * ((1 - FC * (1 + mj)) * (vd - u0) + mj * (vd * vd - u0 * u0) / (2 * vj))
+	return q(cj, vj, k, u0) + cj / math.pow(1 - FC, 1 + mj) * ((1 - FC * (1 + mj)) * (vd - u0) +
+		mj * (vd * vd - u0 * u0) / (2 * vj))
 }
 
 // ---------------------------------------------------------------------------
@@ -256,7 +258,10 @@ diode_recovery_fit :: proc(qrr: f64, q_test: Recovery_Test, trr: f64, t_test: Re
 		_, t, _ := diode_recovery(tt, tm, c.t_test)
 		append(out, math.ln(max(q, 1e-30) / c.qrr), math.ln(max(t, 1e-30) / c.trr))
 	}
-	params := []Fit_Param{{&c.ltt, math.ln(f64(1e-12)), math.ln(f64(1e-3)), false}, {&c.ltm, math.ln(f64(1e-14)), math.ln(f64(1e-1)), false}}
+	params := []Fit_Param{
+		{&c.ltt, math.ln(f64(1e-12)), math.ln(f64(1e-3)), false},
+		{&c.ltm, math.ln(f64(1e-14)), math.ln(f64(1e-1)), false},
+	}
 	lsq_fit(params, res, &c)
 	tt, tm = math.exp(c.ltt), math.exp(c.ltm)
 	return tt, clamp(tm, tt / 100, 100 * tt)
@@ -345,7 +350,8 @@ leak_i :: proc(l: ^Leak, v, tj: f64) -> f64 {
 write_leak :: proc(b: ^strings.Builder, l: ^Leak, name, a, k: string, tj: Tj_From) {
 	if l.rleak <= 0 do return
 	switch {
-	case tj == .Node: put_line(b, "B", name, " ", a, " ", k, " I=V(", a, ",", k, ")/", num(l.rleak), arrhenius_text(l.eal, tj))
+	case tj == .Node:
+		put_line(b, "B", name, " ", a, " ", k, " I=V(", a, ",", k, ")/", num(l.rleak), arrhenius_text(l.eal, tj))
 	case l.eal != 0: put_line(b, "R", name, " ", a, " ", k, " {", num(l.rleak), arrhenius_text(-l.eal, tj), "}")
 	case: put_line(b, "R", name, " ", a, " ", k, " ", num(l.rleak))
 	}
@@ -354,7 +360,10 @@ write_leak :: proc(b: ^strings.Builder, l: ^Leak, name, a, k: string, tj: Tj_Fro
 // IS at the junction temperature over IS at 25 °C (pn_at's formula).
 pn_is_ratio :: proc(d: ^Pn_Diode, tj: Tj_From) -> string {
 	T := TJ_K[tj]
-	return tcat("exp((", T, "/298.15-1)*", num(d.eg), "/(", num(d.n), "*", num(K_OVER_Q), "*", T, "))*pow(", T, "/298.15,", num(d.xti / d.n), ")")
+	return tcat(
+		"exp((", T, "/298.15-1)*", num(d.eg), "/(", num(d.n), "*", num(K_OVER_Q), "*", T, "))*pow(", T, "/298.15,",
+		num(d.xti / d.n), ")",
+	)
 }
 
 // The diode from anode a to cathode k, its .model cards <name> and <name>v (its avalanche).
@@ -377,7 +386,10 @@ write_pn_diode :: proc(b: ^strings.Builder, d: ^Pn_Diode, name, a, k: string, tj
 		}
 		if varies {
 			T := TJ_K[tj]
-			put_line(b, "Bvt", id, " ", da, " ", dj, " V=(", T, "/298.15-1)*(max(V(", dj, ",", k, "),0)-", num(d.eg), ")-", num(K_OVER_Q * d.xti), "*", T, "*ln(", T, "/298.15)")
+			put_line(
+				b, "Bvt", id, " ", da, " ", dj, " V=(", T, "/298.15-1)*(max(V(", dj, ",", k, "),0)-", num(d.eg), ")-",
+				num(K_OVER_Q * d.xti), "*", T, "*ln(", T, "/298.15)",
+			)
 			put_line(b, "Bis", id, " ", k, " ", da, " I=", num(d.is), "*(", pn_is_ratio(d, tj), "-1)")
 			da = dj
 		}
@@ -387,7 +399,10 @@ write_pn_diode :: proc(b: ^strings.Builder, d: ^Pn_Diode, name, a, k: string, tj
 			_, n := pn_card_is_n(d, tj)
 			u := tcat("V(", da, ",", dh, ")/(", num(K_OVER_Q * T_SIM), "*", strings.trim(n, "{}"), ")")
 			near := tcat("max(min(", u, ",", num(SINH_MAX), "),", num(-SINH_MAX), ")")
-			put_line(b, "Bhi", id, " ", da, " ", dh, " I=", num(2 * d.ikf), "*(sinh(", near, ")+", num(math.cosh(SINH_MAX)), "*(", u, "-", near, "))")
+			put_line(
+				b, "Bhi", id, " ", da, " ", dh, " I=", num(2 * d.ikf), "*(sinh(", near, ")+", num(math.cosh(SINH_MAX)),
+				"*(", u, "-", near, "))",
+			)
 			da = dh
 		}
 		if d.tm > 0 && d.tt > 0 && on {
@@ -412,7 +427,10 @@ write_pn_diode :: proc(b: ^strings.Builder, d: ^Pn_Diode, name, a, k: string, tj
 		put_line(b, "Bbv", id, " ", dbx, " ", k, " V=", num(d.tbv), "*", TJ_DT[tj], "*V(", a, ",", dbx, ")")
 	}
 	put_line(b, "Dbv", id, " ", a, " ", bk, " ", name, "v")
-	put_line(b, ".model ", name, "v D(IS=", num(BV_IS), " N=", num(BV_N), tcat(" RS=", num(d.rsd)) if d.rsd > 0 else "", " BV=", bv, " IBV=", num(d.ibv), " NBV=1)")
+	put_line(
+		b, ".model ", name, "v D(IS=", num(BV_IS), " N=", num(BV_N), tcat(" RS=", num(d.rsd)) if d.rsd > 0 else "",
+		" BV=", bv, " IBV=", num(d.ibv), " NBV=1)",
+	)
 }
 
 // The diode's .model card (its avalanche apart); with the temperature a parameter IS, N and RS
@@ -430,7 +448,10 @@ pn_card :: proc(d: ^Pn_Diode, name: string, tj: Tj_From, with_rs: bool) -> strin
 		if d.trs != 0 do rs = tcat("{", rs, "*(1+", num(d.trs), "*", TJ_DT[tj], ")}")
 	}
 	tt := 0.0 if d.tm > 0 else d.tt // a soft recovery: the subcircuit's (write_pn_diode)
-	return tcat(".model ", name, " D(IS=", is, " N=", n, tcat(" RS=", rs) if with_rs && d.rsd > 0 else "", cj, " TT=", num(tt), ")")
+	return tcat(
+		".model ", name, " D(IS=", is, " N=", n, tcat(" RS=", rs) if with_rs && d.rsd > 0 else "", cj, " TT=", num(tt),
+		")",
+	)
 }
 
 // A card's IS and N: at 25 °C, or following the parameter TJ.
@@ -445,7 +466,9 @@ pn_card_is_n :: proc(d: ^Pn_Diode, tj: Tj_From) -> (is, n: string) {
 // more than one diode).
 pn_fields :: proc(d: ^Pn_Diode, fs: ^[dynamic]Model_Field, prefix := "") {
 	for f in ([]Model_Field{
-			{"is", &d.is}, {"n", &d.n}, {"rsd", &d.rsd}, {"ikf", &d.ikf}, {"eg", &d.eg}, {"xti", &d.xti}, {"trs", &d.trs},
+			{"is", &d.is}, {"n", &d.n}, {"rsd", &d.rsd}, {"ikf", &d.ikf}, {"eg", &d.eg}, {"xti", &d.xti}, {
+				"trs", &d.trs,
+			},
 			{"cjo", &d.cjo}, {"vj", &d.vj}, {"m", &d.m}, {"tt", &d.tt}, {"tm", &d.tm},
 			{"bv", &d.bv}, {"ibv", &d.ibv}, {"tbv", &d.tbv},
 	}) {

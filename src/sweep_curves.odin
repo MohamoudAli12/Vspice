@@ -79,7 +79,8 @@ plots_split_sweeps :: proc(out: ^[dynamic]Plot, outers: []Dc_Outer = nil) {
 			q.part = len(parts) + 1
 			label: string
 			switch {
-			case values != nil: label = fmt.tprintf("%s=%.12g", o.name if len(o.name) > 0 else p.vecs[1].name, values[at])
+			case values != nil:
+				label = fmt.tprintf("%s=%.12g", o.name if len(o.name) > 0 else p.vecs[1].name, values[at])
 			case len(o.name) > 0: label = fmt.tprintf("%s=%.12g", o.name, o.start + f64(len(parts)) * o.step)
 			case: label = fmt.tprintf("sweep=%d", len(parts) + 1)
 			}
@@ -132,7 +133,8 @@ sweep_outer_first :: proc(p: ^Plot) -> []f64 {
 @(private = "file")
 plot_part :: proc(p: ^Plot, at, n: int) -> Plot {
 	q := p^
-	q.title, q.name, q.file, q.load_err = strings.clone(p.title), strings.clone(p.name), strings.clone(p.file), strings.clone(p.load_err)
+	q.title, q.name, q.file, q.load_err = strings.clone(p.title), strings.clone(p.name), strings.clone(p.file),
+		strings.clone(p.load_err)
 	q.npoints = n
 	row := i64(len(p.vecs) * (16 if p.complex else 8))
 	q.src.offset += i64(at) * row

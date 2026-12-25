@@ -43,10 +43,16 @@ meas_parsing :: proc(t: ^testing.T) {
 	testing.expect_value(t, m3.expr, "V(a, b) * 2")
 	testing.expect(t, m3.at == 3e-3)
 
-	bad := [?]string{"", "tran x", "xx x MAX V(out)", "tran 9x MAX V(out)", "tran x MEDIAN V(out)", "tran x FIND V(out)", "tran x MAX V(out) FOO=1", "tran x TRIG V(in) TARG V(out) VAL=1", "tran x TRIG V(in) VAL=0.5 TARG V(out) VAL=0.9 CROSS=0", "tran x MAX V(out) +"}
+	bad := [?]string{
+		"", "tran x", "xx x MAX V(out)", "tran 9x MAX V(out)", "tran x MEDIAN V(out)", "tran x FIND V(out)",
+		"tran x MAX V(out) FOO=1", "tran x TRIG V(in) TARG V(out) VAL=1",
+		"tran x TRIG V(in) VAL=0.5 TARG V(out) VAL=0.9 CROSS=0", "tran x MAX V(out) +",
+	}
 	for b in bad {
 		_, e := C.meas_parse(b)
-		testing.expectf(t, len(e) > 0 && strings.contains(e, "Correct:"), "%q: want an error with the correct syntax, got %q", b, e)
+		testing.expectf(
+			t, len(e) > 0 && strings.contains(e, "Correct:"), "%q: want an error with the correct syntax, got %q", b, e,
+		)
 	}
 }
 
@@ -65,10 +71,15 @@ step_forms :: proc(t: ^testing.T) {
 	if len(r) == 3 {
 		testing.expect_value(t, r[2].assign, "R=3000")
 	}
-	bad := [?]string{"param 9x list 1k", "list 1k", "param R 1k 3k 0", "param R 3k 1k 1k", "param R 1k 1000k 1k", "param R list 1k abc"}
+	bad := [?]string{
+		"param 9x list 1k", "list 1k", "param R 1k 3k 0", "param R 3k 1k 1k", "param R 1k 1000k 1k",
+		"param R list 1k abc",
+	}
 	for b in bad {
 		_, e := C.step_values(b)
-		testing.expectf(t, len(e) > 0 && strings.contains(e, "Correct:"), "%q: want an error with the correct syntax, got %q", b, e)
+		testing.expectf(
+			t, len(e) > 0 && strings.contains(e, "Correct:"), "%q: want an error with the correct syntax, got %q", b, e,
+		)
 	}
 	// an existing definition is changed in place (Xyce keeps the first one, VACASK refuses a second)
 	out := C.step_netlist("* t\nR1 a b 1k\n.param R=1k\n.end\n", "R=2k", false)
@@ -81,8 +92,13 @@ step_forms :: proc(t: ^testing.T) {
 	out = C.step_netlist("r1 (a b) vspice_r r=R\ncontrol\nendc\n", "R=2k", true)
 	testing.expect_value(t, out, "r1 (a b) vspice_r r=R\nparameters R=2k\ncontrol\nendc\n")
 	// VACASK: a parameter an analysis uses is a control block variable too: both change
-	out = C.step_netlist("parameters ts=20u\ncontrol\n  var ts=20u\n  analysis tran1 tran step=(ts)/1000 stop=ts\nendc\n", "ts=40u", true)
-	testing.expect_value(t, out, "parameters ts=40u\ncontrol\n  var ts=40u\n  analysis tran1 tran step=(ts)/1000 stop=ts\nendc\n")
+	out = C.step_netlist(
+		"parameters ts=20u\ncontrol\n  var ts=20u\n  analysis tran1 tran step=(ts)/1000 stop=ts\nendc\n", "ts=40u",
+		true,
+	)
+	testing.expect_value(
+		t, out, "parameters ts=40u\ncontrol\n  var ts=40u\n  analysis tran1 tran step=(ts)/1000 stop=ts\nendc\n",
+	)
 	// LTspice's spaced form, and an expression with spaces: changed in place, not a second line
 	out = C.step_netlist("* t\n.param R = 1k C=1n\n.end\n", "R=2k", false)
 	testing.expect_value(t, out, "* t\n.param R = 2k C=1n\n.end\n")
@@ -241,7 +257,11 @@ fourier :: proc(t: ^testing.T) {
 	}
 	ms2, err2 := C.four_parse("50 5 -1 V(a, b), I(R1)")
 	testing.expect_value(t, err2, "")
-	testing.expect(t, len(ms2) == 2 && ms2[0].nharm == 5 && ms2[0].nperiods == -1 && ms2[0].expr == "V(a, b)" && ms2[1].expr == "I(R1)")
+	testing.expect(
+		t,
+		len(ms2) == 2 && ms2[0].nharm == 5 && ms2[0].nperiods == -1 && ms2[0].expr == "V(a, b)" &&
+		ms2[1].expr == "I(R1)",
+	)
 	// an output that starts with a number is an output
 	ms3, err3 := C.four_parse("1k 3*V(in) V(in)")
 	testing.expect_value(t, err3, "")
@@ -281,7 +301,12 @@ fourier :: proc(t: ^testing.T) {
 		testing.expect_value(t, r.meas_rows[4].name, "V(out) H2")
 		testing.expectf(t, strings.has_prefix(r.meas_rows[4].result, "100 mV ∠ 30"), "%q", r.meas_rows[4].result)
 	}
-	testing.expectf(t, strings.contains(r.log_text, "Measurements:") && strings.contains(r.log_text, "THD 11.18 %") && !strings.contains(r.log_text, "Fourier analysis"), "%s", r.log_text)
+	testing.expectf(
+		t,
+		strings.contains(r.log_text, "Measurements:") && strings.contains(r.log_text, "THD 11.18 %") &&
+		!strings.contains(r.log_text, "Fourier analysis"),
+		"%s", r.log_text,
+	)
 
 	// a percent has no prefix
 	testing.expect_value(t, C.fmt_eng(0.01234, "%"), "0.01234 %")
@@ -467,10 +492,15 @@ ac_signs :: proc(t: ^testing.T) {
 	cases := [?]struct {
 		src:  string,
 		want: f64,
-	}{{"V(e)", 3}, {"(0-3)^3", -27}, {"(db(V(e))-20)^3", math.pow(20 * math.log10(f64(3)) - 20, 3)}, {"2^0.5", math.sqrt(f64(2))}, {"re(V(e))", -3}}
+	}{
+		{"V(e)", 3}, {"(0-3)^3", -27}, {"(db(V(e))-20)^3", math.pow(20 * math.log10(f64(3)) - 20, 3)},
+		{"2^0.5", math.sqrt(f64(2))}, {"re(V(e))", -3},
+	}
 	for c in cases {
 		st := C.cli_trace_stat(&r, &s, ng, c.src, 0, 10)
-		testing.expectf(t, len(st.err) == 0 && abs(st.last - c.want) < 1e-9, "%s: %v (%s), want %v", c.src, st.last, st.err, c.want)
+		testing.expectf(
+			t, len(st.err) == 0 && abs(st.last - c.want) < 1e-9, "%s: %v (%s), want %v", c.src, st.last, st.err, c.want,
+		)
 	}
 	// ngspice's @d1[id] in an .ac is the operating point's: not taken for the AC current
 	st := C.cli_trace_stat(&r, &s, ng, "I(D1)", 0, 10)
@@ -508,7 +538,10 @@ noise_flicker_integrated :: proc(t: ^testing.T) {
 		f[i] = math.pow(10, f64(i) / 10)
 		s[i] = 1 / math.sqrt(f[i])
 	}
-	append(&p.vecs, C.Vec{name = "frequency", re = f}, C.Vec{name = "onoise_spectrum", re = s}, C.Vec{name = "inoise_spectrum", re = s})
+	append(
+		&p.vecs, C.Vec{name = "frequency", re = f}, C.Vec{name = "onoise_spectrum", re = s},
+		C.Vec{name = "inoise_spectrum", re = s},
+	)
 	tot, ok := C.noise_totals(&p)
 	want := math.sqrt(math.ln(f64(1000)))
 	testing.expectf(t, ok && abs(tot.vecs[0].re[0] / want - 1) < 1e-9, "%v, want %v", tot.vecs[0].re[0], want)
@@ -526,9 +559,14 @@ expr_edges :: proc(t: ^testing.T) {
 	testing.expect(t, math.is_nan(r.re[0]) && math.is_inf(r.re[1], -1), "0/0 and -1/0")
 	r = C.expr_eval("d(V(a))", &p, nil, nil)
 	for i in 1 ..< 4 do testing.expectf(t, abs(r.re[i] - 2 * x[i]) < 1e-12, "d() at %v: %v", x[i], r.re[i])
-	deep := C.tcat(strings.repeat("(", 100_000, context.temp_allocator), "1", strings.repeat(")", 100_000, context.temp_allocator))
+	deep := C.tcat(
+		strings.repeat("(", 100_000, context.temp_allocator), "1", strings.repeat(")", 100_000, context.temp_allocator),
+	)
 	r = C.expr_eval(deep, &p, nil, nil)
 	testing.expect(t, strings.contains(r.err, "nested more than"), "deep brackets")
-	r = C.expr_eval(C.tcat(strings.repeat("(", 100, context.temp_allocator), "1", strings.repeat(")", 100, context.temp_allocator)), &p, nil, nil)
+	r = C.expr_eval(
+		C.tcat(strings.repeat("(", 100, context.temp_allocator), "1", strings.repeat(")", 100, context.temp_allocator)),
+		&p, nil, nil,
+	)
 	testing.expect_value(t, r.err, "")
 }

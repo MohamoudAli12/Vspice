@@ -76,14 +76,19 @@ symbol_index_begin :: proc() -> Symbol_Index {
 		switch {
 		case len(f) == 4 && f[0] == "F":
 			size, mt := index_file_fields(f)
-			sx.old[f[1]] = Sym_Index_File{path = f[1], size = size, mtime = mt, entries = make([dynamic]Sym_Index_Entry, context.temp_allocator)}
+			sx.old[f[1]] = Sym_Index_File{
+				path = f[1], size = size, mtime = mt, entries = make([dynamic]Sym_Index_Entry, context.temp_allocator),
+			}
 			cur = &sx.old[f[1]]
 		case len(f) == 12 && f[0] == "S" && cur != nil:
 			k, _ := strconv.parse_int(f[7])
 			off, _ := strconv.parse_int(f[8])
 			n, _ := strconv.parse_int(f[9])
 			np, _ := strconv.parse_int(f[10])
-			append(&cur.entries, Sym_Index_Entry{name = f[1], desc = f[2], category = f[3], prefix = f[4], key = f[5], value = f[6], kind = Sym_Kind(k), at = {off, n}, pins = np, models = f[11]})
+			append(&cur.entries, Sym_Index_Entry{
+				name = f[1], desc = f[2], category = f[3], prefix = f[4], key = f[5], value = f[6], kind = Sym_Kind(k),
+				at = {off, n}, pins = np, models = f[11],
+			})
 		}
 	}
 	return sx
@@ -101,7 +106,11 @@ symbol_index_end :: proc(sx: ^Symbol_Index) {
 		if !f.indexed do continue
 		index_file_line(&b, f.path, f.size, f.mtime)
 		for e in f.entries {
-			strings.write_string(&b, tcat("S\t", tsv_field(e.name), "\t", tsv_field(e.desc), "\t", tsv_field(e.category), "\t", tsv_field(e.prefix), "\t", tsv_field(e.key), "\t", tsv_field(e.value), "\t", itoa(int(e.kind)), "\t", itoa(e.at[0]), "\t", itoa(e.at[1]), "\t", itoa(e.pins), "\t", tsv_field(e.models), "\n"))
+			strings.write_string(&b, tcat(
+				"S\t", tsv_field(e.name), "\t", tsv_field(e.desc), "\t", tsv_field(e.category), "\t",
+				tsv_field(e.prefix), "\t", tsv_field(e.key), "\t", tsv_field(e.value), "\t", itoa(int(e.kind)), "\t",
+				itoa(e.at[0]), "\t", itoa(e.at[1]), "\t", itoa(e.pins), "\t", tsv_field(e.models), "\n",
+			))
 		}
 	}
 	os.make_directory_all(state_dir())
@@ -112,13 +121,20 @@ symbol_index_end :: proc(sx: ^Symbol_Index) {
 // read. False when it cannot be read.
 symbols_add_file :: proc(path: string, sx: ^Symbol_Index) -> bool {
 	size, mtime := file_size_time(path)
-	f := Sym_Index_File{path = path, size = size, mtime = mtime, entries = make([dynamic]Sym_Index_Entry, context.temp_allocator)}
+	f := Sym_Index_File{
+		path = path, size = size, mtime = mtime, entries = make([dynamic]Sym_Index_Entry, context.temp_allocator),
+	}
 	if ix, ok := sx.old[path]; ok && ix.size == size && ix.mtime == mtime && size >= 0 {
 		for e in ix.entries {
 			ms := strings.fields(e.models, context.temp_allocator)
 			models := make([]string, len(ms))
 			for m, i in ms do models[i] = strings.clone(m)
-			symbol_add(Symbol{name = strings.clone(e.name), desc = strings.clone(e.desc), category = strings.clone(e.category), prefix = strings.clone(e.prefix), key = strings.clone(e.key), value = strings.clone(e.value), kind = e.kind, source = strings.clone(path), stub = true, src_at = e.at, pin_count = e.pins, models = models})
+			symbol_add(Symbol{
+				name = strings.clone(e.name), desc = strings.clone(e.desc), category = strings.clone(e.category),
+				prefix = strings.clone(e.prefix), key = strings.clone(e.key), value = strings.clone(e.value),
+				kind = e.kind, source = strings.clone(path), stub = true, src_at = e.at, pin_count = e.pins,
+				models = models,
+			})
 		}
 		f.entries = ix.entries
 		f.from_index, f.indexed = true, true
@@ -148,7 +164,11 @@ symbols_add_file :: proc(path: string, sx: ^Symbol_Index) -> bool {
 		if sok {
 			for s in parsed {
 				symbol_add(s)
-				append(&f.entries, Sym_Index_Entry{name = s.name, desc = s.desc, category = s.category, prefix = s.prefix, key = s.key, value = s.value, kind = s.kind, at = s.src_at, pins = len(s.pins), models = strings.join(s.models, " ", context.temp_allocator)})
+				append(&f.entries, Sym_Index_Entry{
+					name = s.name, desc = s.desc, category = s.category, prefix = s.prefix, key = s.key,
+					value = s.value, kind = s.kind, at = s.src_at, pins = len(s.pins),
+					models = strings.join(s.models, " ", context.temp_allocator),
+				})
 			}
 		} else {
 			resize(&config_errors, errors)

@@ -158,7 +158,10 @@ sym_fields_clone :: proc(s: Symbol) -> Symbol {
 	r.value, r.spice, r.defs, r.cur = cl(s.value), cl(s.spice), cl(s.defs), cl(s.cur)
 	r.source, r.edn, r.like = cl(s.source), "", ""
 	r.models = cl_list(s.models)
-	r.vacask = {line = cl(s.vacask.line), defs = cl(s.vacask.defs), loads = cl_list(s.vacask.loads), models = cl_list(s.vacask.models)}
+	r.vacask = {
+		line = cl(s.vacask.line), defs = cl(s.vacask.defs), loads = cl_list(s.vacask.loads),
+		models = cl_list(s.vacask.models),
+	}
 	r.pins, r.gfx = nil, nil
 	return r
 }
@@ -263,7 +266,10 @@ symed_open :: proc(src: ^Symbol, d: ^Doc = nil, ci := -1) {
 		// back into the file it came from; built-in symbols are replaced from my-symbols.edn
 		if strings.has_suffix(lower(src.source), ".edn") && file_exists(src.source) do symed.file = cl(src.source)
 	} else {
-		symed.sym = Symbol{name = cl("new_symbol"), desc = cl("New symbol"), category = cl("My symbols"), prefix = cl("X"), kind = .Part}
+		symed.sym = Symbol{
+			name = cl("new_symbol"), desc = cl("New symbol"), category = cl("My symbols"), prefix = cl("X"),
+			kind = .Part,
+		}
 		symed.spice_auto = true
 		symed.ref_auto, symed.value_auto = true, true
 		append(&symed.gfx, Gfx{kind = .Rect, pts = make([][2]f32, 2, alloc()), fill = .Body})
@@ -320,7 +326,9 @@ symed_lua_new :: proc() {
 	symed_open(nil)
 	if !symed.active do return
 	name := "lua_block"
-	for k := 2; symbol_find(name) != nil || file_exists(path_join(user_models_dir(), tcat(name, ".lua"))); k += 1 do name = fmt.tprintf("lua_block%d", k)
+	for k := 2; symbol_find(name) != nil || file_exists(path_join(user_models_dir(), tcat(name, ".lua"))); k += 1 {
+		name = fmt.tprintf("lua_block%d", k)
+	}
 	symed.lua, symed.lua_new = true, true
 	symed.sym.name = cl(name)
 	symed.sym.desc = cl("Lua block")
@@ -344,7 +352,10 @@ symed_lua_new :: proc() {
 		t.pts[0] = side.text
 		append(&symed.gfx, t)
 	}
-	status("new Lua block: name it, put its inputs on the left and its outputs on the right (Pin tool), then Save to make its code")
+	status(
+		"new Lua block: name it, put its inputs on the left and its outputs on the right (Pin tool), then Save to " +
+		"make its code",
+	)
 }
 
 // Whether a model port has a pin.
@@ -398,7 +409,9 @@ lua_ports_of :: proc(name: string) -> bool {
 lua_roles_of :: proc(e: ^Lib_Entry) {
 	symed.lua = true
 	sides := lua_port_sides(e)
-	for &l in symed.link do if l.port >= 0 && l.port < len(sides) do l.role = .Output if sides[l.port] == 'r' else .Input
+	for &l in symed.link {
+		if l.port >= 0 && l.port < len(sides) do l.role = .Output if sides[l.port] == 'r' else .Input
+	}
 }
 
 // A new Lua block's Save: its code from the drawing (inputs and outputs by role, top to
@@ -406,10 +419,18 @@ lua_roles_of :: proc(e: ^Lib_Entry) {
 // False (with a message) when it cannot be made.
 @(private = "file")
 lua_from_symbol :: proc(s: ^Symbol) -> bool {
-	lists := [2][dynamic]string{make([dynamic]string, context.temp_allocator), make([dynamic]string, context.temp_allocator)}
+	lists := [2][dynamic]string{
+		make([dynamic]string, context.temp_allocator), make([dynamic]string, context.temp_allocator),
+	}
 	for k in new_pins(s) do append(&lists[1 if pin_is_output(s, k) else 0], s.pins[k].name)
 	if len(lists[1]) == 0 {set_msg("a Lua block needs an output: give a pin the role Output", true); return false}
-	if err := lua_new_block(s.name, strings.join(lists[0][:], " ", context.temp_allocator), strings.join(lists[1][:], " ", context.temp_allocator), ""); len(err) > 0 {set_msg(err, true); return false}
+	if err := lua_new_block(
+		s.name, strings.join(lists[0][:], " ", context.temp_allocator),
+		strings.join(lists[1][:], " ", context.temp_allocator), "",
+	); len(err) > 0 {
+		set_msg(err, true)
+		return false
+	}
 	made := symbol_find(s.name)
 	if made == nil {set_msg(tcat(s.name, ": made, but its symbol is not found"), true); return false}
 	if !lua_ports_of(s.name) do return false
@@ -425,7 +446,9 @@ lua_from_symbol :: proc(s: ^Symbol) -> bool {
 // by that port's name (in the code's order), then the new ones top to bottom.
 @(private = "file")
 lua_wanted :: proc(s: ^Symbol) -> (want: [2][]Lua_Pin_Want) {
-	lists := [2][dynamic]Lua_Pin_Want{make([dynamic]Lua_Pin_Want, context.temp_allocator), make([dynamic]Lua_Pin_Want, context.temp_allocator)}
+	lists := [2][dynamic]Lua_Pin_Want{
+		make([dynamic]Lua_Pin_Want, context.temp_allocator), make([dynamic]Lua_Pin_Want, context.temp_allocator),
+	}
 	for t, i in symed.terms do for l, k in symed.link do if l.port == i {
 		append(&lists[1 if pin_is_output(s, k) else 0], Lua_Pin_Want{s.pins[k].name, t})
 	}
@@ -530,11 +553,18 @@ auto_lines :: proc() -> (spice, vacask: string, err: string) {
 	for l, k in symed.link {
 		port := l.port
 		if port < 0 || port >= len(pin_for) do continue
-		if pin_for[port] >= 0 do return "", "", fmt.tprintf("two pins (%s, %s) are given port %s", symed.pins[pin_for[port]].name, symed.pins[k].name, symed.ports[port])
+		if pin_for[port] >= 0 {
+			return "", "", fmt.tprintf(
+				"two pins (%s, %s) are given port %s", symed.pins[pin_for[port]].name, symed.pins[k].name,
+				symed.ports[port],
+			)
+		}
 		pin_for[port] = k
 	}
 	for k, i in pin_for do if k < 0 do append(&missing, symed.ports[i])
-	if len(missing) > 0 do return "", "", tcat("no pin for the port(s) ", strings.join(missing[:], " ", context.temp_allocator))
+	if len(missing) > 0 {
+		return "", "", tcat("no pin for the port(s) ", strings.join(missing[:], " ", context.temp_allocator))
+	}
 	b := strings.builder_make(context.temp_allocator)
 	v := strings.builder_make(context.temp_allocator)
 	strings.write_string(&b, "X{ref}")
@@ -569,7 +599,9 @@ save_symbol :: proc(replace: bool) -> bool {
 	// another symbol with this name is replaced only when the user says so (before a Lua block's
 	// code is changed; a new block refuses the name itself)
 	if !replace && !symed.lua_new && s.name != symed.orig && symbol_find_index(s.name) != nil {
-		confirm("Replace the symbol", tcat("There is a symbol called ", s.name, ". Replacing it changes every part that uses it."), "Replace", proc() {
+		confirm("Replace the symbol", tcat(
+			"There is a symbol called ", s.name, ". Replacing it changes every part that uses it.",
+		), "Replace", proc() {
 			if !save_symbol(true) do quit_cancel()
 			else if app.quitting do request_quit()
 		}, quit_cancel, by_click = true)
@@ -595,7 +627,9 @@ save_symbol :: proc(replace: bool) -> bool {
 	if strings.has_suffix(symed.file, "imported.edn") do head = imported_symbols_head()
 	file := symed.file
 	// a copy under a new name goes to my-symbols.edn (the original stays where it is)
-	if s.name != symed.orig && len(symed.orig) > 0 && !strings.has_suffix(file, "my-symbols.edn") do file = path_join(user_symbols_dir(), "my-symbols.edn")
+	if s.name != symed.orig && len(symed.orig) > 0 && !strings.has_suffix(file, "my-symbols.edn") {
+		file = path_join(user_symbols_dir(), "my-symbols.edn")
+	}
 	if e := symbol_file_put(file, head, {s.name}, {text}); len(e) > 0 {
 		set_msg(e, true)
 		return false
@@ -625,8 +659,9 @@ save_symbol :: proc(replace: bool) -> bool {
 @(private = "file")
 SNAP :: 4 // graphics; pins sit on the 16 grid
 
+// + 0: no -0
 @(private = "file")
-snapf :: proc(p: [2]f32, g: f32) -> [2]f32 {return {math.round(p.x / g) * g + 0, math.round(p.y / g) * g + 0}} // + 0: no -0
+snapf :: proc(p: [2]f32, g: f32) -> [2]f32 {return {math.round(p.x / g) * g + 0, math.round(p.y / g) * g + 0}}
 
 @(private = "file")
 view_for :: proc(r: Rect) -> View {
@@ -662,7 +697,10 @@ gfx_hit :: proc(v: View, g: Gfx, p: [2]f32, tol: f32) -> bool {
 		a, b := g.pts[0], g.pts[1]
 		c := [4][2]f32{a, {b.x, a.y}, b, {a.x, b.y}}
 		for i in 0 ..< 4 do if seg_dist(p, c[i], c[(i + 1) % 4]) <= tol do return true
-		if g.fill == .Line_Color && p.x >= min(a.x, b.x) && p.x <= max(a.x, b.x) && p.y >= min(a.y, b.y) && p.y <= max(a.y, b.y) do return true
+		if g.fill == .Line_Color && p.x >= min(a.x, b.x) && p.x <= max(a.x, b.x) && p.y >= min(a.y, b.y) &&
+				p.y <= max(a.y, b.y) {
+			return true
+		}
 	case .Circle:
 		dd := vlen(p - g.pts[0])
 		if abs(dd - g.r) <= tol || (g.fill == .Line_Color && dd <= g.r) do return true
@@ -751,15 +789,27 @@ draw_toolbar_row :: proc(r: Rect) {
 		label := SYMED_TOOLS[t]
 		key := fmt.tprintf("%v", SYMED_TOOL_KEYS[t])
 		b := cut_left(&r, text_w(label) + 22)
-		if tool_button(tcat("symed.tool.", label), r_inset(b, 3), label, true, symed.tool == t, tcat(label, " (", key, ")")) {
+		if tool_button(
+			tcat("symed.tool.", label), r_inset(b, 3), label, true, symed.tool == t, tcat(label, " (", key, ")"),
+		) {
 			symed.tool = t
 			symed.drawing = false
 		}
 	}
 	cut_left(&r, 12)
-	if tool_button("symed.undo", r_inset(cut_left(&r, text_w("Undo") + 22), 3), "Undo", len(symed.undo) > 0, false, "Ctrl+Z") do undo_redo(&symed.undo, &symed.redo)
-	if tool_button("symed.redo", r_inset(cut_left(&r, text_w("Redo") + 22), 3), "Redo", len(symed.redo) > 0, false, "Ctrl+Y") do undo_redo(&symed.redo, &symed.undo)
-	if tool_button("symed.fit", r_inset(cut_left(&r, text_w("Fit") + 22), 3), "Fit", true, false, "F") do symed.fitted = false
+	if tool_button(
+		"symed.undo", r_inset(cut_left(&r, text_w("Undo") + 22), 3), "Undo", len(symed.undo) > 0, false, "Ctrl+Z",
+	) {
+		undo_redo(&symed.undo, &symed.redo)
+	}
+	if tool_button(
+		"symed.redo", r_inset(cut_left(&r, text_w("Redo") + 22), 3), "Redo", len(symed.redo) > 0, false, "Ctrl+Y",
+	) {
+		undo_redo(&symed.redo, &symed.undo)
+	}
+	if tool_button("symed.fit", r_inset(cut_left(&r, text_w("Fit") + 22), 3), "Fit", true, false, "F") {
+		symed.fitted = false
+	}
 	if editor_bar_end(&symed.tab, &r) do return
 	title := tcat("Symbol editor – ", symed.sym.name, " •" if symed.dirty else "", "   ", base_name(symed.file))
 	text_in(r, fit_text(title, r.w - 20), th.muted, 2, fs(0.9), 10)
@@ -812,8 +862,9 @@ draw_canvas :: proc(r: Rect) {
 		if col[3] == 0 do col = th.accent
 		stroke({sp.x - 5, sp.y - 5, 10, 10}, col, 2)
 		port := ""
-		if i < len(symed.link) && symed.link[i].port >= 0 && symed.link[i].port < len(symed.ports) do port = tcat(" → ", symed.ports[symed.link[i].port])
-		else if symed.lua do port = " (new)" // added to the code on Save
+		if i < len(symed.link) && symed.link[i].port >= 0 && symed.link[i].port < len(symed.ports) {
+			port = tcat(" → ", symed.ports[symed.link[i].port])
+		} else if symed.lua do port = " (new)" // added to the code on Save
 		else if len(symed.ports) > 0 do port = " → ?"
 		draw_text(tcat(pd.name, port), sp.x + 7, sp.y + 4, th.err if port == " → ?" else th.muted, fs(0.8))
 	}
@@ -880,7 +931,9 @@ draw_canvas :: proc(r: Rect) {
 	}
 	hint := ""
 	switch symed.tool {
-	case .Select: hint = "click to select, drag to move (a square handle moves one point) · Del deletes · arrows nudge · middle-drag pans, wheel zooms"
+	case .Select:
+		hint = "click to select, drag to move (a square handle moves one point) · Del deletes · arrows nudge · " +
+			"middle-drag pans, wheel zooms"
 	case .Line: hint = "click the points, double-click or Enter to finish, Esc to cancel"
 	case .Rect: hint = "drag from corner to corner"
 	case .Circle: hint = "drag from the centre"
@@ -920,11 +973,17 @@ select_tool :: proc(v: View, r: Rect, over: bool, p: [2]f32) {
 			case .Ref:
 				s := current()
 				ref, _ := label_rects(v, &s)
-				append(&symed.drag_base, symed.sym.ref_at if symed.sym.has_ref_at else to_sch(v, {ref.r.x, ref.r.y + ref.r.h / 2}))
+				append(
+					&symed.drag_base,
+					symed.sym.ref_at if symed.sym.has_ref_at else to_sch(v, {ref.r.x, ref.r.y + ref.r.h / 2}),
+				)
 			case .Value:
 				s := current()
 				_, val := label_rects(v, &s)
-				append(&symed.drag_base, symed.sym.value_at if symed.sym.has_value_at else to_sch(v, {val.r.x, val.r.y + val.r.h / 2}))
+				append(
+					&symed.drag_base,
+					symed.sym.value_at if symed.sym.has_value_at else to_sch(v, {val.r.x, val.r.y + val.r.h / 2}),
+				)
 			}
 		}
 	}
@@ -952,7 +1011,14 @@ select_tool :: proc(v: View, r: Rect, over: bool, p: [2]f32) {
 			symed.pins[symed.sel_idx].at = {i32(at.x), i32(at.y)}
 			// the pin's own name label goes along
 			delta := [2]f32{at.x - f32(old.x), at.y - f32(old.y)}
-			if delta != {} do for &g in symed.gfx do if g.kind == .Text && g.text == symed.pins[symed.sel_idx].name && vlen(g.pts[0] - {f32(old.x), f32(old.y)}) < 40 do g.pts[0] += delta
+			if delta != {} {
+				for &g in symed.gfx {
+					if g.kind == .Text && g.text == symed.pins[symed.sel_idx].name &&
+							vlen(g.pts[0] - {f32(old.x), f32(old.y)}) < 40 {
+						g.pts[0] += delta
+					}
+				}
+			}
 		case .Ref:
 			symed.sym.ref_at = snapf(symed.drag_base[0] + d, SNAP)
 			symed.sym.has_ref_at = true
@@ -1048,7 +1114,8 @@ shape_tool :: proc(v: View, over: bool, p: [2]f32) {
 	}
 	if !ui.down[0] {
 		symed.drawing = false
-		empty := (g.kind == .Rect && (g.pts[0].x == g.pts[1].x || g.pts[0].y == g.pts[1].y)) || (g.kind != .Rect && g.r < 2)
+		empty := (g.kind == .Rect && (g.pts[0].x == g.pts[1].x || g.pts[0].y == g.pts[1].y)) ||
+			(g.kind != .Rect && g.r < 2)
 		if empty do return
 		push_undo()
 		append(&symed.gfx, gfx_clone(g))
@@ -1239,7 +1306,9 @@ draw_panel :: proc(r: Rect) {
 		text_in(rr, "No symbol matches the search.", th.muted, 0, fs(0.9), 4)
 	} else {
 		combo("symed.template", rr, templates.names[:], &symed.template)
-		if hover(rr) && len(syms) < templates.total do tooltip(id_of("symed.template.n"), fmt.tprintf("%d of %d symbols match", len(syms), templates.total))
+		if hover(rr) && len(syms) < templates.total {
+			tooltip(id_of("symed.template.n"), fmt.tprintf("%d of %d symbols match", len(syms), templates.total))
+		}
 	}
 	if button("symed.use", ub, "Use", symed.template >= 0 && symed.template < len(syms)) {
 		symbol_ready(syms[symed.template])
@@ -1256,14 +1325,20 @@ draw_panel :: proc(r: Rect) {
 		bad := len(missing) > 0
 		if symed.lua {
 			// a Lua block's port without a pin is deleted from its code
-			if bad do info = tcat(info, "\nDeleted from the code on Save: ", strings.join(missing[:], " ", context.temp_allocator))
+			if bad {
+				info = tcat(
+					info, "\nDeleted from the code on Save: ", strings.join(missing[:], " ", context.temp_allocator),
+				)
+			}
 			bad = false
 		} else if bad do info = tcat(info, "\nWithout a pin: ", strings.join(missing[:], " ", context.temp_allocator))
 		h := draw_wrapped(info, {b.x, b.y, b.w, fs() * 4}, th.err if bad else th.muted, fs(0.9))
 		cut_top(&b, h + 6)
 		if len(missing) > 0 {
 			br := prow(&b, "")
-			if button("symed.addpins", br, "Add their pins back" if symed.lua else "Add pins for the ports without one") {
+			if button(
+				"symed.addpins", br, "Add their pins back" if symed.lua else "Add pins for the ports without one",
+			) {
 				push_undo()
 				add_missing_pins()
 			}
@@ -1344,13 +1419,24 @@ draw_panel :: proc(r: Rect) {
 		if button("symed.gdel", prow(&b, ""), "Delete") do delete_selected()
 	case .Ref, .Value:
 		heading(&b, "Name" if symed.sel == .Ref else "Value")
-		draw_wrapped("Where the part's name / value is written. Drag it on the drawing.", {b.x, b.y, b.w, fs() * 3}, th.muted, fs(0.9))
+		draw_wrapped(
+			"Where the part's name / value is written. Drag it on the drawing.", {b.x, b.y, b.w, fs() * 3}, th.muted,
+			fs(0.9),
+		)
 		cut_top(&b, fs() * 3)
 	case .None:
 		heading(&b, "How to")
-		help := "Draw with the tools above (keys S L R C A T P). Pins are where wires connect: each pin of a model's symbol needs a model port. Pin names may be anything; their labels are text items you can move or delete.\n\nStart from copies the drawing and pins of another symbol: op-amp, transformer, transistor …\n\nSave writes the symbol to "
+		help := "Draw with the tools above (keys S L R C A T P). Pins are where wires connect: each pin of a model's " +
+			"symbol needs a model port. Pin names may be anything; their labels are text items you can move or " +
+			"delete.\n\nStart from copies the drawing and pins of another symbol: op-amp, transformer, transistor " +
+			"…\n\nSave writes the symbol to "
 		help = tcat(help, base_name(symed.file), " and every part using it changes.")
-		if symed.lua_new do help = "A new Lua block: name it (the name of its code, too) and draw its pins with the Pin tool (P), inputs left of the middle and outputs right of it, top to bottom in the code.\n\nSave writes the block's code to your models folder from a template and opens it in your editor; pin types (bool, int) and parameters go in its block table. Saving the code updates the part."
+		if symed.lua_new {
+			help = "A new Lua block: name it (the name of its code, too) and draw its pins with the Pin tool (P), " +
+				"inputs left of the middle and outputs right of it, top to bottom in the code.\n\n" +
+				"Save writes the block's code to your models folder from a template and opens it in your editor; pin " +
+				"types (bool, int) and parameters go in its block table. Saving the code updates the part."
+		}
 		h := draw_wrapped(help, {b.x, b.y, b.w, fs() * 12}, th.muted, fs(0.9))
 		cut_top(&b, h)
 	}
@@ -1363,7 +1449,9 @@ rename_pin :: proc(k: int, old, nn: string) {
 	symed.pins[k].name = cl(nn)
 	for &g in symed.gfx do if g.kind == .Text && g.text == old do g.text = cl(nn)
 	for &p in symed.sym.phase.swap do if p == old do p = cl(nn)
-	if !symed.spice_auto do for line in ([?]^string{&symed.sym.spice, &symed.sym.defs, &symed.sym.vacask.line, &symed.sym.vacask.defs}) {
+	if !symed.spice_auto do for line in ([?]^string{
+		&symed.sym.spice, &symed.sym.defs, &symed.sym.vacask.line, &symed.sym.vacask.defs,
+	}) {
 		x, _ := strings.replace_all(line^, tcat("{", old, "}"), tcat("{", nn, "}"), context.temp_allocator)
 		line^ = cl(x)
 	}
@@ -1400,7 +1488,10 @@ use_template :: proc(t: ^Symbol) {
 		// a symbol of its own: the template's netlist lines and editor too
 		symed.sym.spice = cl(t.spice)
 		symed.sym.defs = cl(t.defs)
-		symed.sym.vacask = {line = cl(t.vacask.line), defs = cl(t.vacask.defs), loads = cl_list(t.vacask.loads), models = cl_list(t.vacask.models)}
+		symed.sym.vacask = {
+			line = cl(t.vacask.line), defs = cl(t.vacask.defs), loads = cl_list(t.vacask.loads),
+			models = cl_list(t.vacask.models),
+		}
 		symed.sym.editor = t.editor
 		symed.sym.models = cl_list(t.models)
 		symed.sym.cur = cl(t.cur)
@@ -1410,13 +1501,17 @@ use_template :: proc(t: ^Symbol) {
 	}
 	symed.sel = .None
 	symed.fitted = false
-	if len(symed.ports) > 0 do set_msg("pick the model port of every pin (select a pin) or rename the pins to the port names")
+	if len(symed.ports) > 0 {
+		set_msg("pick the model port of every pin (select a pin) or rename the pins to the port names")
+	}
 }
 
 // A model port and a symbol pin that mean the same terminal: "In+" and "inp", "V+" and "vcc" …
 @(private = "file")
 pins_match :: proc(port, pin: string) -> bool {
-	if strings.equal_fold(port, pin) || pin_role(port) == pin_role(pin) || sanitize(port) == sanitize(pin) do return true
+	if strings.equal_fold(port, pin) || pin_role(port) == pin_role(pin) || sanitize(port) == sanitize(pin) {
+		return true
+	}
 	k := opamp_port(port)
 	return len(k) > 0 && k == opamp_port(pin)
 }

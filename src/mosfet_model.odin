@@ -274,7 +274,9 @@ gate_charge_top :: proc(want: f64) -> f64 {return max(20, want)}
 
 // The library text: the subcircuit <name> (D G S, parameter TJ) and <name>_TH (D G S TJ TC, or TA).
 mos_lib_text :: proc(m: ^Mos_Model, info: Lib_Info) -> string {
-	return device_lib_text(info, tcat("P" if m.pchan else "N", "-channel power MOSFET"), "D G S", &m.foster, m, proc(b: ^strings.Builder, m: ^Mos_Model, name: string, tj: Tj_From) {
+	return device_lib_text(info, tcat("P" if m.pchan else "N", "-channel power MOSFET"), "D G S", &m.foster, m, proc(
+		b: ^strings.Builder, m: ^Mos_Model, name: string, tj: Tj_From,
+	) {
 		d := vsense(b, tj, "Vpw", "D", "dp")
 		write_series(b, "rg", "G", "g1", m.rg)
 		write_fet(b, &m.fet, MOS_CHANNEL, d, "g1", "S", m.pchan, tj)
@@ -294,16 +296,26 @@ write_caps :: proc(b: ^strings.Builder, m: ^Mos_Model, drain: string) {
 		a, k := by_polarity(p, hi, lo)
 		return tcat("V(", a, ",", k, ")")
 	}
-	if m.cgi > 0 do write_charge(b, m.pchan, "gi", "g1", "s1", soft_plus_text(tcat(volts(m.pchan, "g1", "s1"), "-", num(m.vto)), num(cgs_w(m))), m.cgi)
+	if m.cgi > 0 {
+		write_charge(
+			b, m.pchan, "gi", "g1", "s1",
+			soft_plus_text(tcat(volts(m.pchan, "g1", "s1"), "-", num(m.vto)), num(cgs_w(m))), m.cgi,
+		)
+	}
 	if c := m.cgd0 + m.cox; c > 0 && (m.vjgd > 0 || m.cox > 0) {
 		// Cgd by its charge (cgd_q), the drain above the gate positive
 		u := volts(m.pchan, "d1", "g1")
 		q := tcat(num(m.cgd0 / c), "*", u)
 		if m.vjgd > 0 {
 			k := cgd_k(m)
-			q = tcat(num(m.cgd0 / c), "*(min(", u, ",0)+", num(m.vjgd / k), "*(pow(1+max(", u, ",0)/", num(m.vjgd), ",", num(k), ")-1))")
+			q = tcat(
+				num(m.cgd0 / c), "*(min(", u, ",0)+", num(m.vjgd / k), "*(pow(1+max(", u, ",0)/", num(m.vjgd), ",",
+				num(k), ")-1))",
+			)
 		}
-		if m.cox > 0 do q = tcat(q, "-", num(m.cox / c), "*", soft_plus_text(tcat("-(", u, "+", num(m.vfgd), ")"), num(m.wgd)))
+		if m.cox > 0 {
+			q = tcat(q, "-", num(m.cox / c), "*", soft_plus_text(tcat("-(", u, "+", num(m.vfgd), ")"), num(m.wgd)))
+		}
 		write_charge(b, m.pchan, "gd", "d1", "g1", q, c)
 	} else if c > 0 do put_line(b, "Cgd g1 d1 ", num(c))
 	if m.cds > 0 do put_line(b, "Cds ", drain, " S ", num(m.cds))
@@ -344,7 +356,9 @@ mos_of :: proc(s: ^Datasheet) -> ^Mos_Model {
 MOS_CURVES :: DC_CURVES + CAP_CURVES + bit_set[Curve_Kind]{.Diode, .Bv_Tj, .Gate_Charge, .Zth}
 
 mosfet_device :: proc() -> Device_Def {
-	@(static) values := []Sheet_Value_Kind{.Vth, .Rdson, .Gfs, .Bvdss, .Idss, .Rg, .Ciss, .Coss, .Crss, .Qg, .Qgs, .Qgd, .Vsd, .Trr, .Qrr, .Rthjc, .Rthja}
+	@(static) values := []Sheet_Value_Kind{
+		.Vth, .Rdson, .Gfs, .Bvdss, .Idss, .Rg, .Ciss, .Coss, .Crss, .Qg, .Qgs, .Qgd, .Vsd, .Trr, .Qrr, .Rthjc, .Rthja,
+	}
 	return Device_Def {
 		name = "mosfet",
 		title = "MOSFET",
@@ -354,7 +368,10 @@ mosfet_device :: proc() -> Device_Def {
 		curves = MOS_CURVES,
 		model_default = proc(s: ^Datasheet) {s.model = mos_model_default(); mos_of(s)},
 		model_to_edn = proc(s: ^Datasheet) -> Edn {m := mos_of(s); return model_to_edn(mos_fields(m), &m.foster)},
-		model_from_edn = proc(s: ^Datasheet, e: Edn) -> bool {m := mos_of(s); return model_from_edn(e, mos_fields(m), &m.foster)},
+		model_from_edn = proc(s: ^Datasheet, e: Edn) -> bool {
+			m := mos_of(s)
+			return model_from_edn(e, mos_fields(m), &m.foster)
+		},
 		fit = mos_fit,
 		curve_y = proc(s: ^Datasheet, c: ^Curve, x: f64) -> f64 {return curve_model_y(s, mos_of(s), c, x)},
 		value_y = proc(s: ^Datasheet, v: Sheet_Value) -> (f64, bool) {return mos_value_model(mos_of(s), v)},

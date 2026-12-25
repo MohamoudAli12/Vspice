@@ -92,21 +92,34 @@ repair_kind_text :: proc(k: Repair_Kind) -> string {
 	case .Comment_Semicolon: return "comment lines that start with \";\" (made \"*\" comments)"
 	case .Inline_Semicolon: return "\";\" comments inside model cards (removed: Xyce and VACASK stop at them)"
 	case .Misspelt_Subckt: return ".SUBCKT misspelt (\".SUBCKET\" made \".SUBCKT\")"
-	case .Port_Assignments: return "subcircuits whose ports are written \"D=10 G=20 S=30\" (made ports 10 20 30, named D G S: SPICE reads parameters and no ports)"
-	case .Non_Ascii: return "non-ASCII characters (\"µ\" made \"u\": SPICE reads \"100µ\" as 100; non-breaking spaces made spaces)"
+	case .Port_Assignments:
+		return "subcircuits whose ports are written \"D=10 G=20 S=30\" (made ports 10 20 30, named D G S: SPICE " +
+			"reads parameters and no ports)"
+	case .Non_Ascii:
+		return "non-ASCII characters (\"µ\" made \"u\": SPICE reads \"100µ\" as 100; non-breaking spaces made spaces)"
 	case .Run_Together: return ".SUBCKT or .MODEL run onto the end of another line (put on its own line)"
 	case .Glued_Ends: return ".ENDS on the same line as a card (put on its own line)"
-	case .Model_After_Ends: return "models after their subcircuit's .ENDS, under a name other parts use too (moved inside: SPICE gives every part the first)"
+	case .Model_After_Ends:
+		return "models after their subcircuit's .ENDS, under a name other parts use too (moved inside: SPICE gives " +
+			"every part the first)"
 	case .Name_From_Src: return "parts named as an earlier part (renamed to the name on their *SRC= line)"
-	case .Complementary: return "N- and P-channel halves of a complementary pair under one name (renamed <name>_N and <name>_P, as Diodes names other pairs: SPICE gives every part the first)"
-	case .Local_Model_Name: return "elements naming a model their subcircuit lacks (its only unused model of that kind used)"
+	case .Complementary:
+		return "N- and P-channel halves of a complementary pair under one name (renamed <name>_N and <name>_P, as " +
+			"Diodes names other pairs: SPICE gives every part the first)"
+	case .Local_Model_Name:
+		return "elements naming a model their subcircuit lacks (its only unused model of that kind used)"
 	case .Simulator_Line: return ".SIMULATOR lines (made comments: no simulator here knows them)"
 	case .Label_Line: return "text outside .model and .subckt (made comments: it reads as a circuit element)"
 	case .Comment_In_Card: return "comment lines between a card's \"+\" lines (moved before the card)"
-	case .Param_No_Equals: return ".PARAM lines without \"=\" (\".PARAM ptrc1 5.77e-3\" made \"ptrc1=5.77e-3\": ngspice and Xyce stop at them)"
-	case .Params_Twice: return "\"PARAMS:\" twice on an X line (one kept: ngspice and Xyce read the second as a parameter)"
-	case .Blank_In_Card: return "blank lines between a card's \"+\" lines (removed: ngspice ends the card there, without its parameters)"
-	case .Plus_In_Line: return "\"+\" in the middle of a line (removed: ngspice ignores \"+CJE=…\" and so loses the value)"
+	case .Param_No_Equals:
+		return ".PARAM lines without \"=\" (\".PARAM ptrc1 5.77e-3\" made \"ptrc1=5.77e-3\": ngspice and Xyce stop " +
+			"at them)"
+	case .Params_Twice:
+		return "\"PARAMS:\" twice on an X line (one kept: ngspice and Xyce read the second as a parameter)"
+	case .Blank_In_Card:
+		return "blank lines between a card's \"+\" lines (removed: ngspice ends the card there, without its parameters)"
+	case .Plus_In_Line:
+		return "\"+\" in the middle of a line (removed: ngspice ignores \"+CJE=…\" and so loses the value)"
 	case .Missing_Equals: return "parameters without \"=\" (\"NE 1.33\" made \"NE=1.33\")"
 	case .Duplicate_Param: return "parameters given twice (the last kept, as PSpice and ngspice do; Xyce stops)"
 	case .Unclosed_Paren: return "model cards with an unclosed \"(\" (closed)"
@@ -115,23 +128,37 @@ repair_kind_text :: proc(k: Repair_Kind) -> string {
 	case .Stray_Ends: return ".ENDS outside a subcircuit (removed)"
 	case .Numeric_Name: return "model names that are numbers (renamed: SPICE reads them as values)"
 	case .Duplicate_Card: return "cards given twice, unchanged (the copies removed)"
-	case .Missing_Model_Name: return "model cards with no name (\".MODEL D (IS=…\": a model named D, which other parts then use): named as the part on their *SRC= line"
-	case .Nodeset_Form: return ".NODESET / .IC as \"node value\" (made V(node)=value: every simulator stops at the other form)"
-	case .Constant_Name: return "BOLTZ and ECHARGE, which no simulator here defines (their values written in: 1.380649e-23, 1.602176634e-19)"
+	case .Missing_Model_Name:
+		return "model cards with no name (\".MODEL D (IS=…\": a model named D, which other parts then use): named as " +
+			"the part on their *SRC= line"
+	case .Nodeset_Form:
+		return ".NODESET / .IC as \"node value\" (made V(node)=value: every simulator stops at the other form)"
+	case .Constant_Name:
+		return "BOLTZ and ECHARGE, which no simulator here defines (their values written in: 1.380649e-23, " +
+			"1.602176634e-19)"
 	case .Nbv: return "diodes with BV but no NBV (NBV=1 added: PSpice's default; ngspice would take N and can stall)"
 	case .Type_Vs_Description: return "NPN/PNP cards whose description says the other type"
 	case .Differing_Duplicate: return "names defined more than once with different values (Vspice uses the first)"
 	case .Undefined_Model: return "models or subcircuits used but defined nowhere"
-	case .Double_Exponent: return "numbers with two exponents (\"TC1=1.42E-3e-3\": the first kept, as ngspice reads it; Xyce and VACASK stop)"
-	case .Implausible_Vj: return "junction potentials (VJ, VJE, VJC, VJS, PB) below 1 mV (4.441E-016 is a fitting tool's zero: the model may not converge)"
+	case .Double_Exponent:
+		return "numbers with two exponents (\"TC1=1.42E-3e-3\": the first kept, as ngspice reads it; Xyce and VACASK " +
+			"stop)"
+	case .Implausible_Vj:
+		return "junction potentials (VJ, VJE, VJC, VJS, PB) below 1 mV (4.441E-016 is a fitting tool's zero: the " +
+			"model may not converge)"
 	case .Digital_Model: return "PSpice digital models (UGATE, UIO, DINPUT …): no simulator here runs them"
-	case .Simetrix_Form: return "forms only SIMetrix reads (lncosh(), GAUSS() of one value): no simulator here runs them"
+	case .Simetrix_Form:
+		return "forms only SIMetrix reads (lncosh(), GAUSS() of one value): no simulator here runs them"
 	case .Implausible_N: return "diodes with an emission coefficient N below 0.01 or above 100000 (a unit wrong?)"
 	case .Capacitance_Unit: return "capacitances of a millifarad or more (a unit like \"p\" missing?)"
-	case .Lt_Ideal_Diode: return "LTspice ideal diodes (Ron, Roff, Vfwd …): ngspice runs them; Xyce and VACASK simulate a plain diode instead"
+	case .Lt_Ideal_Diode:
+		return "LTspice ideal diodes (Ron, Roff, Vfwd …): ngspice runs them; Xyce and VACASK simulate a plain diode " +
+			"instead"
 	case .Vdmos_Model: return "VDMOS power MOSFETs (LTspice's): ngspice and VACASK run them, Xyce does not"
 	case .Lt_Function: return "functions only LTspice has, which a simulator here lacks"
-	case .Encrypted: return "subcircuits encrypted for PSpice ($CDNENCSTART): no simulator here can read them (they would run as empty parts)"
+	case .Encrypted:
+		return "subcircuits encrypted for PSpice ($CDNENCSTART): no simulator here can read them (they would run as " +
+			"empty parts)"
 	}
 	return ""
 }
@@ -157,7 +184,9 @@ element_like :: proc(t: string) -> bool {
 	if len(f) < 3 do return false
 	// a name as SPICE reads it, up to the space; "+", "-" and "$" too ("GVO+" in TI's models,
 	// "VH4$TP_CCVS" in their CCVS from schematics)
-	for i in 0 ..< len(f[0]) do if !is_ident_char(f[0][i]) && f[0][i] != '+' && f[0][i] != '-' && f[0][i] != '$' do return false
+	for i in 0 ..< len(f[0]) {
+		if !is_ident_char(f[0][i]) && f[0][i] != '+' && f[0][i] != '-' && f[0][i] != '$' do return false
+	}
 	// "d6 + V+ dx", "E + - VALUE = {…}": ports named "+" and "-" (TI's op-amps)
 	if (f[1] == "+" || f[1] == "-") && len(f) >= 4 do return true
 	alnum := false
@@ -334,7 +363,8 @@ repair_split :: proc(text: string, rep: ^Repair_Report) -> [dynamic]Rline {
 				add_item(rep, .Non_Ascii, i + 1, part, d[:min(40, len(d))])
 			}
 			// ".PARAM  ptrc1   5.77e-3" (TI's CSD MOSFETs): PSpice reads it, ngspice and Xyce stop
-			if strings.has_prefix(lower(tt), ".param") && len(tt) > 6 && (tt[6] == ' ' || tt[6] == '\t') && !strings.contains_rune(tt, '=') {
+			if strings.has_prefix(lower(tt), ".param") && len(tt) > 6 && (tt[6] == ' ' || tt[6] == '\t') &&
+					!strings.contains_rune(tt, '=') {
 				// without its "; temp coef" comment, which goes after it
 				val, cmt := tt[6:], ""
 				if c := strings.index_byte(val, ';'); c >= 0 do val, cmt = val[:c], tcat(" ", val[c:])
@@ -356,7 +386,9 @@ repair_split :: proc(text: string, rep: ^Repair_Report) -> [dynamic]Rline {
 			// ".SUBCKT"/".MODEL" after text on a line that is no card: on its own line
 			if tt[0] != '.' && tt[0] != '+' {
 				k := -1
-				for kw in ([]string{" .subckt ", "\t.subckt ", " .model ", "\t.model "}) do if x := strings.index(lr, kw); x >= 0 && (k < 0 || x < k) do k = x
+				for kw in ([]string{" .subckt ", "\t.subckt ", " .model ", "\t.model "}) {
+					if x := strings.index(lr, kw); x >= 0 && (k < 0 || x < k) do k = x
+				}
 				if k > 0 {
 					if name := card_name(r[k:]); len(name) > 0 do part = name
 					add_item(rep, .Run_Together, i + 1, part, "")
@@ -389,13 +421,16 @@ repair_lines :: proc(pre: []Rline, rep: ^Repair_Report) -> [dynamic]Rline {
 	for pr in pre {
 		lt := lower(strings.trim_space(pr.text))
 		if !strings.has_prefix(lt, ".param") do continue
-		for c, k in consts do if strings.contains(lt, tcat(c[0], "=")) || strings.contains(lt, tcat(c[0], " =")) do defines[k] = true
+		for c, k in consts {
+			if strings.contains(lt, tcat(c[0], "=")) || strings.contains(lt, tcat(c[0], " =")) do defines[k] = true
+		}
 	}
 	part := "" // the card or subcircuit the line belongs to (for the report)
 	for pr in pre {
 		t := strings.trim_space(pr.text)
 		n := pr.n
-		if lt := lower(t); strings.has_prefix(lt, ".subcket ") || strings.has_prefix(lt, ".subkt ") || strings.has_prefix(lt, ".subcircuit ") {
+		if lt := lower(t); strings.has_prefix(lt, ".subcket ") || strings.has_prefix(lt, ".subkt ") ||
+				strings.has_prefix(lt, ".subcircuit ") {
 			sp := strings.index_byte(t, ' ')
 			t = tcat(".SUBCKT", t[sp:])
 			part = card_name(t)
@@ -426,7 +461,8 @@ repair_lines :: proc(pre: []Rline, rep: ^Repair_Report) -> [dynamic]Rline {
 			}
 		}
 		// ".IC V(Qint) {VSS}" (TI's latches): ".IC V(Qint)={VSS}" (Xyce stops at the other)
-		if (strings.has_prefix(low, ".nodeset") || strings.has_prefix(low, ".ic")) && len(low) > 4 && !strings.contains_rune(t, '=') && strings.contains_rune(t, '(') {
+		if (strings.has_prefix(low, ".nodeset") || strings.has_prefix(low, ".ic")) && len(low) > 4 &&
+				!strings.contains_rune(t, '=') && strings.contains_rune(t, '(') {
 			nb := strings.builder_make()
 			k := 0
 			changed := false
@@ -458,7 +494,8 @@ repair_lines :: proc(pre: []Rline, rep: ^Repair_Report) -> [dynamic]Rline {
 				found := false
 				for i := 0; i < len(t); i += 1 {
 					e := i + len(c[0])
-					if e <= len(t) && strings.equal_fold(t[i:e], c[0]) && (i == 0 || !is_ident_char(t[i - 1])) && (e == len(t) || !is_ident_char(t[e])) {
+					if e <= len(t) && strings.equal_fold(t[i:e], c[0]) && (i == 0 || !is_ident_char(t[i - 1])) &&
+							(e == len(t) || !is_ident_char(t[e])) {
 						// not where it is the name being defined
 						r := strings.trim_left_space(t[e:])
 						if !strings.has_prefix(r, "=") || strings.has_prefix(r, "==") {
@@ -495,7 +532,10 @@ repair_lines :: proc(pre: []Rline, rep: ^Repair_Report) -> [dynamic]Rline {
 				t = strings.to_string(nb)
 			}
 			if k := strings.index_byte(t, ';'); k > 0 {
-				add_item(rep, .Inline_Semicolon, n, part, strings.trim_space(t[k:])[:min(40, len(strings.trim_space(t[k:])))])
+				add_item(
+					rep, .Inline_Semicolon, n, part,
+					strings.trim_space(t[k:])[:min(40, len(strings.trim_space(t[k:])))],
+				)
 				t = strings.trim_right_space(t[:k])
 			}
 			// "RC=0.015  +CJE=250E-12"
@@ -556,13 +596,18 @@ repair_subckt_ends :: proc(L: []Rline, rep: ^Repair_Report) -> [dynamic]Rline {
 		low := lower(t)
 		if strings.has_prefix(low, ".subckt") {
 			j := i + 1
-			for j < len(L) && !strings.has_prefix(lower(L[j].text), ".ends") && !strings.has_prefix(lower(L[j].text), ".subckt") do j += 1
+			for j < len(L) && !strings.has_prefix(lower(L[j].text), ".ends") &&
+					!strings.has_prefix(lower(L[j].text), ".subckt") {
+				j += 1
+			}
 			last := j
 			if j >= len(L) || !strings.has_prefix(lower(L[j].text), ".ends") {
 				// no .ends: the subcircuit ends after its last element and the last model its
 				// elements use (the vendor's next part follows)
 				refs := make(map[string]bool)
-				for k in i + 1 ..< j do if wc := with_cont(L, k); element_like(wc) do for c in model_candidates(wc) do refs[c] = true
+				for k in i + 1 ..< j {
+					if wc := with_cont(L, k); element_like(wc) do for c in model_candidates(wc) do refs[c] = true
+				}
 				last = i
 				for k in i + 1 ..< j {
 					x := L[k].text
@@ -592,8 +637,9 @@ repair_subckt_ends :: proc(L: []Rline, rep: ^Repair_Report) -> [dynamic]Rline {
 				add_item(rep, .Missing_Ends, L[i].n, card_name(t), "")
 			}
 			for k in i ..= min(last, len(L) - 1) {
-				if is_body_text(L[k].text) && (enc[k] || !element_like(with_cont(L, k)) || pin_label_line(L[k].text)) do label(rep, &out, L[k], enc[k])
-				else do append(&out, L[k])
+				if is_body_text(L[k].text) && (enc[k] || !element_like(with_cont(L, k)) || pin_label_line(L[k].text)) {
+					label(rep, &out, L[k], enc[k])
+				} else do append(&out, L[k])
 			}
 			if last != j || j >= len(L) do append(&out, Rline{".ENDS", L[min(last, len(L) - 1)].n})
 			i = last + 1
@@ -785,27 +831,42 @@ repair_model_cards :: proc(L: []Rline, rep: ^Repair_Report) -> [dynamic]Rline {
 		if typ == "VDMOS" || strings.has_prefix(typ, "VDMOS(") do add_item(rep, .Vdmos_Model, card[0].n, name, "")
 		if typ == "D" || strings.has_prefix(typ, "D(") {
 			ideal := make([dynamic]string)
-			for k in LT_IDEAL_DIODE_PARAMS do if _, has := params[upper(k)]; has do append(&ideal, tcat(upper(k[:1]), k[1:]))
-			if len(ideal) > 0 do add_item(rep, .Lt_Ideal_Diode, card[0].n, name, tcat(strings.join(ideal[:], ", "), ": Xyce and VACASK simulate a plain diode"))
+			for k in LT_IDEAL_DIODE_PARAMS {
+				if _, has := params[upper(k)]; has do append(&ideal, tcat(upper(k[:1]), k[1:]))
+			}
+			if len(ideal) > 0 {
+				add_item(
+					rep, .Lt_Ideal_Diode, card[0].n, name,
+					tcat(strings.join(ideal[:], ", "), ": Xyce and VACASK simulate a plain diode"),
+				)
+			}
 			nv, has_n := parse_eng(params["N"])
-			if has_n && (nv < 0.01 || nv > 1e5) do add_item(rep, .Implausible_N, card[0].n, name, tcat("N=", params["N"]))
+			if has_n && (nv < 0.01 || nv > 1e5) {
+				add_item(rep, .Implausible_N, card[0].n, name, tcat("N=", params["N"]))
+			}
 			if _, has_bv := params["BV"]; has_bv && has_n && nv != 1 {
 				if _, has := params["NBV"]; !has {
 					add_item(rep, .Nbv, card[0].n, name, "")
 					lc := &card[len(card) - 1]
-					if strings.has_suffix(lc.text, ")") do lc.text = tcat(strings.trim_right(lc.text[:len(lc.text) - 1], " "), " NBV=1 )")
-					else do lc.text = tcat(lc.text, " NBV=1")
+					if strings.has_suffix(lc.text, ")") {
+						lc.text = tcat(strings.trim_right(lc.text[:len(lc.text) - 1], " "), " NBV=1 )")
+					} else do lc.text = tcat(lc.text, " NBV=1")
 				}
 			}
 		}
 		for k in ([]string{"CJO", "CJ0", "CJE", "CJC", "CJS", "CGSO", "CGDO", "CGBO", "CBD", "CBS", "CJ"}) {
-			if v, ok := parse_eng(params[k]); ok && v >= 1e-3 do add_item(rep, .Capacitance_Unit, card[0].n, name, tcat(k, "=", params[k]))
+			if v, ok := parse_eng(params[k]); ok && v >= 1e-3 {
+				add_item(rep, .Capacitance_Unit, card[0].n, name, tcat(k, "=", params[k]))
+			}
 		}
 		for k in ([]string{"VJ", "VJE", "VJC", "VJS", "PB"}) {
-			if v, ok := parse_eng(params[k]); ok && v < 1e-3 do add_item(rep, .Implausible_Vj, card[0].n, name, tcat(k, "=", params[k]))
+			if v, ok := parse_eng(params[k]); ok && v < 1e-3 {
+				add_item(rep, .Implausible_Vj, card[0].n, name, tcat(k, "=", params[k]))
+			}
 		}
 		switch typ {
-		case "UGATE", "UGFF", "UEFF", "UIO", "DINPUT", "DOUTPUT", "UTGATE", "UADC", "UDAC", "UROM", "URAM", "UPLD", "UWDTH", "UDLY":
+		case "UGATE", "UGFF", "UEFF", "UIO", "DINPUT", "DOUTPUT", "UTGATE", "UADC", "UDAC", "UROM", "URAM", "UPLD",
+			"UWDTH", "UDLY":
 			add_item(rep, .Digital_Model, card[0].n, name, typ)
 		}
 		// "TC1=1.42E-3e-3": up to the second exponent
@@ -834,7 +895,13 @@ repair_model_cards :: proc(L: []Rline, rep: ^Repair_Report) -> [dynamic]Rline {
 				if strings.contains(u, "PNP") do says_pnp = true
 			}
 			if (typ == "NPN" && says_pnp && !says_npn) || (typ == "PNP" && says_npn && !says_pnp) {
-				add_item(rep, .Type_Vs_Description, card[0].n, name, fmt.tprintf("%s %s card; its description says %s", "an" if typ == "NPN" else "a", typ, "PNP" if typ == "NPN" else "NPN"))
+				add_item(
+					rep, .Type_Vs_Description, card[0].n, name,
+					fmt.tprintf(
+						"%s %s card; its description says %s", "an" if typ == "NPN" else "a", typ,
+						"PNP" if typ == "NPN" else "NPN",
+					),
+				)
 			}
 		}
 		append(&out, ..card[:])
@@ -977,7 +1044,10 @@ repair_blocks :: proc(L: []Rline, rep: ^Repair_Report) -> ([dynamic]Card_Block, 
 		if p := strings.index_byte(ty, '('); p > 0 do ty = ty[:p]
 		at := len(f[0]) + strings.index(t[len(f[0]):], ty) // after ".MODEL" (which has a D)
 		after := strings.trim_left_space(t[at + len(ty):])
-		if !strings.has_prefix(after, "(") && !strings.contains(strings.fields(after, context.temp_allocator)[0] if len(after) > 0 else "", "=") do continue
+		if !strings.has_prefix(after, "(") &&
+				!strings.contains(strings.fields(after, context.temp_allocator)[0] if len(after) > 0 else "", "=") {
+			continue
+		}
 		f[1] = ty
 		switch upper(f[1]) {
 		case "D", "NPN", "PNP", "NMOS", "PMOS", "NJF", "PJF":
@@ -1032,17 +1102,24 @@ repair_blocks :: proc(L: []Rline, rep: ^Repair_Report) -> ([dynamic]Card_Block, 
 				}
 			}
 			if blocks[fi].key == b.key {
-				add_item(rep, .Duplicate_Card, L[b.start].n, b.name, fmt.tprintf("as at line %d", L[blocks[fi].start].n))
+				add_item(
+					rep, .Duplicate_Card, L[b.start].n, b.name, fmt.tprintf("as at line %d", L[blocks[fi].start].n),
+				)
 				for k in b.start ..< b.end do drop[k] = true
 			} else {
-				add_item(rep, .Differing_Duplicate, L[b.start].n, b.name, fmt.tprintf("also at line %d", L[blocks[fi].start].n))
+				add_item(
+					rep, .Differing_Duplicate, L[b.start].n, b.name,
+					fmt.tprintf("also at line %d", L[blocks[fi].start].n),
+				)
 			}
 			continue
 		}
 		// a copy of a renamed half (the pair given twice): dropped as one
 		if p := block_mos_polarity(L, b); len(p) > 0 && b.start > 0 {
 			if hi, ok := first[lower(tcat(b.name, "_", p))]; ok && blocks[hi].key == b.key {
-				add_item(rep, .Duplicate_Card, L[b.start].n, b.name, fmt.tprintf("as at line %d", L[blocks[hi].start].n))
+				add_item(
+					rep, .Duplicate_Card, L[b.start].n, b.name, fmt.tprintf("as at line %d", L[blocks[hi].start].n),
+				)
 				for k in b.start ..< b.end do drop[k] = true
 				continue
 			}
@@ -1088,10 +1165,14 @@ block_mos_polarity :: proc(L: []Rline, b: Card_Block) -> string {
 // ("M5401", one more while the name is taken), on their card and on the element lines that use
 // them. defined: the names at the top, the new ones added.
 @(private = "file")
-repair_numeric_names :: proc(L: []Rline, blocks: []Card_Block, drop: map[int]bool, defined: ^map[string]bool, rep: ^Repair_Report) {
+repair_numeric_names :: proc(
+	L: []Rline, blocks: []Card_Block, drop: map[int]bool, defined: ^map[string]bool, rep: ^Repair_Report,
+) {
 	renamed := make(map[string]string)
 	for &b in blocks {
-		if !strings.has_prefix(lower(L[b.start].text), ".model") || !is_numeric_name(b.name) || drop[b.start] do continue
+		if !strings.has_prefix(lower(L[b.start].text), ".model") || !is_numeric_name(b.name) || drop[b.start] {
+			continue
+		}
 		nn := tcat("M", b.name)
 		for defined[lower(nn)] do nn = tcat("M", nn)
 		defined[lower(nn)] = true
@@ -1159,7 +1240,12 @@ repair_undefined :: proc(L: []Rline, blocks: []Card_Block, drop: map[int]bool, r
 				if letter == 'x' && (subs[c] || top_sub[c]) do found = true
 				if letter != 'x' && top_model[c] do found = true
 				if letter != 'x' do for m in models do if m.name == c do found = true
-				for &le in model_lib do if le.name == c && !(le.origin == .Library && le.file == replacing) && le.subckt == (letter == 'x') do found = true
+				for &le in model_lib {
+					if le.name == c && !(le.origin == .Library && le.file == replacing) &&
+							le.subckt == (letter == 'x') {
+						found = true
+					}
+				}
 			}
 			if found do continue
 			name := cands[len(cands) - 1] if letter == 'x' else cands[0]
@@ -1219,7 +1305,10 @@ repair_lt_functions :: proc(L: []Rline, drop: map[int]bool, rep: ^Repair_Report)
 			if !u.fn.vacask do append(&lacking, "VACASK")
 			if len(lacking) == 0 do continue // everyone has it (in ngspice's PSpice or LTspice mode)
 			lacks := strings.join(lacking[:], ", ", context.temp_allocator)
-			add_item(rep, .Lt_Function, l.n, sub, fmt.tprintf("%s uses %s(): not in %s (%s)", el, u.fn.name, lacks, lt_func_where(u.fn)))
+			add_item(
+				rep, .Lt_Function, l.n, sub,
+				fmt.tprintf("%s uses %s(): not in %s (%s)", el, u.fn.name, lacks, lt_func_where(u.fn)),
+			)
 		}
 	}
 }
@@ -1267,7 +1356,11 @@ repair_header :: proc(rep: ^Repair_Report, src: string) -> string {
 	b := strings.builder_make()
 	fmt.sbprintf(&b, "* Repaired by Vspice when imported from %s (the original is unchanged):\n", base_name(src))
 	for n, k in repair_counts(rep.fixes[:]) do if n > 0 do fmt.sbprintf(&b, "*   %d %s\n", n, repair_kind_text(k))
-	if len(rep.checks) > 0 do fmt.sbprintf(&b, "* Not changed, to check: %d (vspice --check-model on the original lists them)\n", len(rep.checks))
+	if len(rep.checks) > 0 {
+		fmt.sbprintf(
+			&b, "* Not changed, to check: %d (vspice --check-model on the original lists them)\n", len(rep.checks),
+		)
+	}
 	strings.write_string(&b, "*\n")
 	return strings.to_string(b)
 }

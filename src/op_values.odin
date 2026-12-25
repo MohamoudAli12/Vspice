@@ -91,7 +91,10 @@ op_value_rows :: proc(r: ^Run, k: int, out: ^[dynamic]Meas_Row) -> bool {
 	n := len(out)
 	for o in r.op_values {
 		if o.plot != k do continue
-		append(out, Meas_Row{name = o.expr, measure = "current" if len(o.net) == 0 else "temperature" if o.unit == DEG_C else "voltage", result = fmt_eng(o.value, o.unit, 5), analysis = p.name})
+		append(out, Meas_Row{
+			name = o.expr, measure = "current" if len(o.net) == 0 else "temperature" if o.unit == DEG_C else "voltage",
+			result = fmt_eng(o.value, o.unit, 5), analysis = p.name,
+		})
 	}
 	if len(out) == n do return false
 	for v in p.vecs {
@@ -160,7 +163,10 @@ draw_op_values :: proc(d: ^Doc, v: View, ni: ^Net_Info) {
 		y := fr.y + (fr.h - sz) / 2
 		right, left := Rect{fr.x + fr.w + 4, y, w, sz}, Rect{fr.x - w - 4, y, w, sz}
 		to_left := flag_shown(f).rot == 2
-		append(&spots, left if to_left else right, Rect{fr.x, fr.y - sz - 2, w, sz}, Rect{fr.x, fr.y + fr.h + 2, w, sz}, right if to_left else left)
+		append(
+			&spots, left if to_left else right, Rect{fr.x, fr.y - sz - 2, w, sz}, Rect{fr.x, fr.y + fr.h + 2, w, sz},
+			right if to_left else left,
+		)
 		place_label(v, &taken, &labels, spots[:], {s = t, col = th.s_op_value})
 	}
 	for name, n in ni.names {
@@ -176,14 +182,18 @@ draw_op_values :: proc(d: ^Doc, v: View, ni: ^Net_Info) {
 			a, b := to_scr(v, pf(wr.a)), to_scr(v, pf(wr.b))
 			for at in ([]f32{0.5, 0.25, 0.75}) {
 				c := a + (b - a) * at
-				if wr.a.y == wr.b.y do append(&spots, Rect{c.x - w / 2, c.y - sz - 3, w, sz}, Rect{c.x - w / 2, c.y + 3, w, sz})
-				else do append(&spots, Rect{c.x + 4, c.y - sz / 2, w, sz}, Rect{c.x - w - 4, c.y - sz / 2, w, sz})
+				if wr.a.y == wr.b.y {
+					append(&spots, Rect{c.x - w / 2, c.y - sz - 3, w, sz}, Rect{c.x - w / 2, c.y + 3, w, sz})
+				} else do append(&spots, Rect{c.x + 4, c.y - sz / 2, w, sz}, Rect{c.x - w - 4, c.y - sz / 2, w, sz})
 			}
 		}
 		// pins that touch, without a wire
 		if len(wires) == 0 do for pr in pins do if ni.pin_net[pr.comp][pr.pin] == n {
 			p := to_scr(v, pf(pr.p))
-			append(&spots, Rect{p.x + 4, p.y - sz - 2, w, sz}, Rect{p.x + 4, p.y + 2, w, sz}, Rect{p.x - w - 4, p.y - sz - 2, w, sz}, Rect{p.x - w - 4, p.y + 2, w, sz})
+			append(
+				&spots, Rect{p.x + 4, p.y - sz - 2, w, sz}, Rect{p.x + 4, p.y + 2, w, sz},
+				Rect{p.x - w - 4, p.y - sz - 2, w, sz}, Rect{p.x - w - 4, p.y + 2, w, sz},
+			)
 			break
 		}
 		place_label(v, &taken, &labels, spots[:], {s = t, col = th.s_op_value})
@@ -219,7 +229,10 @@ draw_op_values :: proc(d: ^Doc, v: View, ni: ^Net_Info) {
 				append(&spots, Rect{x, y1 + 2, w, sz}, Rect{x, y0 - sz - 2, w, sz}, Rect{t.x + t.w + 6, t.y, w, sz})
 			}
 			m := (a + b) / 2
-			append(&spots, Rect{a.x - w - 6, m.y - sz / 2, w, sz}, Rect{b.x + 6, m.y - sz / 2, w, sz}, Rect{m.x - w / 2, b.y + 4, w, sz}, Rect{m.x - w / 2, a.y - sz - 4, w, sz})
+			append(
+				&spots, Rect{a.x - w - 6, m.y - sz / 2, w, sz}, Rect{b.x + 6, m.y - sz / 2, w, sz},
+				Rect{m.x - w / 2, b.y + 4, w, sz}, Rect{m.x - w / 2, a.y - sz - 4, w, sz},
+			)
 		} else {
 			if i == 0 do continue // a gate, a thermal pin: nothing flows
 			// the side of the part the pin is on: the one it is nearest to
@@ -230,11 +243,21 @@ draw_op_values :: proc(d: ^Doc, v: View, ni: ^Net_Info) {
 			if into.x != 0 {
 				x := p.x - w - 4 if into.x > 0 else p.x + 4
 				append(&spots, Rect{x, p.y - sz - 3, w, sz}, Rect{x, p.y + 3, w, sz})
-				for k in 1 ..= 2 do append(&spots, Rect{x - into.x * f32(k) * w, p.y - sz - 3, w, sz}, Rect{x - into.x * f32(k) * w, p.y + 3, w, sz})
+				for k in 1 ..= 2 {
+					append(
+						&spots, Rect{x - into.x * f32(k) * w, p.y - sz - 3, w, sz},
+						Rect{x - into.x * f32(k) * w, p.y + 3, w, sz},
+					)
+				}
 			} else {
 				y := p.y - sz - 3 if into.y > 0 else p.y + 3
 				append(&spots, Rect{p.x + 5, y, w, sz}, Rect{p.x - w - 5, y, w, sz})
-				for k in 1 ..= 2 do append(&spots, Rect{p.x + 5, y - into.y * f32(k) * (sz + 3), w, sz}, Rect{p.x - w - 5, y - into.y * f32(k) * (sz + 3), w, sz})
+				for k in 1 ..= 2 {
+					append(
+						&spots, Rect{p.x + 5, y - into.y * f32(k) * (sz + 3), w, sz},
+						Rect{p.x - w - 5, y - into.y * f32(k) * (sz + 3), w, sz},
+					)
+				}
 			}
 		}
 		if i != 0 do l.arrow = into if i > 0 else -into

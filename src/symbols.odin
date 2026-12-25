@@ -90,7 +90,8 @@ Symbol :: struct {
 	ref_at:   [2]f32,
 	value_at: [2]f32,
 	has_ref_at, has_value_at: bool,
-	stub:     bool, // from the symbol index: name, desc, category, prefix, key, value and kind only (symbol_ready reads the rest)
+	// from the symbol index: name, desc, category, prefix, key, value and kind only (symbol_ready reads the rest)
+	stub:     bool,
 	src_at:   [2]int, // where its map is in source (offset, length)
 	pin_count: int, // a stub's number of pins (its pins are read with the rest)
 	lo, hi:   [2]f32, // bounds (unrotated)
@@ -291,7 +292,10 @@ symbol_from_edn :: proc(m: Edn, src, ctx_in: string) -> (s: Symbol, ok: bool) {
 		if e, ok := enum_from_name(names, v.s); ok && (v.kind == .Keyword || v.kind == .String) do return e
 		choices := make([dynamic]string, context.temp_allocator)
 		for n in names do append(&choices, tcat(":", n))
-		config_error(fmt.tprintf("%s: :%s %s is not one of %s", ctx, k, edn_to_string(v), strings.join(choices[:], " ", context.temp_allocator)))
+		config_error(fmt.tprintf(
+			"%s: :%s %s is not one of %s", ctx, k, edn_to_string(v),
+			strings.join(choices[:], " ", context.temp_allocator),
+		))
 		return base_val
 	}
 	s.editor = keyword(m, "editor", VALUE_EDITOR_NAMES, s.editor, ctx)
@@ -344,7 +348,11 @@ symbol_from_edn :: proc(m: Edn, src, ctx_in: string) -> (s: Symbol, ok: bool) {
 	if base != nil && !edn_has(m, "pins") do append(&pins, ..base.pins)
 	if pv, has := edn_get(m, "pins"); has && edn_is_coll(pv) {
 		for p in pv.items {
-			pd := Pin_Def{name = strings.clone(edn_str(p, "name")), cur = strings.clone(edn_str(p, "cur")), element = strings.clone(edn_str(p, "element")), optional = edn_bool(p, "optional"), unit = strings.clone(edn_str(p, "unit"))}
+			pd := Pin_Def{
+				name = strings.clone(edn_str(p, "name")), cur = strings.clone(edn_str(p, "cur")),
+				element = strings.clone(edn_str(p, "element")), optional = edn_bool(p, "optional"),
+				unit = strings.clone(edn_str(p, "unit")),
+			}
 			a, aok := at(p, "at")
 			if !aok {
 				config_error(tcat(ctx, ": pin without :at [x y]"))
@@ -384,7 +392,9 @@ symbol_from_edn :: proc(m: Edn, src, ctx_in: string) -> (s: Symbol, ok: bool) {
 					k += 1
 					c, cok := parse_color(g.items[k].s)
 					if cok do color = c
-					else do config_error(tcat(ctx, ": :color \"", g.items[k].s, "\" is not a colour. Correct: \"#FF7043\""))
+					else {
+						config_error(tcat(ctx, ": :color \"", g.items[k].s, "\" is not a colour. Correct: \"#FF7043\""))
+					}
 					continue
 				}
 				if it.kind == .Keyword && it.s == "phase-on" do phase = .On
@@ -604,7 +614,9 @@ symbol_file_put :: proc(path, head: string, names, texts: []string) -> string {
 		for k < len(lines) && strings.has_prefix(strings.trim_left_space(lines[k]), ";") do k += 1
 		if k > 0 do comments = tcat(strings.join(lines[:k], "\n", context.temp_allocator), "\n")
 		v, err := edn_parse(old, context.temp_allocator)
-		if len(err) == 0 && !edn_is_coll(v) && !is_blank(strings.join(lines[k:], "", context.temp_allocator)) do err = "expected a vector of symbol maps"
+		if len(err) == 0 && !edn_is_coll(v) && !is_blank(strings.join(lines[k:], "", context.temp_allocator)) {
+			err = "expected a vector of symbol maps"
+		}
 		if len(err) > 0 do return tcat(path, ": ", err, ": correct it first (its symbols would be lost)")
 		for m in v.items {
 			if replacing[edn_str(m, "name")] do continue

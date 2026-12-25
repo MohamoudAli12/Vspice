@@ -57,16 +57,24 @@ diode_check :: proc(sh: ^Datasheet, lib: string, work: string) -> [dynamic]Check
 			vf := pn_vf(&m.pn, i_max, tj)
 			pt := Point{m, tj}
 			part := fmt.tprintf("X1 a 0 %s TJ=%s", name, v(tj))
-			out := bench_run(sim.def, sim.dir, lib, {"VA a 0 0", part, fmt.tprintf(".dc VA 0 %s %s", v(vf), v(vf / N))}, {"I(VA)"})
+			out := bench_run(
+				sim.def, sim.dir, lib, {"VA a 0 0", part, fmt.tprintf(".dc VA 0 %s %s", v(vf), v(vf / N))}, {"I(VA)"},
+			)
 			check_sweep(&rows, sim.def.name, fmt.tprintf("forward %s °C", v(tj)), out, -1, &pt, current, 1e-3)
-			out = bench_run(sim.def, sim.dir, lib, {"VA a 0 0", part, fmt.tprintf(".dc VA 0 %s %s", v(-vr_max), v(-vr_max / N))}, {"I(VA)"})
+			out = bench_run(
+				sim.def, sim.dir, lib, {"VA a 0 0", part, fmt.tprintf(".dc VA 0 %s %s", v(-vr_max), v(-vr_max / N))},
+				{"I(VA)"},
+			)
 			check_sweep(&rows, sim.def.name, fmt.tprintf("reverse %s °C", v(tj)), out, -1, &pt, current, 1e-3)
 		}
 		if m.cjo > 0 {
 			worst := 0.0
 			last: Bench_Out
 			for vr in ([]f64{0, 0.2 * vr_max, 0.8 * vr_max}) {
-				last = bench_run(sim.def, sim.dir, lib, {fmt.tprintf("VA a 0 DC %s AC 1", v(-vr)), tcat("X1 a 0 ", name), ".ac lin 1 1e6 1e6"}, {"I(VA)"})
+				last = bench_run(
+					sim.def, sim.dir, lib,
+					{fmt.tprintf("VA a 0 DC %s AC 1", v(-vr)), tcat("X1 a 0 ", name), ".ac lin 1 1e6 1e6"}, {"I(VA)"},
+				)
 				if len(last.err) > 0 || last.ims[0] == nil || len(last.ims[0]) == 0 do break
 				// (at 0 V the diffusion capacitance too: TT·dI/dV)
 				want := junction_c(m.cjo, m.vj, m.m, vr)
@@ -89,15 +97,29 @@ diode_check :: proc(sh: ^Datasheet, lib: string, work: string) -> [dynamic]Check
 		if m.bv > 0 {
 			// (from its voltage on, the current e times as large every 26 mV)
 			pt := Point{m, T_REF}
-			out := bench_run(sim.def, sim.dir, lib, {"VA a 0 0", tcat("X1 a 0 ", name), fmt.tprintf(".dc VA %s %s -0.01", v(-m.bv), v(-m.bv - 0.1))}, {"I(VA)"})
+			out := bench_run(
+				sim.def, sim.dir, lib,
+				{"VA a 0 0", tcat("X1 a 0 ", name), fmt.tprintf(".dc VA %s %s -0.01", v(-m.bv), v(-m.bv - 0.1))},
+				{"I(VA)"},
+			)
 			check_sweep(&rows, sim.def.name, "breakdown", out, -1, &pt, current)
 		}
 		if m.nth > 0 {
 			th := tcat(name, "_TH")
 			vf := pn_vf(&m.pn, i_max, t_hot)
 			pt := Point{m, t_hot}
-			out := bench_run(sim.def, sim.dir, lib, {"VA a 0 0", tcat("X1 a 0 tj 0 ", th), tcat("VTJ tj 0 ", v(t_hot)), fmt.tprintf(".dc VA %s %s %s", v(-vf), v(vf), v(vf / N))}, {"I(VA)"})
-			check_sweep(&rows, sim.def.name, fmt.tprintf("%s held at %s °C", "self-heating,", v(t_hot)), out, -1, &pt, current, 1e-3)
+			out := bench_run(
+				sim.def, sim.dir, lib,
+				{
+					"VA a 0 0", tcat("X1 a 0 tj 0 ", th), tcat("VTJ tj 0 ", v(t_hot)),
+					fmt.tprintf(".dc VA %s %s %s", v(-vf), v(vf), v(vf / N)),
+				},
+				{"I(VA)"},
+			)
+			check_sweep(
+				&rows, sim.def.name, fmt.tprintf("%s held at %s °C", "self-heating,", v(t_hot)), out, -1, &pt, current,
+				1e-3,
+			)
 			Load :: struct {
 				m:        ^Diode_Model,
 				th:       string,

@@ -88,5 +88,6 @@ in_view :: proc(v: View, lo, hi: [2]f32, chars := 0) -> bool {
 	if pdf_out != nil do return true
 	a, b := to_sch(v, {v.r.x, v.r.y}), to_sch(v, {v.r.x + v.r.w, v.r.y + v.r.h})
 	m := 64 + f32(chars + 2) * S.text_size * 1.3
-	return min(lo.x, hi.x) - m <= b.x && max(lo.x, hi.x) + m >= a.x && min(lo.y, hi.y) - m <= b.y && max(lo.y, hi.y) + m >= a.y
+	return min(lo.x, hi.x) - m <= b.x && max(lo.x, hi.x) + m >= a.x && min(lo.y, hi.y) - m <= b.y &&
+		max(lo.y, hi.y) + m >= a.y
 }

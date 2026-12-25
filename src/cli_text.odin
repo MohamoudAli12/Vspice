@@ -55,7 +55,11 @@ cli_import_model :: proc(args: []string) {
 	device := device_file(file, text)
 	if device && check {
 		if lua_module_file(file, text) {
-			fmt.printfln("no problems found: %s is a Lua module (blocks require it as \"%s\"), checked with the blocks that require it", base_name(file), stem_name(file))
+			fmt.printfln(
+				"no problems found: %s is a Lua module (blocks require it as \"%s\"), checked with the blocks that " +
+				"require it",
+				base_name(file), stem_name(file),
+			)
 			return
 		}
 		k := device_kind_of_text(text)
@@ -71,7 +75,9 @@ cli_import_model :: proc(args: []string) {
 		return
 	}
 	if !device && is_circuit_netlist(text) {
-		cli_fail(EXIT_PROBLEMS, "not-a-library", fmt.tprintf("%s is a circuit, not a model library: open it (vspice %s) or run it (vspice --run %s)", file, file, file))
+		cli_fail(EXIT_PROBLEMS, "not-a-library", fmt.tprintf(
+			"%s is a circuit, not a model library: open it (vspice %s) or run it (vspice --run %s)", file, file, file,
+		))
 	}
 	rep: Repair_Report
 	if !device do _, rep = model_repair(text, import_dest(file))
@@ -85,7 +91,10 @@ cli_import_model :: proc(args: []string) {
 	}
 	if len(rep.fixes) > 0 && !repair && !as_is {
 		fmt.println(repair_report_text(&rep))
-		cli_fail(EXIT_PROBLEMS, "faults", fmt.tprintf("%s has %d fault(s) Vspice can repair: import it again with --repair (only the copy is changed) or --as-is", file, len(rep.fixes)))
+		cli_fail(EXIT_PROBLEMS, "faults", fmt.tprintf(
+			"%s has %d fault(s) Vspice can repair: import it again with --repair (only the copy is changed) or --as-is",
+			file, len(rep.fixes),
+		))
 	}
 	res, imported := import_model_file(file, repair)
 	if !imported do cli_fail(EXIT_PROBLEMS, "import", res.message)
@@ -98,10 +107,22 @@ cli_import_model :: proc(args: []string) {
 		if len(bad) > 0 do cli_fail(EXIT_PROBLEMS, "lua", bad)
 		return
 	}
-	if res.repaired > 0 do fmt.printfln("repaired %d fault(s) in the copy (vspice --check-model %s lists them)", res.repaired, file)
+	if res.repaired > 0 {
+		fmt.printfln("repaired %d fault(s) in the copy (vspice --check-model %s lists them)", res.repaired, file)
+	}
 	if c := import_clashes_text(&res); len(c) > 0 do fmt.println(c)
-	if res.renamed > 0 do fmt.printfln("named %d subcircuit(s) and model(s) used inside its parts after the file (\"%s<name>\"): other libraries use the same names", res.renamed, res.prefix)
-	if len(rep.checks) > 0 do fmt.printfln("%d thing(s) to check yourself, not changed (vspice --check-model %s lists them)", len(rep.checks), file)
+	if res.renamed > 0 {
+		fmt.printfln(
+			"named %d subcircuit(s) and model(s) used inside its parts after the file (\"%s<name>\"): other " +
+			"libraries use the same names",
+			res.renamed, res.prefix,
+		)
+	}
+	if len(rep.checks) > 0 {
+		fmt.printfln(
+			"%d thing(s) to check yourself, not changed (vspice --check-model %s lists them)", len(rep.checks), file,
+		)
+	}
 	for n in res.symbols do fmt.println("symbol  ", n)
 	for n in res.models do fmt.println("model   ", n)
 }
@@ -124,8 +145,9 @@ cli_import_many :: proc(files: []string, repair, as_is: bool) {
 		}
 		done += 1
 		symbols_made += len(res.symbols)
-		if len(res.module) > 0 do fmt.printfln("imported      %s: a Lua module (blocks require it as \"%s\")", file, res.module)
-		else do fmt.printfln("imported      %s: %d symbol(s), %d model(s)", file, len(res.symbols), len(res.models))
+		if len(res.module) > 0 {
+			fmt.printfln("imported      %s: a Lua module (blocks require it as \"%s\")", file, res.module)
+		} else do fmt.printfln("imported      %s: %d symbol(s), %d model(s)", file, len(res.symbols), len(res.models))
 	}
 	if e := import_batch_write(&batch); len(e) > 0 do cli_fail(EXIT_FILE, "write", e)
 	fmt.printfln("%d file(s) imported (%d symbol(s)), %d not", done, symbols_made, failed)
@@ -146,9 +168,15 @@ cli_embed :: proc(args: []string) {
 	sch := cli_load(p)
 	differing := embedded_differing(&sch, sch_models(&sch, cli_sim(&sch, args), dir_of(p)), dir_of(p))
 	if update {
-		for n in differing do for u in embedded_use_library(&sch, n.name, dir_of(p), n.lib) do fmt.printfln("updated  %s (the library's version)", u)
+		for n in differing {
+			for u in embedded_use_library(&sch, n.name, dir_of(p), n.lib) {
+				fmt.printfln("updated  %s (the library's version)", u)
+			}
+		}
 	} else {
-		for n in differing do fmt.printfln("differs  %s: the library here has another version (--update uses it)", copy_ref_text(n))
+		for n in differing {
+			fmt.printfln("differs  %s: the library here has another version (--update uses it)", copy_ref_text(n))
+		}
 	}
 	sch_embed(&sch, dir_of(p))
 	if !write_edn(p, sch_to_edn(&sch)) do cli_fail(EXIT_FILE, "write", tcat("cannot write ", p))
@@ -176,7 +204,11 @@ cli_datasheet :: proc(args: []string) {
 	if ci < 0 do cli_fail(EXIT_PROBLEMS, "not-found", tcat("no part ", args[2]))
 	c := &sch.comps[ci]
 	ds, from_model := comp_datasheet(c)
-	if len(ds) == 0 do cli_fail(EXIT_PROBLEMS, "no-datasheet", tcat(c.ref, " has no datasheet (give one: --set ", args[1], " ", c.ref, ".datasheet=<file or link>)"))
+	if len(ds) == 0 {
+		cli_fail(EXIT_PROBLEMS, "no-datasheet", tcat(
+			c.ref, " has no datasheet (give one: --set ", args[1], " ", c.ref, ".datasheet=<file or link>)",
+		))
+	}
 	target, url := datasheet_target(ds, "" if from_model else dir_of(p))
 	em_begin()
 	em_map()
@@ -227,7 +259,9 @@ cli_model_info :: proc(args: []string) {
 		fields[a[:eq]] = a[eq + 1:]
 	}
 	if forget && len(fields) > 0 do cli_usage(tcat(USE, "   (--forget or fields, not both)"))
-	if catalog_find(args[1]) == nil do cli_fail(EXIT_PROBLEMS, "not-found", tcat("no model ", args[1], " in the libraries (vspice --list models)"))
+	if catalog_find(args[1]) == nil {
+		cli_fail(EXIT_PROBLEMS, "not-found", tcat("no model ", args[1], " in the libraries (vspice --list models)"))
+	}
 	if forget {
 		if e := model_info_put(args[1], {}); len(e) > 0 do cli_fail(EXIT_FILE, "write", e)
 	} else if len(fields) > 0 {
@@ -249,7 +283,11 @@ cli_import_asc :: proc(args: []string) {
 
 // --set-program <simulator> <path>: the program a simulator runs, as Simulate › Simulators… sets it.
 cli_set_program :: proc(args: []string) {
-	if len(args) < 3 do cli_usage("usage: vspice --set-program <simulator> <path>   e.g. vspice --set-program vacask /opt/vacask/bin/vacask")
+	if len(args) < 3 {
+		cli_usage(
+			"usage: vspice --set-program <simulator> <path>   e.g. vspice --set-program vacask /opt/vacask/bin/vacask",
+		)
+	}
 	if e := settings_set_program(args[1], args[2]); len(e) > 0 do cli_fail(EXIT_PROBLEMS, "settings", e)
 	p, found := find_program(args[2])
 	fmt.printfln("%s runs %s (%s), saved in %s", args[1], args[2], p if found else "not found", settings_path)

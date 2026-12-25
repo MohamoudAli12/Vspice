@@ -53,7 +53,9 @@ gap :: proc(g: ^Gen, need: bool) {
 	case 1: strings.write_string(&g.b, " ,\t")
 	case 2:
 		g.n += 1
-		c := fmt.aprintf("; c%d %s", g.n, pick(g, {"", "note", "µ Ω", "a \"quoted\" [bracket"}), allocator = context.temp_allocator)
+		c := fmt.aprintf(
+			"; c%d %s", g.n, pick(g, {"", "note", "µ Ω", "a \"quoted\" [bracket"}), allocator = context.temp_allocator,
+		)
 		append(&g.comments, strings.trim_space(c))
 		strings.write_string(&g.b, pick(g, {" ", "\n", ""}))
 		strings.write_string(&g.b, c)
@@ -70,9 +72,19 @@ atom :: proc(g: ^Gen) {
 	case 0: strings.write_string(&g.b, pick(g, {"0", "-7", "42", "1234567", "-0"}))
 	case 1: strings.write_string(&g.b, pick(g, {"0.5", "-1.25", "3.14159", "1e-12", "6.02E23", "100.0", "0.000217"}))
 	case 2: strings.write_string(&g.b, pick(g, {":k", ":kind", ":value-offset", ":a.b/c", ":x-1"}))
-	case 3: strings.write_string(&g.b, pick(g, {"nil", "true", "false", "sym", "+", "-", "a/b", "##Inf", "##-Inf", "##NaN"}))
+	case 3:
+		strings.write_string(
+			&g.b, pick(g, {"nil", "true", "false", "sym", "+", "-", "a/b", "##Inf", "##-Inf", "##NaN"}),
+		)
 	case 4: strings.write_string(&g.b, pick(g, {`\a`, `\space`, `\newline`, `\(`, `\]`, `\µ`, `\"`}))
-	case 5: strings.write_string(&g.b, pick(g, {`""`, `"x"`, `"a b c"`, `"q\"uote"`, `"back\\slash"`, `"tab\there"`, `"µΩ√ é 😀"`, `"(not [a { coll"`, `"; not a comment"`}))
+	case 5:
+		strings.write_string(&g.b, pick(
+			g,
+			{
+				`""`, `"x"`, `"a b c"`, `"q\"uote"`, `"back\\slash"`, `"tab\there"`, `"µΩ√ é 😀"`, `"(not [a { coll"`,
+				`"; not a comment"`,
+			},
+		))
 	case 6:
 		// a string over several lines
 		strings.write_string(&g.b, "\"")
@@ -126,7 +138,12 @@ value :: proc(g: ^Gen, depth: int) {
 			strings.write_string(&g.b, "{")
 			for i in 0 ..< rnd(g, 7) {
 				if i > 0 do gap(g, true)
-				strings.write_string(&g.b, pick(g, {":symbol", ":ref", ":value", ":at", ":rot", ":lib", ":name", "\"key\"", ":k"}) if rnd(g, 8) > 0 else "[1 2]")
+				strings.write_string(
+					&g.b,
+					pick(
+						g, {":symbol", ":ref", ":value", ":at", ":rot", ":lib", ":name", "\"key\"", ":k"},
+					) if rnd(g, 8) > 0 else "[1 2]",
+				)
 				gap(g, true)
 				value(g, depth - 1)
 			}
@@ -187,7 +204,12 @@ edn_pretty_fuzz :: proc(t: ^testing.T) {
 		width := widths[seed % 4]
 		if why := pretty_fault(text, width, g.comments[:], g.long || width < 80); len(why) > 0 {
 			fails += 1
-			if fails <= 5 do testing.expectf(t, false, "seed %d, width %d: %s\n--- in:\n%s\n--- out:\n%s", seed, width, why, text, C.edn_pretty(text, width))
+			if fails <= 5 {
+				testing.expectf(
+					t, false, "seed %d, width %d: %s\n--- in:\n%s\n--- out:\n%s", seed, width, why, text,
+					C.edn_pretty(text, width),
+				)
+			}
 		}
 		// narrow: still the same values, nothing lost, stable
 		if why := pretty_fault(text, 10 + seed % 30, g.comments[:], true); len(why) > 0 {
@@ -251,5 +273,7 @@ edn_pretty_cases :: proc(t: ^testing.T) {
 		testing.expectf(t, ok && got == c.want, "%q at %d:\n%s\nwanted:\n%s", c.text, c.width, got, c.want)
 	}
 	// not EDN: as it is
-	for bad in ([]string{"[1 2", "{:a 1]", "\"open", "]", "#_", "#_ ]"}) do testing.expect_value(t, C.edn_pretty(bad), bad)
+	for bad in ([]string{"[1 2", "{:a 1]", "\"open", "]", "#_", "#_ ]"}) {
+		testing.expect_value(t, C.edn_pretty(bad), bad)
+	}
 }

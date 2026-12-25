@@ -54,7 +54,8 @@ Editor_Def :: struct {
 editor_def :: proc(k: Editor_Kind) -> Editor_Def {
 	switch k {
 	case .Symbol: return {"the symbol editor", symed_use, symed_title, symed_tip, symed_draw, symed_save, symed_close}
-	case .Datasheet: return {"the datasheet model editor", dsed_use, dsed_title, dsed_tip, dsed_draw, dsed_save, dsed_close}
+	case .Datasheet:
+		return {"the datasheet model editor", dsed_use, dsed_title, dsed_tip, dsed_draw, dsed_save, dsed_close}
 	}
 	return {}
 }
@@ -137,7 +138,9 @@ editor_tab_free :: proc(t: ^Editor_Tab) {
 }
 
 // A button in an editor's bar, from its left or its right end.
-bar_button :: proc(r: ^Rect, id, label: string, right := false, enabled := true, tip := "", col: Color = {}, selected := false) -> bool {
+bar_button :: proc(
+	r: ^Rect, id, label: string, right := false, enabled := true, tip := "", col: Color = {}, selected := false,
+) -> bool {
 	w := text_w(label) + 24
 	b := cut_right(r, w) if right else cut_left(r, w)
 	return tool_button(id, r_inset(b, 3), label, enabled, selected, tip, col)

@@ -40,7 +40,9 @@ pdf_writer :: proc(t: ^testing.T) {
 	testing.expectf(t, len(m) == 2 && m[0] == "  ab" && m[1] == "cdef", "mono: %v", m)
 	// a word longer than the line is cut where it fills it
 	long := C.wrap_text("abcdefghij", C.text_w("abcd", 10) + 0.1, 10)
-	testing.expectf(t, len(long) >= 2 && strings.concatenate(long, context.temp_allocator) == "abcdefghij", "long word: %v", long)
+	testing.expectf(
+		t, len(long) >= 2 && strings.concatenate(long, context.temp_allocator) == "abcdefghij", "long word: %v", long,
+	)
 
 	C.draw_text("µs (Ω)", 40, 40, {0, 0, 0, 255}, 10)
 	C.fill({10, 10, 20, 20}, {255, 0, 0, 128})
@@ -50,14 +52,22 @@ pdf_writer :: proc(t: ^testing.T) {
 	testing.expect(t, strings.has_suffix(data, "%%EOF\n"))
 	testing.expect(t, strings.contains(data, "/GA502"), "half-transparent fill: an ExtGState")
 	// every entry of the cross-reference table starts its object
-	start, _ := strconv.parse_int(strings.trim_space(data[strings.last_index(data, "startxref") + 9:strings.last_index(data, "%%EOF")]))
+	start, _ := strconv.parse_int(
+		strings.trim_space(data[strings.last_index(data, "startxref") + 9:strings.last_index(data, "%%EOF")]),
+	)
 	xref := data[start:]
 	testing.expect(t, strings.has_prefix(xref, "xref\n"))
 	n := 0
 	for l, i in strings.split_lines(xref[5:strings.index(xref, "trailer")], context.temp_allocator) {
 		if i == 0 || len(l) < 18 || strings.has_suffix(strings.trim_space(l), "f") do continue
 		off, _ := strconv.parse_int(l[:10])
-		testing.expectf(t, strings.has_prefix(data[off:], C.tcat(strconv.itoa(make([]u8, 20, context.temp_allocator), n + 1), " 0 obj")), "object %d at %d", n + 1, off)
+		testing.expectf(
+			t,
+			strings.has_prefix(
+				data[off:], C.tcat(strconv.itoa(make([]u8, 20, context.temp_allocator), n + 1), " 0 obj"),
+			),
+			"object %d at %d", n + 1, off,
+		)
 		n += 1
 	}
 	testing.expect(t, n == 9, "seven objects and a page with its content")

@@ -140,7 +140,9 @@ value_without_unit :: proc(value, unit: string) -> string {
 // waveform as it is.
 value_with_unit :: proc(value, unit: string) -> string {
 	t := value_without_unit(value, unit)
-	if _, ok := parse_eng(t); len(unit) > 0 && (ok || strings.has_prefix(t, "{") && strings.has_suffix(t, "}")) do return tcat(t, " ", unit)
+	if _, ok := parse_eng(t); len(unit) > 0 && (ok || strings.has_prefix(t, "{") && strings.has_suffix(t, "}")) {
+		return tcat(t, " ", unit)
+	}
 	return value
 }
 
@@ -148,12 +150,15 @@ value_with_unit :: proc(value, unit: string) -> string {
 fmt_eng :: proc(v: f64, unit := "", digits := 4, allocator := context.temp_allocator) -> string {
 	if math.is_nan(v) do return "NaN"
 	if math.is_inf(v) do return "inf" if v > 0 else "-inf" // (∞ is not in every font)
-	if v == 0 do return fmt.aprintf("0 %s", unit, allocator = allocator) if len(unit) > 0 else strings.clone("0", allocator)
+	if v == 0 {
+		return fmt.aprintf("0 %s", unit, allocator = allocator) if len(unit) > 0 else strings.clone("0", allocator)
+	}
 	a := abs(v)
 	e := int(math.floor(math.log10(a) / 3))
 	e = clamp(e, -6, 4)
 	// dB, dBV, dBA, °, °C, %: no prefix. A slope of them (dB/Hz, °/Hz) is an ordinary unit and has one.
-	log_unit := (strings.has_prefix(unit, "dB") || unit == "°" || unit == DEG_C || unit == "%") && !strings.contains(unit, "/") && !strings.contains(unit, "·")
+	log_unit := (strings.has_prefix(unit, "dB") || unit == "°" || unit == DEG_C || unit == "%") &&
+		!strings.contains(unit, "/") && !strings.contains(unit, "·")
 	if log_unit do e = 0
 	m := v / math.pow(10, f64(e * 3))
 	am := abs(m)
@@ -495,7 +500,9 @@ sh_quote :: proc(s: string) -> string {
 }
 
 // Directory listing: (dirs, files) sorted, names only; exts empty = all files.
-list_dir :: proc(dir: string, exts: []string, show_hidden := false, follow_links := false) -> (dirs: [dynamic]string, files: [dynamic]string) {
+list_dir :: proc(
+	dir: string, exts: []string, show_hidden := false, follow_links := false,
+) -> (dirs: [dynamic]string, files: [dynamic]string) {
 	dirs = make([dynamic]string, context.temp_allocator)
 	files = make([dynamic]string, context.temp_allocator)
 	infos, err := os.read_directory_by_path(dir, -1, context.temp_allocator)

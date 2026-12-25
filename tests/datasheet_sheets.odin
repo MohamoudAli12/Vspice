@@ -21,7 +21,9 @@ import C "../src"
 // Datasheets made from a known model, for the tests of each device's fit.
 
 // A curve of the sheet as the model m of its device draws it.
-add_curve :: proc(s: ^C.Datasheet, m: ^$T, kind: C.Curve_Kind, xs: []f64, conds: [C.Sheet_Cond]f64, normalized := false) {
+add_curve :: proc(
+	s: ^C.Datasheet, m: ^$T, kind: C.Curve_Kind, xs: []f64, conds: [C.Sheet_Cond]f64, normalized := false,
+) {
 	s.model = m^
 	c := C.Curve{kind = kind, cond = conds, normalized = normalized}
 	for x in xs do append(&c.points, [2]f64{x, C.device_def(s.device).curve_y(s, &c, x)})

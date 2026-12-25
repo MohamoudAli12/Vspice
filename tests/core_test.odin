@@ -54,7 +54,10 @@ numbers :: proc(t: ^testing.T) {
 	cases := [?]struct {
 		s: string,
 		v: f64,
-	}{{"4.7u", 4.7e-6}, {"1k", 1e3}, {"1meg", 1e6}, {"1Meg", 1e6}, {"2M", 2e-3}, {"10m", 10e-3}, {"33n", 33e-9}, {"1e-3", 1e-3}, {"100p", 100e-12}, {"2.2uF", 2.2e-6}}
+	}{
+		{"4.7u", 4.7e-6}, {"1k", 1e3}, {"1meg", 1e6}, {"1Meg", 1e6}, {"2M", 2e-3}, {"10m", 10e-3}, {"33n", 33e-9},
+		{"1e-3", 1e-3}, {"100p", 100e-12}, {"2.2uF", 2.2e-6},
+	}
 	for c in cases {
 		v, ok := C.parse_eng(c.s)
 		testing.expectf(t, ok && near(v, c.v, 1e-12), "parse_eng(%q) = %v %v, want %v", c.s, v, ok, c.v)
@@ -360,8 +363,13 @@ symbol_edn_round_trip :: proc(t: ^testing.T) {
 		testing.expectf(t, len(err) == 0, "%s: %s", s.name, err)
 		s2, ok := C.symbol_from_edn(m, "test", s.name)
 		testing.expectf(t, ok, "%s does not read back", s.name)
-		testing.expectf(t, C.symbol_to_edn(&s2) == text, "%s changes when written again:\n%s\n%s", s.name, text, C.symbol_to_edn(&s2))
-		testing.expectf(t, len(s2.pins) == len(s.pins) && len(s2.gfx) == len(s.gfx), "%s: pins or graphics lost", s.name)
+		testing.expectf(
+			t, C.symbol_to_edn(&s2) == text, "%s changes when written again:\n%s\n%s", s.name, text,
+			C.symbol_to_edn(&s2),
+		)
+		testing.expectf(
+			t, len(s2.pins) == len(s.pins) && len(s2.gfx) == len(s.gfx), "%s: pins or graphics lost", s.name,
+		)
 	}
 }
 
@@ -414,7 +422,10 @@ fft_pane_setup_round_trip :: proc(t: ^testing.T) {
 	defer C.wave_free(&w)
 	C.wave_add_trace(&w, "V(out)", false)
 	C.wave_add_fft(&w, "V(in)")
-	testing.expect(t, w.panes[1].fft.window == C.S.w_fft_window && w.panes[1].fft.db == C.S.w_fft_db, "new pane ignores settings.edn")
+	testing.expect(
+		t, w.panes[1].fft.window == C.S.w_fft_window && w.panes[1].fft.db == C.S.w_fft_db,
+		"new pane ignores settings.edn",
+	)
 	w.panes[1].fft.window = C.fft_window_index("flat-top")
 	w.panes[1].fft.t0, w.panes[1].fft.t1 = 1e-6, 2e-6
 	C.wave_add_trace(&w, "V(a)", false) // a probe never lands in the spectrum pane
@@ -427,9 +438,14 @@ fft_pane_setup_round_trip :: proc(t: ^testing.T) {
 	testing.expectf(t, len(w2.panes) == 2 && w2.panes[1].fft != nil, "spectrum pane lost: %s", text)
 	if len(w2.panes) == 2 && w2.panes[1].fft != nil {
 		f := w2.panes[1].fft
-		testing.expect(t, f.window == C.fft_window_index("flat-top") && f.db && f.ax.log_x && f.t0 == 1e-6 && f.t1 == 2e-6, "spectrum settings lost")
+		testing.expect(
+			t, f.window == C.fft_window_index("flat-top") && f.db && f.ax.log_x && f.t0 == 1e-6 && f.t1 == 2e-6,
+			"spectrum settings lost",
+		)
 	}
-	testing.expectf(t, C.wave_save_setup(&w2) == text, "setup changes when saved again:\n%s\n%s", text, C.wave_save_setup(&w2))
+	testing.expectf(
+		t, C.wave_save_setup(&w2) == text, "setup changes when saved again:\n%s\n%s", text, C.wave_save_setup(&w2),
+	)
 }
 
 // Loading the library again (after a model import) frees the old entries and reads the same
@@ -449,7 +465,9 @@ D1 2 1 DZ
 		C.parse_lib(lib, .Library, "test.lib")
 		zd := C.lib_find("zd")
 		testing.expect(t, zd != nil && zd.subckt && zd.origin == .Library && zd.file == "test.lib")
-		if zd != nil do testing.expectf(t, len(zd.pins) == 2 && zd.pins[0] == "K" && zd.pins[1] == "A", "ZD pins %v", zd.pins)
+		if zd != nil {
+			testing.expectf(t, len(zd.pins) == 2 && zd.pins[0] == "K" && zd.pins[1] == "A", "ZD pins %v", zd.pins)
+		}
 		qx := C.lib_find("qx")
 		testing.expect(t, qx != nil && !qx.subckt && qx.model_type == "NPN")
 		d := C.lib_find("1n4148")
@@ -467,7 +485,8 @@ library_blocks_stay_in_their_file :: proc(t: ^testing.T) {
 	setup()
 	C.models_load()
 	defer C.models_load()
-	lib := ".SUBCKT TPSX A Y\nX1 A A Y AND2\n.ENDS\n.SUBCKT AND2 A B Y\nR1 A Y 1\n.ENDS\n.SUBCKT NOR9 A Y\nR1 A Y 1\n.ENDS\n"
+	lib := ".SUBCKT TPSX A Y\nX1 A A Y AND2\n.ENDS\n.SUBCKT AND2 A B Y\nR1 A Y 1\n.ENDS\n.SUBCKT NOR9 A Y\nR1 A Y 1\n" +
+		".ENDS\n"
 	C.parse_lib(lib, .Library, "/x/TPSX.lib")
 	tpsx := C.lib_find("tpsx")
 	testing.expect(t, tpsx != nil && tpsx.origin == .Library, "the part is found by its name")
@@ -475,11 +494,16 @@ library_blocks_stay_in_their_file :: proc(t: ^testing.T) {
 	testing.expect(t, and2 != nil && and2.origin == .Builtin, "a part's and2 is Vspice's gate")
 	testing.expect(t, C.lib_find("nor9") == nil, "a block nothing calls is no part")
 	own := C.model_lookup("AND2", nil, tpsx.file)
-	testing.expect(t, own != nil && own.origin == .Library && own.file == "/x/TPSX.lib", "the file's part finds its own AND2")
+	testing.expect(
+		t, own != nil && own.origin == .Library && own.file == "/x/TPSX.lib", "the file's part finds its own AND2",
+	)
 	// the copies a schematic saved: its own AND2 for TPSX, the gate's and2 from the library
 	s: C.Schematic
 	defer C.embedded_free(&s)
-	append(&s.embedded, C.Embedded_Model{name = strings.clone("and2"), from = strings.clone("TPSX.lib"), text = strings.clone(".SUBCKT AND2 A B Y\nR1 A Y 1\n.ENDS")})
+	append(&s.embedded, C.Embedded_Model{
+		name = strings.clone("and2"), from = strings.clone("TPSX.lib"),
+		text = strings.clone(".SUBCKT AND2 A B Y\nR1 A Y 1\n.ENDS"),
+	})
 	local := C.sch_models(&s, nil, "")
 	g := C.model_lookup("and2", local)
 	testing.expect(t, g != nil && g.origin == .Builtin, "a copy of the block is not the gate")
@@ -488,7 +512,10 @@ library_blocks_stay_in_their_file :: proc(t: ^testing.T) {
 	append(&s.comps, C.Comp{value = strings.clone("and2")})
 	C.sch_embed(&s, "")
 	for e in s.embedded do testing.expectf(t, e.from != "TPSX.lib", "after a save, still the block's copy: %v", e)
-	testing.expectf(t, len(s.embedded) > 0 && s.embedded[0].name == "and2" && s.embedded[0].from == "Vspice built-in", "after a save: %v", s.embedded)
+	testing.expectf(
+		t, len(s.embedded) > 0 && s.embedded[0].name == "and2" && s.embedded[0].from == "Vspice built-in",
+		"after a save: %v", s.embedded,
+	)
 }
 
 // A library's model of a name Vspice's models have too (Diodes' subcircuit BSS84 beside the
@@ -521,7 +548,10 @@ library_models_picked :: proc(t: ^testing.T) {
 	nl := C.netlist_build(&s, ng, "pick")
 	low := strings.to_lower(nl.text, context.temp_allocator)
 	testing.expectf(t, strings.contains(low, "\n.model bss84 pmos"), "the built-in model, by its name:\n%s", nl.text)
-	testing.expectf(t, strings.contains(low, "\n.subckt unit_diodes_mosfets__bss84 d g s"), "the library's, named after the file:\n%s", nl.text)
+	testing.expectf(
+		t, strings.contains(low, "\n.subckt unit_diodes_mosfets__bss84 d g s"),
+		"the library's, named after the file:\n%s", nl.text,
+	)
 	testing.expectf(t, strings.contains(low, " unit_diodes_mosfets__bss84\n"), "M2 calls it:\n%s", nl.text)
 
 	// saved: a copy for each, the library's for the parts that name it
@@ -540,12 +570,20 @@ library_models_picked :: proc(t: ^testing.T) {
 	C.models_load()
 	testing.expect(t, !C.p_channel_part(&s2, nil, "M2"), "the saved copy of the library's subcircuit")
 	nl2 := C.netlist_build(&s2, ng, "pick")
-	testing.expectf(t, strings.contains(strings.to_lower(nl2.text, context.temp_allocator), "\n.subckt unit_diodes_mosfets__bss84 d g s"), "the copy runs:\n%s", nl2.text)
+	testing.expectf(
+		t,
+		strings.contains(
+			strings.to_lower(nl2.text, context.temp_allocator), "\n.subckt unit_diodes_mosfets__bss84 d g s",
+		),
+		"the copy runs:\n%s", nl2.text,
+	)
 	// nor that: an error, never the built-in in its place
 	C.embedded_free(&s2)
 	nl3 := C.netlist_build(&s2, ng, "pick")
 	found := false
-	for e in nl3.errors do if strings.contains(e, "M2: model BSS84 of unit_Diodes_MOSFETs.lib not found") do found = true
+	for e in nl3.errors {
+		if strings.contains(e, "M2: model BSS84 of unit_Diodes_MOSFETs.lib not found") do found = true
+	}
 	testing.expectf(t, found, "M2's model missing: %v", nl3.errors)
 	// a value of another name typed: no longer the library's
 	C.comp_set_value(&s2.comps[1], "BSS138")
@@ -555,7 +593,10 @@ library_models_picked :: proc(t: ^testing.T) {
 	s3: C.Schematic
 	defer C.embedded_free(&s3)
 	append(&s3.comps, C.Comp{ref = strings.clone("M3"), value = strings.clone("BSS84")})
-	append(&s3.embedded, C.Embedded_Model{name = strings.clone("bss84"), from = strings.clone(LIB), text = strings.clone(".SUBCKT BSS84 D G S\nR1 D S 1\n.ENDS")})
+	append(&s3.embedded, C.Embedded_Model{
+		name = strings.clone("bss84"), from = strings.clone(LIB),
+		text = strings.clone(".SUBCKT BSS84 D G S\nR1 D S 1\n.ENDS"),
+	})
 	testing.expect(t, !C.p_channel_part(&s3, nil, "M3"), "its saved subcircuit")
 }
 
@@ -580,7 +621,9 @@ menus_do_something :: proc(t: ^testing.T) {
 				continue
 			}
 			testing.expectf(t, n == 1, "%s › %q does %d things", m, e.item, n)
-			if len(e.action) > 0 do testing.expectf(t, known[e.action], "%s › %q runs %q, not an action", m, e.item, e.action)
+			if len(e.action) > 0 {
+				testing.expectf(t, known[e.action], "%s › %q runs %q, not an action", m, e.item, e.action)
+			}
 		}
 	}
 }
@@ -593,7 +636,12 @@ symbol_defs_order :: proc(t: ^testing.T) {
 	names := []string{"d1", "d2", "d3", "d4", "d5", "d6", "d7", "d8"}
 	for n in names {
 		// (no fmt: it reads { as the start of an argument)
-		text := C.tcat(`{:name "`, n, `" :like "res" :defs "* defs `, n, `" :vacask {:line "{ref} ({A} {B}) vspice_r r={value}" :load ["spice/resistor.osdi"] :models ["model vspice_r sp_resistor"] :defs "// defs `, n, `"}}`)
+		text := C.tcat(
+			`{:name "`, n, `" :like "res" :defs "* defs `, n,
+			`" :vacask {:line "{ref} ({A} {B}) vspice_r r={value}" :load ["spice/resistor.osdi"] ` +
+			`:models ["model vspice_r sp_resistor"] :defs "// defs `,
+			n, `"}}`,
+		)
 		m, perr := C.edn_parse(text)
 		testing.expectf(t, perr == "", "%s: %s", text, perr)
 		sym, ok := C.symbol_from_edn(m, "test", "test")
@@ -605,9 +653,12 @@ symbol_defs_order :: proc(t: ^testing.T) {
 	strings.write_string(&b, `{:vspice-schematic 1 :components [`)
 	for k in 0 ..< len(names) {
 		n := names[len(names) - 1 - k]
-		strings.write_string(&b, C.tcat(`{:symbol "`, n, `" :ref "R`, C.itoa(k + 1), `" :value "1k" :at [`, C.itoa(k * 128), ` 0]}`))
+		strings.write_string(
+			&b, C.tcat(`{:symbol "`, n, `" :ref "R`, C.itoa(k + 1), `" :value "1k" :at [`, C.itoa(k * 128), ` 0]}`),
+		)
 	}
-	strings.write_string(&b, `] :flags [{:name "0" :at [16 16]}] :texts [{:at [0 300] :text ".op" :directive true}]}`) // R1.A on ground
+	// R1.A on ground
+	strings.write_string(&b, `] :flags [{:name "0" :at [16 16]}] :texts [{:at [0 300] :text ".op" :directive true}]}`)
 	s, err := C.sch_from_edn(strings.to_string(b))
 	testing.expect_value(t, err, "")
 	sims := [2][2]string{{"ngspice", "* defs "}, {"vacask", "// defs "}}
@@ -617,7 +668,10 @@ symbol_defs_order :: proc(t: ^testing.T) {
 		at := -1
 		for k in 0 ..< len(names) {
 			i := strings.index(nl.text, C.tcat(x[1], names[len(names) - 1 - k]))
-			testing.expectf(t, i > at, "%s: the defs of %s are not after the one before (%d, %d)\n%s", x[0], names[len(names) - 1 - k], i, at, nl.text)
+			testing.expectf(
+				t, i > at, "%s: the defs of %s are not after the one before (%d, %d)\n%s", x[0],
+				names[len(names) - 1 - k], i, at, nl.text,
+			)
 			at = i
 		}
 	}
@@ -631,17 +685,33 @@ embedded_vs_library :: proc(t: ^testing.T) {
 	lib := ".SUBCKT TSW a b\nD1 a b DX\nR1 a b RY\n.ENDS\n.MODEL DX D(IS=2n)\n.MODEL DOTHER D(IS=5n)\n"
 	C.parse_lib(lib, .Library, "new.lib")
 	s: C.Schematic
-	append(&s.embedded, C.Embedded_Model{name = strings.clone("tsw"), from = strings.clone("new.lib"), text = strings.clone(".SUBCKT TSW a b\nD1 a b DX\n.ENDS")})
-	append(&s.embedded, C.Embedded_Model{name = strings.clone("dx"), from = strings.clone("new.lib"), text = strings.clone(".MODEL DX D(IS=1n)")})
-	append(&s.embedded, C.Embedded_Model{name = strings.clone("dother"), from = strings.clone("new.lib"), text = strings.clone(".MODEL DOTHER D(IS=1n)")})
-	append(&s.embedded, C.Embedded_Model{name = strings.clone("dsame"), from = strings.clone("mine.lib"), text = strings.clone(".MODEL DSAME D(IS=3n)")})
+	append(&s.embedded, C.Embedded_Model{
+		name = strings.clone("tsw"), from = strings.clone("new.lib"),
+		text = strings.clone(".SUBCKT TSW a b\nD1 a b DX\n.ENDS"),
+	})
+	append(&s.embedded, C.Embedded_Model{
+		name = strings.clone("dx"), from = strings.clone("new.lib"), text = strings.clone(".MODEL DX D(IS=1n)"),
+	})
+	append(&s.embedded, C.Embedded_Model{
+		name = strings.clone("dother"), from = strings.clone("new.lib"), text = strings.clone(".MODEL DOTHER D(IS=1n)"),
+	})
+	append(&s.embedded, C.Embedded_Model{
+		name = strings.clone("dsame"), from = strings.clone("mine.lib"), text = strings.clone(".MODEL DSAME D(IS=3n)"),
+	})
 	defer C.embedded_free(&s)
 	differing := C.embedded_differing(&s, C.sch_models(&s, nil, ""), "")
-	testing.expectf(t, len(differing) == 3 && differing[0].name == "tsw" && differing[1].name == "dx" && differing[2].name == "dother", "differing = %v", differing)
+	testing.expectf(
+		t,
+		len(differing) == 3 && differing[0].name == "tsw" && differing[1].name == "dx" && differing[2].name == "dother",
+		"differing = %v", differing,
+	)
 	switched := C.embedded_use_library(&s, "TSW", "")
 	testing.expectf(t, len(switched) == 2 && switched[0] == "tsw" && switched[1] == "dx", "switched = %v", switched)
 	// left: dother (another model, not used by TSW) and dsame (not in the library)
-	testing.expectf(t, len(s.embedded) == 2 && s.embedded[0].name == "dother" && s.embedded[1].name == "dsame", "left = %v", s.embedded)
+	testing.expectf(
+		t, len(s.embedded) == 2 && s.embedded[0].name == "dother" && s.embedded[1].name == "dsame", "left = %v",
+		s.embedded,
+	)
 }
 
 // A schematic's saved copies are enough for VACASK: a diode in a saved subcircuit finds the
@@ -677,7 +747,10 @@ model_catalog :: proc(t: ^testing.T) {
 	testing.expectf(t, ok && r == .R && near(x, 3.2, 1e-12), "3.20ohms: %v %v %v", r, x, ok)
 	_, _, ok = C.rating_token("<=10V")
 	testing.expect(t, !ok, "<=10V is a category, not a rating")
-	for c in ([?]struct{s: string, r: C.Rating, v: f64}{{"200 mA", .I, 0.2}, {"1.5A", .I, 1.5}, {"77mΩ", .R, 0.077}, {"4 ns", .T, 4e-9}, {"1 kV", .V, 1000}, {"250M", .F, 250e6}}) {
+	for c in ([?]struct{s: string, r: C.Rating, v: f64}{
+		{"200 mA", .I, 0.2}, {"1.5A", .I, 1.5}, {"77mΩ", .R, 0.077}, {"4 ns", .T, 4e-9}, {"1 kV", .V, 1000},
+		{"250M", .F, 250e6},
+	}) {
 		v, vok := C.rating_parse(c.s, c.r)
 		testing.expectf(t, vok && near(v, c.v, 1e-12), "rating_parse(%q) = %v %v, want %v", c.s, v, vok, c.v)
 	}
@@ -707,12 +780,23 @@ D2 A2 K DINNER
 		return nil
 	}
 	az := row("di_az23c10")
-	testing.expectf(t, az != nil && az.kind == "Zener" && near(az.rating[.V], 10, 1e-12) && near(az.rating[.P], 0.3, 1e-12) && az.desc == "Diodes Inc. Per node.", "AZ23C10: %v", az)
+	testing.expectf(
+		t,
+		az != nil && az.kind == "Zener" && near(az.rating[.V], 10, 1e-12) && near(az.rating[.P], 0.3, 1e-12) &&
+		az.desc == "Diodes Inc. Per node.",
+		"AZ23C10: %v", az,
+	)
 	rect := row("di_1n4001g")
-	testing.expectf(t, rect != nil && rect.kind == "Rectifier" && near(rect.rating[.T], 2e-6, 1e-12) && rect.symbol == "diode", "1N4001G: %v", rect)
+	testing.expectf(
+		t, rect != nil && rect.kind == "Rectifier" && near(rect.rating[.T], 2e-6, 1e-12) && rect.symbol == "diode",
+		"1N4001G: %v", rect,
+	)
 	// no vendor line: the file's name gives the kind, BV the voltage
 	plain := row("bzxplain")
-	testing.expectf(t, plain != nil && plain.kind == "Zener" && near(plain.rating[.V], 5.1, 1e-12) && plain.symbol == "zener", "BZXPLAIN: %v", plain)
+	testing.expectf(
+		t, plain != nil && plain.kind == "Zener" && near(plain.rating[.V], 5.1, 1e-12) && plain.symbol == "zener",
+		"BZXPLAIN: %v", plain,
+	)
 	testing.expect(t, row("zwrap") != nil, "the subcircuit is a row")
 	testing.expect(t, row("dinner") == nil, "a model only a subcircuit uses is not a row")
 	// a shunt regulator built of a diode and controlled sources is a subcircuit, not a diode;
@@ -720,7 +804,9 @@ D2 A2 K DINNER
 	tl := row("tlreg")
 	testing.expectf(t, tl != nil && tl.kind == "Subcircuit", "TLREG: %v", tl)
 	dual := row("duald")
-	testing.expectf(t, dual != nil && C.kind_def(dual.kind) != nil && C.kind_def(dual.kind).family == "Diodes", "DUALD: %v", dual)
+	testing.expectf(
+		t, dual != nil && C.kind_def(dual.kind) != nil && C.kind_def(dual.kind).family == "Diodes", "DUALD: %v", dual,
+	)
 }
 
 // Subcircuits with transistors in them: a transistor model (also with ESD helpers, transistors in
@@ -799,7 +885,10 @@ Q2 C2 B2 E2 QD
 		for &r in C.catalog_rows() do if r.key == name do return r.kind
 		return "(none)"
 	}
-	for c in ([?][2]string{{"jopamp", "Op-amp"}, {"qopamp", "Op-amp"}, {"loadsw", "Subcircuit"}, {"jesd", "N-JFET"}, {"parfet", "N-MOSFET"}, {"dualq", "PNP"}}) {
+	for c in ([?][2]string{
+		{"jopamp", "Op-amp"}, {"qopamp", "Op-amp"}, {"loadsw", "Subcircuit"}, {"jesd", "N-JFET"},
+		{"parfet", "N-MOSFET"}, {"dualq", "PNP"},
+	}) {
 		testing.expectf(t, kind(c[0]) == c[1], "%s: %s, expected %s", c[0], kind(c[0]), c[1])
 	}
 }
@@ -848,9 +937,15 @@ RO1 9 %s 150
 		macro("OACONN", pspice_head, "1 2 3 4 5", "1", "2", "3", "4", "5"),
 		macro("OAINV", inv_first, "1 2 3 4 5", "2", "1", "3", "4", "5"),
 		// LMH6642's "PINOUT ORDER -IN +IN VCC VEE OUT": the names, inverting input first
-		macro("OAPINOUT", "* PINOUT ORDER -IN +IN VCC VEE OUT\n* PINOUT ORDER  2   3   7   4   6", "2 3 7 4 6", "3", "2", "7", "4", "6"),
+		macro(
+			"OAPINOUT", "* PINOUT ORDER -IN +IN VCC VEE OUT\n* PINOUT ORDER  2   3   7   4   6", "2 3 7 4 6", "3", "2",
+			"7", "4", "6",
+		),
 		// a comparator's roles only from its comment
-		macro("CMPCONN", C.tcat("* TLC3702 VOLTAGE COMPARATOR MACROMODEL\n", pspice_head), "1 2 3 4 5", "1", "2", "3", "4", "5"),
+		macro(
+			"CMPCONN", C.tcat("* TLC3702 VOLTAGE COMPARATOR MACROMODEL\n", pspice_head), "1 2 3 4 5", "1", "2", "3",
+			"4", "5",
+		),
 		macro("CMPNOTE", "* LOW POWER COMPARATOR", "1 2 3 4 5", "1", "2", "3", "4", "5"),
 		// a comment that speaks of the pins in a way Vspice does not read: no guess
 		macro("OAUNREAD", "* INPUTS ON 1 AND 2, THE NON-INVERTING ONE SECOND", "1 2 3 4 5", "1", "2", "3", "4", "5"),
@@ -878,7 +973,10 @@ RO1 9 %s 150
 		{"notoa", "Subcircuit", "1 2 3 4 5"},
 	}
 	for c in cases {
-		testing.expectf(t, kind(c[0]) == c[1] && pins(c[0]) == c[2], "%s: %s [%s], expected %s [%s]", c[0], kind(c[0]), pins(c[0]), c[1], c[2])
+		testing.expectf(
+			t, kind(c[0]) == c[1] && pins(c[0]) == c[2], "%s: %s [%s], expected %s [%s]", c[0], kind(c[0]), pins(c[0]),
+			c[1], c[2],
+		)
 	}
 }
 
@@ -952,7 +1050,10 @@ fra_parse_test :: proc(t: ^testing.T) {
 	testing.expect(t, c.amp == 5e-3 && c.settle == 2e-3 && c.cycles == 8 && c.dtmax == 10e-9 && c.uic && c.startup)
 	c, err = C.fra_parse("lin 3 1k 3k")
 	testing.expect(t, len(err) == 0 && len(c.freqs) == 3 && c.freqs[1] == 2000)
-	for bad in ([?]string{"", "10k", "100k 100", "dec 10 1k", "1k 10k foo=1", "1k 10k amp=0", "1k 10k dec 10", "dec 1e300 1 1e9", "lin 1e12 1 1e9"}) {
+	for bad in ([?]string{
+		"", "10k", "100k 100", "dec 10 1k", "1k 10k foo=1", "1k 10k amp=0", "1k 10k dec 10", "dec 1e300 1 1e9",
+		"lin 1e12 1 1e9",
+	}) {
 		_, e := C.fra_parse(bad)
 		testing.expectf(t, strings.contains(e, "Correct") || strings.contains(e, "amp="), "%q: %s", bad, e)
 	}
@@ -1056,7 +1157,9 @@ replace_parens_braces_test :: proc(t: ^testing.T) {
 	g := strings.fields(C.replace_parens(".model D D(IS=1n)"), context.temp_allocator)
 	testing.expect_value(t, len(g), 6)
 	// a subcircuit and its parameters, as VACASK reads them
-	testing.expect_value(t, C.vacask_inst_value("uopamp2 Avol=1Meg GBW = 10Meg", nil), "uopamp2 avol=1000000.0 gbw=10000000.0")
+	testing.expect_value(
+		t, C.vacask_inst_value("uopamp2 Avol=1Meg GBW = 10Meg", nil), "uopamp2 avol=1000000.0 gbw=10000000.0",
+	)
 	// subcircuit parameters as reals: VACASK's integers overflow
 	testing.expect_value(t, C.vacask_param_value("1Meg"), "1000000.0")
 	testing.expect_value(t, C.vacask_param_value("-3"), "-3.0")
@@ -1070,7 +1173,10 @@ replace_parens_braces_test :: proc(t: ^testing.T) {
 	testing.expect_value(t, C.vacask_value("999999999"), "999999999")
 	testing.expect_value(t, C.vacask_value("1e-7"), "1e-07")
 	// a Windows path keeps its separators (VACASK reads \U as U: the Lua plugin was not found)
-	testing.expect_value(t, C.vacask_quoted(`C:\Users\me\AppData\Local\vspice\plugins\vspice_lua.osdi`), `"C:\\Users\\me\\AppData\\Local\\vspice\\plugins\\vspice_lua.osdi"`)
+	testing.expect_value(
+		t, C.vacask_quoted(`C:\Users\me\AppData\Local\vspice\plugins\vspice_lua.osdi`),
+		`"C:\\Users\\me\\AppData\\Local\\vspice\\plugins\\vspice_lua.osdi"`,
+	)
 	testing.expect_value(t, C.vacask_quoted(`a "b"`), `"a \"b\""`)
 	testing.expect_value(t, C.vacask_quoted("spice/resistor.osdi"), `"spice/resistor.osdi"`)
 	testing.expect_value(t, C.vacask_value("{x*4.4G}"), "x*4400000000.0")
@@ -1095,9 +1201,14 @@ part_params_test :: proc(t: ^testing.T) {
 	testing.expect_value(t, dl.sp_vals[3], "25m") // ilimit: the default
 	C.set_str(&dl.sp_vals[3], "50m")
 	C.set_str(&dl.sp_vals[11], "0.5G") // the default, written otherwise: not added
-	testing.expect_value(t, C.part_params_value("uopamp2 Avol=1Meg GBW=10Meg Slew=500k"), "uopamp2 Avol=1Meg GBW=10Meg Slew=500k ilimit=50m")
+	testing.expect_value(
+		t, C.part_params_value("uopamp2 Avol=1Meg GBW=10Meg Slew=500k"),
+		"uopamp2 Avol=1Meg GBW=10Meg Slew=500k ilimit=50m",
+	)
 	C.set_str(&dl.sp_vals[3], "")
-	testing.expect_value(t, C.part_params_value("uopamp2 Avol=1Meg GBW=10Meg Slew=500k"), "uopamp2 Avol=1Meg GBW=10Meg Slew=500k")
+	testing.expect_value(
+		t, C.part_params_value("uopamp2 Avol=1Meg GBW=10Meg Slew=500k"), "uopamp2 Avol=1Meg GBW=10Meg Slew=500k",
+	)
 	C.part_params_load(nil, "")
 }
 
@@ -1120,13 +1231,19 @@ veriloga_test :: proc(t: ^testing.T) {
 	for m in va_models {
 		name, ports := m.name, m.ports
 		s := C.symbol_find(name)
-		testing.expectf(t, s != nil && s.kind == .Part && C.entry_is_va(C.lib_find_index(s.value)), "%s: no Verilog-A symbol", name)
+		testing.expectf(
+			t, s != nil && s.kind == .Part && C.entry_is_va(C.lib_find_index(s.value)), "%s: no Verilog-A symbol", name,
+		)
 		if s == nil do continue
-		testing.expectf(t, len(s.pins) == ports && len(C.model_lookup(name, nil).ports) == ports, "%s: %d pins", name, len(s.pins))
+		testing.expectf(
+			t, len(s.pins) == ports && len(C.model_lookup(name, nil).ports) == ports, "%s: %d pins", name, len(s.pins),
+		)
 	}
 	src :="`include \"disciplines.vams\"\n`define MPR(nam, def, des) (*desc=des*) parameter real nam = def;\n" +
-		"`define TWO\n`ifdef ONE\nmodule one(a); endmodule\n`elsif TWO\nmodule two(inout electrical a, b); /* a comment */\n" +
-		"  `MPR(rs, 10M, \"series, \\\"quoted\\\" resistance\")\n  (*type=\"instance\"*) parameter integer n = 2 from [1:inf), m = 3;\n" +
+		"`define TWO\n`ifdef ONE\nmodule one(a); endmodule\n`elsif TWO\n" +
+		"module two(inout electrical a, b); /* a comment */\n" +
+		"  `MPR(rs, 10M, \"series, \\\"quoted\\\" resistance\")\n" +
+		"  (*type=\"instance\"*) parameter integer n = 2 from [1:inf), m = 3;\n" +
 		"  parameter string kind = \"x\";\nendmodule\n`else\nmodule three(a); endmodule\n`endif\n"
 	testing.expect(t, C.va_text(src))
 	mods := C.va_modules(C.va_preprocess(src))
@@ -1138,7 +1255,9 @@ veriloga_test :: proc(t: ^testing.T) {
 	testing.expect_value(t, len(m.params), 4)
 	if len(m.params) != 4 do return
 	testing.expect(t, m.params[0].name == "rs" && m.params[0].def == "10Meg" && !m.params[0].instance) // VA's M: mega
-	testing.expect(t, m.params[1].name == "n" && m.params[1].def == "2" && m.params[1].kind == .Integer && m.params[1].instance)
+	testing.expect(
+		t, m.params[1].name == "n" && m.params[1].def == "2" && m.params[1].kind == .Integer && m.params[1].instance,
+	)
 	testing.expect(t, m.params[2].name == "m" && m.params[2].def == "3" && m.params[2].instance)
 	testing.expect(t, m.params[3].name == "kind" && m.params[3].kind == .String)
 	testing.expect(t, C.va_text("(* desc = \"part\" *) module m(a, b);\nendmodule\n"))
@@ -1243,9 +1362,14 @@ X1 A B GAIN
 .ENDS
 ` + blk, "tps6102x.lib"), "tps61020")
 	// the file's part keeps its name when only test benches call it; blocks get the prefix
-	text, n, _ := C.blocks_renamed_as(".SUBCKT TMUX7219 A B\nX1 A B GAIN\n.ENDS\n.SUBCKT TB P\nX_D0 P 0 TMUX7219\nX_D1 P 0 TMUX7219\n.ENDS\n" + blk, "TMUX7219")
+	text, n, _ := C.blocks_renamed_as(
+		".SUBCKT TMUX7219 A B\nX1 A B GAIN\n.ENDS\n.SUBCKT TB P\nX_D0 P 0 TMUX7219\nX_D1 P 0 TMUX7219\n.ENDS\n" + blk,
+		"TMUX7219",
+	)
 	testing.expect_value(t, n, 1)
-	testing.expect(t, strings.contains(text, ".SUBCKT TMUX7219 A B") && strings.contains(text, ".SUBCKT TMUX7219__GAIN"))
+	testing.expect(
+		t, strings.contains(text, ".SUBCKT TMUX7219 A B") && strings.contains(text, ".SUBCKT TMUX7219__GAIN"),
+	)
 }
 
 // What a card uses: the subcircuits and models at the places SPICE names them, not the nodes
@@ -1273,7 +1397,9 @@ Bpq 0 qm I=I(Vbs)
 .ends FET`
 	q := make([dynamic]string, context.temp_allocator)
 	C.card_refs(&q, text)
-	want := []string{"fet_ch", "fet_gd", "fet_bd", "2n2222", "opamp", "1n4148", "rmod", "kcore", "io_std", "d0_gate", "q1"}
+	want := []string{
+		"fet_ch", "fet_gd", "fet_bd", "2n2222", "opamp", "1n4148", "rmod", "kcore", "io_std", "d0_gate", "q1",
+	}
 	testing.expectf(t, len(q) == len(want), "refs %v, want %v", q[:], want)
 	for w in want {
 		found := false
@@ -1341,7 +1467,9 @@ spice_expressions_test :: proc(t: ^testing.T) {
 	testing.expect_value(t, err, "")
 	got := make([dynamic]string, context.temp_allocator)
 	for v in vals do append(&got, v.assign)
-	testing.expect_value(t, strings.join(got[:], " ", context.temp_allocator), "R=100 R=316.228 R=1000 R=3162.28 R=10000")
+	testing.expect_value(
+		t, strings.join(got[:], " ", context.temp_allocator), "R=100 R=316.228 R=1000 R=3162.28 R=10000",
+	)
 	vals, err = C.step_values("oct param C 1n 4n 1")
 	testing.expect_value(t, err, "")
 	testing.expect_value(t, len(vals), 3)
@@ -1369,7 +1497,9 @@ results_table_test :: proc(t: ^testing.T) {
 	testing.expect(t, near(q.vecs[1].re[1], 0.5, 1e-4) && near(q.vecs[1].im[1], -0.5, 1e-4))
 
 	// magnitude and phase columns: one complex vector (linear "mag(X)", dB "X" with "ph(X)")
-	m, merr := C.results_table_parse("\"frequency\",\"mag(v(out))\",\"ph(v(out))\",\"V(in)\",\"ph(V(in))\"\n1,2,90,20,0\n", "m.csv")
+	m, merr := C.results_table_parse(
+		"\"frequency\",\"mag(v(out))\",\"ph(v(out))\",\"V(in)\",\"ph(V(in))\"\n1,2,90,20,0\n", "m.csv",
+	)
 	testing.expect_value(t, merr, "")
 	testing.expect_value(t, len(m.vecs), 3)
 	testing.expect(t, m.vecs[1].name == "v(out)" && near(m.vecs[1].im[0], 2, 1e-9) && math.abs(m.vecs[1].re[0]) < 1e-9)
@@ -1394,7 +1524,9 @@ results_table_test :: proc(t: ^testing.T) {
 
 	// a column named after an expression (the viewer's Export CSV of an AC trace): plotted as
 	// the column, not worked out from V(N001) and I(FB1), which the file does not have
-	pz, ez := C.results_table_parse("\"frequency\",\"V(N001)/I(FB1)\",\"ph(V(N001)/I(FB1))\"\n1000,20,90\n2000,26,90\n", "z.csv")
+	pz, ez := C.results_table_parse(
+		"\"frequency\",\"V(N001)/I(FB1)\",\"ph(V(N001)/I(FB1))\"\n1000,20,90\n2000,26,90\n", "z.csv",
+	)
 	testing.expect_value(t, ez, "")
 	rz := C.expr_eval("V(N001)/I(FB1)", &pz, nil, nil)
 	testing.expect_value(t, rz.err, "")
@@ -1454,12 +1586,17 @@ prefs_merge_test :: proc(t: ^testing.T) {
 // for ngspice; a gate with its own RC, a chain without a loop, and a loop on a capacitor do not.
 @(test)
 if_loops_delayed :: proc(t: ^testing.T) {
-	one_shot := ".subckt one_shot in out\ne_abm1 ch 0 value { if( v(in)>0.5 | v(out)>0.5,1,0) }\nr_r1 meas ch 100\nc_c1 0 meas 1n\ne_abm3 out 0 value { if( v(meas)<0.5 &\n+ v(ch)>0.5,1,0) }\n.ends one_shot"
-	want := ".subckt one_shot in out\ne_abm1 ch_rc 0 value { if( v(in)>0.5 | v(out)>0.5,1,0) }\nRe_abm1_rc ch_rc ch 1\nCe_abm1_rc ch 0 1p\nr_r1 meas ch 100\nc_c1 0 meas 1n\ne_abm3 out_rc 0 value { if( v(meas)<0.5 &\n+ v(ch)>0.5,1,0) }\nRe_abm3_rc out_rc out 1\nCe_abm3_rc out 0 1p\n.ends one_shot"
+	one_shot := ".subckt one_shot in out\ne_abm1 ch 0 value { if( v(in)>0.5 | v(out)>0.5,1,0) }\nr_r1 meas ch 100\n" +
+		"c_c1 0 meas 1n\ne_abm3 out 0 value { if( v(meas)<0.5 &\n+ v(ch)>0.5,1,0) }\n.ends one_shot"
+	want := ".subckt one_shot in out\ne_abm1 ch_rc 0 value { if( v(in)>0.5 | v(out)>0.5,1,0) }\n" +
+		"Re_abm1_rc ch_rc ch 1\nCe_abm1_rc ch 0 1p\nr_r1 meas ch 100\nc_c1 0 meas 1n\n" +
+		"e_abm3 out_rc 0 value { if( v(meas)<0.5 &\n+ v(ch)>0.5,1,0) }\nRe_abm3_rc out_rc out 1\n" +
+		"Ce_abm3_rc out 0 1p\n.ends one_shot"
 	testing.expect_value(t, C.if_loops_delayed(one_shot), want)
 	kept := []string{
 		// a gate: its output through RINT onto CINT
-		".subckt and2 a b y\ne_abmgate yint 0 value {if(v(a) > 0.5 & v(b) > 0.5, 1, 0)}\nrint yint y 2\ncint y 0 1p\n.ends",
+		".subckt and2 a b y\ne_abmgate yint 0 value {if(v(a) > 0.5 & v(b) > 0.5, 1, 0)}\nrint yint y 2\ncint y 0 1p\n" +
+			".ends",
 		// a chain: b reads a, a does not read b
 		"e1 a 0 value {if(v(in) > 0.5, 1, 0)}\ne2 b 0 value {if(v(a) > 0.5, 1, 0)}",
 		// a loop whose nodes have capacitors
@@ -1467,7 +1604,8 @@ if_loops_delayed :: proc(t: ^testing.T) {
 	}
 	for k in kept do testing.expect_value(t, C.if_loops_delayed(k), k)
 	// the same names in two subcircuits are two scopes: no loop across them
-	two := ".subckt p x\ne1 a 0 value {if(v(b) > 0.5, 1, 0)}\n.ends\n.subckt q y\ne2 b 0 value {if(v(a) > 0.5, 1, 0)}\n.ends"
+	two := ".subckt p x\ne1 a 0 value {if(v(b) > 0.5, 1, 0)}\n.ends\n.subckt q y\n" +
+		"e2 b 0 value {if(v(a) > 0.5, 1, 0)}\n.ends"
 	testing.expect_value(t, C.if_loops_delayed(two), two)
 }
 
@@ -1476,14 +1614,20 @@ if_loops_delayed :: proc(t: ^testing.T) {
 @(test)
 if_optran_added :: proc(t: ^testing.T) {
 	net := "* t\ne1 y 0 value {if(v(a) > 0.5, 1, 0)}\n.tran 1u 10u\n.end"
-	testing.expect_value(t, C.if_optran_added(net, C.spice_cards(net)), "* t\ne1 y 0 value {if(v(a) > 0.5, 1, 0)}\n.tran 1u 10u\n.control\noptran 1 1 1 1n 10u 0\n.endc\n.end")
+	testing.expect_value(
+		t, C.if_optran_added(net, C.spice_cards(net)),
+		"* t\ne1 y 0 value {if(v(a) > 0.5, 1, 0)}\n.tran 1u 10u\n.control\noptran 1 1 1 1n 10u 0\n.endc\n.end",
+	)
 	plain := "* t\nr1 a 0 1k\n.tran 1u 10u\n.end"
 	testing.expect_value(t, C.if_optran_added(plain, C.spice_cards(plain)), plain)
 	own := "* t\ne1 y 0 value {if(v(a) > 0.5, 1, 0)}\n.control\noptran 0 0 0 10n 10u 0\n.endc\n.end"
 	testing.expect_value(t, C.if_optran_added(own, C.spice_cards(own)), own)
 	// the IF() source in an .include'd file (in the cards only)
 	inc := "* t\n.include gates.lib\n.end"
-	testing.expect(t, strings.contains(C.if_optran_added(inc, []string{"* t", "e1 y 0 value {if(v(a) > 0.5, 1, 0)}"}), "optran"), "the included IF() source")
+	testing.expect(
+		t, strings.contains(C.if_optran_added(inc, []string{"* t", "e1 y 0 value {if(v(a) > 0.5, 1, 0)}"}), "optran"),
+		"the included IF() source",
+	)
 }
 
 // Xyce holds a capacitor's IC= in the operating point (a voltage source): without UIC it is left
@@ -1506,7 +1650,10 @@ bsim3_levels :: proc(t: ^testing.T) {
 @(test)
 ic_node_spaces :: proc(t: ^testing.T) {
 	text := ".IC         V(COMP )={SS*1.5}\n.NODESET V( a ) = 1 V(b)=2\nE1 y 0 VALUE {V(a )}"
-	testing.expect_value(t, C.ic_node_spaces_removed(text), ".IC         V(COMP)={SS*1.5}\n.NODESET V(a) = 1 V(b)=2\nE1 y 0 VALUE {V(a )}")
+	testing.expect_value(
+		t, C.ic_node_spaces_removed(text),
+		".IC         V(COMP)={SS*1.5}\n.NODESET V(a) = 1 V(b)=2\nE1 y 0 VALUE {V(a )}",
+	)
 }
 
 // Braces inside braces as parentheses (Xyce stops at "{ IF(…,0, {1u*(1+FS))} }", where the
@@ -1515,17 +1662,28 @@ ic_node_spaces :: proc(t: ^testing.T) {
 @(test)
 inner_braces :: proc(t: ^testing.T) {
 	text := "* {a {b}}\nG1 a 0 VALUE { IF(V(a) > 0.5,0, {1u*\n+  (1+ 4*FS))}    }\nR1 a 0 {R}\n.PARAM g={{a-0.1}/{b}}"
-	testing.expect_value(t, C.inner_braces_as_parens(text), "* {a {b}}\nG1 a 0 VALUE { IF(V(a) > 0.5,0, (1u*\n+  (1+ 4*FS)))    }\nR1 a 0 {R}\n.PARAM g={(a-0.1)/(b)}")
+	testing.expect_value(
+		t, C.inner_braces_as_parens(text),
+		"* {a {b}}\nG1 a 0 VALUE { IF(V(a) > 0.5,0, (1u*\n+  (1+ 4*FS)))    }\nR1 a 0 {R}\n.PARAM g={(a-0.1)/(b)}",
+	)
 	x := C.xyce_fixups(text)
 	testing.expect(t, strings.contains(x, "IF(V(a) > 0.5,0, (1u*"), x)
 }
 
 @(test)
 xyce_ic_without_uic :: proc(t: ^testing.T) {
-	net := "* t\nV1 VCC 0 5\nC_HK_C1 0 VCC 1n IC=0 TC=0,0\nC2 a 0 1p IC={MODE * VREF}\nL1 a b 1u ic = 1m\nR1 b 0 1k\n.tran 1u 10u\n.end"
+	net := "* t\nV1 VCC 0 5\nC_HK_C1 0 VCC 1n IC=0 TC=0,0\nC2 a 0 1p IC={MODE * VREF}\nL1 a b 1u ic = 1m\nR1 b 0 1k\n" +
+		".tran 1u 10u\n.end"
 	out := C.xyce_fixups(net)
-	testing.expectf(t, !strings.contains(strings.to_lower(out, context.temp_allocator), "ic="), "an IC= is left: %s", out)
-	testing.expect(t, strings.contains(out, "C_HK_C1 0 VCC 1n TC=0,0") && strings.contains(out, "C2 a 0 1p\n") && strings.contains(out, "L1 a b 1u\n"), out)
+	testing.expectf(
+		t, !strings.contains(strings.to_lower(out, context.temp_allocator), "ic="), "an IC= is left: %s", out,
+	)
+	testing.expect(
+		t,
+		strings.contains(out, "C_HK_C1 0 VCC 1n TC=0,0") && strings.contains(out, "C2 a 0 1p\n") &&
+		strings.contains(out, "L1 a b 1u\n"),
+		out,
+	)
 	uic, _ := strings.replace_all(net, ".tran 1u 10u", ".tran 1u 10u uic", context.temp_allocator)
 	testing.expect(t, strings.contains(C.xyce_fixups(uic), "C_HK_C1 0 VCC 1n IC=0 TC=0,0"), "IC= dropped with UIC")
 }
@@ -1541,8 +1699,18 @@ op_failed_hint :: proc(t: ^testing.T) {
 	testing.expect_value(t, C.op_failed_hint("Timestep too small", "* t\n.tran 500u\n.end"), "")
 	// VACASK: in a transient only, and not with uic
 	vk := "Factorization failed, size=11, rank=6, zero pivot @ node 'n55'.\nHomotopy failed, 20 step(s) tried."
-	testing.expect(t, strings.contains(C.op_failed_hint(vk, "control\n  analysis tran1 tran step=1e-06 stop=0.001 maxstep=1e-06\nendc"), "uic"), "VACASK")
-	testing.expect_value(t, C.op_failed_hint(vk, "control\n  analysis tran1 tran step=1e-06 stop=0.001 maxstep=1e-06 icmode=\"uic\"\nendc"), "")
+	testing.expect(
+		t,
+		strings.contains(
+			C.op_failed_hint(vk, "control\n  analysis tran1 tran step=1e-06 stop=0.001 maxstep=1e-06\nendc"), "uic",
+		),
+		"VACASK",
+	)
+	testing.expect_value(
+		t,
+		C.op_failed_hint(vk, "control\n  analysis tran1 tran step=1e-06 stop=0.001 maxstep=1e-06 icmode=\"uic\"\nendc"),
+		"",
+	)
 	testing.expect_value(t, C.op_failed_hint(vk, "control\n  analysis op1 op\nendc"), "")
 }
 
@@ -1562,10 +1730,19 @@ tran_steps_set :: proc(t: ^testing.T) {
 // on, one without numbers, one with VT and VH, and a comment as they are.
 @(test)
 normally_closed_switches :: proc(t: ^testing.T) {
-	testing.expect_value(t, C.normally_closed_swapped("* t\n.MODEL S2 VSWITCH Roff=1e-6 Ron=1E6 Voff=0 Von=1m"), "* t\n.MODEL S2 VSWITCH(ron=1e-6 roff=1E6 von=0 voff=1m)")
-	testing.expect_value(t, C.normally_closed_swapped(".model S2 ISWITCH (ROFF=1\n* note\n+ RON=1k ION=1m IOFF=0)\nR1 a 0 1"), ".model S2 ISWITCH(ron=1 roff=1k ioff=1m ion=0)\nR1 a 0 1")
+	testing.expect_value(
+		t, C.normally_closed_swapped("* t\n.MODEL S2 VSWITCH Roff=1e-6 Ron=1E6 Voff=0 Von=1m"),
+		"* t\n.MODEL S2 VSWITCH(ron=1e-6 roff=1E6 von=0 voff=1m)",
+	)
+	testing.expect_value(
+		t, C.normally_closed_swapped(".model S2 ISWITCH (ROFF=1\n* note\n+ RON=1k ION=1m IOFF=0)\nR1 a 0 1"),
+		".model S2 ISWITCH(ron=1 roff=1k ioff=1m ion=0)\nR1 a 0 1",
+	)
 	// a resistance left to its default: RON=1, ROFF=1e6
-	testing.expect_value(t, C.normally_closed_swapped(".model S2 VSWITCH(ROFF=0.1 VON=1 VOFF=0)"), ".model S2 VSWITCH(ron=0.1 voff=1 von=0 roff=1)")
+	testing.expect_value(
+		t, C.normally_closed_swapped(".model S2 VSWITCH(ROFF=0.1 VON=1 VOFF=0)"),
+		".model S2 VSWITCH(ron=0.1 voff=1 von=0 roff=1)",
+	)
 	kept := []string{
 		".MODEL S1 VSWITCH Roff=1e6 Ron=120 Voff=0.0V\n+ Von=1m",
 		".model S1 VSWITCH(Roff={a} Ron={b} Voff=0 Von=1)",
@@ -1590,15 +1767,23 @@ cards_over_lines :: proc(t: ^testing.T) {
 @(test)
 xyce_if_options :: proc(t: ^testing.T) {
 	build :: proc(options: string) -> string {
-		return C.xyce_fixups(strings.concatenate({"* t\nV1 a 0 1\nE1 y 0 VALUE {IF(V(a) > 0.5, 1, 0)}\nR1 y 0 1k\n", options, ".tran 1u 1m\n.end"}, context.temp_allocator))
+		return C.xyce_fixups(strings.concatenate(
+			{"* t\nV1 a 0 1\nE1 y 0 VALUE {IF(V(a) > 0.5, 1, 0)}\nR1 y 0 1k\n", options, ".tran 1u 1m\n.end"},
+			context.temp_allocator,
+		))
 	}
 	x := build("")
 	testing.expect(t, strings.contains(x, ".options timeint method=gear maxord=1 newlte=3 maskivars=1 abstol=1e-2"), x)
 	testing.expect(t, strings.contains(x, ".tran 5n 1m 0 1u"), x)
 	x = build(".options abstol=1u\n")
-	testing.expect(t, strings.contains(x, "abstol=1u") && !strings.contains(x, "abstol=1e-2") && strings.contains(x, "newlte=3"), x)
+	testing.expect(
+		t, strings.contains(x, "abstol=1u") && !strings.contains(x, "abstol=1e-2") && strings.contains(x, "newlte=3"),
+		x,
+	)
 	x = build(".options method=trap\n")
-	testing.expect(t, strings.contains(x, "method=trap") && !strings.contains(x, "gear") && !strings.contains(x, "maxord"), x)
+	testing.expect(
+		t, strings.contains(x, "method=trap") && !strings.contains(x, "gear") && !strings.contains(x, "maxord"), x,
+	)
 	x = build(".options timeint method=gear\n")
 	testing.expect(t, !strings.contains(x, "newlte"), x)
 }
@@ -1616,19 +1801,51 @@ vacask_if_logic :: proc(t: ^testing.T) {
 		s, _ := C.sch_from_edn(text)
 		return C.netlist_build(&s, C.simulator_def("vacask"), "ifl")
 	}
-	nv := build(`E1 q 0 VALUE {IF(V(s) > 0.5, 1, V(q))}\nE2 f 0 VALUE {1/V(s) + V(s)/2 + 2/(1+V(s)/V(q))}\nR1 q 0 1k\nR2 f 0 1k\n.tran 1u 1m`)
+	nv := build(
+		`E1 q 0 VALUE {IF(V(s) > 0.5, 1, V(q))}\nE2 f 0 VALUE {1/V(s) + V(s)/2 + 2/(1+V(s)/V(q))}\n` +
+		`R1 q 0 1k\nR2 f 0 1k\n.tran 1u 1m`,
+	)
 	testing.expectf(t, len(nv.errors) == 0, "errors: %v", nv.errors)
 	testing.expect(t, strings.contains(nv.text, "`define VSPICE_SMOOTH\n"), nv.text)
-	testing.expect(t, strings.contains(nv.text, "    I(n0,n1) <+ (V(n0,n1) - (vspice_if(V(n2)>0.5,1.0,V(n0))))/1e-3 + V(n0,n1)/1e6 + ddt(1e-6*V(n0,n1));"), nv.text)
+	testing.expect(
+		t,
+		strings.contains(
+			nv.text,
+			"    I(n0,n1) <+ (V(n0,n1) - (vspice_if(V(n2)>0.5,1.0,V(n0))))/1e-3 + V(n0,n1)/1e6 + ddt(1e-6*V(n0,n1));",
+		),
+		nv.text,
+	)
 	// a guard in a guard: its own copy (va_calls_unnested); a number is no divisor to guard
-	testing.expect(t, strings.contains(nv.text, "V(n0,n1) <+ 1.0/vspice_nz(V(n2))+V(n2)/2.0+2.0/vspice_nz((1.0+V(n2)/vspice_nz_2(V(n3))));"), nv.text)
+	testing.expect(
+		t,
+		strings.contains(
+			nv.text, "V(n0,n1) <+ 1.0/vspice_nz(V(n2))+V(n2)/2.0+2.0/vspice_nz((1.0+V(n2)/vspice_nz_2(V(n3))));",
+		),
+		nv.text,
+	)
 	testing.expect(t, strings.contains(nv.text, "analysis tran1 tran step=1e-06 stop=0.001 maxstep=1e-06"), nv.text)
-	testing.expect(t, strings.contains(nv.text, "    vspice_d = (V(n2))-(0.5);\n    vspice_v = V(vspice_s0)*1e15;\n    if (vspice_d*vspice_v < 0.0) $bound_step(max(5e-09, 0.5*abs(vspice_d/vspice_v)));\n"), nv.text)
+	testing.expect(
+		t,
+		strings.contains(
+			nv.text,
+			"    vspice_d = (V(n2))-(0.5);\n    vspice_v = V(vspice_s0)*1e15;\n" +
+			"    if (vspice_d*vspice_v < 0.0) $bound_step(max(5e-09, 0.5*abs(vspice_d/vspice_v)));\n",
+		),
+		nv.text,
+	)
 	testing.expect_value(t, strings.count(nv.text, "$bound_step("), 1) // none for E2, without IF()
 	// each comparison of a && and in an IF() in an IF(), a repeated one once
-	nv = build(`E1 q 0 VALUE {IF(V(s) > 0.5 & V(a,b) <= V(c)*2, IF(V(s) > 0.5, 1, 2), 0)}\nR1 q 0 1k\nR2 a b 1k\nR3 b c 1k\nR4 c 0 1k\n.tran 1u 1m 0 20n`)
+	nv = build(
+		`E1 q 0 VALUE {IF(V(s) > 0.5 & V(a,b) <= V(c)*2, IF(V(s) > 0.5, 1, 2), 0)}\n` +
+		`R1 q 0 1k\nR2 a b 1k\nR3 b c 1k\nR4 c 0 1k\n.tran 1u 1m 0 20n`,
+	)
 	testing.expect_value(t, strings.count(nv.text, "$bound_step("), 2)
-	testing.expect(t, strings.contains(nv.text, "vspice_d = (V(n3,n4))-(V(n5)*2.0);") || strings.contains(nv.text, "vspice_d = (V(n3,n4))-(V(n5)*2);"), nv.text)
+	testing.expect(
+		t,
+		strings.contains(nv.text, "vspice_d = (V(n3,n4))-(V(n5)*2.0);") ||
+		strings.contains(nv.text, "vspice_d = (V(n3,n4))-(V(n5)*2);"),
+		nv.text,
+	)
 	testing.expect(t, strings.contains(nv.text, "maxstep=2e-08"), nv.text) // its own
 	// without IF(): the ideal sources, the step as the maxstep
 	nv = build(`E2 f 0 VALUE {V(s)/2}\nR2 f 0 1k\n.tran 1u 1m`)
@@ -1655,7 +1872,10 @@ part_onto_wire :: proc(t: ^testing.T) {
 
 	// a branch and a label between the pins: each stays on one side, nothing is left open
 	s = one_resistor()
-	append(&s.wires, C.Wire{a = {16, -32}, b = {16, 32}}, C.Wire{a = {16, 32}, b = {16, 160}}, C.Wire{a = {16, 32}, b = {200, 32}})
+	append(
+		&s.wires, C.Wire{a = {16, -32}, b = {16, 32}}, C.Wire{a = {16, 32}, b = {16, 160}},
+		C.Wire{a = {16, 32}, b = {200, 32}},
+	)
 	append(&s.flags, C.Flag{name = "out", pos = {16, 80}})
 	C.cut_wires_at_part(&s, 0, {s.wires[0], s.wires[1]})
 	a, b = pin_nets(&s)
@@ -1701,7 +1921,9 @@ place_onto_wire :: proc(t: ^testing.T) {
 		ni := C.nets_build(&s)
 		a, b := ni.pin_net[0][0], ni.pin_net[0][1]
 		z, e := ni.point_net[{0, 0}], ni.point_net[end]
-		testing.expect(t, a != b && z != e && (a == z || a == e) && (b == z || b == e), "in series between the wire's ends")
+		testing.expect(
+			t, a != b && z != e && (a == z || a == e) && (b == z || b == e), "in series between the wire's ends",
+		)
 	}
 	// clear of a branch; not where there is no room or no wire
 	s: C.Schematic

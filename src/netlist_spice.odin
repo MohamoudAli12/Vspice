@@ -53,7 +53,9 @@ netlist_spice :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, title: s
 		else if calls_subckt(sym) {
 			// its own X line (an imported subcircuit's symbol: a MOSFET's <name>_TH, an
 			// op-amp): sense sources at the pins it uses, as a part whose value is a subcircuit
-			strings.write_string(&b, fill_template(nl, sym.spice, &c, sym, sense_pins(&b, &c, sym, nodes, template_pins(sym)), false))
+			strings.write_string(
+				&b, fill_template(nl, sym.spice, &c, sym, sense_pins(&b, &c, sym, nodes, template_pins(sym)), false),
+			)
 		} else {
 			// 0 V sources where SPICE gives no current of the element itself
 			sensed := 0
@@ -76,7 +78,8 @@ netlist_spice :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, title: s
 	lua_spice_lines(&b, lua_models[:])
 	nl.has_lua = len(lua_models) > 0
 	defined := card_names(dl)
-	for &e in nl.local do if e.origin != .Embedded do defined[e.name] = true // in the directives or the files they include
+	// in the directives or the files they include
+	for &e in nl.local do if e.origin != .Embedded do defined[e.name] = true
 	for name in used_syms {
 		sym := symbol_find(name)
 		if len(sym.defs) > 0 do for k, v in card_names(split_lines(sym.defs)) do defined[k] = v
@@ -98,7 +101,8 @@ netlist_spice :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, title: s
 		n := r.name
 		if emitted[n] || defined[n] do continue
 		e := model_lookup(n, nl.local, r.user)
-		if e == nil || entry_is_device(e) do continue // (directives and .include files are in defined: they are in the netlist already)
+		// (directives and .include files are in defined: they are in the netlist already)
+		if e == nil || entry_is_device(e) do continue
 		write_card(&b, e.text)
 		emitted[n] = true
 		card_uses(&queue, e.text, e.file)
@@ -111,12 +115,16 @@ netlist_spice :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, title: s
 	// list or not), and the list's currents as ngspice names them (ngspice_save_line)
 	ng_save := sim_is_ngspice(sim) && save_list(dl).given && !save_list(dl).all
 	// (the parts', and the element lines of the directives)
-	elements := spice_elements(tcat(strings.to_string(b), "\n", strings.join(dl, "\n", context.temp_allocator))) if ng_save else nil
+	elements := spice_elements(
+		tcat(strings.to_string(b), "\n", strings.join(dl, "\n", context.temp_allocator)),
+	) if ng_save else nil
 	for l in sim.lines {
 		line := l
 		if ng_save && directive_cmd(l) == ".options" {
 			kept := make([dynamic]string, context.temp_allocator)
-			for w in strings.fields(l, context.temp_allocator) do if !strings.equal_fold(w, "savecurrents") do append(&kept, w)
+			for w in strings.fields(l, context.temp_allocator) {
+				if !strings.equal_fold(w, "savecurrents") do append(&kept, w)
+			}
 			if len(kept) < 2 do continue
 			line = strings.join(kept[:], " ", context.temp_allocator)
 		}
@@ -136,14 +144,18 @@ netlist_spice :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, title: s
 			has := false
 			for e in s.embedded do if e.from == base_name(p) do has = true
 			if has {
-				fmt.sbprintf(&b, "* %s – not found here: the copies saved in the schematic are used\n", strings.trim_space(l))
+				fmt.sbprintf(
+					&b, "* %s – not found here: the copies saved in the schematic are used\n", strings.trim_space(l),
+				)
 				continue
 			}
 		}
 		fmt.sbprintf(&b, "%s\n", spice_fix_directive(l))
 	}
 	if sim_is_xyce(sim) do xyce_analyses(nl, &b, s, sim, dl)
-	if !have_analysis && !nl.has_fra do append(&nl.errors, "no analysis: add a .tran, .ac, .dc or .op directive (Simulate › Edit simulation command)")
+	if !have_analysis && !nl.has_fra {
+		append(&nl.errors, "no analysis: add a .tran, .ac, .dc or .op directive (Simulate › Edit simulation command)")
+	}
 	strings.write_string(&b, ".end\n")
 	return strings.to_string(b)
 }
@@ -191,11 +203,15 @@ saved_current_element :: proc(s: ^Schematic, sim: ^Simulator_Def, ref: string, e
 // element is in the netlist (ngspice saves an "@x[i]" of no element as a column of zeros, which
 // would be found before the right one). Voltages and the rest as written.
 @(private = "file")
-ngspice_save_line :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, line: string, elements: map[string]bool) -> string {
+ngspice_save_line :: proc(
+	nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, line: string, elements: map[string]bool,
+) -> string {
 	sl := save_list({line})
 	words := make([dynamic]string, context.temp_allocator)
 	append(&words, ".save")
-	current :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, ref, tag: string, elements: map[string]bool) -> string {
+	current :: proc(
+		nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, ref, tag: string, elements: map[string]bool,
+	) -> string {
 		cands := make([dynamic]string, context.temp_allocator)
 		append(&cands, ..part_current_names(s, sim, ref, tag))
 		// an element of a directive (probe_current's own names)
@@ -208,7 +224,10 @@ ngspice_save_line :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, line
 				name := inner[1:]
 				if k := strings.index_byte(name, '['); k > 0 do name = name[:k]
 				if elements[name] && name[0] != 'x' do return inner
-			} else if elements[inner] && strings.index_byte("vleh", inner[0]) >= 0 do return ln // a branch (an F has none: @f1[i])
+			} else if elements[inner] && strings.index_byte("vleh", inner[0]) >= 0 {
+				// a branch (an F has none: @f1[i])
+				return ln
+			}
 		}
 		append(&nl.warnings, fmt.tprintf(".save I%s(%s): ngspice has no such current in this circuit", tag, ref))
 		return ""
@@ -338,7 +357,9 @@ sense_pins :: proc(b: ^strings.Builder, c: ^Comp, sym: ^Symbol, nodes: []string,
 // A part whose value is a subcircuit: "X<ref> <nodes in port order> <name> [params]", with
 // 0 V sense sources in series with its pins so that its currents can be probed.
 @(private = "file")
-spice_subckt_instance :: proc(nl: ^Netlist, b: ^strings.Builder, c: ^Comp, sym: ^Symbol, e: ^Lib_Entry, nodes: []string) {
+spice_subckt_instance :: proc(
+	nl: ^Netlist, b: ^strings.Builder, c: ^Comp, sym: ^Symbol, e: ^Lib_Entry, nodes: []string,
+) {
 	order, err := subckt_pin_map(e, sym, c)
 	if len(err) > 0 {
 		append(&nl.errors, fmt.tprintf("%s: %s", c.ref, err))
@@ -396,7 +417,9 @@ Tran_Times :: struct {
 // (LTspice's: it picks it).
 tran_times :: proc(args: string) -> (tm: Tran_Times, ok: bool) {
 	f := make([dynamic]string, context.temp_allocator)
-	for w in strings.fields(args, context.temp_allocator) do if lower(w) != "uic" && lower(w) != "startup" do append(&f, w)
+	for w in strings.fields(args, context.temp_allocator) {
+		if lower(w) != "uic" && lower(w) != "startup" do append(&f, w)
+	}
 	if len(f) == 0 do return
 	tm.stop = f[1] if len(f) > 1 else f[0]
 	if len(f) > 1 do if v, num := parse_eng(f[0]); !num || v != 0 do return {f[0], f[1]}, true
@@ -410,7 +433,9 @@ tran_times :: proc(args: string) -> (tm: Tran_Times, ok: bool) {
 @(private = "file")
 spice_tran_step :: proc(stop: string) -> string {
 	if v, ok := parse_eng(stop); ok do return fmt_spice(v / 1000)
-	if strings.has_prefix(stop, "{") && strings.has_suffix(stop, "}") do return tcat("{(", stop[1:len(stop) - 1], ")/1000}")
+	if strings.has_prefix(stop, "{") && strings.has_suffix(stop, "}") {
+		return tcat("{(", stop[1:len(stop) - 1], ")/1000}")
+	}
 	return ""
 }
 
@@ -448,7 +473,9 @@ pspice_feature :: proc(text: string) -> string {
 		if low[0] == 'e' || low[0] == 'g' {
 			spaced, _ := strings.replace_all(low, "=", " = ", context.temp_allocator)
 			spaced, _ = strings.replace_all(spaced, "{", " { ", context.temp_allocator)
-			for w in strings.fields(spaced, context.temp_allocator)[1:] do if w == "value" || w == "table" || w == "laplace" || w == "freq" do return tcat(upper(w), " sources")
+			for w in strings.fields(spaced, context.temp_allocator)[1:] {
+				if w == "value" || w == "table" || w == "laplace" || w == "freq" do return tcat(upper(w), " sources")
+			}
 		}
 	}
 	return ""

@@ -5,12 +5,14 @@
 
 # Vspice
 
-Vspice is a modern, fast, open-source, cross-platform simulation frontend for SPICE and Verilog-A, complete with built-in Lua scripting.
+Vspice is a modern, fast, open-source, cross-platform simulation frontend for SPICE and Verilog-A,
+complete with built-in Lua scripting.
 
 Vspice uses [ngspice](https://ngspice.sourceforge.io),
 [Xyce](https://xyce.sandia.gov) or [VACASK](https://codeberg.org/arpadbuermen/VACASK) as the simulation engine.
 
-It is built both for engineers coming from tools like LTspice or QSPICE and for newcomers learning how to model analog circuits and build a strong mental model of how they work.
+It is built both for engineers coming from tools like LTspice or QSPICE and for newcomers learning how to
+model analog circuits and build a strong mental model of how they work.
 
 I think you will enjoy using Vspice.
 
@@ -152,11 +154,13 @@ Each item links to the place it is described.
   ([`.meas`](docs/vspice_RG.md#22-meas)), and a switching converter's loop gain and margins
   ([`.fra`](docs/vspice_RG.md#26-fra-and-the-fra-part)).
 - **Waveforms:** probing on the schematic, [trace expressions](docs/vspice_RG.md#3-trace-expressions)
-  with units, cursors, FFT, Bode plots, [tabs](docs/vspice_RG.md#45-the-waveform-window), a [window of its own](docs/vspice_RG.md#45-the-waveform-window),
+  with units, cursors, FFT, Bode plots, [tabs](docs/vspice_RG.md#45-the-waveform-window),
+  a [window of its own](docs/vspice_RG.md#45-the-waveform-window),
   and [results files](docs/vspice_RG.md#46-results-files) from other tools.
 - **Models:** [vendor libraries](docs/vspice_RG.md#61-importing-models) with symbols made
   for them, [PSpice and LTspice models](docs/vspice_RG.md#62-pspice-and-ltspice-compatibility)
-  on every simulator, and [MOSFET, diode, BJT and JFET models fitted to a datasheet](docs/vspice_RG.md#64-models-from-datasheets).
+  on every simulator, and
+  [MOSFET, diode, BJT and JFET models fitted to a datasheet](docs/vspice_RG.md#64-models-from-datasheets).
 - **Parts of your own:** [Lua blocks](#lua-blocks-parts-written-as-code) whose behaviour is
   Lua code, [Verilog-A devices](docs/vspice_RG.md#56-verilog-a-devices) on VACASK, and
   symbols drawn in the symbol editor.

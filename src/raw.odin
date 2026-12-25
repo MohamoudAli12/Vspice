@@ -269,7 +269,10 @@ Raw_Load :: struct {
 
 @(private = "file")
 load_setup :: proc(p: ^Plot, want: []bool) -> Raw_Load {
-	ld := Raw_Load{p = p, nvars = len(p.vecs), npoints = p.npoints, complex = p.complex, binary = p.src.binary, offset = p.src.offset, span = p.src.span}
+	ld := Raw_Load{
+		p = p, nvars = len(p.vecs), npoints = p.npoints, complex = p.complex, binary = p.src.binary,
+		offset = p.src.offset, span = p.src.span,
+	}
 	for w, k in want do if w do append(&ld.cols, k)
 	return ld
 }
@@ -295,7 +298,10 @@ load_begin :: proc(ld: ^Raw_Load, before: i64) -> bool {
 	verdict, free := memory_verdict(before + need)
 	err := ""
 	if verdict == .Too_Much {
-		err = fmt.tprintf("Not loaded: %s need %s of memory, and %s is free. Save fewer vectors (.save) or fewer points.", what, fmt_bytes(need), fmt_bytes(max(free - before, 0)))
+		err = fmt.tprintf(
+			"Not loaded: %s need %s of memory, and %s is free. Save fewer vectors (.save) or fewer points.", what,
+			fmt_bytes(need), fmt_bytes(max(free - before, 0)),
+		)
 	} else if f, oerr := os.open(p.file); oerr != nil {
 		err = fmt.tprintf("Not loaded: %s – cannot read %s", what, p.file)
 	} else {
@@ -312,7 +318,12 @@ load_begin :: proc(ld: ^Raw_Load, before: i64) -> bool {
 		load_refuse(ld, err)
 		return false
 	}
-	if verdict == .Over_Half do raw_note(fmt.tprintf("Loaded %s: %s of memory, more than half of the %s that was free.", what, fmt_bytes(need), fmt_bytes(free - before)))
+	if verdict == .Over_Half {
+		raw_note(fmt.tprintf(
+			"Loaded %s: %s of memory, more than half of the %s that was free.", what, fmt_bytes(need),
+			fmt_bytes(free - before),
+		))
+	}
 	load_arrays(ld)
 	return true
 }
@@ -414,7 +425,10 @@ raw_stop :: proc() {
 
 @(private = "file")
 load_stopped :: proc(ld: ^Raw_Load) -> string {
-	return fmt.tprintf("Not loaded: %s of %s – the loading was stopped (Simulate › Load last results loads them again)", load_names(ld), base_name(ld.p.file))
+	return fmt.tprintf(
+		"Not loaded: %s of %s – the loading was stopped (Simulate › Load last results loads them again)",
+		load_names(ld), base_name(ld.p.file),
+	)
 }
 
 // Once a frame (GUI): takes the values of a reading that is done, and starts reading the queue.
@@ -573,7 +587,10 @@ plot_grow :: proc(p: ^Plot, budget: i64) -> bool {
 	p.npoints = total
 	to := min(total, lv.rows + int(max(budget / row, 1)))
 	if len(lv.cols) == 0 || to <= lv.rows do return changed
-	ld := Raw_Load{p = p, nvars = len(p.vecs), npoints = to - lv.rows, complex = p.complex, binary = true, offset = p.src.offset + i64(lv.rows) * row}
+	ld := Raw_Load{
+		p = p, nvars = len(p.vecs), npoints = to - lv.rows, complex = p.complex, binary = true,
+		offset = p.src.offset + i64(lv.rows) * row,
+	}
 	defer {delete(ld.cols); delete(ld.re); delete(ld.im)}
 	for k, i in lv.cols {
 		resize(&lv.re[i], to)
@@ -600,7 +617,10 @@ plot_grow :: proc(p: ^Plot, budget: i64) -> bool {
 // reading them again. False when they are not the same plot.
 plot_live_give :: proc(live, fin: ^Plot) -> bool {
 	lv := live.live
-	if lv == nil || live.file != fin.file || live.src.offset != fin.src.offset || len(live.vecs) != len(fin.vecs) || live.complex != fin.complex do return false
+	if lv == nil || live.file != fin.file || live.src.offset != fin.src.offset || len(live.vecs) != len(fin.vecs) ||
+			live.complex != fin.complex {
+		return false
+	}
 	plot_grow(live, max(i64)) // the rest
 	if lv.rows < fin.npoints do return true
 	for k, i in lv.cols {
@@ -666,7 +686,9 @@ guess_unit :: proc(name, typ: string) -> string {
 	switch {
 	case n == "time": return "s"
 	case n == "frequency": return "Hz"
-	case strings.has_prefix(n, "i(") || strings.contains(n, ":flow(") || strings.has_suffix(n, ".i") || strings.has_prefix(n, "i") && strings.contains(n, "#branch"): return "A"
+	case strings.has_prefix(n, "i(") || strings.contains(n, ":flow(") || strings.has_suffix(n, ".i") ||
+		strings.has_prefix(n, "i") && strings.contains(n, "#branch"):
+		return "A"
 	case strings.has_prefix(n, "v(") || lower(typ) == "notype": return "V"
 	}
 	return ""
@@ -743,7 +765,9 @@ raw_scan :: proc(r: ^Raw_Reader, path: string, src: Raw_Src) -> (plots: [dynamic
 					f := strings.fields(vl, context.temp_allocator)
 					if len(f) >= 2 {
 						typ := f[2] if len(f) >= 3 else ""
-						append(&names, [2]string{strings.clone(f[1], context.temp_allocator), strings.clone(typ, context.temp_allocator)})
+						append(&names, [2]string{
+							strings.clone(f[1], context.temp_allocator), strings.clone(typ, context.temp_allocator),
+						})
 					}
 				}
 			case "binary":
@@ -791,7 +815,11 @@ raw_scan :: proc(r: ^Raw_Reader, path: string, src: Raw_Src) -> (plots: [dynamic
 			npoints = read / nvars if npoints < 0 else min(npoints, read / nvars)
 		}
 		p.src.span = rr_pos(r) - p.src.offset
-		for n in names do append(&p.vecs, Vec{name = strings.clone(n[0]), unit = strings.clone(guess_unit(n[0], n[1])), pending = true})
+		for n in names {
+			append(
+				&p.vecs, Vec{name = strings.clone(n[0]), unit = strings.clone(guess_unit(n[0], n[1])), pending = true},
+			)
+		}
 		p.npoints = npoints
 		append(&plots, p)
 	}
@@ -983,8 +1011,9 @@ write_csv :: proc(plots: []Plot, idx: int, path: string) -> bool {
 	for q in parts do for i in 0 ..< q.npoints {
 		for v, k in q.vecs {
 			if k > 0 do strings.write_byte(&b, ',')
-			if p.complex && k > 0 do fmt.sbprintf(&b, "%.12g,%.6g", abs_c(v.re[i], v.im[i]), phase_deg(v.re[i], v.im[i]))
-			else do fmt.sbprintf(&b, "%.12g", v.re[i])
+			if p.complex && k > 0 {
+				fmt.sbprintf(&b, "%.12g,%.6g", abs_c(v.re[i], v.im[i]), phase_deg(v.re[i], v.im[i]))
+			} else do fmt.sbprintf(&b, "%.12g", v.re[i])
 		}
 		strings.write_byte(&b, '\n')
 	}

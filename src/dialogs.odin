@@ -74,7 +74,8 @@ Dialog_State :: struct {
 	pick:            int,
 	// sim command
 	sim_tab:         int,
-	f:               [12]string, // the simulation command's fields (8 … 11: the .fra's amp=, settle=, cycles= and other words)
+	// the simulation command's fields (8 … 11: the .fra's amp=, settle=, cycles= and other words)
+	f:               [12]string,
 	// trace
 	pane, trace:     int,
 	// axes of a waveform pane (fields in f[0 … 5])
@@ -109,7 +110,9 @@ dialog_open :: proc(k: Dialog_Kind) {
 	dl.close_saved = 0
 	set_str(&dl.replace, "")
 	switch k {
-	case .Open, .Open_Results, .Save_As, .Export_Netlist, .Export_CSV, .Export_Pdf, .Import_Model, .Import_Veriloga, .Import_Lua, .Import_Models, .Import_Asc, .Import_Netlist, .Pick_Program, .Pick_Datasheet, .Datasheet_Picture, .Datasheet_Save_As:
+	case .Open, .Open_Results, .Save_As, .Export_Netlist, .Export_CSV, .Export_Pdf, .Import_Model, .Import_Veriloga,
+		.Import_Lua, .Import_Models, .Import_Asc, .Import_Netlist, .Pick_Program, .Pick_Datasheet, .Datasheet_Picture,
+		.Datasheet_Save_As:
 		clear(&dl.multi)
 		dl.multi_last = -1
 		start := pref_get("last-dir", "")
@@ -126,7 +129,9 @@ dialog_open :: proc(k: Dialog_Kind) {
 		}
 		if k == .Datasheet_Save_As && len(dsed.path) > 0 do start = dir_name(dsed.path)
 		// the folder of the path in the Export PDF dialog (the results folder: there once run)
-		if k == .Export_Pdf && dir_exists(dir_name(pdf_path_of(d, dl.pdf_path))) do start = dir_name(pdf_path_of(d, dl.pdf_path))
+		if k == .Export_Pdf && dir_exists(dir_name(pdf_path_of(d, dl.pdf_path))) {
+			start = dir_name(pdf_path_of(d, dl.pdf_path))
+		}
 		if k == .Pick_Program {
 			// where the program is now, else the home folder
 			start = home_dir()
@@ -168,7 +173,8 @@ dialog_open :: proc(k: Dialog_Kind) {
 	case .Pdf_Options:
 		dl.pdf = pdf_options_load()
 		set_str(&dl.pdf_path, d.pdf_path if len(d.pdf_path) > 0 else pdf_default_path(d))
-	case .None, .Axes, .Part_Edit, .Text_Edit, .Text_View, .Shortcuts, .Confirm_Close, .Message, .About, .Diagnostics, .Trace_Edit, .Import_Repair, .Import_Many, .Model_Table, .Config_Update, .Confirm:
+	case .None, .Axes, .Part_Edit, .Text_Edit, .Text_View, .Shortcuts, .Confirm_Close, .Message, .About, .Diagnostics,
+		.Trace_Edit, .Import_Repair, .Import_Many, .Model_Table, .Config_Update, .Confirm:
 	}
 }
 
@@ -192,7 +198,14 @@ confirm :: proc(title, text, ok_label: string, on_ok: proc(), on_cancel: proc() 
 // file was chosen.
 @(private = "file")
 confirm_replace :: proc(path: string, yes, no: proc()) {
-	confirm("Replace the file?", tcat(base_name(path), " is already in ", dir_name(path), ".\n\nReplacing it writes over what it holds. Click Replace to do so."), "Replace", yes, no, by_click = true)
+	confirm(
+		"Replace the file?",
+		tcat(
+			base_name(path), " is already in ", dir_name(path),
+			".\n\nReplacing it writes over what it holds. Click Replace to do so.",
+		),
+		"Replace", yes, no, by_click = true,
+	)
 }
 
 @(private = "file")
@@ -224,8 +237,12 @@ show_netlist :: proc(d: ^Doc) {
 	if sim == nil do return
 	nl := netlist_build(&d.sch, sim, len(d.path) > 0 ? base_name(d.path) : "untitled", dir_of(d.path))
 	t := nl.text
-	if len(nl.errors) > 0 do t = tcat("* ERRORS:\n* ", strings.join(nl.errors[:], "\n* ", context.temp_allocator), "\n\n", t)
-	if len(nl.warnings) > 0 do t = tcat("* warnings:\n* ", strings.join(nl.warnings[:], "\n* ", context.temp_allocator), "\n\n", t)
+	if len(nl.errors) > 0 {
+		t = tcat("* ERRORS:\n* ", strings.join(nl.errors[:], "\n* ", context.temp_allocator), "\n\n", t)
+	}
+	if len(nl.warnings) > 0 {
+		t = tcat("* warnings:\n* ", strings.join(nl.warnings[:], "\n* ", context.temp_allocator), "\n\n", t)
+	}
 	show_text(tcat("Netlist for ", sim.name), t)
 }
 
@@ -301,7 +318,9 @@ dialog_trace :: proc(d: ^Doc, pane, trace: int) {
 	dl := &app.dlg
 	dl.pane, dl.trace = pane, trace
 	e := ""
-	if pane >= 0 && pane < len(d.wave.panes) && trace >= 0 && trace < len(d.wave.panes[pane].traces) do e = d.wave.panes[pane].traces[trace].expr
+	if pane >= 0 && pane < len(d.wave.panes) && trace >= 0 && trace < len(d.wave.panes[pane].traces) {
+		e = d.wave.panes[pane].traces[trace].expr
+	}
 	set_str(&dl.name, e)
 	dialog_open(.Trace_Edit)
 	focus_field("dlg.expr")
@@ -417,7 +436,9 @@ source_build :: proc() -> string {
 			if n == 1 {
 				// PWL's points, its options after them
 				words := make([dynamic]string, context.temp_allocator)
-				for w in strings.fields(a, context.temp_allocator) do append(&options if source_option(w) else &words, w)
+				for w in strings.fields(a, context.temp_allocator) {
+					append(&options if source_option(w) else &words, w)
+				}
 				a = strings.join(words[:], " ", context.temp_allocator)
 			}
 			if k > 0 do strings.write_byte(&b, ' ')
@@ -487,7 +508,8 @@ sim_cmd_load :: proc(d: ^Doc) {
 	case cmd == ".ac":
 		dl.sim_tab = 1
 		if len(args) >= 4 {
-			set_str(&dl.f[3], lower(args[0])); set_str(&dl.f[4], args[1]); set_str(&dl.f[5], args[2]); set_str(&dl.f[6], args[3])
+			set_str(&dl.f[3], lower(args[0])); set_str(&dl.f[4], args[1]); set_str(&dl.f[5], args[2])
+			set_str(&dl.f[6], args[3])
 		}
 	case cmd == ".dc":
 		dl.sim_tab = 2
@@ -634,7 +656,9 @@ buttons :: proc(b: ^Rect, ok_label := "OK", cancel := true, ok_enabled := true, 
 	if button("dlg.ok", cut_right(&r, bw), ok_label, ok_enabled, enter) do res = 1
 	cut_right(&r, 8)
 	if cancel && button("dlg.cancel", cut_right(&r, 96 * ui_scale), "Cancel") do res = -1
-	if enter && (!typing() || ui.focus == id_of("dlg.name") || ui.focus == id_of("dlg.label") || ui.focus == id_of("dlg.expr") || ui.focus == id_of("dlg.search") || ui.focus == id_of("dlg.value")) {
+	if enter &&
+			(!typing() || ui.focus == id_of("dlg.name") || ui.focus == id_of("dlg.label") ||
+			ui.focus == id_of("dlg.expr") || ui.focus == id_of("dlg.search") || ui.focus == id_of("dlg.value")) {
 		if (key_pressed(.ENTER) || key_pressed(.KP_ENTER)) && ok_enabled && !app.dlg.first_frame do res = 1
 	}
 	if enter && ui.ctrl && key_pressed(.ENTER) && ok_enabled do res = 1
@@ -662,7 +686,10 @@ draw_dialog :: proc() {
 	d := doc()
 	switch dl.kind {
 	case .None:
-	case .Open, .Open_Results, .Save_As, .Export_Netlist, .Export_CSV, .Export_Pdf, .Import_Model, .Import_Veriloga, .Import_Lua, .Import_Models, .Import_Asc, .Import_Netlist, .Pick_Program, .Pick_Datasheet, .Datasheet_Picture, .Datasheet_Save_As: draw_file_dialog(d)
+	case .Open, .Open_Results, .Save_As, .Export_Netlist, .Export_CSV, .Export_Pdf, .Import_Model, .Import_Veriloga,
+		.Import_Lua, .Import_Models, .Import_Asc, .Import_Netlist, .Pick_Program, .Pick_Datasheet, .Datasheet_Picture,
+		.Datasheet_Save_As:
+		draw_file_dialog(d)
 	case .Pdf_Options: draw_pdf_options(d)
 	case .Import_Many: draw_import_many()
 	case .Config_Update: draw_config_update()
@@ -693,7 +720,9 @@ draw_dialog :: proc() {
 // puts it in quotes, and the clipboard may end it with a line break).
 clean_path :: proc(s: string) -> string {
 	p := strings.trim_space(s)
-	for len(p) >= 2 && ((p[0] == '"' && p[len(p) - 1] == '"') || (p[0] == '\'' && p[len(p) - 1] == '\'')) do p = strings.trim_space(p[1:len(p) - 1])
+	for len(p) >= 2 && ((p[0] == '"' && p[len(p) - 1] == '"') || (p[0] == '\'' && p[len(p) - 1] == '\'')) {
+		p = strings.trim_space(p[1:len(p) - 1])
+	}
 	return p
 }
 
@@ -707,7 +736,8 @@ file_dialog_spec :: proc(kind: Dialog_Kind) -> (t: string, exts: []string, mode:
 	}
 	#partial switch kind {
 	case .Open: t = "Open a schematic"; exts = {"edn", "asc", "cir", "net", "sp", "spice", "ckt", "spi"}
-	case .Open_Results: t = "Open results in the waveform viewer: a raw file (.raw) or a table (.csv .tsv .txt)"; exts = RESULT_EXTS
+	case .Open_Results:
+		t = "Open results in the waveform viewer: a raw file (.raw) or a table (.csv .tsv .txt)"; exts = RESULT_EXTS
 	case .Save_As: t = "Save the schematic"; exts = {"edn"}
 	case .Export_Netlist: t = "Export the netlist"; exts = {"cir", "net", "sp", "sim"}
 	case .Export_CSV: t = "Export the waveforms as CSV"; exts = {"csv"}
@@ -715,15 +745,21 @@ file_dialog_spec :: proc(kind: Dialog_Kind) -> (t: string, exts: []string, mode:
 	case .Import_Model: t = "Import a SPICE model (.lib .mod .sub .cir .txt …)"; exts = MODEL_EXTS
 	case .Import_Veriloga: t = "Import a Verilog-A device (.va): its modules run on VACASK"; exts = VA_EXTS
 	case .Import_Lua: t = "Import a Lua block (.lua): it runs on ngspice and VACASK"; exts = LUA_EXTS
-	case .Import_Models: t = "Import SPICE models: click files to pick them (Shift: a range, Ctrl+A: all)"; exts = MODEL_EXTS
+	case .Import_Models:
+		t = "Import SPICE models: click files to pick them (Shift: a range, Ctrl+A: all)"; exts = MODEL_EXTS
 	case .Import_Asc: t = "Import an LTspice schematic (.asc)"; exts = {"asc"}
-	case .Import_Netlist: t = "Import a SPICE netlist as a schematic (.cir .net .sp …)"; exts = {"cir", "net", "sp", "spice", "ckt", "spi"}
+	case .Import_Netlist:
+		t = "Import a SPICE netlist as a schematic (.cir .net .sp …)"
+		exts = {"cir", "net", "sp", "spice", "ckt", "spi"}
 	case .Pick_Datasheet: t = "Datasheet (.pdf .html …)"; exts = DATASHEET_EXTS
-	case .Datasheet_Picture: t = "Picture of the datasheet's graph (a screenshot: .png .jpg .bmp)"; exts = {"png", "jpg", "jpeg", "bmp"}
+	case .Datasheet_Picture:
+		t = "Picture of the datasheet's graph (a screenshot: .png .jpg .bmp)"; exts = {"png", "jpg", "jpeg", "bmp"}
 	case .Datasheet_Save_As: t = "Save the datasheet sheet (.datasheet.edn)"; exts = {"edn"}
 	case .Pick_Program:
 		t = "Program of the simulator"
-		if dl.idx >= 0 && dl.idx < len(S.simulators) do t = tcat("Program of ", S.simulators[dl.idx].name, " (the simulator's executable)")
+		if dl.idx >= 0 && dl.idx < len(S.simulators) {
+			t = tcat("Program of ", S.simulators[dl.idx].name, " (the simulator's executable)")
+		}
 	}
 	// (the lists above live in this call: copied out)
 	exts = slice.clone(exts, context.temp_allocator)
@@ -816,7 +852,9 @@ draw_file_dialog :: proc(d: ^Doc) {
 		set_str(&dl.dir, dir_name(dl.dir))
 	}
 	cut_left(&pr, 4 * ui_scale)
-	if tool_button("dlg.home", cut_left(&pr, text_w("Home") + 22 * ui_scale), "Home", true, false, "Home folder") do set_str(&dl.dir, home_dir())
+	if tool_button("dlg.home", cut_left(&pr, text_w("Home") + 22 * ui_scale), "Home", true, false, "Home folder") {
+		set_str(&dl.dir, home_dir())
+	}
 	cut_left(&pr, 6 * ui_scale)
 	// (edit_field, not text_field on a copy of dl.dir: committing would free dl.dir's text)
 	if commit, _, typed := edit_field("dlg.dir", pr, dl.dir); commit {
@@ -845,7 +883,12 @@ draw_file_dialog :: proc(d: ^Doc) {
 	}
 	pick_all, pick_none := false, false
 	if multi {
-		if button("dlg.all", cut_left(&nr, text_w("Select all") + 30), "Select all", tip = "Every model file in this folder (Ctrl+A)") do pick_all = true
+		if button(
+			"dlg.all", cut_left(&nr, text_w("Select all") + 30), "Select all",
+			tip = "Every model file in this folder (Ctrl+A)",
+		) {
+			pick_all = true
+		}
 		cut_left(&nr, 6)
 		if button("dlg.none", cut_left(&nr, text_w("Select none") + 30), "Select none") do pick_none = true
 		cut_left(&nr, 12)
@@ -890,7 +933,9 @@ draw_file_dialog :: proc(d: ^Doc) {
 			if ui.pressed[0] && multi {
 				// a click picks a file or puts it back; Shift: the files from the last one clicked
 				if ui.shift && dl.multi_last >= 0 && dl.multi_last < len(files) {
-					for k in min(dl.multi_last, fi) ..= max(dl.multi_last, fi) do if files[k] not_in dl.multi do dl.multi[strings.clone(files[k])] = true
+					for k in min(dl.multi_last, fi) ..= max(dl.multi_last, fi) {
+						if files[k] not_in dl.multi do dl.multi[strings.clone(files[k])] = true
+					}
 				} else if x in dl.multi {
 					delete_key(&dl.multi, x)
 				} else {
@@ -906,7 +951,10 @@ draw_file_dialog :: proc(d: ^Doc) {
 	}
 	scroll_end("dlg.files", lr, f32(len(dirs) + len(files)) * ih)
 	if len(picked) > 0 do set_str(&dl.name, picked)
-	ok_label := "Open" if dl.kind == .Open || dl.kind == .Open_Results else "Import" if dl.kind == .Import_Model || dl.kind == .Import_Veriloga || dl.kind == .Import_Lua || dl.kind == .Import_Asc || dl.kind == .Import_Netlist else "Use" if dl.kind == .Pick_Program || dl.kind == .Pick_Datasheet || dl.kind == .Datasheet_Picture else "Save"
+	ok_label := "Open" if dl.kind == .Open || dl.kind == .Open_Results else
+		"Import" if dl.kind == .Import_Model || dl.kind == .Import_Veriloga || dl.kind == .Import_Lua ||
+		dl.kind == .Import_Asc || dl.kind == .Import_Netlist else
+		"Use" if dl.kind == .Pick_Program || dl.kind == .Pick_Datasheet || dl.kind == .Datasheet_Picture else "Save"
 	if multi do ok_label = fmt.tprintf("Import %d", len(dl.multi))
 	res := buttons(&bot, ok_label, true, len(dl.multi) > 0 if multi else len(dl.name) > 0)
 	if opened do res = 1
@@ -1035,15 +1083,18 @@ file_dialog_take :: proc(d: ^Doc, kind: Dialog_Kind, path: string) {
 			sim := doc_sim(d)
 			if sim != nil {
 				nl := netlist_build(&d.sch, sim, stem_name(p), dir_of(d.path))
-				if len(nl.errors) > 0 do message("Netlist problems", strings.join(nl.errors[:], "\n", context.temp_allocator))
-				else do file_written("Export the netlist", p, write_text(p, nl.text), "netlist written to ")
+				if len(nl.errors) > 0 {
+					message("Netlist problems", strings.join(nl.errors[:], "\n", context.temp_allocator))
+				} else do file_written("Export the netlist", p, write_text(p, nl.text), "netlist written to ")
 			}
 		case .Import_Model, .Import_Veriloga, .Import_Lua:
 			import_model(d, p)
 		case .Pick_Program:
 			i := dl.idx
 			if i >= 0 && i < len(S.simulators) {
-				name, id := strings.clone(S.simulators[i].name, context.temp_allocator), strings.clone(S.simulators[i].id, context.temp_allocator)
+				name, id := strings.clone(
+					S.simulators[i].name, context.temp_allocator,
+				), strings.clone(S.simulators[i].id, context.temp_allocator)
 				if e := settings_set_program(id, p); len(e) > 0 {
 					message("Simulator program", e)
 				} else {
@@ -1055,7 +1106,10 @@ file_dialog_take :: proc(d: ^Doc, kind: Dialog_Kind, path: string) {
 		case .Export_CSV:
 			if wave_trace_count(&d.wave) == 0 {
 				if d.run.state == .Done && len(d.run.plots) > 0 {
-					file_written("Export CSV", p, write_csv(d.run.plots[:], clamp(d.wave.plot_idx, 0, len(d.run.plots) - 1), p), "all vectors written to ")
+					file_written(
+						"Export CSV", p, write_csv(d.run.plots[:], clamp(d.wave.plot_idx, 0, len(d.run.plots) - 1), p),
+						"all vectors written to ",
+					)
 				} else do message("Export CSV", "There are no waveforms yet.")
 			} else do file_written("Export CSV", p, wave_export_csv(&d.wave, p), "waveforms written to ")
 		}
@@ -1070,7 +1124,11 @@ draw_part_picker :: proc(d: ^Doc) {
 	tr := b
 	tr.h = fs(1.25) + 8
 	sep := "Separate window"
-	if button("dlg.sepwin", cut_right(&tr, text_w(sep) + 30), sep, tip = "Show the parts in a window of their own that you can move to another screen and resize. Vspice remembers where you put it.") {
+	if button(
+		"dlg.sepwin", cut_right(&tr, text_w(sep) + 30), sep,
+		tip = "Show the parts in a window of their own that you can move to another screen and resize. Vspice " +
+		"remembers where you put it.",
+	) {
 		pref_put_bool("parts-own-window", true)
 		if parts_window_open() {
 			dialog_close()
@@ -1114,7 +1172,9 @@ draw_part_edit :: proc(d: ^Doc) {
 	if sym != nil && !is_src && sym.kind == .Part {
 		if f := strings.fields(dl.value, context.temp_allocator); len(f) > 0 {
 			from, differs = model_source(f[0], local, lib = dlg_lib())
-			if len(from) == 0 && len(dlg_lib()) > 0 do from = tcat("not found: ", dlg_lib(), " is not here, and the schematic has no copy")
+			if len(from) == 0 && len(dlg_lib()) > 0 {
+				from = tcat("not found: ", dlg_lib(), " is not here, and the schematic has no copy")
+			}
 		}
 	}
 	// the parameters of the subcircuit the value names: loaded again when it names another
@@ -1187,12 +1247,20 @@ draw_part_edit :: proc(d: ^Doc) {
 						dlg_set_lib(dl.value, "")
 					}
 					if len(err) > 0 do message("Edit Lua", err)
-					else if len(copied) > 0 do status(tcat(f[0], " is built in: editing a copy, ", copied, " (", path, "); OK makes this part use it"))
-					else do status(tcat("editing ", path, ": save it and Vspice checks it and updates the part"))
+					else if len(copied) > 0 {
+						status(tcat(
+							f[0], " is built in: editing a copy, ", copied, " (", path, "); OK makes this part use it",
+						))
+					} else do status(tcat("editing ", path, ": save it and Vspice checks it and updates the part"))
 					// the library was read again: this frame's entries are gone, the next draws anew
 					if len(copied) > 0 do return
 				}
-				tooltip(id_of("dlg.lua"), "Open a copy of this built-in block's Lua code in your editor; the part then uses the copy" if builtin else "Open the block's Lua code in your editor (settings.edn :ui :editor, VSPICE_EDITOR …)")
+				tooltip(
+					id_of("dlg.lua"),
+					"Open a copy of this built-in block's Lua code in your editor; the part then uses " +
+					"the copy" if builtin else
+					"Open the block's Lua code in your editor (settings.edn :ui :editor, VSPICE_EDITOR …)",
+				)
 				cut_right(&vr, 6)
 			}
 		}
@@ -1222,7 +1290,10 @@ draw_part_edit :: proc(d: ^Doc) {
 	if len(models) > 0 {
 		// the models it can use, in a table with their ratings
 		t := "Choose model…"
-		if button("dlg.model", cut_right(&vr, text_w(t) + 24), t, tip = fmt.tprintf("Pick one of the %d models this part can use, by kind and ratings", len(models))) {
+		if button(
+			"dlg.model", cut_right(&vr, text_w(t) + 24), t,
+			tip = fmt.tprintf("Pick one of the %d models this part can use, by kind and ratings", len(models)),
+		) {
 			model_table_open_part(sym, dl.ref, dl.value, dlg_lib())
 			return
 		}
@@ -1259,10 +1330,20 @@ draw_part_edit :: proc(d: ^Doc) {
 			if button("dlg.uselib", cut_right(&r, text_w(use_lib) + 24), use_lib) {
 				// the copy is forgotten; saving copies the library's version in its place
 				doc_push_undo(d)
-				switched := embedded_use_library(&d.sch, strings.fields(dl.value, context.temp_allocator)[0], dir_of(d.path) if len(d.path) > 0 else "", dlg_lib())
-				status(tcat(c.ref, ": the library's version of ", strings.join(switched, ", ", context.temp_allocator), " (saved in the schematic when you save it)"))
+				switched := embedded_use_library(
+					&d.sch, strings.fields(dl.value, context.temp_allocator)[0],
+					dir_of(d.path) if len(d.path) > 0 else "", dlg_lib(),
+				)
+				status(tcat(
+					c.ref, ": the library's version of ", strings.join(switched, ", ", context.temp_allocator),
+					" (saved in the schematic when you save it)",
+				))
 			}
-			tooltip(id_of("dlg.uselib"), "Simulate with your library's version of this model in place of the copy saved in the schematic (Undo goes back)")
+			tooltip(
+				id_of("dlg.uselib"),
+				"Simulate with your library's version of this model in place of the copy saved in the schematic " +
+				"(Undo goes back)",
+			)
 			cut_right(&r, 6)
 			text_in(r, fit_text("Your library has another version", r.w - 8), th.warn, 0, fs(0.9), 4)
 		}
@@ -1281,13 +1362,21 @@ draw_part_edit :: proc(d: ^Doc) {
 		hint := tcat("the model's: ", model_ds) if len(model_ds) > 0 else "PDF file or link"
 		text_field("dlg.datasheet", r, &dl.datasheet, hint)
 		base := dir_of(d.path)
-		if button("dlg.ds.browse", bb, browse_l, tip = "Pick a datasheet file (in the schematic's folder it is kept relative to it)") {
+		if button(
+			"dlg.ds.browse", bb, browse_l,
+			tip = "Pick a datasheet file (in the schematic's folder it is kept relative to it)",
+		) {
 			cur, url := datasheet_target(dl.datasheet, base)
 			datasheet_browse(.Part_Edit, "" if url else cur, base)
 		}
 		ds := dl.datasheet if len(strings.trim_space(dl.datasheet)) > 0 else model_ds
-		if button("dlg.ds.open", ob, open_l, len(strings.trim_space(ds)) > 0, tip = "Open the datasheet: a file in your PDF viewer, a link in your browser") {
-			if e := datasheet_open(ds, base if len(strings.trim_space(dl.datasheet)) > 0 else ""); len(e) > 0 do status(e, true)
+		if button(
+			"dlg.ds.open", ob, open_l, len(strings.trim_space(ds)) > 0,
+			tip = "Open the datasheet: a file in your PDF viewer, a link in your browser",
+		) {
+			if e := datasheet_open(ds, base if len(strings.trim_space(dl.datasheet)) > 0 else ""); len(e) > 0 {
+				status(e, true)
+			}
 		}
 	}
 	if is_src {
@@ -1309,9 +1398,13 @@ draw_part_edit :: proc(d: ^Doc) {
 		text_field("dlg.src.ac", r, &dl.src_ac, "for .ac analysis, e.g. 1")
 	}
 	if sub != nil {
-		if len(ports) > 0 do draw_wrapped(ports, cut_top(&b, fs() * 2.8), th.err if ports_err else th.muted, fs(0.9), clip = true)
+		if len(ports) > 0 {
+			draw_wrapped(ports, cut_top(&b, fs() * 2.8), th.err if ports_err else th.muted, fs(0.9), clip = true)
+		}
 		r = row(&b)
-		label_col(&r, "Pin map", tip = tcat("The symbol's pins in the order of the model's ports, e.g. ", pin_names_of(sym)))
+		label_col(
+			&r, "Pin map", tip = tcat("The symbol's pins in the order of the model's ports, e.g. ", pin_names_of(sym)),
+		)
 		text_field("dlg.pinmap", r, &dl.pinmap, "automatic")
 	}
 	if sp_rows > 0 {
@@ -1465,7 +1558,10 @@ draw_sim_dialog :: proc(d: ^Doc) {
 		F(&b, "Start injecting at (optional)", 9, "the .tran's stop time, else 0")
 		F(&b, "Cycles measured (optional)", 10, "5")
 		cut_top(&b, 4)
-		draw_wrapped("Needs an FRA injection part (Sources) in the loop: OUT to the output, FB to the feedback divider.", cut_top(&b, fs() * 2.6), th.muted)
+		draw_wrapped(
+			"Needs an FRA injection part (Sources) in the loop: OUT to the output, FB to the feedback divider.",
+			cut_top(&b, fs() * 2.6), th.muted,
+		)
 	case 2:
 		F(&b, "Source to sweep", 0, "V1")
 		F(&b, "Start", 1)
@@ -1502,7 +1598,10 @@ draw_sim_pick :: proc(d: ^Doc) {
 		in_ := r_inset(r, 8)
 		// name and "Use"
 		top := cut_top(&in_, fs() + 10)
-		if button(tcat("dlg.use", fmt.tprint(i)), cut_right(&top, 110 * ui_scale), "In use" if sel else "Use", !sel, false, sel, "Run this schematic with it") {
+		if button(
+			tcat("dlg.use", fmt.tprint(i)), cut_right(&top, 110 * ui_scale), "In use" if sel else "Use", !sel, false,
+			sel, "Run this schematic with it",
+		) {
 			set_str(&d.sim_override, s.id)
 			status(tcat("simulator: ", s.name))
 		}
@@ -1519,10 +1618,14 @@ draw_sim_pick :: proc(d: ^Doc) {
 		}
 		cut_right(&pr, 6)
 		changed := dl.f[i] != (s.command[0] if len(s.command) > 0 else "")
-		if button(tcat("dlg.setp", fmt.tprint(i)), cut_right(&pr, 70 * ui_scale), "Save", changed, changed, false, "Save the program in settings.edn") || (text_field(fid, pr, &dl.f[i], "vacask, /opt/vacask/bin/vacask, ~/bin/ngspice …") && changed) {
+		if button(
+			tcat("dlg.setp", fmt.tprint(i)), cut_right(&pr, 70 * ui_scale), "Save", changed, changed, false,
+			"Save the program in settings.edn",
+		) || (text_field(fid, pr, &dl.f[i], "vacask, /opt/vacask/bin/vacask, ~/bin/ngspice …") && changed) {
 			name := strings.clone(s.name, context.temp_allocator) // S is reloaded by the save
-			if e := settings_set_program(s.id, strings.trim_space(dl.f[i])); len(e) > 0 do message("Simulator program", e)
-			else do status(tcat(name, " runs ", dl.f[i], " (saved in settings.edn)"))
+			if e := settings_set_program(s.id, strings.trim_space(dl.f[i])); len(e) > 0 {
+				message("Simulator program", e)
+			} else do status(tcat(name, " runs ", dl.f[i], " (saved in settings.edn)"))
 			return // settings were reloaded
 		}
 		// found?
@@ -1577,7 +1680,8 @@ draw_text_view :: proc() {
 	cut_bottom(&b, 8)
 	text_box("dlg.view", b, dl.text, proc(l: string, st: ^int) -> Color {
 		ll := lower(l)
-		return th.err if strings.contains(ll, "error") else th.warn if strings.contains(ll, "warning") else th.muted if strings.has_prefix(l, "*") else th.fg
+		return th.err if strings.contains(ll, "error") else th.warn if strings.contains(ll, "warning") else
+			th.muted if strings.has_prefix(l, "*") else th.fg
 	})
 	copy_button(&bot, dl.text)
 	if buttons(&bot, "Close", false) != 0 {
@@ -1595,11 +1699,15 @@ draw_import_repair :: proc(d: ^Doc) {
 	title(&b, dl.title)
 	intro: string
 	if app.import_fixes > 0 {
-		intro = fmt.tprintf("%d fault(s) to repair, in Vspice's copy of the file; Xyce and VACASK stop at them.", app.import_fixes)
+		intro = fmt.tprintf(
+			"%d fault(s) to repair, in Vspice's copy of the file; Xyce and VACASK stop at them.", app.import_fixes,
+		)
 	} else {
 		intro = "Nothing to repair. Check these in the datasheet."
 	}
-	if app.import_checks > 0 && app.import_fixes > 0 do intro = tcat(intro, fmt.tprintf(" %d more to check in the datasheet.", app.import_checks))
+	if app.import_checks > 0 && app.import_fixes > 0 {
+		intro = tcat(intro, fmt.tprintf(" %d more to check in the datasheet.", app.import_checks))
+	}
 	ir := cut_top(&b, fs() * 2.6)
 	draw_wrapped(intro, ir, th.fg)
 	cut_top(&b, 6)
@@ -1655,7 +1763,10 @@ draw_shortcuts :: proc() {
 	y := lr.y - sc
 	n := 0
 	for a in actions {
-		if len(q) > 0 && !strings.contains(lower(a.desc), q) && !strings.contains(a.name, q) && !strings.contains(lower(action_keys_text(a.name)), q) do continue
+		if len(q) > 0 && !strings.contains(lower(a.desc), q) && !strings.contains(a.name, q) &&
+				!strings.contains(lower(action_keys_text(a.name)), q) {
+			continue
+		}
 		ir := Rect{lr.x, y, lr.w, ih}
 		y += ih
 		n += 1
@@ -1675,7 +1786,10 @@ draw_confirm_close :: proc(d: ^Doc) {
 	title(&b, "Unsaved changes")
 	// an editor's tab (its sheet, its symbol) when one is shown, else the schematic
 	t, is_editor := editor_shown()
-	draw_wrapped(tcat("Save the changes to ", editor_def(t.kind).title(t) if is_editor else doc_title(d), " before closing?"), row(&b), th.fg)
+	draw_wrapped(
+		tcat("Save the changes to ", editor_def(t.kind).title(t) if is_editor else doc_title(d), " before closing?"),
+		row(&b), th.fg,
+	)
 	bot := cut_bottom(&b, fs() + 16)
 	res := 0
 	if button("dlg.save", cut_right(&bot, 100 * ui_scale), "Save", true, true) do res = 1
@@ -1743,9 +1857,13 @@ draw_about :: proc() {
 	selectable_begin("dlg.about.sel", b)
 	draw_wrapped(about_text(), b, th.fg)
 	selectable_end()
-	if button("dlg.repo", cut_left(&bot, 150 * ui_scale), "Open repository") && !open_external(VSPICE_REPO) do status(tcat("cannot open ", VSPICE_REPO), true)
+	if button("dlg.repo", cut_left(&bot, 150 * ui_scale), "Open repository") && !open_external(VSPICE_REPO) {
+		status(tcat("cannot open ", VSPICE_REPO), true)
+	}
 	cut_left(&bot, 8)
-	if button("dlg.issue", cut_left(&bot, 150 * ui_scale), "Report an issue") && !open_external(VSPICE_ISSUES) do status(tcat("cannot open ", VSPICE_ISSUES), true)
+	if button("dlg.issue", cut_left(&bot, 150 * ui_scale), "Report an issue") && !open_external(VSPICE_ISSUES) {
+		status(tcat("cannot open ", VSPICE_ISSUES), true)
+	}
 	if buttons(&bot, "Close", false) != 0 do dialog_close()
 }
 
@@ -1757,7 +1875,10 @@ draw_diagnostics :: proc() {
 	title(&b, "Diagnostics")
 	bot := cut_bottom(&b, fs() + 16)
 	cut_bottom(&b, 8)
-	text_box("dlg.diag", b, dl.text, proc(l: string, st: ^int) -> Color {return th.fg if len(l) > 0 && l[0] == ' ' else th.accent})
+	text_box(
+		"dlg.diag", b, dl.text,
+		proc(l: string, st: ^int) -> Color {return th.fg if len(l) > 0 && l[0] == ' ' else th.accent},
+	)
 	copy_button(&bot, dl.text, "diagnostics copied to the clipboard")
 	cut_left(&bot, 8)
 	if button("dlg.logdir", cut_left(&bot, 150 * ui_scale), "Open log folder") {
@@ -1792,7 +1913,10 @@ draw_trace_dialog :: proc(d: ^Doc) {
 		for n in plot_signals(&d.run.plots[d.wave.plot_idx]) do append(&names, n)
 	}
 	hint := strings.join(names[:min(len(names), 40)], "  ", context.temp_allocator)
-	draw_wrapped(tcat("Functions: db ph mag re im abs sqrt exp ln log10 d int min max if(cond, a, b)\nSignals: ", hint), cut_top(&b, b.h - fs() - 24), th.muted, fs(0.9), clip = true)
+	draw_wrapped(
+		tcat("Functions: db ph mag re im abs sqrt exp ln log10 d int min max if(cond, a, b)\nSignals: ", hint),
+		cut_top(&b, b.h - fs() - 24), th.muted, fs(0.9), clip = true,
+	)
 	res := buttons(&b, "OK", true, len(strings.trim_space(dl.name)) > 0)
 	if res < 0 do dialog_close()
 	if res > 0 {
@@ -1922,8 +2046,9 @@ draw_pdf_options :: proc(d: ^Doc) {
 		pdf_options_save(dl.pdf)
 		p := pdf_path_of(d, dl.pdf_path)
 		// (this schematic's last export, and a file Browse… asked about, are written again)
-		if file_exists(p) && p != d.pdf_path && p != dl.replace do confirm_replace(p, pdf_options_write, pdf_options_back)
-		else do pdf_options_write()
+		if file_exists(p) && p != d.pdf_path && p != dl.replace {
+			confirm_replace(p, pdf_options_write, pdf_options_back)
+		} else do pdf_options_write()
 	}
 }
 
@@ -2100,7 +2225,9 @@ SP_ROWS_SHOWN :: 8
 // than max_rows rows are scrolled to. tips: what each is, shown over its label. Whether one
 // changed.
 @(private = "file")
-param_grid :: proc(b: ^Rect, id: string, cols: int, label_w: f32, max_rows: int, labels, vals, hints: []string, tips: []string = nil) -> (changed: bool) {
+param_grid :: proc(
+	b: ^Rect, id: string, cols: int, label_w: f32, max_rows: int, labels, vals, hints: []string, tips: []string = nil,
+) -> (changed: bool) {
 	rows := (len(labels) + cols - 1) / cols
 	shown := min(rows, max_rows)
 	row_h := fs() + 20

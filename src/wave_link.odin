@@ -281,7 +281,9 @@ viewer_start :: proc(args: []string, linked: bool) -> (p: os.Process, to, from: 
 	// a viewer that has gone must not end this process when it writes to it (SIGPIPE)
 	when ODIN_OS != .Windows do libc.signal(13, transmute(proc "c" (i32))(libc.SIG_IGN))
 	perr: os.Error
-	p, perr = os.process_start({command = cmd[:], env = env[:], stdin = child_in, stdout = child_out, stderr = os.stderr})
+	p, perr = os.process_start(
+		{command = cmd[:], env = env[:], stdin = child_in, stdout = child_out, stderr = os.stderr},
+	)
 	// the child's ends are its own now
 	if child_in != nil do os.close(child_in)
 	if child_out != nil do os.close(child_out)
@@ -310,7 +312,11 @@ viewer_open_files :: proc(paths: []string) -> bool {
 @(private = "file")
 link_doc_map :: proc(d: ^Doc, results: bool) -> string {
 	sim := doc_sim(d)
-	return fmt.tprintf("{{:id %d :path %s :sim %s :sch %s :waves %s :results %v}}", d.id, edn_quoted(d.path), edn_quoted(sim.id if sim != nil else ""), edn_quoted(sch_to_edn(&d.sch)), edn_quoted(doc_waves_save(d)), results)
+	return fmt.tprintf(
+		"{{:id %d :path %s :sim %s :sch %s :waves %s :results %v}}", d.id, edn_quoted(d.path),
+		edn_quoted(sim.id if sim != nil else ""), edn_quoted(sch_to_edn(&d.sch)), edn_quoted(doc_waves_save(d)),
+		results,
+	)
 }
 
 // Moves d's waveforms into a viewer process, its window hidden till it has them. False (said)
@@ -468,12 +474,17 @@ wave_links_poll :: proc() {
 		}
 		// it has ended
 		if !l.closing && di >= 0 {
-			why := fmt.tprintf("exit code %d", st.exit_code) if st.success else fmt.tprintf("it crashed: signal or exception %d", st.exit_code)
+			why := fmt.tprintf("exit code %d", st.exit_code) if st.success else
+				fmt.tprintf("it crashed: signal or exception %d", st.exit_code)
 			log.errorf("the waveform viewer of %s stopped (%s)", doc_title(app.docs[di]), why)
 			// not drawn in this process straight away: what crashed the viewer could crash it too
 			app.show_waves = false
 			app.docs[di].waves_docked = true
-			message("Waveform window", fmt.tprintf("The waveform window of %s stopped (%s). The schematic is not affected, and the traces are kept: Waveforms › In their own window opens it again; View › Waveforms shows them in this window.", doc_title(app.docs[di]), why))
+			message("Waveform window", fmt.tprintf(
+				"The waveform window of %s stopped (%s). The schematic is not affected, and the traces are kept: " +
+				"Waveforms › In their own window opens it again; View › Waveforms shows them in this window.",
+				doc_title(app.docs[di]), why,
+			))
 		} else {
 			log.infof("waveform viewer (pid %d) ended", l.proc_.pid)
 		}
@@ -501,7 +512,12 @@ toggle_popout :: proc(d: ^Doc) {
 		d.waves_docked = true
 		return
 	}
-	if wave_link_open(d) do status("waveforms in their own window (a process of its own: a crash there leaves the schematic alone); close it to put them back")
+	if wave_link_open(d) {
+		status(
+			"waveforms in their own window (a process of its own: a crash there leaves the schematic alone); close " +
+			"it to put them back",
+		)
+	}
 }
 
 // ---------------------------------------------------------------------------
@@ -634,7 +650,10 @@ viewer_message :: proc(name, payload: string) {
 			// beside the schematic's window (still hidden: it shows once drawn)
 			if b, has := edn_get(v, "beside"); has && edn_is_coll(b) && len(b.items) == 4 && !viewer.shown {
 				for i in 0 ..< 4 do viewer.beside[i] = i32(edn_num(b.items[i]))
-				window_place(main_window(), "wave-window", i32(1100 * default_ui_scale()), i32(700 * default_ui_scale()), viewer.beside)
+				window_place(
+					main_window(), "wave-window", i32(1100 * default_ui_scale()), i32(700 * default_ui_scale()),
+					viewer.beside,
+				)
 			}
 			doc_waves_load(d, edn_str(v, "waves"))
 			set_str(&viewer.sent_setup, doc_waves_save(d))
@@ -644,7 +663,9 @@ viewer_message :: proc(name, payload: string) {
 		if name == "running" {
 			// its results drawn as the simulator writes them, as in the schematic's window
 			sim := doc_sim(d)
-			if sim != nil && run_watch(&d.run, &d.sch, d.path, viewer.id, sim) do status(tcat("running ", sim.name, " …"))
+			if sim != nil && run_watch(&d.run, &d.sch, d.path, viewer.id, sim) {
+				status(tcat("running ", sim.name, " …"))
+			}
 			if d.run.state == .Failed do log.warnf("waveform window: the run cannot be followed: %s", d.run.message)
 		} else if edn_bool(v, "results") do viewer_load_run(d)
 	case "failed":
@@ -683,7 +704,9 @@ viewer_load_run :: proc(d: ^Doc) {
 		return
 	}
 	// (run_load says the results were loaded, not run: here they are the run's that just ended)
-	set_str(&d.run.message, fmt.tprintf("%s: %d plot%s", d.run.sim_name, len(d.run.plots), "" if len(d.run.plots) == 1 else "s"))
+	set_str(&d.run.message, fmt.tprintf(
+		"%s: %d plot%s", d.run.sim_name, len(d.run.plots), "" if len(d.run.plots) == 1 else "s",
+	))
 	run_results(d)
 	log.debugf("waveform window: %s", d.run.message)
 	if len(stale) > 0 do status("these results are of a circuit that has been changed since", true)
@@ -710,8 +733,10 @@ viewer_open_file :: proc(path: string) -> bool {
 	}
 	if d == nil {
 		// the empty tab the viewer starts with
-		if cd := doc(); cd != nil && len(cd.path) == 0 && len(cd.run.plots) == 0 && !(viewer.linked && cd == viewer_doc()) do d = cd
-		else do d = doc_new()
+		if cd := doc(); cd != nil && len(cd.path) == 0 && len(cd.run.plots) == 0 &&
+				!(viewer.linked && cd == viewer_doc()) {
+			d = cd
+		} else do d = doc_new()
 		set_str(&d.path, p)
 	}
 	err := results_read(&d.run, p)
@@ -758,7 +783,10 @@ draw_viewer :: proc(r: Rect) {
 		rl.UnloadDroppedFiles(files)
 	}
 	// Esc leaves full screen (as F11)
-	if rl.IsWindowState({.BORDERLESS_WINDOWED_MODE}) && key_pressed(.ESCAPE) && !ui.modal && ui.popup_id == 0 && !typing() do rl.ToggleBorderlessWindowed()
+	if rl.IsWindowState({.BORDERLESS_WINDOWED_MODE}) && key_pressed(.ESCAPE) && !ui.modal && ui.popup_id == 0 &&
+			!typing() {
+		rl.ToggleBorderlessWindowed()
+	}
 	if !ui.modal do app.hover_ctx = .Waves
 	app.wave_rect = r
 	draw_waves(doc(), r)
@@ -768,7 +796,8 @@ draw_viewer :: proc(r: Rect) {
 viewer_action :: proc(name: string) -> bool {
 	if strings.has_prefix(name, "wave/") || strings.has_prefix(name, "help/") do return true
 	switch name {
-	case "file/open", "file/open-results", "file/reload", "file/close", "file/quit", "file/next-tab", "file/prev-tab", "sim/run",
+	case "file/open", "file/open-results", "file/reload", "file/close", "file/quit", "file/next-tab", "file/prev-tab",
+		"sim/run",
 	     "view/fit", "view/zoom-in", "view/zoom-out", "view/full-screen", "view/appearance":
 		return true
 	}

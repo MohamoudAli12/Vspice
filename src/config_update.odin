@@ -39,7 +39,9 @@ import "core:strings"
 //     the user's own are never touched.
 
 Config_File :: enum u8 {Settings, Shortcuts, Themes}
-CONFIG_FILE_NAMES := [Config_File]string{.Settings = "settings.edn", .Shortcuts = "shortcuts.edn", .Themes = "themes.edn"}
+CONFIG_FILE_NAMES := [Config_File]string{
+	.Settings = "settings.edn", .Shortcuts = "shortcuts.edn", .Themes = "themes.edn",
+}
 
 Config_Change :: struct {
 	file:    Config_File,
@@ -53,7 +55,9 @@ Config_Change :: struct {
 
 // The changes that bring the user's text of a file to the defaults' keys (all ticked).
 // old_builtin: the theme names the previous version had built in (themes.edn only).
-config_changes :: proc(file: Config_File, user_text, def_text: string, old_builtin: []string = nil, allocator := context.temp_allocator) -> (changes: [dynamic]Config_Change, err: string) {
+config_changes :: proc(
+	file: Config_File, user_text, def_text: string, old_builtin: []string = nil, allocator := context.temp_allocator,
+) -> (changes: [dynamic]Config_Change, err: string) {
 	context.allocator = allocator
 	changes = make([dynamic]Config_Change)
 	u, uerr := edn_parse(user_text)
@@ -74,7 +78,9 @@ config_changes :: proc(file: Config_File, user_text, def_text: string, old_built
 // The user's text with the ticked changes made. Removals first, by their places; the
 // additions are then found again in what is left (a removed key may have been the one an
 // addition went after), and the result read again: every ticked change made, no other.
-config_apply :: proc(file: Config_File, user_text, def_text: string, changes: []Config_Change, old_builtin: []string = nil) -> (text: string, err: string) {
+config_apply :: proc(
+	file: Config_File, user_text, def_text: string, changes: []Config_Change, old_builtin: []string = nil,
+) -> (text: string, err: string) {
 	text = user_text
 	rem := make([dynamic]Config_Change, context.temp_allocator)
 	want_add := make(map[string]bool, 16, context.temp_allocator)
@@ -96,7 +102,9 @@ config_apply :: proc(file: Config_File, user_text, def_text: string, changes: []
 	left, lerr := config_changes(file, text, def_text, old_builtin)
 	if len(lerr) > 0 do return user_text, tcat("could not update ", CONFIG_FILE_NAMES[file], " (", lerr, ")")
 	for l in left do for c in changes do if c.on && c.add == l.add && c.key == l.key {
-		return user_text, tcat("could not update ", CONFIG_FILE_NAMES[file], " (unexpected layout near ", c.key, "): edit it by hand")
+		return user_text, tcat(
+			"could not update ", CONFIG_FILE_NAMES[file], " (unexpected layout near ", c.key, "): edit it by hand",
+		)
 	}
 	return text, ""
 }
@@ -144,7 +152,9 @@ snippet_of :: proc(dtext: string, k, v: Edn) -> string {
 }
 
 @(private = "file")
-map_changes :: proc(out: ^[dynamic]Config_Change, file: Config_File, u, d: Edn, utext, dtext, path: string, free: bool) {
+map_changes :: proc(
+	out: ^[dynamic]Config_Change, file: Config_File, u, d: Edn, utext, dtext, path: string, free: bool,
+) {
 	label :: proc(path, k: string) -> string {return tcat(path, " " if len(path) > 0 else "", ":", k)}
 	for i := 0; i + 1 < len(d.items); i += 2 {
 		k, dv := d.items[i], d.items[i + 1]
@@ -159,12 +169,17 @@ map_changes :: proc(out: ^[dynamic]Config_Change, file: Config_File, u, d: Edn, 
 			at, text := map_insert(u, utext, snip, dtext, k, prev.s if prev.kind != .Nil else "")
 			note := strings.trim_space(snip[k.end - k.start:])
 			if nl := strings.index_byte(note, '\n'); nl >= 0 do note = tcat(strings.trim_space(note[:nl]), " …")
-			append(out, Config_Change{file = file, add = true, key = label(path, k.s), note = note, at = at, end = at, text = text, on = true})
+			append(out, Config_Change{
+				file = file, add = true, key = label(path, k.s), note = note, at = at, end = at, text = text, on = true,
+			})
 			continue
 		}
 		// a section in both: its keys (under :simulators: the simulators, not their keys)
 		if uv.kind == .Map && dv.kind == .Map && !free {
-			map_changes(out, file, uv, dv, utext, dtext, label(path, k.s), file == .Settings && len(path) == 0 && k.s == "simulators")
+			map_changes(
+				out, file, uv, dv, utext, dtext, label(path, k.s),
+				file == .Settings && len(path) == 0 && k.s == "simulators",
+			)
 		}
 	}
 	if free do return
@@ -178,7 +193,10 @@ map_changes :: proc(out: ^[dynamic]Config_Change, file: Config_File, u, d: Edn, 
 		} else {
 			for s > 0 && (utext[s - 1] == ' ' || utext[s - 1] == '\t') do s -= 1
 		}
-		append(out, Config_Change{file = file, add = false, key = label(path, k.s), note = "not used by this version", at = s, end = e, on = true})
+		append(out, Config_Change{
+			file = file, add = false, key = label(path, k.s), note = "not used by this version", at = s, end = e,
+			on = true,
+		})
 	}
 }
 
@@ -189,10 +207,14 @@ map_changes :: proc(out: ^[dynamic]Config_Change, file: Config_File, u, d: Edn, 
 map_insert :: proc(m: Edn, utext, snip, dtext: string, dk: Edn, after: string) -> (at: int, text: string) {
 	indent := dtext[line_start(dtext, dk.start):dk.start] if blank_before(dtext, dk.start) else " "
 	if len(m.items) == 0 do return m.start + 1, tcat("\n", indent, snip, "\n")
-	line_indent :: proc(t: string, k: Edn, indent: string) -> string {return t[line_start(t, k.start):k.start] if blank_before(t, k.start) else indent}
+	line_indent :: proc(t: string, k: Edn, indent: string) -> string {
+		return t[line_start(t, k.start):k.start] if blank_before(t, k.start) else indent
+	}
 	if len(after) > 0 {
 		for i := 0; i + 1 < len(m.items); i += 2 do if m.items[i].s == after {
-			if eol, ok := rest_of_entry(utext, m.items[i], m.items[i + 1]); ok do return eol, tcat("\n", line_indent(utext, m.items[i], indent), snip)
+			if eol, ok := rest_of_entry(utext, m.items[i], m.items[i + 1]); ok {
+				return eol, tcat("\n", line_indent(utext, m.items[i], indent), snip)
+			}
 		}
 	}
 	lk, last := m.items[len(m.items) - 2], m.items[len(m.items) - 1]
@@ -214,7 +236,10 @@ theme_changes :: proc(out: ^[dynamic]Config_Change, u, d: Edn, utext, dtext: str
 		name := edn_str(t, "name")
 		if len(name) == 0 || mine[name] do continue
 		at := u.items[len(u.items) - 1].end if len(u.items) > 0 else u.start + 1
-		append(out, Config_Change{file = .Themes, add = true, key = edn_quoted(name), note = "a theme built into this version", at = at, end = at, text = tcat("\n\n ", dtext[t.start:t.end]), on = true})
+		append(out, Config_Change{
+			file = .Themes, add = true, key = edn_quoted(name), note = "a theme built into this version", at = at,
+			end = at, text = tcat("\n\n ", dtext[t.start:t.end]), on = true,
+		})
 	}
 	for t in u.items {
 		name := edn_str(t, "name")
@@ -222,7 +247,10 @@ theme_changes :: proc(out: ^[dynamic]Config_Change, u, d: Edn, utext, dtext: str
 		// the theme and the blank lines before it
 		s := t.start
 		for s > 0 && strings.is_space(rune(utext[s - 1])) do s -= 1
-		append(out, Config_Change{file = .Themes, add = false, key = edn_quoted(name), note = "no longer built in", at = s, end = t.end, on = true})
+		append(out, Config_Change{
+			file = .Themes, add = false, key = edn_quoted(name), note = "no longer built in", at = s, end = t.end,
+			on = true,
+		})
 	}
 }
 
@@ -271,7 +299,9 @@ old_builtin_themes :: proc() -> []string {
 }
 
 @(private = "file")
-skip_id :: proc(c: Config_Change) -> string {return tcat(CONFIG_FILE_NAMES[c.file], " ", "add " if c.add else "remove ", c.key)}
+skip_id :: proc(c: Config_Change) -> string {
+	return tcat(CONFIG_FILE_NAMES[c.file], " ", "add " if c.add else "remove ", c.key)
+}
 
 // The changes of the three files (skipped ones left out unless all; without adds, only what to
 // remove); errors: why a file was not looked at.
@@ -328,7 +358,8 @@ config_update_check :: proc() {
 config_update_open :: proc() {
 	errs := config_collect(true)
 	if len(config_update.changes) == 0 {
-		msg := "Your settings.edn, shortcuts.edn and themes.edn have every setting, action and theme of this version, and none it no longer has."
+		msg := "Your settings.edn, shortcuts.edn and themes.edn have every setting, action and theme of this " +
+			"version, and none it no longer has."
 		if len(errs) > 0 do msg = strings.join(errs, "\n", context.temp_allocator)
 		message("Check for new settings", msg)
 		config_checked()
@@ -369,8 +400,14 @@ config_update_apply :: proc() -> (err: string) {
 	settings_reload() // (settings.edn and themes.edn)
 	shortcuts_reload()
 	parts := make([dynamic]string, context.temp_allocator)
-	for f in Config_File do if done[f] > 0 do append(&parts, fmt.tprintf("%s: %d change%s", CONFIG_FILE_NAMES[f], done[f], "" if done[f] == 1 else "s"))
-	if len(parts) > 0 do status(tcat(strings.join(parts[:], ", ", context.temp_allocator), " (the old files kept as .bak)"))
+	for f in Config_File {
+		if done[f] > 0 {
+			append(&parts, fmt.tprintf("%s: %d change%s", CONFIG_FILE_NAMES[f], done[f], "" if done[f] == 1 else "s"))
+		}
+	}
+	if len(parts) > 0 {
+		status(tcat(strings.join(parts[:], ", ", context.temp_allocator), " (the old files kept as .bak)"))
+	}
 	return ""
 }
 
@@ -422,7 +459,9 @@ draw_config_update :: proc() {
 		return
 	}
 	cut_right(&bot, 8)
-	if button("dlg.later", cut_right(&bot, text_w("Later") + 40), "Later", tip = "Close: asked again at the next start") || (key_pressed(.ESCAPE) && !app.dlg.first_frame) {
+	if button(
+		"dlg.later", cut_right(&bot, text_w("Later") + 40), "Later", tip = "Close: asked again at the next start",
+	) || (key_pressed(.ESCAPE) && !app.dlg.first_frame) {
 		dialog_close()
 	}
 }

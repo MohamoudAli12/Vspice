@@ -100,7 +100,9 @@ import_many_quit :: proc() {
 import_many_finish :: proc() {
 	m := &import_many
 	m.running, m.ended = false, true
-	if e := import_batch_write(&m.batch); len(e) > 0 do append(&m.left_out, strings.clone(tcat(e, " (the symbols of the files above are missing)")))
+	if e := import_batch_write(&m.batch); len(e) > 0 {
+		append(&m.left_out, strings.clone(tcat(e, " (the symbols of the files above are missing)")))
+	}
 	if m.done > 0 {
 		library_reload()
 	}
@@ -167,14 +169,20 @@ draw_import_many :: proc() {
 		cut_top(&b, 8)
 		cur := base_name(m.files[min(m.next, len(m.files) - 1)]) if len(m.files) > 0 else ""
 		text_in(cut_top(&b, fs() + 6), fmt.tprintf("%d of %d: %s", m.next, len(m.files), cur), th.fg, 0)
-		text_in(cut_top(&b, fs() + 6), fmt.tprintf("imported %d (%d symbol(s)), left out %d", m.done, m.symbols, len(m.left_out)), th.muted, 0)
+		text_in(
+			cut_top(&b, fs() + 6),
+			fmt.tprintf("imported %d (%d symbol(s)), left out %d", m.done, m.symbols, len(m.left_out)), th.muted, 0,
+		)
 		if button("dlg.many.stop", cut_right(&bot, 110 * ui_scale), "Stop") {
 			// the files imported so far stay; their symbols are written
 			resize(&m.files, m.next)
 			import_many_finish()
 		}
 	case m.ended:
-		summary := fmt.tprintf("Imported %d of %d file(s): %d symbol(s), in the part picker under Imported.", m.done, len(m.files), m.symbols)
+		summary := fmt.tprintf(
+			"Imported %d of %d file(s): %d symbol(s), in the part picker under Imported.", m.done, len(m.files),
+			m.symbols,
+		)
 		if len(m.left_out) > 0 do summary = tcat(summary, fmt.tprintf(" Left out %d:", len(m.left_out)))
 		draw_wrapped(summary, cut_top(&b, fs() * 2.4), th.fg)
 		cut_top(&b, 6)
@@ -192,7 +200,10 @@ draw_import_many :: proc() {
 			}
 		}
 		close := button("dlg.ok", cut_right(&bot, 110 * ui_scale), "Close", true, true)
-		if !dl.first_frame && (key_pressed(.ENTER) || key_pressed(.KP_ENTER) || (key_pressed(.ESCAPE) && ui.popup_id == 0)) do close = true
+		if !dl.first_frame &&
+				(key_pressed(.ENTER) || key_pressed(.KP_ENTER) || (key_pressed(.ESCAPE) && ui.popup_id == 0)) {
+			close = true
+		}
 		if close {
 			dialog_close()
 			import_many_reset()

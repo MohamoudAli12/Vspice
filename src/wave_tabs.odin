@@ -126,7 +126,10 @@ wave_request_close_tab :: proc(i: int) {
 		return
 	}
 	tab = i
-	confirm("Close the waveform tab", fmt.tprintf("Close %s and its %d trace%s?", tab_name(d, i), n, "" if n == 1 else "s"), "Close", proc() {wave_tab_close(doc(), tab)})
+	confirm(
+		"Close the waveform tab", fmt.tprintf("Close %s and its %d trace%s?", tab_name(d, i), n, "" if n == 1 else "s"),
+		"Close", proc() {wave_tab_close(doc(), tab)},
+	)
 }
 
 // A run's results to every tab (the .plot directives' traces: the shown one).
@@ -188,13 +191,21 @@ draw_wave_tabs :: proc(d: ^Doc, r: Rect) -> Rect {
 	x := sr.x + CARD_GAP * ui_scale
 	n := wave_tab_count(d)
 	for i in 0 ..< n {
-		hit := tab_item(fmt.tprintf("wtab.%d.%d", d.id, i), sr, &x, tab_name(d, i), i == d.wave_tab, "Probes and + Trace plot into the shown tab", th.w_bg)
+		hit := tab_item(
+			fmt.tprintf("wtab.%d.%d", d.id, i), sr, &x, tab_name(d, i), i == d.wave_tab,
+			"Probes and + Trace plot into the shown tab", th.w_bg,
+		)
 		if hit == .Close {
 			wave_request_close_tab(i)
 			break
 		}
 		if hit == .Open do wave_tab_show(d, i)
 	}
-	if tool_button("wtab.new", {x + 2, sr.y + 3, sr.h - 3, sr.h - 3}, "+", true, false, with_keys("New waveform tab", "wave/new-tab")) do run_action("wave/new-tab")
+	if tool_button(
+		"wtab.new", {x + 2, sr.y + 3, sr.h - 3, sr.h - 3}, "+", true, false,
+		with_keys("New waveform tab", "wave/new-tab"),
+	) {
+		run_action("wave/new-tab")
+	}
 	return body
 }

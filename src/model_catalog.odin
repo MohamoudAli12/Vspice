@@ -270,7 +270,9 @@ entry_device :: proc(e: ^Lib_Entry) -> string {
 			// (TL071's two JFETs, the rest behavioural) or a chip of subcircuits (a load
 			// switch round its MOSFET)
 			sh := subckt_shape(e)
-			if (len(e.ports) <= 4 || sh.transistors < 3) && len(sh.pairs) == 0 && sh.calls <= len(e.ports) do return e.dev
+			if (len(e.ports) <= 4 || sh.transistors < 3) && len(sh.pairs) == 0 && sh.calls <= len(e.ports) {
+				return e.dev
+			}
 		}
 		return "SUB"
 	}
@@ -365,7 +367,9 @@ src_ratings :: proc(src: string, rating: ^[Rating]f64) -> (cat, desc: string) {
 	desc = strings.join(descs[:], " ", context.temp_allocator)
 	if desc == "-" do desc = ""
 	// "BJTs NPN; Darlington": the description says so
-	if strings.contains(lower(cat), "darlington") && !strings.contains(lower(desc), "darlington") do desc = strings.trim_space(tcat("Darlington ", desc))
+	if strings.contains(lower(cat), "darlington") && !strings.contains(lower(desc), "darlington") {
+		desc = strings.trim_space(tcat("Darlington ", desc))
+	}
 	return
 }
 
@@ -569,7 +573,11 @@ model_info_put :: proc(key: string, mi: Model_Info) -> string {
 	for x in all do append(&keys, x)
 	sort_strings(keys[:])
 	b := strings.builder_make(context.temp_allocator)
-	strings.write_string(&b, ";; What you gave models in Vspice's model table: kinds, ratings and datasheets the model\n;; files do not state (the files stay as they are). A key that is not there comes from the file.\n{")
+	strings.write_string(
+		&b,
+		";; What you gave models in Vspice's model table: kinds, ratings and datasheets the model\n" +
+		";; files do not state (the files stay as they are). A key that is not there comes from the file.\n{",
+	)
 	for x, i in keys {
 		m := all[x]
 		if i > 0 do strings.write_string(&b, "\n ")
@@ -620,7 +628,12 @@ model_info_set :: proc(key: string, fields: map[string]string, of: ^Catalog_Row 
 			if len(t) == 0 || t == row.file_kind do continue
 			ok := false
 			for x in kinds_like(row.file_kind, row.subckt) do if x == t do ok = true
-			if !ok do return tcat("kind ", t, ": ", row.name, " can be ", strings.join(kinds_like(row.file_kind, row.subckt), ", ", context.temp_allocator))
+			if !ok {
+				return tcat(
+					"kind ", t, ": ", row.name, " can be ",
+					strings.join(kinds_like(row.file_kind, row.subckt), ", ", context.temp_allocator),
+				)
+			}
 			mi.kind = t
 			mi.has += {.Kind}
 		case k == "datasheet":
@@ -646,7 +659,9 @@ model_info_set :: proc(key: string, fields: map[string]string, of: ^Catalog_Row 
 			mi.has -= {field}
 			f := row.file_rating[q]
 			if len(t) == 0 || (!math.is_nan(f) && t == rating_text(f, q)) do continue
-			if q not_in device_ratings(row.file_kind) do return tcat(row.name, " (", row.file_kind, ") has no ", k, " rating")
+			if q not_in device_ratings(row.file_kind) {
+				return tcat(row.name, " (", row.file_kind, ") has no ", k, " rating")
+			}
 			x, ok := rating_parse(t, q)
 			if !ok do return tcat(k, ": \"", t, "\" is not a number (e.g. 50, 1.5", RATING_UNIT[q], ", 250M)")
 			if !math.is_nan(f) && abs(x - f) <= 1e-9 * max(abs(x), abs(f)) do continue

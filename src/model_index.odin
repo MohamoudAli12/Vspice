@@ -62,10 +62,15 @@ model_index_read :: proc() -> map[string]Index_File {
 		switch {
 		case len(f) == 4 && f[0] == "F":
 			size, mt := index_file_fields(f)
-			out[f[1]] = Index_File{path = f[1], size = size, mtime = mt, entries = make([dynamic]Index_Entry, context.temp_allocator)}
+			out[f[1]] = Index_File{
+				path = f[1], size = size, mtime = mt, entries = make([dynamic]Index_Entry, context.temp_allocator),
+			}
 			cur = &out[f[1]]
 		case len(f) == 11 && f[0] == "E" && cur != nil:
-			e := Index_Entry{name = f[1], shown = f[2], subckt = f[3] == "1", inner = f[4] == "1", model_type = f[5], dev = f[6], src = f[7], cat = f[10]}
+			e := Index_Entry{
+				name = f[1], shown = f[2], subckt = f[3] == "1", inner = f[4] == "1", model_type = f[5], dev = f[6],
+				src = f[7], cat = f[10],
+			}
 			e.ports = strings.fields(f[8], context.temp_allocator)
 			if f[9] == "=" do e.pins_ports = true
 			else do e.pins = strings.fields(f[9], context.temp_allocator)
@@ -149,7 +154,12 @@ model_index_write :: proc(files: []Index_File) {
 		for e in entries {
 			pins := "=" if pins_are_ports(e) else strings.join(e.pins, " ", context.temp_allocator)
 			cat := e.cat if e.stub else catalog_entry_info(e)
-			strings.write_string(&b, tcat("E\t", tsv_field(e.name), "\t", tsv_field(entry_display_name(e)), "\t", "1" if e.subckt else "0", "\t", "1" if e.inner else "0", "\t", tsv_field(e.model_type), "\t", tsv_field(e.dev), "\t", tsv_field(e.src), "\t", tsv_field(strings.join(e.ports, " ", context.temp_allocator)), "\t", tsv_field(pins), "\t", tsv_field(cat), "\n"))
+			strings.write_string(&b, tcat(
+				"E\t", tsv_field(e.name), "\t", tsv_field(entry_display_name(e)), "\t", "1" if e.subckt else "0", "\t",
+				"1" if e.inner else "0", "\t", tsv_field(e.model_type), "\t", tsv_field(e.dev), "\t", tsv_field(e.src),
+				"\t", tsv_field(strings.join(e.ports, " ", context.temp_allocator)), "\t", tsv_field(pins), "\t",
+				tsv_field(cat), "\n",
+			))
 		}
 	}
 	os.make_directory_all(state_dir())
@@ -181,6 +191,8 @@ entry_load :: proc(e: ^Lib_Entry) {
 	// model catalog builds its rows in an arena)
 	for i in loading {
 		x := &model_lib[i]
-		if k, ok := by[tcat("s:" if x.subckt else "m:", x.name)]; ok do x.text = strings.clone(parsed[k].text, model_lib.allocator)
+		if k, ok := by[tcat("s:" if x.subckt else "m:", x.name)]; ok {
+			x.text = strings.clone(parsed[k].text, model_lib.allocator)
+		}
 	}
 }

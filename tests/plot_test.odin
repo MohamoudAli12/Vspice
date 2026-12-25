@@ -45,12 +45,19 @@ plot_lines :: proc(t: ^testing.T) {
 
 @(test)
 plot_syntax :: proc(t: ^testing.T) {
-	good := [?]string{"V(out)", "V(a,b)", "db(V(out))", "-V(out)^2", "I(R1)", "Ic(Q1)", "V(out)*I(R1)/2", "max(V(out), 1e3)", "i(@r1[i])", "time", "1.5k", ".5", "V(out) * (2 + V(in))", "ph(V(out)) / 2", "if(V(out) > 0.5, 1, 0)", "if(V(out), V(out)*10, -1)"}
+	good := [?]string{
+		"V(out)", "V(a,b)", "db(V(out))", "-V(out)^2", "I(R1)", "Ic(Q1)", "V(out)*I(R1)/2", "max(V(out), 1e3)",
+		"i(@r1[i])", "time", "1.5k", ".5", "V(out) * (2 + V(in))", "ph(V(out)) / 2", "if(V(out) > 0.5, 1, 0)",
+		"if(V(out), V(out)*10, -1)",
+	}
 	for e in good {
 		_, err := C.plot_check_expr(e, ".plot V(out), I(R1)")
 		testing.expectf(t, len(err) == 0, "%q should be accepted: %s", e, err)
 	}
-	bad := [?]string{"", "V(", "V(out))", "V()", "V(a,b,c)", "foo(out)", "if(V(out), 1", "if(V(out), 1)", "min(V(out))", "db(V(out), 2)", "1.2.3", "V(out) I(R1)", "V(out)*", "I()", "3 $", "V(out) * ("}
+	bad := [?]string{
+		"", "V(", "V(out))", "V()", "V(a,b,c)", "foo(out)", "if(V(out), 1", "if(V(out), 1)", "min(V(out))",
+		"db(V(out), 2)", "1.2.3", "V(out) I(R1)", "V(out)*", "I()", "3 $", "V(out) * (",
+	}
 	for e in bad {
 		_, err := C.plot_check_expr(e, ".plot V(out), I(R1)")
 		testing.expectf(t, len(err) > 0, "%q should be refused", e)
@@ -101,7 +108,9 @@ plot_netlist :: proc(t: ^testing.T) {
 		for e in nl2.errors do if strings.contains(e, b.want) do found = true
 		testing.expectf(t, found, "%s: want an error with %q, got %v", b.line, b.want, nl2.errors)
 		// every message shows the correct syntax
-		for e in nl2.errors do testing.expectf(t, strings.contains(e, "Correct:"), "%s: no correct syntax in %q", b.line, e)
+		for e in nl2.errors {
+			testing.expectf(t, strings.contains(e, "Correct:"), "%s: no correct syntax in %q", b.line, e)
+		}
 	}
 
 	// the names of the schematic are matched without case; ground under either name
@@ -212,7 +221,9 @@ comparisons :: proc(t: ^testing.T) {
 	}
 	for e in ([?]string{"V(out) =", "V(out) !", "V(out) >"}) {
 		_, err := C.plot_check_expr(e, ".plot V(out), I(R1)")
-		testing.expectf(t, len(err) > 0 && strings.contains(err, "Correct:"), "%q should be refused with an example: %s", e, err)
+		testing.expectf(
+			t, len(err) > 0 && strings.contains(err, "Correct:"), "%q should be refused with an example: %s", e, err,
+		)
 	}
 	// V(out) is 0, 1, 2 over time 0, 1, 2
 	r := two_plots()
@@ -292,7 +303,11 @@ xyce_noise_reference :: proc(t: ^testing.T) {
 	s := rc_with_plot(".noise V(out,in) V1 dec 5 10 1Meg")
 	nl := C.netlist_build(&s, xy, "rc")
 	found := false
-	for e in nl.errors do if strings.contains(e, "Xyce does not accept a reference node") && strings.contains(e, "Correct:") do found = true
+	for e in nl.errors {
+		if strings.contains(e, "Xyce does not accept a reference node") && strings.contains(e, "Correct:") {
+			found = true
+		}
+	}
 	testing.expect(t, found, "no error for V(out,ref) on Xyce")
 	s2 := rc_with_plot(".noise V(out) V1 dec 5 10 1Meg")
 	nl2 := C.netlist_build(&s2, xy, "rc")
@@ -300,7 +315,9 @@ xyce_noise_reference :: proc(t: ^testing.T) {
 	ng := C.simulator_def("ngspice")
 	s3 := rc_with_plot(".noise V(out,in) V1 dec 5 10 1Meg")
 	nl3 := C.netlist_build(&s3, ng, "rc")
-	for e in nl3.errors do testing.expectf(t, !strings.contains(e, "reference node"), "V(out,ref) refused on ngspice: %s", e)
+	for e in nl3.errors {
+		testing.expectf(t, !strings.contains(e, "reference node"), "V(out,ref) refused on ngspice: %s", e)
+	}
 }
 
 // A trace in two runs of a .step: the same curve on other time points is no difference.

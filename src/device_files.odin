@@ -47,8 +47,17 @@ Device_File_Kind :: struct {
 }
 
 DEVICE_FILE_KINDS := [?]Device_File_Kind {
-	{type = VA_TYPE, exts = VA_EXTS, noun = "Verilog-A module", code = "Verilog-A code", comment = "//", tab = .Veriloga, sims = "VACASK", is_text = va_text, parse_into = va_parse_into, runs_on = proc(sim: ^Simulator_Def) -> bool {return sim.dialect == .Vacask}, builtin = proc() -> []runtime.Load_Directory_File {return VA_BUILTIN}},
-	{type = LUA_TYPE, exts = LUA_EXTS, noun = "Lua block", code = "Lua code", comment = "--", tab = .Lua, sims = "ngspice and VACASK", is_text = lua_text, parse_into = lua_parse_into, runs_on = lua_runs_on, changed = lua_file_changed, builtin = proc() -> []runtime.Load_Directory_File {return LUA_BUILTIN}},
+	{
+		type = VA_TYPE, exts = VA_EXTS, noun = "Verilog-A module", code = "Verilog-A code", comment = "//",
+		tab = .Veriloga, sims = "VACASK", is_text = va_text, parse_into = va_parse_into,
+		runs_on = proc(sim: ^Simulator_Def) -> bool {return sim.dialect == .Vacask},
+		builtin = proc() -> []runtime.Load_Directory_File {return VA_BUILTIN},
+	},
+	{
+		type = LUA_TYPE, exts = LUA_EXTS, noun = "Lua block", code = "Lua code", comment = "--", tab = .Lua,
+		sims = "ngspice and VACASK", is_text = lua_text, parse_into = lua_parse_into, runs_on = lua_runs_on,
+		changed = lua_file_changed, builtin = proc() -> []runtime.Load_Directory_File {return LUA_BUILTIN},
+	},
 }
 
 // The kind of a file's text, nil for SPICE.
@@ -92,7 +101,13 @@ symbol_device_kind :: proc(s: ^Symbol) -> ^Device_File_Kind {
 device_sim_error :: proc(c: ^Comp, e: ^Lib_Entry, sim: ^Simulator_Def) -> string {
 	k := device_kind_of_entry(e)
 	choose, _ := strings.replace_all(k.sims, " and ", " or ", context.temp_allocator)
-	return strings.concatenate({c.ref, ": ", e.shown, " is a ", k.noun, ", which runs on ", k.sims, " (", sim.name, " cannot). Correct: choose ", choose, " as the simulator"}, context.temp_allocator)
+	return strings.concatenate(
+		{
+			c.ref, ": ", e.shown, " is a ", k.noun, ", which runs on ", k.sims, " (", sim.name,
+			" cannot). Correct: choose ", choose, " as the simulator",
+		},
+		context.temp_allocator,
+	)
 }
 
 // Whether a device of this name is one of Vspice's built-in files (models/lua …): not edited

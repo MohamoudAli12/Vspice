@@ -40,23 +40,98 @@ Syntax :: struct {
 }
 
 SYNTAX_CARDS := [?]Syntax {
-	{".tran", "", "transient analysis", {{"Tstep", "printing step"}, {"Tstop", "stop time"}, {"[Tstart]", "time results start being saved"}, {"[Tmax]", "largest time step"}, {"[UIC]", "use the initial conditions, skip the operating point"}}, 0},
-	{".ac", "", "small-signal frequency sweep", {{"DEC|OCT|LIN", "points per decade, per octave, or in all"}, {"Npoints", "number of points"}, {"Fstart", "start frequency"}, {"Fstop", "stop frequency"}}, 0},
-	{".dc", "", "DC sweep of a source or parameter", {{"Source", "source swept"}, {"Start", "first value"}, {"Stop", "last value"}, {"Step", "increment"}, {"[Source2]", "a second source, swept outside the first"}, {"[Start2]", "its first value"}, {"[Stop2]", "its last value"}, {"[Step2]", "its increment"}}, 0},
+	{
+		".tran", "", "transient analysis",
+		{
+			{"Tstep", "printing step"}, {"Tstop", "stop time"}, {"[Tstart]", "time results start being saved"},
+			{"[Tmax]", "largest time step"}, {"[UIC]", "use the initial conditions, skip the operating point"},
+		},
+		0,
+	},
+	{
+		".ac", "", "small-signal frequency sweep",
+		{
+			{"DEC|OCT|LIN", "points per decade, per octave, or in all"}, {"Npoints", "number of points"},
+			{"Fstart", "start frequency"}, {"Fstop", "stop frequency"},
+		},
+		0,
+	},
+	{
+		".dc", "", "DC sweep of a source or parameter",
+		{
+			{"Source", "source swept"}, {"Start", "first value"}, {"Stop", "last value"}, {"Step", "increment"},
+			{"[Source2]", "a second source, swept outside the first"}, {"[Start2]", "its first value"},
+			{"[Stop2]", "its last value"}, {"[Step2]", "its increment"},
+		},
+		0,
+	},
 	{".op", "", "DC operating point", {}, 0},
-	{".noise", "", "noise analysis", {{"V(out[,ref])", "output node"}, {"Source", "input source"}, {"DEC|OCT|LIN", "points per decade, per octave, or in all"}, {"Npoints", "number of points"}, {"Fstart", "start frequency"}, {"Fstop", "stop frequency"}, {"[Npts_summary]", "noise summary every so many points"}}, 0},
+	{
+		".noise", "", "noise analysis",
+		{
+			{"V(out[,ref])", "output node"}, {"Source", "input source"},
+			{"DEC|OCT|LIN", "points per decade, per octave, or in all"}, {"Npoints", "number of points"},
+			{"Fstart", "start frequency"}, {"Fstop", "stop frequency"},
+			{"[Npts_summary]", "noise summary every so many points"},
+		},
+		0,
+	},
 	{".tf", "", "DC transfer function", {{"Output", "V(node) or I(source)"}, {"Source", "input source"}}, 0},
-	{".four", ".fourier", "harmonics and THD of a transient (over its last period)", {{"Freq", "fundamental frequency"}, {"Output", "V(node), more may follow; before them [Nharmonics] [Nperiods] (9, 1; -1: the whole run)"}}, 1},
-	{".fra", "", "frequency response from transients (loop stability)", {{"[DEC|OCT|LIN]", "points per decade, per octave, or in all"}, {"[Npoints]", "number of points (default 10 a decade)"}, {"Fstart", "start frequency"}, {"Fstop", "stop frequency"}, {"[amp=]", "injected amplitude"}, {"[settle=]", "time to settle before measuring"}, {"[cycles=]", "cycles measured"}, {"[dtmax=]", "largest time step"}}, 0},
+	{
+		".four", ".fourier", "harmonics and THD of a transient (over its last period)",
+		{
+			{"Freq", "fundamental frequency"},
+			{"Output", "V(node), more may follow; before them [Nharmonics] [Nperiods] (9, 1; -1: the whole run)"},
+		},
+		1,
+	},
+	{
+		".fra", "", "frequency response from transients (loop stability)",
+		{
+			{"[DEC|OCT|LIN]", "points per decade, per octave, or in all"},
+			{"[Npoints]", "number of points (default 10 a decade)"}, {"Fstart", "start frequency"},
+			{"Fstop", "stop frequency"}, {"[amp=]", "injected amplitude"},
+			{"[settle=]", "time to settle before measuring"}, {"[cycles=]", "cycles measured"},
+			{"[dtmax=]", "largest time step"},
+		},
+		0,
+	},
 	{".param", "", "parameters", {{"Name=Value", "a parameter; more may follow"}}, 1},
 	{".func", "", "a user function", {{"Name(args)={expr}", "e.g. sq(x)={x*x}"}}, 0},
-	{".meas", ".measure", "a measurement on the results", {{"TRAN|AC|DC", "analysis"}, {"Name", "result's name"}, {"FIND|DERIV|WHEN|MAX|MIN|AVG|RMS|PP|INTEG|FREQ|TRIG|PARAM=", "what is measured"}, {"Expr", "e.g. V(out); WHEN: V(out)=2.5; PARAM='a/b'"}, {"[AT=x]", "FIND, DERIV: where (or WHEN Expr=v)"}, {"[FROM=x]", "start of the range"}, {"[TO=x]", "end of the range"}, {"[VAL=v]", "TRIG/TARG: level"}, {"[RISE=n|FALL=n|CROSS=n]", "TRIG/TARG: which crossing"}}, 0},
-	{".step", "", "a run per value", {{"PARAM|TEMP|DEC|OCT", "what is stepped (dec/oct: then param)"}, {"Name", "parameter (not for temp)"}, {"Start|LIST", "first value, or list then the values"}, {"Stop", "last value"}, {"Step", "increment (dec/oct: points)"}}, 0},
+	{
+		".meas", ".measure", "a measurement on the results",
+		{
+			{"TRAN|AC|DC", "analysis"}, {"Name", "result's name"},
+			{"FIND|DERIV|WHEN|MAX|MIN|AVG|RMS|PP|INTEG|FREQ|TRIG|PARAM=", "what is measured"},
+			{"Expr", "e.g. V(out); WHEN: V(out)=2.5; PARAM='a/b'"}, {"[AT=x]", "FIND, DERIV: where (or WHEN Expr=v)"},
+			{"[FROM=x]", "start of the range"}, {"[TO=x]", "end of the range"}, {"[VAL=v]", "TRIG/TARG: level"},
+			{"[RISE=n|FALL=n|CROSS=n]", "TRIG/TARG: which crossing"},
+		},
+		0,
+	},
+	{
+		".step", "", "a run per value",
+		{
+			{"PARAM|TEMP|DEC|OCT", "what is stepped (dec/oct: then param)"}, {"Name", "parameter (not for temp)"},
+			{"Start|LIST", "first value, or list then the values"}, {"Stop", "last value"},
+			{"Step", "increment (dec/oct: points)"},
+		},
+		0,
+	},
 	{".plot", "", "traces shown after every run", {{"Expr", "e.g. V(out), I(R1); separated by commas"}}, 1},
 	{".include", ".inc", "reads a file of models or netlist lines", {{"File", "path, relative to the schematic"}}, 0},
-	{".lib", "", "reads a section of a library file", {{"File", "path, relative to the schematic"}, {"[Section]", "the section's name"}}, 0},
-	{".model", "", "a device model", {{"Name", "model's name"}, {"Type(params)", "e.g. D(Is=1e-14 N=1.8), NMOS(…)"}}, 0},
-	{".subckt", "", "a subcircuit (ends with .ends)", {{"Name", "subcircuit's name"}, {"Nodes…", "its pins"}, {"[PARAMS: p=v …]", "its parameters"}}, 0},
+	{
+		".lib", "", "reads a section of a library file",
+		{{"File", "path, relative to the schematic"}, {"[Section]", "the section's name"}}, 0,
+	},
+	{
+		".model", "", "a device model", {{"Name", "model's name"}, {"Type(params)", "e.g. D(Is=1e-14 N=1.8), NMOS(…)"}},
+		0,
+	},
+	{
+		".subckt", "", "a subcircuit (ends with .ends)",
+		{{"Name", "subcircuit's name"}, {"Nodes…", "its pins"}, {"[PARAMS: p=v …]", "its parameters"}}, 0,
+	},
 	{".ic", "", "initial conditions", {{"V(node)=Value", "more may follow"}}, 1},
 	{".nodeset", "", "operating point guesses", {{"V(node)=Value", "more may follow"}}, 1},
 	{".options", ".option", "simulator options", {{"Name=Value", "e.g. reltol=1e-4; more may follow"}}, 1},
@@ -65,12 +140,54 @@ SYNTAX_CARDS := [?]Syntax {
 }
 
 SYNTAX_FUNCS := [?]Syntax {
-	{"PULSE", "", "pulse source", {{"V1", "initial"}, {"V2", "pulsed"}, {"Tdelay", "delay"}, {"Trise", "rise time"}, {"Tfall", "fall time"}, {"Ton", "pulse width"}, {"Tperiod", "period"}, {"Ncycles", "pulses (0: no end)"}}, 0},
-	{"SIN", "SINE", "sine source", {{"Voffset", "offset"}, {"Vamp", "amplitude"}, {"Freq", "frequency"}, {"Tdelay", "delay"}, {"Theta", "damping"}, {"Phase", "degrees"}}, 0},
-	{"EXP", "", "exponential source", {{"V1", "initial"}, {"V2", "pulsed"}, {"Td1", "rise delay"}, {"Tau1", "rise time constant"}, {"Td2", "fall delay"}, {"Tau2", "fall time constant"}}, 0},
-	{"PWL", "", "piecewise-linear source (Xyce: or FILE \"name\", its pairs from a file)", {{"T1", "a time"}, {"V1", "the value at it"}, {"[R=t]", "repeat from time t to the end (0: all of it)"}, {"[TD=t]", "delay of the whole waveform"}}, 2},
-	{"SFFM", "", "single-frequency FM source", {{"Voffset", "offset"}, {"Vamp", "amplitude"}, {"Fcarrier", "carrier frequency"}, {"MDI", "modulation index"}, {"Fsignal", "signal frequency"}}, 0},
-	{"AM", "", "amplitude-modulated source", {{"Vamp", "amplitude"}, {"Voffset", "offset"}, {"Fmod", "modulating frequency"}, {"Fcarrier", "carrier frequency"}, {"Tdelay", "delay"}}, 0},
+	{
+		"PULSE", "", "pulse source",
+		{
+			{"V1", "initial"}, {"V2", "pulsed"}, {"Tdelay", "delay"}, {"Trise", "rise time"}, {"Tfall", "fall time"},
+			{"Ton", "pulse width"}, {"Tperiod", "period"}, {"Ncycles", "pulses (0: no end)"},
+		},
+		0,
+	},
+	{
+		"SIN", "SINE", "sine source",
+		{
+			{"Voffset", "offset"}, {"Vamp", "amplitude"}, {"Freq", "frequency"}, {"Tdelay", "delay"},
+			{"Theta", "damping"}, {"Phase", "degrees"},
+		},
+		0,
+	},
+	{
+		"EXP", "", "exponential source",
+		{
+			{"V1", "initial"}, {"V2", "pulsed"}, {"Td1", "rise delay"}, {"Tau1", "rise time constant"},
+			{"Td2", "fall delay"}, {"Tau2", "fall time constant"},
+		},
+		0,
+	},
+	{
+		"PWL", "", "piecewise-linear source (Xyce: or FILE \"name\", its pairs from a file)",
+		{
+			{"T1", "a time"}, {"V1", "the value at it"}, {"[R=t]", "repeat from time t to the end (0: all of it)"},
+			{"[TD=t]", "delay of the whole waveform"},
+		},
+		2,
+	},
+	{
+		"SFFM", "", "single-frequency FM source",
+		{
+			{"Voffset", "offset"}, {"Vamp", "amplitude"}, {"Fcarrier", "carrier frequency"},
+			{"MDI", "modulation index"}, {"Fsignal", "signal frequency"},
+		},
+		0,
+	},
+	{
+		"AM", "", "amplitude-modulated source",
+		{
+			{"Vamp", "amplitude"}, {"Voffset", "offset"}, {"Fmod", "modulating frequency"},
+			{"Fcarrier", "carrier frequency"}, {"Tdelay", "delay"},
+		},
+		0,
+	},
 }
 
 syntax_find :: proc(name: string, card: bool) -> ^Syntax {
@@ -299,7 +416,9 @@ draw_syntax_hint :: proc() {
 		if s.repeat > 0 {
 			if numbered {
 				append(&parts, Part{" …", false})
-				for j in last - s.repeat + 1 ..= last do append(&parts, Part{tcat(" ", syntax_arg_label(s, j, round)), j == arg})
+				for j in last - s.repeat + 1 ..= last {
+					append(&parts, Part{tcat(" ", syntax_arg_label(s, j, round)), j == arg})
+				}
 			}
 			append(&parts, Part{" …", false})
 		}

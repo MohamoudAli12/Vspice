@@ -67,7 +67,10 @@ exit codes: 0 ok, 1 problems found / run failed, 2 usage, 3 file error, 4 simula
 
 // Value flags take the next argument.
 @(private = "file")
-VALUE_FLAGS :: [?]string{"--at", "--rot", "--value", "--lib","--net", "--to", "-o", "--sim", "--csv", "--trace", "--from", "--plot", "--parts", "--inputs", "--outputs", "--params"}
+VALUE_FLAGS :: [?]string{
+	"--at", "--rot", "--value", "--lib", "--net", "--to", "-o", "--sim", "--csv", "--trace", "--from", "--plot",
+	"--parts", "--inputs", "--outputs", "--params",
+}
 
 @(private = "file")
 flag_value :: proc(args: []string, name: string) -> (string, bool) {
@@ -106,7 +109,9 @@ positional :: proc(args: []string) -> []string {
 		is_vf := false
 		for f in VALUE_FLAGS do if a == f do is_vf = true
 		if is_vf {skip = true; continue}
-		if strings.has_prefix(a, "--") && len(a) > 2 && is_ident_start(a[2]) && !strings.contains_any(a, " \t\n") do continue
+		if strings.has_prefix(a, "--") && len(a) > 2 && is_ident_start(a[2]) && !strings.contains_any(a, " \t\n") {
+			continue
+		}
 		append(&out, a)
 	}
 	return out[:]
@@ -135,7 +140,9 @@ cli_load :: proc(path: string) -> Schematic {
 cli_save :: proc(sch: ^Schematic, path: string, args: []string) -> string {
 	out := path
 	if o, ok := flag_value(args, "-o"); ok do out = o
-	if file_ext_lower(out) != "edn" do cli_fail(EXIT_USAGE, "usage", tcat("Vspice saves schematics as .edn, not ", out, " (use -o out.edn)"))
+	if file_ext_lower(out) != "edn" {
+		cli_fail(EXIT_USAGE, "usage", tcat("Vspice saves schematics as .edn, not ", out, " (use -o out.edn)"))
+	}
 	sch_embed(sch, dir_of(abs_path(out)))
 	if !write_edn(out, sch_to_edn(sch)) do cli_fail(EXIT_FILE, "write", tcat("cannot write ", out))
 	return out
@@ -159,7 +166,9 @@ parse_xy :: proc(s: string) -> P {
 	y, ok2 := strconv.parse_f64(strings.trim_space(f[1]))
 	if !ok1 || !ok2 do cli_usage(tcat("a point is x,y, not ", s))
 	// (far beyond any drawing; sums of two such points still fit an i32; written so that a NaN is refused)
-	if !(abs(x) <= XY_MAX && abs(y) <= XY_MAX) do cli_usage(fmt.tprintf("a point's x and y are between -%d and %d, not %s", XY_MAX, XY_MAX, s))
+	if !(abs(x) <= XY_MAX && abs(y) <= XY_MAX) {
+		cli_usage(fmt.tprintf("a point's x and y are between -%d and %d, not %s", XY_MAX, XY_MAX, s))
+	}
 	return {i32(x), i32(y)}
 }
 
@@ -187,7 +196,10 @@ parse_pin :: proc(s: ^Schematic, spec: string) -> (ci: int, k: int, at: P) {
 	if k < 0 {
 		names := make([dynamic]string, context.temp_allocator)
 		for p in sym.pins do append(&names, p.name)
-		cli_fail(EXIT_PROBLEMS, "not-found", fmt.tprintf("%s has no pin %s (pins: %s, or 1..%d)", c.ref, pn, strings.join(names[:], " ", context.temp_allocator), len(sym.pins)))
+		cli_fail(EXIT_PROBLEMS, "not-found", fmt.tprintf(
+			"%s has no pin %s (pins: %s, or 1..%d)", c.ref, pn, strings.join(names[:], " ", context.temp_allocator),
+			len(sym.pins),
+		))
 	}
 	return ci, k, comp_pin(c, sym, k)
 }
@@ -254,25 +266,29 @@ cli_get :: proc(path: string, args: []string) {
 	em_key("nets"); em_strs(ni.names[:])
 	em_key("wires"); em_vec()
 	for w, i in s.wires {
-		em_map(); em_key("id"); em_str(fmt.tprintf("wire:%d", i + 1)); em_key("from"); em_p(w.a); em_key("to"); em_p(w.b); em_map_end()
+		em_map(); em_key("id"); em_str(fmt.tprintf("wire:%d", i + 1)); em_key("from"); em_p(w.a); em_key("to")
+		em_p(w.b); em_map_end()
 	}
 	em_vec_end()
 	em_key("labels"); em_vec()
 	for f, i in s.flags {
-		em_map(); em_key("id"); em_str(fmt.tprintf("label:%d", i + 1)); em_key("name"); em_str("0 (ground)" if is_ground(f) else f.name); em_key("at"); em_p(f.pos); em_map_end()
+		em_map(); em_key("id"); em_str(fmt.tprintf("label:%d", i + 1)); em_key("name")
+		em_str("0 (ground)" if is_ground(f) else f.name); em_key("at"); em_p(f.pos); em_map_end()
 	}
 	em_vec_end()
 	nd, nc := 0, 0
 	em_key("directives"); em_vec()
 	for t in s.texts do if t.directive {
 		nd += 1
-		em_map(); em_key("id"); em_str(fmt.tprintf("directive:%d", nd)); em_key("text"); em_str(t.text); em_key("at"); em_p(t.pos); em_map_end()
+		em_map(); em_key("id"); em_str(fmt.tprintf("directive:%d", nd)); em_key("text"); em_str(t.text); em_key("at")
+		em_p(t.pos); em_map_end()
 	}
 	em_vec_end()
 	em_key("comments"); em_vec()
 	for t in s.texts do if !t.directive {
 		nc += 1
-		em_map(); em_key("id"); em_str(fmt.tprintf("comment:%d", nc)); em_key("text"); em_str(t.text); em_key("at"); em_p(t.pos); em_map_end()
+		em_map(); em_key("id"); em_str(fmt.tprintf("comment:%d", nc)); em_key("text"); em_str(t.text); em_key("at")
+		em_p(t.pos); em_map_end()
 	}
 	em_vec_end()
 	em_map_end()
@@ -336,7 +352,9 @@ cli_set :: proc(path: string, args: []string) {
 		case "value": comp_set_value(c, val)
 		case "lib": set_str(&c.lib, val)
 		case "ref", "name":
-			if j := find_comp(&s, val); j >= 0 && j != ci do cli_fail(EXIT_PROBLEMS, "exists", tcat("there is already a part ", val))
+			if j := find_comp(&s, val); j >= 0 && j != ci {
+				cli_fail(EXIT_PROBLEMS, "exists", tcat("there is already a part ", val))
+			}
 			set_str(&c.ref, val)
 		case "at", "pos": c.pos = parse_xy(val)
 		case "rot": c.rot = parse_rot(val)
@@ -363,7 +381,9 @@ free_spot :: proc(s: ^Schematic) -> P {
 	mx, my: i32 = -1 << 30, 1 << 30
 	for c in s.comps {
 		hi := c.pos.x
-		if sym := symbol_find(c.sym); sym != nil do hi += i32(max(abs(sym.hi.x), abs(sym.lo.x), abs(sym.hi.y), abs(sym.lo.y)))
+		if sym := symbol_find(c.sym); sym != nil {
+			hi += i32(max(abs(sym.hi.x), abs(sym.lo.x), abs(sym.hi.y), abs(sym.lo.y)))
+		}
 		mx = max(mx, hi)
 		my = min(my, c.pos.y)
 	}
@@ -407,7 +427,9 @@ cli_add :: proc(path: string, args: []string) {
 	case:
 		sym := symbol_find(what)
 		if sym == nil {
-			for &x in symbols do if strings.equal_fold(x.name, what) || strings.equal_fold(part_short_name(&x), what) do sym = &x
+			for &x in symbols {
+				if strings.equal_fold(x.name, what) || strings.equal_fold(part_short_name(&x), what) do sym = &x
+			}
 			symbol_ready(sym)
 		}
 		if sym == nil do cli_fail(EXIT_PROBLEMS, "not-found", tcat("no symbol ", what, " (vspice --list symbols)"))
@@ -419,7 +441,10 @@ cli_add :: proc(path: string, args: []string) {
 		ref := next_ref(&s, sym.prefix)
 		if len(pos) > 1 do ref = pos[1]
 		if find_comp(&s, ref) >= 0 do cli_fail(EXIT_PROBLEMS, "exists", tcat("there is already a part ", ref))
-		c := Comp{sym = strings.clone(sym.name), ref = strings.clone(ref), value = strings.clone(sym.value), lib = strings.clone(symbol_lib(sym)), pos = at, attrs = make([dynamic]Attr)}
+		c := Comp{
+			sym = strings.clone(sym.name), ref = strings.clone(ref), value = strings.clone(sym.value),
+			lib = strings.clone(symbol_lib(sym)), pos = at, attrs = make([dynamic]Attr),
+		}
 		if v, ok := flag_value(args, "--value"); ok do comp_set_value(&c, v)
 		if v, ok := flag_value(args, "--lib"); ok do set_str(&c.lib, v)
 		if v, ok := flag_value(args, "--rot"); ok do c.rot = parse_rot(v)
@@ -494,7 +519,9 @@ cli_export_pdf :: proc(path, out: string, args: []string) {
 			if !known {
 				names := make([dynamic]string, context.temp_allocator)
 				for x in Pdf_Part do append(&names, PDF_PART_KEY[x])
-				cli_usage(tcat("--parts: no part \"", k, "\" (", strings.join(names[:], " ", context.temp_allocator), ")"))
+				cli_usage(
+					tcat("--parts: no part \"", k, "\" (", strings.join(names[:], " ", context.temp_allocator), ")"),
+				)
 			}
 			o.parts += {p}
 		}
@@ -547,13 +574,19 @@ cli_set_panes :: proc(path: string, args: []string) {
 	if kind, ok := flag_value(args, "--plot"); ok {
 		known := false
 		for k in PANE_ANALYSES do if k == lower(kind) do known = true
-		if !known do cli_usage(tcat("--plot: no analysis \"", kind, "\" (", strings.join(PANE_ANALYSES, " ", context.temp_allocator), ")"))
+		if !known {
+			cli_usage(tcat(
+				"--plot: no analysis \"", kind, "\" (", strings.join(PANE_ANALYSES, " ", context.temp_allocator), ")",
+			))
+		}
 		set_str(&d.wave.plot_kind, lower(kind))
 	}
 	for text in panes {
 		p := Pane{auto_y = true}
 		for e in comma_split(text) {
-			if _, err := plot_check_expr(e, CORRECT); len(err) > 0 do cli_fail(EXIT_PROBLEMS, "trace", fmt.tprintf("\"%s\": %s", e, err))
+			if _, err := plot_check_expr(e, CORRECT); len(err) > 0 {
+				cli_fail(EXIT_PROBLEMS, "trace", fmt.tprintf("\"%s\": %s", e, err))
+			}
 			pane_add_trace(&d.wave, &p, e)
 		}
 		append(&d.wave.panes, p)
@@ -590,7 +623,9 @@ path_clear :: proc(s: ^Schematic, a, b: P) -> bool {
 		for k in 0 ..< len(sym.pins) do if in_segment(comp_pin(&c, sym, k), a, b) do return false
 	}
 	for w in s.wires {
-		if in_segment(w.a, a, b) || in_segment(w.b, a, b) || in_segment(a, w.a, w.b) || in_segment(b, w.a, w.b) do return false
+		if in_segment(w.a, a, b) || in_segment(w.b, a, b) || in_segment(a, w.a, w.b) || in_segment(b, w.a, w.b) {
+			return false
+		}
 	}
 	for f in s.flags do if in_segment(f.pos, a, b) do return false
 	return true
@@ -650,12 +685,17 @@ cli_connect :: proc(path: string, args: []string) {
 }
 
 // Menu actions that make sense without the GUI.
-HEADLESS_ACTIONS := [?]string{"edit/rotate", "edit/mirror", "edit/delete", "view/netlist", "file/export-netlist", "file/export-pdf", "sim/run", "sim/load-results"}
+HEADLESS_ACTIONS := [?]string{
+	"edit/rotate", "edit/mirror", "edit/delete", "view/netlist", "file/export-netlist", "file/export-pdf", "sim/run",
+	"sim/load-results",
+}
 
 @(private = "file")
 cli_do :: proc(path: string, args: []string) {
 	pos := positional(args)
-	if len(pos) == 0 do cli_usage(tcat("--do needs an action: ", strings.join(HEADLESS_ACTIONS[:], " ", context.temp_allocator)))
+	if len(pos) == 0 {
+		cli_usage(tcat("--do needs an action: ", strings.join(HEADLESS_ACTIONS[:], " ", context.temp_allocator)))
+	}
 	action := pos[0]
 	switch action {
 	case "view/netlist":
@@ -674,7 +714,8 @@ cli_do :: proc(path: string, args: []string) {
 		nl := netlist_build(&s, sim, tcat("Vspice: ", base_name(path)), dir_of(abs_path(path)))
 		if len(nl.errors) > 0 do cli_fail(EXIT_PROBLEMS, "netlist", "the netlist has errors", nl.errors[:])
 		if !write_text(pos[1], nl.text) do cli_fail(EXIT_FILE, "write", tcat("cannot write ", pos[1]))
-		em_begin(); em_map(); em_key("file"); em_str(pos[1]); em_key("warnings"); em_strs(nl.warnings[:]); em_map_end(); em_print()
+		em_begin(); em_map(); em_key("file"); em_str(pos[1]); em_key("warnings"); em_strs(nl.warnings[:]); em_map_end()
+		em_print()
 		return
 	case "file/export-pdf":
 		cli_export_pdf(path, pos[1] if len(pos) > 1 else "", args)
@@ -695,12 +736,17 @@ cli_do :: proc(path: string, args: []string) {
 		}
 		for &c in d.sch.comps do c.sel = false
 		out := cli_save(&d.sch, path, args)
-		em_begin(); em_map(); em_key("file"); em_str(out); em_key("action"); em_str(action); em_key("parts"); em_strs(pos[1:]); em_map_end(); em_print()
+		em_begin(); em_map(); em_key("file"); em_str(out); em_key("action"); em_str(action); em_key("parts")
+		em_strs(pos[1:]); em_map_end(); em_print()
 		return
 	}
 	known := false
 	for a in actions do if a.name == action do known = true
-	if known do cli_fail(EXIT_USAGE, "gui-only", tcat(action, " needs the GUI; without it: ", strings.join(HEADLESS_ACTIONS[:], " ", context.temp_allocator)))
+	if known {
+		cli_fail(EXIT_USAGE, "gui-only", tcat(
+			action, " needs the GUI; without it: ", strings.join(HEADLESS_ACTIONS[:], " ", context.temp_allocator),
+		))
+	}
 	cli_fail(EXIT_USAGE, "usage", tcat("unknown action ", action, " (vspice --list actions)"))
 }
 
@@ -734,7 +780,10 @@ cli_list :: proc(args: []string) {
 		has := lower(pos[1]) if len(pos) > 1 else ""
 		em_vec()
 		for s in symbols_by_category() {
-			if len(has) > 0 && !strings.contains(lower(s.name), has) && !strings.contains(lower(s.desc), has) && !strings.contains(lower(s.category), has) do continue
+			if len(has) > 0 && !strings.contains(lower(s.name), has) && !strings.contains(lower(s.desc), has) &&
+					!strings.contains(lower(s.category), has) {
+				continue
+			}
 			symbol_ready(s)
 			em_map()
 			em_key("name"); em_str(s.name)
@@ -849,11 +898,19 @@ cli_netlist_or_run :: proc(path: string, netlist_only: bool, args: []string, loa
 		fmt.println(r.message)
 		for m in r.measures do fmt.println("measure", m)
 		for &p in r.plots {
-			fmt.printfln("plot \"%s\" (%s, %d points%s)", p.name, base_name(p.file), p.npoints, ", complex" if p.complex else "")
+			fmt.printfln(
+				"plot \"%s\" (%s, %d points%s)", p.name, base_name(p.file), p.npoints, ", complex" if p.complex else "",
+			)
 			for v in p.vecs {
 				last := len(v.re) - 1
 				if last < 0 do continue
-				fmt.printfln("  %-28s %s", v.name, fmt_eng(v.re[last], v.unit) if !p.complex else fmt.tprintf("%s ∠ %.1f°", fmt_eng(abs_c(v.re[last], v.im[last]), v.unit), phase_deg(v.re[last], v.im[last])))
+				fmt.printfln(
+					"  %-28s %s", v.name,
+					fmt_eng(v.re[last], v.unit) if !p.complex else
+					fmt.tprintf(
+						"%s ∠ %.1f°", fmt_eng(abs_c(v.re[last], v.im[last]), v.unit), phase_deg(v.re[last], v.im[last]),
+					),
+				)
 			}
 		}
 		for st in stats {
@@ -861,8 +918,12 @@ cli_netlist_or_run :: proc(path: string, netlist_only: bool, args: []string, loa
 				fmt.printfln("trace %s: %s", st.expr, st.err)
 				continue
 			}
-			freq := fmt.tprintf(", frequency %s (%d cycles)", fmt_eng(st.freq, "Hz"), st.cycles) if st.cycles > 0 else ""
-			fmt.printfln("trace %s (%s): min %s, max %s, last %s%s", st.expr, st.plot, fmt_eng(st.lo, st.unit), fmt_eng(st.hi, st.unit), fmt_eng(st.last, st.unit), freq)
+			freq := fmt.tprintf(", frequency %s (%d cycles)", fmt_eng(st.freq, "Hz"), st.cycles) if st.cycles > 0 else
+				""
+			fmt.printfln(
+				"trace %s (%s): min %s, max %s, last %s%s", st.expr, st.plot, fmt_eng(st.lo, st.unit),
+				fmt_eng(st.hi, st.unit), fmt_eng(st.last, st.unit), freq,
+			)
 		}
 		return
 	}
@@ -889,7 +950,8 @@ cli_netlist_or_run :: proc(path: string, netlist_only: bool, args: []string, loa
 			last := len(v.re) - 1
 			if last >= 0 {
 				if p.complex {
-					em_key("final"); em_map(); em_key("mag"); em_num(abs_c(v.re[last], v.im[last])); em_key("phase"); em_num(phase_deg(v.re[last], v.im[last])); em_map_end()
+					em_key("final"); em_map(); em_key("mag"); em_num(abs_c(v.re[last], v.im[last])); em_key("phase")
+					em_num(phase_deg(v.re[last], v.im[last])); em_map_end()
 				} else {
 					em_key("final"); em_num(v.re[last])
 					lo, hi := v.re[0], v.re[0]
@@ -979,7 +1041,10 @@ cli_trace_stat :: proc(r: ^Run, s: ^Schematic, sim: ^Simulator_Def, expr: string
 		n += 1
 	}
 	if n == 0 {
-		st.err = fmt.tprintf("no points between %s and %s", fmt_eng(from, r.plots[idx].vecs[0].unit), fmt_eng(to, r.plots[idx].vecs[0].unit))
+		st.err = fmt.tprintf(
+			"no points between %s and %s", fmt_eng(from, r.plots[idx].vecs[0].unit),
+			fmt_eng(to, r.plots[idx].vecs[0].unit),
+		)
 		return st
 	}
 	if plot_kind(&r.plots[idx]) == "tran" && res.im == nil {
@@ -999,10 +1064,14 @@ cli_main :: proc(args: []string) -> bool {
 	case "--new":
 		load_config_once()
 		path := need_file(args)
-		if file_exists(path) && !has_flag(args, "--force") do cli_fail(EXIT_FILE, "exists", tcat(path, " exists (--force replaces it)"))
+		if file_exists(path) && !has_flag(args, "--force") {
+			cli_fail(EXIT_FILE, "exists", tcat(path, " exists (--force replaces it)"))
+		}
 		s: Schematic
 		if v, ok := flag_value(args[2:], "--sim"); ok {
-			if simulator_def(v) == nil do cli_fail(EXIT_USAGE, "usage", tcat("unknown simulator ", v, " (vspice --list simulators)"))
+			if simulator_def(v) == nil {
+				cli_fail(EXIT_USAGE, "usage", tcat("unknown simulator ", v, " (vspice --list simulators)"))
+			}
 			s.simulator = v
 		}
 		out := cli_save(&s, path, args[2:])
@@ -1052,7 +1121,11 @@ cli_datasheet_model :: proc(args: []string) {
 	if !ok do cli_fail(EXIT_FILE, "file", tcat("cannot read ", path))
 	sh, err := sheet_from_edn(text)
 	if len(err) > 0 do cli_fail(EXIT_FILE, "parse", tcat(path, ": ", err))
-	if !is_identifier(strings.trim_space(sh.name)) do cli_fail(EXIT_PROBLEMS, "name", tcat(path, ": :name must be a part name of letters, digits and _ (it names the subcircuit)"))
+	if !is_identifier(strings.trim_space(sh.name)) {
+		cli_fail(EXIT_PROBLEMS, "name", tcat(
+			path, ": :name must be a part name of letters, digits and _ (it names the subcircuit)",
+		))
+	}
 	dev := device_def(sh.device)
 	res := sheet_fit(&sh)
 	if len(res.err) > 0 do cli_fail(EXIT_PROBLEMS, "datasheet", tcat(path, ": ", res.err))
@@ -1080,7 +1153,8 @@ cli_datasheet_model :: proc(args: []string) {
 // Lua block's code from the boilerplate (as File › New Lua block makes it), printed: written
 // to <name>.lua and imported (--import-model), it is a part.
 cli_lua_template :: proc(args: []string) {
-	USAGE :: `usage: vspice --lua-template <name> [--inputs "inp a:bool n:int"] [--outputs "out"] [--params "gain=2 on=true"]`
+	USAGE :: `usage: vspice --lua-template <name> [--inputs "inp a:bool n:int"] [--outputs "out"] ` +
+		`[--params "gain=2 on=true"]`
 	pos := positional(args[1:])
 	if len(pos) != 1 do cli_usage(USAGE)
 	inputs, _ := flag_value(args, "--inputs")

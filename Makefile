@@ -66,15 +66,24 @@ RAYLIB_SHA256_6.2 := df7a13129b1bec9e73a6962efff170beba310ee6eab8f94cd000b7316b4
 RAYLIB_VERSION := $(shell sed -n 's/^VERSION :: "\(.*\)"$$/\1/p' "$$(odin root)/vendor/raylib/raylib.odin")
 RAYLIB_SHA256  := $(RAYLIB_SHA256_$(RAYLIB_VERSION))
 ifeq ($(RAYLIB_SHA256),)
-$(error Odin's raylib binding is version $(RAYLIB_VERSION), which the Makefile has no checksum for: add RAYLIB_SHA256_$(RAYLIB_VERSION))
+$(error Odin's raylib binding is version $(RAYLIB_VERSION), which the Makefile has no checksum for: \
+  add RAYLIB_SHA256_$(RAYLIB_VERSION))
 endif
 RAYLIB_DIR := $(BSD_DIR)/raylib-$(RAYLIB_VERSION)
-X11_DIR  := $(if $(filter OpenBSD,$(UNAME)),/usr/X11R6/lib,$(if $(filter NetBSD,$(UNAME)),/usr/X11R7/lib,/usr/local/lib))
+X11_DIR  := /usr/local/lib
+ifeq ($(UNAME),OpenBSD)
+X11_DIR  := /usr/X11R6/lib
+else ifeq ($(UNAME),NetBSD)
+X11_DIR  := /usr/X11R7/lib
+endif
 BSD_LIBS := $(RAYLIB_DIR)/libraylib.a $(if $(wildcard /usr/lib/libdl.*),,$(BSD_DIR)/libdl.a)
-LINKFLAGS := -extra-linker-flags:"-L$(CURDIR)/$(RAYLIB_DIR) -L$(CURDIR)/$(BSD_DIR) -L$(X11_DIR) -Wl,-rpath,$(X11_DIR) -lX11 -lpthread -lm"
+LINKFLAGS := -extra-linker-flags:"-L$(CURDIR)/$(RAYLIB_DIR) -L$(CURDIR)/$(BSD_DIR) -L$(X11_DIR) \
+              -Wl,-rpath,$(X11_DIR) -lX11 -lpthread -lm"
 endif
 
-SRC := $(wildcard src/*.odin) $(wildcard src/lua_plugin/lualex/*.odin) $(wildcard config/*.edn) symbols/standard.edn models/standard.lib $(wildcard models/veriloga/*.va) $(wildcard models/lua/*.lua) assets/vspice.rc assets/vspice.ico $(wildcard assets/icons/*.png)
+SRC := $(wildcard src/*.odin) $(wildcard src/lua_plugin/lualex/*.odin) $(wildcard config/*.edn) \
+       symbols/standard.edn models/standard.lib $(wildcard models/veriloga/*.va) $(wildcard models/lua/*.lua) \
+       assets/vspice.rc assets/vspice.ico $(wildcard assets/icons/*.png)
 
 # The Lua blocks' plugin: an OSDI library that ngspice and VACASK load (src/lua_plugin, with
 # Lua compiled in from src/lua_plugin/lua-5.4.9), which Vspice embeds and also asks to check a
@@ -134,7 +143,10 @@ install: export VERBOSE := 1
 install: built
 	$(call install_file,755,vspice,$(BINDIR)/vspice)
 ifeq ($(FREEDESKTOP),yes)
-	@for f in $(ICONS); do d=$$(dirname $$f); s=$$(basename $$(dirname $$d)); (set -x; mkdir -p "$$d" && install -m 644 assets/icons/$${s%x*}.png "$$f") || exit 1; done
+	@for f in $(ICONS); do \
+		d=$$(dirname $$f); s=$$(basename $$(dirname $$d)); \
+		(set -x; mkdir -p "$$d" && install -m 644 assets/icons/$${s%x*}.png "$$f") || exit 1; \
+	done
 	mkdir -p build
 	sed 's|^Exec=vspice|Exec=$(BINDIR)/vspice|' assets/vspice.desktop > build/vspice.desktop
 	$(call install_file,644,build/vspice.desktop,$(DESKTOP))
@@ -161,7 +173,8 @@ vet:
 
 test-unit: $(BUILD_DEP)
 	@mkdir -p build
-	VSPICE_CONFIG_DIR=$(CURDIR)/build/testcfg odin test tests -define:ODIN_TEST_THREADS=1 -define:ODIN_TEST_TRACK_MEMORY=false -out:build/vspice-tests $(LINKFLAGS)
+	VSPICE_CONFIG_DIR=$(CURDIR)/build/testcfg odin test tests -define:ODIN_TEST_THREADS=1 \
+		-define:ODIN_TEST_TRACK_MEMORY=false -out:build/vspice-tests $(LINKFLAGS)
 
 test-cli: built
 	tests/cli_test.sh ./vspice

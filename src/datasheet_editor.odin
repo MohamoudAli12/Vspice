@@ -134,7 +134,10 @@ dsed_open :: proc(path: string) -> bool {
 	dsed.fit_ok = sh.fitted // the model saved with it is the last fit
 	dsed.drag_pt = -1
 	dsed.pts_for = -2
-	log.infof("datasheet model editor: opened %s (%d value(s), %d curve(s))", path if len(path) > 0 else "a new sheet", len(sh.values), len(sh.curves))
+	log.infof(
+		"datasheet model editor: opened %s (%d value(s), %d curve(s))", path if len(path) > 0 else "a new sheet",
+		len(sh.values), len(sh.curves),
+	)
 	return true
 }
 
@@ -246,7 +249,10 @@ dsed_picture_loaded :: proc(path: string) {
 	sync_image(dsed.sel)
 	unload_picture()
 	dsed.mode = .X1
-	set_msg("Now set the axes: click a labelled tick of the X axis, then type its value (X1), and the same for X2, Y1 and Y2.")
+	set_msg(
+		"Now set the axes: click a labelled tick of the X axis, then type its value (X1), and the same for X2, Y1 " +
+		"and Y2.",
+	)
 	pref_put("datasheet-picture-dir", dir_name(full))
 }
 
@@ -306,7 +312,10 @@ make_model :: proc() {
 		return
 	}
 	library_reload()
-	set_msg(tcat(strings.join(res.symbols[:], ", ", context.temp_allocator), " in the library (Place › Part…, Imported); ", base_name(lib_path())))
+	set_msg(tcat(
+		strings.join(res.symbols[:], ", ", context.temp_allocator), " in the library (Place › Part…, Imported); ",
+		base_name(lib_path()),
+	))
 }
 
 @(private = "file")
@@ -322,7 +331,11 @@ run_check :: proc() {
 	set_str(&dsed.check, check_rows_text(rows[:]))
 	bad := 0
 	for r in rows do if len(r.fail) > 0 && r.fail != "not installed" do bad += 1
-	set_msg("checked on the simulators" if bad == 0 else fmt.tprintf("%d check(s) failed on a simulator: see the report", bad), bad > 0)
+	set_msg(
+		"checked on the simulators" if bad == 0 else
+		fmt.tprintf("%d check(s) failed on a simulator: see the report", bad),
+		bad > 0,
+	)
 }
 
 // ---------------------------------------------------------------------------
@@ -374,7 +387,8 @@ draw_bar :: proc(r: Rect) {
 	sh := &dsed.sheet
 	lab := cut_left(&r, text_w("Part") + 12)
 	text_in(lab, "Part", th.muted, 0, fs(0.9), 4)
-	if commit, _, t := edit_field("dsed.name", r_inset(cut_left(&r, 150 * ui_scale), 3), sh.name); commit && t != sh.name {
+	if commit, _, t := edit_field("dsed.name", r_inset(cut_left(&r, 150 * ui_scale), 3), sh.name); commit &&
+			t != sh.name {
 		set_str(&sh.name, strings.trim_space(t))
 		dsed.dirty = true
 	}
@@ -387,7 +401,8 @@ draw_bar :: proc(r: Rect) {
 		di := int(sh.device)
 		empty := len(sh.curves) == 0
 		for v in sh.values do if value_given(v) do empty = false
-		if combo("dsed.device", r_inset(cut_left(&r, 110 * ui_scale), 3), titles[:], &di, empty) && Device_Kind(di) != sh.device {
+		if combo("dsed.device", r_inset(cut_left(&r, 110 * ui_scale), 3), titles[:], &di, empty) &&
+				Device_Kind(di) != sh.device {
 			// (a new sheet's part name is its device's)
 			if sh.name == dev.part do set_str(&sh.name, device_def(Device_Kind(di)).part)
 			sh.device, sh.fitted, dsed.fit_ok = Device_Kind(di), false, false
@@ -408,8 +423,18 @@ draw_bar :: proc(r: Rect) {
 	}
 	cut_left(&r, 6)
 	if editor_bar_end(&dsed.tab, &r, "Ctrl+S: the sheet (.datasheet.edn)") do return
-	if bar_button(&r, "dsed.check", "Check on simulators", true, dsed.fit_ok, "Run the model on ngspice, Xyce and VACASK and compare each with Vspice's own result") do set_str(&dsed.busy, "check")
-	if bar_button(&r, "dsed.make", "Make model", true, true, "Fit, save, write <name>.lib beside the sheet and add it to the library (with symbols)", th.accent) do set_str(&dsed.busy, "make")
+	if bar_button(
+		&r, "dsed.check", "Check on simulators", true, dsed.fit_ok,
+		"Run the model on ngspice, Xyce and VACASK and compare each with Vspice's own result",
+	) {
+		set_str(&dsed.busy, "check")
+	}
+	if bar_button(
+		&r, "dsed.make", "Make model", true, true,
+		"Fit, save, write <name>.lib beside the sheet and add it to the library (with symbols)", th.accent,
+	) {
+		set_str(&dsed.busy, "make")
+	}
 	if bar_button(&r, "dsed.fit", "Fit", true, true, "Fit the model to the values and curves") do do_fit()
 	dl := "Datasheet"
 	if bar_button(&r, "dsed.ds", dl, true, len(sh.datasheet) > 0, "Open the datasheet (set it in Datasheet values)") {
@@ -476,7 +501,9 @@ draw_list :: proc(r: Rect) {
 		if dsed.fit_ok && pts > 0 {
 			s := given_sheet()
 			worst := 0.0
-			for j in ls do if len(dsed.sheet.curves[j].points) > 0 do worst = max(worst, curve_error(&s, &dsed.sheet.curves[j]))
+			for j in ls {
+				if len(dsed.sheet.curves[j].points) > 0 do worst = max(worst, curve_error(&s, &dsed.sheet.curves[j]))
+			}
 			sub = fmt.tprintf("%s · %.1f %%", sub, worst)
 		}
 		on := false
@@ -484,7 +511,12 @@ draw_list :: proc(r: Rect) {
 		if item(ir, graph_title(ls), sub, on, b) && !on do select(i)
 		if hover(ir) && r_contains(b, ui.mouse) {
 			xr := Rect{ir.x + ir.w - fs() - 8, ir.y + 4, fs() + 4, fs() + 4}
-			if tool_button(tcat("dsed.del.", itoa(i)), xr, "×", true, false, "Remove this graph (all its lines)" if len(ls) > 1 else "Remove this curve") do del = i
+			if tool_button(
+				tcat("dsed.del.", itoa(i)), xr, "×", true, false,
+				"Remove this graph (all its lines)" if len(ls) > 1 else "Remove this curve",
+			) {
+				del = i
+			}
 		}
 	}
 	scroll_end("dsed.list", b, y + sc - b.y)
@@ -585,7 +617,9 @@ cond_field_label :: proc(k: Sheet_Cond) -> string {
 @(private = "file")
 line_label :: proc(c: ^Curve, differ: bool) -> string {
 	if k, ok := line_cond(c.kind); ok && !differ {
-		if !given(c.cond[k]) || (k == .Duty && c.cond[k] == 0) do return "single pulse" if k == .Duty else tcat(SHEET_COND_LABELS[k], " not set")
+		if !given(c.cond[k]) || (k == .Duty && c.cond[k] == 0) {
+			return "single pulse" if k == .Duty else tcat(SHEET_COND_LABELS[k], " not set")
+		}
 		return tcat(SHEET_COND_LABELS[k], " ", show_quantity(c.cond[k], SHEET_COND_UNITS[k]))
 	}
 	return tcat(CURVE_INFO[c.kind].title, curve_cond_text(c))
@@ -723,7 +757,16 @@ draw_values :: proc(r: Rect) {
 		dsed.dirty = true
 	}
 	cut_top(&b, 10)
-	wh := draw_wrapped(tcat("Type the datasheet's values with their test conditions, each in its column as the datasheet has it: min, typ, max (the model is fitted to the typical values and curves, and kept within the min and max). Leave a column empty when the datasheet does not give it. Units may be typed or left out (1.5m, 1.5 mΩ).", " Those of a ", device_def(sh.device).polarity[1], " part by magnitude." if len(device_def(sh.device).polarity[1]) > 0 else ""), b, th.muted, fs(0.9))
+	wh := draw_wrapped(
+		tcat(
+			"Type the datasheet's values with their test conditions, each in its column as the datasheet has it: " +
+			"min, typ, max (the model is fitted to the typical values and curves, and kept within the min and max). " +
+			"Leave a column empty when the datasheet does not give it. Units may be typed or left out (1.5m, 1.5 mΩ).",
+			" Those of a ", device_def(sh.device).polarity[1],
+			" part by magnitude." if len(device_def(sh.device).polarity[1]) > 0 else "",
+		),
+		b, th.muted, fs(0.9),
+	)
 	cut_top(&b, wh)
 	cut_top(&b, 6)
 	// header
@@ -741,8 +784,11 @@ draw_values :: proc(r: Rect) {
 		for t, i in headers {
 			w := col_w[i] if col_w[i] > 0 else h.w - col_w[3]
 			hc := cut_left(&h, w)
-			if i == 1 do for l in Value_Limit do text_in(cut_left(&hc, FIELD_W * ui_scale), VALUE_LIMIT_NAMES[l], th.muted, 0, fs(0.9), 4)
-			else do text_in(hc, t, th.muted, 0, fs(0.9), 4)
+			if i == 1 {
+				for l in Value_Limit {
+					text_in(cut_left(&hc, FIELD_W * ui_scale), VALUE_LIMIT_NAMES[l], th.muted, 0, fs(0.9), 4)
+				}
+			} else do text_in(hc, t, th.muted, 0, fs(0.9), 4)
 		}
 	}
 	line(hr.x, hr.y + hr.h, hr.x + hr.w, hr.y + hr.h, th.border)
@@ -763,9 +809,11 @@ draw_values :: proc(r: Rect) {
 		// the datasheet's min, typ and max
 		vr := cut_left(&rw, col_w[1])
 		@(static) tips := [Value_Limit]string {
-			.Min = "The datasheet's min: the model is kept above it (by magnitude). Without a typical value or a curve of this quantity, fitted to it (to the middle of min and max)",
+			.Min = "The datasheet's min: the model is kept above it (by magnitude). Without a typical value or a " +
+				"curve of this quantity, fitted to it (to the middle of min and max)",
 			.Typ = "The datasheet's typical: the model is fitted to it",
-			.Max = "The datasheet's max: the model is kept below it (by magnitude). Without a typical value or a curve of this quantity, fitted to it (to the middle of min and max)",
+			.Max = "The datasheet's max: the model is kept below it (by magnitude). Without a typical value or a " +
+			"curve of this quantity, fitted to it (to the middle of min and max)",
 		}
 		for l in Value_Limit {
 			fr := cut_left(&vr, FIELD_W * ui_scale)
@@ -784,7 +832,10 @@ draw_values :: proc(r: Rect) {
 			lw := text_w(SHEET_COND_LABELS[k], fs(0.85)) + 10
 			if rw.w < lw + 30 * ui_scale do break
 			text_in(cut_left(&rw, lw), SHEET_COND_LABELS[k], th.muted, 2, fs(0.85), 2)
-			if num_field(tcat("dsed.c.", itoa(i), ".", SHEET_COND_NAMES[k]), r_inset(cut_left(&rw, cond_w), 2), &v.cond[k], SHEET_COND_UNITS[k]) {
+			if num_field(
+				tcat("dsed.c.", itoa(i), ".", SHEET_COND_NAMES[k]), r_inset(cut_left(&rw, cond_w), 2), &v.cond[k],
+				SHEET_COND_UNITS[k],
+			) {
 				dsed.dirty = true
 				dsed.fit_ok = false
 			}
@@ -808,9 +859,14 @@ draw_values :: proc(r: Rect) {
 	}
 	aw := text_w("Add a value…") + 30
 	ab := cut_left(&add, aw)
-	if button("dsed.addvalue", ab, "Add a value…", tip = "Another value, or the same at other conditions (RDS(on) at VGS 4.5 V, Vth at 150 °C …)") {
+	if button(
+		"dsed.addvalue", ab, "Add a value…",
+		tip = "Another value, or the same at other conditions (RDS(on) at VGS 4.5 V, Vth at 150 °C …)",
+	) {
 		items := make([dynamic]string, context.temp_allocator)
-		for k in device_def(sh.device).values do append(&items, tcat(SHEET_VALUE_INFO[k].label, " – ", SHEET_VALUE_INFO[k].desc))
+		for k in device_def(sh.device).values {
+			append(&items, tcat(SHEET_VALUE_INFO[k].label, " – ", SHEET_VALUE_INFO[k].desc))
+		}
 		open_menu("dsed.addvmenu", ab.x, ab.y - 10, items[:])
 	}
 	if k := menu_result("dsed.addvmenu"); k >= 0 && k < len(device_def(sh.device).values) {
@@ -829,7 +885,11 @@ draw_report_panel :: proc(r: Rect) {
 	if h := draw_editor_msg(&dsed.tab, {b.x, b.y, b.w, fs() * 4}, th.muted); h > 0 do cut_top(&b, h + 8)
 	text := dsed.report
 	if len(dsed.check) > 0 do text = tcat(text, "\n\nSimulators (the same model run on each):\n", dsed.check)
-	if len(text) == 0 do text = "Fit (or Make model) fits the model to the values and curves; how well it fits each shows here. The model is made from the datasheet alone: what it does not give is left out of the model (listed here), and a value or curve without its test conditions is not used."
+	if len(text) == 0 {
+		text = "Fit (or Make model) fits the model to the values and curves; how well it fits each shows here. The " +
+			"model is made from the datasheet alone: what it does not give is left out of the model (listed here), " +
+			"and a value or curve without its test conditions is not used."
+	}
 	fill_round(b, th.input, 4)
 	tr := r_inset(b, 6)
 	sc := scroll_begin("dsed.report", tr)
@@ -920,10 +980,14 @@ draw_curve_panel :: proc(r: Rect) {
 			rl.DrawCircleV({lr.x + 12 * ui_scale, lr.y + lr.h / 2}, 5 * ui_scale, rlc(line_color(j)))
 			lc := &dsed.sheet.curves[j]
 			t := fmt.tprintf("%s · %d point(s)", line_label(lc, differ), len(lc.points))
-			text_in({lr.x + 24 * ui_scale, lr.y, lr.w - 24 * ui_scale - fs() - 10, lr.h}, fit_text(t, lr.w - 30 * ui_scale - fs() - 10), th.fg if on else th.muted, 0, fs(0.9), 0)
+			text_in(
+				{lr.x + 24 * ui_scale, lr.y, lr.w - 24 * ui_scale - fs() - 10, lr.h},
+				fit_text(t, lr.w - 30 * ui_scale - fs() - 10), th.fg if on else th.muted, 0, fs(0.9), 0,
+			)
 			xr := Rect{lr.x + lr.w - fs() - 6, lr.y + (lr.h - fs() - 2) / 2, fs() + 2, fs() + 2}
-			if len(ls) > 1 && h && tool_button(tcat("dsed.ldel.", itoa(j)), xr, "×", true, false, "Remove this line") do del = j
-			else if h && ui.pressed[0] && !on {
+			if len(ls) > 1 && h && tool_button(tcat("dsed.ldel.", itoa(j)), xr, "×", true, false, "Remove this line") {
+				del = j
+			} else if h && ui.pressed[0] && !on {
 				// drawn from the next frame on: c, the table and the fields are this line's
 				select(j)
 				return
@@ -932,7 +996,11 @@ draw_curve_panel :: proc(r: Rect) {
 		ar := cut_top(&b, fs() + 12)
 		cut_top(&b, 8)
 		ab := cut_left(&ar, text_w("Add a line…") + 30)
-		if button("dsed.addline", ab, "Add a line…", tip = "Another line of this graph: the same curve at another VGS (Tj …), or another curve drawn on the same axes (Coss and Crss on the Ciss graph). The lines share the picture and its axes.") {
+		if button(
+			"dsed.addline", ab, "Add a line…",
+			tip = "Another line of this graph: the same curve at another VGS (Tj …), or another curve drawn on the " +
+			"same axes (Coss and Crss on the Ciss graph). The lines share the picture and its axes.",
+		) {
 			@(static) kinds: [len(Curve_Kind)]Curve_Kind
 			items := make([dynamic]string, context.temp_allocator)
 			n := 0
@@ -976,14 +1044,22 @@ draw_curve_panel :: proc(r: Rect) {
 		return r
 	}
 	for k in info.conds {
-		if num_field(tcat("dsed.cc.", SHEET_COND_NAMES[k]), prow(&b, cond_field_label(k)), &c.cond[k], SHEET_COND_UNITS[k]) {
+		if num_field(
+			tcat("dsed.cc.", SHEET_COND_NAMES[k]), prow(&b, cond_field_label(k)), &c.cond[k], SHEET_COND_UNITS[k],
+		) {
 			points_changed()
 		}
 	}
 	if info.norm != .None {
 		if checkbox("dsed.norm", prow(&b, ""), CURVE_NORM_TEXT[info.norm], &c.normalized) do points_changed()
 		if c.normalized && curve_norm_missing(&dsed.sheet, c) {
-			wh := draw_wrapped(tcat("Give ", CURVE_NORM_NEEDS[info.norm], " in the values: the curve is relative to it (without it, not used)."), b, th.warn, fs(0.85))
+			wh := draw_wrapped(
+				tcat(
+					"Give ", CURVE_NORM_NEEDS[info.norm],
+					" in the values: the curve is relative to it (without it, not used).",
+				),
+				b, th.warn, fs(0.85),
+			)
 			cut_top(&b, wh + 6)
 		}
 	}
@@ -998,12 +1074,20 @@ draw_curve_panel :: proc(r: Rect) {
 	// how the points are joined on the picture (the fit is to the points: the model fills in)
 	jr := prow(&b, "Join points")
 	jw := (jr.w - 6) / 2
-	if button("dsed.join.curve", cut_left(&jr, jw), "Curve", selected = !c.straight, tip = "The points joined by a smooth curve, to check them against the picture's line: a few clicks where the line bends are enough (the model fills in between)") && c.straight {
+	if button(
+		"dsed.join.curve", cut_left(&jr, jw), "Curve", selected = !c.straight,
+		tip = "The points joined by a smooth curve, to check them against the picture's line: a few clicks where the " +
+		"line bends are enough (the model fills in between)",
+	) && c.straight {
 		c.straight = false
 		points_changed()
 	}
 	cut_left(&jr, 6)
-	if button("dsed.join.straight", jr, "Straight", selected = c.straight, tip = "The points joined by straight lines: two clicks for a straight part of the line (straight on log axes too)") && !c.straight {
+	if button(
+		"dsed.join.straight", jr, "Straight", selected = c.straight,
+		tip = "The points joined by straight lines: two clicks for a straight part of the line (straight on log axes " +
+		"too)",
+	) && !c.straight {
 		c.straight = true
 		points_changed()
 	}
@@ -1012,7 +1096,10 @@ draw_curve_panel :: proc(r: Rect) {
 	panel_heading(&b, "Picture of the graph")
 	pr := cut_top(&b, fs() + 12)
 	cut_top(&b, 6)
-	if button("dsed.pic", cut_left(&pr, text_w("Load picture…") + 30), "Load picture…", tip = "A screenshot of the datasheet's graph (PNG, JPG, BMP); it is saved in the sheet") {
+	if button(
+		"dsed.pic", cut_left(&pr, text_w("Load picture…") + 30), "Load picture…",
+		tip = "A screenshot of the datasheet's graph (PNG, JPG, BMP); it is saved in the sheet",
+	) {
 		app.dlg.name = strings.clone("")
 		dialog_open(.Datasheet_Picture)
 	}
@@ -1051,7 +1138,12 @@ draw_curve_panel :: proc(r: Rect) {
 			cut_left(&rr, 6)
 			placing := dsed.mode == Dsed_Mode(k + 1)
 			lab := "Click it" if placing else "Place" if k not_in c.image.set else "Move"
-			if button(tcat("dsed.place.", names[k]), rr, lab, selected = placing, tip = "Click the picture where this value is on the axis") do dsed.mode = Dsed_Mode(k + 1)
+			if button(
+				tcat("dsed.place.", names[k]), rr, lab, selected = placing,
+				tip = "Click the picture where this value is on the axis",
+			) {
+				dsed.mode = Dsed_Mode(k + 1)
+			}
 		}
 		lr := prow(&b, "Log scale")
 		xl, yl := c.image.xlog, c.image.ylog
@@ -1069,16 +1161,34 @@ draw_curve_panel :: proc(r: Rect) {
 	// the points, as text
 	cut_top(&b, 4)
 	yu := curve_y_unit(c)
-	panel_heading(&b, fmt.tprintf("Points (%s %s, %s%s)", info.x, info.xu, info.y, tcat(" ", yu) if len(yu) > 0 else ""))
+	panel_heading(
+		&b, fmt.tprintf("Points (%s %s, %s%s)", info.x, info.xu, info.y, tcat(" ", yu) if len(yu) > 0 else ""),
+	)
 	if dsed.tex_ok {
 		ar := prow(&b, "Add points by")
 		aw := (ar.w - 6) / 2
-		if button("dsed.add.click", cut_left(&ar, aw), "Clicking", selected = !dsed.trace, tip = "Each click on the picture adds a point") do dsed.trace = false
+		if button(
+			"dsed.add.click", cut_left(&ar, aw), "Clicking", selected = !dsed.trace,
+			tip = "Each click on the picture adds a point",
+		) {
+			dsed.trace = false
+		}
 		cut_left(&ar, 6)
-		if button("dsed.add.trace", ar, "Tracing", selected = dsed.trace, tip = "A click on a line follows it across the picture, to the axes' limits or until it is lost (where lines meet or cross)") do dsed.trace = true
+		if button(
+			"dsed.add.trace", ar, "Tracing", selected = dsed.trace,
+			tip = "A click on a line follows it across the picture, to the axes' limits or until it is lost (where " +
+			"lines meet or cross)",
+		) {
+			dsed.trace = true
+		}
 	}
-	hint := "Click the curve on the picture to add points (a few along a curve, its two ends for a straight line); drag to move, right-click to remove. Or type or paste \"x y\" lines (a CSV from WebPlotDigitizer)."
-	if dsed.tex_ok && dsed.trace do hint = "Click on a line in the picture: Vspice follows it to the axes' limits. Check it where lines meet or cross; drag a point to move it, right-click to remove, click a part again to redo it. Or type or paste \"x y\" lines."
+	hint := "Click the curve on the picture to add points (a few along a curve, its two ends for a straight line); " +
+		"drag to move, right-click to remove. Or type or paste \"x y\" lines (a CSV from WebPlotDigitizer)."
+	if dsed.tex_ok && dsed.trace {
+		hint = "Click on a line in the picture: Vspice follows it to the axes' limits. Check it where lines meet or " +
+			"cross; drag a point to move it, right-click to remove, click a part again to redo it. Or type or paste " +
+			"\"x y\" lines."
+	}
 	hh := draw_wrapped(hint, {b.x, b.y, b.w, fs() * 4}, th.muted, fs(0.85))
 	cut_top(&b, hh + 6)
 	if dsed.pts_for != dsed.sel {
@@ -1122,9 +1232,13 @@ calibration_changed :: proc(old: Graph_Picture) {
 }
 
 @(private = "file")
-pic_to_screen :: proc(px: [2]f64) -> [2]f32 {return {f32(px[0]) * dsed.zoom + dsed.off.x, f32(px[1]) * dsed.zoom + dsed.off.y}}
+pic_to_screen :: proc(px: [2]f64) -> [2]f32 {
+	return {f32(px[0]) * dsed.zoom + dsed.off.x, f32(px[1]) * dsed.zoom + dsed.off.y}
+}
 @(private = "file")
-screen_to_pic :: proc(s: [2]f32) -> [2]f64 {return {f64((s.x - dsed.off.x) / dsed.zoom), f64((s.y - dsed.off.y) / dsed.zoom)}}
+screen_to_pic :: proc(s: [2]f32) -> [2]f64 {
+	return {f64((s.x - dsed.off.x) / dsed.zoom), f64((s.y - dsed.off.y) / dsed.zoom)}
+}
 
 @(private = "file")
 draw_canvas :: proc(r: Rect) {
@@ -1179,7 +1293,9 @@ draw_picture_canvas :: proc(r: Rect, c: ^Curve) {
 	}
 	push_clip(r)
 	defer pop_clip()
-	rl.DrawTexturePro(dsed.tex, {0, 0, tw, tht}, {dsed.off.x, dsed.off.y, tw * dsed.zoom, tht * dsed.zoom}, {0, 0}, 0, rl.WHITE)
+	rl.DrawTexturePro(
+		dsed.tex, {0, 0, tw, tht}, {dsed.off.x, dsed.off.y, tw * dsed.zoom, tht * dsed.zoom}, {0, 0}, 0, rl.WHITE,
+	)
 	// calibration lines
 	ac := th.accent
 	for k in 0 ..< 4 do if k in c.image.set {
@@ -1248,13 +1364,30 @@ draw_picture_canvas :: proc(r: Rect, c: ^Curve) {
 	hint := ""
 	switch dsed.mode {
 	case .X1, .X2, .Y1, .Y2:
-		names := [4]string{"X1: a labelled tick on the X axis (near its left end)", "X2: another tick on the X axis (near its right end)", "Y1: a labelled tick on the Y axis (near its bottom)", "Y2: another tick on the Y axis (near its top)"}
-		hint = tcat("Click ", names[int(dsed.mode) - 1], ", then type its value at the right. Wheel: zoom, right-drag: move.")
+		names := [4]string{
+			"X1: a labelled tick on the X axis (near its left end)",
+			"X2: another tick on the X axis (near its right end)",
+			"Y1: a labelled tick on the Y axis (near its bottom)", "Y2: another tick on the Y axis (near its top)",
+		}
+		hint = tcat(
+			"Click ", names[int(dsed.mode) - 1], ", then type its value at the right. Wheel: zoom, right-drag: move.",
+		)
 	case .Points:
 		hint = "Set the axes first: X1, X2, Y1 and Y2 at the right."
-		if cal && len(ls) > 1 do hint = tcat("Click the line ", line_label(c, kinds_differ(ls)), " to add its points, within the axes' limits; drag a point to move it, right-click to remove. Wheel: zoom, right-drag: move.")
-		else if cal do hint = "Click the curve to add a point, within the axes' limits; drag a point to move it, right-click it to remove it. Wheel: zoom, right-drag: move."
-		if cal && dsed.trace do hint = "Click on the line to trace it (again on a part to redo it); drag a point to move it, right-click to remove. Wheel: zoom, right-drag: move."
+		if cal && len(ls) > 1 {
+			hint = tcat(
+				"Click the line ", line_label(c, kinds_differ(ls)),
+				" to add its points, within the axes' limits; drag a point to move it, right-click to remove. Wheel: " +
+				"zoom, right-drag: move.",
+			)
+		} else if cal {
+			hint = "Click the curve to add a point, within the axes' limits; drag a point to move it, right-click it " +
+				"to remove it. Wheel: zoom, right-drag: move."
+		}
+		if cal && dsed.trace {
+			hint = "Click on the line to trace it (again on a part to redo it); drag a point to move it, right-click " +
+				"to remove. Wheel: zoom, right-drag: move."
+		}
 	}
 	hr := Rect{r.x, r.y + r.h - fs() - 12, r.w, fs() + 12}
 	fill(hr, {th.panel[0], th.panel[1], th.panel[2], 220})
@@ -1339,11 +1472,16 @@ trace_at :: proc(c: ^Curve, pic: [2]f64) {
 	data := make([dynamic][2]f64, context.temp_allocator)
 	for p in pts do append(&data, px_to_data(&c.image, p))
 	lo, hi := min(data[0][0], data[len(data) - 1][0]), max(data[0][0], data[len(data) - 1][0])
-	for i := len(c.points) - 1; i >= 0; i -= 1 do if c.points[i][0] >= lo && c.points[i][0] <= hi do ordered_remove(&c.points, i)
+	for i := len(c.points) - 1; i >= 0; i -= 1 {
+		if c.points[i][0] >= lo && c.points[i][0] <= hi do ordered_remove(&c.points, i)
+	}
 	append(&c.points, ..data[:])
 	sort_points(c)
 	points_changed()
-	set_msg(fmt.tprintf("Traced %d points; drag one to move it, right-click to remove it. Where lines meet or cross, check the trace.", len(data)))
+	set_msg(fmt.tprintf(
+		"Traced %d points; drag one to move it, right-click to remove it. Where lines meet or cross, check the trace.",
+		len(data),
+	))
 }
 
 // The model's curve over the points' x range, through to_screen.
@@ -1371,7 +1509,9 @@ draw_model :: proc(c: ^Curve, col: Color, to_screen: proc(c: ^Curve, p: [2]f64) 
 
 // A line through values, mapped to the screen by to_screen; broken where a point does not map.
 @(private = "file")
-draw_mapped_line :: proc(c: ^Curve, pts: [][2]f64, to_screen: proc(c: ^Curve, p: [2]f64) -> ([2]f32, bool), col: Color, width: f32) {
+draw_mapped_line :: proc(
+	c: ^Curve, pts: [][2]f64, to_screen: proc(c: ^Curve, p: [2]f64) -> ([2]f32, bool), col: Color, width: f32,
+) {
 	prev: [2]f32
 	have := false
 	for p in pts {
@@ -1409,7 +1549,11 @@ draw_plain_canvas :: proc(r: Rect, c: ^Curve) {
 	npts := 0
 	for j in ls do npts += len(dsed.sheet.curves[j].points)
 	if npts == 0 {
-		draw_wrapped("No points yet. Load a picture of the datasheet's graph (at the right) and click its curve, or type the points in the table.", r_inset(pa, 20), th.muted)
+		draw_wrapped(
+			"No points yet. Load a picture of the datasheet's graph (at the right) and click its curve, or type the " +
+			"points in the table.",
+			r_inset(pa, 20), th.muted,
+		)
 		return
 	}
 	xlog, ylog := c.image.xlog, c.image.ylog
@@ -1465,5 +1609,10 @@ draw_plain_canvas :: proc(r: Rect, c: ^Curve) {
 		if !ok do continue
 		rl.DrawCircleV(s, pr if j == dsed.sel else pr * 0.7, rlc(line_color(j)))
 	}
-	text_in({pa.x, pa.y, pa.w, fs() + 8}, "data: dots and thin line · model: thick line" if dsed.fit_ok else "data: dots and thin line (Fit draws the model)", th.muted, 2, fs(0.85), 8)
+	text_in(
+		{pa.x, pa.y, pa.w, fs() + 8},
+		"data: dots and thin line · model: thick line" if dsed.fit_ok else
+		"data: dots and thin line (Fit draws the model)",
+		th.muted, 2, fs(0.85), 8,
+	)
 }

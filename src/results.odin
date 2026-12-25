@@ -71,8 +71,8 @@ results_read :: proc(r: ^Run, path: string) -> (err: string) {
 }
 
 // A table of numbers as a plot: a column per vector, the first the sweep (time, frequency …).
-// Its rows as table_rows reads them; a first row that is not all numbers names the columns. A complex column is written as
-// LTspice writes one, "(-3.01dB,-45°)" or "(0.5,-0.5)", or as two columns: "mag(X)" and "ph(X)"
+// Its rows as table_rows reads them; a first row that is not all numbers names the columns. A complex column
+// is written as LTspice writes one, "(-3.01dB,-45°)" or "(0.5,-0.5)", or as two columns: "mag(X)" and "ph(X)"
 // (Vspice's Export CSV of all vectors: magnitude, phase in degrees) or "X" and "ph(X)" (the
 // viewer's Export CSV of an AC trace: dB, phase). Strings and arrays in context.allocator.
 results_table_parse :: proc(text, path: string) -> (p: Plot, err: string) {
@@ -104,7 +104,11 @@ results_table_parse :: proc(text, path: string) -> (p: Plot, err: string) {
 			if k < len(cells) && len(strings.trim_space(cells[k])) > 0 {
 				ok: bool
 				a, b, ok = table_number(cells[k])
-				if !ok do return {}, fmt.tprintf("line %d: \"%s\" is not a number", rows[ri].line, strings.trim_space(cells[k]))
+				if !ok {
+					return {}, fmt.tprintf(
+						"line %d: \"%s\" is not a number", rows[ri].line, strings.trim_space(cells[k]),
+					)
+				}
 				isc = strings.has_prefix(strings.trim_space(cells[k]), "(")
 			}
 			if k == 0 && math.is_nan(a) do return {}, fmt.tprintf("line %d has no sweep value", rows[ri].line)

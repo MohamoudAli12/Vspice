@@ -138,8 +138,13 @@ Osdi_Descriptor :: struct {
 	bound_step_offset:                u32,
 	instance_size, model_size:        u32,
 	access:                           proc "c" (inst, model: rawptr, id, flags: u32) -> rawptr,
-	setup_model:                      proc "c" (handle, model: rawptr, sim_params: ^Osdi_Sim_Paras, res: ^Osdi_Init_Info),
-	setup_instance:                   proc "c" (handle, inst, model: rawptr, temperature: f64, num_terminals: u32, sim_params: ^Osdi_Sim_Paras, res: ^Osdi_Init_Info),
+	setup_model:                      proc "c" (
+		handle, model: rawptr, sim_params: ^Osdi_Sim_Paras, res: ^Osdi_Init_Info,
+	),
+	setup_instance:                   proc "c" (
+		handle, inst, model: rawptr, temperature: f64, num_terminals: u32, sim_params: ^Osdi_Sim_Paras,
+		res: ^Osdi_Init_Info,
+	),
 	eval:                             proc "c" (handle, inst, model: rawptr, info: ^Osdi_Sim_Info) -> u32,
 	load_noise:                       proc "c" (inst, model: rawptr, freq: f64, noise_dens: [^]f64),
 	load_residual_resist:             proc "c" (inst, model: rawptr, dst: [^]f64),

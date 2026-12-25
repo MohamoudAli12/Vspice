@@ -27,7 +27,10 @@ import win "core:sys/windows"
 // not there.
 real_path :: proc(p: string) -> string {
 	if len(p) == 0 do return ""
-	h := win.CreateFileW(win.utf8_to_wstring(p), 0, win.FILE_SHARE_READ | win.FILE_SHARE_WRITE | win.FILE_SHARE_DELETE, nil, win.OPEN_EXISTING, win.FILE_FLAG_BACKUP_SEMANTICS, nil)
+	h := win.CreateFileW(
+		win.utf8_to_wstring(p), 0, win.FILE_SHARE_READ | win.FILE_SHARE_WRITE | win.FILE_SHARE_DELETE, nil,
+		win.OPEN_EXISTING, win.FILE_FLAG_BACKUP_SEMANTICS, nil,
+	)
 	if h == win.INVALID_HANDLE_VALUE do return ""
 	defer win.CloseHandle(h)
 	buf: [1024]u16
@@ -50,7 +53,11 @@ path_is_abs :: proc(p: string) -> bool {
 // The file of the library that holds addr (this plugin), "" when the system does not say.
 library_file :: proc(addr: rawptr) -> string {
 	m: win.HMODULE
-	if !GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, addr, &m) do return ""
+	if !GetModuleHandleExW(
+		GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, addr, &m,
+	) {
+		return ""
+	}
 	buf: [1024]u16
 	n := win.GetModuleFileNameW(m, &buf[0], u32(len(buf)))
 	if n == 0 || int(n) >= len(buf) do return ""

@@ -233,7 +233,9 @@ path_circle :: proc(b: ^strings.Builder, ctr: [2]f32, r: f32) {
 
 // Fills (width 0) or strokes the path the build proc writes.
 @(private = "file")
-pdf_paint :: proc(col: Color, width: f32, round_caps: bool, dash: []f32, build: proc(b: ^strings.Builder, data: rawptr), data: rawptr) {
+pdf_paint :: proc(
+	col: Color, width: f32, round_caps: bool, dash: []f32, build: proc(b: ^strings.Builder, data: rawptr), data: rawptr,
+) {
 	pg := pdf_out
 	if pg == nil || col[3] == 0 do return
 	b := &pg.content
@@ -257,7 +259,10 @@ pdf_paint :: proc(col: Color, width: f32, round_caps: bool, dash: []f32, build: 
 pdf_rect :: proc(r: Rect, col: Color, rad: f32 = 0, width: f32 = 0) {
 	R :: struct {r: Rect, rad: f32}
 	x := R{r, rad}
-	pdf_paint(col, width, false, nil, proc(b: ^strings.Builder, data: rawptr) {x := (^R)(data); path_round_rect(b, x.r, x.rad)}, &x)
+	pdf_paint(
+		col, width, false, nil,
+		proc(b: ^strings.Builder, data: rawptr) {x := (^R)(data); path_round_rect(b, x.r, x.rad)}, &x,
+	)
 }
 
 // A polyline (closed: a polygon), stroked with width, or filled when width is 0.
@@ -265,13 +270,18 @@ pdf_poly :: proc(pts: [][2]f32, col: Color, width: f32 = 0, closed := false, rou
 	if len(pts) < 2 do return
 	P :: struct {pts: [][2]f32, closed: bool}
 	x := P{pts, closed || width <= 0}
-	pdf_paint(col, width, round_caps, dash, proc(b: ^strings.Builder, data: rawptr) {x := (^P)(data); path_poly(b, x.pts, x.closed)}, &x)
+	pdf_paint(
+		col, width, round_caps, dash,
+		proc(b: ^strings.Builder, data: rawptr) {x := (^P)(data); path_poly(b, x.pts, x.closed)}, &x,
+	)
 }
 
 pdf_circle :: proc(c: [2]f32, r: f32, col: Color, width: f32 = 0) {
 	C :: struct {c: [2]f32, r: f32}
 	x := C{c, r}
-	pdf_paint(col, width, false, nil, proc(b: ^strings.Builder, data: rawptr) {x := (^C)(data); path_circle(b, x.c, x.r)}, &x)
+	pdf_paint(
+		col, width, false, nil, proc(b: ^strings.Builder, data: rawptr) {x := (^C)(data); path_circle(b, x.c, x.r)}, &x,
+	)
 }
 
 // Text with its line's top at y (as draw_text places it).
@@ -283,7 +293,10 @@ pdf_text :: proc(s: string, x, y, size: f32, col: Color, font: Pdf_Font) {
 	for c in encode_bytes(s) do fmt.sbprintf(&enc, "%02X", c)
 	fname := "F2" if font == .Bold else "F3" if font == .Mono else "F1"
 	// the page is drawn with y down: the text matrix turns the letters upright again
-	fmt.sbprintf(b, "q\n%s%sBT /%s %s Tf 1 0 0 -1 %s %s Tm <%s> Tj ET\nQ\n", alpha_gs(pg, col), rgb_op(col, "rg"), fname, pn(size * EM_PER_SIZE), pn(x), pn(y + size * BASELINE), strings.to_string(enc))
+	fmt.sbprintf(
+		b, "q\n%s%sBT /%s %s Tf 1 0 0 -1 %s %s Tm <%s> Tj ET\nQ\n", alpha_gs(pg, col), rgb_op(col, "rg"), fname,
+		pn(size * EM_PER_SIZE), pn(x), pn(y + size * BASELINE), strings.to_string(enc),
+	)
 }
 
 pdf_clip :: proc(r: Rect) {
@@ -384,7 +397,10 @@ pdf_write :: proc(pages: []^Pdf_Page, title, subject: string) -> []u8 {
 	obj(&out, &offsets, 5, "<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>")
 	gs := strings.builder_make(context.temp_allocator)
 	for k in akeys do fmt.sbprintf(&gs, "/GA%d << /ca %s /CA %s >> ", k, pn(f32(k) / 1000), pn(f32(k) / 1000))
-	obj(&out, &offsets, 6, fmt.tprintf("<< /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> /ExtGState << %s>> >>", strings.to_string(gs)))
+	obj(
+		&out, &offsets, 6,
+		fmt.tprintf("<< /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> /ExtGState << %s>> >>", strings.to_string(gs)),
+	)
 	now := time.now()
 	y, mo, d := time.date(now)
 	h, mi, s := time.clock(now)
@@ -397,10 +413,19 @@ pdf_write :: proc(pages: []^Pdf_Page, title, subject: string) -> []u8 {
 		y, int(mo), d, h, mi, s,
 	))
 	for pg, i in pages {
-		obj(&out, &offsets, page_id(i), fmt.tprintf("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %s %s] /Resources 6 0 R /Contents %d 0 R >>", pn(pg.w), pn(pg.h), content_id(i)))
+		obj(
+			&out, &offsets, page_id(i),
+			fmt.tprintf(
+				"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %s %s] /Resources 6 0 R /Contents %d 0 R >>", pn(pg.w),
+				pn(pg.h), content_id(i),
+			),
+		)
 		raw := tcat(fmt.tprintf("1 0 0 -1 0 %s cm\n", pn(pg.h)), strings.to_string(pg.content))
 		if z, ok := zlib_compress(transmute([]u8)raw); ok {
-			obj(&out, &offsets, content_id(i), fmt.tprintf("<< /Length %d /Filter /FlateDecode >>\nstream\n", len(z)), string(z), "\nendstream")
+			obj(
+				&out, &offsets, content_id(i), fmt.tprintf("<< /Length %d /Filter /FlateDecode >>\nstream\n", len(z)),
+				string(z), "\nendstream",
+			)
 		} else {
 			obj(&out, &offsets, content_id(i), fmt.tprintf("<< /Length %d >>\nstream\n", len(raw)), raw, "\nendstream")
 		}

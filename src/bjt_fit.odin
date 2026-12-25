@@ -50,12 +50,15 @@ bjt_fit :: proc(s: ^Datasheet) -> Fit_Result {
 	gain := sheet_has_value(s, {.Hfe}) || sheet_has_curve(s, {.Hfe_Ic}, false)
 	vbe := sheet_has_value(s, {.Vbe, .Vbesat}) || sheet_has_curve(s, VBE_CURVES, false)
 	if !gain || !vbe {
-		res.err = "The transistor needs the datasheet's current gain (hFE at its IC and VCE, or its curve) and a base-emitter voltage (VBE(on) or VBE(sat), or a curve), with their conditions, at 25 °C."
+		res.err = "The transistor needs the datasheet's current gain (hFE at its IC and VCE, or its curve) and a " +
+			"base-emitter voltage (VBE(on) or VBE(sat), or a curve), with their conditions, at 25 °C."
 		return res
 	}
 	fit_thermal(s, &m.foster, left, &res.notes)
 	// (before the gain: at small currents the leakage is a part of it)
-	fit_leak(s, &m.leak, .Icbo, .Vcb, "the collector-base leakage", left, proc(s: ^Datasheet, v, tj: f64) -> f64 {return 0})
+	fit_leak(
+		s, &m.leak, .Icbo, .Vcb, "the collector-base leakage", left, proc(s: ^Datasheet, v, tj: f64) -> f64 {return 0},
+	)
 	leak_within_gain(s, m, &res.notes)
 	fit_currents(s, m, left)
 	fit_breakdown(s, m, left)
@@ -118,7 +121,11 @@ fit_currents :: proc(s: ^Datasheet, m: ^Bjt_Model, left: ^[dynamic]string) {
 		if v <= 0 || i <= 0 do return
 		if d := abs(math.ln(i / mid)); d < near^ do at^, near^ = {v, i}, d
 	}
-	for v in s.values do if (v.kind == .Vbe || v.kind == .Vbesat) && !cond_hot(v.cond) do point(abs(value_nominal(v)), abs(v.cond[.Ic]), ic_mid, &at, &near)
+	for v in s.values {
+		if (v.kind == .Vbe || v.kind == .Vbesat) && !cond_hot(v.cond) {
+			point(abs(value_nominal(v)), abs(v.cond[.Ic]), ic_mid, &at, &near)
+		}
+	}
 	for &c in s.curves do if c.kind in VBE_CURVES && !cond_hot(c.cond) do for p in c.points {
 		q := curve_point(&c, p)
 		if c.kind == .Transfer_B do point(q[0], q[1], ic_mid, &at, &near)
@@ -251,7 +258,9 @@ fit_charge :: proc(s: ^Datasheet, m: ^Bjt_Model, left: ^[dynamic]string) {
 	curve := sheet_has_curve(s, {.Ft_Ic}, false)
 	if curve || sheet_has_value(s, {.Ft}) {
 		top, ic := 0.0, 0.0
-		for &c in s.curves do if c.kind == .Ft_Ic do for p in c.points do top, ic = max(top, abs(p[1])), max(ic, abs(p[0]))
+		for &c in s.curves {
+			if c.kind == .Ft_Ic do for p in c.points do top, ic = max(top, abs(p[1])), max(ic, abs(p[0]))
+		}
 		if !curve do for v in s.values do if v.kind == .Ft do top = max(top, abs(value_nominal(v)))
 		m.tf = 0.5 / (2 * math.PI * top)
 		ps := make([dynamic]Fit_Param, context.temp_allocator)

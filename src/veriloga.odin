@@ -56,7 +56,12 @@ va_text :: proc(text: string) -> bool {
 			if z < 0 do break
 			t = strings.trim_left_space(t[z + 2:])
 		}
-		for kw in ([]string{"module", "macromodule"}) do if strings.has_prefix(t, kw) && len(t) > len(kw) && (t[len(kw)] == ' ' || t[len(kw)] == '\t' || t[len(kw)] == '(') do return true
+		for kw in ([]string{"module", "macromodule"}) {
+			if strings.has_prefix(t, kw) && len(t) > len(kw) &&
+					(t[len(kw)] == ' ' || t[len(kw)] == '\t' || t[len(kw)] == '(') {
+				return true
+			}
+		}
 	}
 	return false
 }
@@ -74,7 +79,10 @@ va_parse_into :: proc(list: ^[dynamic]Lib_Entry, text: string, origin: Lib_Origi
 	for m in va_modules(va_preprocess(text)) {
 		ports := make([]string, len(m.ports))
 		for p, i in m.ports do ports[i] = strings.clone(p)
-		append(list, Lib_Entry{name = strings.clone(lower(m.name)), shown = strings.clone(m.name), model_type = strings.clone(VA_TYPE), text = strings.clone(text), origin = origin, file = strings.clone(file), ports = ports, pins = ports})
+		append(list, Lib_Entry{
+			name = strings.clone(lower(m.name)), shown = strings.clone(m.name), model_type = strings.clone(VA_TYPE),
+			text = strings.clone(text), origin = origin, file = strings.clone(file), ports = ports, pins = ports,
+		})
 	}
 }
 
@@ -105,7 +113,9 @@ va_inline_includes :: proc(text, dir: string, within: []string = nil) -> (out: s
 			strings.write_byte(&b, '\n')
 			continue
 		}
-		sub, m2 := va_inline_includes(cr_only_lines(inc), dir_of(p), slice.concatenate([][]string{within, {p}}, context.temp_allocator))
+		sub, m2 := va_inline_includes(
+			cr_only_lines(inc), dir_of(p), slice.concatenate([][]string{within, {p}}, context.temp_allocator),
+		)
 		append(&miss, ..m2)
 		fmt.sbprintf(&b, "// `include \"%s\" (copied in by Vspice)\n%s", name, sub)
 		if !strings.has_suffix(sub, "\n") do strings.write_byte(&b, '\n')
@@ -214,7 +224,8 @@ va_preprocess :: proc(text: string) -> string {
 			c.taken = true
 		case "endif":
 			if len(conds) > 0 do pop(&conds)
-		case "include", "timescale", "resetall", "default_discipline", "default_transition", "celldefine", "endcelldefine":
+		case "include", "timescale", "resetall", "default_discipline", "default_transition", "celldefine",
+			"endcelldefine":
 		// nothing Vspice reads
 		case:
 			// a macro used at the start of a line (a CMC model's "`MPRnb(…)")
@@ -353,7 +364,8 @@ va_substitute :: proc(body: string, formals, actuals: []string) -> string {
 			i = j
 			continue
 		}
-		if is_ident_char(c) && !(c >= '0' && c <= '9') && (i == 0 || (!is_ident_char(body[i - 1]) && body[i - 1] != '`' && body[i - 1] != '$')) {
+		if is_ident_char(c) && !(c >= '0' && c <= '9') &&
+				(i == 0 || (!is_ident_char(body[i - 1]) && body[i - 1] != '`' && body[i - 1] != '$')) {
 			w, _ := va_word(body[i:])
 			done := false
 			for f, k in formals do if f == w && k < len(actuals) {
@@ -422,7 +434,8 @@ va_tokens :: proc(s: string) -> []string {
 			i = j
 		case:
 			two := s[i:min(i + 2, len(s))]
-			if two == "(*" && !(i + 2 < len(s) && s[i + 2] == ')') || two == "*)" || two == "<+" || two == "==" || two == "!=" || two == "<=" || two == ">=" || two == "&&" || two == "||" || two == "**" {
+			if two == "(*" && !(i + 2 < len(s) && s[i + 2] == ')') || two == "*)" || two == "<+" || two == "==" ||
+					two == "!=" || two == "<=" || two == ">=" || two == "&&" || two == "||" || two == "**" {
 				append(&out, two)
 				i += 2
 			} else {
@@ -503,7 +516,10 @@ va_modules :: proc(pre: string) -> []Va_Module {
 }
 
 @(private = "file")
-VA_KEYWORDS := [?]string{"inout", "input", "output", "electrical", "thermal", "real", "integer", "wire", "wreal", "ground", "branch", "signed"}
+VA_KEYWORDS := [?]string{
+	"inout", "input", "output", "electrical", "thermal", "real", "integer", "wire", "wreal", "ground", "branch",
+	"signed",
+}
 
 @(private = "file")
 va_ident :: proc(w: string) -> bool {
@@ -577,7 +593,9 @@ va_param_decl :: proc(t: []string, at: int, attrs: string, out: ^[dynamic]Va_Par
 		// untyped: the default's type
 		if !typed && strings.has_prefix(def, "\"") do k = .String
 		else if !typed && len(def) > 0 && is_integer_text(def) do k = .Integer
-		if va_ident(name) do append(out, Va_Param{name = name, def = def, desc = desc, units = units, kind = k, instance = inst})
+		if va_ident(name) {
+			append(out, Va_Param{name = name, def = def, desc = desc, units = units, kind = k, instance = inst})
+		}
 		if i < len(t) && t[i] == "," do i += 1
 	}
 	return i + 1
@@ -602,7 +620,9 @@ va_number_spice :: proc(w: string) -> string {
 	if len(w) < 2 || !(w[0] >= '0' && w[0] <= '9' || w[0] == '.') do return w
 	last := w[len(w) - 1]
 	head := w[:len(w) - 1]
-	if len(head) == 0 || !(head[len(head) - 1] >= '0' && head[len(head) - 1] <= '9' || head[len(head) - 1] == '.') do return w
+	if len(head) == 0 || !(head[len(head) - 1] >= '0' && head[len(head) - 1] <= '9' || head[len(head) - 1] == '.') {
+		return w
+	}
 	switch last {
 	case 'M': return tcat(head, "Meg")
 	case 'K': return tcat(head, "k")
@@ -634,7 +654,12 @@ va_params :: proc(e: ^Lib_Entry) -> []Va_Param {
 	found: []Va_Param
 	for m in va_modules(va_preprocess(e.text)) do if lower(m.name) == e.name {
 		found = make([]Va_Param, len(m.params))
-		for p, i in m.params do found[i] = Va_Param{name = strings.clone(p.name), def = strings.clone(p.def), desc = strings.clone(p.desc), units = strings.clone(p.units), kind = p.kind, instance = p.instance}
+		for p, i in m.params {
+			found[i] = Va_Param{
+				name = strings.clone(p.name), def = strings.clone(p.def), desc = strings.clone(p.desc),
+				units = strings.clone(p.units), kind = p.kind, instance = p.instance,
+			}
+		}
 		break
 	}
 	if cache == nil do cache = make(map[u64][]Va_Param)

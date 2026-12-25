@@ -90,9 +90,21 @@ file_pick_start :: proc(req: File_Pick) -> bool {
 	if choice == "built-in" || choice == "builtin" do return false
 	auto := len(choice) == 0 || choice == "auto"
 	// the test hooks drive the built-in browser (unless their settings name a picker)
-	if auto && (len(os.get_env("VSPICE_ACTIONS", context.temp_allocator)) > 0 || len(os.get_env("VSPICE_SCREENSHOT", context.temp_allocator)) > 0) do return false
+	if auto &&
+			(len(os.get_env("VSPICE_ACTIONS", context.temp_allocator)) > 0 ||
+			len(os.get_env("VSPICE_SCREENSHOT", context.temp_allocator)) > 0) {
+		return false
+	}
 	when ODIN_OS == .Windows {
-		if len(choice) > 0 && choice != "auto" do status(tcat("settings.edn :ui :file-picker: ", choice, " – Windows has its own file dialog (auto) or the built-in browser"), true)
+		if len(choice) > 0 && choice != "auto" {
+			status(
+				tcat(
+					"settings.edn :ui :file-picker: ", choice,
+					" – Windows has its own file dialog (auto) or the built-in browser",
+				),
+				true,
+			)
+		}
 		if !file_pick_os_start(req) do return false
 		picker = {active = true, tool = strings.clone("the Windows file dialog"), os_pick = true}
 		return true
@@ -100,7 +112,9 @@ file_pick_start :: proc(req: File_Pick) -> bool {
 		if len(choice) > 0 && choice != "auto" do return terminal_pick_start(req, choice)
 		return program_pick_start("osascript", {"osascript", "-e", applescript_pick(req)})
 	} else {
-		kde := strings.contains(strings.to_upper(os.get_env("XDG_CURRENT_DESKTOP", context.temp_allocator), context.temp_allocator), "KDE")
+		kde := strings.contains(
+			strings.to_upper(os.get_env("XDG_CURRENT_DESKTOP", context.temp_allocator), context.temp_allocator), "KDE",
+		)
 		order := []string{"kdialog", "zenity"} if kde else []string{"zenity", "kdialog"}
 		if choice == "zenity" || choice == "kdialog" do order = {choice}
 		else if !auto do return terminal_pick_start(req, choice)
@@ -150,7 +164,10 @@ file_pick_poll :: proc() -> (state: File_Pick_State, paths: []string) {
 	// cancelled: zenity and kdialog end with 1; osascript with error -128
 	cancelled := strings.contains(errs, "-128") if tool == "osascript" else err == nil && st.exit_code == 1
 	if cancelled && !quick do return .Cancelled, nil
-	log.warnf("%s failed (exit code %d%s): %s", tool, st.exit_code, ", at once: it showed no dialog" if quick else "", strings.trim_space(errs))
+	log.warnf(
+		"%s failed (exit code %d%s): %s", tool, st.exit_code, ", at once: it showed no dialog" if quick else "",
+		strings.trim_space(errs),
+	)
 	return .Failed, nil
 }
 
@@ -280,7 +297,10 @@ program_pick_start :: proc(tool: string, cmd: []string) -> bool {
 		log.warnf("cannot start %s (%v): the built-in file browser instead", tool, perr)
 		return false
 	}
-	picker = {active = true, tool = strings.clone(tool), running = true, proc_ = p, out = r1, err = r2, started = rl.GetTime()}
+	picker = {
+		active = true, tool = strings.clone(tool), running = true, proc_ = p, out = r1, err = r2,
+		started = rl.GetTime(),
+	}
 	log.infof("picking files with %s", tool)
 	return true
 }
@@ -292,7 +312,13 @@ terminal_pick_start :: proc(req: File_Pick, choice: string) -> bool {
 	tmpl := choice
 	for t in TERMINAL_PICKERS do if choice == t[0] do tmpl = t[1]
 	if !strings.contains(tmpl, "{out}") {
-		status(tcat("settings.edn :ui :file-picker: ", choice, " – not a known file manager, and no {out} in it for the files it picks"), true)
+		status(
+			tcat(
+				"settings.edn :ui :file-picker: ", choice,
+				" – not a known file manager, and no {out} in it for the files it picks",
+			),
+			true,
+		)
 		return false
 	}
 	words := strings.fields(tmpl, context.temp_allocator)
@@ -317,7 +343,10 @@ terminal_pick_start :: proc(req: File_Pick, choice: string) -> bool {
 		status("settings.edn :ui :file-picker: no terminal to run it in (:ui :terminal)", true)
 		return false
 	}
-	picker = {active = true, tool = strings.clone(base_name(words[0])), out_path = strings.clone(out), mark = strings.clone(mark)}
+	picker = {
+		active = true, tool = strings.clone(base_name(words[0])), out_path = strings.clone(out),
+		mark = strings.clone(mark),
+	}
 	log.infof("picking files with %s in a terminal", picker.tool)
 	return true
 }
@@ -373,7 +402,9 @@ applescript_pick :: proc(req: File_Pick) -> string {
 	}
 	at := fmt.tprintf(" default location (POSIX file %s)", q(req.dir)) if dir_exists(req.dir) else ""
 	if req.mode == .Save {
-		return fmt.tprintf("POSIX path of (choose file name with prompt %s default name %s%s)", q(req.title), q(req.name), at)
+		return fmt.tprintf(
+			"POSIX path of (choose file name with prompt %s default name %s%s)", q(req.title), q(req.name), at,
+		)
 	}
 	types := ""
 	if len(req.exts) > 0 {
@@ -381,6 +412,12 @@ applescript_pick :: proc(req: File_Pick) -> string {
 		for e in req.exts do append(&ts, q(e))
 		types = tcat(" of type {", strings.join(ts[:], ", ", context.temp_allocator), "}")
 	}
-	if req.mode == .Open do return fmt.tprintf("POSIX path of (choose file with prompt %s%s%s)", q(req.title), types, at)
-	return fmt.tprintf("set fs to (choose file with prompt %s%s%s with multiple selections allowed)\nset out to \"\"\nrepeat with f in fs\nset out to out & POSIX path of f & linefeed\nend repeat\nreturn out", q(req.title), types, at)
+	if req.mode == .Open {
+		return fmt.tprintf("POSIX path of (choose file with prompt %s%s%s)", q(req.title), types, at)
+	}
+	return fmt.tprintf(
+		"set fs to (choose file with prompt %s%s%s with multiple selections allowed)\nset out to \"\"\n" +
+		"repeat with f in fs\nset out to out & POSIX path of f & linefeed\nend repeat\nreturn out",
+		q(req.title), types, at,
+	)
 }

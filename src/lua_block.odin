@@ -74,7 +74,9 @@ Plugin :: struct {
 	path:  string, // where it was written
 	err:   string, // why it cannot be used
 	lib:   dynlib.Library,
-	check: proc "c" (text: [^]u8, text_len: c.size_t, name: cstring, dir, lib, emb: cstring, full: c.int, out: [^]u8, cap: c.size_t) -> c.size_t,
+	check: proc "c" (
+		text: [^]u8, text_len: c.size_t, name: cstring, dir, lib, emb: cstring, full: c.int, out: [^]u8, cap: c.size_t,
+	) -> c.size_t,
 }
 
 @(private = "file")
@@ -113,7 +115,9 @@ lua_plugin :: proc() -> (path, err: string) {
 	p := &plugin
 	if p.tried {
 		// gone since (an older Vspice removes the others'): the simulator needs it
-		if len(p.err) == 0 && !file_exists(p.path) && !lua_plugin_put(p.path) do return p.path, tcat("cannot write ", p.path)
+		if len(p.err) == 0 && !file_exists(p.path) && !lua_plugin_put(p.path) {
+			return p.path, tcat("cannot write ", p.path)
+		}
 		return p.path, p.err
 	}
 	p.tried = true
@@ -228,7 +232,9 @@ lua_refs :: proc(text: string) -> (modules, files: []string) {
 				if strings.has_prefix(m, ",") {
 					m = strings.trim_left(m[1:], " \t")
 					if len(m) > 1 && (m[0] == '"' || m[0] == '\'') {
-						if me := strings.index_byte(m[1:], m[0]); me >= 0 && strings.contains_any(m[1:1 + me], "wa+") do continue
+						if me := strings.index_byte(m[1:], m[0]); me >= 0 && strings.contains_any(m[1:1 + me], "wa+") {
+							continue
+						}
 					}
 				}
 			}
@@ -246,7 +252,9 @@ lua_refs :: proc(text: string) -> (modules, files: []string) {
 @(private = "file")
 lua_rel_ok :: proc(p: string) -> bool {
 	if len(p) == 0 || p[0] == '/' || strings.contains_any(p, "\\:") do return false
-	for part in strings.split(p, "/", context.temp_allocator) do if part == "" || part == "." || part == ".." do return false
+	for part in strings.split(p, "/", context.temp_allocator) {
+		if part == "" || part == "." || part == ".." do return false
+	}
 	return true
 }
 
@@ -270,7 +278,9 @@ Lua_Ref :: struct {
 // What Lua texts name (modules; with files, data files too), followed through the modules,
 // each once: find gives a name's text and where it is from (ok false: left out).
 @(private = "file")
-lua_ref_walk :: proc(texts: []string, files: bool, find: proc(rel: string, data: rawptr) -> (text, from: string, ok: bool), data: rawptr) -> []Lua_Ref {
+lua_ref_walk :: proc(
+	texts: []string, files: bool, find: proc(rel: string, data: rawptr) -> (text, from: string, ok: bool), data: rawptr,
+) -> []Lua_Ref {
 	out := make([dynamic]Lua_Ref, context.temp_allocator)
 	queue := make([dynamic]string, context.temp_allocator)
 	add :: proc(queue: ^[dynamic]string, text: string, files: bool) {
@@ -303,7 +313,8 @@ lua_folder_file :: proc(rel, base_dir: string) -> (text, from: string, ok: bool)
 		log.warnf("%s: not copied into the schematic (more than 4 MiB, or not text)", p)
 		return "", "", false
 	}
-	return t, "the schematic's folder" if len(base_dir) > 0 && p == path_join(base_dir, rel) else "your models folder", true
+	return t, "the schematic's folder" if len(base_dir) > 0 && p == path_join(base_dir, rel) else
+		"your models folder", true
 }
 
 // The schematic's copies of the files its Lua blocks name (with sch_embed): the copy it had
@@ -322,7 +333,11 @@ lua_embed_files :: proc(s: ^Schematic, base_dir: string, old: []Embedded_Model) 
 		for o in ctx.old do if o.name == rel do return o.text, o.from, true
 		return lua_folder_file(rel, ctx.base_dir)
 	}
-	for r in lua_ref_walk(texts[:], true, find, &ctx) do append(&s.embedded_files, Embedded_Model{name = strings.clone(r.rel), from = strings.clone(r.from), text = strings.clone(r.text)})
+	for r in lua_ref_walk(texts[:], true, find, &ctx) {
+		append(&s.embedded_files, Embedded_Model{
+			name = strings.clone(r.rel), from = strings.clone(r.from), text = strings.clone(r.text),
+		})
+	}
 }
 
 // Whether the folders here have another version of a file the schematic keeps a copy of.
@@ -412,10 +427,14 @@ lua_check :: proc(text, name: string, base_dir := "", emb := "") -> ^Lua_Check {
 	cdir := strings.clone_to_cstring(abs_path(base_dir) if len(base_dir) > 0 else "", context.temp_allocator)
 	cemb := strings.clone_to_cstring(emb, context.temp_allocator)
 	buf := make([]u8, 4096, context.temp_allocator)
-	n := int(plugin.check(raw_data(text), c.size_t(len(text)), cname, cdir, lib, cemb, c.int(full), raw_data(buf), c.size_t(len(buf))))
+	n := int(plugin.check(
+		raw_data(text), c.size_t(len(text)), cname, cdir, lib, cemb, c.int(full), raw_data(buf), c.size_t(len(buf)),
+	))
 	if n > len(buf) {
 		buf = make([]u8, n, context.temp_allocator)
-		n = int(plugin.check(raw_data(text), c.size_t(len(text)), cname, cdir, lib, cemb, c.int(full), raw_data(buf), c.size_t(len(buf))))
+		n = int(plugin.check(
+			raw_data(text), c.size_t(len(text)), cname, cdir, lib, cemb, c.int(full), raw_data(buf), c.size_t(len(buf)),
+		))
 	}
 	ins := make([dynamic]Lua_Pin)
 	outs := make([dynamic]Lua_Pin)
@@ -429,7 +448,8 @@ lua_check :: proc(text, name: string, base_dir := "", emb := "") -> ^Lua_Check {
 		case f[0] == "error" && len(f) >= 2: ch.err = strings.clone(f[1])
 		case f[0] == "in" && len(f) >= 3: append(&ins, Lua_Pin{strings.clone(f[1]), strings.clone(f[2])})
 		case f[0] == "out" && len(f) >= 3: append(&outs, Lua_Pin{strings.clone(f[1]), strings.clone(f[2])})
-		case f[0] == "param" && len(f) >= 4: append(&params, Lua_Param{strings.clone(f[1]), strings.clone(f[2]), strings.clone(f[3])})
+		case f[0] == "param" && len(f) >= 4:
+			append(&params, Lua_Param{strings.clone(f[1]), strings.clone(f[2]), strings.clone(f[3])})
 		case f[0] == "fn" && len(f) >= 2: append(&fns, strings.clone(f[1]))
 		case f[0] == "note" && len(f) >= 2: ch.note = strings.clone(f[1])
 		case f[0] == "print" && len(f) >= 2: append(&prints, strings.clone(f[1]))
@@ -448,7 +468,10 @@ lua_parse_into :: proc(list: ^[dynamic]Lib_Entry, text: string, origin: Lib_Orig
 	ports := make([]string, len(ch.inputs) + len(ch.outputs))
 	for p, i in ch.inputs do ports[i] = strings.clone(p.name)
 	for p, i in ch.outputs do ports[len(ch.inputs) + i] = strings.clone(p.name)
-	append(list, Lib_Entry{name = strings.clone(lower(stem)), shown = strings.clone(stem), model_type = strings.clone(LUA_TYPE), text = strings.clone(text), origin = origin, file = strings.clone(file), ports = ports, pins = ports})
+	append(list, Lib_Entry{
+		name = strings.clone(lower(stem)), shown = strings.clone(stem), model_type = strings.clone(LUA_TYPE),
+		text = strings.clone(text), origin = origin, file = strings.clone(file), ports = ports, pins = ports,
+	})
 }
 
 // The parameters of a Lua block's entry (temporary), for the part dialog.
@@ -510,7 +533,11 @@ hex_text :: proc(s: string) -> string {
 lua_use :: proc(e: ^Lib_Entry, value: string, vacask: bool, nl: ^Netlist) -> (model, model_line, tail, err: string) {
 	plugin_path, perr := lua_plugin()
 	if len(perr) > 0 do return "", "", "", perr
-	if !vacask && strings.contains_any(plugin_path, "\"'") do return "", "", "", tcat("the state folder's path has a quote, which ngspice cannot read in a netlist (VACASK can): ", plugin_path)
+	if !vacask && strings.contains_any(plugin_path, "\"'") {
+		return "", "", "", tcat(
+			"the state folder's path has a quote, which ngspice cannot read in a netlist (VACASK can): ", plugin_path,
+		)
+	}
 	entry_load(e)
 	ch := lua_check(e.text, lua_file_name(e), nl.base_dir, nl.lua_files)
 	if len(ch.err) > 0 do return "", "", "", ch.err
@@ -518,21 +545,29 @@ lua_use :: proc(e: ^Lib_Entry, value: string, vacask: bool, nl: ^Netlist) -> (mo
 	if len(ferr) > 0 do return "", "", "", ferr
 	lua_trust_write()
 	b := strings.builder_make(context.temp_allocator)
-	fmt.sbprintf(&b, "file=\"%s\" inputs=%s", file, vacask_num(f64(len(ch.inputs)), real = true) if vacask else itoa(len(ch.inputs)))
+	fmt.sbprintf(
+		&b, "file=\"%s\" inputs=%s", file,
+		vacask_num(f64(len(ch.inputs)), real = true) if vacask else itoa(len(ch.inputs)),
+	)
 	if len(nl.base_dir) > 0 do fmt.sbprintf(&b, " dir=\"%s\"", hex_text(abs_path(nl.base_dir)))
 	fmt.sbprintf(&b, " lib=\"%s\"", hex_text(abs_path(user_models_dir())))
 	if len(nl.lua_files) > 0 do fmt.sbprintf(&b, " emb=\"%s\"", hex_text(nl.lua_files))
 	f := strings.fields(value, context.temp_allocator)
 	for w in f[1:] {
 		eq := strings.index_byte(w, '=')
-		if eq <= 0 do return "", "", "", fmt.tprintf("\"%s\": a Lua block's value is its name and name=value parameters", w)
+		if eq <= 0 {
+			return "", "", "", fmt.tprintf("\"%s\": a Lua block's value is its name and name=value parameters", w)
+		}
 		k, v := w[:eq], w[eq + 1:]
 		pi := -1
 		for p, i in ch.params do if strings.equal_fold(p.name, k) do pi = i
 		if pi < 0 {
 			names := make([dynamic]string, context.temp_allocator)
 			for p in ch.params do append(&names, p.name)
-			return "", "", "", fmt.tprintf("Lua block %s has no parameter %s (it has: %s)", e.shown, k, strings.join(names[:], " ", context.temp_allocator) if len(names) > 0 else "none")
+			return "", "", "", fmt.tprintf(
+				"Lua block %s has no parameter %s (it has: %s)", e.shown, k,
+				strings.join(names[:], " ", context.temp_allocator) if len(names) > 0 else "none",
+			)
 		}
 		x := v
 		if ch.params[pi].kind == "bool" {
@@ -557,7 +592,9 @@ lua_use :: proc(e: ^Lib_Entry, value: string, vacask: bool, nl: ^Netlist) -> (mo
 // A Lua block's part in a SPICE netlist (ngspice): an N element of the plugin's model, its
 // nodes in the block's port order, then ground (the block's reference). The model lines go
 // into models (once each), and the netlist loads the plugin (lua_spice_lines).
-lua_spice_instance :: proc(nl: ^Netlist, b: ^strings.Builder, c: ^Comp, sym: ^Symbol, e: ^Lib_Entry, nodes: []string, models: ^[dynamic]string) {
+lua_spice_instance :: proc(
+	nl: ^Netlist, b: ^strings.Builder, c: ^Comp, sym: ^Symbol, e: ^Lib_Entry, nodes: []string, models: ^[dynamic]string,
+) {
 	order, perr := subckt_pin_map(e, sym, c)
 	if len(perr) > 0 {
 		append(&nl.errors, fmt.tprintf("%s: %s", c.ref, perr))
@@ -587,7 +624,11 @@ lua_ngspice_too_old :: proc(version: string) -> string {
 	n := 0
 	for i := 0; i < len(v) && v[i] >= '0' && v[i] <= '9'; i += 1 do n = n * 10 + int(v[i] - '0')
 	if n == 0 || n >= LUA_NGSPICE_MIN do return ""
-	return fmt.tprintf("Lua blocks need ngspice %d or later; this one is %s (it cannot load their plugin). Install a newer ngspice, or run on VACASK.", LUA_NGSPICE_MIN, version)
+	return fmt.tprintf(
+		"Lua blocks need ngspice %d or later; this one is %s (it cannot load their plugin). Install a newer ngspice, " +
+		"or run on VACASK.",
+		LUA_NGSPICE_MIN, version,
+	)
 }
 
 // The lines a SPICE netlist with Lua blocks needs: their models, and the plugin loaded
@@ -596,7 +637,10 @@ lua_spice_lines :: proc(b: ^strings.Builder, models: []string) {
 	if len(models) == 0 do return
 	path, _ := lua_plugin()
 	// (in single quotes ngspice keeps a space in a path; double ones it takes as part of the name)
-	fmt.sbprintf(b, strings.contains_any(path, " \t") ? ".control\npre_osdi '%s'\n.endc\n" : ".control\npre_osdi %s\n.endc\n", path)
+	fmt.sbprintf(
+		b, strings.contains_any(path, " \t") ? ".control\npre_osdi '%s'\n.endc\n" : ".control\npre_osdi %s\n.endc\n",
+		path,
+	)
 	for m in models do fmt.sbprintf(b, "%s\n", m)
 }
 
@@ -743,7 +787,9 @@ lua_pin_uses :: proc(text, code, param, name: string) -> [][2]int {
 			// (the strings' text is blank in code: read in the text)
 			r = lua_skip_space(code, r + 1)
 			e := r + 1 + len(name)
-			if e < len(code) && (code[r] == '"' || code[r] == '\'') && code[e] == code[r] && text[r + 1:e] == name do append(&out, [2]int{r + 1, e})
+			if e < len(code) && (code[r] == '"' || code[r] == '\'') && code[e] == code[r] && text[r + 1:e] == name {
+				append(&out, [2]int{r + 1, e})
+			}
 			continue
 		}
 		if r >= len(code) || code[r] != '.' || (r + 1 < len(code) && code[r + 1] == '.') do continue
@@ -797,10 +843,15 @@ lua_set_pins :: proc(text: string, inputs, outputs: []Lua_Pin_Want) -> (res: str
 			lines := make([dynamic]string, context.temp_allocator)
 			for u in uses do append(&lines, fmt.tprintf("%d", strings.count(text[:u[0]], "\n") + 1))
 			fate := "deleted" if to < 0 else tcat("now an ", ROLE[to])
-			append(&refused, fmt.tprintf("%s (%s) is used as %s.%s on line %s", it.name, fate, params[l], it.name, strings.join(lines[:], ", ", context.temp_allocator)))
+			append(&refused, fmt.tprintf(
+				"%s (%s) is used as %s.%s on line %s", it.name, fate, params[l], it.name,
+				strings.join(lines[:], ", ", context.temp_allocator),
+			))
 		}
 	}
-	if len(refused) > 0 do return "", tcat(strings.join(refused[:], "; ", context.temp_allocator), ": change the code first (Edit Lua…)")
+	if len(refused) > 0 {
+		return "", tcat(strings.join(refused[:], "; ", context.temp_allocator), ": change the code first (Edit Lua…)")
+	}
 	// a text without item i of a list, and its comma
 	without :: proc(text: string, items: []Lua_Item, i: int) -> string {
 		from, to := items[i].from, items[i].to
@@ -831,8 +882,10 @@ lua_set_pins :: proc(text: string, inputs, outputs: []Lua_Pin_Want) -> (res: str
 		if to >= 0 && to != l && w.name != it.name do append(&edits, Lua_Edit{it.name_from, it.name_to, w.name})
 	}
 	res = lua_apply(text, edits[:])
-	// moved: taken out one at a time, the lists read again after each
-	moved := [2][dynamic][2]string{make([dynamic][2]string, context.temp_allocator), make([dynamic][2]string, context.temp_allocator)} // name, item
+	// moved: taken out one at a time, the lists read again after each (name, item)
+	moved := [2][dynamic][2]string{
+		make([dynamic][2]string, context.temp_allocator), make([dynamic][2]string, context.temp_allocator),
+	}
 	has :: proc(ws: []Lua_Pin_Want, name: string) -> bool {
 		for w in ws do if w.name == name do return true
 		return false
@@ -841,7 +894,9 @@ lua_set_pins :: proc(text: string, inputs, outputs: []Lua_Pin_Want) -> (res: str
 		_, _, ls, _ := lua_lists(res)
 		for l in 0 ..< 2 do for it, i in ls[l].items {
 			if has(want[l], it.name) do continue
-			if has(want[1 - l], it.name) do append(&moved[1 - l], [2]string{it.name, strings.clone(res[it.from:it.to], context.temp_allocator)})
+			if has(want[1 - l], it.name) {
+				append(&moved[1 - l], [2]string{it.name, strings.clone(res[it.from:it.to], context.temp_allocator)})
+			}
 			res = without(res, ls[l].items, i)
 			continue outer
 		}
@@ -889,7 +944,12 @@ lua_block_set_pins :: proc(e: ^Lib_Entry, inputs, outputs: []Lua_Pin_Want) -> (n
 	ROLE := [2]string{"input", "output"}
 	want := [2][]Lua_Pin_Want{inputs, outputs}
 	for l in 0 ..< 2 do for w in want[l] {
-		if !is_identifier(w.name) do return "", tcat("the pin ", w.name, ": letters, digits and _ (the code reads it as input.", w.name, " or output.", w.name, ")")
+		if !is_identifier(w.name) {
+			return "", tcat(
+				"the pin ", w.name, ": letters, digits and _ (the code reads it as input.", w.name, " or output.",
+				w.name, ")",
+			)
+		}
 	}
 	text, read := read_text(path, context.temp_allocator)
 	if !read do return "", tcat("cannot read ", path)
@@ -904,7 +964,11 @@ lua_block_set_pins :: proc(e: ^Lib_Entry, inputs, outputs: []Lua_Pin_Want) -> (n
 		case len(w.old) == 0: append(&said, tcat("added ", w.name, " (", ROLE[l], ")"))
 		case w.old != w.name: append(&said, tcat("renamed ", w.old, " to ", w.name))
 		}
-		for p, i in e.pins do if len(w.old) > 0 && p == w.old && i < len(sides) && (sides[i] == 'r') != (l == 1) do append(&said, tcat(w.name, " now an ", ROLE[l]))
+		for p, i in e.pins {
+			if len(w.old) > 0 && p == w.old && i < len(sides) && (sides[i] == 'r') != (l == 1) {
+				append(&said, tcat(w.name, " now an ", ROLE[l]))
+			}
+		}
 	}
 	for p in e.pins {
 		kept := false
@@ -912,7 +976,9 @@ lua_block_set_pins :: proc(e: ^Lib_Entry, inputs, outputs: []Lua_Pin_Want) -> (n
 		if !kept do append(&said, tcat("deleted ", p))
 	}
 	if in_user_models(path) do lua_trust(changed) // the user's own
-	if ch := lua_check(changed, base_name(path)); len(ch.err) > 0 do return "", tcat(base_name(path), " with these pins: ", ch.err)
+	if ch := lua_check(changed, base_name(path)); len(ch.err) > 0 {
+		return "", tcat(base_name(path), " with these pins: ", ch.err)
+	}
 	if !write_text_safe(path, changed) do return "", tcat("cannot write ", path)
 	if res, ok := import_model_file(path); !ok do return "", res.message
 	library_reload()
@@ -933,7 +999,9 @@ lua_parse_pins :: proc(s, what: string) -> (pins: []Lua_New_Pin, err: string) {
 	out := make([dynamic]Lua_New_Pin, context.temp_allocator)
 	for w in strings.fields(s, context.temp_allocator) {
 		name, _, typ := strings.partition(w, ":")
-		if !is_identifier(name) || (name[0] >= '0' && name[0] <= '9') do return nil, fmt.tprintf("%s: %s is no name (letters, digits and _, starting with a letter)", what, name)
+		if !is_identifier(name) || (name[0] >= '0' && name[0] <= '9') {
+			return nil, fmt.tprintf("%s: %s is no name (letters, digits and _, starting with a letter)", what, name)
+		}
 		append(&out, Lua_New_Pin{name, typ if len(typ) > 0 else "double"})
 	}
 	return out[:], ""
@@ -946,7 +1014,9 @@ lua_parse_params :: proc(s: string) -> (params: [][2]string, err: string) {
 		k, _, v := strings.partition(w, "=")
 		if v != "true" && v != "false" {
 			x, ok := parse_eng(v)
-			if !ok || len(v) == 0 do return nil, fmt.tprintf("parameters: %s's default is a number or true/false, not \"%s\"", k, v)
+			if !ok || len(v) == 0 {
+				return nil, fmt.tprintf("parameters: %s's default is a number or true/false, not \"%s\"", k, v)
+			}
 			v = fmt.tprintf("%.12g", x)
 		}
 		append(&out, [2]string{k, v})
@@ -1055,7 +1125,9 @@ lua_module_users :: proc(rel: string) -> (users: []string, bad: string) {
 		mods, _ := lua_refs(e.text)
 		if !slice.contains(mods, rel) do continue
 		append(&list, e.shown)
-		if ch := lua_check(e.text, lua_file_name(&e)); len(ch.err) > 0 && len(bad) == 0 do bad = tcat(e.shown, ": ", ch.err)
+		if ch := lua_check(e.text, lua_file_name(&e)); len(ch.err) > 0 && len(bad) == 0 {
+			bad = tcat(e.shown, ": ", ch.err)
+		}
 	}
 	return list[:], bad
 }
@@ -1072,12 +1144,16 @@ lua_file_changed :: proc(path: string) {
 		users, bad := lua_module_users(rel)
 		// the open schematic keeps its copy (what it was simulated with)
 		kept := ""
-		if d := doc(); d != nil do for e in d.sch.embedded_files do if e.name == rel && lua_file_differs(e, dir_of(d.path) if len(d.path) > 0 else "") {
+		if d := doc(); d != nil do for e in d.sch.embedded_files do if e.name == rel &&
+				lua_file_differs(e, dir_of(d.path) if len(d.path) > 0 else "") {
 			kept = "; the schematic simulates with its saved copy until File › Update models from the library"
 		}
 		if len(bad) > 0 do status(tcat(rel, " saved; ", bad), true)
-		else if len(users) > 0 do status(tcat(rel, " saved: ", strings.join(users[:], ", ", context.temp_allocator), " checked again, good", kept))
-		else do status(tcat(rel, " saved: a Lua module (no block table), for require \"", stem_name(path), "\""))
+		else if len(users) > 0 {
+			status(tcat(
+				rel, " saved: ", strings.join(users[:], ", ", context.temp_allocator), " checked again, good", kept,
+			))
+		} else do status(tcat(rel, " saved: a Lua module (no block table), for require \"", stem_name(path), "\""))
 		return
 	}
 	res, ok := import_model_file(path)
@@ -1130,7 +1206,12 @@ lua_new_block :: proc(name, inputs, outputs, params: string) -> string {
 	if !ok do return res.message
 	library_reload()
 	if e := open_text_file(dst); len(e) > 0 do status(tcat("the block is ", dst, ", but ", e), true)
-	else do status(tcat("made the Lua block ", name, ": its code is open in your editor (", dst, "); save the code and the part follows"))
+	else {
+		status(tcat(
+			"made the Lua block ", name, ": its code is open in your editor (", dst,
+			"); save the code and the part follows",
+		))
+	}
 	return ""
 }
 
@@ -1140,6 +1221,11 @@ lua_block_file :: proc(e: ^Lib_Entry) -> (path, err: string) {
 	if !entry_is_lua(e) do return "", "not a Lua block"
 	if e.origin == .Library && file_exists(e.file) do return e.file, ""
 	// the schematic's saved copy: the library's file of the block, when it is here
-	if l := lib_find_index(e.name); l != nil && l.origin == .Library && entry_is_lua(l) && file_exists(l.file) do return l.file, ""
-	return "", tcat(e.shown, " is the copy saved in the schematic (its file ", e.file, " is not in the library): import it (Import Lua…) to edit it")
+	if l := lib_find_index(e.name); l != nil && l.origin == .Library && entry_is_lua(l) && file_exists(l.file) {
+		return l.file, ""
+	}
+	return "", tcat(
+		e.shown, " is the copy saved in the schematic (its file ", e.file,
+		" is not in the library): import it (Import Lua…) to edit it",
+	)
 }

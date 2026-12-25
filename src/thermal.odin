@@ -38,7 +38,9 @@ Foster :: struct {
 foster_pin :: proc(f: ^Foster) -> string {return "TA" if f.ambient else "TC"}
 
 // Whether a subcircuit's line (lower case) is a <name>_TH's: its last pins TJ and foster_pin.
-thermal_subckt :: proc(low: string) -> bool {return strings.has_suffix(low, " tj tc") || strings.has_suffix(low, " tj ta")}
+thermal_subckt :: proc(low: string) -> bool {
+	return strings.has_suffix(low, " tj tc") || strings.has_suffix(low, " tj ta")
+}
 
 thermal_pins :: proc(tj, outer: string) -> bool {return thermal_subckt(tcat(" ", lower(tj), " ", lower(outer)))}
 
@@ -146,7 +148,9 @@ tj_steady :: proc(rth: f64, data: rawptr, power: proc(data: rawptr, tj: f64) -> 
 		power: proc(data: rawptr, tj: f64) -> f64,
 	}
 	at := At{rth, data, power}
-	return rising_root(&at, lo, hi, proc(at: ^At, t: f64) -> f64 {return t - T_REF - at.rth * at.power(at.data, t)}), state
+	return rising_root(
+		&at, lo, hi, proc(at: ^At, t: f64) -> f64 {return t - T_REF - at.rth * at.power(at.data, t)},
+	), state
 }
 
 // A self-heating part's symbol whose outer pin the subcircuit (its ports) now has as the other
@@ -215,15 +219,26 @@ th_symbol :: proc(name, file, dev: string, roles: []string) -> string {
 		fmt.sbprintf(&b, " :category \"Imported\" :prefix \"%s\" :editor :text :value ", like.prefix)
 		edn_quote(&b, name)
 		w, bx, by, tj, tc := strings.write_string, s.block[0], s.block[3], s.tj, s.tc
-		w(&b, fmt.tprintf("\n  :pins [%s {{:name \"TJ\" :at [%d %d]}} {{:name \"%s\" :at [%d %d]}}]", strings.join(pins[:], " ", context.temp_allocator), tj.x, tj.y, outer, tc.x, tc.y))
-		w(&b, tcat("\n  :spice \"X{ref} ", spice, " {TJ} {", outer, "} {value}\" :vacask {:line \"{ref} (", spice, " {TJ} {", outer, "}) {value}\"}"))
+		w(&b, fmt.tprintf(
+			"\n  :pins [%s {{:name \"TJ\" :at [%d %d]}} {{:name \"%s\" :at [%d %d]}}]",
+			strings.join(pins[:], " ", context.temp_allocator), tj.x, tj.y, outer, tc.x, tc.y,
+		))
+		w(&b, tcat(
+			"\n  :spice \"X{ref} ", spice, " {TJ} {", outer, "} {value}\" :vacask {:line \"{ref} (", spice, " {TJ} {",
+			outer, "}) {value}\"}",
+		))
 		w(&b, fmt.tprintf("\n  :ref-at [%d %d] :value-at [%d %d]", s.ref.x, s.ref.y, s.value.x, s.value.y))
 		w(&b, "\n  :graphics [")
 		for g in graphics.items {
 			edn_write(&b, g)
 			w(&b, " ")
 		}
-		w(&b, fmt.tprintf("\n             [:rect %d %d %d %d :body] [:line %d %d %d %d] [:line %d %d %d %d] [:text %d %d \"TJ\" :size 8] [:text %d %d \"%s\" :size 8]]}}", bx, s.block[1], s.block[2], by, s.block[2], tj.y, tj.x, tj.y, s.block[2], tc.y, tc.x, tc.y, bx + 3, tj.y - 6, bx + 3, tc.y - 6, outer))
+		w(&b, fmt.tprintf(
+			"\n             [:rect %d %d %d %d :body] [:line %d %d %d %d] [:line %d %d %d %d] [:text %d %d \"TJ\" " +
+			":size 8] [:text %d %d \"%s\" :size 8]]}}",
+			bx, s.block[1], s.block[2], by, s.block[2], tj.y, tj.x, tj.y, s.block[2], tc.y, tc.x, tc.y, bx + 3,
+			tj.y - 6, bx + 3, tc.y - 6, outer,
+		))
 		return strings.to_string(b)
 	}
 	return ""

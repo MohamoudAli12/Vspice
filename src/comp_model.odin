@@ -34,7 +34,9 @@ comp_model_text :: proc(s: ^Schematic, ci: int, sim: ^Simulator_Def, base_dir: s
 	t := strings.trim_space(sym.spice)
 	uses_model := sym.editor == .Model || (len(t) > 0 && (t[0] == 'X' || t[0] == 'x'))
 	f := strings.fields(c.value, context.temp_allocator)
-	if !uses_model || len(f) == 0 do return "", "", tcat(c.ref, " (", part_short_name(sym), ") has no model: its value is all it takes")
+	if !uses_model || len(f) == 0 {
+		return "", "", tcat(c.ref, " (", part_short_name(sym), ") has no model: its value is all it takes")
+	}
 	name := lower(f[0])
 	title = tcat(c.ref, ": the SPICE model ", f[0])
 	local := sch_models(s, sim, base_dir)
@@ -44,7 +46,9 @@ comp_model_text :: proc(s: ^Schematic, ci: int, sim: ^Simulator_Def, base_dir: s
 		// its code alone: it uses no other card
 		from, _ := model_source(name, local, lib = c.lib)
 		if e.origin == .Library do from = e.file
-		return tcat(c.ref, ": the ", k.code, " of ", e.shown), tcat(k.comment, " ", e.shown, ", from ", from, "\n", strings.trim_space(e.text), "\n"), ""
+		return tcat(c.ref, ": the ", k.code, " of ", e.shown), tcat(
+			k.comment, " ", e.shown, ", from ", from, "\n", strings.trim_space(e.text), "\n",
+		), ""
 	}
 	if e != nil {
 		from, _ := model_source(name, local, lib = c.lib)
@@ -79,20 +83,31 @@ comp_model_text :: proc(s: ^Schematic, ci: int, sim: ^Simulator_Def, base_dir: s
 		return title, strings.to_string(b), ""
 	}
 	// the symbol's own definition
-	if len(c.lib) > 0 do return "", "", tcat(c.ref, ": model ", f[0], " of ", c.lib, " not found (the file is not here, and the schematic has no copy of it)")
+	if len(c.lib) > 0 {
+		return "", "", tcat(
+			c.ref, ": model ", f[0], " of ", c.lib,
+			" not found (the file is not here, and the schematic has no copy of it)",
+		)
+	}
 	if card_names(split_lines(sym.defs))[name] {
-		return title, tcat("* ", f[0], ", defined by the symbol ", sym.name, "\n", strings.trim_space(sym.defs), "\n"), ""
+		return title, tcat(
+			"* ", f[0], ", defined by the symbol ", sym.name, "\n", strings.trim_space(sym.defs), "\n",
+		), ""
 	}
 	if sym.editor == .Model do for dm in DEFAULT_MODEL_CARDS do if dm[0] == name {
 		note := "" if S.default_models else " (off in the settings: the netlist does not have it)"
 		return title, tcat("* ", f[0], ", Vspice's default card", note, "\n", dm[1], "\n"), ""
 	}
-	return "", "", tcat(c.ref, ": model ", f[0], " not found (File › Import › SPICE model…, or a .model / .include directive)")
+	return "", "", tcat(
+		c.ref, ": model ", f[0], " not found (File › Import › SPICE model…, or a .model / .include directive)",
+	)
 }
 
 // The right-click menu's item for part ci: Show SPICE model, or Show Lua code for a Lua block.
 comp_model_item :: proc(s: ^Schematic, ci: int, sim: ^Simulator_Def, base_dir: string) -> string {
-	if k := device_kind_of_entry(comp_entry(&s.comps[ci], sch_models(s, sim, base_dir))); k != nil do return tcat("Show ", k.code)
+	if k := device_kind_of_entry(comp_entry(&s.comps[ci], sch_models(s, sim, base_dir))); k != nil {
+		return tcat("Show ", k.code)
+	}
 	return "Show SPICE model"
 }
 

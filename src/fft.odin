@@ -77,7 +77,8 @@ window_at :: proc(window: int, x: f64) -> f64 {
 	case "hann": return 0.5 - 0.5 * c(1, x)
 	case "hamming": return 0.54 - 0.46 * c(1, x)
 	case "blackman": return 0.42 - 0.5 * c(1, x) + 0.08 * c(2, x)
-	case "flat-top": return 0.21557895 - 0.41663158 * c(1, x) + 0.277263158 * c(2, x) - 0.083578947 * c(3, x) + 0.006947368 * c(4, x)
+	case "flat-top":
+		return 0.21557895 - 0.41663158 * c(1, x) + 0.277263158 * c(2, x) - 0.083578947 * c(3, x) + 0.006947368 * c(4, x)
 	}
 	return 1
 }
@@ -106,7 +107,9 @@ sample_from :: proc(t, y: []f64, x: f64, i: ^int) -> f64 {
 // Single-sided amplitude spectrum of y(t) over [t0, t1] with a window from FFT_WINDOWS
 // (corrected for its coherent gain). The FFT has at least 4 points per simulated point,
 // at most max_n (a power of two, ≥ 1024). The results are allocated with allocator.
-spectrum_of :: proc(t, y: []f64, t0, t1: f64, window: int, max_n := 1 << 18, allocator := context.allocator) -> (sp: Spectrum, ok: bool) {
+spectrum_of :: proc(
+	t, y: []f64, t0, t1: f64, window: int, max_n := 1 << 18, allocator := context.allocator,
+) -> (sp: Spectrum, ok: bool) {
 	if len(t) < 4 || len(y) < len(t) || t1 <= t0 do return
 	i0 := max(lower_bound(t, t0), 0)
 	i1 := min(lower_bound(t, t1), len(t))
@@ -192,7 +195,9 @@ Harmonic :: struct {
 
 // The harmonics 0 … nharm of y(t) over [t0, t1], a whole number of periods of f0: their sine
 // and cosine parts over an even grid of the window (a DFT at each harmonic's frequency only).
-harmonics_of :: proc(t, y: []f64, t0, t1, f0: f64, nharm: int, allocator := context.temp_allocator) -> (h: []Harmonic, ok: bool) {
+harmonics_of :: proc(
+	t, y: []f64, t0, t1, f0: f64, nharm: int, allocator := context.temp_allocator,
+) -> (h: []Harmonic, ok: bool) {
 	if len(t) < 2 || len(y) < len(t) || t1 <= t0 || f0 <= 0 || nharm < 1 do return
 	i0 := max(lower_bound(t, t0), 0)
 	i1 := min(lower_bound(t, t1), len(t))

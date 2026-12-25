@@ -422,7 +422,9 @@ pp_table :: proc(p: ^Pp, kids: []^Pp_Node, indent, ends: int) -> bool {
 	MAX_WORD :: 32
 	MAX_TUPLE :: 8
 	if len(kids) < 2 do return false
-	word :: proc(n: ^Pp_Node) -> bool {return (n.kind == .Atom || n.kind == .Text) && n.flat <= MAX_WORD && !n.blank && !n.trailing}
+	word :: proc(n: ^Pp_Node) -> bool {
+		return (n.kind == .Atom || n.kind == .Text) && n.flat <= MAX_WORD && !n.blank && !n.trailing
+	}
 	// where a number's point is (its end: none)
 	point :: proc(s: string) -> int {
 		dot := strings.index_byte(s, '.')
@@ -450,7 +452,9 @@ pp_table :: proc(p: ^Pp, kids: []^Pp_Node, indent, ends: int) -> bool {
 		c := &cols[j]
 		c.width = max(c.width, x.flat)
 		if !is_integer_text(x.text) do c.whole = false
-		if _, ok := strconv.parse_f64(x.text); !ok || x.kind != .Atom || strings.contains_any(x.text, "eE") do c.decimal = false
+		if _, ok := strconv.parse_f64(x.text); !ok || x.kind != .Atom || strings.contains_any(x.text, "eE") {
+			c.decimal = false
+		}
 		dot := point(x.text)
 		c.ints, c.fracs = max(c.ints, dot), max(c.fracs, len(x.text) - dot)
 	}

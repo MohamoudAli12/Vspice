@@ -29,7 +29,8 @@ run() { # circuit, low, high (volts), simulators
 		d="$work/$c.$s"
 		mkdir -p "$d/cfg" && echo '{:simulation {:timeout 300}}' >"$d/cfg/settings.edn"
 		sed "s|@MODELS@|$models|" "$root/tests/converters/$c.cir" >"$d/$c.cir"
-		VSPICE_CONFIG_DIR="$d/cfg" check_range "$c on $s" vo "$lo" "$hi" "$bin" --text --run "$d/$c.cir" --sim "$s" >"$d/result" &
+		VSPICE_CONFIG_DIR="$d/cfg" check_range "$c on $s" vo "$lo" "$hi" "$bin" --text --run "$d/$c.cir" --sim "$s" \
+			>"$d/result" &
 	done
 }
 

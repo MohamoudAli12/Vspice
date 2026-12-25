@@ -26,7 +26,9 @@ import "core:math"
 
 // Fits params to the sheet's curves and values of these kinds, the model being s.model (the
 // parameters point into it); the final cost.
-sheet_lsq :: proc(s: ^Datasheet, params: []Fit_Param, curves: bit_set[Curve_Kind], values: bit_set[Sheet_Value_Kind], max_iter := 120) -> f64 {
+sheet_lsq :: proc(
+	s: ^Datasheet, params: []Fit_Param, curves: bit_set[Curve_Kind], values: bit_set[Sheet_Value_Kind], max_iter := 120,
+) -> f64 {
 	Ctx :: struct {
 		s:      ^Datasheet,
 		curves: bit_set[Curve_Kind],
@@ -49,7 +51,10 @@ Fit_Start :: struct {
 
 // sheet_lsq from each combination of the starts (they find different valleys): the best is left
 // in the model.
-sheet_lsq_starts :: proc(s: ^Datasheet, params: []Fit_Param, curves: bit_set[Curve_Kind], values: bit_set[Sheet_Value_Kind], starts: []Fit_Start, max_iter := 120) -> f64 {
+sheet_lsq_starts :: proc(
+	s: ^Datasheet, params: []Fit_Param, curves: bit_set[Curve_Kind], values: bit_set[Sheet_Value_Kind],
+	starts: []Fit_Start, max_iter := 120,
+) -> f64 {
 	start, best, cost := s.model, s.model, max(f64)
 	n := 1
 	for st in starts do n *= len(st.at)
@@ -91,7 +96,11 @@ value_res :: proc(s: ^Datasheet, v: Sheet_Value, out: ^[dynamic]f64) {
 		return W * math.ln(max(x, 1e-18) / abs(d))
 	}
 	if t, has := value_target(s, v); has do append(out, res(v.kind, x, t))
-	for l in VALUE_BOUNDS do if value_has(v, l) && !limit_broken(s, v, l) do append(out, 0 if within_limit(v, l, x) else res(v.kind, x, v.value[l]))
+	for l in VALUE_BOUNDS {
+		if value_has(v, l) && !limit_broken(s, v, l) {
+			append(out, 0 if within_limit(v, l, x) else res(v.kind, x, v.value[l]))
+		}
+	}
 }
 
 // ---------------------------------------------------------------------------
@@ -186,8 +195,11 @@ fit_pn_forward :: proc(s: ^Datasheet, d: ^Pn_Diode, p: Pn_Sheet, left: ^[dynamic
 	append(&ps, Fit_Param{&d.is, 1e-30, 1, true})
 	if curve || currents >= 2 do append(&ps, Fit_Param{&d.n, 1, 8, false})
 	if curve || currents >= 3 do append(&ps, Fit_Param{&d.rsd, 1e-7, 1e4, true})
-	if len(ps) == 1 do append(left, tcat(p.name, "'s N and RS (", SHEET_VALUE_INFO[p.vf].label, " at one current: an ideal diode, N 1)"))
-	else if len(ps) == 2 do append(left, tcat(p.name, "'s RS (", SHEET_VALUE_INFO[p.vf].label, " at two currents)"))
+	if len(ps) == 1 {
+		append(
+			left, tcat(p.name, "'s N and RS (", SHEET_VALUE_INFO[p.vf].label, " at one current: an ideal diode, N 1)"),
+		)
+	} else if len(ps) == 2 do append(left, tcat(p.name, "'s RS (", SHEET_VALUE_INFO[p.vf].label, " at two currents)"))
 	shows_n, shows_rs := len(ps) > 1, len(ps) > 2
 	hot := sheet_has_curve(s, curves, true)
 	if hot || sheet_has_value(s, values, true) {
@@ -196,10 +208,18 @@ fit_pn_forward :: proc(s: ^Datasheet, d: ^Pn_Diode, p: Pn_Sheet, left: ^[dynamic
 		// three temperatures or more: how VF bends with it
 		if sheet_temps(s, curves, values) >= 3 do append(&ps, Fit_Param{&d.xti, -20, 20, false})
 		if hot && shows_rs do append(&ps, Fit_Param{&d.trs, TC1_LO, TC1_HI, false})
-	} else do append(left, tcat(p.name, "'s temperature dependence (no ", SHEET_VALUE_INFO[p.vf].label, " or forward curve at another Tj)"))
+	} else {
+		append(left, tcat(
+			p.name, "'s temperature dependence (no ", SHEET_VALUE_INFO[p.vf].label, " or forward curve at another Tj)",
+		))
+	}
 	// high-level injection: the bend of a curve over decades of current
 	i_top, i_low := 0.0, max(f64)
-	for &c in s.curves do if c.kind == p.forward do for q in c.points do if abs(q[1]) > 0 do i_top, i_low = max(i_top, abs(q[1])), min(i_low, abs(q[1]))
+	for &c in s.curves {
+		if c.kind == p.forward {
+			for q in c.points do if abs(q[1]) > 0 do i_top, i_low = max(i_top, abs(q[1])), min(i_low, abs(q[1]))
+		}
+	}
 	bend := curve && i_top > 100 * i_low
 	if bend do append(&ps, Fit_Param{&d.ikf, 0.1 * i_low, 1e3 * i_top, true})
 	// a point of the characteristic, at the geometric middle of the currents: where IS starts
@@ -212,8 +232,16 @@ fit_pn_forward :: proc(s: ^Datasheet, d: ^Pn_Diode, p: Pn_Sheet, left: ^[dynamic
 			si^ += math.ln(i)
 			n^ += 1
 		}
-		for &c in s.curves do if c.kind == p.forward && (!cond_hot(c.cond) || sheet_count_curves(s, p.forward, false) == 0) do for q in c.points do add(abs(q[0]), abs(q[1]), &lnv, &lni, &n)
-		if n == 0 do for v in s.values do if v.kind == p.vf && !cond_hot(v.cond) do add(abs(value_nominal(v)), abs(v.cond[p.if_]), &lnv, &lni, &n)
+		for &c in s.curves {
+			if c.kind == p.forward && (!cond_hot(c.cond) || sheet_count_curves(s, p.forward, false) == 0) {
+				for q in c.points do add(abs(q[0]), abs(q[1]), &lnv, &lni, &n)
+			}
+		}
+		if n == 0 {
+			for v in s.values {
+				if v.kind == p.vf && !cond_hot(v.cond) do add(abs(value_nominal(v)), abs(v.cond[p.if_]), &lnv, &lni, &n)
+			}
+		}
 		if n > 0 do at = {lnv / n, math.exp(lni / n)}
 	}
 	start, best, cost := d^, d^, max(f64)
@@ -239,8 +267,13 @@ fit_pn_recovery :: proc(s: ^Datasheet, d: ^Pn_Diode, p: Pn_Sheet, left: ^[dynami
 		append(left, "reverse recovery (no Qrr or trr)")
 		return
 	}
-	d.tt, d.tm = diode_recovery_fit(abs(value_nominal(q)) if has_q else 0, recovery_test(q, p.if_), abs(value_nominal(t)) if has_t else 0, recovery_test(t, p.if_))
-	if !has_q || !has_t do append(left, "a soft recovery (needs both Qrr and trr: an abrupt one, SPICE's TT, from the one given)")
+	d.tt, d.tm = diode_recovery_fit(
+		abs(value_nominal(q)) if has_q else 0, recovery_test(q, p.if_), abs(value_nominal(t)) if has_t else 0,
+		recovery_test(t, p.if_),
+	)
+	if !has_q || !has_t {
+		append(left, "a soft recovery (needs both Qrr and trr: an abrupt one, SPICE's TT, from the one given)")
+	}
 }
 
 // The recovery test of a trr or Qrr row; if_: the condition that is its forward current. (A
@@ -274,18 +307,31 @@ fit_pn_avalanche :: proc(s: ^Datasheet, d: ^Pn_Diode, p: Pn_Sheet, left: ^[dynam
 		sxy^ += x * y
 		sxx^ += x * x
 	}
-	for &cv in s.curves do if cv.kind in p.bv_curve && len(cv.points) >= 2 do for q in cv.points do add(q[0] - T_REF, abs(q[1]) / (1 if cv.normalized else d.bv) - 1, &sxy, &sxx)
-	for w in s.values do if w.kind == p.vbr && cond_hot(w.cond) do add(w.cond[.Tj] - T_REF, abs(value_nominal(w)) / d.bv - 1, &sxy, &sxx)
+	for &cv in s.curves {
+		if cv.kind in p.bv_curve && len(cv.points) >= 2 {
+			for q in cv.points do add(q[0] - T_REF, abs(q[1]) / (1 if cv.normalized else d.bv) - 1, &sxy, &sxx)
+		}
+	}
+	for w in s.values {
+		if w.kind == p.vbr && cond_hot(w.cond) do add(w.cond[.Tj] - T_REF, abs(value_nominal(w)) / d.bv - 1, &sxy, &sxx)
+	}
 	if sxx > 0 do d.tbv = sxy / sxx
 	if d.tbv == 0 do append(left, tcat(label, "'s temperature dependence (no breakdown data at another Tj)"))
 	if value_has(v, .Typ) do return
-	for w in s.values do if w.kind in p.leak && !cond_hot(w.cond) do pn_bv_clear(d, abs(w.cond[p.vr]), abs(value_nominal(w)))
-	for &c in s.curves do if c.kind in p.leak_curve && !cond_hot(c.cond) do for q in c.points do pn_bv_clear(d, abs(q[0]), abs(q[1]))
+	for w in s.values {
+		if w.kind in p.leak && !cond_hot(w.cond) do pn_bv_clear(d, abs(w.cond[p.vr]), abs(value_nominal(w)))
+	}
+	for &c in s.curves {
+		if c.kind in p.leak_curve && !cond_hot(c.cond) do for q in c.points do pn_bv_clear(d, abs(q[0]), abs(q[1]))
+	}
 }
 
 // A junction's capacitance: CJO, VJ and M from its curve (or the value at three voltages; CJO
 // and M from two), a constant one from a single value. vr: the value's reverse voltage.
-fit_junction_c :: proc(s: ^Datasheet, d: ^Pn_Diode, curve: Curve_Kind, value: Sheet_Value_Kind, vr: Sheet_Cond, name: string, left: ^[dynamic]string) {
+fit_junction_c :: proc(
+	s: ^Datasheet, d: ^Pn_Diode, curve: Curve_Kind, value: Sheet_Value_Kind, vr: Sheet_Cond, name: string,
+	left: ^[dynamic]string,
+) {
 	label := SHEET_VALUE_INFO[value].label
 	has_curve := sheet_has_curve(s, {curve}, false)
 	if !has_curve && !sheet_has_value(s, {value}) {
@@ -301,14 +347,22 @@ fit_junction_c :: proc(s: ^Datasheet, d: ^Pn_Diode, curve: Curve_Kind, value: Sh
 	if has_curve || voltages >= 2 {
 		d.vj, d.m = 0.7, 0.3
 		append(&ps, Fit_Param{&d.m, 0.01, 2, false})
-	} else do append(left, tcat(name, "'s fall with ", SHEET_COND_LABELS[vr], " (", label, " at one ", SHEET_COND_LABELS[vr], ": a constant one)"))
+	} else {
+		append(left, tcat(
+			name, "'s fall with ", SHEET_COND_LABELS[vr], " (", label, " at one ", SHEET_COND_LABELS[vr],
+			": a constant one)",
+		))
+	}
 	if has_curve || voltages >= 3 do append(&ps, Fit_Param{&d.vj, 0.05, 20, true})
 	sheet_lsq(s, ps[:], {curve}, {value})
 }
 
 // A leakage from the sheet's current of kind k at its voltage vc, at 25 °C and at another
 // temperature: what it has beyond model's current without the leakage (l empty).
-fit_leak :: proc(s: ^Datasheet, l: ^Leak, k: Sheet_Value_Kind, vc: Sheet_Cond, name: string, left: ^[dynamic]string, model: proc(s: ^Datasheet, v, tj: f64) -> f64) {
+fit_leak :: proc(
+	s: ^Datasheet, l: ^Leak, k: Sheet_Value_Kind, vc: Sheet_Cond, name: string, left: ^[dynamic]string,
+	model: proc(s: ^Datasheet, v, tj: f64) -> f64,
+) {
 	label := SHEET_VALUE_INFO[k].label
 	cold, has_cold := sheet_value(s, k)
 	hot, has_hot := sheet_value(s, k, true)
@@ -340,14 +394,24 @@ fit_thermal :: proc(s: ^Datasheet, f: ^Foster, left, notes: ^[dynamic]string) {
 	// the other resistance: in the circuit, or not at all
 	if !f.ambient do if ja, ok := sheet_value(s, .Rthja); ok && has_rth && value_nominal(ja) > value_nominal(rth) {
 		unit := SHEET_VALUE_INFO[.Rthja].unit
-		append(notes, fmt.tprintf("RthJA is %s: for the datasheet's board, connect TC through %s to the ambient temperature", show_quantity(value_nominal(ja), unit), show_quantity(value_nominal(ja) - value_nominal(rth), unit)))
+		append(notes, fmt.tprintf(
+			"RthJA is %s: for the datasheet's board, connect TC through %s to the ambient temperature",
+			show_quantity(value_nominal(ja), unit), show_quantity(value_nominal(ja) - value_nominal(rth), unit),
+		))
 	}
-	if f.ambient do if _, ok := sheet_value(s, .Rthjc); ok do append(notes, "RthJC is not used: the thermal impedance is to the ambient, so the model is too")
+	if f.ambient {
+		if _, ok := sheet_value(s, .Rthjc); ok {
+			append(notes, "RthJC is not used: the thermal impedance is to the ambient, so the model is too")
+		}
+	}
 	if !sheet_has_curve(s, {.Zth}, false) {
 		if has_rth {
 			f.nth = 1
 			f.rth[0], f.tau[0] = value_nominal(rth), 0
-			append(left, tcat("the thermal capacity (", SHEET_VALUE_INFO[rth.kind].label, " alone, no Zth curve: the junction follows the power at once)"))
+			append(left, tcat(
+				"the thermal capacity (", SHEET_VALUE_INFO[rth.kind].label,
+				" alone, no Zth curve: the junction follows the power at once)",
+			))
 		} else do append(left, "self-heating (no RthJC, RthJA or usable Zth curve: no <name>_TH)")
 		return
 	}

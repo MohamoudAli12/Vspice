@@ -180,7 +180,10 @@ SHEET_COND_UNITS := [Sheet_Cond]string {
 }
 
 SHEET_VALUE_INFO := [Sheet_Value_Kind]Sheet_Value_Info {
-	.Vth   = {"VGS(th)", "V", {.Id, .Vds, .Tj}, "Gate threshold voltage (VDS = VGS when VDS is not given)", {.Vds}, {.Transfer, .Output, .Rdson_Vgs}},
+	.Vth   = {
+		"VGS(th)", "V", {.Id, .Vds, .Tj}, "Gate threshold voltage (VDS = VGS when VDS is not given)", {.Vds},
+		{.Transfer, .Output, .Rdson_Vgs},
+	},
 	.Rdson = {"RDS(on)", "Ω", {.Vgs, .Id, .Tj}, "Drain-source on-resistance", {}, {.Output, .Rdson_Id, .Rdson_Vgs}},
 	.Gfs   = {"gfs", "S", {.Vds, .Id}, "Forward transconductance", {}, {.Transfer, .Output}},
 	.Bvdss = {"V(BR)DSS", "V", {.Id, .Tj}, "Drain-source breakdown voltage (VGS = 0)", {}, {}},
@@ -195,29 +198,68 @@ SHEET_VALUE_INFO := [Sheet_Value_Kind]Sheet_Value_Info {
 	.Vsd   = {"VSD", "V", {.Id, .Tj}, "Diode forward voltage (VGS = 0)", {}, {.Diode}},
 	.Trr   = {"trr", "s", {.Id, .Didt}, "Reverse recovery time", {}, {}},
 	.Qrr   = {"Qrr", "C", {.Id, .Didt}, "Reverse recovery charge", {}, {}},
-	.Rthjc = {"RthJC", "°C/W", {}, "Thermal resistance, junction to case (or to the lead or tab, RthJL): the self-heating model ends at the case, TC", {}, {.Zth}},
-	.Rthja = {"RthJA", "°C/W", {}, "Thermal resistance, junction to ambient, on the datasheet's board: without RthJC the self-heating model ends at the ambient, TA", {}, {.Zth}},
+	.Rthjc = {
+		"RthJC", "°C/W", {},
+		"Thermal resistance, junction to case (or to the lead or tab, RthJL): the self-heating model ends at the " +
+		"case, TC",
+		{}, {.Zth},
+	},
+	.Rthja = {
+		"RthJA", "°C/W", {},
+		"Thermal resistance, junction to ambient, on the datasheet's board: without RthJC the self-heating model " +
+		"ends at the ambient, TA",
+		{}, {.Zth},
+	},
 	.Vf    = {"VF", "V", {.If, .Tj}, "Forward voltage", {}, {.Forward}},
 	.Ir    = {"IR", "A", {.Vr, .Tj}, "Reverse (leakage) current", {}, {.Reverse}},
 	.Vbr   = {"V(BR)", "V", {.Ir, .Tj}, "Reverse breakdown voltage", {}, {}},
 	.Cj    = {"CT", "F", {.Vr}, "Capacitance (total or junction's, 1 MHz)", {}, {.Cj}},
-	.Trr_D = {"trr", "s", {.If, .Didt, .Ir, .Irr}, "Reverse recovery time: at IF and di/dt (a ramp), or switched from IF to IR, measured to Irr (often a tenth of IR)", {.Didt, .Ir, .Irr}, {}},
-	.Qrr_D = {"Qrr", "C", {.If, .Didt, .Ir}, "Reverse recovery charge or stored charge QS: at IF and di/dt (a ramp), or switched from IF to IR", {.Didt, .Ir}, {}},
+	.Trr_D = {
+		"trr", "s", {.If, .Didt, .Ir, .Irr},
+		"Reverse recovery time: at IF and di/dt (a ramp), or switched from IF to IR, measured to Irr (often a tenth " +
+		"of IR)",
+		{.Didt, .Ir, .Irr}, {},
+	},
+	.Qrr_D = {
+		"Qrr", "C", {.If, .Didt, .Ir},
+		"Reverse recovery charge or stored charge QS: at IF and di/dt (a ramp), or switched from IF to IR",
+		{.Didt, .Ir}, {},
+	},
 	.Hfe    = {"hFE", "", {.Ic, .Vce, .Tj}, "DC current gain", {}, {.Hfe_Ic}},
 	.Vcesat = {"VCE(sat)", "V", {.Ic, .Ib, .Tj}, "Collector-emitter saturation voltage", {}, {.Vcesat_Ic, .Vcesat_Ib}},
-	.Vbesat = {"VBE(sat)", "V", {.Ic, .Ib, .Tj}, "Base-emitter saturation voltage", {}, {.Vbesat_Ic, .Vbe_Ic, .Transfer_B}},
-	.Vbe    = {"VBE(on)", "V", {.Ic, .Vce, .Tj}, "Base-emitter voltage in the active region", {}, {.Vbe_Ic, .Transfer_B, .Vbesat_Ic}},
+	.Vbesat = {
+		"VBE(sat)", "V", {.Ic, .Ib, .Tj}, "Base-emitter saturation voltage", {}, {.Vbesat_Ic, .Vbe_Ic, .Transfer_B},
+	},
+	.Vbe    = {
+		"VBE(on)", "V", {.Ic, .Vce, .Tj}, "Base-emitter voltage in the active region", {},
+		{.Vbe_Ic, .Transfer_B, .Vbesat_Ic},
+	},
 	.Bvceo  = {"V(BR)CEO", "V", {.Ic, .Tj}, "Collector-emitter breakdown voltage, the base open", {}, {}},
-	.Bvcbo  = {"V(BR)CBO", "V", {.Ic, .Tj}, "Collector-base breakdown voltage, the emitter open (V(BR)CES is nearly the same)", {}, {}},
+	.Bvcbo  = {
+		"V(BR)CBO", "V", {.Ic, .Tj}, "Collector-base breakdown voltage, the emitter open (V(BR)CES is nearly the same)",
+		{}, {},
+	},
 	.Bvebo  = {"V(BR)EBO", "V", {.Ie, .Tj}, "Emitter-base breakdown voltage, the collector open", {}, {}},
-	.Icbo   = {"ICBO", "A", {.Vcb, .Tj}, "Collector cut-off current (ICES or ICEX, given at VCE, too: its VCE as VCB)", {}, {.Hfe_Ic}},
+	.Icbo   = {
+		"ICBO", "A", {.Vcb, .Tj}, "Collector cut-off current (ICES or ICEX, given at VCE, too: its VCE as VCB)", {},
+		{.Hfe_Ic},
+	},
 	.Ft     = {"fT", "Hz", {.Ic, .Vce, .Tj}, "Transition frequency (gain-bandwidth product)", {}, {.Ft_Ic}},
 	.Cob    = {"Cob", "F", {.Vcb}, "Output capacitance: collector-base, the emitter open (Ccb, Cc, Cobo)", {}, {.Cob}},
 	.Cib    = {"Cib", "F", {.Veb}, "Input capacitance: emitter-base, the collector open (Ceb, Ce, Cibo)", {}, {.Cib}},
-	.Ts     = {"ts", "s", {.Ic, .Ib, .Ib2, .Tj}, "Storage time: switched off from saturation, the base current from IB (IB1) to -IB2", {}, {}},
-	.Vgsoff = {"VGS(off)", "V", {.Id, .Vds, .Tj}, "Gate-source cut-off voltage (VP, pinch-off), by its magnitude", {}, {.Transfer, .Rdson_Vgs}},
+	.Ts     = {
+		"ts", "s", {.Ic, .Ib, .Ib2, .Tj},
+		"Storage time: switched off from saturation, the base current from IB (IB1) to -IB2", {}, {},
+	},
+	.Vgsoff = {
+		"VGS(off)", "V", {.Id, .Vds, .Tj}, "Gate-source cut-off voltage (VP, pinch-off), by its magnitude", {},
+		{.Transfer, .Rdson_Vgs},
+	},
 	.Idss_J = {"IDSS", "A", {.Vds, .Tj}, "Zero gate voltage drain current (VGS = 0)", {}, {.Transfer, .Output}},
-	.Gfs_J  = {"gfs", "S", {.Vds, .Vgs, .Tj}, "Forward transconductance (yfs), mostly at VGS 0", {}, {.Transfer, .Output, .Gfs_Id, .Gfs_Vgs}},
+	.Gfs_J  = {
+		"gfs", "S", {.Vds, .Vgs, .Tj}, "Forward transconductance (yfs), mostly at VGS 0", {},
+		{.Transfer, .Output, .Gfs_Id, .Gfs_Vgs},
+	},
 	.Gos    = {"gos", "S", {.Vds, .Vgs, .Tj}, "Output conductance (yos), mostly at VGS 0", {}, {.Output}},
 	.Igss   = {"IGSS", "A", {.Vgs, .Tj}, "Gate reverse current (VDS = 0)", {}, {}},
 	.Bvgss  = {"V(BR)GSS", "V", {.Ig, .Tj}, "Gate-source breakdown voltage (VDS = 0)", {}, {}},
@@ -268,7 +310,9 @@ value_nominal :: proc(v: Sheet_Value) -> f64 {
 	return nan()
 }
 
-Curve_Kind :: enum u8 {Transfer, Output, Rdson_Id, Rdson_Vgs, Rdson_Tj, Vth_Tj, Ciss, Coss, Crss, Diode, Bv_Tj, Gate_Charge, Zth, Forward, Reverse, Cj,
+Curve_Kind :: enum u8 {
+	Transfer, Output, Rdson_Id, Rdson_Vgs, Rdson_Tj, Vth_Tj, Ciss, Coss, Crss, Diode, Bv_Tj, Gate_Charge, Zth, Forward,
+	Reverse, Cj,
 	Hfe_Ic, Vcesat_Ic, Vbesat_Ic, Vbe_Ic, Transfer_B, Output_B, Vcesat_Ib, Cob, Cib, Ft_Ic, // a bipolar transistor's
 	Gfs_Id, Gfs_Vgs, Ciss_Vgs, Crss_Vgs, Cgs_Vr, Cgd_Vr, // a JFET's
 }
@@ -326,7 +370,10 @@ Curve_Info :: struct {
 // against Tj), or the thermal resistance (Zth as r(t) = Zth/Rth, 1 in steady state: the Rth
 // a sheet value, RthJC or RthJA: curve_ambient), or the table's hFE (sheet_hfe_ref).
 Curve_Norm :: enum u8 {None, To_25C, To_Rth, To_Hfe}
-CURVE_NORM_TEXT := [Curve_Norm]string{.None = "", .To_25C = "Normalized (1 at 25 °C)", .To_Rth = "Normalized (Zth/Rth)", .To_Hfe = "Normalized (1 at the table's hFE)"}
+CURVE_NORM_TEXT := [Curve_Norm]string{
+	.None = "", .To_25C = "Normalized (1 at 25 °C)", .To_Rth = "Normalized (Zth/Rth)",
+	.To_Hfe = "Normalized (1 at the table's hFE)",
+}
 // The value such a curve is relative to, which the sheet must give.
 CURVE_NORM_NEEDS := #partial [Curve_Norm]string{.To_Rth = "RthJC or RthJA", .To_Hfe = "hFE"}
 
@@ -349,10 +396,20 @@ CURVE_INFO := [Curve_Kind]Curve_Info {
 	.Reverse     = {"Reverse current", "VR", "IR", "V", "A", {.Tj}, false, true, .None},
 	.Cj          = {"Capacitance", "VR", "CT", "V", "F", {}, false, false, .None},
 	.Hfe_Ic      = {"Current gain vs collector current", "IC", "hFE", "A", "", {.Vce, .Tj}, true, false, .To_Hfe},
-	.Vcesat_Ic   = {"Saturation voltage VCE(sat) vs collector current", "IC", "VCE(sat)", "A", "V", {.Ic_Ib, .Tj}, true, false, .None},
-	.Vbesat_Ic   = {"Saturation voltage VBE(sat) vs collector current", "IC", "VBE(sat)", "A", "V", {.Ic_Ib, .Tj}, true, false, .None},
-	.Vbe_Ic      = {"Base-emitter voltage vs collector current", "IC", "VBE(on)", "A", "V", {.Vce, .Tj}, true, false, .None},
-	.Transfer_B  = {"Collector current vs base-emitter voltage", "VBE", "IC", "V", "A", {.Vce, .Tj}, false, true, .None},
+	.Vcesat_Ic   = {
+		"Saturation voltage VCE(sat) vs collector current", "IC", "VCE(sat)", "A", "V", {.Ic_Ib, .Tj}, true, false,
+		.None,
+	},
+	.Vbesat_Ic   = {
+		"Saturation voltage VBE(sat) vs collector current", "IC", "VBE(sat)", "A", "V", {.Ic_Ib, .Tj}, true, false,
+		.None,
+	},
+	.Vbe_Ic      = {
+		"Base-emitter voltage vs collector current", "IC", "VBE(on)", "A", "V", {.Vce, .Tj}, true, false, .None,
+	},
+	.Transfer_B  = {
+		"Collector current vs base-emitter voltage", "VBE", "IC", "V", "A", {.Vce, .Tj}, false, true, .None,
+	},
 	.Output_B    = {"Output characteristic", "VCE", "IC", "V", "A", {.Ib, .Tj}, false, false, .None},
 	.Vcesat_Ib   = {"Collector-emitter voltage vs base current", "IB", "VCE", "A", "V", {.Ic, .Tj}, true, false, .None},
 	.Cob         = {"Output capacitance Cob", "VR", "Cob", "V", "F", {}, true, true, .None},
@@ -492,7 +549,9 @@ conds_put :: proc(m: ^Edn, c: [Sheet_Cond]f64) {
 
 @(private = "file")
 num4 :: proc(v: Edn) -> (out: [4]f64) {
-	if edn_is_coll(v) do for i in 0 ..< min(4, len(v.items)) do if edn_is_num(v.items[i]) do out[i] = edn_num(v.items[i])
+	if edn_is_coll(v) {
+		for i in 0 ..< min(4, len(v.items)) do if edn_is_num(v.items[i]) do out[i] = edn_num(v.items[i])
+	}
 	return
 }
 
@@ -533,7 +592,10 @@ sheet_from_edn :: proc(text: string) -> (s: Datasheet, err: string) {
 			if !kok || !has {
 				names := make([dynamic]string, context.temp_allocator)
 				for x in dev.values do append(&names, SHEET_VALUE_NAMES[x])
-				append(&errs, fmt.tprintf(":values item %d: needs a :kind (%s) and a numeric :min, :typ or :max", i + 1, strings.join(names[:], " ", context.temp_allocator)))
+				append(&errs, fmt.tprintf(
+					":values item %d: needs a :kind (%s) and a numeric :min, :typ or :max", i + 1,
+					strings.join(names[:], " ", context.temp_allocator),
+				))
 				continue
 			}
 			append(&s.values, sv)
@@ -555,7 +617,9 @@ sheet_from_edn :: proc(text: string) -> (s: Datasheet, err: string) {
 			c.straight = edn_str(cv, "join") == "straight"
 			if ps, pok := edn_get(cv, "points"); pok && edn_is_coll(ps) {
 				for p in ps.items {
-					if edn_is_coll(p) && len(p.items) >= 2 && edn_is_num(p.items[0]) && edn_is_num(p.items[1]) do append(&c.points, [2]f64{edn_num(p.items[0]), edn_num(p.items[1])})
+					if edn_is_coll(p) && len(p.items) >= 2 && edn_is_num(p.items[0]) && edn_is_num(p.items[1]) {
+						append(&c.points, [2]f64{edn_num(p.items[0]), edn_num(p.items[1])})
+					}
 				}
 			}
 			if im, iok := edn_get(cv, "image"); iok && im.kind == .Map {
@@ -565,7 +629,11 @@ sheet_from_edn :: proc(text: string) -> (s: Datasheet, err: string) {
 				c.image.xlog = edn_bool(im, "xlog", CURVE_INFO[k].xlog)
 				c.image.ylog = edn_bool(im, "ylog", CURVE_INFO[k].ylog)
 				if st, ok2 := edn_get(im, "set"); ok2 && edn_is_coll(st) {
-					for x in st.items do if edn_is_num(x) && int(edn_num(x)) >= 0 && int(edn_num(x)) < 4 do c.image.set += {int(edn_num(x))}
+					for x in st.items {
+						if edn_is_num(x) && int(edn_num(x)) >= 0 && int(edn_num(x)) < 4 {
+							c.image.set += {int(edn_num(x))}
+						}
+					}
 				}
 			} else {
 				c.image.xlog, c.image.ylog = CURVE_INFO[k].xlog, CURVE_INFO[k].ylog
@@ -576,12 +644,15 @@ sheet_from_edn :: proc(text: string) -> (s: Datasheet, err: string) {
 	if ps, ok := edn_get(m, "pictures"); ok && edn_is_coll(ps) {
 		for p, i in ps.items {
 			file := edn_str(p, "file")
-			b64 := strings.join(strings.fields(edn_str(p, "data"), context.temp_allocator), "", context.temp_allocator) // (in lines)
+			// (in lines)
+			b64 := strings.join(strings.fields(edn_str(p, "data"), context.temp_allocator), "", context.temp_allocator)
 			data: []u8
 			if len(b64) % 4 == 0 do data, _ = base64.decode(b64)
 			if len(file) == 0 || len(picture_type(data)) == 0 {
 				delete(data)
-				append(&errs, fmt.tprintf(":pictures item %d: needs a :file name and the picture's :data in base64", i + 1))
+				append(&errs, fmt.tprintf(
+					":pictures item %d: needs a :file name and the picture's :data in base64", i + 1,
+				))
 				continue
 			}
 			append(&s.pictures, Sheet_Picture{strings.clone(file), data})
@@ -657,7 +728,10 @@ sheet_to_edn :: proc(s: ^Datasheet) -> string {
 @(private = "file")
 sheet_edn_text :: proc(m: Edn, device: string) -> string {
 	b := strings.builder_make(context.temp_allocator)
-	strings.write_string(&b, tcat(";; a ", device, "'s datasheet values and curves (Vspice: File › Model from datasheet)\n", generated_line(";;"), "{"))
+	strings.write_string(&b, tcat(
+		";; a ", device, "'s datasheet values and curves (Vspice: File › Model from datasheet)\n", generated_line(";;"),
+		"{",
+	))
 	for i := 0; i + 1 < len(m.items); i += 2 {
 		if i > 0 do strings.write_string(&b, "\n ")
 		edn_write(&b, m.items[i])
@@ -723,7 +797,9 @@ value_missing :: proc(v: Sheet_Value) -> bit_set[Sheet_Cond] {
 
 curve_missing :: proc(c: ^Curve) -> bit_set[Sheet_Cond] {
 	miss: bit_set[Sheet_Cond]
-	for k in CURVE_INFO[c.kind].conds do if !cond_usable(c.cond, k) && (cond_wrong(c.cond, k) || k not_in COND_DEFAULTED) do miss += {k}
+	for k in CURVE_INFO[c.kind].conds {
+		if !cond_usable(c.cond, k) && (cond_wrong(c.cond, k) || k not_in COND_DEFAULTED) do miss += {k}
+	}
 	return miss
 }
 
@@ -768,14 +844,17 @@ curve_in_range :: proc(c: ^Curve) -> bool {
 	top := 0.0
 	for p in c.points do top = max(top, abs(p[1]))
 	if top == 0 do return false
-	for p in c.points do if !given(p[0]) || !given(p[1]) || !in_sheet_range(p[0]) || !in_sheet_range(p[1]) do return false
+	for p in c.points {
+		if !given(p[0]) || !given(p[1]) || !in_sheet_range(p[0]) || !in_sheet_range(p[1]) do return false
+	}
 	return true
 }
 
 // A curve the fit can use: points, its conditions, and what a normalized one is relative to
 // (curve_norm_missing).
 curve_usable :: proc(s: ^Datasheet, c: ^Curve) -> bool {
-	return len(c.points) > 0 && curve_missing(c) == {} && curve_in_range(c) && !curve_norm_missing(s, c) && !curve_other_rth(s, c)
+	return len(c.points) > 0 && curve_missing(c) == {} && curve_in_range(c) && !curve_norm_missing(s, c) &&
+		!curve_other_rth(s, c)
 }
 
 // Whether the sheet gives the thermal resistances RthJC and RthJA.
@@ -797,7 +876,8 @@ curve_ambient :: proc(s: ^Datasheet, c: ^Curve) -> bool {
 // Whether the self-heating model is to the ambient: no RthJC, or every Zth curve to the ambient.
 sheet_ambient :: proc(s: ^Datasheet) -> bool {
 	some := false
-	for &c in s.curves do if c.kind == .Zth && len(c.points) > 0 && curve_missing(&c) == {} && !curve_norm_missing(s, &c) {
+	for &c in s.curves do if c.kind == .Zth && len(c.points) > 0 && curve_missing(&c) == {} &&
+			!curve_norm_missing(s, &c) {
 		if !curve_ambient(s, &c) do return false
 		some = true
 	}
@@ -850,7 +930,9 @@ value_unused_text :: proc(v: Sheet_Value) -> string {
 curve_unused_text :: proc(s: ^Datasheet, c: ^Curve) -> string {
 	if miss := curve_missing(c); miss != {} do return tcat("give its ", conds_text(miss, c.cond))
 	if !curve_in_range(c) do return OUT_OF_RANGE_TEXT
-	if curve_norm_missing(s, c) do return tcat("normalized: give ", CURVE_NORM_NEEDS[CURVE_INFO[c.kind].norm], ", which it is relative to")
+	if curve_norm_missing(s, c) {
+		return tcat("normalized: give ", CURVE_NORM_NEEDS[CURVE_INFO[c.kind].norm], ", which it is relative to")
+	}
 	if curve_other_rth(s, c) do return "to the ambient: the model is to the case, as the other lines"
 	return ""
 }
@@ -858,7 +940,12 @@ curve_unused_text :: proc(s: ^Datasheet, c: ^Curve) -> string {
 // "VDS, ID", "Tj (-300 °C is not one)"
 conds_text :: proc(miss: bit_set[Sheet_Cond], conds: [Sheet_Cond]f64) -> string {
 	ns := make([dynamic]string, context.temp_allocator)
-	for k in miss do append(&ns, tcat(SHEET_COND_LABELS[k], tcat(" (", show_quantity(conds[k], SHEET_COND_UNITS[k]), " is not one)") if cond_wrong(conds, k) else ""))
+	for k in miss {
+		append(&ns, tcat(
+			SHEET_COND_LABELS[k],
+			tcat(" (", show_quantity(conds[k], SHEET_COND_UNITS[k]), " is not one)") if cond_wrong(conds, k) else "",
+		))
+	}
 	return strings.join(ns[:], ", ", context.temp_allocator)
 }
 
@@ -876,7 +963,9 @@ sheet_fit :: proc(s: ^Datasheet) -> Fit_Result {
 	}
 	for &c in s.curves {
 		if curve_usable(s, &c) do append(&u.curves, c)
-		else if len(c.points) > 0 do append(&unused, tcat(CURVE_INFO[c.kind].title, curve_cond_text(&c), " (", curve_unused_text(s, &c), ")"))
+		else if len(c.points) > 0 {
+			append(&unused, tcat(CURVE_INFO[c.kind].title, curve_cond_text(&c), " (", curve_unused_text(s, &c), ")"))
+		}
 	}
 	res := device_def(s.device).fit(&u)
 	s.model, s.fitted = u.model, len(res.err) == 0
@@ -889,7 +978,11 @@ sheet_fit :: proc(s: ^Datasheet) -> Fit_Result {
 	sheet_fit_report(s, &res)
 	append(&res.lines, ..res.notes[:])
 	if len(unused) > 0 do append(&res.lines, tcat("not used: ", strings.join(unused[:], "; ", context.temp_allocator)))
-	if len(res.left) > 0 do append(&res.lines, tcat("not in the model (not in the datasheet): ", strings.join(res.left[:], "; ", context.temp_allocator)))
+	if len(res.left) > 0 {
+		append(&res.lines, tcat(
+			"not in the model (not in the datasheet): ", strings.join(res.left[:], "; ", context.temp_allocator),
+		))
+	}
 	return res
 }
 
@@ -967,8 +1060,10 @@ curve_scale :: proc(c: ^Curve) -> Curve_Scale {
 	}
 	if pic && calibrated(&c.image) {
 		// the picture's span: a curve's points may fill a little of it
-		sc.sx = 1e-2 * span(abs(c.image.x[1]), abs(c.image.x[3]), sc.xlog) if sc.xlog else 1e-2 * abs(c.image.x[3] - c.image.x[1])
-		sc.sy = 1e-2 * span(abs(c.image.y[1]), abs(c.image.y[3]), sc.ylog) if sc.ylog else 1e-2 * abs(c.image.y[3] - c.image.y[1])
+		sc.sx = 1e-2 * span(abs(c.image.x[1]), abs(c.image.x[3]), sc.xlog) if sc.xlog else
+			1e-2 * abs(c.image.x[3] - c.image.x[1])
+		sc.sy = 1e-2 * span(abs(c.image.y[1]), abs(c.image.y[3]), sc.ylog) if sc.ylog else
+			1e-2 * abs(c.image.y[3] - c.image.y[1])
 	} else if lo[0] <= hi[0] && lo[1] <= hi[1] {
 		sc.sx = 1e-3 * span(lo[0], hi[0], sc.xlog)
 		sc.sy = 1e-3 * span(lo[1], hi[1], sc.ylog)
@@ -1025,7 +1120,9 @@ curve_point_errs :: proc(s: ^Datasheet, c: ^Curve, out: ^[dynamic]f64) {
 	order := make([]int, n, context.temp_allocator)
 	for i in 0 ..< n do order[i] = i
 	for j in 1 ..< n {
-		for k := j; k > 0 && qs[order[k]][0] < qs[order[k - 1]][0]; k -= 1 do order[k], order[k - 1] = order[k - 1], order[k]
+		for k := j; k > 0 && qs[order[k]][0] < qs[order[k - 1]][0]; k -= 1 {
+			order[k], order[k - 1] = order[k - 1], order[k]
+		}
 	}
 	slope := make([]f64, n, context.temp_allocator)
 	for j in 0 ..< n {
@@ -1063,7 +1160,11 @@ curve_error :: proc(s: ^Datasheet, c: ^Curve) -> f64 {
 // " (VDS 5 V, Tj 25 °C)"
 curve_cond_text :: proc(c: ^Curve) -> string {
 	parts := make([dynamic]string, context.temp_allocator)
-	for k in CURVE_INFO[c.kind].conds do if given(c.cond[k]) do append(&parts, tcat(SHEET_COND_LABELS[k], " ", show_quantity(c.cond[k], SHEET_COND_UNITS[k])))
+	for k in CURVE_INFO[c.kind].conds {
+		if given(c.cond[k]) {
+			append(&parts, tcat(SHEET_COND_LABELS[k], " ", show_quantity(c.cond[k], SHEET_COND_UNITS[k])))
+		}
+	}
 	if len(parts) == 0 do return ""
 	return tcat(" (", strings.join(parts[:], ", ", context.temp_allocator), ")")
 }
@@ -1074,7 +1175,9 @@ sheet_fit_report :: proc(s: ^Datasheet, res: ^Fit_Result) {
 		if !curve_usable(s, &c) do continue
 		e := curve_error(s, &c)
 		res.worst = max(res.worst, e)
-		append(&res.lines, fmt.tprintf("%s%s: %.1f %% RMS over %d points", CURVE_INFO[c.kind].title, curve_cond_text(&c), e, len(c.points)))
+		append(&res.lines, fmt.tprintf(
+			"%s%s: %.1f %% RMS over %d points", CURVE_INFO[c.kind].title, curve_cond_text(&c), e, len(c.points),
+		))
 	}
 	for v in s.values {
 		if !value_usable(v) do continue
@@ -1091,7 +1194,9 @@ value_text :: proc(v: Sheet_Value) -> string {
 	unit := SHEET_VALUE_INFO[v.kind].unit
 	if !value_has(v, .Min) && !value_has(v, .Max) do return show_quantity(abs(v.value[.Typ]), unit)
 	parts := make([dynamic]string, context.temp_allocator)
-	for l in Value_Limit do if value_has(v, l) do append(&parts, tcat(VALUE_LIMIT_NAMES[l], " ", show_quantity(abs(v.value[l]), unit)))
+	for l in Value_Limit {
+		if value_has(v, l) do append(&parts, tcat(VALUE_LIMIT_NAMES[l], " ", show_quantity(abs(v.value[l]), unit)))
+	}
 	return strings.join(parts[:], ", ", context.temp_allocator)
 }
 
@@ -1118,10 +1223,18 @@ value_target :: proc(s: ^Datasheet, v: Sheet_Value) -> (f64, bool) {
 	if value_shown(s, v.kind) do return 0, false
 	if one := value_has(v, .Min) != value_has(v, .Max); one {
 		two_sided :: proc(s: ^Datasheet, k: Sheet_Value_Kind) -> (Sheet_Value, bool) {
-			for w in s.values do if w.kind == k && value_usable(w) && (value_has(w, .Typ) || value_has(w, .Min) && value_has(w, .Max)) do return w, true
+			for w in s.values {
+				if w.kind == k && value_usable(w) && (value_has(w, .Typ) || value_has(w, .Min) && value_has(w, .Max)) {
+					return w, true
+				}
+			}
 			return {}, false
 		}
-		if v.kind == .Hfe && value_has(v, .Min) do if w, ok := two_sided(s, .Hfe); ok && value_has(w, .Min) do return v.value[.Min] * value_nominal(w) / w.value[.Min], true
+		if v.kind == .Hfe && value_has(v, .Min) {
+			if w, ok := two_sided(s, .Hfe); ok && value_has(w, .Min) {
+				return v.value[.Min] * value_nominal(w) / w.value[.Min], true
+			}
+		}
 		if s.device == .Jfet && (v.kind == .Gfs_J || v.kind == .Rdson) {
 			_, off := two_sided(s, .Vgsoff)
 			_, idss := two_sided(s, .Idss_J)
@@ -1146,7 +1259,8 @@ within_limit :: proc(v: Sheet_Value, l: Value_Limit, x: f64) -> bool {
 // limits it gives. (The quantities a curve shows at any condition of theirs: VF and IR, a
 // transistor's at their IC.)
 limit_broken :: proc(s: ^Datasheet, v: Sheet_Value, l: Value_Limit) -> bool {
-	for &c in s.curves do if c.kind in SHEET_VALUE_INFO[v.kind].curves && curve_usable(s, &c) && !c.normalized && same_conds(v, &c) {
+	for &c in s.curves do if c.kind in SHEET_VALUE_INFO[v.kind].curves && curve_usable(s, &c) && !c.normalized &&
+			same_conds(v, &c) {
 		// where v is on the curve: at its x, or its y
 		at: Sheet_Cond
 		inverse := false
@@ -1186,10 +1300,15 @@ same_conds :: proc(v: Sheet_Value, c: ^Curve) -> bool {
 value_fit_text :: proc(s: ^Datasheet, v: Sheet_Value, x: f64) -> (text: string, off: bool) {
 	q := show_quantity(x, SHEET_VALUE_INFO[v.kind].unit)
 	for l in VALUE_BOUNDS do if !within_limit(v, l, x) {
-		return fmt.tprintf("%s (%.1f %% past the %s%s)", q, abs(abs(x) / abs(v.value[l]) - 1) * 100, VALUE_LIMIT_NAMES[l], ", as the datasheet's curve" if limit_broken(s, v, l) else ""), true
+		return fmt.tprintf(
+			"%s (%.1f %% past the %s%s)", q, abs(abs(x) / abs(v.value[l]) - 1) * 100, VALUE_LIMIT_NAMES[l],
+			", as the datasheet's curve" if limit_broken(s, v, l) else "",
+		), true
 	}
 	t, has := value_target(s, v)
-	if !has || (!value_has(v, .Typ) && (value_has(v, .Min) && value_has(v, .Max) || t != value_nominal(v))) do return tcat(q, " (within)"), false
+	if !has || (!value_has(v, .Typ) && (value_has(v, .Min) && value_has(v, .Max) || t != value_nominal(v))) {
+		return tcat(q, " (within)"), false
+	}
 	e := (abs(x) / abs(t) - 1) * 100
 	if abs(e) < 0.05 do e = 0 // (not "-0.0 %")
 	return fmt.tprintf("%s (%+.1f %%)", q, e), abs(e) > 10
@@ -1222,7 +1341,8 @@ Device_Def :: struct {
 	model_from_edn: proc(s: ^Datasheet, e: Edn) -> bool, // false: not this version's parameters
 	fit:            proc(s: ^Datasheet) -> Fit_Result, // from the usable values and curves (sheet_fit)
 	curve_y:        proc(s: ^Datasheet, c: ^Curve, x: f64) -> f64, // the model's y at x (by magnitude)
-	curve_x:        proc(s: ^Datasheet, c: ^Curve, y: f64) -> f64, // nil, or its x at y on a curve that goes from upright to flat (NaN: not one)
+	// nil, or its x at y on a curve that goes from upright to flat (NaN: not one)
+	curve_x:        proc(s: ^Datasheet, c: ^Curve, y: f64) -> f64,
 	value_y:        proc(s: ^Datasheet, v: Sheet_Value) -> (f64, bool), // a value as the model gives it
 	lib_text:       proc(s: ^Datasheet, info: Lib_Info) -> string, // the library (sheet_lib_text)
 	check:          proc(s: ^Datasheet, lib, work: string) -> [dynamic]Check_Row, // on the simulators
@@ -1256,11 +1376,19 @@ write_lib_header :: proc(b: ^strings.Builder, info: Lib_Info, what, pins: string
 	y, mo, d := time.date(time.now())
 	put_line(b, "* ", info.name, ": ", what, tcat(" – ", one_line(info.desc)) if len(info.desc) > 0 else "")
 	strings.write_string(b, generated_line("*"))
-	put_line(b, "* From its datasheet values (", fmt.tprintf("%04d-%02d-%02d", y, int(mo), d), ")", tcat(", ", info.made_from) if len(info.made_from) > 0 else "", ".")
+	put_line(
+		b, "* From its datasheet values (", fmt.tprintf("%04d-%02d-%02d", y, int(mo), d), ")",
+		tcat(", ", info.made_from) if len(info.made_from) > 0 else "", ".",
+	)
 	put_line(b, "* Runs on ngspice, Xyce and VACASK. Pins ", pins, "; TJ = junction temperature in °C")
-	put_line(b, "* (default 25): X1 ", lower(pins), " ", info.name, " TJ=100. Leave the simulator's temperature at 27 °C.")
+	put_line(
+		b, "* (default 25): X1 ", lower(pins), " ", info.name, " TJ=100. Leave the simulator's temperature at 27 °C.",
+	)
 	if f.nth > 0 {
-		put_line(b, "* ", info.name, "_TH: self-heating, pins ", pins, " TJ ", foster_pin(f), ": the voltage of TJ is the junction")
+		put_line(
+			b, "* ", info.name, "_TH: self-heating, pins ", pins, " TJ ", foster_pin(f),
+			": the voltage of TJ is the junction",
+		)
 		if f.ambient {
 			put_line(b, "* temperature in °C; connect TA to a source of the ambient temperature (1 V = 1 °C). The")
 			put_line(b, "* way to the ambient is the datasheet's own board and mounting (RthJA).")
@@ -1279,7 +1407,10 @@ write_lib_header :: proc(b: ^strings.Builder, info: Lib_Info, what, pins: string
 // A device's library: the subcircuit <name> (pins, parameter TJ) and, with the datasheet's RthJC,
 // RthJA or Zth, <name>_TH, which heats itself (pins, TJ a node, TC or TA). write: the lines inside
 // either, the second's with its currents sensed (vsense) and its power into the thermal network.
-device_lib_text :: proc(info: Lib_Info, what, pins: string, f: ^Foster, m: ^$T, write: proc(b: ^strings.Builder, m: ^T, name: string, tj: Tj_From)) -> string {
+device_lib_text :: proc(
+	info: Lib_Info, what, pins: string, f: ^Foster, m: ^$T,
+	write: proc(b: ^strings.Builder, m: ^T, name: string, tj: Tj_From),
+) -> string {
 	b := strings.builder_make(context.temp_allocator)
 	write_lib_header(&b, info, what, pins, f)
 	put_line(&b, ".subckt ", info.name, " ", pins, " params: TJ=25")

@@ -36,7 +36,9 @@ embedded_copy :: proc(dst, src: ^Schematic, allocator := context.allocator) {
 	context.allocator = allocator
 	copies :: proc(dst: ^[dynamic]Embedded_Model, src: []Embedded_Model) {
 		if dst^ == nil do dst^ = make([dynamic]Embedded_Model)
-		for e in src do append(dst, Embedded_Model{strings.clone(e.name), strings.clone(e.from), strings.clone(e.text), e.pinned})
+		for e in src {
+			append(dst, Embedded_Model{strings.clone(e.name), strings.clone(e.from), strings.clone(e.text), e.pinned})
+		}
 	}
 	copies(&dst.embedded, src.embedded[:])
 	copies(&dst.embedded_files, src.embedded_files[:])
@@ -52,7 +54,12 @@ embedded_add_missing :: proc(dst, src: ^Schematic, sim: ^Simulator_Def, base_dir
 	add.embedded = make([dynamic]Embedded_Model, context.temp_allocator)
 	add.embedded_sym = make([dynamic]string, context.temp_allocator)
 	add.embedded_files = make([dynamic]Embedded_Model, context.temp_allocator)
-	for e in src.embedded do if e.from != FROM_BUILTIN && e.from != FROM_DEFAULT && model_find(e.name, e.from if e.pinned else "", local) == nil do append(&add.embedded, e)
+	for e in src.embedded {
+		if e.from != FROM_BUILTIN && e.from != FROM_DEFAULT &&
+				model_find(e.name, e.from if e.pinned else "", local) == nil {
+			append(&add.embedded, e)
+		}
+	}
 	outer: for e in src.embedded_files {
 		for x in dst.embedded_files do if x.name == e.name do continue outer
 		append(&add.embedded_files, e)
@@ -307,7 +314,9 @@ embedded_use_library :: proc(s: ^Schematic, name: string, base_dir: string, lib 
 		append(&switched, strings.clone(name, context.temp_allocator))
 		copies_drop(&s.embedded_files, name)
 		if strings.has_suffix(name, ".lua") {
-			if t, _, ok := lua_folder_file(name, base_dir); ok do append(&switched, ..lua_files_use_folders(s, base_dir, {t}))
+			if t, _, ok := lua_folder_file(name, base_dir); ok {
+				append(&switched, ..lua_files_use_folders(s, base_dir, {t}))
+			}
 		}
 		return switched[:]
 	}
@@ -341,7 +350,9 @@ embedded_use_library :: proc(s: ^Schematic, name: string, base_dir: string, lib 
 			copy_remove(&s.embedded, at)
 			if lua_text(text) do append(&switched, ..lua_files_use_folders(s, base_dir, {text}))
 		}
-		for w in strings.fields(replace_parens(text), context.temp_allocator) do append(&queue, Card_Ref{lower(w), file})
+		for w in strings.fields(replace_parens(text), context.temp_allocator) {
+			append(&queue, Card_Ref{lower(w), file})
+		}
 	}
 	return switched[:]
 }

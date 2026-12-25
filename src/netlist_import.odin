@@ -52,7 +52,11 @@ is_circuit_netlist :: proc(text: string) -> bool {
 	// line ("SDM2U30CSP Spice Model v1.0 …") or a misspelt ".SUBCKET" looks like an element
 	analysis := false
 	for l in lines {
-		if is_analysis_cmd(directive_cmd(lower(l)), {".tran", ".ac", ".dc", ".op", ".noise", ".tf", ".four", ".pz", ".sens", ".disto"}) do analysis = true
+		if is_analysis_cmd(
+			directive_cmd(lower(l)), {".tran", ".ac", ".dc", ".op", ".noise", ".tf", ".four", ".pz", ".sens", ".disto"},
+		) {
+			analysis = true
+		}
 	}
 	if defines_models(lines) && !analysis do return false
 	depth := 0
@@ -118,7 +122,9 @@ netlist_import :: proc(text: string) -> (s: Schematic, warnings: [dynamic]string
 		depth = subckt_depth(depth, l)
 		if len(in_block) > 0 {
 			append(&directives, l)
-			if (in_block == ".subckt" && depth == 0) || (in_block == ".control" && strings.has_prefix(low, ".endc")) do in_block = ""
+			if (in_block == ".subckt" && depth == 0) || (in_block == ".control" && strings.has_prefix(low, ".endc")) {
+				in_block = ""
+			}
 			continue
 		}
 		if l[0] == '*' do continue
@@ -167,7 +173,8 @@ netlist_import :: proc(text: string) -> (s: Schematic, warnings: [dynamic]string
 			p.sym = symbol_find("bi") if len(f) > 3 && strings.has_prefix(lower(f[3]), "i") else symbol_find("bv")
 		case 'e', 'g':
 			// linear only (4 nodes and a gain); POLY / VALUE / TABLE stay netlist lines
-			if len(f) >= 6 && !strings.contains(lower(f[3]), "value") && !strings.contains(lower(f[3]), "poly") && !strings.contains(lower(f[3]), "table") && !strings.contains(f[3], "=") {
+			if len(f) >= 6 && !strings.contains(lower(f[3]), "value") && !strings.contains(lower(f[3]), "poly") &&
+					!strings.contains(lower(f[3]), "table") && !strings.contains(f[3], "=") {
 				p.sym, nn = symbol_find("e" if kind == 'e' else "g"), 4
 			}
 		case 's': p.sym, nn = symbol_find("sw"), 4
@@ -238,7 +245,9 @@ netlist_import :: proc(text: string) -> (s: Schematic, warnings: [dynamic]string
 			// F, H and W name the voltage source whose current controls them: Vspice's parts have
 			// their own (between CP and CN), so the line stays as written, and runs as it is
 			if kind == 'f' || kind == 'h' || kind == 'w' do continue
-			if kind != 'k' do append(&warnings, fmt.tprintf("%s: kept as a netlist line in the directive (no symbol for it)", f[0]))
+			if kind != 'k' {
+				append(&warnings, fmt.tprintf("%s: kept as a netlist line in the directive (no symbol for it)", f[0]))
+			}
 			continue
 		}
 		p.value = rest(t, nn + 1)
@@ -271,7 +280,10 @@ netlist_import :: proc(text: string) -> (s: Schematic, warnings: [dynamic]string
 			row_h = 0
 		}
 		pos := P{snap(x + 48 - sym.lo.x), snap(y + 48 - sym.lo.y)}
-		c := Comp{sym = strings.clone(sym.name), ref = strings.clone(p.ref), value = strings.clone(p.value), pos = pos, attrs = make([dynamic]Attr)}
+		c := Comp{
+			sym = strings.clone(sym.name), ref = strings.clone(p.ref), value = strings.clone(p.value), pos = pos,
+			attrs = make([dynamic]Attr),
+		}
 		lt_instance_params(&c, &warnings) // an LTspice netlist's Rser= Lser= …: the part's ESR, ESL …
 		append(&s.comps, c)
 		for pin, k in sym.pins {
@@ -294,7 +306,10 @@ netlist_import :: proc(text: string) -> (s: Schematic, warnings: [dynamic]string
 		row_h = max(row_h, ch)
 	}
 	if len(directives) > 0 {
-		append(&s.texts, Text{pos = {0, snap(y + row_h + 48)}, text = strings.clone(strings.join(directives[:], "\n", context.temp_allocator)), directive = true})
+		append(&s.texts, Text{
+			pos = {0, snap(y + row_h + 48)},
+			text = strings.clone(strings.join(directives[:], "\n", context.temp_allocator)), directive = true,
+		})
 	}
 	if len(s.comps) == 0 do append(&warnings, "no elements Vspice could draw: everything is in the directive")
 	return s, warnings, ""
@@ -383,7 +398,10 @@ import_transformers :: proc(parts: ^[dynamic]Placed, directives: ^[dynamic]strin
 		pis := make([]int, n, context.temp_allocator)
 		for g, i in group {
 			pis[i] = part_of(parts[:], g)
-			if pis[i] < 0 || parts[pis[i]].sym == nil || parts[pis[i]].sym.name != "ind" || len(strings.fields(parts[pis[i]].value, context.temp_allocator)) != 1 do ok = false
+			if pis[i] < 0 || parts[pis[i]].sym == nil || parts[pis[i]].sym.name != "ind" ||
+					len(strings.fields(parts[pis[i]].value, context.temp_allocator)) != 1 {
+				ok = false
+			}
 		}
 		if !ok do continue
 		for d, di in directives {
@@ -447,7 +465,9 @@ import_transformers :: proc(parts: ^[dynamic]Placed, directives: ^[dynamic]strin
 // w appears in s as a whole name (not part of a longer one: "lt1_p" in "i(lt1_p)", not in "rlt1_p").
 @(private = "file")
 has_word :: proc(s, w: string) -> bool {
-	is_name :: proc(c: u8) -> bool {return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '.'}
+	is_name :: proc(c: u8) -> bool {
+		return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '.'
+	}
 	from := 0
 	for {
 		i := strings.index(s[from:], w)

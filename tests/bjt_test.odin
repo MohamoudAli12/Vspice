@@ -45,14 +45,22 @@ bjt_operating_point_is_what_was_set :: proc(t: ^testing.T) {
 		for ic in ([]f64{1e-6, 1e-4, 1e-2, 0.2}) {
 			for vce in ([]f64{1, 5, 40}) {
 				o := C.bjt_op(&m, &a, .Ic_Vce, ic, vce)
-				testing.expectf(t, abs(o.ic / ic - 1) < 1e-6 && abs(o.vce - vce) < 1e-6, "IC %g VCE %g Tj %g: %v", ic, vce, tj, o)
+				testing.expectf(
+					t, abs(o.ic / ic - 1) < 1e-6 && abs(o.vce - vce) < 1e-6, "IC %g VCE %g Tj %g: %v", ic, vce, tj, o,
+				)
 				// the same point from its base current, and from its base-emitter voltage
 				p, q := C.bjt_op(&m, &a, .Ib_Vce, o.ib, vce), C.bjt_op(&m, &a, .Vbe_Vce, o.vbe, vce)
-				testing.expectf(t, abs(p.ic / ic - 1) < 1e-4 && abs(q.ic / ic - 1) < 1e-4, "IC %g VCE %g Tj %g: %g from IB, %g from VBE", ic, vce, tj, p.ic, q.ic)
+				testing.expectf(
+					t, abs(p.ic / ic - 1) < 1e-4 && abs(q.ic / ic - 1) < 1e-4,
+					"IC %g VCE %g Tj %g: %g from IB, %g from VBE", ic, vce, tj, p.ic, q.ic,
+				)
 			}
 			for gain in ([]f64{5, 10, 20}) {
 				o := C.bjt_op(&m, &a, .Ic_Ib, ic, ic / gain)
-				testing.expectf(t, abs(o.ic / ic - 1) < 1e-6 && abs(o.ib * gain / ic - 1) < 1e-6 && o.vce > 0 && o.vce < 1, "IC %g IC/IB %g Tj %g: %v", ic, gain, tj, o)
+				testing.expectf(
+					t, abs(o.ic / ic - 1) < 1e-6 && abs(o.ib * gain / ic - 1) < 1e-6 && o.vce > 0 && o.vce < 1,
+					"IC %g IC/IB %g Tj %g: %v", ic, gain, tj, o,
+				)
 			}
 		}
 	}
@@ -71,27 +79,42 @@ bjt_fit_finds_a_known_model :: proc(t: ^testing.T) {
 		add_curve(&s, &m, .Vcesat_Ic, ics[2:], cond({.Ic_Ib, 10}, {.Tj, 25}))
 		for tj in ([]f64{25, 125}) do add_curve(&s, &m, .Vbesat_Ic, ics[2:], cond({.Ic_Ib, 10}, {.Tj, tj}))
 		add_curve(&s, &m, .Transfer_B, range_of(0.55, 0.85, 12), cond({.Vce, 1}, {.Tj, 25}))
-		for ib in ([]f64{50e-6, 200e-6, 500e-6}) do add_curve(&s, &m, .Output_B, range_of(0.1, 20, 15), cond({.Ib, ib}, {.Tj, 25}))
+		for ib in ([]f64{50e-6, 200e-6, 500e-6}) {
+			add_curve(&s, &m, .Output_B, range_of(0.1, 20, 15), cond({.Ib, ib}, {.Tj, 25}))
+		}
 		add_curve(&s, &m, .Cob, []f64{0.1, 0.5, 2, 5, 20}, C.no_conds())
 		add_curve(&s, &m, .Cib, []f64{0.1, 0.5, 2, 5}, C.no_conds())
 		add_value(&s, &m, .Ft, cond({.Ic, 1e-2}, {.Vce, 10}))
 		add_value(&s, &m, .Rthja, C.no_conds())
 		append(&s.values, C.Sheet_Value{kind = .Bvcbo, value = column(.Min, 60), cond = cond({.Ic, 1e-5})})
 		append(&s.values, C.Sheet_Value{kind = .Bvceo, value = column(.Min, 40), cond = cond({.Ic, 1e-3})})
-		append(&s.values, C.Sheet_Value{kind = .Ts, value = column(.Max, 200e-9), cond = cond({.Ic, 1e-2}, {.Ib, 1e-3}, {.Ib2, 1e-3})})
+		append(&s.values, C.Sheet_Value{
+			kind = .Ts, value = column(.Max, 200e-9), cond = cond({.Ic, 1e-2}, {.Ib, 1e-3}, {.Ib2, 1e-3}),
+		})
 		res := C.sheet_fit(&s)
 		testing.expectf(t, res.err == "" && res.worst < 5, "%q, worst curve %.2f %% RMS", res.err, res.worst)
 		for v in s.values {
 			x, ok := C.bjt_value_y(&s, v)
-			testing.expectf(t, ok && abs(x / C.value_nominal(v) - 1) < 0.03, "%v: datasheet %g, model %g", v.kind, C.value_nominal(v), x)
+			testing.expectf(
+				t, ok && abs(x / C.value_nominal(v) - 1) < 0.03, "%v: datasheet %g, model %g", v.kind,
+				C.value_nominal(v), x,
+			)
 		}
 		s.fitted = true
 		s2, err := C.sheet_from_edn(C.sheet_to_edn(&s))
 		a, b := C.bjt_of(&s), C.bjt_of(&s2)
-		testing.expectf(t, err == "" && s2.fitted && s2.p_type == pnp && abs(a.bf / b.bf - 1) < 1e-6 && abs(a.avn - b.avn) < 1e-6, "the model kept: %q %v", err, b^)
+		testing.expectf(
+			t, err == "" && s2.fitted && s2.p_type == pnp && abs(a.bf / b.bf - 1) < 1e-6 && abs(a.avn - b.avn) < 1e-6,
+			"the model kept: %q %v", err, b^,
+		)
 		// the library, and the device its import takes it for
 		text := C.sheet_lib_text(&s, "t.edn", nil)
-		for want in ([]string{".subckt TEST C B E params: TJ=25", ".subckt TEST_TH C B E TJ TA", "Bct ei ci I=" if pnp else "Bct ci ei I=", "Bav "}) do testing.expectf(t, strings.contains(text, want), "%s in the library:\n%s", want, text)
+		for want in ([]string{
+			".subckt TEST C B E params: TJ=25", ".subckt TEST_TH C B E TJ TA",
+			"Bct ei ci I=" if pnp else "Bct ci ei I=", "Bav ",
+		}) {
+			testing.expectf(t, strings.contains(text, want), "%s in the library:\n%s", want, text)
+		}
 		e: C.Lib_Entry
 		e.text = strings.clone(text[strings.index(text, ".subckt"):])
 		C.subckt_info(&e, C.split_lines(e.text), 0)
@@ -105,18 +128,30 @@ bjt_fit_finds_a_known_model :: proc(t: ^testing.T) {
 bjt_fit_from_a_table :: proc(t: ^testing.T) {
 	setup()
 	s := C.Datasheet{device = .Bjt, name = "TEST"}
-	append(&s.values, C.Sheet_Value{kind = .Hfe, value = {.Min = 100, .Typ = C.nan(), .Max = 300}, cond = cond({.Ic, 1e-2}, {.Vce, 1})})
+	append(&s.values, C.Sheet_Value{
+		kind = .Hfe, value = {.Min = 100, .Typ = C.nan(), .Max = 300}, cond = cond({.Ic, 1e-2}, {.Vce, 1}),
+	})
 	append(&s.values, C.Sheet_Value{kind = .Hfe, value = column(.Min, 30), cond = cond({.Ic, 0.1}, {.Vce, 1})})
-	append(&s.values, C.Sheet_Value{kind = .Vbesat, value = {.Min = 0.65, .Typ = C.nan(), .Max = 0.85}, cond = cond({.Ic, 1e-2}, {.Ib, 1e-3})})
+	append(&s.values, C.Sheet_Value{
+		kind = .Vbesat, value = {.Min = 0.65, .Typ = C.nan(), .Max = 0.85}, cond = cond({.Ic, 1e-2}, {.Ib, 1e-3}),
+	})
 	res := C.sheet_fit(&s)
 	low, _ := C.bjt_value_y(&s, s.values[0])
 	high, _ := C.bjt_value_y(&s, s.values[1])
-	testing.expectf(t, res.err == "" && abs(low - 200) < 10 && abs(high - 60) < 5, "%q: hFE %g at 10 mA, %g at 100 mA", res.err, low, high)
+	testing.expectf(
+		t, res.err == "" && abs(low - 200) < 10 && abs(high - 60) < 5, "%q: hFE %g at 10 mA, %g at 100 mA", res.err,
+		low, high,
+	)
 	m := C.bjt_of(&s)
 	testing.expectf(t, m.vaf == 0 && m.bc.cjo == 0 && m.tf == 0 && m.bc.bv == 0 && m.nth == 0, "made up: %v", m^)
 	all := strings.join(res.left[:], "; ", context.temp_allocator)
-	for want in ([]string{"Early effect", "fT", "breakdown", "collector-base capacitance", "storage time"}) do testing.expectf(t, strings.contains(all, want), "%s not named as left out: %s", want, all)
+	for want in ([]string{"Early effect", "fT", "breakdown", "collector-base capacitance", "storage time"}) {
+		testing.expectf(t, strings.contains(all, want), "%s not named as left out: %s", want, all)
+	}
 	// no base-emitter voltage: no model
 	ordered_remove(&s.values, 2)
-	testing.expect(t, strings.contains(C.sheet_fit(&s).err, "needs the datasheet's current gain"), "a model without a base-emitter voltage")
+	testing.expect(
+		t, strings.contains(C.sheet_fit(&s).err, "needs the datasheet's current gain"),
+		"a model without a base-emitter voltage",
+	)
 }

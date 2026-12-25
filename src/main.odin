@@ -28,7 +28,10 @@ import "core:time"
 // digits and dashes as numbers, the "v" keeps it a string. It is stripped here.
 @(private = "file")
 VSPICE_VERSION_RAW :: #config(VSPICE_VERSION, "vdev")
-#assert(len(VSPICE_VERSION_RAW) > 1 && VSPICE_VERSION_RAW[0] == 'v', "pass the version with a leading v: -define:VSPICE_VERSION=v<version>")
+#assert(
+	len(VSPICE_VERSION_RAW) > 1 && VSPICE_VERSION_RAW[0] == 'v',
+	"pass the version with a leading v: -define:VSPICE_VERSION=v<version>",
+)
 VSPICE_VERSION :: VSPICE_VERSION_RAW[1:]
 
 HELP :: `Vspice – schematic editor and waveform viewer for ngspice, Xyce and VACASK
@@ -98,7 +101,9 @@ startup_tick: time.Tick // the last step's end
 // How long each step of the start took, in the debug log.
 startup_step :: proc(what: string) {
 	now := time.tick_now()
-	if startup_tick != {} do log.debugf("start: %s %.1f ms", what, time.duration_milliseconds(time.tick_diff(startup_tick, now)))
+	if startup_tick != {} {
+		log.debugf("start: %s %.1f ms", what, time.duration_milliseconds(time.tick_diff(startup_tick, now)))
+	}
 	startup_tick = now
 }
 
@@ -179,7 +184,10 @@ main :: proc() {
 	log_install_crash_handlers()
 	defer log_shutdown()
 	if len(log_err) > 0 do log.warn(log_err)
-	log.debugf("vspice %s (%s/%s), log level %s, log file %s", VSPICE_VERSION, ODIN_OS, ODIN_ARCH, level_name(log_level()), log_file_path())
+	log.debugf(
+		"vspice %s (%s/%s), log level %s, log file %s", VSPICE_VERSION, ODIN_OS, ODIN_ARCH, level_name(log_level()),
+		log_file_path(),
+	)
 	log.debugf("arguments: %v", rest)
 	if len(rest) > 0 && rest[0] == "--waves" {
 		// the waveform viewer, a process of its own (wave_link.odin)
@@ -202,7 +210,9 @@ main :: proc() {
 	}
 	if len(rest) > 0 && cli_main(rest) do return
 	// a mistyped command: an error, not a window (which a script would wait for)
-	if len(rest) > 0 && strings.has_prefix(rest[0], "--") && !file_exists(rest[0]) do cli_usage(tcat("unknown command ", rest[0], " (vspice --help lists them)"))
+	if len(rest) > 0 && strings.has_prefix(rest[0], "--") && !file_exists(rest[0]) {
+		cli_usage(tcat("unknown command ", rest[0], " (vspice --help lists them)"))
+	}
 	load_settings()
 	gui_main(rest[:])
 }

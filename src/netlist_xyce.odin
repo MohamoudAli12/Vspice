@@ -46,7 +46,8 @@ xyce_fixups :: proc(text: string) -> string {
 		t := l
 		if strings.has_prefix(t, "+") && len(lines) > 0 {
 			prev := lower(strings.trim_left_space(lines[len(lines) - 1]))
-			if strings.has_prefix(prev, ".model") || strings.has_prefix(prev, ".option") || xyce_is_table(prev) || xyce_is_poly(prev) {
+			if strings.has_prefix(prev, ".model") || strings.has_prefix(prev, ".option") || xyce_is_table(prev) ||
+					xyce_is_poly(prev) {
 				lines[len(lines) - 1] = tcat(lines[len(lines) - 1], " ", t[1:])
 				continue
 			}
@@ -89,13 +90,22 @@ xyce_fixups :: proc(text: string) -> string {
 		// without a line search and the operating point is not found (Microchip's MCP6021)
 		if !fx.own_nonlin {
 			cut := strings.last_index(lower(out), "\n.end")
-			if cut >= 0 do out = tcat(out[:cut], "\n* the clamps of translated TABLE sources: a line search for the operating point\n.options nonlin searchmethod=1", out[cut:])
+			if cut >= 0 {
+				out = tcat(
+					out[:cut],
+					"\n* the clamps of translated TABLE sources: a line search for the operating point\n" +
+					".options nonlin searchmethod=1",
+					out[cut:],
+				)
+			}
 		}
 	}
 	// Xyce sizes its time steps by the local truncation error, which collapses at the
 	// abrupt edges of ideal switches ("time step too small"); ERROPTION=1 steps by the
 	// solver's convergence instead (and the .tran step / breakpoints), as ngspice manages them.
-	if fx.switches && !fx.own_timeint do out = xyce_option_add(out, "timeint", "erroption=1", "ideal switches: time steps by convergence")
+	if fx.switches && !fx.own_timeint {
+		out = xyce_option_add(out, "timeint", "erroption=1", "ideal switches: time steps by convergence")
+	}
 	// PSpice's logic gates are IF() sources that jump from 0 to 1 (TI's LMR50410: "E_ABMGATE1
 	// YINT1 0 VALUE {IF(V(A) > 0.5, 1, 0)}" before an RC): Xyce cannot step over a jump that
 	// depends on the solution and stops ("time step too small"). SMOOTHBSRC, Xyce's answer to
@@ -113,21 +123,35 @@ xyce_fixups :: proc(text: string) -> string {
 	// latch in the LMR33620C from -2.6 V through -0.3 to +0.47 V: a fault that never was.
 	if fx.abm_if {
 		low := lower(out)
-		if !strings.contains(low, "smoothbsrc") do out = xyce_option_add(out, "device", "smoothbsrc=1", "IF() sources (logic gates): their jumps smoothed")
+		if !strings.contains(low, "smoothbsrc") {
+			out = xyce_option_add(out, "device", "smoothbsrc=1", "IF() sources (logic gates): their jumps smoothed")
+		}
 		// (the netlist's own win: ".options method=trap" has become a timeint option here)
 		own := strings.builder_make(context.temp_allocator)
 		for l in split_lines(low) do if strings.has_prefix(l, ".options timeint") do strings.write_string(&own, l)
 		own_method := strings.contains(strings.to_string(own), "method=")
-		if !fx.own_timeint do for kv in ([?]string{"abstol=1e-2", "maskivars=1", "newlte=3", "maxord=1", "method=gear"}) {
+		if !fx.own_timeint do for kv in ([?]string{
+			"abstol=1e-2", "maskivars=1", "newlte=3", "maxord=1", "method=gear",
+		}) {
 			if own_method && kv == "maxord=1" do continue
-			if !strings.contains(strings.to_string(own), kv[:strings.index_byte(kv, '=') + 1]) do out = xyce_option_add(out, "timeint", kv, "IF() sources: Gear's method, and each signal's error against itself, so that no pulse is stepped over")
+			if !strings.contains(strings.to_string(own), kv[:strings.index_byte(kv, '=') + 1]) {
+				out = xyce_option_add(
+					out, "timeint", kv,
+					"IF() sources: Gear's method, and each signal's error against itself, so that no pulse is " +
+					"stepped over",
+				)
+			}
 		}
 		out = tran_steps_set(out, IF_STEP)
 	}
 	// A device with its junction temperature a node (thermal.odin): its power, the product of a
 	// voltage and a current, in watts beside microvolts. Xyce's solver stops short at switching
 	// edges ("time step too small") with its tolerance for the currents, 1e-6.
-	if fx.self_heating && !strings.contains(lower(out), ".options nonlin-tran") do out = xyce_option_add(out, "nonlin-tran", "abstol=3e-5", "self-heating models: the solver's tolerance at fast edges")
+	if fx.self_heating && !strings.contains(lower(out), ".options nonlin-tran") {
+		out = xyce_option_add(
+			out, "nonlin-tran", "abstol=3e-5", "self-heating models: the solver's tolerance at fast edges",
+		)
+	}
 	return out
 }
 
@@ -172,7 +196,10 @@ xyce_poly :: proc(l: string) -> string {
 		for len(out) <= at do append(&out, "0")
 		out[at] = p.coef[k + 1]
 	}
-	return fmt.tprintf("%s %s %s POLY(%d) %s %s", f[0], f[1], f[2], p.dims, strings.join(p.ctrl, " ", context.temp_allocator), strings.join(out[:], " ", context.temp_allocator))
+	return fmt.tprintf(
+		"%s %s %s POLY(%d) %s %s", f[0], f[1], f[2], p.dims, strings.join(p.ctrl, " ", context.temp_allocator),
+		strings.join(out[:], " ", context.temp_allocator),
+	)
 }
 
 // An E or G source with PSpice's TABLE: "G1 a b TABLE {V(c,d)} ((x1,y1)(x2,y2)…)".
@@ -211,7 +238,9 @@ xyce_table :: proc(l: string) -> (out: string, ok: bool) {
 	}
 	b := strings.builder_make(context.temp_allocator)
 	fmt.sbprintf(&b, "B%s %s %s %s={{%.9g", f[0], f[1], f[2], "V" if lower(f[0])[0] == 'e' else "I", ys[0])
-	for c in table_corners(xs, ys) do fmt.sbprintf(&b, " + %.9g*vspice_ramp((%s)-(%.9g),%.9g)", c.dslope, expr, c.x, c.e)
+	for c in table_corners(xs, ys) {
+		fmt.sbprintf(&b, " + %.9g*vspice_ramp((%s)-(%.9g),%.9g)", c.dslope, expr, c.x, c.e)
+	}
 	strings.write_string(&b, "}")
 	return strings.to_string(b), true
 }
@@ -420,7 +449,12 @@ xyce_options :: proc(l: string, fx: ^Xyce_Fix) -> string {
 		w := lower(f[1])
 		if w == "timeint" do fx.own_timeint = true
 		if w == "nonlin" do fx.own_nonlin = true
-		for pk in ([?]string{"timeint", "device", "nonlin", "nonlin-tran", "nonlin-hb", "linsol", "linsol-hb", "output", "restart", "hbint", "parser", "measure", "sensitivity", "diagnostic"}) do if w == pk do return l
+		for pk in ([?]string{
+			"timeint", "device", "nonlin", "nonlin-tran", "nonlin-hb", "linsol", "linsol-hb", "output", "restart",
+			"hbint", "parser", "measure", "sensitivity", "diagnostic",
+		}) {
+			if w == pk do return l
+		}
 	}
 	keys, vals, flags := card_params(f, 1)
 	timeint := make([dynamic]string, context.temp_allocator)
@@ -436,9 +470,15 @@ xyce_options :: proc(l: string, fx: ^Xyce_Fix) -> string {
 	}
 	append(&dropped, ..flags[:]) // such as savecurrents
 	b := strings.builder_make(context.temp_allocator)
-	if len(timeint) > 0 do fmt.sbprintf(&b, ".options timeint %s\n", strings.join(timeint[:], " ", context.temp_allocator))
+	if len(timeint) > 0 {
+		fmt.sbprintf(&b, ".options timeint %s\n", strings.join(timeint[:], " ", context.temp_allocator))
+	}
 	if len(device) > 0 do fmt.sbprintf(&b, ".options device %s\n", strings.join(device[:], " ", context.temp_allocator))
-	if len(dropped) > 0 do fmt.sbprintf(&b, "* ngspice options Xyce does not have: %s\n", strings.join(dropped[:], " ", context.temp_allocator))
+	if len(dropped) > 0 {
+		fmt.sbprintf(
+			&b, "* ngspice options Xyce does not have: %s\n", strings.join(dropped[:], " ", context.temp_allocator),
+		)
+	}
 	return strings.trim_right(strings.to_string(b), "\n")
 }
 
@@ -517,13 +557,21 @@ xyce_analyses :: proc(nl: ^Netlist, b: ^strings.Builder, s: ^Schematic, sim: ^Si
 	// of several analyses the first of these, the others comments (Xyce runs the last one, and
 	// writes no results when the .print line is for another; an .op goes with any)
 	runs := ""
-	for a in ([?]string{".noise", ".tran", ".dc", ".ac"}) do for l in dl do if len(runs) == 0 && directive_cmd(l) == a do runs = a
+	for a in ([?]string{".noise", ".tran", ".dc", ".ac"}) {
+		for l in dl do if len(runs) == 0 && directive_cmd(l) == a do runs = a
+	}
 	for l in nl.meas_lines do if strings.has_prefix(l, FOUR_CARD) {
 		xyce_tran_ceiling(b)
 		break
 	}
-	if left_out := cards_commented(b, {".noise", ".tran", ".dc", ".ac"}, runs, "not run: Xyce runs one analysis per netlist"); len(left_out) > 0 {
-		append(&nl.warnings, fmt.tprintf("Xyce runs only the %s analysis of this schematic: \"%s\" is not run (use ngspice or VACASK to run them together)", runs, strings.join(left_out, "\", \"", context.temp_allocator)))
+	if left_out := cards_commented(
+		b, {".noise", ".tran", ".dc", ".ac"}, runs, "not run: Xyce runs one analysis per netlist",
+	); len(left_out) > 0 {
+		append(&nl.warnings, fmt.tprintf(
+			"Xyce runs only the %s analysis of this schematic: \"%s\" is not run (use ngspice or VACASK to run them " +
+			"together)",
+			runs, strings.join(left_out, "\", \"", context.temp_allocator),
+		))
 	}
 	noise, others := false, 0
 	for l in dl {
@@ -534,7 +582,11 @@ xyce_analyses :: proc(nl: ^Netlist, b: ^strings.Builder, s: ^Schematic, sim: ^Si
 			open := strings.index_byte(low, '(')
 			close := strings.index_byte(low, ')')
 			if open >= 0 && close > open && strings.contains(low[open:close], ",") {
-				append(&nl.errors, tcat(".noise \"", strings.trim_space(strings.trim_space(l)[len(".noise"):]), "\": Xyce does not accept a reference node in the output. Correct: .noise V(out) V1 dec 10 10 1Meg (or run V(out,ref) on ngspice)"))
+				append(&nl.errors, tcat(
+					".noise \"", strings.trim_space(strings.trim_space(l)[len(".noise"):]),
+					"\": Xyce does not accept a reference node in the output. Correct: .noise V(out) V1 dec 10 10 " +
+					"1Meg (or run V(out,ref) on ngspice)",
+				))
 			}
 		} else if is_analysis_cmd(directive_cmd(low), {".tran", ".ac", ".dc", ".op"}) do others += 1
 	}
@@ -548,12 +600,20 @@ xyce_analyses :: proc(nl: ^Netlist, b: ^strings.Builder, s: ^Schematic, sim: ^Si
 		nl.xyce_print_raw = true
 		// the schematic's own .print lines: Xyce stops at a second .print to the same file
 		// ("multiple print statements to this file with differing …")
-		if dropped := cards_commented(b, {".print"}, "", "left out: Vspice writes the results itself"); len(dropped) > 0 {
-			append(&nl.warnings, tcat("Xyce: \"", strings.join(dropped, "\", \"", context.temp_allocator), PRINT_LEFT_OUT))
+		if dropped := cards_commented(
+			b, {".print"}, "", "left out: Vspice writes the results itself",
+		); len(dropped) > 0 {
+			append(
+				&nl.warnings, tcat("Xyce: \"", strings.join(dropped, "\", \"", context.temp_allocator), PRINT_LEFT_OUT),
+			)
 		}
 		// .save V(out) I(L1): those (Xyce's .SAVE is something else: the operating point to a file)
 		if sl := save_list(dl); sl.given && !sl.all {
-			if len(sl.other) > 0 do append(&nl.warnings, tcat("Xyce: .save ", strings.join(sl.other[:], " ", context.temp_allocator), " is ngspice's: not saved"))
+			if len(sl.other) > 0 {
+				append(&nl.warnings, tcat(
+					"Xyce: .save ", strings.join(sl.other[:], " ", context.temp_allocator), " is ngspice's: not saved",
+				))
+			}
 			fmt.sbprintf(b, ".print %s format=raw", analysis)
 			elements := spice_elements(strings.to_string(b^))
 			for sg in sl.signals {
@@ -572,7 +632,11 @@ xyce_analyses :: proc(nl: ^Netlist, b: ^strings.Builder, s: ^Schematic, sim: ^Si
 			sym := symbol_find(c.sym)
 			if sym == nil || sym.kind != .Part || comp_subckt(&c, sym, nl.local) != nil do continue
 			if len(c.ref) == 0 || !strings.contains_rune("QqMmJj", rune(c.ref[0])) do continue
-			for pd in sym.pins do if len(pd.cur) > 0 && len(pd.element) == 0 do fmt.sbprintf(b, " I%s(%s)", strings.to_upper(pd.cur, context.temp_allocator), c.ref)
+			for pd in sym.pins {
+				if len(pd.cur) > 0 && len(pd.element) == 0 {
+					fmt.sbprintf(b, " I%s(%s)", strings.to_upper(pd.cur, context.temp_allocator), c.ref)
+				}
+			}
 		}
 		strings.write_byte(b, '\n')
 	}
@@ -693,7 +757,9 @@ source_args_read :: proc(l: string, pwl: ^bool) -> string {
 	if k := strings.index(low[at:], "sin"); k >= 0 {
 		// LTspice's and ngspice's SINE: Xyce knows it as SIN ("Invalid DC value \"SINE\"")
 		e := at + k + 3
-		if e < len(low) && e + 1 < len(l) && low[e] == 'e' && (l[e + 1] == '(' || l[e + 1] == ' ' || l[e + 1] == '\t') && (at + k == 0 || !is_ident_char(l[at + k - 1])) {
+		if e < len(low) && e + 1 < len(l) && low[e] == 'e' &&
+				(l[e + 1] == '(' || l[e + 1] == ' ' || l[e + 1] == '\t') &&
+				(at + k == 0 || !is_ident_char(l[at + k - 1])) {
 			return source_args_read(tcat(l[:e], l[e + 1:]), pwl)
 		}
 		o := strings.index_byte(l[at + k:len(low)], '(')

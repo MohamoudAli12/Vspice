@@ -57,13 +57,18 @@ import_clashes :: proc(entries: []Lib_Entry, dst: string) -> [dynamic]string {
 // The clashes as the import's message says them ("" for none).
 import_clashes_text :: proc(res: ^Import_Result) -> string {
 	if len(res.clashes) == 0 do return ""
-	return tcat("also in another library: ", strings.join(res.clashes[:], ", ", context.temp_allocator), " – both are kept; a part uses the one picked in Choose model… (the file column)")
+	return tcat(
+		"also in another library: ", strings.join(res.clashes[:], ", ", context.temp_allocator),
+		" – both are kept; a part uses the one picked in Choose model… (the file column)",
+	)
 }
 
 // Where an import puts its copy: models/<name>.lib ("DMT10H003SPSWQ.spice.txt" → DMT10H003SPSWQ.lib);
 // a device's file, models/<name>.va or .lua.
 import_dest :: proc(src: string) -> string {
-	if k := device_kind_of_file(src); k != nil do return path_join(user_models_dir(), tcat(stem_name(src), ".", k.exts[0]))
+	if k := device_kind_of_file(src); k != nil {
+		return path_join(user_models_dir(), tcat(stem_name(src), ".", k.exts[0]))
+	}
 	// without its model-file extensions: "Zener Diodes.spice.txt" is "Zener Diodes.lib", and
 	// a dot in the name stays ("Schottky (Less than .5A).spice.txt")
 	stem := base_name(src)
@@ -81,7 +86,9 @@ import_dest :: proc(src: string) -> string {
 // Why a model file is no SPICE text at all ("" when it is): an encrypted library
 // ("<Encrypted Library>" and binary after it), or any other binary file.
 unreadable_library :: proc(text: string) -> string {
-	if strings.has_prefix(text, "<Encrypted Library>") do return " is an encrypted library (\"<Encrypted Library>\"): no simulator here can read it"
+	if strings.has_prefix(text, "<Encrypted Library>") {
+		return " is an encrypted library (\"<Encrypted Library>\"): no simulator here can read it"
+	}
 	// a text file has no NUL and few control bytes in its first few kB
 	odd := 0
 	n := min(len(text), 4096)
@@ -112,12 +119,15 @@ Faults_Choice :: enum u8 {Leave_Out, Repair, As_Is}
 
 // One file of many: checked as an import of it alone is, then imported into the batch. why:
 // the reason it was left out ("" when imported).
-import_one_of_many :: proc(file: string, faults: Faults_Choice, batch: ^Import_Batch) -> (res: Import_Result, why: string) {
+import_one_of_many :: proc(
+	file: string, faults: Faults_Choice, batch: ^Import_Batch,
+) -> (res: Import_Result, why: string) {
 	text, ok := read_text(file, context.temp_allocator)
 	switch {
 	case !ok: return res, "cannot read it"
 	case len(unreadable_library(text)) > 0: return res, strings.trim_left(unreadable_library(text), " ")
-	case !device_file(file, text) && is_circuit_netlist(cr_only_lines(text)): return res, "a circuit, not a model library"
+	case !device_file(file, text) && is_circuit_netlist(cr_only_lines(text)):
+		return res, "a circuit, not a model library"
 	}
 	if faults == .Leave_Out && !device_file(file, text) {
 		if _, rep := model_repair(cr_only_lines(text), import_dest(file)); len(rep.fixes) > 0 {
@@ -200,7 +210,9 @@ import_model_file :: proc(src: string, repair := false, batch: ^Import_Batch = n
 // The symbols of an imported file's subcircuits or Verilog-A modules (entries), into
 // symbols/imported.edn or the batch; res gets their names and the file's models.
 @(private = "file")
-import_symbols :: proc(res: ^Import_Result, entries: []Lib_Entry, text, dst, prefix: string, batch: ^Import_Batch) -> bool {
+import_symbols :: proc(
+	res: ^Import_Result, entries: []Lib_Entry, text, dst, prefix: string, batch: ^Import_Batch,
+) -> bool {
 	stem := stem_name(dst)
 	// symbols for the subcircuits, except the building blocks of other parts (subckts_not_parts:
 	// the stages of a vendor op-amp model, and the blocks a vendor's file has and its part does
@@ -231,7 +243,9 @@ import_symbols :: proc(res: ^Import_Result, entries: []Lib_Entry, text, dst, pre
 		if called[e.name] || strings.has_prefix(e.name, "$") || strings.contains(lower(e.text), "cdnenc") {
 			// a symbol of its name taken out only when an import of this file made it: another
 			// library's part may have the name (CSD17559Q5's part CGS, a building block elsewhere)
-			if old := symbol_find_index(name); old != nil && strings.has_suffix(old.desc, tcat("(", stem, ")")) do append(&helpers, name)
+			if old := symbol_find_index(name); old != nil && strings.has_suffix(old.desc, tcat("(", stem, ")")) {
+				append(&helpers, name)
+			}
 			continue
 		}
 		append(&res.symbols, name)
@@ -255,7 +269,9 @@ import_symbols :: proc(res: ^Import_Result, entries: []Lib_Entry, text, dst, pre
 	in_file := make(map[string]bool, context.temp_allocator)
 	for &e in entries do if entry_has_ports(&e) do in_file[lower(entry_display_name(&e))] = true
 	for &sy in symbols {
-		if in_file[lower(sy.name)] || sy.category != "Imported" || !strings.has_suffix(sy.desc, tcat("(", stem, ")")) do continue
+		if in_file[lower(sy.name)] || sy.category != "Imported" || !strings.has_suffix(sy.desc, tcat("(", stem, ")")) {
+			continue
+		}
 		if !slice.contains(helpers[:], sy.name) do append(&helpers, sy.name)
 	}
 	if batch != nil {
@@ -282,17 +298,25 @@ import_symbols :: proc(res: ^Import_Result, entries: []Lib_Entry, text, dst, pre
 // includes copied in), its modules or blocks (temporary), or why it cannot be imported. A Lua
 // block is trusted, as the import puts it in the user's models folder (all of Lua with
 // :lua-full-access); trust is written out only with a netlist, so a check alone keeps none.
-device_file_check :: proc(src, text: string, kind: ^Device_File_Kind) -> (full: string, entries: []Lib_Entry, message: string) {
+device_file_check :: proc(
+	src, text: string, kind: ^Device_File_Kind,
+) -> (full: string, entries: []Lib_Entry, message: string) {
 	full = text
 	if kind.type == VA_TYPE {
 		missing: []string
 		full, missing = va_inline_includes(text, dir_of(src))
-		if len(missing) > 0 do return full, nil, fmt.tprintf("%s includes %s, not found beside it: put the file(s) there and import again", base_name(src), strings.join(missing, ", ", context.temp_allocator))
+		if len(missing) > 0 {
+			return full, nil, fmt.tprintf(
+				"%s includes %s, not found beside it: put the file(s) there and import again", base_name(src),
+				strings.join(missing, ", ", context.temp_allocator),
+			)
+		}
 	} else if kind.type == LUA_TYPE {
 		lua_trust(text)
 		if ch := lua_check(text, base_name(src)); len(ch.err) > 0 {
 			// the plugin's messages start with the file's name
-			return full, nil, ch.err if strings.has_prefix(ch.err, base_name(src)) else tcat(base_name(src), ": ", ch.err)
+			return full, nil, ch.err if strings.has_prefix(ch.err, base_name(src)) else
+				tcat(base_name(src), ": ", ch.err)
 		}
 	}
 	list := make([dynamic]Lib_Entry, context.temp_allocator)
@@ -321,7 +345,9 @@ models_copy :: proc(src, dst, text, comment: string) -> (written, err: string) {
 // file with the files it includes copied in: the copy stands alone, as VACASK loads it from
 // the netlist), and a symbol for each module or block.
 @(private = "file")
-import_device_text :: proc(src, text: string, kind: ^Device_File_Kind, batch: ^Import_Batch) -> (res: Import_Result, ok: bool) {
+import_device_text :: proc(
+	src, text: string, kind: ^Device_File_Kind, batch: ^Import_Batch,
+) -> (res: Import_Result, ok: bool) {
 	res.symbols = make([dynamic]string, context.temp_allocator)
 	res.models = make([dynamic]string, context.temp_allocator)
 	comment := kind.comment
@@ -359,7 +385,8 @@ untouched_box :: proc(e: ^Lib_Entry, old: ^Symbol, name, stem: string) -> bool {
 	if !same do return false
 	// and a better one is now made (a device's, a self-heating one's, an op-amp's)
 	better := auto_symbol(e, name, stem)
-	return strings.contains(better, ":like") || strings.contains(better, "self-heating") || strings.contains(better, "op-amp subcircuit") || strings.contains(better, "comparator subcircuit")
+	return strings.contains(better, ":like") || strings.contains(better, "self-heating") ||
+		strings.contains(better, "op-amp subcircuit") || strings.contains(better, "comparator subcircuit")
 }
 
 // The EDN of a symbol for a subcircuit.
@@ -400,7 +427,9 @@ auto_symbol :: proc(e: ^Lib_Entry, name, file: string, box_only := false, value 
 	if len(like) == 0 && !box_only {
 		if t, ok := opamp_symbol(e, name, file, value); ok do return t
 	}
-	desc := fmt.tprintf("%s – %s %s (%s)", name, what if len(what) > 0 else fmt.tprintf("%d-pin", len(e.ports)), entry_noun(e), file)
+	desc := fmt.tprintf(
+		"%s – %s %s (%s)", name, what if len(what) > 0 else fmt.tprintf("%d-pin", len(e.ports)), entry_noun(e), file,
+	)
 	b := strings.builder_make(context.temp_allocator)
 	strings.write_string(&b, " {:name ")
 	edn_quote(&b, name)
@@ -426,8 +455,12 @@ auto_symbol :: proc(e: ^Lib_Entry, name, file: string, box_only := false, value 
 		l := lower(p)
 		switch {
 		case strings.contains(l, "out") || l == "o" || l == "q" || l == "y": side[i] = 'r'
-		case strings.has_prefix(l, "vcc") || strings.has_prefix(l, "vdd") || l == "v+" || l == "vp" || l == "vs+" || l == "vpos" || l == "vs": side[i] = 't'
-		case strings.has_prefix(l, "vee") || strings.has_prefix(l, "vss") || l == "v-" || l == "vn" || l == "vs-" || l == "vneg" || l == "gnd" || l == "0": side[i] = 'b'
+		case strings.has_prefix(l, "vcc") || strings.has_prefix(l, "vdd") || l == "v+" || l == "vp" || l == "vs+" ||
+			l == "vpos" || l == "vs":
+			side[i] = 't'
+		case strings.has_prefix(l, "vee") || strings.has_prefix(l, "vss") || l == "v-" || l == "vn" || l == "vs-" ||
+			l == "vneg" || l == "gnd" || l == "0":
+			side[i] = 'b'
 		case: side[i] = 'l'
 		}
 	}
@@ -508,7 +541,10 @@ auto_symbol :: proc(e: ^Lib_Entry, name, file: string, box_only := false, value 
 	strings.write_string(&vline, ") {value}")
 	strings.write_string(&b, "\n  :vacask {:line ")
 	edn_quote(&b, strings.to_string(vline))
-	fmt.sbprintf(&b, "}\n  :ref-at [%d %d] :value-at [%d %d]\n  :graphics [%s]}", w + 8, h + 20, w + 8, h + 40, strings.to_string(gfx))
+	fmt.sbprintf(
+		&b, "}\n  :ref-at [%d %d] :value-at [%d %d]\n  :graphics [%s]}", w + 8, h + 20, w + 8, h + 40,
+		strings.to_string(gfx),
+	)
 	return strings.to_string(b)
 }
 
@@ -545,7 +581,9 @@ opamp_symbol :: proc(e: ^Lib_Entry, name, file: string, value := "") -> (string,
 	edn_quote(&b, fmt.tprintf("%s – %s %s (%s)", name, "comparator" if e.comparator else "op-amp", entry_noun(e), file))
 	strings.write_string(&b, " :category \"Imported\" :prefix \"U\" :editor :text :value ")
 	edn_quote(&b, value if len(value) > 0 else name)
-	strings.write_string(&b, "\n  :pins [{:name \"In-\" :at [-32 48]} {:name \"In+\" :at [-32 80]} {:name \"Out\" :at [32 64]}")
+	strings.write_string(
+		&b, "\n  :pins [{:name \"In-\" :at [-32 48]} {:name \"In+\" :at [-32 80]} {:name \"Out\" :at [32 64]}",
+	)
 	if supplies do strings.write_string(&b, " {:name \"V+\" :at [0 32]} {:name \"V-\" :at [0 96]}")
 	strings.write_string(&b, "]\n  :spice \"X{ref}")
 	for p in pins do fmt.sbprintf(&b, " {{%s}}", p)
@@ -554,11 +592,23 @@ opamp_symbol :: proc(e: ^Lib_Entry, name, file: string, value := "") -> (string,
 	strings.write_string(&b, ") {value}\"}\n")
 	if supplies {
 		strings.write_string(&b, "  :ref-at [36 40] :value-at [36 88]\n")
-		strings.write_string(&b, "  :graphics [[:poly -32 32 32 64 -32 96 :body] [:line -26 48 -18 48] [:line -26 80 -18 80] [:line -22 76 -22 84]\n")
-		strings.write_string(&b, "             [:line 0 32 0 48] [:line 0 96 0 80] [:text 4 36 \"V+\" :size 8] [:text 4 92 \"V-\" :size 8]]}")
+		strings.write_string(
+			&b,
+			"  :graphics [[:poly -32 32 32 64 -32 96 :body] [:line -26 48 -18 48] [:line -26 80 -18 80] [:line -22 " +
+			"76 -22 84]\n",
+		)
+		strings.write_string(
+			&b,
+			"             [:line 0 32 0 48] [:line 0 96 0 80] [:text 4 36 \"V+\" :size 8] [:text 4 92 \"V-\" :size " +
+			"8]]}",
+		)
 	} else {
 		strings.write_string(&b, "  :ref-at [8 28] :value-at [8 104]\n")
-		strings.write_string(&b, "  :graphics [[:poly -32 32 32 64 -32 96 :body] [:line -26 48 -18 48] [:line -26 80 -18 80] [:line -22 76 -22 84]]}")
+		strings.write_string(
+			&b,
+			"  :graphics [[:poly -32 32 32 64 -32 96 :body] [:line -26 48 -18 48] [:line -26 80 -18 80] [:line -22 " +
+			"76 -22 84]]}",
+		)
 	}
 	return strings.to_string(b), true
 }

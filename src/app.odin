@@ -79,7 +79,8 @@ Doc :: struct {
 	quit_unsaved: bool, // quitting: "Don't save" was answered for it
 	disk_retried: bool, // its file could not be read: looked at once more
 	results_seen: i64, // its run folder when its results were last shown
-	file_waves:   string, // its waveform setup as its file has it (opened, saved): a reload takes the file's when it changed
+	// its waveform setup as its file has it (opened, saved): a reload takes the file's when it changed
+	file_waves:   string,
 }
 
 Drag_Kind :: enum u8 {None, Pending, Move, Box, Pan, Comp_Text}
@@ -98,7 +99,10 @@ Drag :: struct {
 
 Dialog_Kind :: enum u8 {
 	None, Open, Open_Results, Save_As, Export_Netlist, Export_CSV, Part_Picker, Part_Edit, Label_Name, Text_Edit,
-	Sim_Command, Axes, Simulator_Pick, Text_View, Shortcuts, Confirm_Close, Message, About, Trace_Edit, Import_Model, Import_Veriloga, Import_Lua, Import_Models, Import_Many, Import_Asc, Import_Netlist, Pick_Program, Appearance, Diagnostics, Import_Repair, Model_Table, Pick_Datasheet, Datasheet_Picture, Datasheet_Save_As, Pdf_Options, Export_Pdf, Config_Update, Confirm,
+	Sim_Command, Axes, Simulator_Pick, Text_View, Shortcuts, Confirm_Close, Message, About, Trace_Edit, Import_Model,
+	Import_Veriloga, Import_Lua, Import_Models, Import_Many, Import_Asc, Import_Netlist, Pick_Program, Appearance,
+	Diagnostics, Import_Repair, Model_Table, Pick_Datasheet, Datasheet_Picture, Datasheet_Save_As, Pdf_Options,
+	Export_Pdf, Config_Update, Confirm,
 }
 
 App :: struct {
@@ -166,7 +170,8 @@ doc_free :: proc(d: ^Doc) {
 	for s in d.undo do delete(s)
 	for s in d.redo do delete(s)
 	delete(d.undo); delete(d.redo)
-	delete(d.path); delete(d.place_sym); delete(d.place_value); delete(d.place_lib); delete(d.place_text); delete(d.drag.base); delete(d.sim_override); delete(d.pdf_path); delete(d.file_waves)
+	delete(d.path); delete(d.place_sym); delete(d.place_value); delete(d.place_lib); delete(d.place_text)
+	delete(d.drag.base); delete(d.sim_override); delete(d.pdf_path); delete(d.file_waves)
 	wave_free(&d.wave)
 	wave_tabs_free(d)
 	free(d)
@@ -254,7 +259,9 @@ open_file :: proc(path: string) -> bool {
 	if results_file(p) do return viewer_open_files({p})
 	// a device's datasheet sheet: the datasheet model editor
 	if file_ext_lower(p) == "edn" {
-		if head, ok := read_text(p, context.temp_allocator); ok && (strings.contains(head[:min(len(head), 400)], ":vspice-datasheet") || strings.contains(head[:min(len(head), 400)], ":vspice-mosfet")) {
+		if head, ok := read_text(p, context.temp_allocator); ok &&
+				(strings.contains(head[:min(len(head), 400)], ":vspice-datasheet") ||
+				strings.contains(head[:min(len(head), 400)], ":vspice-mosfet")) {
 			return dsed_open(p)
 		}
 	}
@@ -295,8 +302,14 @@ open_file :: proc(path: string) -> bool {
 	// copies saved in it that the library here has other versions of: kept (they are what it
 	// was simulated with), but said, so that the part's editor can switch one
 	differ_note := ""
-	if differing := embedded_differing(&d.sch, sch_models(&d.sch, doc_sim(d), dir_of(p)), dir_of(p)); len(differing) > 0 {
-		differ_note = fmt.tprintf("%d saved model(s) or file(s) differ from your library (%s): File › Update models from the library, or a part's editor, switches to the library's version", len(differing), copy_refs_text(differing))
+	if differing := embedded_differing(
+		&d.sch, sch_models(&d.sch, doc_sim(d), dir_of(p)), dir_of(p),
+	); len(differing) > 0 {
+		differ_note = fmt.tprintf(
+			"%d saved model(s) or file(s) differ from your library (%s): File › Update models from the library, or a " +
+			"part's editor, switches to the library's version",
+			len(differing), copy_refs_text(differing),
+		)
 		log.info(differ_note)
 	}
 	if len(warnings) > 0 {
@@ -495,7 +508,11 @@ run_checks :: proc(d: ^Doc) {
 run_status :: proc(r: ^Run) {
 	status(r.message)
 	if len(r.measures) > 0 do status(strings.join(r.measures[:], "  ·  ", context.temp_allocator))
-	if len(r.warnings) > 0 do status(fmt.tprintf("%s – %d warning%s (View › Simulator log)", r.message, len(r.warnings), "" if len(r.warnings) == 1 else "s"))
+	if len(r.warnings) > 0 {
+		status(fmt.tprintf(
+			"%s – %d warning%s (View › Simulator log)", r.message, len(r.warnings), "" if len(r.warnings) == 1 else "s",
+		))
+	}
 }
 
 // Once a frame: the values read in the background go to what shows them.
@@ -526,7 +543,10 @@ on_run_done :: proc(d: ^Doc) {
 		// the simulator's log straight away, Vspice's summary of the error above it (a run
 		// stopped by hand, or one that never started, has no log to show)
 		if len(r.log_text) > 0 && !strings.contains(r.message, "stopped") {
-			show_text(tcat(r.sim_name, " failed – log"), tcat(r.message, "\n\n----- ", r.sim_name, " log -----\n\n", r.log_text))
+			show_text(
+				tcat(r.sim_name, " failed – log"),
+				tcat(r.message, "\n\n----- ", r.sim_name, " log -----\n\n", r.log_text),
+			)
 			return
 		}
 		message(tcat(r.sim_name, " failed"), r.message)
@@ -591,7 +611,10 @@ run_action :: proc(name: string) {
 		updated := make([dynamic]string, context.temp_allocator)
 		for n in differing do for u in embedded_use_library(&d.sch, n.name, base, n.lib) do append(&updated, u)
 		d.dirty = true
-		status(tcat("the library's version of ", strings.join(updated[:], ", ", context.temp_allocator), " (saved in the schematic when you save it)"))
+		status(tcat(
+			"the library's version of ", strings.join(updated[:], ", ", context.temp_allocator),
+			" (saved in the schematic when you save it)",
+		))
 	case "file/save":
 		if t, ok := editor_shown(); ok do editor_def(t.kind).save()
 		else if len(d.path) == 0 do dialog_open(.Save_As)
@@ -690,11 +713,18 @@ run_action :: proc(name: string) {
 		if waves_popped_out(d) do toggle_popout(d)
 		else do app.show_waves = !app.show_waves
 	case "view/parts-sidebar":
-		if !S.parts_sidebar do status("the parts sidebar is off: :parts-sidebar true under :ui in settings.edn (Help › Settings) turns it on")
-		else do pref_put_bool("parts-sidebar", !pref_bool("parts-sidebar", true))
+		if !S.parts_sidebar {
+			status(
+				"the parts sidebar is off: :parts-sidebar true under :ui in settings.edn (Help › Settings) turns it on",
+			)
+		} else do pref_put_bool("parts-sidebar", !pref_bool("parts-sidebar", true))
 	case "view/op-values":
-		if !S.show_op_values do status("the operating point is not written on schematics: :show-op-values true under :schematic in settings.edn (Help › Settings) turns it on")
-		else do pref_put_bool("op-values", !pref_bool("op-values", true))
+		if !S.show_op_values {
+			status(
+				"the operating point is not written on schematics: :show-op-values true under :schematic in " +
+				"settings.edn (Help › Settings) turns it on",
+			)
+		} else do pref_put_bool("op-values", !pref_bool("op-values", true))
 	case "wave/pop-out":
 		if viewer.on {
 			// the viewer of a schematic: back into its window
@@ -865,13 +895,21 @@ recent_labels :: proc() -> []string {
 }
 
 // File › Import ▸
-IMPORT_LABELS :: [?]string{"SPICE model…", "Multiple SPICE models…", "Verilog-A device (.va)…", "Lua block (.lua)…", "-", "LTspice schematic (.asc)…", "SPICE netlist (.cir .net …)…"}
-IMPORT_ACTIONS :: [?]string{"file/import-model", "file/import-models", "file/import-veriloga", "file/import-lua", "", "file/import-asc", "file/import-netlist"}
+IMPORT_LABELS :: [?]string{
+	"SPICE model…", "Multiple SPICE models…", "Verilog-A device (.va)…", "Lua block (.lua)…", "-",
+	"LTspice schematic (.asc)…", "SPICE netlist (.cir .net …)…",
+}
+IMPORT_ACTIONS :: [?]string{
+	"file/import-model", "file/import-models", "file/import-veriloga", "file/import-lua", "", "file/import-asc",
+	"file/import-netlist",
+}
 
 pick_theme :: proc(name: string) {
 	theme_set(name)
 	prefs_save()
-	if len(S.theme) > 0 && S.theme != name do status(tcat("settings.edn sets :ui :theme \"", S.theme, "\" – change it there"), true)
+	if len(S.theme) > 0 && S.theme != name {
+		status(tcat("settings.edn sets :ui :theme \"", S.theme, "\" – change it there"), true)
+	}
 	if viewer.on do viewer_theme_picked(name)
 	else do wave_links_theme(name)
 }
@@ -945,7 +983,9 @@ menu_entries :: proc(name: string) -> []Menu_Entry {
 	sep :: proc(items: ^[dynamic]Menu_Entry) {append(items, Menu_Entry{item = "-"})}
 	// the end of both windows' View menus: the theme, and the scale and text sizes in one dialog
 	view_look :: proc(items: ^[dynamic]Menu_Entry) {
-		append(items, Menu_Entry{item = "Theme\t▸", sub = proc(i: int) {if i < len(themes) do pick_theme(themes[i].name)}})
+		append(
+			items, Menu_Entry{item = "Theme\t▸", sub = proc(i: int) {if i < len(themes) do pick_theme(themes[i].name)}},
+		)
 		act(items, "Appearance (scale, text size)…", "view/appearance")
 	}
 	if viewer.on do switch name {
@@ -962,7 +1002,8 @@ menu_entries :: proc(name: string) -> []Menu_Entry {
 	}
 	switch name {
 	case "File":
-		act(&items, "New", "file/new"); act(&items, "Open…", "file/open"); act(&items, OPEN_RESULTS, "file/open-results")
+		act(&items, "New", "file/new"); act(&items, "Open…", "file/open")
+		act(&items, OPEN_RESULTS, "file/open-results")
 		append(&items, Menu_Entry{item = "Open recent\t▸", sub = proc(i: int) {
 			recent := pref_list("recent")
 			switch {
@@ -979,48 +1020,63 @@ menu_entries :: proc(name: string) -> []Menu_Entry {
 			actions := IMPORT_ACTIONS
 			if i < len(actions) && len(actions[i]) > 0 do run_action(actions[i])
 		}})
-		act(&items, "Update models from the library", "file/update-models"); act(&items, "Model from datasheet…", "model/datasheet")
+		act(&items, "Update models from the library", "file/update-models")
+		act(&items, "Model from datasheet…", "model/datasheet")
 		sep(&items)
 		// (the waveforms' CSV: Waveforms › Export CSV…)
 		act(&items, "Export PDF…", "file/export-pdf"); act(&items, "Export netlist…", "file/export-netlist")
 		sep(&items)
 		act(&items, "Close", "file/close"); act(&items, "Quit", "file/quit")
 	case "Edit":
-		act(&items, "Undo", "edit/undo", enabled = len(d.undo) > 0); act(&items, "Redo", "edit/redo", enabled = len(d.redo) > 0)
+		act(&items, "Undo", "edit/undo", enabled = len(d.undo) > 0)
+		act(&items, "Redo", "edit/redo", enabled = len(d.redo) > 0)
 		sep(&items)
-		act(&items, "Cut", "edit/cut"); act(&items, "Copy", "edit/copy"); act(&items, "Paste", "edit/paste"); act(&items, "Duplicate", "edit/duplicate"); act(&items, "Delete", "edit/delete")
+		act(&items, "Cut", "edit/cut"); act(&items, "Copy", "edit/copy"); act(&items, "Paste", "edit/paste")
+		act(&items, "Duplicate", "edit/duplicate"); act(&items, "Delete", "edit/delete")
 		sep(&items)
 		act(&items, "Select all", "edit/select-all")
 		sep(&items)
 		act(&items, "Rotate", "edit/rotate"); act(&items, "Mirror", "edit/mirror")
 		sep(&items)
-		act(&items, "Properties…", "edit/properties"); act(&items, "Datasheet", "edit/datasheet"); act(&items, "SPICE model", "edit/spice-model")
+		act(&items, "Properties…", "edit/properties"); act(&items, "Datasheet", "edit/datasheet")
+		act(&items, "SPICE model", "edit/spice-model")
 	case "Place":
 		// what goes on the schematic (importing models and files: File › Import)
-		act(&items, "Part…", "place/component"); act(&items, "Wire", "place/wire"); act(&items, "Ground", "place/ground"); act(&items, "Net label…", "place/label")
+		act(&items, "Part…", "place/component"); act(&items, "Wire", "place/wire")
+		act(&items, "Ground", "place/ground"); act(&items, "Net label…", "place/label")
 		sep(&items)
 		act(&items, "SPICE directive…", "place/directive-dialog"); act(&items, "Comment…", "place/comment")
 		sep(&items)
 		act(&items, "New Lua block…", "lua/new"); act(&items, "New symbol…", "symbol/new")
 	case "View":
-		act(&items, "Fit to window", "view/fit"); act(&items, "Zoom in", "view/zoom-in"); act(&items, "Zoom out", "view/zoom-out")
+		act(&items, "Fit to window", "view/fit"); act(&items, "Zoom in", "view/zoom-in")
+		act(&items, "Zoom out", "view/zoom-out")
 		sep(&items)
-		act(&items, "Waveforms", "view/toggle-waves", checked = app.show_waves); act(&items, "Move the waveforms", "view/next-layout")
-		if S.parts_sidebar do act(&items, "Parts sidebar", "view/parts-sidebar", checked = pref_bool("parts-sidebar", true)) // (on in settings.edn)
-		if S.show_op_values do act(&items, "Operating point", "view/op-values", checked = pref_bool("op-values", true)) // (on in settings.edn)
+		act(&items, "Waveforms", "view/toggle-waves", checked = app.show_waves)
+		act(&items, "Move the waveforms", "view/next-layout")
+		// (on in settings.edn)
+		if S.parts_sidebar {
+			act(&items, "Parts sidebar", "view/parts-sidebar", checked = pref_bool("parts-sidebar", true))
+		}
+		// (on in settings.edn)
+		if S.show_op_values do act(&items, "Operating point", "view/op-values", checked = pref_bool("op-values", true))
 		act(&items, "Full screen", "view/full-screen") // (the waveforms in their own window: the Waveforms menu)
 		sep(&items)
 		act(&items, "Netlist", "view/netlist"); act(&items, "Simulator log", "view/log")
 		sep(&items)
 		view_look(&items)
 	case "Simulate":
-		act(&items, "Run", "sim/run"); act(&items, "Stop", "sim/stop", enabled = d.run.state == .Running || raw_busy()); act(&items, "Load last results", "sim/load-results"); act(&items, "Edit simulation command…", "sim/edit-command")
+		act(&items, "Run", "sim/run"); act(&items, "Stop", "sim/stop", enabled = d.run.state == .Running || raw_busy())
+		act(&items, "Load last results", "sim/load-results")
+		act(&items, "Edit simulation command…", "sim/edit-command")
 		sep(&items)
 		act(&items, "Probe", "sim/probe", checked = d.tool == .Probe)
 		sep(&items)
 		cur := doc_sim(d)
 		for sim in S.simulators {
-			other(&items, tcat("✓ " if cur != nil && cur.id == sim.id else "   ", "Simulator: ", sim.name), proc(id: string) {
+			other(&items, tcat(
+				"✓ " if cur != nil && cur.id == sim.id else "   ", "Simulator: ", sim.name,
+			), proc(id: string) {
 				set_str(&doc().sim_override, id)
 				status(tcat("simulator: ", simulator_def(id).name))
 			}, sim.id)
@@ -1044,7 +1100,8 @@ menu_entries :: proc(name: string) -> []Menu_Entry {
 		act(&items, "Logarithmic y axis", "wave/log-y", checked = wp < len(d.wave.panes) && d.wave.panes[wp].log_y)
 		act(&items, "Axes…", "wave/axes")
 		sep(&items)
-		act(&items, "Cursor 1", "wave/cursor1"); act(&items, "Cursor 2", "wave/cursor2"); act(&items, "Marker at the mouse", "wave/marker")
+		act(&items, "Cursor 1", "wave/cursor1"); act(&items, "Cursor 2", "wave/cursor2")
+		act(&items, "Marker at the mouse", "wave/marker")
 		sep(&items)
 		if viewer.linked do act(&items, "Back into the schematic's window", "wave/pop-out")
 		else if !viewer.on do act(&items, "In their own window", "wave/pop-out", checked = waves_popped_out(d))
@@ -1176,7 +1233,9 @@ draw_toolbar :: proc(r: Rect) {
 	b := r_inset(cr, 3)
 	b = {b.x + 4 * ui_scale, b.y, b.w - 8 * ui_scale, b.h}
 	h := b.h
-	tb :: proc(b: ^Rect, id, label, tip: string, enabled := true, selected := false, col: Color = {}, icon := Icon.None) -> bool {
+	tb :: proc(
+		b: ^Rect, id, label, tip: string, enabled := true, selected := false, col: Color = {}, icon := Icon.None,
+	) -> bool {
 		w := max(text_w(label) + 18 + (fs(0.8) + (6 if len(label) > 0 else 0) if icon != .None else 0), b.h)
 		if w > b.w {
 			// no room: neither it nor the items after it (not drawn over each other)
@@ -1198,7 +1257,9 @@ draw_toolbar :: proc(r: Rect) {
 		label := "Hide waveforms" if app.show_waves else "Show waveforms"
 		wr := cut_right(&b, max(text_w("Hide waveforms"), text_w("Show waveforms")) + 18)
 		cut_right(&b, 6)
-		if tool_button("tb.waves", wr, label, true, false, ks("Show / hide the waveform pane", "view/toggle-waves")) do run_action("view/toggle-waves")
+		if tool_button("tb.waves", wr, label, true, false, ks("Show / hide the waveform pane", "view/toggle-waves")) {
+			run_action("view/toggle-waves")
+		}
 	}
 	// the items of :ui :toolbar in settings.edn, in their order
 	for it, n in S.toolbar_items {
@@ -1212,8 +1273,16 @@ draw_toolbar :: proc(r: Rect) {
 			// Vspice's own parts by their letter (R, C, D …), others by their short name
 			short := sym.prefix if len(sym.prefix) > 0 && symbol_is_builtin(sym) else sym.name
 			if sym.kind == .Ground {
-				if tb_part(&b, tcat("tb.p.", it.name), sym, "GND", ks(sym.desc, "place/ground"), d.tool == .Place && d.place_kind == .Ground) do run_action("place/ground")
-			} else if tb_part(&b, tcat("tb.p.", it.name), sym, short, ks(sym.desc, tcat("place/", it.name)), d.tool == .Place && d.place_kind == .Part && d.place_sym == it.name) {
+				if tb_part(
+					&b, tcat("tb.p.", it.name), sym, "GND", ks(sym.desc, "place/ground"),
+					d.tool == .Place && d.place_kind == .Ground,
+				) {
+					run_action("place/ground")
+				}
+			} else if tb_part(
+				&b, tcat("tb.p.", it.name), sym, short, ks(sym.desc, tcat("place/", it.name)),
+				d.tool == .Place && d.place_kind == .Part && d.place_sym == it.name,
+			) {
 				place_symbol(d, sym)
 			}
 		case .Action:
@@ -1221,25 +1290,61 @@ draw_toolbar :: proc(r: Rect) {
 		case .Button:
 			switch it.name {
 			case "new": if tb(&b, "tb.new", "New", ks("New schematic", "file/new")) do run_action("file/new")
-			case "open": if tb(&b, "tb.open", "Open", ks("Open a schematic (.edn or LTspice .asc)", "file/open")) do run_action("file/open")
+			case "open":
+				if tb(&b, "tb.open", "Open", ks("Open a schematic (.edn or LTspice .asc)", "file/open")) {
+					run_action("file/open")
+				}
 			case "save": if tb(&b, "tb.save", "Save", ks("Save", "file/save")) do run_action("file/save")
-			case "undo": if tb(&b, "tb.undo", "Undo", ks("Undo", "edit/undo"), len(d.undo) > 0) do run_action("edit/undo")
-			case "redo": if tb(&b, "tb.redo", "Redo", ks("Redo", "edit/redo"), len(d.redo) > 0) do run_action("edit/redo")
+			case "undo":
+				if tb(&b, "tb.undo", "Undo", ks("Undo", "edit/undo"), len(d.undo) > 0) do run_action("edit/undo")
+			case "redo":
+				if tb(&b, "tb.redo", "Redo", ks("Redo", "edit/redo"), len(d.redo) > 0) do run_action("edit/redo")
 			// the parts as their own symbols, with a short name beside them (as KiPI's toolbar)
-			case "wire": if tb_part(&b, "tb.wire", nil, "Wire", ks("Draw wires", "place/wire"), d.tool == .Wire) do run_action("place/wire")
-			case "ground": if tb_part(&b, "tb.gnd", symbol_find("ground"), "GND", ks("Ground", "place/ground"), d.tool == .Place && d.place_kind == .Ground) do run_action("place/ground")
-			case "label": if tb_part(&b, "tb.label", nil, "Label", ks("Net label", "place/label"), d.tool == .Place && d.place_kind == .Label) do run_action("place/label")
-			case "parts": if tb(&b, "tb.parts", "Parts…", ks("Part picker", "place/component")) do run_action("place/component")
-			case "directive": if tb(&b, "tb.dir", ".op", ks("SPICE directive", "place/directive")) do run_action("place/directive")
-			case "sim-command": if tb(&b, "tb.cmd", "Sim cmd…", ks("Edit the simulation command", "sim/edit-command")) do run_action("sim/edit-command")
-			case "probe": if tb(&b, "tb.probe", "Probe", ks("Probe mode: click a wire for its voltage, a part for its current", "sim/probe"), true, d.tool == .Probe) do run_action("sim/probe")
+			case "wire":
+				if tb_part(&b, "tb.wire", nil, "Wire", ks("Draw wires", "place/wire"), d.tool == .Wire) {
+					run_action("place/wire")
+				}
+			case "ground":
+				if tb_part(
+					&b, "tb.gnd", symbol_find("ground"), "GND", ks("Ground", "place/ground"),
+					d.tool == .Place && d.place_kind == .Ground,
+				) {
+					run_action("place/ground")
+				}
+			case "label":
+				if tb_part(
+					&b, "tb.label", nil, "Label", ks("Net label", "place/label"),
+					d.tool == .Place && d.place_kind == .Label,
+				) {
+					run_action("place/label")
+				}
+			case "parts":
+				if tb(&b, "tb.parts", "Parts…", ks("Part picker", "place/component")) do run_action("place/component")
+			case "directive":
+				if tb(&b, "tb.dir", ".op", ks("SPICE directive", "place/directive")) do run_action("place/directive")
+			case "sim-command":
+				if tb(&b, "tb.cmd", "Sim cmd…", ks("Edit the simulation command", "sim/edit-command")) {
+					run_action("sim/edit-command")
+				}
+			case "probe":
+				if tb(
+					&b, "tb.probe", "Probe",
+					ks("Probe mode: click a wire for its voltage, a part for its current", "sim/probe"), true,
+					d.tool == .Probe,
+				) {
+					run_action("sim/probe")
+				}
 			case "simulator": toolbar_simulator(&b, d, h)
 			case "run":
 				cut_left(&b, 4)
 				if d.run.state == .Running {
-					if tb(&b, "tb.stop", "Stop", ks("Stop the simulation", "sim/stop"), true, false, th.err, .Stop) do run_action("sim/stop")
+					if tb(&b, "tb.stop", "Stop", ks("Stop the simulation", "sim/stop"), true, false, th.err, .Stop) {
+						run_action("sim/stop")
+					}
 				} else {
-					if tb(&b, "tb.run", "Run", ks("Run the simulation", "sim/run"), true, false, th.ok, .Play) do run_action("sim/run")
+					if tb(&b, "tb.run", "Run", ks("Run the simulation", "sim/run"), true, false, th.ok, .Play) {
+						run_action("sim/run")
+					}
 				}
 			}
 		}
@@ -1269,13 +1374,19 @@ toolbar_simulator :: proc(b: ^Rect, d: ^Doc, h: f32) {
 		_, found := find_program(cur.command[0])
 		missing = !found
 	}
-	tip := tcat(cur.name, ": program not found – set its path here") if missing && cur != nil else "Simulators and their programs"
+	tip := tcat(cur.name, ": program not found – set its path here") if missing && cur != nil else
+		"Simulators and their programs"
 	k := action_keys_text("sim/simulator")
 	if len(k) > 0 do tip = tcat(tip, "  (", k, ")")
 	w := max(text_w("" if missing else "…") + 18 + (fs(0.8) + 6 if missing else 0), b.h)
 	r := cut_left(b, w)
 	cut_left(b, 2)
-	if tool_button("tb.simset", r, "" if missing else "…", true, false, tip, th.warn if missing else {}, .Warn if missing else .None) do run_action("sim/simulator")
+	if tool_button(
+		"tb.simset", r, "" if missing else "…", true, false, tip, th.warn if missing else {},
+		.Warn if missing else .None,
+	) {
+		run_action("sim/simulator")
+	}
 }
 
 // A toolbar button that shows a part as its symbol (sym nil: a wire or a net label, drawn
@@ -1295,7 +1406,10 @@ tb_part :: proc(b: ^Rect, id: string, sym: ^Symbol, short, tip: string, selected
 	if sym != nil {
 		e := ext.yx if rot != 0 else ext
 		z := min(ir.w / max(e.x, 0.01), ir.h / max(e.y, 0.01))
-		v := View{r = ir, c = {ir.x + ir.w / 2, ir.y + ir.h / 2}, cam = xform_f({0, 0}, rot, false, (sym.lo + sym.hi) / 2), z = z}
+		v := View{
+			r = ir, c = {ir.x + ir.w / 2, ir.y + ir.h / 2}, cam = xform_f({0, 0}, rot, false, (sym.lo + sym.hi) / 2),
+			z = z,
+		}
 		draw_symbol_gfx(v, sym, {0, 0}, rot, false, col, lw)
 	} else if short == "Wire" {
 		// a wire with a bend and a junction dot
@@ -1328,7 +1442,10 @@ draw_tabs :: proc(r: Rect, strip := true) {
 		title := doc_title(d)
 		sel := i == app.cur && !editor_tab_shown()
 		// on the card: the schematic's colour
-		switch tab_item(tcat("tab.", itoa(d.id)), r, &x, title, sel, d.path if len(d.path) > 0 else "not saved yet", {} if strip else th.s_bg) {
+		switch tab_item(
+			tcat("tab.", itoa(d.id)), r, &x, title, sel, d.path if len(d.path) > 0 else "not saved yet",
+			{} if strip else th.s_bg,
+		) {
 		case .Close:
 			request_close(i)
 			return
@@ -1340,24 +1457,39 @@ draw_tabs :: proc(r: Rect, strip := true) {
 	}
 	draw_editor_tabs(r, &x)
 	if viewer.on {
-		if tool_button("tab.new", {x + 2, r.y + 3, r.h - 3, r.h - 3}, "+", true, false, with_keys(OPEN_RESULTS, "file/open-results")) do run_action("file/open-results")
-	} else if tool_button("tab.new", {x + 2, r.y + 3, r.h - 3, r.h - 3}, "+", true, false, "New schematic") do run_action("file/new")
+		if tool_button(
+			"tab.new", {x + 2, r.y + 3, r.h - 3, r.h - 3}, "+", true, false,
+			with_keys(OPEN_RESULTS, "file/open-results"),
+		) {
+			run_action("file/open-results")
+		}
+	} else if tool_button("tab.new", {x + 2, r.y + 3, r.h - 3, r.h - 3}, "+", true, false, "New schematic") {
+		run_action("file/new")
+	}
 }
 
 tool_hint :: proc(d: ^Doc) -> string {
-	if viewer.on do return "Drag: zoom · middle-drag or Space+drag: pan · wheel: zoom · 1 and 2: cursors · right-click: the pane's menu · F5: read the results again"
+	if viewer.on {
+		return "Drag: zoom · middle-drag or Space+drag: pan · wheel: zoom · 1 and 2: cursors · right-click: the " +
+			"pane's menu · F5: read the results again"
+	}
 	switch d.tool {
 	case .Select:
-		return "Click to select, drag to move (Ctrl+drag detaches wires), drag on empty space to select an area. Drag a part's name or value to move it. Double-click to edit. Letters place parts (R C L D V I Q M …)."
+		return "Click to select, drag to move (Ctrl+drag detaches wires), drag on empty space to select an area. " +
+			"Drag a part's name or value to move it. Double-click to edit. Letters place parts (R C L D V I Q M …)."
 	case .Wire:
-		if d.wire_active do return "Click to add a corner, click a pin or wire to finish. Space flips the corner, right-click or Esc ends the wire."
+		if d.wire_active {
+			return "Click to add a corner, click a pin or wire to finish. Space flips the corner, right-click or Esc " +
+				"ends the wire."
+		}
 		return "Click to start a wire. Wires may run through parts: they connect only at the pins."
 	case .Place:
 		return "Click to place. Ctrl+R rotates, Ctrl+E mirrors, right-click or Esc stops."
 	case .Paste:
 		return "Click to paste. Ctrl+R rotates, Esc cancels."
 	case .Probe:
-		return "Probe: click a wire for its voltage, drag from one wire to another for the difference, click a part for its current (Alt+click: power). Ctrl+click: new pane. Esc stops."
+		return "Probe: click a wire for its voltage, drag from one wire to another for the difference, click a part " +
+			"for its current (Alt+click: power). Ctrl+click: new pane. Esc stops."
 	}
 	return ""
 }
@@ -1513,14 +1645,20 @@ draw_main :: proc(rect: Rect) {
 		fh := min(sch_head.h, fs() + 10)
 		fr := cut_right(&sch_head, text_w("Fit") + 22 * ui_scale)
 		fr = {fr.x, fr.y + (fr.h - fh) / 2, fr.w, fh}
-		if tool_button("sch.fit", fr, "Fit", true, false, with_keys("Fit the schematic in its card", "view/fit")) do run_action("view/fit")
+		if tool_button("sch.fit", fr, "Fit", true, false, with_keys("Fit the schematic in its card", "view/fit")) {
+			run_action("view/fit")
+		}
 		// its parts and simulator, then the tabs in what is left
 		info := schematic_subtitle(d)
 		iw := min(text_w(info, fs(0.85)) + 16 * ui_scale, sch_head.w * 0.35)
-		text_in(cut_right(&sch_head, iw), fit_text(info, iw - 16 * ui_scale, fs(0.85)), th.muted, 2, fs(0.85), 8 * ui_scale)
+		text_in(
+			cut_right(&sch_head, iw), fit_text(info, iw - 16 * ui_scale, fs(0.85)), th.muted, 2, fs(0.85), 8 * ui_scale,
+		)
 		// (draw_tabs starts CARD_GAP in: the first tab close to the badge; a tab is 3 px
 		// shorter than its strip)
-		tabs := Rect{sch_head.x - (CARD_GAP - 2) * ui_scale, sch_head.y - 2 * ui_scale, sch_head.w, sch_head.h + 3 * ui_scale}
+		tabs := Rect{
+			sch_head.x - (CARD_GAP - 2) * ui_scale, sch_head.y - 2 * ui_scale, sch_head.w, sch_head.h + 3 * ui_scale,
+		}
 		push_clip(tabs)
 		draw_tabs(tabs, false)
 		pop_clip()
@@ -1540,7 +1678,12 @@ draw_main :: proc(rect: Rect) {
 		}
 		fill_round(hide_btn, th.bar)
 		stroke_round(hide_btn, th.border)
-		if tool_button("waves.collapse", hide_btn, "", true, false, with_keys("Hide the waveforms", "view/toggle-waves"), {}, glyph) do run_action("view/toggle-waves")
+		if tool_button(
+			"waves.collapse", hide_btn, "", true, false, with_keys("Hide the waveforms", "view/toggle-waves"), {},
+			glyph,
+		) {
+			run_action("view/toggle-waves")
+		}
 	}
 }
 
@@ -1556,7 +1699,10 @@ schematic_subtitle :: proc(d: ^Doc) -> string {
 // made before a run, Waveforms › New waveform tab: shown, to probe into after it.)
 waves_card_shown :: proc(d: ^Doc) -> bool {
 	if !app.show_waves || S.show_waves == .Never || waves_window_up(d) do return false
-	if S.show_waves == .After_Run && len(d.run.plots) == 0 && len(d.wave.panes) <= 1 && wave_trace_count(&d.wave) == 0 && len(d.wave_tabs) == 0 do return false
+	if S.show_waves == .After_Run && len(d.run.plots) == 0 && len(d.wave.panes) <= 1 &&
+			wave_trace_count(&d.wave) == 0 && len(d.wave_tabs) == 0 {
+		return false
+	}
 	return true
 }
 
@@ -1564,7 +1710,9 @@ waves_card_shown :: proc(d: ^Doc) -> bool {
 waves_subtitle :: proc(d: ^Doc) -> string {
 	switch d.run.state {
 	case .Running: return "simulating …"
-	case .Failed: return "stopped" if strings.has_prefix(d.run.message, "stopped") else "the run failed" // (run_stop's: by hand, its timeout)
+	case .Failed:
+		// (run_stop's: by hand, its timeout)
+		return "stopped" if strings.has_prefix(d.run.message, "stopped") else "the run failed"
 	case .Done:
 		n := wave_trace_count(&d.wave)
 		return fmt.tprintf("%d trace%s · %s", n, "" if n == 1 else "s", d.run.sim_name)
@@ -1577,7 +1725,9 @@ waves_subtitle :: proc(d: ^Doc) -> string {
 default_ui_scale :: proc() -> f32 {
 	if env := os.get_env("VSPICE_SCALE", context.temp_allocator); len(env) > 0 {
 		t := strings.trim_suffix(env, "%")
-		if v, ok := strconv.parse_f64(t); ok && v > 0 do return clamp(f32(v / 100 if strings.has_suffix(env, "%") else v), 0.5, 4)
+		if v, ok := strconv.parse_f64(t); ok && v > 0 {
+			return clamp(f32(v / 100 if strings.has_suffix(env, "%") else v), 0.5, 4)
+		}
 	}
 	return auto_ui_scale()
 }
@@ -1611,7 +1761,10 @@ gui_main :: proc(files: []string) {
 	when ODIN_OS == .Windows do flags += {.WINDOW_HIDDEN}
 	else do if viewer.on do flags += {.WINDOW_HIDDEN}
 	rl.SetConfigFlags(flags)
-	log.infof("vspice %s starting (%s/%s, log level %s%s)", VSPICE_VERSION, ODIN_OS, ODIN_ARCH, level_name(log_level()), tcat(", log file ", log_file_path()) if len(log_file_path()) > 0 else "")
+	log.infof(
+		"vspice %s starting (%s/%s, log level %s%s)", VSPICE_VERSION, ODIN_OS, ODIN_ARCH, level_name(log_level()),
+		tcat(", log file ", log_file_path()) if len(log_file_path()) > 0 else "",
+	)
 	rl.SetTraceLogLevel(.INFO) // its INFO lines go to the log at DEBUG (GPU details for the diagnostics)
 	w, h := i32(1400), i32(900)
 	sized := false // a size saved or asked for (else the default, grown to the screen's scale)
@@ -1649,10 +1802,17 @@ gui_main :: proc(files: []string) {
 		if sc := main_window_scale(); !sized && sc > 1 do rl.SetWindowSize(i32(f32(w) * sc), i32(f32(h) * sc))
 	}
 	// the waveform viewer: where its window was last, else beside the schematic's
-	if viewer.on do window_place(main_window(), "wave-window", i32(1100 * default_ui_scale()), i32(700 * default_ui_scale()), viewer.beside)
+	if viewer.on {
+		window_place(
+			main_window(), "wave-window", i32(1100 * default_ui_scale()), i32(700 * default_ui_scale()), viewer.beside,
+		)
+	}
 	rl.SetTargetFPS(i32(S.fps))
 	// the test hooks count frames: no sleeping then
-	idle_init(len(os.get_env("VSPICE_SCREENSHOT", context.temp_allocator)) == 0 && len(os.get_env("VSPICE_ACTIONS", context.temp_allocator)) == 0)
+	idle_init(
+		len(os.get_env("VSPICE_SCREENSHOT", context.temp_allocator)) == 0 &&
+		len(os.get_env("VSPICE_ACTIONS", context.temp_allocator)) == 0,
+	)
 	if !viewer.on && pref_bool("maximized") do rl.MaximizeWindow()
 	when ODIN_OS == .Windows {
 		titlebar_apply_all()
@@ -1692,7 +1852,10 @@ gui_main :: proc(files: []string) {
 	// the first start of a new version: settings, actions, themes the files lack or no longer need
 	if !viewer.on do config_update_check()
 	startup_step("fonts, layout")
-	log.infof("GUI ready: %dx%d window, UI scale %.0f%%, theme %s, %d schematic(s)", rl.GetScreenWidth(), rl.GetScreenHeight(), ui_scale * 100, th.name, len(app.docs))
+	log.infof(
+		"GUI ready: %dx%d window, UI scale %.0f%%, theme %s, %d schematic(s)", rl.GetScreenWidth(),
+		rl.GetScreenHeight(), ui_scale * 100, th.name, len(app.docs),
+	)
 	shot := os.get_env("VSPICE_SCREENSHOT", context.allocator)
 	frames := 0
 	test_actions := os.get_env("VSPICE_ACTIONS", context.allocator)
@@ -1730,7 +1893,9 @@ gui_main :: proc(files: []string) {
 			if rl.IsFileDropped() {
 				files := rl.LoadDroppedFiles()
 				paths := make([dynamic]string, context.temp_allocator)
-				for i in 0 ..< int(files.count) do append(&paths, strings.clone(string(files.paths[i]), context.temp_allocator))
+				for i in 0 ..< int(files.count) {
+					append(&paths, strings.clone(string(files.paths[i]), context.temp_allocator))
+				}
 				rl.UnloadDroppedFiles(files)
 				open_dropped(paths[:])
 			}
@@ -1777,7 +1942,9 @@ gui_main :: proc(files: []string) {
 		ui_end_frame()
 		rl.EndDrawing()
 		// a frame that keeps the window from answering (a click in it can be lost): in the debug log
-		if ms := time.duration_milliseconds(time.tick_since(frame_start)); ms > 100 do log.debugf("frame took %.0f ms", ms)
+		if ms := time.duration_milliseconds(time.tick_since(frame_start)); ms > 100 {
+			log.debugf("frame took %.0f ms", ms)
+		}
 		if viewer.on {
 			if !viewer.shown do startup_step("first frame")
 			viewer_show_when_ready()
@@ -1789,7 +1956,9 @@ gui_main :: proc(files: []string) {
 		if frames == 3 && len(test_actions) > 0 {
 			for a in strings.split(test_actions, ";", context.temp_allocator) {
 				// after a click or typing, an action waits its turn (file/save after an edit)
-				is_event := strings.has_prefix(a, "click:") || strings.has_prefix(a, "dblclick:") || strings.has_prefix(a, "rclick:") || strings.has_prefix(a, "drag:") || strings.has_prefix(a, "type:") || strings.has_prefix(a, "key:") || strings.has_prefix(a, "wait:")
+				is_event := strings.has_prefix(a, "click:") || strings.has_prefix(a, "dblclick:") ||
+					strings.has_prefix(a, "rclick:") || strings.has_prefix(a, "drag:") ||
+					strings.has_prefix(a, "type:") || strings.has_prefix(a, "key:") || strings.has_prefix(a, "wait:")
 				if !is_event && len(test_events) > 0 {
 					append(&test_events, Test_Event{kind = .Action, text = strings.clone(a)})
 					continue
@@ -1834,7 +2003,9 @@ import_model :: proc(d: ^Doc, path: string) {
 	if tok && is_circuit_netlist(text) {
 		// a whole circuit (elements, not only .model / .subckt): open it as a schematic
 		app.import_for = -1
-		if open_file(path) do status(tcat("opened the netlist ", base_name(path), " as a schematic – Save writes it as .edn"))
+		if open_file(path) {
+			status(tcat("opened the netlist ", base_name(path), " as a schematic – Save writes it as .edn"))
+		}
 		return
 	}
 	// encrypted libraries and other binary files: refused, before a repair report of
@@ -1914,7 +2085,9 @@ import_model_apply :: proc(d: ^Doc, path: string, repair: bool) {
 	library_reload()
 	if len(res.module) > 0 {
 		users, bad := lua_module_users(base_name(res.file))
-		msg := fmt.tprintf("imported the Lua module %s → %s: blocks require it as \"%s\"", base_name(path), res.file, res.module)
+		msg := fmt.tprintf(
+			"imported the Lua module %s → %s: blocks require it as \"%s\"", base_name(path), res.file, res.module,
+		)
 		if len(users) > 0 do msg = tcat(msg, "; checked again: ", strings.join(users, ", ", context.temp_allocator))
 		if len(bad) > 0 do msg = tcat(msg, "; ", bad)
 		status(msg, len(bad) > 0)
@@ -1940,12 +2113,16 @@ import_model_apply :: proc(d: ^Doc, path: string, repair: bool) {
 				// the imported file replaces the schematic's copies of the same names
 				replaced := drop_embedded(&d.sch, res.file)
 				dialog_part(d, ci)
-				note := fmt.tprintf("; it replaces %d model(s) saved in the schematic", replaced) if replaced > 0 else ""
+				note := fmt.tprintf("; it replaces %d model(s) saved in the schematic", replaced) if replaced > 0 else
+					""
 				status(tcat(c.ref, " uses ", f, " (", summary, ")", note))
 				return
 			}
 		}
-		message("Import SPICE model", fmt.tprintf("Imported %s, but none of it (%s) fits %s.\nIt is in the part picker, on the Imported tab.", summary, strings.join(names[:], ", ", context.temp_allocator), c.ref))
+		message("Import SPICE model", fmt.tprintf(
+			"Imported %s, but none of it (%s) fits %s.\nIt is in the part picker, on the Imported tab.", summary,
+			strings.join(names[:], ", ", context.temp_allocator), c.ref,
+		))
 		return
 	}
 	app.import_for = -1
@@ -1954,12 +2131,18 @@ import_model_apply :: proc(d: ^Doc, path: string, repair: bool) {
 			place_symbol(d, sym)
 			k := device_kind_of_file(res.file)
 			tab := tcat(parts_tab_name(k.tab) if k != nil else "Imported", " tab")
-			more := fmt.tprintf(" (+%d more in the part picker, %s)", len(res.symbols) - 1, tab) if len(res.symbols) > 1 else ""
+			more := fmt.tprintf(
+				" (+%d more in the part picker, %s)", len(res.symbols) - 1, tab,
+			) if len(res.symbols) > 1 else ""
 			status(tcat("imported ", summary, ": placing ", sym.name, more, " – click to place, Esc to stop"))
 			return
 		}
 	}
-	message("Import SPICE model", fmt.tprintf("Imported %s.\nModels: %s\n\nThey are now offered in the model list of the matching parts (double-click a diode or transistor).", summary, strings.join(res.models[:], ", ", context.temp_allocator)))
+	message("Import SPICE model", fmt.tprintf(
+		"Imported %s.\nModels: %s\n\nThey are now offered in the model list of the matching parts (double-click a " +
+		"diode or transistor).",
+		summary, strings.join(res.models[:], ", ", context.temp_allocator),
+	))
 }
 
 // A test hook of VSPICE_ACTIONS (or a menu action by its name).
@@ -1987,7 +2170,8 @@ test_action :: proc(a: string) {
 	case strings.has_prefix(a, "models:"): // models:Diodes/Zener: a kind's tile of the built-in tab clicked
 		fk := strings.split_n(a[7:], "/", 2, context.temp_allocator)
 		if len(fk) == 2 do model_table_open_place(fk[0], fk[1], "", true)
-	case strings.has_prefix(a, "click:"), strings.has_prefix(a, "dblclick:"), strings.has_prefix(a, "rclick:"), strings.has_prefix(a, "drag:"):
+	case strings.has_prefix(a, "click:"), strings.has_prefix(a, "dblclick:"), strings.has_prefix(a, "rclick:"),
+		strings.has_prefix(a, "drag:"):
 		// a click, double- or right-click at x,y (fractions of the window), or a drag from x,y to
 		// x2,y2, after the run
 		kind := Test_Event_Kind.Click
@@ -2007,7 +2191,8 @@ test_action :: proc(a: string) {
 	case strings.has_prefix(a, "type:"): // type:1N4742: typed into the focused field, in turn with the clicks
 		append(&test_events, Test_Event{kind = .Type, text = strings.clone(a[5:])})
 		if test_ev_frame == -2 do test_ev_frame = -1
-	case strings.has_prefix(a, "key:"): // key:enter, key:. (any key name a shortcut uses): pressed, in turn with the clicks
+	// key:enter, key:. (any key name a shortcut uses): pressed, in turn with the clicks
+	case strings.has_prefix(a, "key:"):
 		ch, ok := parse_chord(a[4:]) // any key name a shortcut can use
 		k := ch.key
 		if ok && !ch.ctrl && !ch.shift && !ch.alt {

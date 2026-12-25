@@ -24,19 +24,25 @@ import "core:strings"
 // and macOS have a program for each; on Linux xdg-open goes by the desktop's choice, and
 // without a desktop (a tiling window manager) that may be none, or a word processor for plain
 // text: nothing seems to happen. So on Linux Vspice looks for a program itself:
-//   a text file: VSPICE_EDITOR, :ui :editor of settings.edn, a text editor with a window (VS Code, Zed, gedit, Kate …), then
-//     $VISUAL, $EDITOR, nvim, vim or nano in a terminal ($TERMINAL, WezTerm, kitty …);
+//   a text file: VSPICE_EDITOR, :ui :editor of settings.edn, a text editor with a window (VS Code,
+//     Zed, gedit, Kate …), then $VISUAL, $EDITOR, nvim, vim or nano in a terminal ($TERMINAL, WezTerm, kitty …);
 //   a folder: a file manager, else a terminal in the folder;
 // and xdg-open when it finds none. "" when a program was started, else why not.
 
 @(private = "file")
-GUI_EDITORS := [?]string{"code", "codium", "zed", "subl", "gnome-text-editor", "gedit", "kate", "kwrite", "mousepad", "xed", "pluma", "featherpad", "geany", "lite-xl"}
+GUI_EDITORS := [?]string{
+	"code", "codium", "zed", "subl", "gnome-text-editor", "gedit", "kate", "kwrite", "mousepad", "xed", "pluma",
+	"featherpad", "geany", "lite-xl",
+}
 @(private = "file")
 TERM_EDITORS := [?]string{"nvim", "vim", "nano", "micro", "helix", "hx", "vi"}
 @(private = "file")
 FILE_MANAGERS := [?]string{"nautilus", "dolphin", "thunar", "nemo", "pcmanfm", "pcmanfm-qt", "caja"}
 @(private = "file")
-TERMINALS := [?]string{"wezterm", "kitty", "alacritty", "foot", "ghostty", "gnome-terminal", "konsole", "xfce4-terminal", "x-terminal-emulator", "xterm"}
+TERMINALS := [?]string{
+	"wezterm", "kitty", "alacritty", "foot", "ghostty", "gnome-terminal", "konsole", "xfce4-terminal",
+	"x-terminal-emulator", "xterm",
+}
 
 @(private = "file")
 start :: proc(cmd: []string) -> bool {
@@ -134,7 +140,9 @@ open_text_file :: proc(path: string) -> string {
 			if p, ok := find_program_now(ed); ok && start({p, path}) do return ""
 		}
 		eds := make([dynamic]string, context.temp_allocator)
-		for v in ([]string{"VISUAL", "EDITOR"}) do if x := os.get_env(v, context.temp_allocator); len(x) > 0 do append(&eds, x)
+		for v in ([]string{"VISUAL", "EDITOR"}) {
+			if x := os.get_env(v, context.temp_allocator); len(x) > 0 do append(&eds, x)
+		}
 		for x in TERM_EDITORS do append(&eds, x)
 		for x in eds {
 			f := strings.fields(x, context.temp_allocator)

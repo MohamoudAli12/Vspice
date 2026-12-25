@@ -271,7 +271,9 @@ parse_quantity :: proc(s, unit: string) -> (f64, bool) {
 	}
 	clean :: proc(s: string) -> string {
 		r := s
-		for a in ([][2]string{{" ", ""}, {"µ", "u"}, {"μ", "u"}, {"°", ""}, {"Ω", "ohm"}, {"ohms", "ohm"}, {"Ohm", "ohm"}}) {
+		for a in ([][2]string{
+			{" ", ""}, {"µ", "u"}, {"μ", "u"}, {"°", ""}, {"Ω", "ohm"}, {"ohms", "ohm"}, {"Ohm", "ohm"},
+		}) {
 			r, _ = strings.replace_all(r, a[0], a[1], context.temp_allocator)
 		}
 		return r
@@ -290,7 +292,12 @@ parse_quantity :: proc(s, unit: string) -> (f64, bool) {
 		syms := []string{sym}
 		if diff && (sym == "K" || sym == "C") do syms = {"K", "C"}
 		for sy in syms {
-			if len(text) < len(sy) || strings.to_lower(text[len(text) - len(sy):], context.temp_allocator) != strings.to_lower(sy, context.temp_allocator) do continue
+			if len(text) < len(sy) ||
+					strings.to_lower(
+						text[len(text) - len(sy):], context.temp_allocator,
+					) != strings.to_lower(sy, context.temp_allocator) {
+				continue
+			}
 			p := text[:len(text) - len(sy)]
 			if mult, n := si_prefix(p, false); n == len(p) do return mult, true
 		}

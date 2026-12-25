@@ -49,14 +49,18 @@ HOOK_EVERY :: 1000
 CHECK_TIME :: 5 * time.Second // of a call in Vspice's check, whose window waits for it
 
 // Names a block may not use: the static check names them with their line before anything runs.
-FORBIDDEN := [?]string{"debug", "package", "load", "loadfile", "dofile", "loadstring", "collectgarbage", "dump", "getfenv", "setfenv", "newproxy", "coroutine"}
+FORBIDDEN := [?]string{
+	"debug", "package", "load", "loadfile", "dofile", "loadstring", "collectgarbage", "dump", "getfenv", "setfenv",
+	"newproxy", "coroutine",
+}
 
 // What a block has of os and io (os.execute, io.popen …: named by the static check).
 OS_ALLOWED := [?]string{"clock", "time", "date", "difftime"}
 IO_ALLOWED := [?]string{"open", "lines"}
 
 // Why, in the static check's messages.
-WHY :: "a block reads files only in the schematic's folder and your models folder, and runs no programs or other code; settings.edn :simulation :lua-full-access lets your own blocks use all of Lua"
+WHY :: "a block reads files only in the schematic's folder and your models folder, and runs no programs or other " +
+	"code; settings.edn :simulation :lua-full-access lets your own blocks use all of Lua"
 
 // What check mode raises for a file that is not there (the check is not where the run is: a
 // data file beside the schematic is not found by Vspice's check, and that is no error).
@@ -153,17 +157,31 @@ sandbox_resolve :: proc(sb: ^Sandbox, path: string) -> (real: string, err: strin
 	if sb.full do return resolve_full(sb, path), "", false
 	cands := make([dynamic]string, context.temp_allocator)
 	if path_is_abs(path) do append(&cands, path)
-	else do for r in sb.roots do if len(r) > 0 do append(&cands, strings.concatenate({r, "/", path}, context.temp_allocator))
+	else {
+		for r in sb.roots {
+			if len(r) > 0 do append(&cands, strings.concatenate({r, "/", path}, context.temp_allocator))
+		}
+	}
 	outside := false
 	for cnd in cands {
 		rp := real_path(cnd)
 		if len(rp) == 0 do continue
 		// (a drive's root ends in "/" itself: "D:/")
-		for r in sb.roots do if len(r) > 0 && (rp == r || strings.has_prefix(rp, strings.concatenate({strings.trim_suffix(r, "/"), "/"}, context.temp_allocator))) do return rp, "", false
+		for r in sb.roots {
+			if len(r) > 0 &&
+					(rp == r ||
+					strings.has_prefix(
+						rp, strings.concatenate({strings.trim_suffix(r, "/"), "/"}, context.temp_allocator),
+					)) {
+				return rp, "", false
+			}
+		}
 		delete(rp)
 		outside = true
 	}
-	if outside do return "", fmt.tprintf("%s is outside the schematic's folder and your models folder (%s)", path, WHY), false
+	if outside {
+		return "", fmt.tprintf("%s is outside the schematic's folder and your models folder (%s)", path, WHY), false
+	}
 	folders := make([dynamic]string, context.temp_allocator)
 	if len(sb.dir) > 0 do append(&folders, sb.dir)
 	if len(sb.lib) > 0 do append(&folders, sb.lib)
@@ -205,7 +223,9 @@ raw_global :: proc(L: ^lua.State, name: cstring) -> lua.Type {
 sb_setmetatable :: proc "c" (L: ^lua.State) -> c.int {
 	context = runtime.default_context()
 	if lua.type(L, 2) == .TABLE {
-		if raw_field(L, 2, "__gc") != .NIL do return raise(L, sb_of(L), "setmetatable: __gc is not available in a Lua block", false)
+		if raw_field(L, 2, "__gc") != .NIL {
+			return raise(L, sb_of(L), "setmetatable: __gc is not available in a Lua block", false)
+		}
 		lua.pop(L, 1)
 	}
 	lua.pushvalue(L, upvalue(1))
@@ -224,7 +244,11 @@ sb_io_open :: proc "c" (L: ^lua.State) -> c.int {
 	sb := sb_of(L)
 	path := string(lua.L_checkstring(L, 1))
 	mode := string(lua.L_optstring(L, 2, "r"))
-	if !sb.full && mode != "r" && mode != "rb" do return raise(L, sb, fmt.tprintf("io.open: a Lua block opens files for reading only (\"r\"), not \"%s\"", mode), false)
+	if !sb.full && mode != "r" && mode != "rb" {
+		return raise(
+			L, sb, fmt.tprintf("io.open: a Lua block opens files for reading only (\"r\"), not \"%s\"", mode), false,
+		)
+	}
 	real, err, missing := sandbox_resolve(sb, path)
 	if len(err) > 0 do return raise(L, sb, err, missing)
 	lua.settop(L, 0)
@@ -260,7 +284,8 @@ sb_require :: proc "c" (L: ^lua.State) -> c.int {
 	context = runtime.default_context()
 	sb := sb_of(L)
 	name := strings.clone(string(lua.L_checkstring(L, 1)), context.temp_allocator)
-	for ch in name do if !(ch == '_' || ch == '.' || (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9')) {
+	for ch in name do if !(ch == '_' || ch == '.' || (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') ||
+			(ch >= '0' && ch <= '9')) {
 		return raise(L, sb, fmt.tprintf("require: \"%s\" is no module name (letters, digits, _ and .)", name), false)
 	}
 	lua.settop(L, 1)
@@ -277,7 +302,9 @@ sb_require :: proc "c" (L: ^lua.State) -> c.int {
 		stand_in := `local msg = ...
 return setmetatable({}, {__index = function() return function() error(msg, 2) end end})`
 		if lua.L_loadbuffer(L, raw_data(stand_in), c.size_t(len(stand_in)), "=require", "t") != .OK do lua.error(L)
-		lua.pushstring(L, strings.clone_to_cstring(tcat(MISSING, "require \"", name, "\": ", err), context.temp_allocator))
+		lua.pushstring(
+			L, strings.clone_to_cstring(tcat(MISSING, "require \"", name, "\": ", err), context.temp_allocator),
+		)
 		lua.call(L, 1, 1)
 		return 1
 	}
@@ -301,12 +328,14 @@ return setmetatable({}, {__index = function() return function() error(msg, 2) en
 // A new sandbox (nil when Lua cannot start). sb must stay where it is while the state lives;
 // its full, check, dir and lib are set before.
 sandbox_init :: proc(sb: ^Sandbox) -> bool {
-	sb.dir, sb.lib, sb.emb = strings.clone(sb.dir), strings.clone(sb.lib), strings.clone(sb.emb) // its own (the caller's may go)
+	// its own (the caller's may go)
+	sb.dir, sb.lib, sb.emb = strings.clone(sb.dir), strings.clone(sb.lib), strings.clone(sb.emb)
 	sb.L = lua.newstate(sb_alloc, sb)
 	if sb.L == nil do return false
 	(^^Sandbox)(lua.getextraspace(sb.L))^ = sb
 	L := sb.L
-	sb.roots = {real_path(sb.emb), real_path(sb.dir), real_path(sb.lib)} // the schematic's copies first (what it was simulated with)
+	// the schematic's copies first (what it was simulated with)
+	sb.roots = {real_path(sb.emb), real_path(sb.dir), real_path(sb.lib)}
 	// vspice = {dir =, lib =}
 	lua.createtable(L, 0, 2)
 	lua.pushstring(L, strings.clone_to_cstring(sb.dir, context.temp_allocator))
@@ -342,7 +371,10 @@ sandbox_init :: proc(sb: ^Sandbox) -> bool {
 	libs := [?]struct {
 		name: cstring,
 		open: lua.CFunction,
-	}{{"_G", lua.open_base}, {"math", lua.open_math}, {"string", lua.open_string}, {"table", lua.open_table}, {"utf8", lua.open_utf8}}
+	}{
+		{"_G", lua.open_base}, {"math", lua.open_math}, {"string", lua.open_string}, {"table", lua.open_table},
+		{"utf8", lua.open_utf8},
+	}
 	for l in libs {
 		lua.L_requiref(L, l.name, l.open, 1)
 		lua.pop(L, 1)
@@ -443,7 +475,11 @@ forbidden_use :: proc(source: string) -> string {
 			i += 1
 		case ch == '_' || (ch | 0x20 >= 'a' && ch | 0x20 <= 'z'):
 			j := i
-			for j < n && (text[j] == '_' || (text[j] | 0x20 >= 'a' && text[j] | 0x20 <= 'z') || (text[j] >= '0' && text[j] <= '9')) do j += 1
+			for j < n &&
+					(text[j] == '_' || (text[j] | 0x20 >= 'a' && text[j] | 0x20 <= 'z') ||
+					(text[j] >= '0' && text[j] <= '9')) {
+				j += 1
+			}
 			w := text[i:j]
 			for f in FORBIDDEN {
 				// a field named so is fine (state.load), except string.dump / s:dump
@@ -459,17 +495,27 @@ forbidden_use :: proc(source: string) -> string {
 					k += 1
 					for k < n && (text[k] == ' ' || text[k] == '\t') do k += 1
 					m := k
-					for k < n && (text[k] == '_' || (text[k] | 0x20 >= 'a' && text[k] | 0x20 <= 'z') || (text[k] >= '0' && text[k] <= '9')) do k += 1
+					for k < n &&
+							(text[k] == '_' || (text[k] | 0x20 >= 'a' && text[k] | 0x20 <= 'z') ||
+							(text[k] >= '0' && text[k] <= '9')) {
+						k += 1
+					}
 					member := text[m:k]
 					ok := false
 					for a in (OS_ALLOWED[:] if w == "os" else IO_ALLOWED[:]) do if a == member do ok = true
-					if !ok do return fmt.tprintf("line %d: %s.%s is not available in a Lua block (%s)", line, w, member, WHY)
+					if !ok {
+						return fmt.tprintf("line %d: %s.%s is not available in a Lua block (%s)", line, w, member, WHY)
+					}
 				}
 			}
 			prev_dot = false
 			i = j
 		case ch >= '0' && ch <= '9':
-			for i < n && (text[i] == '.' || text[i] == '_' || (text[i] | 0x20 >= 'a' && text[i] | 0x20 <= 'z') || (text[i] >= '0' && text[i] <= '9')) do i += 1
+			for i < n &&
+					(text[i] == '.' || text[i] == '_' || (text[i] | 0x20 >= 'a' && text[i] | 0x20 <= 'z') ||
+					(text[i] >= '0' && text[i] <= '9')) {
+				i += 1
+			}
 			prev_dot = false
 		case ch == '.' || ch == ':':
 			// ".." concatenates: the word after it is no field

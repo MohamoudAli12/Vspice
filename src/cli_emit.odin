@@ -125,7 +125,11 @@ em_skey :: proc(k: string) {
 }
 
 em_str :: proc(s: string) {em_sep(); em_quoted(s)}
-em_kw :: proc(s: string) {em_sep(); if out_fmt == .Json do em_quoted(s); else {strings.write_byte(&em.b, ':'); strings.write_string(&em.b, s)}}
+em_kw :: proc(s: string) {
+	em_sep()
+	if out_fmt == .Json do em_quoted(s)
+	else {strings.write_byte(&em.b, ':'); strings.write_string(&em.b, s)}
+}
 em_bool :: proc(v: bool) {em_sep(); strings.write_string(&em.b, "true" if v else "false")}
 em_nil :: proc() {em_sep(); strings.write_string(&em.b, "null" if out_fmt == .Json else "nil")}
 em_int :: proc(v: int) {em_sep(); fmt.sbprintf(&em.b, "%d", v)}

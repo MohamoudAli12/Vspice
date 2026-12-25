@@ -203,7 +203,9 @@ trace_in :: proc(ink: []bool, w, h: int, start: [2]f64, xlo, xhi, ylo, yhi: int)
 		else if okr do slope0 = (cr - y0) / 3
 		else if okl do slope0 = (y0 - cl) / 3
 	}
-	walk :: proc(ink: []bool, w, h, sx: int, y0, slope0: f64, thick, dir, xlo, xhi, ylo, yhi: int, out: ^[dynamic][2]f64) {
+	walk :: proc(
+		ink: []bool, w, h, sx: int, y0, slope0: f64, thick, dir, xlo, xhi, ylo, yhi: int, out: ^[dynamic][2]f64,
+	) {
 		lx, ly := f64(sx), y0
 		slope := slope0
 		gap := 0
@@ -234,12 +236,21 @@ trace_in :: proc(ink: []bool, w, h: int, start: [2]f64, xlo, xhi, ylo, yhi: int)
 			together := false
 			// a run too long to be the line where the line should be: lines merged there (or a
 			// vertical grid line, passed like a gap)
-			for r in runs do if f64(r.b - r.a + 1) > maxlen && pred >= f64(r.a) - f64(thick) - 1 && pred <= f64(r.b) + f64(thick) + 1 do together = true
+			for r in runs {
+				if f64(r.b - r.a + 1) > maxlen && pred >= f64(r.a) - f64(thick) - 1 &&
+						pred <= f64(r.b) + f64(thick) + 1 {
+					together = true
+				}
+			}
 			if bi >= 0 && bd <= win {
 				r := runs[bi]
 				expect := f64(thick) + abs(slope)
 				if f64(r.b - r.a + 1) > 1.6 * expect + 2 do together = true
-				for o, i in runs do if i != bi && (abs(f64(o.a) - f64(r.b)) <= expect + 2 || abs(f64(r.a) - f64(o.b)) <= expect + 2) do together = true
+				for o, i in runs {
+					if i != bi && (abs(f64(o.a) - f64(r.b)) <= expect + 2 || abs(f64(r.a) - f64(o.b)) <= expect + 2) {
+						together = true
+					}
+				}
 			}
 			if bd > win || together {
 				gap += 1
@@ -344,7 +355,9 @@ join_points :: proc(pts: [][2]f64, xlog, ylog, straight: bool, n := 24) -> [][2]
 			} else {
 				// cubic Hermite
 				s2, s3 := s * s, s * s * s
-				y = (2 * s3 - 3 * s2 + 1) * u[i][1] + (s3 - 2 * s2 + s) * h * t[i] + (-2 * s3 + 3 * s2) * u[i + 1][1] + (s3 - s2) * h * t[i + 1]
+				y = (2 * s3 - 3 * s2 +
+					1) * u[i][1] + (s3 - 2 * s2 + s) * h * t[i] + (- 2 * s3 +
+					3 * s2) * u[i + 1][1] + (s3 - s2) * h * t[i + 1]
 			}
 			append(&out, [2]f64{back(u[i][0] + s * h, lg[0], sg[0]), back(y, lg[1], sg[1])})
 		}

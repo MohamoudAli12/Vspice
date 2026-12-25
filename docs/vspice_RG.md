@@ -21,7 +21,8 @@ Contents
    [PDF export](#47-pdf-export), [operating point](#48-operating-point)
 5. [Parts](#5-parts):
    [values and names](#51-part-values-and-names), [universal op-amps](#52-universal-op-amps),
-   [ferrite bead](#53-ferrite-bead), [controlled sources and lines](#54-current-controlled-parts-transmission-line-coupling-4-pin-mosfets),
+   [ferrite bead](#53-ferrite-bead),
+   [controlled sources and lines](#54-current-controlled-parts-transmission-line-coupling-4-pin-mosfets),
    [digital parts](#55-digital-parts), [Verilog-A devices](#56-verilog-a-devices),
    [Lua blocks](#57-lua-blocks), [non-ideal values](#58-non-ideal-values)
 6. [Models](#6-models):
@@ -573,8 +574,8 @@ behaviour is Vspice's own.
 ### 5.2 Universal op-amps
 
 `uopamp1`, `uopamp2` and `uopamp3` (*Amplifiers*) have LTspice's universal op-amp parameters,
-and run on all three simulators. Pins: In+, In−, V+, V−, Out. The value is the level and the parameters that differ from the
-defaults: `uopamp2 GBW=1Meg Slew=1Meg rail=0.05`.
+and run on all three simulators. Pins: In+, In−, V+, V−, Out. The value is the
+level and the parameters that differ from the defaults: `uopamp2 GBW=1Meg Slew=1Meg rail=0.05`.
 
 | Parameter | Default | Meaning | Levels |
 |---|---|---|---|
@@ -896,8 +897,8 @@ An LTspice symbol Vspice has no equivalent for is kept as a placeholder that nam
 
 *File › Model from datasheet…* (or `vspice --datasheet-model`) fits a device's model to its
 datasheet's values and curves, kept in a `.datasheet.edn` sheet and edited in its own tab. The
-devices are the power MOSFET, the diode, the bipolar transistor and the JFET. A library has two subcircuits that run unchanged on
-all three simulators:
+devices are the power MOSFET, the diode, the bipolar transistor and the JFET. A library has two
+subcircuits that run unchanged on all three simulators:
 
 ```
 .subckt NAME D G S params: TJ=25          at a fixed junction temperature

@@ -68,11 +68,18 @@ flags_keep_clear :: proc(t: ^testing.T) {
 	names := C.nets_build(&s).names
 	file := C.sch_to_edn(&s)
 	C.flags_layout(&s)
-	for f in s.flags do testing.expectf(t, covered(&s, f) < 0.5, "%s at %v: drawn at %v, rot %d, covers %v", f.name, f.pos, C.flag_shown(f).pos, C.flag_shown(f).rot, covered(&s, f))
+	for f in s.flags {
+		testing.expectf(
+			t, covered(&s, f) < 0.5, "%s at %v: drawn at %v, rot %d, covers %v", f.name, f.pos, C.flag_shown(f).pos,
+			C.flag_shown(f).rot, covered(&s, f),
+		)
+	}
 	// no two flags on each other
 	v := C.View{z = 1}
 	for a, i in s.flags do for b in s.flags[i + 1:] {
-		testing.expectf(t, C.r_overlap(C.flag_rect(v, a), C.flag_rect(v, b)) < 0.5, "%s %v on %s %v", a.name, a.pos, b.name, b.pos)
+		testing.expectf(
+			t, C.r_overlap(C.flag_rect(v, a), C.flag_rect(v, b)) < 0.5, "%s %v on %s %v", a.name, a.pos, b.name, b.pos,
+		)
 	}
 	// clear where they are: not moved
 	for i in ([]int{0, 2, 3}) do testing.expectf(t, s.flags[i].stub == {} && s.flags[i].turn == 0, "flag %d moved", i)
@@ -106,7 +113,10 @@ flags_layout_of_odd_schematics :: proc(t: ^testing.T) {
 	 :flags [{:name "0" :at [0 0]} {:name "0" :at [0 0]} {:name "a" :at [0 0]} {:name "" :at [64 64]}
 	  {:name "far" :at [2147483647 2147483647]} {:name "0" :at [-2147483648 -2147483648] :rot 270}]`)
 	C.flags_layout(&s)
-	testing.expect(t, s.flags[0].stub == s.flags[1].stub && s.flags[0].turn == s.flags[1].turn, "the same flag twice is drawn twice")
+	testing.expect(
+		t, s.flags[0].stub == s.flags[1].stub && s.flags[0].turn == s.flags[1].turn,
+		"the same flag twice is drawn twice",
+	)
 	C.flag_fitted(&s, {name = "new", pos = {0, 0}})
 	// many different labels on one point: no empty place for most
 	pile := flagged("")
@@ -119,12 +129,19 @@ flags_layout_of_odd_schematics :: proc(t: ^testing.T) {
 		r := flagged("")
 		at :: proc() -> C.P {return {i32(rand.int_max(40)) * 16 - 320, i32(rand.int_max(40)) * 16 - 320}}
 		for i in 0 ..< 30 {
-			append(&r.comps, C.Comp{sym = syms[rand.int_max(len(syms))], ref = "X", value = "10k", pos = at(), rot = u8(rand.int_max(4)), mirror = i % 2 == 0})
+			append(&r.comps, C.Comp{
+				sym = syms[rand.int_max(len(syms))], ref = "X", value = "10k", pos = at(), rot = u8(rand.int_max(4)),
+				mirror = i % 2 == 0,
+			})
 			append(&r.wires, C.Wire{a = at(), b = at()})
 			append(&r.flags, C.Flag{name = "0" if i % 3 == 0 else "net", pos = at(), rot = u8(rand.int_max(4))})
 		}
 		C.flags_layout(&r)
-		for f in r.flags do testing.expect(t, f.turn < 4 && max(abs(f.stub.x), abs(f.stub.y)) <= 128 && (f.stub.x == 0 || f.stub.y == 0))
+		for f in r.flags {
+			testing.expect(
+				t, f.turn < 4 && max(abs(f.stub.x), abs(f.stub.y)) <= 128 && (f.stub.x == 0 || f.stub.y == 0),
+			)
+		}
 	}
 }
 

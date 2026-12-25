@@ -19,7 +19,7 @@
 # sources VACASK ships (src/vacask/devices/spice in a release, devices/spice in its repository).
 #
 #   python3 tools/vacask_params.py <vacask>/src/vacask/devices/spice > src/vacask_params.odin
-import re,sys
+import re,sys,textwrap
 D=sys.argv[1]
 mods=["diode","bjt","jfet1","jfet2","vdmos","mos1","mos2","mos3","mos6","mos9","bsim3v3","bsim4v8"]
 out=[]
@@ -47,7 +47,12 @@ print("// model card's parameter that is not in its device's list is left out of
 print("// netlist, as ngspice leaves it out: VACASK would stop at it.\n")
 for mn,ps in out:
     print('@(private = "file")')
-    print(f'{mn.upper()}_PARAMS := []string{{' + ", ".join(f'"{p}"' for p in ps) + "}\n")
+    line=f'{mn.upper()}_PARAMS := []string{{' + ", ".join(f'"{p}"' for p in ps) + "}"
+    # 120 columns at most, a tab counted as 4
+    if len(line)>120:
+        rows=textwrap.wrap(", ".join(f'"{p}"' for p in ps)+",",116,break_on_hyphens=False)
+        line=line[:line.index("{")+1]+"\n"+"\n".join("\t"+r for r in rows)+"\n}"
+    print(line+"\n")
 print("vacask_model_params :: proc(module: string) -> []string {")
 print("\tswitch module {")
 for mn,ps in out:

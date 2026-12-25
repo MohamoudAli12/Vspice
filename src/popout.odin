@@ -293,7 +293,10 @@ popout_create :: proc(kind: Popout_Kind, doc_id: int, geo_pref: string, dw, dh, 
 	}
 	if main_win == nil do return nil
 	// the same kind of context as the main window, sharing its objects
-	attrs := [?]c.int{GLFW_CLIENT_API, GLFW_CONTEXT_VERSION_MAJOR, GLFW_CONTEXT_VERSION_MINOR, GLFW_OPENGL_PROFILE, GLFW_OPENGL_FORWARD_COMPAT, GLFW_CONTEXT_CREATION_API}
+	attrs := [?]c.int{
+		GLFW_CLIENT_API, GLFW_CONTEXT_VERSION_MAJOR, GLFW_CONTEXT_VERSION_MINOR, GLFW_OPENGL_PROFILE,
+		GLFW_OPENGL_FORWARD_COMPAT, GLFW_CONTEXT_CREATION_API,
+	}
 	for a in attrs do glfwWindowHint(a, glfwGetWindowAttrib(main_win, a))
 	glfwWindowHint(GLFW_SAMPLES, 4 if S.antialias else 0)
 	glfwWindowHint(GLFW_RESIZABLE, 1)
@@ -472,7 +475,9 @@ popout_draw :: proc(p: ^Popout) {
 
 	ui_begin_frame()
 	// Esc closes it (when not typing in the search box; a dialog shown in it takes the Esc)
-	if key_pressed(.ESCAPE) && ui.popup_id == 0 && !typing() && !(app.dlg.kind != .None && app.dlg_win == p.doc_id) do p.close = true
+	if key_pressed(.ESCAPE) && ui.popup_id == 0 && !typing() && !(app.dlg.kind != .None && app.dlg_win == p.doc_id) {
+		p.close = true
+	}
 	if len(p.test_action) > 0 {
 		a := p.test_action
 		p.test_action = ""

@@ -81,7 +81,10 @@ random_forms_test :: proc(t: ^testing.T) {
 	testing.expectf(t, strings.has_prefix(r.comps[0].value, "{((1k)*(1+(tol)*("), "%s", r.comps[0].value)
 	testing.expectf(t, strings.has_prefix(r.comps[1].value, "{((R0)*(1+(tol)*("), "%s", r.comps[1].value)
 	testing.expectf(t, strings.has_prefix(r.comps[2].value, "{((1k*0.01)*("), "%s", r.comps[2].value)
-	testing.expectf(t, strings.has_prefix(r.texts[0].text, ".param R=") && !strings.contains(r.texts[0].text, "flat"), "%s", r.texts[0].text)
+	testing.expectf(
+		t, strings.has_prefix(r.texts[0].text, ".param R=") && !strings.contains(r.texts[0].text, "flat"), "%s",
+		r.texts[0].text,
+	)
 	// not these: ngspice's gauss of three values, a model's mc parameter, no random function
 	same, random := drawn({"{gauss(1k, 0.1, 3)}", "QMOD mc=0.33", "1k"}, {seed = "x"})
 	testing.expect(t, !random)

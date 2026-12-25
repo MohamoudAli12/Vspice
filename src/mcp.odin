@@ -42,12 +42,20 @@ import "core:time"
 
 MCP_PROTOCOLS :: [?]string{"2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"}
 
-MCP_INSTRUCTIONS :: `Vspice edits and simulates circuit schematics (.edn files) with ngspice, Xyce or VACASK. Every tool reads the file, changes it and saves it.
-Building a circuit: new_schematic, then list (what: symbols, filter: resistor, mosfet …) for the parts there are, add_part for each part, connect_pins to wire pins together, add_ground on the ground pins, add_directive for the analysis (.tran 10u 3m, .ac dec 20 10 1meg, .dc V1 0 5 0.1, .op) and .meas lines, then check_schematic and run. get_schematic shows the parts, their pins and the nets they are on.
-Coordinates are schematic units on a grid of 16; leave about 128 between parts. A pin is REF.NAME or REF.N (N from 1): R1.1, Q1.B, U1.out.
-run gives each vector's final, min and max value and the .meas results; traces gives the min, max and final value of expressions such as V(out), I(R1), V(out)/V(in), db(V(out)).
-Lua blocks are parts whose behaviour is Lua code, run by ngspice and VACASK: lua_template gives a new block's code, lua_block checks and adds the finished code, then add_part places it by its name.
-Relative paths are from the folder the server runs in.`
+MCP_INSTRUCTIONS ::
+	"Vspice edits and simulates circuit schematics (.edn files) with ngspice, Xyce or VACASK. Every tool reads " +
+	"the file, changes it and saves it.\n" +
+	"Building a circuit: new_schematic, then list (what: symbols, filter: resistor, mosfet …) for the parts there " +
+	"are, add_part for each part, connect_pins to wire pins together, add_ground on the ground pins, " +
+	"add_directive for the analysis (.tran 10u 3m, .ac dec 20 10 1meg, .dc V1 0 5 0.1, .op) and .meas lines, then " +
+	"check_schematic and run. get_schematic shows the parts, their pins and the nets they are on.\n" +
+	"Coordinates are schematic units on a grid of 16; leave about 128 between parts. A pin is REF.NAME or REF.N " +
+	"(N from 1): R1.1, Q1.B, U1.out.\n" +
+	"run gives each vector's final, min and max value and the .meas results; traces gives the min, max and final " +
+	"value of expressions such as V(out), I(R1), V(out)/V(in), db(V(out)).\n" +
+	"Lua blocks are parts whose behaviour is Lua code, run by ngspice and VACASK: lua_template gives a new " +
+	"block's code, lua_block checks and adds the finished code, then add_part places it by its name.\n" +
+	"Relative paths are from the folder the server runs in."
 
 Mcp_Type :: enum u8 {String, Integer, Boolean, Strings}
 
@@ -76,50 +84,89 @@ Mcp_Tool :: struct {
 @(private = "file")
 P_FILE :: Mcp_Param{name = "file", desc = "the schematic (.edn)", need = true}
 @(private = "file")
-P_SIM :: Mcp_Param{name = "simulator", flag = "--sim", desc = "the simulator's id (list what=simulators); default: the schematic's"}
+P_SIM :: Mcp_Param{
+	name = "simulator", flag = "--sim", desc = "the simulator's id (list what=simulators); default: the schematic's",
+}
 @(private = "file")
-P_AT :: Mcp_Param{name = "at", flag = "--at", desc = "where, as x,y (grid 16); default: a free spot right of the circuit"}
+P_AT :: Mcp_Param{
+	name = "at", flag = "--at", desc = "where, as x,y (grid 16); default: a free spot right of the circuit",
+}
 @(private = "file")
 P_TO :: Mcp_Param{name = "to", flag = "--to", desc = "on this pin, REF.PIN (instead of at)"}
 @(private = "file")
-P_TRACES :: Mcp_Param{name = "traces", type = .Strings, flag = "--trace", desc = "expressions to report the min, max and final value of (and a transient's frequency): V(out), I(R1), V(out)/V(in), db(V(out)) …"}
+P_TRACES :: Mcp_Param{
+	name = "traces", type = .Strings, flag = "--trace",
+	desc = "expressions to report the min, max and final value of (and a transient's frequency): V(out), I(R1), " +
+	"V(out)/V(in), db(V(out)) …",
+}
 @(private = "file")
-P_FROM :: Mcp_Param{name = "from", flag = "--from", desc = "the traces from this time, frequency or sweep value (2m, 1k …); default: the run's start"}
+P_FROM :: Mcp_Param{
+	name = "from", flag = "--from",
+	desc = "the traces from this time, frequency or sweep value (2m, 1k …); default: the run's start",
+}
 @(private = "file")
-P_UNTIL :: Mcp_Param{name = "to", flag = "--to", desc = "the traces up to this time, frequency or sweep value; default: the run's end"}
+P_UNTIL :: Mcp_Param{
+	name = "to", flag = "--to", desc = "the traces up to this time, frequency or sweep value; default: the run's end",
+}
 
 MCP_TOOLS := [?]Mcp_Tool {
 	{name = "new_schematic", cmd = "--new", desc = "Makes an empty schematic file.", params = {
 		P_FILE,
-		{name = "simulator", flag = "--sim", desc = "the simulator it runs on: ngspice, xyce, vacask … (list what=simulators)"},
+		{
+			name = "simulator", flag = "--sim",
+			desc = "the simulator it runs on: ngspice, xyce, vacask … (list what=simulators)",
+		},
 		{name = "force", type = .Boolean, flag = "--force", desc = "replace the file if it exists"},
 	}},
-	{name = "get_schematic", cmd = "--get", read_only = true, desc = "The schematic: its parts with their pins (name, position, net), the nets, wires, labels, directives and comments, with the ids remove takes. With ref: that part only.", params = {
+	{name = "get_schematic", cmd = "--get", read_only = true, desc = "The schematic: its parts with their pins " +
+			"(name, position, net), the nets, wires, labels, directives and comments, with the ids " +
+			"remove takes. With ref: that part only.", params = {
 		P_FILE,
 		{name = "ref", desc = "a part's reference (R1)"},
 	}},
-	{name = "check_schematic", cmd = "--check", read_only = true, desc = "The errors that stop a run (unconnected pins, unknown models …) and the warnings.", params = {P_FILE, P_SIM}},
-	{name = "set_fields", cmd = "--set", desc = "Changes parts: REF.FIELD=VALUE, FIELD being value, ref, at (x,y), rot (0..3 quarter turns), mirror (true|false), lib (the model's library file), show-params, or any attribute (datasheet=…). simulator=<id> sets the schematic's simulator.", params = {
+	{
+		name = "check_schematic", cmd = "--check", read_only = true,
+		desc = "The errors that stop a run (unconnected pins, unknown models …) and the warnings.",
+		params = {P_FILE, P_SIM},
+	},
+	{name = "set_fields", cmd = "--set", desc = "Changes parts: REF.FIELD=VALUE, FIELD being value, ref, at (x,y), " +
+			"rot (0..3 quarter turns), mirror (true|false), lib (the model's library file), show-params, " +
+			"or any attribute (datasheet=…). simulator=<id> sets the schematic's simulator.", params = {
 		P_FILE,
 		{name = "changes", type = .Strings, need = true, desc = "R1.value=2k, Q1.at=320,96 …"},
 	}},
-	{name = "add_part", cmd = "--add", desc = "Places a part: a symbol of list what=symbols, or a model's name (list what=models), or a Lua block's name.", params = {
+	{name = "add_part", cmd = "--add", desc = "Places a part: a symbol of list what=symbols, or a model's name (list " +
+			"what=models), or a Lua block's name.", params = {
 		P_FILE,
-		{name = "symbol", need = true, desc = "the symbol or model (res, cap, ind, voltage, current, diode, npn, nmos, opamp, 2N3904 …)"},
+		{
+			name = "symbol", need = true,
+			desc = "the symbol or model (res, cap, ind, voltage, current, diode, npn, nmos, opamp, 2N3904 …)",
+		},
 		{name = "ref", desc = "its reference; default: the next free one (R1, R2 …)"},
-		{name = "value", flag = "--value", desc = "its value: 10k, 100n, SINE(0 1 1k), PULSE(0 5 0 1n 1n 5u 10u), a model name …"},
+		{
+			name = "value", flag = "--value",
+			desc = "its value: 10k, 100n, SINE(0 1 1k), PULSE(0 5 0 1n 1n 5u 10u), a model name …",
+		},
 		{name = "lib", flag = "--lib", desc = "the library file its model is from"},
 		P_AT,
 		{name = "rot", type = .Integer, flag = "--rot", desc = "quarter turns clockwise, 0..3"},
 		{name = "mirror", type = .Boolean, flag = "--mirror", desc = "mirrored"},
 	}},
-	{name = "add_ground", cmd = "--add", desc = "Places a ground (node 0), on a pin (to) or at a point.", params = {P_FILE, {fixed = "ground"}, P_AT, P_TO}},
-	{name = "add_label", cmd = "--add", desc = "Places a net label: pins and wires with labels of the same name are one net.", params = {
+	{
+		name = "add_ground", cmd = "--add", desc = "Places a ground (node 0), on a pin (to) or at a point.",
+		params = {P_FILE, {fixed = "ground"}, P_AT, P_TO},
+	},
+	{name = "add_label", cmd = "--add", desc = "Places a net label: pins and wires with labels of the same name are " +
+			"one net.", params = {
 		P_FILE, {fixed = "label"},
 		{name = "name", need = true, desc = "the net's name (out, vin …)"},
 		P_AT, P_TO,
 	}},
-	{name = "add_directive", cmd = "--add", desc = "Adds a SPICE directive: an analysis (.tran 10u 3m, .ac dec 20 10 1meg, .dc V1 0 5 0.1, .op, .noise), .meas, .four 1k V(out) (harmonics and THD), .param, .step, .include, .plot V(out) … Vspice handles .meas, .four, .plot, .step and .fra itself, in its own syntax: call check_schematic after adding one, it reports mistakes with the correct form.", params = {
+	{name = "add_directive", cmd = "--add", desc = "Adds a SPICE directive: an analysis (.tran 10u 3m, .ac dec 20 10 " +
+			"1meg, .dc V1 0 5 0.1, .op, .noise), .meas, .four 1k V(out) (harmonics and THD), .param, " +
+			".step, .include, .plot V(out) … Vspice handles .meas, .four, .plot, .step and .fra itself, " +
+			"in its own syntax: call check_schematic after adding one, it reports mistakes with the " +
+			"correct form.", params = {
 		P_FILE, {fixed = "directive"},
 		{name = "text", need = true, desc = "the directive's text (several lines allowed)"},
 		P_AT,
@@ -129,91 +176,144 @@ MCP_TOOLS := [?]Mcp_Tool {
 		{name = "text", need = true, desc = "the comment"},
 		P_AT,
 	}},
-	{name = "add_wire", cmd = "--add", desc = "Draws a wire between two points (x,y). connect_pins is easier for pins.", params = {
+	{name = "add_wire", cmd = "--add",
+			desc = "Draws a wire between two points (x,y). connect_pins is easier for pins.", params = {
 		P_FILE, {fixed = "wire"},
 		{name = "from", need = true, desc = "x,y"},
 		{name = "to", need = true, desc = "x,y"},
 	}},
-	{name = "connect_pins", cmd = "--connect", desc = "Connects pins into one net: with wires when the pins line up with nothing between, else with a net label on each pin.", params = {
+	{name = "connect_pins", cmd = "--connect", desc = "Connects pins into one net: with wires when the pins line up " +
+			"with nothing between, else with a net label on each pin.", params = {
 		P_FILE,
 		{name = "pins", type = .Strings, need = true, desc = "two or more pins, REF.PIN: R1.2, C1.1 …"},
 		{name = "net", flag = "--net", desc = "the net's name (labels then, always)"},
 	}},
-	{name = "remove", cmd = "--remove", desc = "Removes parts (by reference) and wires, labels, directives or comments (by the ids get_schematic gives: wire:2, label:1, directive:3, comment:1).", params = {
+	{name = "remove", cmd = "--remove", desc = "Removes parts (by reference) and wires, labels, directives or " +
+			"comments (by the ids get_schematic gives: wire:2, label:1, directive:3, comment:1).", params = {
 		P_FILE,
 		{name = "items", type = .Strings, need = true, desc = "R1, wire:2 …"},
 	}},
-	{name = "edit_parts", cmd = "--do", desc = "Rotates, mirrors or deletes parts, as the editor's menu does.", params = {
+	{name = "edit_parts", cmd = "--do",
+			desc = "Rotates, mirrors or deletes parts, as the editor's menu does.", params = {
 		P_FILE,
 		{name = "action", need = true, one_of = {"edit/rotate", "edit/mirror", "edit/delete"}, desc = "what to do"},
 		{name = "refs", type = .Strings, need = true, desc = "the parts"},
 	}},
-	{name = "netlist", cmd = "--netlist", read_only = true, desc = "The netlist the simulator gets (and its errors).", params = {P_FILE, P_SIM}},
-	{name = "run", cmd = "--run", desc = "Simulates the schematic: each vector's final, min and max value, the .meas results, the warnings, and the traces asked for (between from and to when given; a transient trace's frequency too).", params = {
+	{
+		name = "netlist", cmd = "--netlist", read_only = true,
+		desc = "The netlist the simulator gets (and its errors).", params = {P_FILE, P_SIM},
+	},
+	{name = "run", cmd = "--run", desc = "Simulates the schematic: each vector's final, min and max value, the .meas " +
+			"results, the warnings, and the traces asked for (between from and to when given; a " +
+			"transient trace's frequency too).", params = {
 		P_FILE, P_SIM, P_TRACES, P_FROM, P_UNTIL,
 		{name = "csv", flag = "--csv", desc = "also write the last analysis's vectors to this CSV file"},
-		{name = "points", type = .Boolean, flag = "--points", desc = "every value of every vector, not only the last (large)"},
+		{
+			name = "points", type = .Boolean, flag = "--points",
+			desc = "every value of every vector, not only the last (large)",
+		},
 	}},
-	{name = "load_results", cmd = "--do", desc = "The last run's results again (as run gives them), without simulating.", params = {
+	{name = "load_results", cmd = "--do", desc = "The last run's results again (as run gives them), without " +
+			"simulating.", params = {
 		P_FILE, {fixed = "sim/load-results"}, P_SIM, P_TRACES, P_FROM, P_UNTIL,
 	}},
-	{name = "set_panes", cmd = "--set-panes", desc = "Sets the waveform panes saved with the schematic: what the GUI's waveform viewer shows after a run (.plot puts all its traces in one pane).", params = {
+	{name = "set_panes", cmd = "--set-panes", desc = "Sets the waveform panes saved with the schematic: what the " +
+			"GUI's waveform viewer shows after a run (.plot puts all its traces in one pane).", params = {
 		P_FILE,
-		{name = "panes", type = .Strings, need = true, desc = "a pane each, its traces separated by commas: \"V(in), V(out)\", \"I(R1)\""},
-		{name = "analysis", flag = "--plot", one_of = PANE_ANALYSES, desc = "the analysis they show; default: the first the run has"},
+		{
+			name = "panes", type = .Strings, need = true,
+			desc = "a pane each, its traces separated by commas: \"V(in), V(out)\", \"I(R1)\"",
+		},
+		{
+			name = "analysis", flag = "--plot", one_of = PANE_ANALYSES,
+			desc = "the analysis they show; default: the first the run has",
+		},
 	}},
-	{name = "export_pdf", cmd = "--do", desc = "Writes a PDF of the schematic and its waveforms (simulated first).", params = {
+	{name = "export_pdf", cmd = "--do",
+			desc = "Writes a PDF of the schematic and its waveforms (simulated first).", params = {
 		P_FILE, {fixed = "file/export-pdf"},
 		{name = "out", desc = "the PDF file; default: in the schematic's results folder"},
-		{name = "parts", flag = "--parts", desc = "what it has, comma separated: schematic,waveforms,simulation,simulators,measurements,values,parts,netlist,log"},
+		{
+			name = "parts", flag = "--parts",
+			desc = "what it has, comma separated: " +
+			"schematic,waveforms,simulation,simulators,measurements,values,parts,netlist,log",
+		},
 		P_TRACES,
 		{name = "no_run", type = .Boolean, flag = "--no-run", desc = "without simulating"},
 		{name = "last_results", type = .Boolean, flag = "--last-results", desc = "with the last run's results"},
 		P_SIM,
 	}},
-	{name = "list", cmd = "--list", read_only = true, desc = "What there is: symbols (the parts to place, with their pins), models (the model library), simulators (and whether each is installed), actions. A library can be large: narrow symbols and models with filter.", params = {
+	{name = "list", cmd = "--list", read_only = true, desc = "What there is: symbols (the parts to place, with their " +
+			"pins), models (the model library), simulators (and whether each is installed), actions. A " +
+			"library can be large: narrow symbols and models with filter.", params = {
 		{name = "what", need = true, one_of = {"symbols", "models", "simulators", "actions"}, desc = "what to list"},
-		{name = "filter", desc = "symbols: those whose name, description or category has this text (resistor, mosfet, opamp, 2N3904 …); models: a kind (Zener, Switching, NPN, NMOS …)"},
+		{
+			name = "filter",
+			desc = "symbols: those whose name, description or category has this text (resistor, mosfet, opamp, " +
+			"2N3904 …); models: a kind (Zener, Switching, NPN, NMOS …)",
+		},
 	}},
-	{name = "spice_model", cmd = "--spice-model", read_only = true, desc = "The SPICE model text a part uses, with the models and subcircuits it uses.", params = {
+	{name = "spice_model", cmd = "--spice-model", read_only = true, desc = "The SPICE model text a part uses, with " +
+			"the models and subcircuits it uses.", params = {
 		P_FILE, {name = "ref", need = true, desc = "the part"}, P_SIM,
 	}},
-	{name = "datasheet", cmd = "--datasheet", read_only = true, desc = "Where a part's datasheet is (a file or a link).", params = {
+	{name = "datasheet", cmd = "--datasheet", read_only = true,
+			desc = "Where a part's datasheet is (a file or a link).", params = {
 		P_FILE, {name = "ref", need = true, desc = "the part"},
 	}},
-	{name = "model_info", cmd = "--model-info", reload = true, desc = "A library model's kind and ratings; fields given (kind V I P R T F desc datasheet) are saved as the user's.", params = {
+	{name = "model_info", cmd = "--model-info", reload = true, desc = "A library model's kind and ratings; fields " +
+			"given (kind V I P R T F desc datasheet) are saved as the user's.", params = {
 		{name = "model", need = true, desc = "the model's name"},
 		{name = "fields", type = .Strings, desc = "V=5.1, P=0.5 …"},
 	}},
-	{name = "check_model", cmd = "--check-model", read_only = true, desc = "A model file's faults (SPICE library, Verilog-A or Lua) and what repair would do.", params = {
+	{name = "check_model", cmd = "--check-model", read_only = true, desc = "A model file's faults (SPICE library, " +
+			"Verilog-A or Lua) and what repair would do.", params = {
 		{name = "file", need = true, desc = "the model file"},
 	}},
-	{name = "import_model", cmd = "--import-model", reload = true, lua = true, desc = "Adds model files (SPICE .lib/.mod, Verilog-A .va, Lua .lua) to the library, with a symbol for each subcircuit, module or block.", params = {
+	{name = "import_model", cmd = "--import-model", reload = true, lua = true, desc = "Adds model files (SPICE " +
+			".lib/.mod, Verilog-A .va, Lua .lua) to the library, with a symbol for each subcircuit, " +
+			"module or block.", params = {
 		{name = "files", type = .Strings, need = true, desc = "the files"},
 		{name = "repair", type = .Boolean, flag = "--repair", desc = "import a copy with its faults repaired"},
 		{name = "as_is", type = .Boolean, flag = "--as-is", desc = "import a file with faults as it is"},
 	}},
-	{name = "import_asc", cmd = "--import-asc", desc = "Converts an LTspice schematic (.asc) to a Vspice one.", params = {
+	{name = "import_asc", cmd = "--import-asc",
+			desc = "Converts an LTspice schematic (.asc) to a Vspice one.", params = {
 		{name = "asc", need = true, desc = "the .asc file"},
 		{name = "out", need = true, desc = "the .edn to write"},
 	}},
-	{name = "embed_models", cmd = "--embed", desc = "Saves copies of the models and symbols the schematic uses in it, so it simulates on any computer.", params = {
-		P_FILE, {name = "update", type = .Boolean, flag = "--update", desc = "take the library's versions of copies that differ"},
+	{name = "embed_models", cmd = "--embed", desc = "Saves copies of the models and symbols the schematic uses in " +
+			"it, so it simulates on any computer.", params = {
+		P_FILE, {
+			name = "update", type = .Boolean, flag = "--update",
+			desc = "take the library's versions of copies that differ",
+		},
 	}},
-	{name = "datasheet_model", cmd = "--datasheet-model", reload = true, desc = "Fits a device's model to its datasheet values and curves (a .datasheet.edn sheet) and writes <name>.lib.", params = {
+	{name = "datasheet_model", cmd = "--datasheet-model", reload = true, desc = "Fits a device's model to its " +
+			"datasheet values and curves (a .datasheet.edn sheet) and writes <name>.lib.", params = {
 		{name = "sheet", need = true, desc = "the .datasheet.edn file"},
 		{name = "out", flag = "-o", desc = "the .lib to write"},
 		{name = "import", type = .Boolean, flag = "--import", desc = "add the model to the library"},
 		{name = "check", type = .Boolean, flag = "--check", desc = "run it on each simulator and compare"},
 	}},
-	{name = "check_config", cmd = "--check-config", read_only = true, desc = "Problems in the user's settings, theme, shortcut and symbol files."},
-	{name = "lua_template", cmd = "--lua-template", read_only = true, desc = "A new Lua block's code to fill in: its pins and parameters declared, setup and main to write, and what the code may use. Finish it and give it to lua_block.", params = {
+	{
+		name = "check_config", cmd = "--check-config", read_only = true,
+		desc = "Problems in the user's settings, theme, shortcut and symbol files.",
+	},
+	{name = "lua_template", cmd = "--lua-template", read_only = true, desc = "A new Lua block's code to fill in: its " +
+			"pins and parameters declared, setup and main to write, and what the code may use. Finish it " +
+			"and give it to lua_block.", params = {
 		{name = "name", need = true, desc = "the block's name (letters, digits and _)"},
-		{name = "inputs", flag = "--inputs", desc = "input pins, space separated; double unless typed: \"inp en:bool n:int\""},
+		{
+			name = "inputs", flag = "--inputs",
+			desc = "input pins, space separated; double unless typed: \"inp en:bool n:int\"",
+		},
 		{name = "outputs", flag = "--outputs", desc = "output pins: \"out\""},
 		{name = "params", flag = "--params", desc = "parameters with defaults: \"gain=2 on=true\""},
 	}},
-	{name = "lua_block", reload = true, lua = true, prepare = mcp_lua_block, desc = "Checks a Lua block's code and adds it to the library (replacing a block of that name): it is then a part to place with add_part. On an error, fix the code and call again. Lua blocks run on ngspice and VACASK.", params = {
+	{name = "lua_block", reload = true, lua = true, prepare = mcp_lua_block, desc = "Checks a Lua block's code and " +
+			"adds it to the library (replacing a block of that name): it is then a part to place with " +
+			"add_part. On an error, fix the code and call again. Lua blocks run on ngspice and VACASK.", params = {
 		{name = "name", need = true, desc = "the block's name: its part's name"},
 		{name = "code", need = true, desc = "the whole Lua file"},
 	}},
@@ -397,12 +497,16 @@ mcp_handle :: proc(line: string, in_turn := false) {
 	switch method {
 	case "initialize":
 		version := MCP_PROTOCOLS[0]
-		if asked, ok := params["protocolVersion"].(json.String); ok do for p in MCP_PROTOCOLS do if p == asked do version = p
+		if asked, ok := params["protocolVersion"].(json.String); ok {
+			for p in MCP_PROTOCOLS do if p == asked do version = p
+		}
 		mcp_result_begin(id)
 		em_map()
 		em_key("protocolVersion"); em_str(version)
-		em_key("capabilities"); em_map(); em_key("tools"); em_map(); em_key("listChanged"); em_bool(true); em_map_end(); em_map_end()
-		em_key("serverInfo"); em_map(); em_key("name"); em_str("vspice"); em_key("title"); em_str("Vspice"); em_key("version"); em_str(VSPICE_VERSION); em_map_end()
+		em_key("capabilities"); em_map(); em_key("tools"); em_map(); em_key("listChanged"); em_bool(true); em_map_end()
+		em_map_end()
+		em_key("serverInfo"); em_map(); em_key("name"); em_str("vspice"); em_key("title"); em_str("Vspice")
+		em_key("version"); em_str(VSPICE_VERSION); em_map_end()
 		em_key("instructions"); em_str(MCP_INSTRUCTIONS)
 		em_map_end()
 		mcp_result_end()
@@ -458,7 +562,13 @@ mcp_call :: proc(id: string, params: json.Object) {
 		return
 	}
 	if tool.lua && S.lua_full do for x in args do if strings.has_suffix(lower(x), ".lua") {
-		mcp_tool_result(id, "Lua code is not imported from an AI client while settings.edn :simulation :lua-full-access is true (your own blocks have all of Lua then, files and programs included): set it to false to let blocks be made here, in the sandbox", true)
+		mcp_tool_result(
+			id,
+			"Lua code is not imported from an AI client while settings.edn :simulation :lua-full-access is true " +
+			"(your own blocks have all of Lua then, files and programs included): set it to false to let blocks be " +
+			"made here, in the sandbox",
+			true,
+		)
 		return
 	}
 	// the libraries as they are on disk (the GUI, or the user, may have changed them)
@@ -491,7 +601,9 @@ mcp_job_done :: proc(code: int, crashed: bool) {
 	err = strings.trim_right_space(err)
 	text := out
 	if len(err) > 0 do text = tcat(out, "\n", err) if len(out) > 0 else err
-	if crashed do text = tcat(text, "\n" if len(text) > 0 else "", "Vspice crashed doing this (its log: vspice --paths)")
+	if crashed {
+		text = tcat(text, "\n" if len(text) > 0 else "", "Vspice crashed doing this (its log: vspice --paths)")
+	}
 	// a command that found problems still answers (--check's errors, --netlist's text): an
 	// error is one that answered nothing
 	mcp_tool_result(mcp.job_id, text, crashed || (code != 0 && len(out) == 0))
@@ -524,7 +636,9 @@ mcp_args :: proc(t: ^Mcp_Tool, a: json.Object) -> (args: []string, err: string) 
 			if len(p.one_of) > 0 {
 				found := false
 				for x in p.one_of do if x == s do found = true
-				if !found do return nil, tcat(p.name, " is one of ", strings.join(p.one_of, ", ", context.temp_allocator))
+				if !found {
+					return nil, tcat(p.name, " is one of ", strings.join(p.one_of, ", ", context.temp_allocator))
+				}
 			}
 			if len(p.flag) > 0 do append(&out, p.flag)
 			append(&out, s)
@@ -565,7 +679,9 @@ mcp_args :: proc(t: ^Mcp_Tool, a: json.Object) -> (args: []string, err: string) 
 mcp_lua_block :: proc(a: json.Object) -> (args: []string, err: string) {
 	name, _ := a["name"].(json.String)
 	code, _ := a["code"].(json.String)
-	if !is_identifier(name) || (name[0] >= '0' && name[0] <= '9') do return nil, "name: a block's name is letters, digits and _, starting with a letter"
+	if !is_identifier(name) || (name[0] >= '0' && name[0] <= '9') {
+		return nil, "name: a block's name is letters, digits and _, starting with a letter"
+	}
 	if len(strings.trim_space(code)) == 0 do return nil, "lua_block needs code"
 	dir := path_join(state_dir(), "mcp", "lua")
 	os.make_directory_all(dir)
@@ -652,7 +768,9 @@ mcp_result_end :: proc() {
 @(private = "file")
 mcp_tool_result :: proc(id, text: string, is_error: bool) {
 	text := text
-	if len(text) > MCP_MAX_TEXT do text = fmt.tprintf("%s\n… (cut: %d bytes in all)", text_start(text, MCP_MAX_TEXT), len(text))
+	if len(text) > MCP_MAX_TEXT {
+		text = fmt.tprintf("%s\n… (cut: %d bytes in all)", text_start(text, MCP_MAX_TEXT), len(text))
+	}
 	mcp_result_begin(id)
 	em_map()
 	em_key("content"); em_vec()

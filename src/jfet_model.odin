@@ -117,8 +117,11 @@ jfet_fit :: proc(s: ^Datasheet) -> Fit_Result {
 	idss, has_idss := sheet_value(s, .Idss_J)
 	ron, has_ron := sheet_value(s, .Rdson)
 	shape := sheet_has_curve(s, {.Gfs_Id, .Gfs_Vgs, .Rdson_Vgs}, false)
-	if !(has_off || transfer || sheet_count_curves(s, .Output, false) >= 2) || !(has_idss || has_ron || transfer || output || shape) {
-		res.err = "The channel needs the datasheet's cut-off voltage (VGS(off), a transfer curve, or output curves at two VGS) and its current (IDSS, RDS(on), gfs, a transfer or output curve), with their conditions, at 25 °C."
+	if !(has_off || transfer || sheet_count_curves(s, .Output, false) >= 2) ||
+			!(has_idss || has_ron || transfer || output || shape) {
+		res.err = "The channel needs the datasheet's cut-off voltage (VGS(off), a transfer curve, or output curves " +
+			"at two VGS) and its current (IDSS, RDS(on), gfs, a transfer or output curve), with their conditions, at " +
+			"25 °C."
 		return res
 	}
 	fit_thermal(s, &m.foster, left, &res.notes)
@@ -161,10 +164,12 @@ jfet_fit :: proc(s: ^Datasheet) -> Fit_Result {
 		append(&ps, Fit_Param{&m.dibl, 1e-7, 0.2, true})
 	} else do append(left, "the output conductance (no gos or output curves)")
 	// temperature
-	if sheet_has_value(s, {.Vgsoff}, true) || sheet_has_curve(s, {.Transfer}, true) do append(&ps, Fit_Param{&m.tcv, -0.05, 0.05, false})
-	else do append(left, "VGS(off)'s temperature dependence (no VGS(off) or transfer data at another Tj)")
-	if sheet_has_curve(s, {.Rdson_Tj, .Transfer, .Output}, true) || sheet_has_value(s, {.Rdson, .Idss_J}, true) do append(&ps, Fit_Param{&m.bex, -1, 4, false})
-	else do append(left, "the channel's temperature dependence (no RDS(on) or drain current at another Tj)")
+	if sheet_has_value(s, {.Vgsoff}, true) || sheet_has_curve(s, {.Transfer}, true) {
+		append(&ps, Fit_Param{&m.tcv, -0.05, 0.05, false})
+	} else do append(left, "VGS(off)'s temperature dependence (no VGS(off) or transfer data at another Tj)")
+	if sheet_has_curve(s, {.Rdson_Tj, .Transfer, .Output}, true) || sheet_has_value(s, {.Rdson, .Idss_J}, true) {
+		append(&ps, Fit_Param{&m.bex, -1, 4, false})
+	} else do append(left, "the channel's temperature dependence (no RDS(on) or drain current at another Tj)")
 	sheet_lsq_starts(s, ps[:], DC_CURVES, DC_VALUES, starts[:], 25)
 	sheet_lsq(s, ps[:], DC_CURVES, DC_VALUES)
 	if m.vc > 200 do m.vc = 0
@@ -206,12 +211,16 @@ fit_gate_caps :: proc(s: ^Datasheet, m: ^Jfet_Model, left: ^[dynamic]string) {
 		d.vj, d.m = 0.7, 0.4
 		append(ps, Fit_Param{&d.vj, 0.05, 20, true}, Fit_Param{&d.m, 0.01, 2, false})
 	}
-	gd_curve, gs_curve := sheet_has_curve(s, {.Crss_Vgs, .Cgd_Vr}, false), sheet_has_curve(s, {.Ciss_Vgs, .Cgs_Vr}, false)
+	gd_curve, gs_curve := sheet_has_curve(s, {.Crss_Vgs, .Cgd_Vr}, false), sheet_has_curve(
+		s, {.Ciss_Vgs, .Cgs_Vr}, false,
+	)
 	if has_gd do one(&ps, &m.gd, crss, gd_curve)
 	else do append(left, "Cgd (no Crss: all of Ciss is Cgs)")
 	if has_gs do one(&ps, &m.gs, max(ciss - crss, 0.2 * ciss), gs_curve)
 	else do append(left, "Cgs (no Ciss)")
-	if has_gd && !gd_curve || has_gs && !gs_curve do append(left, "the capacitances' fall with the reverse voltage (no curve of them: constant ones)")
+	if has_gd && !gd_curve || has_gs && !gs_curve {
+		append(left, "the capacitances' fall with the reverse voltage (no curve of them: constant ones)")
+	}
 	sheet_lsq(s, ps[:], GATE_CAPS, {.Ciss_J, .Crss_J})
 }
 
@@ -267,7 +276,9 @@ jfet_value_y :: proc(s: ^Datasheet, v: Sheet_Value) -> (f64, bool) {
 // The library: the subcircuit <name> (D G S, parameter TJ) and <name>_TH (D G S TJ TC, or TA)
 
 jfet_lib_text :: proc(m: ^Jfet_Model, info: Lib_Info) -> string {
-	return device_lib_text(info, tcat("P" if m.pchan else "N", "-channel JFET"), "D G S", &m.foster, m, proc(b: ^strings.Builder, m: ^Jfet_Model, name: string, tj: Tj_From) {
+	return device_lib_text(info, tcat("P" if m.pchan else "N", "-channel JFET"), "D G S", &m.foster, m, proc(
+		b: ^strings.Builder, m: ^Jfet_Model, name: string, tj: Tj_From,
+	) {
 		write_jfet(b, m, name, vsense(b, tj, "Vpw", "D", "dp"), tj)
 		if tj == .Node do write_foster(b, &m.foster, "V(D,S)*I(Vpw)")
 	})
@@ -303,7 +314,9 @@ jfet_fields :: proc(m: ^Jfet_Model) -> []Model_Field {
 }
 
 jfet_device :: proc() -> Device_Def {
-	@(static) values := []Sheet_Value_Kind{.Vgsoff, .Idss_J, .Rdson, .Gfs_J, .Gos, .Igss, .Bvgss, .Vgsf, .Ciss_J, .Crss_J, .Rthjc, .Rthja}
+	@(static) values := []Sheet_Value_Kind{
+		.Vgsoff, .Idss_J, .Rdson, .Gfs_J, .Gos, .Igss, .Bvgss, .Vgsf, .Ciss_J, .Crss_J, .Rthjc, .Rthja,
+	}
 	return Device_Def {
 		name = "jfet",
 		title = "JFET",
@@ -313,7 +326,10 @@ jfet_device :: proc() -> Device_Def {
 		curves = DC_CURVES + GATE_CAPS + {.Zth},
 		model_default = proc(s: ^Datasheet) {s.model = jfet_model_default(); jfet_of(s)},
 		model_to_edn = proc(s: ^Datasheet) -> Edn {m := jfet_of(s); return model_to_edn(jfet_fields(m), &m.foster)},
-		model_from_edn = proc(s: ^Datasheet, e: Edn) -> bool {m := jfet_of(s); return model_from_edn(e, jfet_fields(m), &m.foster)},
+		model_from_edn = proc(s: ^Datasheet, e: Edn) -> bool {
+			m := jfet_of(s)
+			return model_from_edn(e, jfet_fields(m), &m.foster)
+		},
 		fit = jfet_fit,
 		curve_y = jfet_curve_y,
 		value_y = jfet_value_y,

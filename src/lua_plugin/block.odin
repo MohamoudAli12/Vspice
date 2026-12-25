@@ -115,7 +115,9 @@ block_open :: proc(b: ^Block, text, name: string, values: []f64 = nil, given: []
 	L := b.sb.L
 	// the copy function
 	prelude := PRELUDE
-	if lua.L_loadbuffer(L, raw_data(prelude), len(prelude), "=prelude", "t") != .OK do return "Lua: the prelude does not load"
+	if lua.L_loadbuffer(L, raw_data(prelude), len(prelude), "=prelude", "t") != .OK {
+		return "Lua: the prelude does not load"
+	}
 	if e := sandbox_pcall(&b.sb, 0, 1, SETUP_BUDGET); len(e) > 0 do return e
 	b.ref_copy = lua.L_ref(L, lua.REGISTRYINDEX)
 	if e := sandbox_run_text(&b.sb, text, name); len(e) > 0 do return e
@@ -324,7 +326,9 @@ read_spec :: proc(b: ^Block) -> string {
 				append(&params, p)
 				lua.pop(L, 4)
 				s.params = params[:]
-				return fmt.tprintf("block.params: %s is no name for a parameter (letters, digits and _, not a pin's name)", k)
+				return fmt.tprintf(
+					"block.params: %s is no name for a parameter (letters, digits and _, not a pin's name)", k,
+				)
 			}
 			append(&params, p)
 			if math.is_nan(p.def) || math.is_inf(p.def) {
@@ -377,18 +381,27 @@ read_pins :: proc(L: ^lua.State, field: cstring) -> (pins: []Pin, err: string) {
 			lua.rawgeti(L, -1, 1)
 			lua.rawgeti(L, -2, 2)
 			if lua.type(L, -2) == .STRING do name = strings.clone(string(lua.tostring(L, -2)), context.temp_allocator)
-			if lua.type(L, -1) == .STRING do type_name = strings.clone(string(lua.tostring(L, -1)), context.temp_allocator)
-			else if lua.type(L, -1) != .NIL do type_name = "?"
+			if lua.type(L, -1) == .STRING {
+				type_name = strings.clone(string(lua.tostring(L, -1)), context.temp_allocator)
+			} else if lua.type(L, -1) != .NIL do type_name = "?"
 			lua.pop(L, 2)
 		}
 		lua.pop(L, 1)
-		if !is_name(name) do return out[:], fmt.tprintf("block.%s[%d]: a pin is {\"name\", \"type\"}, its name letters, digits and _", field, i)
+		if !is_name(name) {
+			return out[:], fmt.tprintf(
+				"block.%s[%d]: a pin is {\"name\", \"type\"}, its name letters, digits and _", field, i,
+			)
+		}
 		found := false
 		for tn, ty in PIN_TYPE_NAMES do if tn == type_name {
 			p.type = ty
 			found = true
 		}
-		if !found do return out[:], fmt.tprintf("block.%s[%d] (%s): the type is \"double\", \"int\" or \"bool\", not \"%s\"", field, i, name, type_name)
+		if !found {
+			return out[:], fmt.tprintf(
+				"block.%s[%d] (%s): the type is \"double\", \"int\" or \"bool\", not \"%s\"", field, i, name, type_name,
+			)
+		}
 		p.name = strings.clone(name)
 		append(&out, p)
 	}
@@ -397,6 +410,8 @@ read_pins :: proc(L: ^lua.State, field: cstring) -> (pins: []Pin, err: string) {
 
 is_name :: proc(s: string) -> bool {
 	if len(s) == 0 || (s[0] >= '0' && s[0] <= '9') do return false
-	for ch in transmute([]u8)s do if !(ch == '_' || (ch | 0x20 >= 'a' && ch | 0x20 <= 'z') || (ch >= '0' && ch <= '9')) do return false
+	for ch in transmute([]u8)s {
+		if !(ch == '_' || (ch | 0x20 >= 'a' && ch | 0x20 <= 'z') || (ch >= '0' && ch <= '9')) do return false
+	}
 	return true
 }

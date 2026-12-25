@@ -35,7 +35,8 @@ Lib_Entry :: struct {
 	shown:      string, // the name as written in the file
 	stub:       bool, // from the model index: text not read yet
 	cat:        string, // from the model index: what the model catalog needs of the cards (catalog_entry_info)
-	inner:      bool, // used inside its file (a subcircuit another calls, a model a subcircuit uses): no part of its own
+	// used inside its file (a subcircuit another calls, a model a subcircuit uses): no part of its own
+	inner:      bool,
 	origin:     Lib_Origin,
 	file:       string, // the file it was read from; for an embedded copy, the file it was copied from
 	// subcircuits
@@ -61,7 +62,8 @@ Lib_Origin :: enum u8 {
 // An entry's strings, allocated with the allocator that parsed it (parse_lib_into). The pins
 // may be the ports themselves (pins_are_ports).
 lib_entry_free :: proc(e: ^Lib_Entry) {
-	delete(e.name); delete(e.model_type); delete(e.text); delete(e.shown); delete(e.cat); delete(e.file); delete(e.dev); delete(e.src)
+	delete(e.name); delete(e.model_type); delete(e.text); delete(e.shown); delete(e.cat); delete(e.file); delete(e.dev)
+	delete(e.src)
 	if !pins_are_ports(e) {
 		for p in e.pins do delete(p)
 		delete(e.pins)
@@ -273,13 +275,19 @@ parse_lib_into :: proc(list: ^[dynamic]Lib_Entry, text: string, origin: Lib_Orig
 		if strings.has_prefix(low, ".param") && len(low) > 6 && (low[6] == ' ' || low[6] == '\t') {
 			j := card_end(lines, i, proc(l: string) -> string {return strings.trim_space(l)})
 			full := card_joined(lines[i:j])[6:]
-			for a in param_assignments(full) do append(&globals, [2]string{strings.clone(a[0], context.temp_allocator), strings.clone(a[1], context.temp_allocator)})
+			for a in param_assignments(full) {
+				append(&globals, [2]string{
+					strings.clone(a[0], context.temp_allocator), strings.clone(a[1], context.temp_allocator),
+				})
+			}
 			i = j
 			continue
 		}
 		if strings.has_prefix(low, ".alias") {
 			f := strings.fields(l, context.temp_allocator)
-			if len(f) >= 3 && (len(f) < 4 || strings.equal_fold(f[3], "subckt")) do append(&aliases, [2]string{f[1], f[2]})
+			if len(f) >= 3 && (len(f) < 4 || strings.equal_fold(f[3], "subckt")) {
+				append(&aliases, [2]string{f[1], f[2]})
+			}
 			i += 1
 			continue
 		}
@@ -300,7 +308,10 @@ parse_lib_into :: proc(list: ^[dynamic]Lib_Entry, text: string, origin: Lib_Orig
 			f := strings.fields(replace_parens(full), context.temp_allocator)
 			if len(f) >= 3 {
 				kind := upper(f[2])
-				append(list, Lib_Entry{name = strings.clone(lower(f[1])), shown = strings.clone(f[1]), model_type = strings.clone(kind), text = strings.clone(full), origin = origin, file = strings.clone(file)})
+				append(list, Lib_Entry{
+					name = strings.clone(lower(f[1])), shown = strings.clone(f[1]), model_type = strings.clone(kind),
+					text = strings.clone(full), origin = origin, file = strings.clone(file),
+				})
 			}
 			i = j
 			continue
@@ -314,7 +325,11 @@ parse_lib_into :: proc(list: ^[dynamic]Lib_Entry, text: string, origin: Lib_Orig
 				strings.write_byte(&b, '\n')
 			}
 			if len(f) >= 2 {
-				e := Lib_Entry{name = strings.clone(lower(f[1])), shown = strings.clone(f[1]), subckt = true, text = strings.clone(strings.trim_space(strings.to_string(b))), origin = origin, file = strings.clone(file)}
+				e := Lib_Entry{
+					name = strings.clone(lower(f[1])), shown = strings.clone(f[1]), subckt = true,
+					text = strings.clone(strings.trim_space(strings.to_string(b))), origin = origin,
+					file = strings.clone(file),
+				}
 				subckt_info(&e, lines, i)
 				append(list, e)
 				sub_at[lower(f[1])] = i
@@ -330,7 +345,10 @@ parse_lib_into :: proc(list: ^[dynamic]Lib_Entry, text: string, origin: Lib_Orig
 		at, has := sub_at[of]
 		if !has do continue
 		for e in list[first:] do if e.subckt && e.name == of {
-			x := Lib_Entry{name = strings.clone(lower(a[0])), shown = strings.clone(a[0]), subckt = true, text = strings.clone(e.text), origin = origin, file = strings.clone(file)}
+			x := Lib_Entry{
+				name = strings.clone(lower(a[0])), shown = strings.clone(a[0]), subckt = true,
+				text = strings.clone(e.text), origin = origin, file = strings.clone(file),
+			}
 			subckt_info(&x, lines, at)
 			append(list, x)
 			break
@@ -374,7 +392,9 @@ model_lookup :: proc(name: string, local: []Lib_Entry, user := "") -> ^Lib_Entry
 model_find :: proc(name, lib: string, local: []Lib_Entry) -> ^Lib_Entry {
 	if len(lib) == 0 do return model_lookup(name, local)
 	n := lower(name)
-	for &e in local do if e.name == n && (e.origin == .Embedded || e.origin == .Library) && base_name(e.file) == lib do return &e
+	for &e in local {
+		if e.name == n && (e.origin == .Embedded || e.origin == .Library) && base_name(e.file) == lib do return &e
+	}
 	return lib_find_in(n, lib)
 }
 
@@ -432,7 +452,8 @@ model_source :: proc(name: string, local: []Lib_Entry, user := "", lib := "") ->
 	switch e.origin {
 	case .Embedded:
 		l := copy_in_library(name, e.file, e.pinned, e.file)
-		return tcat("the copy saved in this schematic (", e.file, ")"), l != nil && strings.trim_space(l.text) != strings.trim_space(e.text)
+		return tcat("the copy saved in this schematic (", e.file, ")"), l != nil &&
+			strings.trim_space(l.text) != strings.trim_space(e.text)
 	case .Directive: return "a directive in this schematic", false
 	case .Builtin: return "Vspice's built-in models", false
 	case .Library:
@@ -537,17 +558,24 @@ subckt_with_globals :: proc(text: string, globals: [][2]string) -> string {
 	for n in assigned_names(head) do own[n] = true
 	for l in lines {
 		t := strings.trim_space(l)
-		if len(t) > 7 && strings.equal_fold(t[:7], ".param ") do for a in param_assignments(t[7:]) do own[lower(a[0])] = true
+		if len(t) > 7 && strings.equal_fold(t[:7], ".param ") {
+			for a in param_assignments(t[7:]) do own[lower(a[0])] = true
+		}
 	}
 	// those it needs, each after those it uses
 	order := make([dynamic]int, context.temp_allocator)
 	state := make(map[int]u8, 16, context.temp_allocator) // 1 visiting, 2 done
-	visit :: proc(k: int, globals: [][2]string, index: map[string]int, own: map[string]bool, state: ^map[int]u8, order: ^[dynamic]int, idents: proc(s: string, into: ^map[string]bool)) {
+	visit :: proc(
+		k: int, globals: [][2]string, index: map[string]int, own: map[string]bool, state: ^map[int]u8,
+		order: ^[dynamic]int, idents: proc(s: string, into: ^map[string]bool),
+	) {
 		if state[k] != 0 do return
 		state[k] = 1
 		deps := make(map[string]bool, 8, context.temp_allocator)
 		idents(lower(globals[k][1]), &deps)
-		for d in deps do if j, ok := index[d]; ok && !own[d] && j != k do visit(j, globals, index, own, state, order, idents)
+		for d in deps {
+			if j, ok := index[d]; ok && !own[d] && j != k do visit(j, globals, index, own, state, order, idents)
+		}
 		state[k] = 2
 		append(order, k)
 	}
@@ -592,7 +620,9 @@ subckts_called :: proc(entries: []Lib_Entry) -> map[string]bool {
 // "tps7b8733q1").
 part_name_key :: proc(s: string) -> string {
 	b := strings.builder_make(context.temp_allocator)
-	for c in transmute([]u8)s do if is_ident_char(c) && c != '_' do strings.write_byte(&b, c | 0x20 if c >= 'A' && c <= 'Z' else c)
+	for c in transmute([]u8)s {
+		if is_ident_char(c) && c != '_' do strings.write_byte(&b, c | 0x20 if c >= 'A' && c <= 'Z' else c)
+	}
 	return strings.to_string(b)
 }
 
@@ -611,7 +641,9 @@ file_part_names :: proc(text, stem: string) -> []string {
 		if !strings.has_prefix(l, "part") do continue
 		rest := strings.trim_space(strings.trim_prefix(strings.trim_space(l[4:]), "number"))
 		if !strings.has_prefix(rest, ":") do continue
-		if f := strings.fields(rest[1:], context.temp_allocator); len(f) > 0 && len(part_name_key(f[0])) > 0 do add_unique(&headers, part_name_key(f[0]))
+		if f := strings.fields(rest[1:], context.temp_allocator); len(f) > 0 && len(part_name_key(f[0])) > 0 {
+			add_unique(&headers, part_name_key(f[0]))
+		}
 	}
 	if len(headers) == 1 && strings.contains_any(stem, "0123456789") do append(&names, headers[0])
 	return names[:]
@@ -656,7 +688,9 @@ subckts_not_parts :: proc(entries: []Lib_Entry, text, file: string) -> map[strin
 			// a name starting with another: of 4 characters at least (not TI.lib's "ti"), or
 			// with a part number but its last character (TI's TPS1685_TRANS in TPS16850_TRANS.lib)
 			if len(p) >= 4 && strings.has_prefix(n, p) do return true
-			if len(p) >= 6 && strings.contains_any(p, "0123456789") && strings.has_prefix(n, p[:len(p) - 1]) do return true
+			if len(p) >= 6 && strings.contains_any(p, "0123456789") && strings.has_prefix(n, p[:len(p) - 1]) {
+				return true
+			}
 		}
 		return false
 	}

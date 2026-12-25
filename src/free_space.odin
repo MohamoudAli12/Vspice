@@ -48,7 +48,9 @@ taken_make :: proc(r: Rect) -> (t: Taken) {
 taken_span :: proc(t: ^Taken, r: Rect) -> (x0, x1, y0, y1: int) {
 	if r_overlap(r, t.r) <= 0 do return 0, -1, 0, -1
 	at :: proc(v, cell: f32, n: int) -> int {return clamp(int(v / cell), 0, n - 1)}
-	return at(r.x - t.r.x, t.cell, t.cols), at(r.x + r.w - t.r.x, t.cell, t.cols), at(r.y - t.r.y, t.cell, t.rows), at(r.y + r.h - t.r.y, t.cell, t.rows)
+	return at(r.x - t.r.x, t.cell, t.cols), at(r.x + r.w - t.r.x, t.cell, t.cols), at(r.y - t.r.y, t.cell, t.rows), at(
+		r.y + r.h - t.r.y, t.cell, t.rows,
+	)
 }
 
 taken_add :: proc(t: ^Taken, r: Rect) {

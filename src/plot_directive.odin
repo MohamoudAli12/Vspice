@@ -37,7 +37,9 @@ card_args :: proc(l, card: string) -> (args: string, ok: bool) {
 	n := 0 // the card's own word (not .plots and the like); .measure is .meas
 	for n < len(t) && t[n] != ' ' && t[n] != '\t' do n += 1
 	cmd := lower(t[:n])
-	if cmd != card && !(cmd == ".measure" && card == ".meas") && !(cmd == ".fourier" && card == ".four") do return "", false
+	if cmd != card && !(cmd == ".measure" && card == ".meas") && !(cmd == ".fourier" && card == ".four") {
+		return "", false
+	}
 	return strings.trim_space(t[n:]), true
 }
 
@@ -192,8 +194,10 @@ plot_missing_operand :: proc(src: string) -> string {
 	t := strings.trim_space(src)
 	if len(t) == 0 do return "the expression is empty. Correct: V(out)"
 	switch t[len(t) - 1] {
-	case '+', '-': return fmt.tprintf("an operand is missing after \"%c\". Correct: V(out) %c V(in)", t[len(t) - 1], t[len(t) - 1])
-	case '*', '/': return fmt.tprintf("an operand is missing after \"%c\". Correct: V(out) %c 2", t[len(t) - 1], t[len(t) - 1])
+	case '+', '-':
+		return fmt.tprintf("an operand is missing after \"%c\". Correct: V(out) %c V(in)", t[len(t) - 1], t[len(t) - 1])
+	case '*', '/':
+		return fmt.tprintf("an operand is missing after \"%c\". Correct: V(out) %c 2", t[len(t) - 1], t[len(t) - 1])
 	case '^': return "an operand is missing after \"^\". Correct: V(out) ^ 2"
 	case '(': return "nothing inside \"(\". Correct: (V(out) + 1)"
 	case '<', '>', '=', '!': return "an operand is missing after the comparison. Correct: V(out) > 0.5"
@@ -222,7 +226,12 @@ pc_primary :: proc(c: ^Plot_Check) {
 	}
 	if (ch >= '0' && ch <= '9') || ch == '.' {
 		start := c.pos
-		for c.pos < len(c.src) && (is_ident(c.src[c.pos]) || ((c.src[c.pos] == '+' || c.src[c.pos] == '-') && (c.src[c.pos - 1] == 'e' || c.src[c.pos - 1] == 'E'))) do c.pos += 1
+		for c.pos < len(c.src) &&
+				(is_ident(c.src[c.pos]) ||
+				((c.src[c.pos] == '+' || c.src[c.pos] == '-') &&
+				(c.src[c.pos - 1] == 'e' || c.src[c.pos - 1] == 'E'))) {
+			c.pos += 1
+		}
 		tok := c.src[start:c.pos]
 		// parse_eng reads "1.2.3" as 1.2 followed by a unit, so a second point is refused here
 		if strings.count(tok, ".") > 1 {
@@ -276,7 +285,11 @@ pc_primary :: proc(c: ^Plot_Check) {
 		c.pos = end
 	case:
 		if !is_func(lname) {
-			pc_fail(c, fmt.tprintf("unknown function \"%s()\". Functions: abs sqrt db mag ph re im ln log10 exp sin cos tan atan d min max int if, and vdb vp vm vr vi of a net. Correct: db(V(out))", name))
+			pc_fail(c, fmt.tprintf(
+				"unknown function \"%s()\". Functions: abs sqrt db mag ph re im ln log10 exp sin cos tan atan d min " +
+				"max int if, and vdb vp vm vr vi of a net. Correct: db(V(out))",
+				name,
+			))
 			return
 		}
 		c.pos = open + 1
@@ -302,7 +315,10 @@ pc_primary :: proc(c: ^Plot_Check) {
 		case "min", "max": want = 2
 		}
 		if nargs != want {
-			pc_fail(c, fmt.tprintf("%s() takes %d argument%s, not %d. Correct: %s", name, want, "" if want == 1 else "s", nargs, plot_example(name)))
+			pc_fail(c, fmt.tprintf(
+				"%s() takes %d argument%s, not %d. Correct: %s", name, want, "" if want == 1 else "s", nargs,
+				plot_example(name),
+			))
 			return
 		}
 	}
@@ -385,7 +401,10 @@ expr_validate :: proc(nl: ^Netlist, s: ^Schematic, label, e, example: string) {
 			if !t.directive do continue
 			for l in split_lines(cards_joined(tcat("\n", t.text))) {
 				ll := strings.trim_space(l)
-				if len(ll) == 0 || ll[0] == '.' || ll[0] == '*' || ll[0] == '#' || ll[0] == '+' || !spice_element_line(ll) do continue
+				if len(ll) == 0 || ll[0] == '.' || ll[0] == '*' || ll[0] == '#' || ll[0] == '+' ||
+						!spice_element_line(ll) {
+					continue
+				}
 				f := strings.fields(replace_parens(ll), context.temp_allocator)
 				dir_parts[lower(f[0])] = true
 				for x in f[1:min(len(f), 5)] do dir_nets[lower(x)] = true
@@ -407,7 +426,10 @@ expr_validate :: proc(nl: ^Netlist, s: ^Schematic, label, e, example: string) {
 				if !found {
 					near := plot_nearest(r.name, nets[:])
 					if len(near) == 0 do near = "out"
-					append(&nl.errors, fmt.tprintf("%s: no net \"%s\" in the schematic. Nets here: %s. Correct: V(%s)", label, r.name, plot_list(nets[:]), near))
+					append(&nl.errors, fmt.tprintf(
+						"%s: no net \"%s\" in the schematic. Nets here: %s. Correct: V(%s)", label, r.name,
+						plot_list(nets[:]), near,
+					))
 				}
 			case 'i':
 				found := false
@@ -419,7 +441,10 @@ expr_validate :: proc(nl: ^Netlist, s: ^Schematic, label, e, example: string) {
 				if !found {
 					near := plot_nearest(r.name, parts[:])
 					if len(near) == 0 do near = "R1"
-					append(&nl.errors, fmt.tprintf("%s: no part \"%s\" in the schematic. Parts here: %s. Correct: I(%s)", label, r.name, plot_list(parts[:]), near))
+					append(&nl.errors, fmt.tprintf(
+						"%s: no part \"%s\" in the schematic. Parts here: %s. Correct: I(%s)", label, r.name,
+						plot_list(parts[:]), near,
+					))
 				}
 			}
 		}
@@ -440,7 +465,9 @@ plot_expr_error :: proc(expr: string, plot: ^Plot, sch: ^Schematic, sim: ^Simula
 // one (-1: none).
 plot_with_expr :: proc(r: ^Run, expr: string, sch: ^Schematic, sim: ^Simulator_Def) -> int {
 	for listed in ([2]bool{true, false}) {
-		for &p, i in r.plots do if plot_listed(&p) == listed && len(plot_expr_error(expr, &p, sch, sim)) == 0 do return i
+		for &p, i in r.plots {
+			if plot_listed(&p) == listed && len(plot_expr_error(expr, &p, sch, sim)) == 0 do return i
+		}
 	}
 	return -1
 }
@@ -477,7 +504,11 @@ plot_pick :: proc(r: ^Run, sch: ^Schematic, sim: ^Simulator_Def, idx: int) -> in
 		if len(msg) == 0 do continue
 		// a trace another analysis of this run has (noise vectors, say) is not a mistake: the viewer shows it there
 		if plot_with_expr(r, e, sch, sim) < 0 {
-			append(&r.warnings, strings.clone(fmt.tprintf(".plot \"%s\": %s. Correct: a net or part this analysis writes, e.g. V(out) or I(R1)", e, msg)))
+			append(&r.warnings, strings.clone(
+				fmt.tprintf(
+					".plot \"%s\": %s. Correct: a net or part this analysis writes, e.g. V(out) or I(R1)", e, msg,
+				),
+			))
 		}
 	}
 	return chosen

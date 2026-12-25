@@ -45,26 +45,47 @@ passive_value :: proc(kind: u8, value: string, vacask: bool) -> (v, warn, err: s
 	if !is_number_token(first) {
 		if k := strings.index_byte(first, ','); k > 0 {
 			correct := tcat(first[:k], ".", first[k + 1:])
-			return v, "", fmt.tprintf("\"%s\": SPICE's decimal point is a \".\". Correct: %s", ws[0], correct if is_number_token(correct) else example)
+			return v, "", fmt.tprintf(
+				"\"%s\": SPICE's decimal point is a \".\". Correct: %s", ws[0],
+				correct if is_number_token(correct) else example,
+			)
 		}
-		for ch in first do if !(ch == '.' || ch >= 0x80 || is_ident_char(u8(ch))) do return // "1k*2": the simulator says
-		return v, "", fmt.tprintf("\"%s\" is not a number SPICE reads. Correct: %s, or an {{expression}}", ws[0], example)
+		// "1k*2": the simulator says
+		for ch in first do if !(ch == '.' || ch >= 0x80 || is_ident_char(u8(ch))) do return
+		return v, "", fmt.tprintf(
+			"\"%s\" is not a number SPICE reads. Correct: %s, or an {{expression}}", ws[0], example,
+		)
 	}
 	if len(ws) > 1 {
 		// "1 k", "1 000", "1k 5%", "10u 16V"
 		scale := passive_unit(ws[1])
-		thousands := len(ws[1]) == 3 && strings.trim_left(ws[1], "0123456789") == "" && strings.trim_left(first, "0123456789") == ""
-		if scale || thousands do return v, "", fmt.tprintf("\"%s %s\": a value has no space in it. Correct: %s%s", ws[0], ws[1], first, ws[1])
-		if ws[1][0] >= '0' && ws[1][0] <= '9' do return v, "", fmt.tprintf("\"%s %s\": SPICE takes one number (a tolerance or a rating is a field of its own). Correct: %s", ws[0], ws[1], first)
+		thousands := len(ws[1]) == 3 && strings.trim_left(ws[1], "0123456789") == "" &&
+			strings.trim_left(first, "0123456789") == ""
+		if scale || thousands {
+			return v, "", fmt.tprintf(
+				"\"%s %s\": a value has no space in it. Correct: %s%s", ws[0], ws[1], first, ws[1],
+			)
+		}
+		if ws[1][0] >= '0' && ws[1][0] <= '9' {
+			return v, "", fmt.tprintf(
+				"\"%s %s\": SPICE takes one number (a tolerance or a rating is a field of its own). Correct: %s", ws[0],
+				ws[1], first,
+			)
+		}
 	}
 	x, _ := number_alone(first)
 	i, _ := scan_number(first)
 	unit := first[i:]
 	switch {
 	case kind == 'r' && strings.has_prefix(unit, "M") && !strings.equal_fold(unit[:min(3, len(unit))], "meg"):
-		warn = fmt.tprintf("\"%s\" is %s in SPICE, whose m and M are both milli. For a megohm: %sMeg", ws[0], fmt_eng(x, "Ω"), first[:i])
+		warn = fmt.tprintf(
+			"\"%s\" is %s in SPICE, whose m and M are both milli. For a megohm: %sMeg", ws[0], fmt_eng(x, "Ω"),
+			first[:i],
+		)
 	case kind != 'r' && unit == "F":
-		warn = fmt.tprintf("\"%s\" is %s in SPICE, whose f and F are both femto. For a farad: %s", ws[0], fmt_eng(x, "F"), first[:i])
+		warn = fmt.tprintf(
+			"\"%s\" is %s in SPICE, whose f and F are both femto. For a farad: %s", ws[0], fmt_eng(x, "F"), first[:i],
+		)
 	}
 	// VACASK has no resistor of 0 Ω ("Value is too small")
 	if vacask && kind == 'r' && abs(x) < 1e-6 do first = "1u"
@@ -128,7 +149,10 @@ passive_values_read :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def) ->
 	}
 	for &c in sr.comps {
 		sym := symbol_find(c.sym)
-		if sym == nil || sym.kind != .Part || len(sym.pins) != 2 || len(sym.prefix) != 1 || strings.index_byte("RCLrcl", sym.prefix[0]) < 0 do continue
+		if sym == nil || sym.kind != .Part || len(sym.pins) != 2 || len(sym.prefix) != 1 ||
+				strings.index_byte("RCLrcl", sym.prefix[0]) < 0 {
+			continue
+		}
 		if !strings.contains(sym.spice, "{value}") do continue
 		if v := read(nl, c.ref, sym.prefix[0] | 0x20, c.value, vacask); v != c.value do c.value, changed = v, true
 	}

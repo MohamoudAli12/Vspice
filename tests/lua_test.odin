@@ -29,9 +29,13 @@ import "../src/lua_plugin/lualex"
 
 @(test)
 lua_ngspice_version :: proc(t: ^testing.T) {
-	testing.expect(t, strings.contains(C.lua_ngspice_too_old("ngspice-42"), "need ngspice 44 or later; this one is ngspice-42"))
+	testing.expect(
+		t, strings.contains(C.lua_ngspice_too_old("ngspice-42"), "need ngspice 44 or later; this one is ngspice-42"),
+	)
 	testing.expect(t, strings.contains(C.lua_ngspice_too_old("ngspice-43"), "ngspice-43"))
-	for v in ([]string{"ngspice-44", "ngspice-47", "ngspice-100", "", "vacask 0.3.4", "ngspice-"}) do testing.expectf(t, C.lua_ngspice_too_old(v) == "", "%q", v)
+	for v in ([]string{"ngspice-44", "ngspice-47", "ngspice-100", "", "vacask 0.3.4", "ngspice-"}) {
+		testing.expectf(t, C.lua_ngspice_too_old(v) == "", "%q", v)
+	}
 }
 
 @(test)
@@ -39,7 +43,10 @@ lua_text_known :: proc(t: ^testing.T) {
 	testing.expect(t, C.lua_text("block = { outputs = { {\"y\"} } }\nfunction main(t, inp, out, state, params) end\n"))
 	testing.expect(t, C.lua_text("block={}\nfunction main() end"))
 	testing.expect(t, !C.lua_text("function main() end"), "no block table")
-	testing.expect(t, C.lua_text("block = { outputs = { {\"y\"} } }\nfunction mian() end\n"), "a block without main (here a typo) is a block, for the check to name what it lacks")
+	testing.expect(
+		t, C.lua_text("block = { outputs = { {\"y\"} } }\nfunction mian() end\n"),
+		"a block without main (here a typo) is a block, for the check to name what it lacks",
+	)
 	testing.expect(t, !C.lua_text(".subckt block 1 2\nR1 1 2 1k\n.ends\n"), "SPICE")
 	testing.expect(t, !C.lua_text("module m(a); endmodule"), "Verilog-A")
 }
@@ -74,7 +81,10 @@ lua_boilerplate_checks :: proc(t: ^testing.T) {
 	}
 	cases := [?]struct {
 		ins, outs, params: string,
-	}{{"inp", "out", ""}, {"inp", "out", "gain=2"}, {"a b:bool", "y:bool n:int z", "k=1 on=false"}, {"", "q:bool", "half=1m"}}
+	}{
+		{"inp", "out", ""}, {"inp", "out", "gain=2"}, {"a b:bool", "y:bool n:int z", "k=1 on=false"},
+		{"", "q:bool", "half=1m"},
+	}
 	for c in cases {
 		ins, _ := C.lua_parse_pins(c.ins, "inputs")
 		outs, _ := C.lua_parse_pins(c.outs, "outputs")
@@ -101,7 +111,10 @@ lua_boilerplate_checks :: proc(t: ^testing.T) {
 		ins, _ := C.lua_parse_pins(c.ins, "inputs")
 		outs, _ := C.lua_parse_pins(c.outs, "outputs")
 		ch := C.lua_check(C.lua_boilerplate("blk", ins, outs, params), "blk.lua")
-		testing.expectf(t, strings.contains(ch.err, c.want), "%v / %v / %v: wanted %q, got %q", c.ins, c.outs, c.params, c.want, ch.err)
+		testing.expectf(
+			t, strings.contains(ch.err, c.want), "%v / %v / %v: wanted %q, got %q", c.ins, c.outs, c.params, c.want,
+			ch.err,
+		)
 	}
 }
 
@@ -115,14 +128,37 @@ lua_check_refuses :: proc(t: ^testing.T) {
 	refused := [?]struct {
 		text, want: string,
 	} {
-		{"block = { outputs = { {\"y\"} } }\nfunction main(t, i, o)\n  io.popen(\"ls\")\nend\n", "line 3: io.popen is not available"},
-		{"block = { outputs = { {\"y\"} } }\nfunction main(t, i, o)\n  o.y = string.dump(main)\nend\n", "dump is not available"},
-		{"block = { outputs = { {\"y\"} } }\nlocal f = load\nfunction main(t, i, o) o.y = 1 end\n", "load is not available"},
-		{"block = { outputs = { {\"y\"} } }\nfunction main(t, i, o)\n  local n = 0\n  while true do n = n + 1 end\nend\n", "too many instructions"},
-		{"block = { outputs = { {\"y\"} } }\nfunction main(t, i, o)\n  local x = string.rep(\"x\", 100000000)\nend\n", "not enough memory"},
-		{"block = { outputs = { {\"y\", \"float\"} } }\nfunction main(t, i, o) end\n", "\"double\", \"int\" or \"bool\""},
+		{
+			"block = { outputs = { {\"y\"} } }\nfunction main(t, i, o)\n  io.popen(\"ls\")\nend\n",
+			"line 3: io.popen is not available",
+		},
+		{
+			"block = { outputs = { {\"y\"} } }\nfunction main(t, i, o)\n  o.y = string.dump(main)\nend\n",
+			"dump is not available",
+		},
+		{
+			"block = { outputs = { {\"y\"} } }\nlocal f = load\nfunction main(t, i, o) o.y = 1 end\n",
+			"load is not available",
+		},
+		{
+			"block = { outputs = { {\"y\"} } }\nfunction main(t, i, o)\n  local n = 0\n" +
+			"  while true do n = n + 1 end\nend\n",
+			"too many instructions",
+		},
+		{
+			"block = { outputs = { {\"y\"} } }\nfunction main(t, i, o)\n  local x = string.rep(\"x\", 100000000)\n" +
+			"end\n",
+			"not enough memory",
+		},
+		{
+			"block = { outputs = { {\"y\", \"float\"} } }\nfunction main(t, i, o) end\n",
+			"\"double\", \"int\" or \"bool\"",
+		},
 		{"block = { inputs = { {\"a\"} } }\nfunction main(t, i, o) end\n", "a block needs an output"},
-		{"block = { outputs = { {\"y\"} } }\nfunction main(t, i, o) o.y = \"high\" end\n", "a number or a boolean is needed"},
+		{
+			"block = { outputs = { {\"y\"} } }\nfunction main(t, i, o) o.y = \"high\" end\n",
+			"a number or a boolean is needed",
+		},
 		{"block = { outputs = { {\"y\"} } }\n", "no function main"},
 	}
 	for r in refused {
@@ -130,17 +166,33 @@ lua_check_refuses :: proc(t: ^testing.T) {
 		testing.expectf(t, strings.contains(ch.err, r.want), "wanted %q, got %q", r.want, ch.err)
 	}
 	// a field named as a forbidden name is fine (state.load), and so are strings and comments
-	ok := C.lua_check("-- os.exit()\nblock = { outputs = { {\"y\"} } }\nfunction main(t, i, o, state)\n  state.load = \"io\"\n  o.y = 1\nend\n", "ok.lua")
+	ok := C.lua_check(
+		"-- os.exit()\nblock = { outputs = { {\"y\"} } }\nfunction main(t, i, o, state)\n  state.load = \"io\"\n" +
+		"  o.y = 1\nend\n",
+		"ok.lua",
+	)
 	testing.expect_value(t, ok.err, "")
 	// the clock is there; a data file the check does not have (beside the schematic) is a note
-	clock := C.lua_check("block = { outputs = { {\"y\"} } }\nfunction main(t, i, o) o.y = os.clock() + os.time() * 0 + #os.date(\"%Y\") * 0 end\n", "clock.lua")
+	clock := C.lua_check(
+		"block = { outputs = { {\"y\"} } }\nfunction main(t, i, o) o.y = os.clock() + os.time() * 0 + " +
+		"#os.date(\"%Y\") * 0 end\n",
+		"clock.lua",
+	)
 	testing.expect_value(t, clock.err, "")
-	data := C.lua_check("block = { outputs = { {\"y\"} } }\nfunction setup(s)\n  for l in io.lines(\"no_such_data.csv\") do end\nend\nfunction main(t, i, o) o.y = 1 end\n", "data.lua")
+	data := C.lua_check(
+		"block = { outputs = { {\"y\"} } }\nfunction setup(s)\n  for l in io.lines(\"no_such_data.csv\") do end\n" +
+		"end\nfunction main(t, i, o) o.y = 1 end\n",
+		"data.lua",
+	)
 	testing.expect_value(t, data.err, "")
 	testing.expect_value(t, len(data.outputs), 1)
 	testing.expect(t, strings.contains(data.note, "no_such_data.csv"), data.note)
 	// opened for writing: refused
-	w := C.lua_check("block = { outputs = { {\"y\"} } }\nfunction setup(s)\n  io.open(\"x.csv\", \"w\")\nend\nfunction main(t, i, o) o.y = 1 end\n", "w.lua")
+	w := C.lua_check(
+		"block = { outputs = { {\"y\"} } }\nfunction setup(s)\n  io.open(\"x.csv\", \"w\")\nend\n" +
+		"function main(t, i, o) o.y = 1 end\n",
+		"w.lua",
+	)
 	testing.expect(t, strings.contains(w.err, "reading only"), w.err)
 }
 
@@ -155,7 +207,8 @@ lua_module_changed :: proc(t: ^testing.T) {
 	os.make_directory_all(dir)
 	mod := C.path_join(dir, "unit_mod.lua")
 	defer os.remove(mod)
-	block := "local m = require(\"unit_mod\")\nblock = { outputs = { {\"y\"} } }\nfunction main(t, i, o) o.y = m.k end\n"
+	block := "local m = require(\"unit_mod\")\nblock = { outputs = { {\"y\"} } }\n" +
+		"function main(t, i, o) o.y = m.k end\n"
 	_ = os.write_entire_file(mod, transmute([]u8)string("return { k = 1 }\n"))
 	testing.expect_value(t, C.lua_check(block, "uses.lua").err, "")
 	// the module changed (broken): the same block checked again, and the module's error shown
@@ -163,7 +216,11 @@ lua_module_changed :: proc(t: ^testing.T) {
 	bad := C.lua_check(block, "uses.lua")
 	testing.expect(t, strings.contains(bad.err, "unit_mod.lua"), bad.err)
 	// what a block names: modules and files, by strings
-	mods, files := C.lua_refs("local a = require \"util.interp\"\nfor l in io.lines(\"curve.csv\") do end\nlocal f = io.open('data/x.txt')\nmy_require(\"no\")\nlocal g = io.open(\"log.txt\", \"w\")\nlocal h = io.open(\"in.txt\", \"r\")\n")
+	mods, files := C.lua_refs(
+		"local a = require \"util.interp\"\nfor l in io.lines(\"curve.csv\") do end\n" +
+		"local f = io.open('data/x.txt')\nmy_require(\"no\")\nlocal g = io.open(\"log.txt\", \"w\")\n" +
+		"local h = io.open(\"in.txt\", \"r\")\n",
+	)
 	testing.expect_value(t, len(mods), 1)
 	if len(mods) == 1 do testing.expect_value(t, mods[0], "util/interp.lua")
 	testing.expect_value(t, len(files), 3) // curve.csv, data/x.txt, in.txt: not log.txt, written
@@ -198,25 +255,65 @@ lua_pins_set :: proc(t: ^testing.T) {
 		want:          string,
 	} {
 		// added: the template's form
-		{"block = {\n  inputs  = { {\"inp\", \"double\"} },\n  outputs = { {\"out\", \"double\"} },\n}", {{"inp", "inp"}, {"a", ""}}, {{"out", "out"}, {"q", ""}}, "block = {\n  inputs  = { {\"inp\", \"double\"}, {\"a\", \"double\"} },\n  outputs = { {\"out\", \"double\"}, {\"q\", \"double\"} },\n}"},
+		{
+			"block = {\n  inputs  = { {\"inp\", \"double\"} },\n  outputs = { {\"out\", \"double\"} },\n}",
+			{{"inp", "inp"}, {"a", ""}}, {{"out", "out"}, {"q", ""}},
+			"block = {\n  inputs  = { {\"inp\", \"double\"}, {\"a\", \"double\"} },\n" +
+			"  outputs = { {\"out\", \"double\"}, {\"q\", \"double\"} },\n}",
+		},
 		// added: an empty list, a trailing comma, a plain name
-		{"block={inputs={}, outputs={\"out\",}}", {{"a", ""}}, {{"out", "out"}, {"q", ""}}, "block={inputs={ {\"a\", \"double\"} }, outputs={\"out\", {\"q\", \"double\"}}}"},
+		{
+			"block={inputs={}, outputs={\"out\",}}", {{"a", ""}}, {{"out", "out"}, {"q", ""}},
+			"block={inputs={ {\"a\", \"double\"} }, outputs={\"out\", {\"q\", \"double\"}}}",
+		},
 		// added: no inputs list; a comment and a string that look like one
-		{"-- block = { inputs = {} }\ns = \"inputs = {\"\nblock = { outputs = { \"out\" } }", {{"a", ""}}, {{"out", "out"}}, "-- block = { inputs = {} }\ns = \"inputs = {\"\nblock = {\n  inputs = { {\"a\", \"double\"} }, outputs = { \"out\" } }"},
+		{
+			"-- block = { inputs = {} }\ns = \"inputs = {\"\nblock = { outputs = { \"out\" } }", {{"a", ""}},
+			{{"out", "out"}},
+			"-- block = { inputs = {} }\ns = \"inputs = {\"\nblock = {\n" +
+			"  inputs = { {\"a\", \"double\"} }, outputs = { \"out\" } }",
+		},
 		// a nested params table: the block's own inputs only
-		{"block = { params = { inputs = {} }, inputs = { \"i\" }, outputs = {\"o\"} }", {{"i", "i"}, {"a", ""}}, {{"o", "o"}}, "block = { params = { inputs = {} }, inputs = { \"i\", {\"a\", \"double\"} }, outputs = {\"o\"} }"},
+		{
+			"block = { params = { inputs = {} }, inputs = { \"i\" }, outputs = {\"o\"} }", {{"i", "i"}, {"a", ""}},
+			{{"o", "o"}},
+			"block = { params = { inputs = {} }, inputs = { \"i\", {\"a\", \"double\"} }, outputs = {\"o\"} }",
+		},
 		// renamed, with its uses under main's own names, not other fields named so
-		{"block = { inputs = { {\"en\", \"bool\"} }, outputs = { \"y\" } }\nfunction main(t, i, o, s)\n  o.y = i.en and 1 or s.en -- i.en\nend", {{"enable", "en"}}, {{"y", "y"}}, "block = { inputs = { {\"enable\", \"bool\"} }, outputs = { \"y\" } }\nfunction main(t, i, o, s)\n  o.y = i.enable and 1 or s.en -- i.en\nend"},
+		{
+			"block = { inputs = { {\"en\", \"bool\"} }, outputs = { \"y\" } }\nfunction main(t, i, o, s)\n" +
+			"  o.y = i.en and 1 or s.en -- i.en\nend",
+			{{"enable", "en"}}, {{"y", "y"}},
+			"block = { inputs = { {\"enable\", \"bool\"} }, outputs = { \"y\" } }\nfunction main(t, i, o, s)\n" +
+			"  o.y = i.enable and 1 or s.en -- i.en\nend",
+		},
 		// deleted (not used): first, middle, last
-		{"block = { inputs = { \"a\", \"b\", \"c\" }, outputs = { \"y\" } }", {{"b", "b"}}, {{"y", "y"}}, "block = { inputs = { \"b\" }, outputs = { \"y\" } }"},
+		{
+			"block = { inputs = { \"a\", \"b\", \"c\" }, outputs = { \"y\" } }", {{"b", "b"}}, {{"y", "y"}},
+			"block = { inputs = { \"b\" }, outputs = { \"y\" } }",
+		},
 		// renamed to the name of one deleted; a pin read as i["en"]
-		{"block = { inputs = { \"a\", \"b\" }, outputs = { \"y\" } }\nfunction main(t, i, o)\n  o.y = i[\"a\"] + i.a\nend", {{"b", "a"}}, {{"y", "y"}}, "block = { inputs = { \"b\" }, outputs = { \"y\" } }\nfunction main(t, i, o)\n  o.y = i[\"b\"] + i.b\nend"},
+		{
+			"block = { inputs = { \"a\", \"b\" }, outputs = { \"y\" } }\nfunction main(t, i, o)\n" +
+			"  o.y = i[\"a\"] + i.a\nend",
+			{{"b", "a"}}, {{"y", "y"}},
+			"block = { inputs = { \"b\" }, outputs = { \"y\" } }\nfunction main(t, i, o)\n  o.y = i[\"b\"] + i.b\nend",
+		},
 		// two that change names
-		{"block = { inputs = { \"a\", \"b\" }, outputs = { \"y\" } }", {{"b", "a"}, {"a", "b"}}, {{"y", "y"}}, "block = { inputs = { \"b\", \"a\" }, outputs = { \"y\" } }"},
+		{
+			"block = { inputs = { \"a\", \"b\" }, outputs = { \"y\" } }", {{"b", "a"}, {"a", "b"}}, {{"y", "y"}},
+			"block = { inputs = { \"b\", \"a\" }, outputs = { \"y\" } }",
+		},
 		// moved, with its type, to the end of the outputs
-		{"block = { inputs = { {\"a\", \"int\"}, \"b\" }, outputs = { \"y\" } }", {{"b", "b"}}, {{"y", "y"}, {"a", "a"}}, "block = { inputs = { \"b\" }, outputs = { \"y\", {\"a\", \"int\"} } }"},
+		{
+			"block = { inputs = { {\"a\", \"int\"}, \"b\" }, outputs = { \"y\" } }", {{"b", "b"}},
+			{{"y", "y"}, {"a", "a"}}, "block = { inputs = { \"b\" }, outputs = { \"y\", {\"a\", \"int\"} } }",
+		},
 		// the same pins: the text as it is
-		{"block = { inputs = { \"inp\" }, outputs = { \"out\" } } -- x", keep_io, {{"out", "out"}}, "block = { inputs = { \"inp\" }, outputs = { \"out\" } } -- x"},
+		{
+			"block = { inputs = { \"inp\" }, outputs = { \"out\" } } -- x", keep_io, {{"out", "out"}},
+			"block = { inputs = { \"inp\" }, outputs = { \"out\" } } -- x",
+		},
 	}
 	for c in cases {
 		got, err := C.lua_set_pins(c.text, c.inputs, c.outputs)
@@ -225,7 +322,8 @@ lua_pins_set :: proc(t: ^testing.T) {
 	_, err := C.lua_set_pins("x = 1", {{"a", ""}}, nil)
 	testing.expect(t, strings.contains(err, "no block"), err)
 	// deleted or moved while main uses it: refused, with the line
-	used := "block = { inputs = { \"a\", \"b\" }, outputs = { \"y\" } }\nfunction main(t, inp, out)\n  out.y = inp.a\nend"
+	used := "block = { inputs = { \"a\", \"b\" }, outputs = { \"y\" } }\nfunction main(t, inp, out)\n" +
+		"  out.y = inp.a\nend"
 	_, e1 := C.lua_set_pins(used, {{"b", "b"}}, {{"y", "y"}})
 	testing.expect(t, strings.contains(e1, "a (deleted) is used as inp.a on line 3"), e1)
 	_, e2 := C.lua_set_pins(used, {{"b", "b"}}, {{"y", "y"}, {"a", "a"}})

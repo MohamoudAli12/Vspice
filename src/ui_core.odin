@@ -31,7 +31,9 @@ Rect :: struct {
 
 r_contains :: proc(r: Rect, p: [2]f32) -> bool {return p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h}
 // The area two rectangles share.
-r_overlap :: proc(a, b: Rect) -> f32 {return max(0, min(a.x + a.w, b.x + b.w) - max(a.x, b.x)) * max(0, min(a.y + a.h, b.y + b.h) - max(a.y, b.y))}
+r_overlap :: proc(a, b: Rect) -> f32 {
+	return max(0, min(a.x + a.w, b.x + b.w) - max(a.x, b.x)) * max(0, min(a.y + a.h, b.y + b.h) - max(a.y, b.y))
+}
 r_inset :: proc(r: Rect, d: f32) -> Rect {return {r.x + d, r.y + d, r.w - 2 * d, r.h - 2 * d}}
 cut_left :: proc(r: ^Rect, w: f32) -> Rect {o := Rect{r.x, r.y, w, r.h}; r.x += w; r.w -= w; return o}
 cut_right :: proc(r: ^Rect, w: f32) -> Rect {r.w -= w; return {r.x + r.w, r.y, w, r.h}}
@@ -640,7 +642,8 @@ ui_begin_frame :: proc() {
 		append(&ui.chars, c)
 	}
 	if win_input == nil do test_event_frame()
-	ui.block = ui.popup_id != 0 && (r_contains(ui.popup_rect, ui.mouse) || (ui.sub_open >= 0 && r_contains(ui.sub_rect, ui.mouse)))
+	ui.block = ui.popup_id != 0 &&
+		(r_contains(ui.popup_rect, ui.mouse) || (ui.sub_open >= 0 && r_contains(ui.sub_rect, ui.mouse)))
 	ui.hot = 0
 	ui.cursor = .DEFAULT
 	if !ui.down[0] && !ui.released[0] do ui.active = 0
@@ -764,7 +767,10 @@ pressable :: proc(id: u64, r: Rect, enabled: bool, tip := "") -> bool {
 	return true
 }
 
-button :: proc(id_s: string, r: Rect, text: string, enabled := true, primary := false, selected := false, tip := "", icon := Icon.None) -> bool {
+button :: proc(
+	id_s: string, r: Rect, text: string, enabled := true, primary := false, selected := false, tip := "",
+	icon := Icon.None,
+) -> bool {
 	id := id_of(id_s)
 	h := pressable(id, r, enabled, tip)
 	// as loomer: a filled rounded button with a thin border; hover and press darken it a little
@@ -808,7 +814,9 @@ draw_icon :: proc(icon: Icon, cx, cy, s: f32, col: Color) {
 		// an arrow to the left
 		t := max(1.6, s * 0.14)
 		rl.DrawLineEx({cx - h, cy}, {cx + h, cy}, t, c)
-		rl.DrawSplineLinear(raw_data([][2]f32{{cx - h * 0.2, cy - h * 0.8}, {cx - h, cy}, {cx - h * 0.2, cy + h * 0.8}}), 3, t, c)
+		rl.DrawSplineLinear(
+			raw_data([][2]f32{{cx - h * 0.2, cy - h * 0.8}, {cx - h, cy}, {cx - h * 0.2, cy + h * 0.8}}), 3, t, c,
+		)
 	case .Warn:
 		rl.DrawTriangle({cx, cy - h}, {cx - h * 1.1, cy + h}, {cx + h * 1.1, cy + h}, c)
 		bg := rlc(th.bg)
@@ -837,7 +845,10 @@ draw_icon :: proc(icon: Icon, cx, cy, s: f32, col: Color) {
 		// a resistor's zigzag between its two leads
 		t := max(1.4, s * 0.12)
 		z := h * 0.6
-		p := [8][2]f32{{cx - h, cy}, {cx - h * 0.6, cy}, {cx - h * 0.45, cy - z}, {cx - h * 0.15, cy + z}, {cx + h * 0.15, cy - z}, {cx + h * 0.45, cy + z}, {cx + h * 0.6, cy}, {cx + h, cy}}
+		p := [8][2]f32{
+			{cx - h, cy}, {cx - h * 0.6, cy}, {cx - h * 0.45, cy - z}, {cx - h * 0.15, cy + z}, {cx + h * 0.15, cy - z},
+			{cx + h * 0.45, cy + z}, {cx + h * 0.6, cy}, {cx + h, cy},
+		}
 		for i in 0 ..< 7 do rl.DrawLineEx(p[i], p[i + 1], t, c)
 	case .Chip:
 		// a package with two pins on each side
@@ -903,14 +914,19 @@ Tab_Hit :: enum u8 {None, Open, Close}
 
 // A tab at x^ in the strip r: its title, a × to close it (closable), a tooltip; x^ moves past
 // it. Open: clicked; Close: its × or a middle click. col: the colour of the open tab.
-tab_item :: proc(id: string, r: Rect, x: ^f32, title: string, sel: bool, tip := "", col: Color = {}, closable := true) -> Tab_Hit {
+tab_item :: proc(
+	id: string, r: Rect, x: ^f32, title: string, sel: bool, tip := "", col: Color = {}, closable := true,
+) -> Tab_Hit {
 	xs := max(fs() + 4, 18) if closable else 0 // the close box, as big as the text
 	w := min(text_w(title) + xs + 26 * ui_scale, 260 * ui_scale)
 	tr := Rect{x^, r.y + 3, w, r.h - 3}
 	x^ += w + 2
 	h := hover(tr)
 	tab_back(tr, sel, h, col)
-	text_in({tr.x, tr.y, tr.w - xs - 4, tr.h}, fit_text(title, tr.w - xs - 16 * ui_scale), th.fg if sel else th.muted, 0, 0, 10 * ui_scale)
+	text_in(
+		{tr.x, tr.y, tr.w - xs - 4, tr.h}, fit_text(title, tr.w - xs - 16 * ui_scale), th.fg if sel else th.muted, 0, 0,
+		10 * ui_scale,
+	)
 	if h && len(tip) > 0 do tooltip(id_of(id), tip)
 	if closable {
 		xr := Rect{tr.x + tr.w - xs - 4, tr.y + (tr.h - xs) / 2, xs, xs}
@@ -941,7 +957,12 @@ card_header :: proc(r: ^Rect, icon: Icon, col: Color, title, subtitle: string) -
 	tw := min(text_w(title), room)
 	sw := min(text_w(subtitle, fs(0.85)), room - tw - 8 * ui_scale) if len(subtitle) > 0 else 0
 	draw_text(fit_text(title, tw), b.x, b.y + (b.h - fs()) / 2, th.fg)
-	if sw > 0 do draw_text(fit_text(subtitle, sw, fs(0.85)), b.x + tw + 8 * ui_scale, b.y + (b.h - fs()) / 2 + fs() - fs(0.85) - 1, th.muted, fs(0.85))
+	if sw > 0 {
+		draw_text(
+			fit_text(subtitle, sw, fs(0.85)), b.x + tw + 8 * ui_scale, b.y + (b.h - fs()) / 2 + fs() - fs(0.85) - 1,
+			th.muted, fs(0.85),
+		)
+	}
 	cut_left(&b, tw + (sw + 8 * ui_scale if sw > 0 else 0) + 10 * ui_scale)
 	return b
 }
@@ -962,7 +983,10 @@ menu_text :: proc(r: Rect, label: string, col: Color, pad: f32) {
 	text_in(r, label, col, 0, 0, pad)
 }
 
-tool_button :: proc(id_s: string, r: Rect, text: string, enabled := true, selected := false, tip := "", col: Color = {}, icon := Icon.None) -> bool {
+tool_button :: proc(
+	id_s: string, r: Rect, text: string, enabled := true, selected := false, tip := "", col: Color = {},
+	icon := Icon.None,
+) -> bool {
 	id := id_of(id_s)
 	h := pressable(id, r, enabled, tip)
 	// flat until hovered (loomer)
@@ -1080,7 +1104,10 @@ field_take :: proc(id: u64, h: bool, text: string, select_all: bool) -> (start: 
 			sel_norm()
 			_, _, sel = sel_range()
 		}
-		open_menu("field.menu", ui.mouse.x, ui.mouse.y, {"Cut\tCtrl+X" if sel else "~Cut\tCtrl+X", "Copy\tCtrl+C", "Paste\tCtrl+V", "-", "Select all\tCtrl+A"})
+		open_menu(
+			"field.menu", ui.mouse.x, ui.mouse.y,
+			{"Cut\tCtrl+X" if sel else "~Cut\tCtrl+X", "Copy\tCtrl+C", "Paste\tCtrl+V", "-", "Select all\tCtrl+A"},
+		)
 	}
 	if ui.focus_next == id do return true
 	if h && (ui.pressed[0] || ui.pressed[1]) && ui.focus != id {
@@ -1386,7 +1413,9 @@ text_area :: proc(id_s: string, r: Rect, s: ^string, mono_font := true) {
 // A multi-line text edited where it is shown (a directive on the schematic): Enter or a click
 // elsewhere ends it with the text, Shift+Enter starts a line, Esc cancels. sz, lh: the text's
 // size and line height; pad: from r to the first line.
-edit_lines :: proc(id_s: string, r: Rect, init: string, sz, lh: f32, pad: [2]f32, mono_font := true) -> (commit: bool, cancelled: bool, text: string) {
+edit_lines :: proc(
+	id_s: string, r: Rect, init: string, sz, lh: f32, pad: [2]f32, mono_font := true,
+) -> (commit: bool, cancelled: bool, text: string) {
 	id := id_of(id_s)
 	h := hover(r)
 	if h {
@@ -1737,7 +1766,9 @@ scrollbar :: proc(id: u64, track: Rect, view, content: f32, sc: ^f32, over: bool
 	}
 	if ui.sb_drag == id {
 		if !ui.down[0] do ui.sb_drag = 0
-		else if span > 0 do sc^ = clampf32((ui.mouse.y - ui.sb_grab - track.y) / span * (content - view), 0, content - view)
+		else if span > 0 {
+			sc^ = clampf32((ui.mouse.y - ui.sb_grab - track.y) / span * (content - view), 0, content - view)
+		}
 	}
 	return over || ui.sb_drag == id, {track.x + 2, track.y + span * sc^ / (content - view), 6, bh}
 }

@@ -76,7 +76,12 @@ comp_open_datasheet :: proc(d: ^Doc, ci: int) {
 	c := &d.sch.comps[ci]
 	ds, from_model := comp_datasheet(c)
 	if len(ds) == 0 {
-		status(tcat(c.ref, " has no datasheet: give it one in its editor (Datasheet), or its model one in the model table"), true)
+		status(
+			tcat(
+				c.ref, " has no datasheet: give it one in its editor (Datasheet), or its model one in the model table",
+			),
+			true,
+		)
 		return
 	}
 	// the part's own file is from the schematic's folder; a model's is a full path

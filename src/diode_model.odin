@@ -48,7 +48,8 @@ diode_dc :: proc(m: ^Diode_Model, v, tj: f64) -> f64 {
 	a := pn_at(&m.pn, tj)
 	i := pn_i(&m.pn, &a, v)
 	if m.il <= 0 || v >= 0 do return i
-	ir := (m.il * arrhenius(m.eal, tj) + m.ils * math.exp(m.als * (tj - T_REF))) * math.pow(1 - v, m.pl) * math.exp(-m.gl * v)
+	ir := (m.il * arrhenius(m.eal, tj) +
+		m.ils * math.exp(m.als * (tj - T_REF))) * math.pow(1 - v, m.pl) * math.exp(-m.gl * v)
 	return i - (ir - a.is) * (1 - math.exp(v / (a.n * K_OVER_Q * T_SIM)))
 }
 
@@ -111,7 +112,11 @@ fit_leakage :: proc(s: ^Datasheet, m: ^Diode_Model, left: ^[dynamic]string) {
 		tj := cond_or(v.cond, .Tj, T_REF)
 		hottest = max(hottest, tj)
 		m.il = max(m.il, abs(value_nominal(v)))
-		for w in s.values[:i] do if w.kind == .Ir && abs(cond_or(w.cond, .Tj, T_REF) - tj) < 5 && abs(w.cond[.Vr]) != abs(v.cond[.Vr]) do at_voltages = true
+		for w in s.values[:i] {
+			if w.kind == .Ir && abs(cond_or(w.cond, .Tj, T_REF) - tj) < 5 && abs(w.cond[.Vr]) != abs(v.cond[.Vr]) {
+				at_voltages = true
+			}
+		}
 	}
 	ps := make([dynamic]Fit_Param, context.temp_allocator)
 	append(&ps, Fit_Param{&m.il, 1e-18, 1, true})
@@ -165,7 +170,9 @@ diode_value_y :: proc(s: ^Datasheet, v: Sheet_Value) -> (f64, bool) {
 // The library: the subcircuit <name> (A K, parameter TJ) and <name>_TH (A K TJ TC, or TA)
 
 diode_lib_text :: proc(m: ^Diode_Model, info: Lib_Info) -> string {
-	return device_lib_text(info, "diode", "A K", &m.foster, m, proc(b: ^strings.Builder, m: ^Diode_Model, name: string, tj: Tj_From) {
+	return device_lib_text(info, "diode", "A K", &m.foster, m, proc(
+		b: ^strings.Builder, m: ^Diode_Model, name: string, tj: Tj_From,
+	) {
 		a := vsense(b, tj, "Vpw", "A", "ap")
 		write_pn_diode(b, &m.pn, tcat(name, "_d"), a, "K", tj)
 		write_leakage(b, m, a, tj)
@@ -195,7 +202,9 @@ write_leakage :: proc(b: ^strings.Builder, m: ^Diode_Model, a: string, tj: Tj_Fr
 diode_fields :: proc(m: ^Diode_Model) -> []Model_Field {
 	fs := make([dynamic]Model_Field, context.temp_allocator)
 	pn_fields(&m.pn, &fs)
-	append(&fs, ..[]Model_Field{{"il", &m.il}, {"eal", &m.eal}, {"ils", &m.ils}, {"als", &m.als}, {"pl", &m.pl}, {"gl", &m.gl}})
+	append(&fs, ..[]Model_Field{
+		{"il", &m.il}, {"eal", &m.eal}, {"ils", &m.ils}, {"als", &m.als}, {"pl", &m.pl}, {"gl", &m.gl},
+	})
 	return fs[:]
 }
 
@@ -209,7 +218,10 @@ diode_device :: proc() -> Device_Def {
 		curves = {.Forward, .Reverse, .Cj, .Zth},
 		model_default = proc(s: ^Datasheet) {s.model = Diode_Model{n = 1}},
 		model_to_edn = proc(s: ^Datasheet) -> Edn {m := diode_of(s); return model_to_edn(diode_fields(m), &m.foster)},
-		model_from_edn = proc(s: ^Datasheet, e: Edn) -> bool {m := diode_of(s); return model_from_edn(e, diode_fields(m), &m.foster)},
+		model_from_edn = proc(s: ^Datasheet, e: Edn) -> bool {
+			m := diode_of(s)
+			return model_from_edn(e, diode_fields(m), &m.foster)
+		},
 		fit = diode_fit,
 		curve_y = diode_curve_y,
 		value_y = diode_value_y,

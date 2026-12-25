@@ -156,12 +156,14 @@ random_call :: proc(name: string, args: []string, d: ^Random_Draw, bare: bool) -
 	y, yok := 0.0, true
 	if scaled do y, yok = parse_eng(args[1])
 	// numbers alone: "1k*0.01" starts with one but is an expression
-	if xok && yok && is_number_token(strings.trim_space(args[0])) && (!scaled || is_number_token(strings.trim_space(args[1]))) {
+	if xok && yok && is_number_token(strings.trim_space(args[0])) &&
+			(!scaled || is_number_token(strings.trim_space(args[1]))) {
 		v := x * (1 + y * u) if scaled else x * u
 		if math.is_nan(v) || math.is_inf(v) do return "", false
 		return fmt.tprintf("%.9g", v), true
 	}
 	us := fmt.tprintf("%.9g", u)
-	e := fmt.tprintf("((%s)*(1+(%s)*(%s)))", args[0], args[1], us) if scaled else fmt.tprintf("((%s)*(%s))", args[0], us)
+	e := fmt.tprintf("((%s)*(1+(%s)*(%s)))", args[0], args[1], us) if scaled else
+		fmt.tprintf("((%s)*(%s))", args[0], us)
 	return tcat("{", e, "}") if bare else e, true
 }

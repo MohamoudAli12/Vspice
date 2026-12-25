@@ -37,7 +37,9 @@ import "core:strings"
 // Returns the answer's length; it is cut at cap (call again with more room).
 
 @(export, link_name = "vspice_lua_check")
-vspice_lua_check :: proc "c" (text: [^]u8, text_len: c.size_t, name: cstring, dir, lib, emb: cstring, full: c.int, out: [^]u8, cap: c.size_t) -> c.size_t {
+vspice_lua_check :: proc "c" (
+	text: [^]u8, text_len: c.size_t, name: cstring, dir, lib, emb: cstring, full: c.int, out: [^]u8, cap: c.size_t,
+) -> c.size_t {
 	context = runtime.default_context()
 	defer free_all(context.temp_allocator)
 	b := strings.builder_make(context.temp_allocator)
@@ -64,9 +66,16 @@ vspice_lua_check :: proc "c" (text: [^]u8, text_len: c.size_t, name: cstring, di
 	if k := strings.index(err, MISSING); k >= 0 {
 		what := strings.concatenate({err[:k], err[k + len(MISSING):]}, context.temp_allocator)
 		if blk.spec_read {
-			note = strings.concatenate({what, ": not checked further (the run reads it from the schematic's folder)"}, context.temp_allocator)
+			note = strings.concatenate(
+				{what, ": not checked further (the run reads it from the schematic's folder)"}, context.temp_allocator,
+			)
 			err = ""
-		} else do err = strings.concatenate({what, " (read data files in setup: Vspice checks a block without the schematic's folder)"}, context.temp_allocator)
+		} else {
+			err = strings.concatenate(
+				{what, " (read data files in setup: Vspice checks a block without the schematic's folder)"},
+				context.temp_allocator,
+			)
+		}
 	}
 	if len(note) > 0 do fmt.sbprintf(&b, "note\t%s\n", one_line(note))
 	if len(err) > 0 {
@@ -74,7 +83,12 @@ vspice_lua_check :: proc "c" (text: [^]u8, text_len: c.size_t, name: cstring, di
 	} else {
 		for p in blk.spec.inputs do fmt.sbprintf(&b, "in\t%s\t%s\n", p.name, PIN_TYPE_NAMES[p.type])
 		for p in blk.spec.outputs do fmt.sbprintf(&b, "out\t%s\t%s\n", p.name, PIN_TYPE_NAMES[p.type])
-		for p in blk.spec.params do fmt.sbprintf(&b, "param\t%s\t%s\t%s\n", p.name, PARAM_KIND_NAMES[p.kind], ("true" if p.def != 0 else "false") if p.kind == .Bool else number_text(p.def))
+		for p in blk.spec.params {
+			fmt.sbprintf(
+				&b, "param\t%s\t%s\t%s\n", p.name, PARAM_KIND_NAMES[p.kind],
+				("true" if p.def != 0 else "false") if p.kind == .Bool else number_text(p.def),
+			)
+		}
 		if blk.spec.has_setup do strings.write_string(&b, "fn\tsetup\n")
 		if blk.spec.has_max_step do strings.write_string(&b, "fn\tmax_step\n")
 	}

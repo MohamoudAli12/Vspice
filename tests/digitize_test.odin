@@ -44,15 +44,21 @@ line_traced_in_a_picture :: proc(t: ^testing.T) {
 	pts := C.trace_line(ink, W, H, {300, line_y(300)}, {20, 380, 20, 280})
 	testing.expectf(t, len(pts) >= 5, "%d points", len(pts))
 	if len(pts) < 2 do return
-	testing.expectf(t, pts[0][0] < 40 && pts[len(pts) - 1][0] > 360, "traced from x %.0f to %.0f", pts[0][0], pts[len(pts) - 1][0])
+	testing.expectf(
+		t, pts[0][0] < 40 && pts[len(pts) - 1][0] > 360, "traced from x %.0f to %.0f", pts[0][0], pts[len(pts) - 1][0],
+	)
 	for p in pts {
 		// the distance across the line (on a steep part, a pixel down is a fraction across)
 		slope := line_y(p[0] + 1) - line_y(p[0])
 		d := abs(p[1] - line_y(p[0] + 0.5) - 0.5) / math.sqrt(1 + slope * slope)
-		testing.expectf(t, d < 1.2, "at x %.0f: y %.1f, the line %.1f (%.1f px across)", p[0], p[1], line_y(p[0] + 0.5) + 0.5, d)
+		testing.expectf(
+			t, d < 1.2, "at x %.0f: y %.1f, the line %.1f (%.1f px across)", p[0], p[1], line_y(p[0] + 0.5) + 0.5, d,
+		)
 	}
 	// a click on nothing: nothing
-	testing.expectf(t, len(C.trace_line(ink, W, H, {110, 120}, {20, 380, 20, 280})) == 0, "a click off the lines traced something")
+	testing.expectf(
+		t, len(C.trace_line(ink, W, H, {110, 120}, {20, 380, 20, 280})) == 0, "a click off the lines traced something",
+	)
 }
 
 // A calibration corrected (Y1 typed 10 where 10 pF was meant, on a log axis; X2 typed 20

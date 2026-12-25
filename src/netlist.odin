@@ -40,7 +40,8 @@ Netlist :: struct {
 	xyce_print_raw: bool,
 	xyce_noise_only: bool, // a Xyce netlist whose only analysis is .noise (Xyce runs just that one)
 	plot_traces: []string, // the expressions of the .plot directives: shown after the run
-	meas_lines:  []string, // the arguments of the .meas directives, and the .four lines (FOUR_CARD …): measured after the run
+	// the arguments of the .meas directives, and the .four lines (FOUR_CARD …): measured after the run
+	meas_lines:  []string,
 	steps:       []Step_Value, // the .step values: one simulator run each
 	has_fra:     bool, // a .fra line, right or wrong (its own errors say what is wrong)
 	fra:         Fra_Run, // a .fra: one simulator run per frequency (its slices temporary)
@@ -52,7 +53,9 @@ Netlist :: struct {
 // Builds the netlist of a schematic for a simulator.
 // With a .fra, the netlist of its fra_point-th frequency; draw: what the random functions'
 // numbers depend on (a .step run's value).
-netlist_build :: proc(s: ^Schematic, sim: ^Simulator_Def, title: string, base_dir := "", fra_point := 0, draw := Random_Run{}, temp := "") -> Netlist {
+netlist_build :: proc(
+	s: ^Schematic, sim: ^Simulator_Def, title: string, base_dir := "", fra_point := 0, draw := Random_Run{}, temp := "",
+) -> Netlist {
 	nl: Netlist
 	nl.base_dir = base_dir
 	nl.lua_files = lua_files_dir(s)
@@ -261,7 +264,9 @@ fill_template :: proc(nl: ^Netlist, tmpl: string, c: ^Comp, sym: ^Symbol, pin_no
 		case "value":
 			val, found = vacask_value(c.value) if vacask else c.value, true
 			// a model name ("DI_BC807-16"): as its model line names it
-			if vacask && model_lookup(strings.trim_space(c.value), nl.local) != nil do val = vacask_name(strings.trim_space(c.value))
+			if vacask && model_lookup(strings.trim_space(c.value), nl.local) != nil {
+				val = vacask_name(strings.trim_space(c.value))
+			}
 			// a subcircuit and its parameters ("uopamp2 Avol=1Meg GBW=10Meg"): VACASK's names are
 			// lower case, as Vspice writes the subcircuit's parameters
 			if vacask && strings.contains_rune(c.value, '=') do val = vacask_inst_value(c.value, nl.local)
@@ -308,7 +313,9 @@ fill_template :: proc(nl: ^Netlist, tmpl: string, c: ^Comp, sym: ^Symbol, pin_no
 		if !found {
 			alts := strings.split(key, "|", context.temp_allocator)
 			missing := alts[len(alts) - 1]
-			append(&nl.errors, fmt.tprintf("%s: the value has no %s=… (it needs %s)", c.ref, missing, template_fields(tmpl, sym)))
+			append(&nl.errors, fmt.tprintf(
+				"%s: the value has no %s=… (it needs %s)", c.ref, missing, template_fields(tmpl, sym),
+			))
 			continue
 		}
 		strings.write_string(&b, val)
@@ -316,7 +323,8 @@ fill_template :: proc(nl: ^Netlist, tmpl: string, c: ^Comp, sym: ^Symbol, pin_no
 	return strings.to_string(b)
 }
 
-AC_CORRECT :: "Correct: .ac dec 100 1k 1G (dec, oct or lin; points per decade, per octave or in all; the start and stop frequency)"
+AC_CORRECT :: "Correct: .ac dec 100 1k 1G (dec, oct or lin; points per decade, per octave or in all; the start and " +
+	"stop frequency)"
 NOISE_CORRECT :: "Correct: .noise V(out) V1 dec 100 1 1Meg"
 DC_CORRECT :: "Correct: .dc V1 0 5 0.1"
 
@@ -335,18 +343,24 @@ analysis_check :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def) {
 	for args in card_lines(s, sim, ".noise") {
 		// V(out) or V(out,ref), spaces in it too: the source and the sweep after its ")"
 		rest := strings.trim_space(args)
-		if close := strings.index_byte(rest, ')'); close >= 0 && strings.has_prefix(lower(rest), "v(") do rest = rest[close + 1:]
-		else do rest = ""
+		if close := strings.index_byte(rest, ')'); close >= 0 && strings.has_prefix(lower(rest), "v(") {
+			rest = rest[close + 1:]
+		} else do rest = ""
 		f := strings.fields(rest, context.temp_allocator)
 		err := ""
 		if len(rest) == 0 do err = tcat("needs the output, V(out). ", NOISE_CORRECT)
-		else if len(f) < 5 do err = tcat("needs a source, then dec, oct or lin, the points, the start and stop frequency. ", NOISE_CORRECT)
-		else do err = sweep_check(f[1:5], NOISE_CORRECT) // ngspice's points per summary may follow
+		else if len(f) < 5 {
+			err = tcat(
+				"needs a source, then dec, oct or lin, the points, the start and stop frequency. ", NOISE_CORRECT,
+			)
+		} else do err = sweep_check(f[1:5], NOISE_CORRECT) // ngspice's points per summary may follow
 		if len(err) > 0 do append(&nl.errors, fmt.tprintf(".noise \"%s\": %s", strings.trim_space(args), err))
 	}
 	for args in card_lines(s, sim, ".dc") {
 		if len(strings.fields(args, context.temp_allocator)) < 4 {
-			append(&nl.errors, fmt.tprintf(".dc \"%s\": needs a source, a start, a stop and a step. %s", strings.trim_space(args), DC_CORRECT))
+			append(&nl.errors, fmt.tprintf(
+				".dc \"%s\": needs a source, a start, a stop and a step. %s", strings.trim_space(args), DC_CORRECT,
+			))
 		}
 	}
 	// the analyses only ngspice has: said here, not as the simulator's "no analysis"
@@ -357,7 +371,10 @@ analysis_check :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def) {
 		for args in card_lines(s, sim, a.card) {
 			// Xyce's own .sens: .sens objfunc={V(out)} param=R1:R
 			if a.card == ".sens" && name == "Xyce" && strings.contains(lower(args), "objfunc") do continue
-			append(&nl.errors, fmt.tprintf("%s \"%s\": %s has no %s. Correct: run it on ngspice, or %s", a.card, strings.trim_space(args), name, a.what, a.instead))
+			append(&nl.errors, fmt.tprintf(
+				"%s \"%s\": %s has no %s. Correct: run it on ngspice, or %s", a.card, strings.trim_space(args), name,
+				a.what, a.instead,
+			))
 		}
 	}
 }
@@ -370,7 +387,10 @@ NGSPICE_ONLY_ANALYSES :: [?]struct {
 	{".tf", "DC transfer function (.tf)", "a .dc sweep of the source (the slope of V(out) is the gain)"},
 	{".pz", "pole-zero analysis (.pz)", "an .ac sweep"},
 	{".disto", "small-signal distortion analysis (.disto)", ".four on a .tran (the harmonics and THD)"},
-	{".sens", "sensitivity analysis in ngspice's form (.sens V(out))", "on Xyce: .sens objfunc={V(out)} param=R1:R with .dc or .ac"},
+	{
+		".sens", "sensitivity analysis in ngspice's form (.sens V(out))",
+		"on Xyce: .sens objfunc={V(out)} param=R1:R with .dc or .ac",
+	},
 }
 
 // A frequency sweep's fields, "dec 100 1k 1G": what is wrong with them ("" for nothing).
@@ -379,18 +399,30 @@ NGSPICE_ONLY_ANALYSES :: [?]struct {
 sweep_check :: proc(f: []string, correct: string) -> string {
 	if len(f) == 0 do return tcat("needs dec, oct or lin, the points, the start and stop frequency. ", correct)
 	mode := lower(f[0])
-	if mode != "dec" && mode != "oct" && mode != "lin" do return fmt.tprintf("\"%s\" is not dec, oct or lin. %s", f[0], correct)
+	if mode != "dec" && mode != "oct" && mode != "lin" {
+		return fmt.tprintf("\"%s\" is not dec, oct or lin. %s", f[0], correct)
+	}
 	if len(f) < 4 {
-		missing := [?]string{"the points, the start and stop frequency", "the start and stop frequency", "the stop frequency"}
+		missing := [?]string{
+			"the points, the start and stop frequency", "the start and stop frequency", "the stop frequency",
+		}
 		return fmt.tprintf("needs %s after %s. %s", missing[len(f) - 1], mode, correct)
 	}
-	if len(f) > 4 do return fmt.tprintf("\"%s\" is more than the sweep needs. %s", strings.join(f[4:], " ", context.temp_allocator), correct)
+	if len(f) > 4 {
+		return fmt.tprintf(
+			"\"%s\" is more than the sweep needs. %s", strings.join(f[4:], " ", context.temp_allocator), correct,
+		)
+	}
 	n, n_ok := parse_eng(f[1])
 	f1, f1_ok := parse_eng(f[2])
 	f2, f2_ok := parse_eng(f[3])
 	if n_ok && n < 1 do return fmt.tprintf("%s points: at least 1. %s", f[1], correct)
-	if f1_ok && mode != "lin" && f1 <= 0 do return fmt.tprintf("the start frequency %s: above 0 for a %s sweep. %s", f[2], mode, correct)
-	if f1_ok && f2_ok && f2 < f1 do return fmt.tprintf("the stop frequency %s is below the start, %s. %s", f[3], f[2], correct)
+	if f1_ok && mode != "lin" && f1 <= 0 {
+		return fmt.tprintf("the start frequency %s: above 0 for a %s sweep. %s", f[2], mode, correct)
+	}
+	if f1_ok && f2_ok && f2 < f1 {
+		return fmt.tprintf("the stop frequency %s is below the start, %s. %s", f[3], f[2], correct)
+	}
 	return ""
 }
 
@@ -494,7 +526,13 @@ check_pins :: proc(nl: ^Netlist, s: ^Schematic) {
 		// a pin off the grid: a wire, which snaps to the grid, cannot end on it
 		if g := i32(S.grid); g > 1 && len(sym.pins) > 0 {
 			p := comp_pin(&c, sym, 0)
-			if p.x % g != 0 || p.y % g != 0 do append(&nl.warnings, fmt.tprintf("%s is off the %d-unit grid, so wires cannot reach its pins. Correct: drag it a little, and it lands on the grid", c.ref, g))
+			if p.x % g != 0 || p.y % g != 0 {
+				append(&nl.warnings, fmt.tprintf(
+					"%s is off the %d-unit grid, so wires cannot reach its pins. Correct: drag it a little, and it " +
+					"lands on the grid",
+					c.ref, g,
+				))
+			}
 		}
 		for k in 0 ..< len(sym.pins) {
 			p := comp_pin(&c, sym, k)
@@ -506,7 +544,9 @@ check_pins :: proc(nl: ^Netlist, s: ^Schematic) {
 }
 
 // Library cards for the models and subcircuits the parts use (first word of the value).
-needed_models :: proc(s: ^Schematic, defined: map[string]bool, local: []Lib_Entry) -> (cards: []^Lib_Entry, defaults: []string) {
+needed_models :: proc(
+	s: ^Schematic, defined: map[string]bool, local: []Lib_Entry,
+) -> (cards: []^Lib_Entry, defaults: []string) {
 	out := make([dynamic]^Lib_Entry, context.temp_allocator)
 	defs := make([dynamic]string, context.temp_allocator)
 	seen := make(map[string]bool, 16, context.temp_allocator)
@@ -565,7 +605,9 @@ card_refs :: proc(queue: ^[dynamic]string, text: string) {
 		case 'r', 'c', 'l':
 			if len(pos) > 2 && name_like(pos[2]) do append(queue, lower(pos[2]))
 		case 'k':
-			if n := len(pos); n >= 2 && name_like(pos[n - 1]) && !name_like(pos[n - 2]) do append(queue, lower(pos[n - 1]))
+			if n := len(pos); n >= 2 && name_like(pos[n - 1]) && !name_like(pos[n - 2]) {
+				append(queue, lower(pos[n - 1]))
+			}
 		}
 	}
 }
@@ -585,9 +627,16 @@ pinned_schematic :: proc(nl: ^Netlist, s: ^Schematic) -> ^Schematic {
 		if e == nil do continue // (check_models: not found)
 		b := model_lookup(name, nl.local)
 		// no other model of the name: its own (but a pinned card, which no lookup by name finds)
-		if (b == nil && (!e.pinned || entry_is_device(e))) || b == e || (b != nil && entry_lib(b) == entry_lib(e) && strings.trim_space(b.text) == strings.trim_space(e.text)) do continue
+		if (b == nil && (!e.pinned || entry_is_device(e))) || b == e ||
+				(b != nil && entry_lib(b) == entry_lib(e) && strings.trim_space(b.text) == strings.trim_space(e.text)) {
+			continue
+		}
 		if entry_is_device(e) {
-			append(&nl.errors, fmt.tprintf("%s: %s of %s has the name of another model, and a netlist tells devices apart by their names alone: rename the module in its file", c.ref, entry_display_name(e), c.lib))
+			append(&nl.errors, fmt.tprintf(
+				"%s: %s of %s has the name of another model, and a netlist tells devices apart by their names alone: " +
+				"rename the module in its file",
+				c.ref, entry_display_name(e), c.lib,
+			))
 			continue
 		}
 		renamed := tcat(blocks_prefix(stem_name(c.lib)), entry_display_name(e))
@@ -616,7 +665,10 @@ pinned_schematic :: proc(nl: ^Netlist, s: ^Schematic) -> ^Schematic {
 // works the other way round from what the drawing shows. "" when it fits (or is no transistor).
 model_polarity_error :: proc(c: ^Comp, sym: ^Symbol, local: []Lib_Entry) -> string {
 	POLAR :: [?]string{"NPN", "PNP", "NMOS", "PMOS", "NJF", "PJF"}
-	NAMES :: [?]string{"an NPN transistor", "a PNP transistor", "an N-channel MOSFET", "a P-channel MOSFET", "an N-channel JFET", "a P-channel JFET"}
+	NAMES :: [?]string{
+		"an NPN transistor", "a PNP transistor", "an N-channel MOSFET", "a P-channel MOSFET", "an N-channel JFET",
+		"a P-channel JFET",
+	}
 	e := comp_entry(c, local)
 	if e == nil do return ""
 	dev := e.dev if e.subckt else upper(e.model_type)
@@ -629,7 +681,11 @@ model_polarity_error :: proc(c: ^Comp, sym: ^Symbol, local: []Lib_Entry) -> stri
 	}
 	if mi < 0 || si < 0 do return ""
 	for k in sym.models do if upper(k) == dev do return ""
-	return fmt.tprintf("%s: model %s is %s, but the symbol is %s: the simulator goes by the model, so the part works the other way round. Correct: choose a model that fits (Choose model… lists only those), or use %s's symbol", c.ref, entry_display_name(e), names[mi], names[si], names[mi])
+	return fmt.tprintf(
+		"%s: model %s is %s, but the symbol is %s: the simulator goes by the model, so the part works the other way " +
+		"round. Correct: choose a model that fits (Choose model… lists only those), or use %s's symbol",
+		c.ref, entry_display_name(e), names[mi], names[si], names[mi],
+	)
 }
 
 check_models :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def) {
@@ -644,10 +700,15 @@ check_models :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def) {
 			has_copies := false
 			for e in s.embedded do if e.from == base_name(p) do has_copies = true
 			if has_copies {
-				append(&nl.warnings, fmt.tprintf("%s: file not found here; using the copies of its models saved in the schematic", strings.trim_space(l)))
+				append(&nl.warnings, fmt.tprintf(
+					"%s: file not found here; using the copies of its models saved in the schematic",
+					strings.trim_space(l),
+				))
 				continue
 			}
-			note := "" if is_abs(strings.trim(strings.fields(strings.trim_space(l), context.temp_allocator)[1], "\"'")) || len(nl.base_dir) > 0 else " (save the schematic first: relative paths are read from its folder)"
+			note := "" if is_abs(
+				strings.trim(strings.fields(strings.trim_space(l), context.temp_allocator)[1], "\"'"),
+			) || len(nl.base_dir) > 0 else " (save the schematic first: relative paths are read from its folder)"
 			append(&nl.errors, fmt.tprintf("%s: file not found: %s%s", strings.trim_space(l), p, note))
 		}
 	}
@@ -673,12 +734,19 @@ check_models :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def) {
 		if len(c.lib) > 0 {
 			// that library's model, nothing else of the name
 			if comp_entry(&c, nl.local) == nil {
-				append(&nl.errors, fmt.tprintf("%s: model %s of %s not found – the file is not in your libraries and the schematic has no copy of it: import it (File › Import › SPICE model…), or choose another model (Choose model…)", c.ref, f[0], c.lib))
+				append(&nl.errors, fmt.tprintf(
+					"%s: model %s of %s not found – the file is not in your libraries and the schematic has no copy " +
+					"of it: import it (File › Import › SPICE model…), or choose another model (Choose model…)",
+					c.ref, f[0], c.lib,
+				))
 			}
 			continue
 		}
 		if defined[name] || lib_find_index(name) != nil do continue
-		if card_names(split_lines(sym.defs), vacask = true)[name] || card_names(split_lines(sym.vacask.defs), vacask = true)[name] do continue
+		if card_names(split_lines(sym.defs), vacask = true)[name] ||
+				card_names(split_lines(sym.vacask.defs), vacask = true)[name] {
+			continue
+		}
 		if S.default_models && sym.editor == .Model {
 			builtin := false
 			for d in DEFAULT_MODEL_CARDS do if d[0] == name do builtin = true
@@ -686,8 +754,13 @@ check_models :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def) {
 		}
 		if reported[name] do continue
 		reported[name] = true
-		hint := "add it with File › Import › SPICE model…, a .model / .subckt / .include directive, or :model-libraries in settings.edn"
-		if strings.has_suffix(sym.source, "imported.edn") do hint = fmt.tprintf("its model file is gone from %s; import it again with File › Import › SPICE model…", user_models_dir())
+		hint := "add it with File › Import › SPICE model…, a .model / .subckt / .include directive, or " +
+			":model-libraries in settings.edn"
+		if strings.has_suffix(sym.source, "imported.edn") {
+			hint = fmt.tprintf(
+				"its model file is gone from %s; import it again with File › Import › SPICE model…", user_models_dir(),
+			)
+		}
 		append(&nl.errors, fmt.tprintf("%s: model %s not found – %s", c.ref, f[0], hint))
 	}
 }
@@ -707,7 +780,9 @@ element_name :: proc(ref: string, sym: ^Symbol, vacask: bool) -> string {
 		l := sanitize(ref) // ("R-1", "R.1": an identifier)
 		// a name must start with a letter: "1" (X1 of an imported netlist, its X taken as
 		// the prefix) is "x1"
-		if len(l) > 0 && l[0] >= '0' && l[0] <= '9' do return tcat(lower(sym.prefix[:1]) if sym != nil && len(sym.prefix) > 0 else "x", l)
+		if len(l) > 0 && l[0] >= '0' && l[0] <= '9' {
+			return tcat(lower(sym.prefix[:1]) if sym != nil && len(sym.prefix) > 0 else "x", l)
+		}
 		for k in VACASK_KEYWORDS do if l == k {
 			p := lower(sym.prefix[:1]) if sym != nil && len(sym.prefix) > 0 else "x"
 			return tcat(p, l)
@@ -721,7 +796,10 @@ element_name :: proc(ref: string, sym: ^Symbol, vacask: bool) -> string {
 }
 
 // The words VACASK reads at the start of a line (its lexer, lib/dfllexer.l of VACASK 0.3.4).
-VACASK_KEYWORDS := [?]string{"include", "section", "endsection", "model", "global", "ground", "analysis", "sweep", "load", "embed", "subckt", "ends", "parameters", "control", "endc", "save"}
+VACASK_KEYWORDS := [?]string{
+	"include", "section", "endsection", "model", "global", "ground", "analysis", "sweep", "load", "embed", "subckt",
+	"ends", "parameters", "control", "endc", "save",
+}
 
 // (a node's name starts with a letter for VACASK: the node of X1 of an imported netlist, whose
 // ref is "1", is n1_<pin>)
@@ -779,18 +857,34 @@ names_check :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def) {
 		if n == "0" do continue
 		w := result_net_name(n, sim)
 		if other, twice := seen[w]; twice && !strings.equal_fold(other, n) {
-			append(&nl.errors, fmt.tprintf("the labels \"%s\" and \"%s\" are one net to %s, which reads both as \"%s\": rename one of them (letters a to z, digits and _)", other, n, sim.name, w))
+			append(&nl.errors, fmt.tprintf(
+				"the labels \"%s\" and \"%s\" are one net to %s, which reads both as \"%s\": rename one of them " +
+				"(letters a to z, digits and _)",
+				other, n, sim.name, w,
+			))
 		}
 		seen[w] = n
 		if sim.dialect != .Vacask do if k := strings.index_any(n, SPLIT); k >= 0 {
-			append(&nl.errors, fmt.tprintf("the label \"%s\": \"%s\" cannot be in a net's name (it ends the name in a netlist). Correct: \"%s\"", n, n[k:k + 1], vacask_name(n)))
+			append(&nl.errors, fmt.tprintf(
+				"the label \"%s\": \"%s\" cannot be in a net's name (it ends the name in a netlist). Correct: \"%s\"",
+				n, n[k:k + 1], vacask_name(n),
+			))
 		}
-		if sim_is_ngspice(sim) && w == "temper" do append(&nl.errors, fmt.tprintf("the label \"%s\" is ngspice's own name for the temperature: rename it, e.g. \"%s_n\"", n, n))
+		if sim_is_ngspice(sim) && w == "temper" {
+			append(&nl.errors, fmt.tprintf(
+				"the label \"%s\" is ngspice's own name for the temperature: rename it, e.g. \"%s_n\"", n, n,
+			))
+		}
 	}
 	if sim.dialect == .Vacask do return
 	for &c in s.comps {
 		if sym := symbol_find(c.sym); sym == nil || sym.kind != .Part do continue
-		if k := strings.index_any(c.ref, SPLIT); k >= 0 do append(&nl.errors, fmt.tprintf("the part \"%s\": \"%s\" cannot be in a part's name (it ends the name in a netlist). Correct: \"%s\"", c.ref, c.ref[k:k + 1], upper(vacask_name(c.ref))))
+		if k := strings.index_any(c.ref, SPLIT); k >= 0 {
+			append(&nl.errors, fmt.tprintf(
+				"the part \"%s\": \"%s\" cannot be in a part's name (it ends the name in a netlist). Correct: \"%s\"",
+				c.ref, c.ref[k:k + 1], upper(vacask_name(c.ref)),
+			))
+		}
 	}
 }
 
@@ -812,7 +906,11 @@ encrypted_check :: proc(nl: ^Netlist) {
 		}
 		if strings.contains(low, "cdnenc") && len(sub) > 0 && !seen[lower(sub)] {
 			seen[lower(sub)] = true
-			append(&nl.errors, fmt.tprintf("subcircuit %s is encrypted for PSpice ($CDNENCSTART): no simulator here can read it, and it would run as an empty part", sub))
+			append(&nl.errors, fmt.tprintf(
+				"subcircuit %s is encrypted for PSpice ($CDNENCSTART): no simulator here can read it, and it would " +
+				"run as an empty part",
+				sub,
+			))
 		}
 	}
 }

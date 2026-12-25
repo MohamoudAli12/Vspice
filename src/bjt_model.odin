@@ -201,7 +201,13 @@ op_nested :: proc(m: ^Bjt_Model, a: ^Bjt_At, set: Bjt_Set, x, y: f64) -> Bjt_Op 
 	// the base-emitter's voltage, the base-collector's making VCE
 	on :: proc(at: ^At, be: f64) -> Bjt_Op {
 		at.v = be
-		return op_at(at.m, at.a, be, rising_root(at, -at.y - V_TOP, V_TOP, proc(at: ^At, bc: f64) -> f64 {return volt(at.y, op_at(at.m, at.a, at.v, bc).vce)}))
+		return op_at(
+			at.m, at.a, be,
+			rising_root(
+				at, -at.y - V_TOP, V_TOP,
+				proc(at: ^At, bc: f64) -> f64 {return volt(at.y, op_at(at.m, at.a, at.v, bc).vce)},
+			),
+		)
 	}
 	return on(&at, rising_root(&at, 0, V_TOP, proc(at: ^At, be: f64) -> f64 {
 		o := on(at, be)
@@ -268,7 +274,8 @@ bjt_op :: proc(m: ^Bjt_Model, a: ^Bjt_At, set: Bjt_Set, x, y: f64) -> Bjt_Op {
 	}
 	if norm(r) > 1e-12 {
 		p := op_nested(m, a, set, x, y)
-		if norm(res(&p, set, x, y, vt)) < norm(r) do return p // (else none: more current than flows at 2 V of junction voltage, or through RC)
+		// (else none: more current than flows at 2 V of junction voltage, or through RC)
+		if norm(res(&p, set, x, y, vt)) < norm(r) do return p
 	}
 	return o
 }
@@ -363,7 +370,9 @@ bjt_ts :: proc(m: ^Bjt_Model, ic, ib1, ib2, tj: f64) -> f64 {
 // The library: the subcircuit <name> (C B E, parameter TJ) and <name>_TH (C B E TJ TC, or TA)
 
 bjt_lib_text :: proc(m: ^Bjt_Model, info: Lib_Info) -> string {
-	return device_lib_text(info, tcat("PNP" if m.pnp else "NPN", " transistor"), "C B E", &m.foster, m, proc(b: ^strings.Builder, m: ^Bjt_Model, name: string, tj: Tj_From) {
+	return device_lib_text(info, tcat("PNP" if m.pnp else "NPN", " transistor"), "C B E", &m.foster, m, proc(
+		b: ^strings.Builder, m: ^Bjt_Model, name: string, tj: Tj_From,
+	) {
 		c := vsense(b, tj, "Vpc", "C", "cp")
 		base := vsense(b, tj, "Vpb", "B", "bp")
 		write_bjt(b, m, name, c, base, tj)
@@ -413,8 +422,13 @@ write_bjt :: proc(b: ^strings.Builder, m: ^Bjt_Model, name, c, base: string, tj:
 		q := "1"
 		if m.vaf > 0 do q = tcat("max(1-V(jr)/", num(m.vaf), ",", num(BJT_Q1_MIN), ")")
 		if m.ikf > 0 {
-			later := tcat("*pow((", soft_plus_text(tcat(num(BJT_VKF), "-V(jr)"), num(BJT_VKF_SOFT)), ")/", num(BJT_VKF), ",", num(-m.pkf), ")") if m.pkf > 0 else ""
-			q = tcat(q, "*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*", num(4 / m.ikf), power(T, -m.tikf), later, ",", num(m.nk), "))")
+			later := tcat(
+				"*pow((", soft_plus_text(tcat(num(BJT_VKF), "-V(jr)"), num(BJT_VKF_SOFT)), ")/", num(BJT_VKF), ",",
+				num(-m.pkf), ")",
+			) if m.pkf > 0 else ""
+			q = tcat(
+				q, "*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*", num(4 / m.ikf), power(T, -m.tikf), later, ",", num(m.nk), "))",
+			)
 		}
 		w(b, "Bq q 0 V=", q)
 	}
@@ -457,7 +471,9 @@ bjt_fields :: proc(m: ^Bjt_Model) -> []Model_Field {
 	append(
 		&fs,
 		..[]Model_Field {
-			{"bf", &m.bf}, {"br", &m.br}, {"xtb", &m.xtb}, {"ikf", &m.ikf}, {"nk", &m.nk}, {"tikf", &m.tikf}, {"pkf", &m.pkf}, {"vaf", &m.vaf},
+			{"bf", &m.bf}, {"br", &m.br}, {"xtb", &m.xtb}, {"ikf", &m.ikf}, {"nk", &m.nk}, {
+				"tikf", &m.tikf,
+			}, {"pkf", &m.pkf}, {"vaf", &m.vaf},
 			{"rb", &m.rb}, {"re", &m.re}, {"rc", &m.rc}, {"rc-tc1", &m.rc_tc1}, {"avn", &m.avn},
 			{"tf", &m.tf}, {"itf", &m.itf}, {"tr", &m.tr}, {"rleak", &m.rleak}, {"eal", &m.eal},
 		},
@@ -470,7 +486,9 @@ bjt_fields :: proc(m: ^Bjt_Model) -> []Model_Field {
 }
 
 bjt_device :: proc() -> Device_Def {
-	@(static) values := []Sheet_Value_Kind{.Hfe, .Vcesat, .Vbesat, .Vbe, .Bvceo, .Bvcbo, .Bvebo, .Icbo, .Ft, .Cob, .Cib, .Ts, .Rthjc, .Rthja}
+	@(static) values := []Sheet_Value_Kind{
+		.Hfe, .Vcesat, .Vbesat, .Vbe, .Bvceo, .Bvcbo, .Bvebo, .Icbo, .Ft, .Cob, .Cib, .Ts, .Rthjc, .Rthja,
+	}
 	return Device_Def {
 		name = "bjt",
 		title = "BJT",
@@ -480,7 +498,10 @@ bjt_device :: proc() -> Device_Def {
 		curves = BJT_DC_CURVES + {.Cob, .Cib, .Ft_Ic, .Zth},
 		model_default = proc(s: ^Datasheet) {s.model = bjt_model_default(); bjt_of(s)},
 		model_to_edn = proc(s: ^Datasheet) -> Edn {m := bjt_of(s); return model_to_edn(bjt_fields(m), &m.foster)},
-		model_from_edn = proc(s: ^Datasheet, e: Edn) -> bool {m := bjt_of(s); return model_from_edn(e, bjt_fields(m), &m.foster)},
+		model_from_edn = proc(s: ^Datasheet, e: Edn) -> bool {
+			m := bjt_of(s)
+			return model_from_edn(e, bjt_fields(m), &m.foster)
+		},
 		fit = bjt_fit,
 		curve_y = bjt_curve_y,
 		curve_x = bjt_curve_x,
