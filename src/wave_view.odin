@@ -719,7 +719,8 @@ wave_eval :: proc(w: ^Wave_View, d: ^Doc) {
 		trace_free_data(&t)
 		res := expr_eval(t.expr, plot, &d.sch, sim)
 		if len(res.err) > 0 {
-			t.err = res.err
+			t.err = strings.clone(trace_error_text(r, w.plot_idx, t.expr, res.err, &d.sch, sim))
+			delete(res.err)
 			delete(res.unit)
 			continue
 		}
@@ -2197,42 +2198,41 @@ draw_wave_header :: proc(d: ^Doc, r: Rect, bar := true) {
 		family := step_family(&d.run, pi) if S.w_step_runs == .Together else nil
 		if len(family) > 0 {
 			// a .step run: one entry, "Transient Analysis (50 runs)"
-			n = fmt.tprintf("%s (%d runs)", n[:strings.index(n, " [")], len(family) + 1)
+			n = fmt.tprintf("%s (%d runs)", plot_base_name(n), len(family) + 1)
 		} else if len(p.file) > 0 && len(d.run.plots) > 1 {
 			n = tcat(p.name, " (", base_name(p.file), ")")
 		}
 		append(&names, n)
-		if w.table == TABLE_NONE && (pi == w.plot_idx || slice.contains(family, w.plot_idx)) do sel = k
+		if pi == w.plot_idx || slice.contains(family, w.plot_idx) do sel = k
 	}
-	// the values' table, after the plots (the measurements have a button of their own)
-	kinds := make([dynamic]int, context.temp_allocator)
-	if len(wave_value_rows(&d.run)) > 0 {
-		append(&names, "Values")
-		append(&kinds, TABLE_VALUES)
-	}
-	if w.table != TABLE_NONE do for kind, k in kinds do if kind == w.table do sel = len(listed) + k
 	if len(names) > 0 {
 		cr := cut_left(&b, min(300 * ui_scale, b.w / 3))
-		// a pick leaves the measurements, also of the analysis they were shown over
-		if w.table == TABLE_MEAS && ui.popup_result_id == id_of("wave.plot") && ui.popup_result >= 0 do w.table = TABLE_NONE
+		// a pick leaves a table, also for the analysis it was shown over
+		if ui.popup_result_id == id_of("wave.plot") && ui.popup_result >= 0 do w.table = TABLE_NONE
 		if combo("wave.plot", cr, names[:], &sel) {
-			if sel >= len(listed) {
-				w.table = kinds[sel - len(listed)]
-			} else {
-				w.table = TABLE_NONE
-				w.plot_idx = listed[sel]
-				set_str(&w.plot_kind, plot_kind(&d.run.plots[w.plot_idx]))
-				w.dirty = true
-				w.auto_x = true
-				for &p in w.panes do p.auto_y = true
-			}
+			w.plot_idx = listed[sel]
+			set_str(&w.plot_kind, plot_kind(&d.run.plots[w.plot_idx]))
+			w.dirty = true
+			w.auto_x = true
+			for &p in w.panes do p.auto_y = true
 		}
 		cut_left(&b, 6)
 	}
-	// the .meas results, next to the analysis: their table in place of the plots, and back
-	if len(d.run.meas_rows) > 0 {
-		label, on := "Measurements", w.table == TABLE_MEAS
-		if tool_button("wave.meas", cut_left(&b, text_w(label) + 16), label, true, on, "The .meas results in place of the plots (again: back to the plots)") do w.table = wave_own_table(&d.run) if on else TABLE_MEAS
+	// the tables, next to the analysis: a button each, for the table in place of the plots, and back
+	Table_Button :: struct {
+		table:          int,
+		id, label, tip: string,
+	}
+	buttons := [?]Table_Button {
+		{TABLE_MEAS, "wave.meas", "Measurements", "The .meas results in place of the plots (again: back to the plots)"},
+		{TABLE_VALUES, "wave.values", "Values", "The operating point and other one-point results in place of the plots (again: back to the plots)"},
+	}
+	has_table := false
+	for t in buttons {
+		if len(wave_table_rows(&d.run, t.table)) == 0 do continue
+		has_table = true
+		on := w.table == t.table
+		if tool_button(t.id, cut_left(&b, text_w(t.label) + 16), t.label, true, on, t.tip) do w.table = wave_own_table(&d.run) if on else t.table
 		cut_left(&b, 6)
 	}
 	if len(names) > 0 {
@@ -2255,7 +2255,7 @@ draw_wave_header :: proc(d: ^Doc, r: Rect, bar := true) {
 			}
 			cut_left(&b, 6)
 		}
-	} else if bar && len(d.run.meas_rows) == 0 {
+	} else if bar && !has_table {
 		// (in the card's header its subtitle says so)
 		text_in(cut_left(&b, 200 * ui_scale), "no results yet", th.muted, 0, fsz)
 	}

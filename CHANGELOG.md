@@ -81,8 +81,9 @@ are tagged by year and month, with a letter for each release in the month
 - A datasheet sheet's pictures are saved in lines of 100 characters; earlier versions of Vspice
   open such a sheet without its pictures
 - Dialogs show less text: shorter titles, and no explanations you do not need
-- *Measurements* is a button next to the analysis selector in the waveform view, no longer an
-  entry in its drop-down
+- *Measurements* and *Values* are buttons next to the analysis selector in the waveform view, no
+  longer entries in its drop-down
+- A trace that the shown analysis does not have says which analysis of the run has it
 - Waveforms with millions of points are drawn faster, also while the simulation is running
 - Vspice and its waveform window start faster. The waveform window appears placed and drawn, and
   popped out by hand the waveforms stay in the schematic's window till it is on the screen;

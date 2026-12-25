@@ -436,6 +436,27 @@ plot_expr_error :: proc(expr: string, plot: ^Plot, sch: ^Schematic, sim: ^Simula
 	return expr_vectors(expr, plot, sch, sim, &idx)
 }
 
+// The run's first plot that has what the expression needs: one with curves before a one-point
+// one (-1: none).
+plot_with_expr :: proc(r: ^Run, expr: string, sch: ^Schematic, sim: ^Simulator_Def) -> int {
+	for listed in ([2]bool{true, false}) {
+		for &p, i in r.plots do if plot_listed(&p) == listed && len(plot_expr_error(expr, &p, sch, sim)) == 0 do return i
+	}
+	return -1
+}
+
+// What to say of a trace the plot idx cannot show: where the run has it, when that is another
+// analysis, else err itself. (temp)
+trace_error_text :: proc(r: ^Run, idx: int, expr, err: string, sch: ^Schematic, sim: ^Simulator_Def) -> string {
+	k := plot_with_expr(r, expr, sch, sim)
+	if k < 0 || k == idx do return err
+	p := &r.plots[k]
+	name := plot_base_name(p.name)
+	if !plot_listed(p) do return fmt.tprintf("in %s: click Values above", name)
+	keys := action_keys_text("wave/next-plot")
+	return fmt.tprintf("in %s: choose it above%s%s", name, ", or press " if len(keys) > 0 else "", keys)
+}
+
 // The analysis the .plot traces are shown in: the one the viewer would show (idx) if every
 // expression can be evaluated there, else the first analysis where they all can. When none
 // can, the expressions that fail are added to the run's warnings.
@@ -455,9 +476,7 @@ plot_pick :: proc(r: ^Run, sch: ^Schematic, sim: ^Simulator_Def, idx: int) -> in
 		msg := plot_expr_error(e, &r.plots[chosen], sch, sim)
 		if len(msg) == 0 do continue
 		// a trace another analysis of this run has (noise vectors, say) is not a mistake: the viewer shows it there
-		elsewhere := false
-		for i in 0 ..< len(r.plots) do if len(plot_expr_error(e, &r.plots[i], sch, sim)) == 0 do elsewhere = true
-		if !elsewhere {
+		if plot_with_expr(r, e, sch, sim) < 0 {
 			append(&r.warnings, strings.clone(fmt.tprintf(".plot \"%s\": %s. Correct: a net or part this analysis writes, e.g. V(out) or I(R1)", e, msg)))
 		}
 	}

@@ -82,8 +82,9 @@ Shows traces in the waveform viewer after every run. Each `EXPR` is a
 separate them.
 
 Each analysis of a run shows the `.plot` traces it can evaluate: a transient can show `V(out)`
-but not `onoise_spectrum`. **Tab** moves between the analyses. An expression that no analysis
-of the run can evaluate is a warning. The command line does not use `.plot`.
+but not `onoise_spectrum`. **Tab** moves between the analyses. A trace added by hand that the
+shown analysis does not have says which analysis has it. An expression that no analysis of the
+run can evaluate is a warning. The command line does not use `.plot`.
 
 Checked before the run: the syntax, and that every net in `V(…)` and every part in `I(…)` and
 `Ic(…)` exists in the schematic. Hierarchical names (`x1.out`) and raw vectors (`i(@r1[i])`)
@@ -456,8 +457,8 @@ v(inoise_total) = sqrt( ∫ inoise_spectrum² df )
 ```
 
 With a current source as the input, the second is `i(inoise_total)`, in A. The totals are in the
-viewer's **Values** table. Use a fine sweep (`dec 50` or more) when they
-matter.
+viewer's **Values** table (the button next to the analysis). Use a fine sweep (`dec 50` or more)
+when they matter.
 
 ### 4.4 FRA results
 
@@ -546,10 +547,10 @@ An arrow shows which way a current flows, and the number beside it is its size. 
 next run or an undo. *View › Operating point* hides and shows them; a `.step` run shows its last
 value. They are in the PDF too.
 
-The waveform view lists the same values as a table, in place of a plot: `V(out)`, `I(R1)`,
-`Ic(Q1)`. There a current has the sign it has as a trace: positive into the part's first pin, or
-into the pin named. An expression added with *+ Trace*, such as `V(out)*I(R1)`, becomes a row of
-the table.
+The waveform view's **Values** button lists the same values as a table, in place of the plots:
+`V(out)`, `I(R1)`, `Ic(Q1)`. There a current has the sign it has as a trace: positive into the
+part's first pin, or into the pin named. An expression added with *+ Trace*, such as
+`V(out)*I(R1)`, becomes a row of the table.
 
 ---
 

@@ -951,7 +951,7 @@ cli_trace_stat :: proc(r: ^Run, s: ^Schematic, sim: ^Simulator_Def, expr: string
 	for &p, i in r.plots do if plot_kind(&p) != "op" && p.npoints > 1 {idx = i; break}
 	// a trace that only another analysis has (a noise vector, say) is read from that one
 	if len(plot_expr_error(expr, &r.plots[idx], s, sim)) > 0 {
-		for i in 0 ..< len(r.plots) do if len(plot_expr_error(expr, &r.plots[i], s, sim)) == 0 {idx = i; break}
+		if k := plot_with_expr(r, expr, s, sim); k >= 0 do idx = k
 	}
 	st.plot = r.plots[idx].name
 	res := expr_eval(expr, &r.plots[idx], s, sim)

@@ -136,6 +136,29 @@ two_plots :: proc() -> C.Run {
 	return r
 }
 
+// A trace the shown analysis does not have: the message names the analysis that does.
+@(test)
+trace_in_other_analysis :: proc(t: ^testing.T) {
+	setup()
+	ng := C.simulator_def("ngspice")
+	s := rc_with_plot(".op")
+	r := two_plots()
+	noise := C.Plot{name = "Noise Spectral Density Curves", npoints = 2}
+	append(&noise.vecs, C.Vec{name = "frequency", unit = "Hz", re = f64s(10, 100)})
+	append(&noise.vecs, C.Vec{name = "onoise_spectrum", re = f64s(1, 1)})
+	total := C.Plot{name = "Integrated Noise", npoints = 1}
+	append(&total.vecs, C.Vec{name = "v(onoise_total)", unit = "V", re = f64s(1)})
+	append(&r.plots, noise, total)
+	// curves before a single value: the transient, not the operating point
+	testing.expect_value(t, C.plot_with_expr(&r, "V(out)", &s, ng), 1)
+	msg := C.trace_error_text(&r, 2, "V(out)", "old", &s, ng)
+	testing.expect(t, strings.has_prefix(msg, "in Transient Analysis: choose it above"), msg)
+	msg = C.trace_error_text(&r, 2, "V(onoise_total)", "old", &s, ng)
+	testing.expect(t, strings.has_prefix(msg, "in Integrated Noise: click Values"), msg)
+	// nowhere in the run: the error as it was
+	testing.expect_value(t, C.trace_error_text(&r, 2, "V(nope)", "old", &s, ng), "old")
+}
+
 @(test)
 plot_pick_analysis :: proc(t: ^testing.T) {
 	setup()

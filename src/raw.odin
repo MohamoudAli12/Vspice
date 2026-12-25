@@ -136,17 +136,21 @@ plot_step_label :: proc(p: ^Plot) -> string {
 	return p.name[i + 2:len(p.name) - 1]
 }
 
+// A plot's name without the value a .step run labels it with: "Transient Analysis".
+plot_base_name :: proc(name: string) -> string {
+	i := strings.index(name, " [")
+	return name[:i] if i >= 0 else name
+}
+
 // Labels a plot with a value; one that has a label gets it in front: "[R=2k VG=1]".
 plot_label :: proc(p: ^Plot, label: string) {
 	had := plot_step_label(p)
-	base := p.name[:strings.index(p.name, " [")] if len(had) > 0 else p.name
+	base := plot_base_name(p.name) if len(had) > 0 else p.name
 	set_str(&p.name, tcat(base, " [", label, " " if len(had) > 0 else "", had, "]"))
 }
 
 plot_kind :: proc(p: ^Plot) -> string {
-	n := lower(p.name)
-	// a .step run labels the plot with its value: " [R=2k]", which says nothing of the analysis
-	if i := strings.index(n, " ["); i >= 0 do n = n[:i]
+	n := lower(plot_base_name(p.name))
 	switch {
 	case strings.contains(n, "transient"): return "tran"
 	case strings.contains(n, "frequency response"): return "fra"
