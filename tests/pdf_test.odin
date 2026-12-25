@@ -62,11 +62,7 @@ pdf_writer :: proc(t: ^testing.T) {
 		if i == 0 || len(l) < 18 || strings.has_suffix(strings.trim_space(l), "f") do continue
 		off, _ := strconv.parse_int(l[:10])
 		testing.expectf(
-			t,
-			strings.has_prefix(
-				data[off:], C.tcat(strconv.itoa(make([]u8, 20, context.temp_allocator), n + 1), " 0 obj"),
-			),
-			"object %d at %d", n + 1, off,
+			t, strings.has_prefix(data[off:], C.tcat(C.itoa(n + 1), " 0 obj")), "object %d at %d", n + 1, off,
 		)
 		n += 1
 	}

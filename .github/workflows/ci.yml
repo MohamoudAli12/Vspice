@@ -1,8 +1,9 @@
 # Tests and builds Vspice on Linux, macOS, Windows, FreeBSD, OpenBSD and NetBSD.
 #
-#   every push / pull request: the Lua blocks' plugin, unit tests, build,
-#   command-line tests (with ngspice on every platform) and a GUI smoke
-#   test on Linux; the packaged binaries are kept as workflow artifacts.
+#   every push / pull request: the Lua blocks' plugin, make vet (on Linux, for
+#   all platforms), unit tests, build, command-line tests (with ngspice on
+#   every platform) and a GUI smoke test on Linux; the packaged binaries are
+#   kept as workflow artifacts.
 #   a pushed release tag (year-month, e.g. 2026-11 or 2026-11a): additionally
 #   publishes the binaries as a GitHub release; the tag is the version.
 name: CI
@@ -77,6 +78,11 @@ jobs:
       # universal file) or MSVC (Windows)
       - name: Plugin
         run: tools/build_plugin.sh
+
+      # the compiler's checks for every platform and the lines' width: one job does them all
+      - name: Vet
+        if: matrix.name == 'linux-x86_64'
+        run: make vet
 
       - name: Unit tests
         run: |

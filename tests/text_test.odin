@@ -129,7 +129,7 @@ library_params_continued :: proc(t: ^testing.T) {
 edn_file_layout :: proc(t: ^testing.T) {
 	b := strings.builder_make(context.temp_allocator)
 	strings.write_string(&b, "{:name \"x\" :points [")
-	for i in 0 ..< 60 do strings.write_string(&b, "[0.0001234 642.25] ")
+	for _ in 0 ..< 60 do strings.write_string(&b, "[0.0001234 642.25] ")
 	strings.write_string(
 		&b, "] :text \"line one\\nline two \\\"quoted\\\" \\\\ back\" :attrs {\"a\" \"1\"   \"b\" \"2\"}",
 	)

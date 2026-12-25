@@ -23,7 +23,8 @@
 #   make VERBOSE=1    build with each step shown: the compiler's stages and times, the linker's command
 #   make uninstall    remove what install put there
 #   make test         vet + unit tests + command-line tests
-#   make vet          the compiler's checks for unused and shadowed names (all platforms, the BSDs too)
+#   make vet          the compiler's checks for unused and shadowed names, casts and style (all platforms,
+#                     the BSDs too), and that lines are at most 120 columns (tools/check_width.sh)
 #   make test-unit    unit tests (tests/*.odin, `odin test`)
 #   make test-cli     end-to-end tests of the built binary (needs ngspice on the PATH)
 #   make test-converters  TI's converter models on Xyce and VACASK, where installed
@@ -163,14 +164,18 @@ endif
 # The other systems vet checks for, besides this one
 VET_TARGETS := windows_amd64 darwin_arm64 freebsd_amd64 freebsd_arm64 openbsd_amd64 netbsd_amd64 netbsd_arm64
 
-# The tests use a throw-away config folder (build/testcfg), never ~/.config/vspice.
+VET_FLAGS   := -vet -vet-style -vet-semicolon -vet-cast -vet-tabs
+
 vet:
+	tools/check_width.sh
 	@for t in "" $(VET_TARGETS); do \
 		echo "odin check: $${t:-this system}"; \
-		odin check src -vet $${t:+-target:$$t} && \
-		odin check src/lua_plugin -vet -no-entry-point $${t:+-target:$$t} || exit 1; \
+		odin check src $(VET_FLAGS) $${t:+-target:$$t} && \
+		odin check src/lua_plugin $(VET_FLAGS) -no-entry-point $${t:+-target:$$t} && \
+		odin check tests $(VET_FLAGS) -no-entry-point $${t:+-target:$$t} || exit 1; \
 	done
 
+# The tests use a throw-away config folder (build/testcfg), never ~/.config/vspice.
 test-unit: $(BUILD_DEP)
 	@mkdir -p build
 	VSPICE_CONFIG_DIR=$(CURDIR)/build/testcfg odin test tests -define:ODIN_TEST_THREADS=1 \
