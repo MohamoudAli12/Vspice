@@ -122,6 +122,8 @@ are tagged by year and month, with a letter for each release in the month
 - Opening a source written without brackets (`PWL 1m 0 1.001m 1`, `DC 1 SIN 0 1 1k AC 1`) in
   the part editor and pressing OK no longer cuts its value down to the function's name; `SINE(…)`
   and PWL's `r=`/`td=` after its brackets are read too
+- Loading the last run's results after an update of Vspice no longer warns that the circuit was
+  changed when it was not
 - Dialogs grow with the text size (`:font-size`), and long titles no longer run out of them
 - Xyce: `I(C1)` of a part with non-ideal values is the current at its pins
 - `.save I(…)` of a transformer on Xyce and VACASK, and of a resistor, capacitor or diode on

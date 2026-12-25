@@ -162,7 +162,7 @@ run_current :: proc(r: ^Run, sch: ^Schematic, doc_path: string, doc_id: int) -> 
 	sim := simulator_def(r.sim_id)
 	if sim == nil do return true
 	_, stem := run_dir_for(doc_path, doc_id, sim.dialect)
-	return run_netlist(sch, doc_path, stem, sim).text == r.net_text
+	return same_generated(run_netlist(sch, doc_path, stem, sim).text, r.net_text)
 }
 
 // The simulator's version as it says it ("ngspice-47", "XyceNF Release 7.10.0", "vacask
@@ -342,7 +342,7 @@ run_setup :: proc(r: ^Run, sch: ^Schematic, doc_path: string, doc_id: int, sim: 
 		if !write {
 			// the netlist the last run wrote: the results are of it (the first step's is the run's)
 			old, rok := read_text(st.netlist, context.temp_allocator)
-			if !rok || old != text {
+			if !rok || !same_generated(old, text) {
 				stale = true
 				if k == 0 && rok do set_str(&r.net_text, old)
 			}
