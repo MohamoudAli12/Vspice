@@ -67,6 +67,9 @@ are tagged by year and month, with a letter for each release in the month
   wire is cut between its pins
 - Grounds and net labels are drawn clear of parts, wires, texts and each other;
   `:avoid-overlaps false` in settings.edn draws them exactly as placed
+- 21 more themes: Catppuccin (Mocha, Macchiato, Frappé, Latte), Tokyo Night, Rosé Pine, Everforest,
+  Kanagawa, Ayu, Night Owl, Palenight, VS Code Dark+, Synthwave '84 and One Light; every theme has
+  its own schematic, waveform and trace colours
 
 ### Changed
 - Schematics, datasheet sheets, symbols and the other EDN files Vspice saves are laid out for
