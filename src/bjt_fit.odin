@@ -95,6 +95,11 @@ currents :: proc(s: ^Datasheet, k: Sheet_Value_Kind, curves: bit_set[Curve_Kind]
 	return 8 if sheet_has_curve(s, curves, false) else sheet_distinct(s, k, .Ic)
 }
 
+// The voltage (V) a series resistance drops at the largest current of the sheet for the model to
+// have it: less does not show in the datasheet, and ngspice can fail to find the operating point
+// of a transistor with a resistance that small.
+BJT_RES_MIN_V :: 1e-3
+
 @(private = "file")
 fit_currents :: proc(s: ^Datasheet, m: ^Bjt_Model, left: ^[dynamic]string) {
 	// the starts: the largest gain, the current it is at, the top current; IS from a VBE
@@ -205,7 +210,7 @@ fit_currents :: proc(s: ^Datasheet, m: ^Bjt_Model, left: ^[dynamic]string) {
 	if m.vaf > 5e3 do m.vaf = 0
 	if m.ikf == 0 do m.pkf = 0
 	if m.le.is < 2e-30 do m.le.is = 0
-	for r in ([]^f64{&m.rb, &m.rc, &m.re}) do if r^ * ic_top < 1e-5 do r^ = 0
+	for r in ([]^f64{&m.rb, &m.rc, &m.re}) do if r^ * ic_top < BJT_RES_MIN_V do r^ = 0
 	if m.rc == 0 do m.rc_tc1 = 0
 }
 

@@ -138,6 +138,28 @@ bjt_fit_finds_a_known_model :: proc(t: ^testing.T) {
 	}
 }
 
+// A series resistance too small for the datasheet to show is not in the model.
+@(test)
+bjt_fit_drops_tiny_resistances :: proc(t: ^testing.T) {
+	setup()
+	IC_TOP :: 0.2
+	for rc in ([]f64{2e-4, 5e-4, 1e-3}) {
+		m := bjt_truth()
+		m.rc, m.re = rc, 0
+		s := C.Datasheet{device = .Bjt, name = "TEST"}
+		ics := []f64{1e-5, 1e-4, 1e-3, 1e-2, 0.1, IC_TOP}
+		add_curve(&s, &m, .Hfe_Ic, ics, cond({.Vce, 1}, {.Tj, 25}))
+		add_curve(&s, &m, .Vcesat_Ic, ics[2:], cond({.Ic_Ib, 10}, {.Tj, 25}))
+		add_curve(&s, &m, .Vbesat_Ic, ics[2:], cond({.Ic_Ib, 10}, {.Tj, 25}))
+		res := C.sheet_fit(&s)
+		got := C.bjt_of(&s)
+		testing.expectf(t, res.err == "" && got.rc == 0, "RC %g: %q, fitted as %g", rc, res.err, got.rc)
+		for r in ([]f64{got.rb, got.re}) {
+			testing.expectf(t, r == 0 || r * IC_TOP >= C.BJT_RES_MIN_V, "RC %g: a resistance of %g", rc, r)
+		}
+	}
+}
+
 // A datasheet of a few values: what it does not give is left out of the model and named, and a
 // gain's min at another current is taken as below the part's as the one with a range is.
 @(test)
