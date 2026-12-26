@@ -103,6 +103,10 @@ bjt_at :: proc(m: ^Bjt_Model, tj: f64) -> Bjt_At {
 // The multiplication's largest VCB over the breakdown voltage (the avalanche diode takes over).
 BJT_AV_TOP :: 0.98
 
+// N of its junctions' avalanche diodes: at the volt they see forward they still carry nothing
+// (with pn_diode.odin's BV_N, for larger ones, ngspice can stop when the transistor switches).
+BJT_BV_N :: 1.0
+
 // The terminal currents IC and IB for the junctions' voltages (inside RB, RC and RE), and the
 // junctions' own currents.
 Bjt_I :: struct {
@@ -118,7 +122,7 @@ bjt_i :: proc(m: ^Bjt_Model, a: ^Bjt_At, vbe, vbc: f64) -> Bjt_I {
 	ibc := i_r * a.ibr
 	// collector to base: the leakage, the avalanche
 	icb := leak_i(&m.leak, -vbc, a.tj)
-	if m.bc.bv > 0 do icb -= diode_i(BV_IS, BV_N, 0, a.bc.bv, m.bc.ibv, vbc)
+	if m.bc.bv > 0 do icb -= diode_i(BV_IS, BJT_BV_N, 0, a.bc.bv, m.bc.ibv, vbc)
 	if m.avn > 0 && vbc < 0 {
 		p := math.pow(min(-vbc / a.bc.bv, BJT_AV_TOP), m.avn)
 		icb += ict * p / (1 - p)
@@ -350,7 +354,7 @@ bjt_ts :: proc(m: ^Bjt_Model, ic, ib1, ib2, tj: f64) -> f64 {
 		})
 		return {i = bjt_i(at.m, at.a, be, bc), be = be, bc = bc}
 	}
-	top := rising_root(&at, 0, 2, proc(at: ^At, v: f64) -> f64 {o := on(at, v); return o.ib - at.ib1})
+	top := rising_root(&at, 0, 2, proc(at: ^At, v: f64) -> f64 {o := on(at, v); return cur(o.ib, at.ib1)})
 	if top <= 0 do return 0 // not in saturation
 	N :: 48
 	t := 0.0
@@ -439,9 +443,14 @@ write_bjt :: proc(b: ^strings.Builder, m: ^Bjt_Model, name, c, base: string, tj:
 	b1, e1 := by_polarity(p, "bi", "ei")
 	ibe := tcat("I(Vsf)*", num(1 / m.bf))
 	if le.is > 0 do ibe = tcat("(", ibe, "+I(Vsl))")
-	w(b, "Bbe ", b1, " ", e1, " I=", ibe, tb)
+	// (less what the diodes of the stored charge carry)
+	share :: proc(t: f64, i: string) -> string {return tcat("-", num(CHARGE_SHARE), "*", i) if t > 0 else ""}
+	w(b, "Bbe ", b1, " ", e1, " I=", ibe, tb, share(m.tf, "I(Vsf)"))
 	b2, c2 := by_polarity(p, "bi", "ci")
-	if m.br > 0 do w(b, "Bbc ", b2, " ", c2, " I=I(Vsr)*", num(1 / m.br), tb)
+	if m.br > 0 || m.tr > 0 {
+		ibc := num(1 / m.br) if m.br > 0 else "0"
+		w(b, "Bbc ", b2, " ", c2, " I=I(Vsr)*", ibc, tb, share(m.tr, "I(Vsr)"))
+	}
 	// the collector-base leakage and multiplication
 	write_leak(b, &m.leak, "cb", "ci", "bi", tj)
 	if m.avn > 0 {
@@ -450,16 +459,17 @@ write_bjt :: proc(b: ^strings.Builder, m: ^Bjt_Model, name, c, base: string, tj:
 		x := tcat("pow(min(max(-V(jr),0)/", bv, ",", num(BJT_AV_TOP), "),", num(m.avn), ")")
 		w(b, "Bav ", c2, " ", b2, " I=", ict, "*", x, "/(1-", x, ")")
 	}
-	// the junctions' capacitances and avalanches, the stored charge (K: a volt at 10 mA)
-	if m.be.cjo > 0 || m.be.bv > 0 do write_pn_diode(b, &m.be, tcat(name, "_be"), b1, e1, tj, "e")
-	if m.bc.cjo > 0 || m.bc.bv > 0 do write_pn_diode(b, &m.bc, tcat(name, "_bc"), b2, c2, tj, "c")
-	K :: 100.0
+	// the junctions' capacitances and avalanches, the stored charge
+	if m.be.cjo > 0 || m.be.bv > 0 do write_pn_diode(b, &m.be, tcat(name, "_be"), b1, e1, tj, "e", BJT_BV_N)
+	if m.bc.cjo > 0 || m.bc.bv > 0 do write_pn_diode(b, &m.bc, tcat(name, "_bc"), b2, c2, tj, "c", BJT_BV_N)
 	if m.tf > 0 {
-		q := tcat(num(K), "*I(Vsf)")
-		if m.itf > 0 do q = tcat(q, "*(1+I(Vsf)*", num(1 / m.itf), ")")
-		write_charge(b, p, "qf", "bi", "ei", q, m.tf / K)
+		write_junction_charge(b, &m.f, m.tf, tcat(name, "_qf"), b1, e1, tj, "qf")
+		K :: 100.0 // a volt at 10 mA
+		if m.itf > 0 {
+			write_charge(b, p, "qi", "bi", "ei", tcat(num(K), "*I(Vsf)*I(Vsf)*", num(1 / m.itf)), m.tf / K)
+		}
 	}
-	if m.tr > 0 do write_charge(b, p, "qr", "bi", "ci", tcat(num(K), "*I(Vsr)"), m.tr / K)
+	if m.tr > 0 do write_junction_charge(b, &m.f, m.tr, tcat(name, "_qr"), b2, c2, tj, "qr")
 }
 
 // ---------------------------------------------------------------------------

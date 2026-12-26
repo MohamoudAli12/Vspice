@@ -66,6 +66,22 @@ bjt_operating_point_is_what_was_set :: proc(t: ^testing.T) {
 	}
 }
 
+// The storage time takes out the charge that the base current had stored, at more than IB2 and
+// less than IB1 + IB2 – with a reverse gain below 1 too, where the junction's exponential is steep.
+@(test)
+bjt_storage_time_is_its_charges :: proc(t: ^testing.T) {
+	setup()
+	m := bjt_truth()
+	m.f.is, m.f.n, m.tr = 1e-15, 0.944, 2e-6
+	m.bf, m.ikf, m.nk, m.vaf, m.br = 1700, 0.0455, 0.66, 0, 0.1
+	m.le.is, m.le.n = 2.8e-14, 1.3
+	ic, ib := 0.01, 0.001
+	a := C.bjt_at(&m, 25)
+	q := m.tr * C.bjt_op(&m, &a, .Ic_Ib, ic, ib).i_r
+	ts := C.bjt_ts(&m, ic, ib, ib, 25)
+	testing.expectf(t, ts > q / (2 * ib) && ts < 1.05 * q / ib, "ts %g s, stored charge %g C", ts, q)
+}
+
 // A transistor's datasheet made from a known model: the fit finds its curves and values again,
 // and keeps the model through the sheet's file; as an NPN and as a PNP.
 @(test)

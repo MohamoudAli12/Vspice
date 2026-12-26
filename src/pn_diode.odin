@@ -289,9 +289,13 @@ put_line :: proc(b: ^strings.Builder, parts: ..string) {
 // The current of a capacitance whose charge is an expression: the charge over c as a voltage
 // on node nx, across the capacitance c beside the sense source V<name>, whose current is the
 // charge's derivative (an F source on V<name> takes it where it flows).
-write_charge_sense :: proc(b: ^strings.Builder, name, nx, ndx, voltage: string, c: f64, digits := 6) {
+// tau: the current lags by it (R<name>), which keeps the solver's own small errors in the voltage
+// from becoming large currents at its smallest time steps.
+write_charge_sense :: proc(b: ^strings.Builder, name, nx, ndx, voltage: string, c: f64, digits := 6, tau := 0.0) {
 	put_line(b, "B", name, " ", nx, " 0 V=", voltage)
-	put_line(b, "V", name, " ", nx, " ", ndx, " 0")
+	to := tcat(ndx, "r") if tau > 0 else ndx
+	put_line(b, "V", name, " ", nx, " ", to, " 0")
+	if tau > 0 do put_line(b, "R", name, " ", to, " ", ndx, " ", num(tau / max(c, 1e-15)))
 	put_line(b, "C", name, " ", ndx, " 0 ", num(c, digits))
 }
 
@@ -302,12 +306,27 @@ by_polarity :: proc(p: bool, hi, lo: string) -> (string, string) {
 	return hi, lo
 }
 
+// A device's charge follows its voltages by this (s; write_charge_sense's tau): far under any
+// device's own times.
+CHARGE_LAG :: 1e-11
+
 // A charge between hi and lo (the other way round in a part of the second polarity, p), given as
 // a voltage over the capacitance c.
 write_charge :: proc(b: ^strings.Builder, p: bool, name, hi, lo, voltage: string, c: f64) {
 	a, k := by_polarity(p, hi, lo)
-	write_charge_sense(b, name, tcat(name, "q"), tcat(name, "i"), voltage, c)
+	write_charge_sense(b, name, tcat(name, "q"), tcat(name, "i"), voltage, c, tau = CHARGE_LAG)
 	put_line(b, "F", name, " ", a, " ", k, " V", name, " 1")
+}
+
+// The charge a junction's current stores, t·i(d): a diode beside it with the transit time, which
+// carries CHARGE_SHARE of the current itself, for the caller to take off (a smaller share needs a
+// longer transit time, which the simulators' GMIN makes a capacitance of). A capacitance driven by
+// the sensed current, as write_charge's, stops ngspice at the end of a switched-off transistor's
+// charge.
+CHARGE_SHARE :: 1e-3
+write_junction_charge :: proc(b: ^strings.Builder, d: ^Pn_Diode, t: f64, name, a, k: string, tj: Tj_From, id: string) {
+	q := Pn_Diode{is = d.is * CHARGE_SHARE, n = d.n, eg = d.eg, xti = d.xti, tt = t / CHARGE_SHARE}
+	write_pn_diode(b, &q, name, a, k, tj, id)
 }
 
 // A series resistance between a and k: R<name>; with tc its resistance follows the junction
@@ -374,7 +393,10 @@ pn_is_ratio :: proc(d: ^Pn_Diode, tj: Tj_From) -> string {
 // With TM the recovery is soft (Lauritzen's charge control): the diode's current i is sensed
 // (Vbs), lagged by TM·TT/(TM+TT) (Rq, Cq: V(qm) = its lagged copy p), and TT/TM·(i - p) more
 // flows – i - p being Cq's current, at DC nothing more.
-write_pn_diode :: proc(b: ^strings.Builder, d: ^Pn_Diode, name, a, k: string, tj: Tj_From, id := "") {
+// bv_n: the avalanche diode's N.
+write_pn_diode :: proc(
+	b: ^strings.Builder, d: ^Pn_Diode, name, a, k: string, tj: Tj_From, id := "", bv_n := BV_N,
+) {
 	dr, dj, dh, dbs, dbx := tcat("dr", id), tcat("dj", id), tcat("dh", id), tcat("dbs", id), tcat("dbx", id)
 	on := d.is > 0
 	if on || d.cjo > 0 {
@@ -405,7 +427,15 @@ write_pn_diode :: proc(b: ^strings.Builder, d: ^Pn_Diode, name, a, k: string, tj
 			)
 			da = dh
 		}
+		card := d^
 		if d.tm > 0 && d.tt > 0 && on {
+			// (the junction's capacitance beside it: its current is not the diode's)
+			if d.cjo > 0 {
+				cap := Pn_Diode{cjo = d.cjo, vj = d.vj, m = d.m}
+				put_line(b, "Dbj", id, " ", a, " ", k, " ", name, "j")
+				put_line(b, pn_card(&cap, tcat(name, "j"), tj, with_rs = false))
+				card.cjo = 0
+			}
 			put_line(b, "Db", id, " ", da, " ", dbs, " ", name)
 			put_line(b, "Vbs", id, " ", dbs, " ", k, " 0")
 			put_line(b, "Bpq", id, " 0 qm", id, " I=I(Vbs", id, ")")
@@ -415,7 +445,7 @@ write_pn_diode :: proc(b: ^strings.Builder, d: ^Pn_Diode, name, a, k: string, tj
 			put_line(b, "Vcq", id, " qc", id, " 0 0")
 			put_line(b, "Brr", id, " ", a, " ", k, " I=", num(d.tt / d.tm), "*I(Vcq", id, ")")
 		} else do put_line(b, "Db", id, " ", da, " ", k, " ", name)
-		put_line(b, pn_card(d, name, tj, with_rs = !varies))
+		put_line(b, pn_card(&card, name, tj, with_rs = !varies))
 	}
 	if d.bv <= 0 do return
 	bv, bk := num(d.bv), k
@@ -428,7 +458,7 @@ write_pn_diode :: proc(b: ^strings.Builder, d: ^Pn_Diode, name, a, k: string, tj
 	}
 	put_line(b, "Dbv", id, " ", a, " ", bk, " ", name, "v")
 	put_line(
-		b, ".model ", name, "v D(IS=", num(BV_IS), " N=", num(BV_N), tcat(" RS=", num(d.rsd)) if d.rsd > 0 else "",
+		b, ".model ", name, "v D(IS=", num(BV_IS), " N=", num(bv_n), tcat(" RS=", num(d.rsd)) if d.rsd > 0 else "",
 		" BV=", bv, " IBV=", num(d.ibv), " NBV=1)",
 	)
 }
