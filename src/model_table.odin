@@ -157,9 +157,10 @@ mt_load :: proc() {
 		for list in ([?][]Lib_Entry{local, model_lib[:]}) {
 			for &e in list {
 				id := mt_row_id(e.name, entry_lib(&e))
-				if seen[id] || !entry_fits_symbol(&e, sym) do continue
+				i, listed := by_key[id]
+				if seen[id] || !entry_offered(&e, sym, listed && .Kind in cat[i].mine) do continue
 				seen[id] = true
-				if i, ok := by_key[id]; ok {
+				if listed {
 					// the schematic's copy of a library model: the kind, ratings and datasheet are
 					// the part's (the library row's, with what the user gave it), the copy is where
 					row := cat[i]

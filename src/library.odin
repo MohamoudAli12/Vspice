@@ -38,8 +38,9 @@ Lib_Entry :: struct {
 	shown:      string, // the name as written in the file
 	stub:       bool, // from the model index: text not read yet
 	cat:        string, // from the model index: what the model catalog needs of the cards (catalog_entry_info)
-	// used inside its file (a subcircuit another calls, a model a subcircuit uses): no part of its own
-	inner:      bool,
+	// its file's own (a subcircuit another calls, a model a subcircuit uses, a chip's leftover
+	// model): only that file's cards find it (lib_blocks), and no list offers it
+	private:    bool,
 	origin:     Lib_Origin,
 	file:       string, // the file it was read from; for an embedded copy, the file it was copied from
 	// subcircuits
@@ -92,16 +93,20 @@ entry_from :: proc(e: ^Lib_Entry) -> string {
 	return e.file
 }
 
+// The parts of all the libraries. What a library file has beside them, its building blocks and
+// leftovers (Lib_Entry.private), is in lib_blocks: a file is a scope of its own, and nothing but
+// its cards reaches into it.
 model_lib: [dynamic]Lib_Entry
-lib_names: map[string]int // model_lib's first entry of each name (lib_find), a library file's inner ones not
-// Each library file's entries (not its inner ones), by "<file's base name>\x00<name>": what a
+lib_blocks: [dynamic]Lib_Entry
+lib_names: map[string]int // model_lib's first entry of each name (lib_find)
+// Each library file's parts, by "<file's base name>\x00<name>": what a
 // part that names its library (Comp.lib) uses (lib_find_in)
 lib_files: map[string]int
-// A library file's inner entries (its building blocks: Lib_Entry.inner), by "<file's base
-// name>\x00<name>": found only from that file's cards (model_lookup's from), so that another
-// file's or the schematic's name never reaches them (TPS3703A4330-Q1_trans.lib's AND2 is not
-// Vspice's and2 gate)
-lib_inner: map[string]int
+// lib_blocks by "<file's base name>\x00<name>": found only from that file's cards
+// (model_lookup's user), so that another file's or the schematic's name never reaches them
+// (TPS3703A4330-Q1_trans.lib's AND2 is not Vspice's and2 gate). Vspice's own blocks (named
+// vspice_…) are under no file: its symbols name them.
+lib_block_at: map[string]int
 
 MODEL_EXTS := []string{"lib", "mod", "sub", "subckt", "cir", "inc", "spice", "spi", "sp", "model", "txt", "ckt"}
 
@@ -117,12 +122,14 @@ user_models_dir :: proc() -> string {return path_join(data_dir(), "models")}
 models_load :: proc() {
 	models_gen += 1
 	clear(&lib_names)
-	for k in lib_inner do delete(k)
-	clear(&lib_inner)
+	for k in lib_block_at do delete(k)
+	clear(&lib_block_at)
 	for k in lib_files do delete(k)
 	clear(&lib_files)
-	for &e in model_lib do lib_entry_free(&e)
-	clear(&model_lib)
+	for list in lib_lists() {
+		for &e in list do lib_entry_free(&e)
+		clear(list)
+	}
 	parse_lib(DEFAULT_MODELS_LIB, .Builtin)
 	for &k in DEVICE_FILE_KINDS do for f in k.builtin() do parse_lib(string(f.data), .Builtin, f.name)
 	idx := model_index_read()
@@ -148,6 +155,16 @@ models_load :: proc() {
 			}
 		}
 	}
+	// a file is known by its name (Comp.lib, lib_blocks): of two with one name, the first
+	// (Vspice's own files are not among them: lib_add)
+	first := make(map[string]Index_File, len(files), context.temp_allocator)
+	for f in files[len(PARTS_BUILTIN):] {
+		n := base_name(f.path)
+		if o, has := first[n]; !has do first[n] = f
+		else if o.path != f.path && o.size != f.size {
+			config_error(tcat("two model libraries are named ", n, ": ", o.path, " and ", f.path, ". Rename one"))
+		}
+	}
 	// the index written again when a file was read in full, or one is gone
 	changed := len(files) != len(idx)
 	for f in files do if !f.from_index do changed = true
@@ -157,33 +174,35 @@ models_load :: proc() {
 // Reads the .model and .subckt cards of a SPICE library (continuation lines joined), or the
 // modules of a Verilog-A file.
 parse_lib :: proc(text: string, origin: Lib_Origin, file := "") {
-	n := len(model_lib)
-	parse_lib_into(&model_lib, text, origin, file)
-	lib_names_add(n)
+	list := make([dynamic]Lib_Entry)
+	defer delete(list)
+	parse_lib_into(&list, text, origin, file)
+	for e in list do lib_add(e)
 }
 
-// model_lib's entries from `from` on into lib_names (the first of a name is found), a
-// library file's inner ones into lib_inner.
-lib_names_add :: proc(from: int) {
-	for i in from ..< len(model_lib) {
-		e := &model_lib[i]
-		if lib_entry_private(e) {
-			k := inner_key(e.file, e.name)
-			if k not_in lib_inner do lib_inner[strings.clone(k)] = i
-			continue
-		}
-		if e.name not_in lib_names do lib_names[e.name] = i
-		if e.origin == .Library {
-			k := inner_key(e.file, e.name)
-			if k not_in lib_files do lib_files[strings.clone(k)] = i
-		}
+// Both lists of library entries.
+lib_lists :: proc() -> [2]^[dynamic]Lib_Entry {return {&model_lib, &lib_blocks}}
+
+// An entry into the libraries (which own it from here on): a part into model_lib (the first of a
+// name is found), what is its file's own into lib_blocks.
+lib_add :: proc(e: Lib_Entry) {
+	k := file_key(e.file, e.name)
+	if e.private {
+		append(&lib_blocks, e)
+		if e.origin == .Builtin do k = file_key("", e.name)
+		if k not_in lib_block_at do lib_block_at[strings.clone(k)] = len(lib_blocks) - 1
+		return
 	}
+	append(&model_lib, e)
+	i := len(model_lib) - 1
+	if e.name not_in lib_names do lib_names[e.name] = i
+	if e.origin == .Library && k not_in lib_files do lib_files[strings.clone(k)] = i
 }
 
 // The model or subcircuit of that name (any case) in the library file of that base name
 // (Comp.lib), not one of its building blocks; nil when that file has none of that name.
 lib_find_in :: proc(name, lib: string) -> ^Lib_Entry {
-	i, ok := lib_files[inner_key(lib, lower(name))]
+	i, ok := lib_files[file_key(lib, lower(name))]
 	if !ok || i >= len(model_lib) do return nil
 	e := &model_lib[i]
 	entry_load(e)
@@ -202,20 +221,38 @@ entry_lib :: proc(e: ^Lib_Entry) -> string {
 	return ""
 }
 
-// Whether an entry is a library file's building block, which only that file's cards use.
-// Vspice's built-in models are all found by name: their blocks are named vspice_….
-lib_entry_private :: proc(e: ^Lib_Entry) -> bool {return e != nil && e.inner && e.origin == .Library}
+// The cards the subcircuits among these use, by their file and name (file_key): true, or false for
+// one that only a subcircuit of the same name uses (its model, or itself). A card whose name a
+// subcircuit has inside too is counted: a leftover copy of it, no part.
+cards_used :: proc(entries: []Lib_Entry) -> map[string]bool {
+	used := make(map[string]bool, 64, context.temp_allocator)
+	for &e in entries do if e.subckt {
+		q := make([dynamic]string, context.temp_allocator)
+		card_refs(&q, e.text, inside = true)
+		for w in q {
+			k := file_key(e.file, w)
+			used[k] = used[k] || w != e.name
+		}
+	}
+	return used
+}
 
-@(private = "file")
-inner_key :: proc(file, name: string) -> string {return tcat(base_name(file), "\x00", name)}
+// Whether a card of the file user ("": a part, a directive) may name this card of the schematic:
+// a copy of what is a file's own, that file's cards alone. What an .include brings in is the
+// schematic's, as in SPICE, and Vspice's symbols name its own blocks.
+entry_visible :: proc(e: ^Lib_Entry, user: string) -> bool {
+	return !e.private || e.origin != .Embedded || e.file == FROM_BUILTIN || e.file == base_name(user)
+}
 
-// A building block (name in lower case) of the library file named file (a path, or the
-// base name an embedded copy keeps); nil when that file has none of that name.
-lib_find_inner :: proc(name, file: string) -> ^Lib_Entry {
-	if len(file) == 0 do return nil
-	i, ok := lib_inner[inner_key(file, name)]
-	if !ok || i >= len(model_lib) do return nil
-	e := &model_lib[i]
+// A name in a file, as lib_files and lib_block_at have it.
+file_key :: proc(file, name: string) -> string {return tcat(base_name(file), "\x00", name)}
+
+// A building block (name in lower case) of the library file named file (a path, or the base
+// name an embedded copy keeps; "": Vspice's own); nil when that file has none of that name.
+lib_find_block :: proc(name, file: string) -> ^Lib_Entry {
+	i, ok := lib_block_at[file_key(file, name)]
+	if !ok || i >= len(lib_blocks) do return nil
+	e := &lib_blocks[i]
 	entry_load(e)
 	return e
 }
@@ -259,16 +296,20 @@ parse_lib_into :: proc(list: ^[dynamic]Lib_Entry, text: string, origin: Lib_Orig
 				e.text = strings.clone(t)
 			}
 		}
-		// what the file's subcircuits use is part of them, not a part of its own (the model
-		// catalog leaves it out)
+		// what the file's subcircuits use is part of them, not a part of its own
 		called := subckts_not_parts(list[first:], text, file)
-		used := make(map[string]bool, 64, context.temp_allocator)
-		for &e in list[first:] do if e.subckt {
-			q := make([dynamic]string, context.temp_allocator)
-			card_refs(&q, e.text)
-			for w in q do used[w] = true
+		used := cards_used(list[first:])
+		for &e in list[first:] {
+			e.private = called[e.name] if e.subckt else file_key(e.file, e.name) in used
 		}
-		for &e in list[first:] do e.inner = (e.subckt && called[e.name]) || (!e.subckt && used[e.name])
+		// nor are the models left in a chip's file, but one named as the file's part
+		if origin == .Library && file_holds_a_chip(list[first:], text, file) {
+			names := file_part_names(text, stem_name(file))
+			prefix := lower(blocks_prefix(stem_name(file))) // (a block an import named after the file)
+			for &e in list[first:] do if !e.subckt && !e.private {
+				e.private = strings.has_prefix(e.name, prefix) || !names_one_part(part_name_key(e.name), names)
+			}
+		}
 	}
 	sub_at := make(map[string]int, 16, context.temp_allocator) // the line of each .subckt
 	aliases := make([dynamic][2]string, context.temp_allocator) // PSpice's .ALIAS new old SUBCKT
@@ -368,8 +409,10 @@ lib_find :: proc(name: string) -> ^Lib_Entry {
 
 // The entry without its cards read (a model's type, a subcircuit's ports, from the model index).
 lib_find_index :: proc(name: string) -> ^Lib_Entry {
-	i, ok := lib_names[lower(name)]
-	if !ok || i >= len(model_lib) do return nil
+	n := lower(name)
+	i, ok := lib_names[n]
+	if !ok do return lib_find_block(n, "")
+	if i >= len(model_lib) do return nil
 	return &model_lib[i]
 }
 
@@ -377,16 +420,12 @@ lib_find_index :: proc(name: string) -> ^Lib_Entry {
 // copies saved in the schematic (so a file simulates the same on every computer, whatever
 // versions the libraries there have), then the libraries. sch_models lists the embedded
 // copies after the rest. user: the file of the card that names it (Lib_Entry.file; "" for a
-// part or a directive), whose building blocks it may be (lib_find_inner); no other card's
-// name reaches them, nor a schematic's copy of one (saved before they were kept apart:
-// TPS3703A4330-Q1_trans.lib's AND2 for the and2 gate) where that file is here to tell.
+// part or a directive), whose building blocks it may be; no other card's name reaches them, nor
+// a schematic's copy of one (entry_visible).
 model_lookup :: proc(name: string, local: []Lib_Entry, user := "") -> ^Lib_Entry {
 	n := lower(name)
-	for &e in local do if e.name == n && !e.pinned {
-		if e.origin == .Embedded && base_name(user) != e.file && lib_find_inner(n, e.file) != nil do continue
-		return &e
-	}
-	if e := lib_find_inner(n, user); e != nil do return e
+	for &e in local do if e.name == n && !e.pinned && entry_visible(&e, user) do return &e
+	if len(user) > 0 do if e := lib_find_block(n, user); e != nil do return e
 	return lib_find(name)
 }
 
@@ -412,7 +451,7 @@ symbol_lib :: proc(sym: ^Symbol) -> string {
 	if len(f) == 0 do return ""
 	n := lower(f[0])
 	first := ""
-	for &e in model_lib do if e.name == n && e.origin == .Library && !e.inner {
+	for &e in model_lib do if e.name == n && e.origin == .Library {
 		if strings.contains(sym.desc, tcat("(", stem_name(e.file), ")")) do return base_name(e.file)
 		if len(first) == 0 do first = base_name(e.file)
 	}
@@ -484,6 +523,7 @@ DEFAULT_MODEL_CARDS := [?][2]string {
 sch_models :: proc(s: ^Schematic, sim: ^Simulator_Def, base_dir: string) -> []Lib_Entry {
 	out := make([dynamic]Lib_Entry, context.temp_allocator)
 	context.allocator = context.temp_allocator
+	lines := make([dynamic]string)
 	for t in s.texts {
 		if !t.directive do continue
 		body := t.text
@@ -493,10 +533,9 @@ sch_models :: proc(s: ^Schematic, sim: ^Simulator_Def, base_dir: string) -> []Li
 			body = b
 		}
 		parse_lib_into(&out, body, .Directive)
-		for l in split_lines(body) {
-			if p, text, ok := include_text(l, base_dir); ok do parse_lib_into(&out, text, .Library, p)
-		}
+		append(&lines, ..split_lines(body))
 	}
+	for f in included_files(lines[:], base_dir) do parse_lib_into(&out, f.text, .Library, f.path)
 	embedded_entries(s, &out)
 	return out[:]
 }
@@ -653,6 +692,42 @@ file_part_names :: proc(text, stem: string) -> []string {
 	return names[:]
 }
 
+// Whether a file's names (file_part_names) say that it is one part's: a "* Part:" line of its own.
+one_part_file :: proc(names: []string) -> bool {return len(names) == 2}
+
+// Whether a name (part_name_key) is of the part of one of the names: one holds the other, or they
+// start alike, with a digit in it (TI's OPA205 in OPAx205.lib of "* Part: OPA2205", LMP771x in
+// LMP7716.lib, LM74703 in lm74703-q1_trans.lib).
+names_one_part :: proc(n: string, names: []string) -> bool {
+	SAME :: 4 // characters at least
+	DIGITS :: "0123456789"
+	for p in names {
+		if len(n) < SAME || len(p) < SAME do continue
+		if strings.contains_any(n, DIGITS) && strings.contains(p, n) do return true
+		if strings.contains_any(p, DIGITS) && strings.contains(n, p) do return true
+		k := 0
+		for k < min(len(n), len(p)) && n[k] == p[k] do k += 1
+		if k >= SAME && strings.contains_any(n[:k], DIGITS) do return true
+	}
+	return false
+}
+
+// Whether a subcircuit is of a single diode's or transistor's size: a device in it, few ports.
+device_sized :: proc(e: ^Lib_Entry) -> bool {return len(e.dev) > 0 && len(e.ports) <= 4}
+
+// Whether a file (its entries, what its subcircuits use marked private) is a chip's: a vendor's
+// file of one part, or one with a chip named as the file. A file of parts, or of models alone, is
+// not.
+file_holds_a_chip :: proc(entries: []Lib_Entry, text, file: string) -> bool {
+	names := file_part_names(text, stem_name(file))
+	subckts := false
+	for &e in entries do if e.subckt {
+		subckts = true
+		if !e.private && !device_sized(&e) && names_one_part(part_name_key(e.name), names) do return true
+	}
+	return subckts && one_part_file(names)
+}
+
 // Whether the subcircuits calling a part, each so many times (one count each), are the vendor's
 // test benches: each calls it more than once, one per case (TI's TMUX7219TESTBENCH_RON), where
 // a bigger part built on it calls it once (TI's TPS61020 on its TPS6102X).
@@ -772,7 +847,18 @@ subckts_not_parts :: proc(entries: []Lib_Entry, text, file: string) -> map[strin
 			if !shared do append(&mains, big)
 		}
 	}
-	if len(mains) == 0 do return out
+	if len(mains) == 0 {
+		// one part's file without the part (TI's amc3311.lib: its diodes' and switches' blocks
+		// alone): all blocks, but a lone one that may be the part under another name
+		if !one_part_file(names[:]) do return out
+		left := 0
+		for e in roots do if !out[e.name] {
+			if names_one_part(norm(e.name), names[:]) do return out
+			left += 1
+		}
+		for e in roots do if left > 1 || device_sized(e) do out[e.name] = true
+		return out
+	}
 	// the others are blocks, but a variant of a main part: named after it, with its pins (and
 	// not using it: a test bench)
 	for m in mains do append(&names, norm(m.name))

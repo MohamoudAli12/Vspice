@@ -85,27 +85,30 @@ sch_embed :: proc(s: ^Schematic, base_dir: string) {
 	defined_here := make(map[string]bool, 16, context.temp_allocator)
 	{
 		context.allocator = context.temp_allocator
+		lines := make([dynamic]string)
 		for t in s.texts {
 			if !t.directive do continue
 			for k in card_names(split_lines(t.text)) do defined_here[k] = true
-			for l in split_lines(t.text) {
-				if p, text, ok := include_text(l, base_dir); ok do parse_lib_into(&includes, text, .Library, p)
-			}
+			append(&lines, ..split_lines(t.text))
 		}
+		for f in included_files(lines[:], base_dir) do parse_lib_into(&includes, f.text, .Library, f.path)
 	}
 	// the schematic's .include files; else the copy it has (whatever the library here has
 	// now); else the library, Vspice's built-in models and default cards included. user: the
 	// file (base name) of the card that names it, "" for a part or a directive: a library
-	// file's building block (lib_find_inner) is taken for that file's cards alone, and so is a
+	// file's building block (Lib_Entry.private) is taken for that file's cards alone, and so is a
 	// copy of one (a copy taken for another name before is dropped, and the name found again)
-	find :: proc(name, user: string, includes: []Lib_Entry, old: []Embedded_Model) -> (text, from: string, ok: bool) {
+	find :: proc(
+		name, user: string, includes: []Lib_Entry, old: []Embedded_Model, old_entries: []Lib_Entry,
+	) -> (text, from: string, ok: bool) {
 		for &e in includes do if e.name == name do return e.text, base_name(e.file), true
 		for e in old do if e.name == name && !e.pinned && !builtin_here(e.name, e.from) {
-			if e.from != user && lib_find_inner(name, e.from) != nil do continue
+			own := false
+			for &x in old_entries do if x.name == name && x.file == e.from && !entry_visible(&x, user) do own = true
+			if own do continue
 			return e.text, e.from, true
 		}
-		if e := lib_find_inner(name, user); e != nil do return e.text, base_name(e.file), true
-		if e := lib_find(name); e != nil {
+		if e := model_lookup(name, nil, user); e != nil {
 			if e.origin == .Builtin do return e.text, FROM_BUILTIN, true
 			return e.text, base_name(e.file), true
 		}
@@ -119,8 +122,11 @@ sch_embed :: proc(s: ^Schematic, base_dir: string) {
 		if e := lib_find_in(name, lib); e != nil do return e.text, true
 		return "", false
 	}
-	// names used: part values, every word of the directives, and (transitively) the words of
-	// the cards taken, each with the file of the card naming it
+	// names used: part values, every word of the directives, and (transitively) what the cards
+	// taken use (card_refs: not a diode D_D1 of another file for an element D_D1), each with the
+	// file of the card naming it
+	old_entries := make([dynamic]Lib_Entry, context.temp_allocator)
+	embedded_entries(&old, &old_entries)
 	queue := make([dynamic]Card_Ref, context.temp_allocator)
 	for c in s.comps {
 		f := strings.fields(c.value, context.temp_allocator)
@@ -137,11 +143,11 @@ sch_embed :: proc(s: ^Schematic, base_dir: string) {
 			u := pop(&queue)
 			n := u.name
 			if seen[n] || defined_here[n] do continue
-			text, from, ok := find(n, u.user, includes[:], old_models)
+			text, from, ok := find(n, u.user, includes[:], old_models, old_entries[:])
 			if !ok do continue
 			seen[n] = true
 			append(&s.embedded, Embedded_Model{strings.clone(n), strings.clone(from), strings.clone(text), false})
-			if !device_text(text) do words(&queue, text, from) // (a Verilog-A or Lua file names no SPICE model)
+			if !device_text(text) do card_uses(&queue, text, from) // (a Verilog-A or Lua file names no SPICE model)
 		}
 		if pinned_done do break
 		// the models of the parts that name their library, after those found by name: a copy
@@ -156,7 +162,7 @@ sch_embed :: proc(s: ^Schematic, base_dir: string) {
 			text, ok := find_in(n, c.lib, old_models)
 			if !ok do continue // (the run says it is missing: check_models)
 			append(&s.embedded, Embedded_Model{strings.clone(n), strings.clone(c.lib), strings.clone(text), true})
-			if !device_text(text) do words(&queue, text, c.lib)
+			if !device_text(text) do card_uses(&queue, text, c.lib)
 		}
 	}
 	// symbols that are not built in (and the symbols they are :like)
@@ -208,12 +214,16 @@ sch_embed :: proc(s: ^Schematic, base_dir: string) {
 // A pinned copy (for the parts that name its library) is found for them alone (Lib_Entry.pinned).
 embedded_entries :: proc(s: ^Schematic, out: ^[dynamic]Lib_Entry) {
 	context.allocator = context.temp_allocator
+	first := len(out)
 	for e in s.embedded {
 		if builtin_here(e.name, e.from) do continue
 		n := len(out)
 		parse_lib_into(out, e.text, .Embedded, e.from)
 		for &x in out[n:] do x.pinned = e.pinned
 	}
+	// what a saved copy uses of its file is that file's own, as in the library
+	used := cards_used(out[first:])
+	for &x in out[first:] do x.private = used[file_key(x.file, x.name)]
 }
 
 // Where a copy of one of Vspice's own models, or of a default card, is from (Embedded_Model.from).
@@ -350,9 +360,7 @@ embedded_use_library :: proc(s: ^Schematic, name: string, base_dir: string, lib 
 			copy_remove(&s.embedded, at)
 			if lua_text(text) do append(&switched, ..lua_files_use_folders(s, base_dir, {text}))
 		}
-		for w in strings.fields(replace_parens(text), context.temp_allocator) {
-			append(&queue, Card_Ref{lower(w), file})
-		}
+		if !device_text(text) do card_uses(&queue, text, file)
 	}
 	return switched[:]
 }

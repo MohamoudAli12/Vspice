@@ -85,11 +85,11 @@ netlist_spice :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, title: s
 		if len(sym.defs) > 0 do for k, v in card_names(split_lines(sym.defs)) do defined[k] = v
 	}
 	cards, defaults := needed_models(s, defined, nl.local)
-	emitted := make(map[string]bool, 16, context.temp_allocator)
+	emitted := make(map[string]^Lib_Entry, 16, context.temp_allocator)
 	for e in cards {
 		if entry_is_device(e) do continue // (their parts' lines: device_sim_error, lua_spice_instance)
 		write_card(&b, device_lines_as_calls(e.text, nl.local, e.file))
-		emitted[e.name] = true
+		emitted[e.name] = e
 	}
 	// what those cards and the directives use in turn (the subcircuits and models inside a
 	// vendor's op-amp model …), each from the schematic's copies or the libraries
@@ -99,12 +99,18 @@ netlist_spice :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, title: s
 	for len(queue) > 0 {
 		r := pop(&queue)
 		n := r.name
-		if emitted[n] || defined[n] do continue
+		if defined[n] do continue
 		e := model_lookup(n, nl.local, r.user)
+		if o := emitted[n]; o != nil {
+			if e != nil && o != e && strings.trim_space(o.text) != strings.trim_space(e.text) {
+				append(&nl.errors, two_models_error(o, e))
+			}
+			continue
+		}
 		// (directives and .include files are in defined: they are in the netlist already)
 		if e == nil || entry_is_device(e) do continue
 		write_card(&b, device_lines_as_calls(e.text, nl.local, e.file))
-		emitted[n] = true
+		emitted[n] = e
 		card_uses(&queue, e.text, e.file)
 	}
 	for d in defaults {
@@ -132,6 +138,7 @@ netlist_spice :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, title: s
 	}
 	for l in S.extra_lines do fmt.sbprintf(&b, "%s\n", l)
 	have_analysis := false
+	included := included_files(dl, nl.base_dir)
 	for l in dl {
 		if ng_save && directive_cmd(l) == ".save" {
 			fmt.sbprintf(&b, "%s\n", ngspice_save_line(nl, s, sim, l, elements))
@@ -149,6 +156,15 @@ netlist_spice :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, title: s
 				)
 				continue
 			}
+		} else if inc {
+			scoped := false
+			for f in included do if f.path == p && f.scoped {
+				fmt.sbprintf(&b, "* %s, its blocks named after it\n", strings.trim_space(l))
+				write_card(&b, f.text)
+				scoped = true
+				break
+			}
+			if scoped do continue
 		}
 		fmt.sbprintf(&b, "%s\n", spice_fix_directive(device_line_as_call(l, nl.local, "", defined)))
 	}

@@ -124,6 +124,11 @@ are tagged by year and month, with a letter for each release in the month
   finish without a long pause
 
 ### Fixed
+- *Choose model…* for a diode or transistor no longer lists chips with one inside, or the models
+  a chip's file uses or leaves unused
+- Several chips whose files use the same names inside work in one schematic, from
+  `:model-libraries` and `.include` files too: each keeps its own models
+- Saving a schematic no longer copies models of unrelated chips into it
 - Xyce: `SINE(…)` sources run (written as `SIN`), and a `.print` no longer stops the run: it is
   left out with a warning, on VACASK too
 - `.tf`, `.pz`, `.disto` and `.sens` (ngspice's form) on Xyce or VACASK stop with an error that

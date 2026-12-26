@@ -198,6 +198,43 @@ include_text :: proc(line, base_dir: string) -> (path, text: string, ok: bool) {
 	return p, t, true
 }
 
+// A file an .include or .lib line brings in.
+Included :: struct {
+	path, text: string,
+	scoped:     bool, // text has the file's blocks named after it, for another file has some of their names
+}
+
+// The files that lines include, in their order. A simulator has one card of each name, so where two
+// files have the same one (two converters, each with its own DIODE_IDEAL), what each uses inside its
+// parts is named after the file (blocks_renamed_as): both keep their own. A file that includes others
+// stays as it is (their paths are read from its folder).
+included_files :: proc(lines: []string, base_dir: string) -> []Included {
+	out := make([dynamic]Included, context.temp_allocator)
+	owner := make(map[string]string, 64, context.temp_allocator) // a name's first file
+	clash := make(map[string]bool, 8, context.temp_allocator) // the files with a name of another's
+	for l in lines {
+		p, text, ok := include_text(l, base_dir)
+		if !ok do continue
+		append(&out, Included{path = p, text = text})
+		for n in card_names(split_lines(text)) {
+			if n not_in owner do owner[n] = p
+			else if owner[n] != p do clash[p], clash[owner[n]] = true, true
+		}
+	}
+	stems := make(map[string]string, 8, context.temp_allocator) // the file each name in front is of
+	files: for &f in out do if clash[f.path] {
+		for l in split_lines(f.text) do if _, nested := include_path(l, ""); nested do continue files
+		stem := stem_name(f.path)
+		for i := 2; (lower(stem) in stems) && stems[lower(stem)] != f.path; i += 1 {
+			stem = tcat(stem_name(f.path), "_", itoa(i))
+		}
+		stems[lower(stem)] = f.path
+		text, n, _ := blocks_renamed_as(f.text, stem)
+		if n > 0 do f.text, f.scoped = text, true
+	}
+	return out[:]
+}
+
 // The section of a library file: its lines between ".lib name" and ".endl".
 lib_section :: proc(text, name: string) -> (string, bool) {
 	out := make([dynamic]string, context.temp_allocator)

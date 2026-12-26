@@ -172,12 +172,11 @@ catalog_rows :: proc() -> []Catalog_Row {
 	context.allocator = virtual.arena_allocator(&c.arena)
 	seen := make(map[string]bool, 1024, context.temp_allocator)
 	// every library's model of a name, each a row: a part takes the one picked (Comp.lib).
-	// What a file's subcircuits use is part of them, not a part of its own (e.inner)
+	// What a file's subcircuits use is not here (lib_blocks)
 	for &e in model_lib {
 		k := tcat(e.name, "\x00", entry_lib(&e))
 		if seen[k] do continue // (a file's second card of a name: SPICE takes the first)
 		seen[k] = true
-		if e.inner do continue
 		row, ok := catalog_row(&e)
 		if !ok do continue
 		if mi, has := info[e.name]; has do model_info_apply(&row, mi)
@@ -202,19 +201,36 @@ catalog_entry_info :: proc(e: ^Lib_Entry) -> string {
 	return strings.to_string(b)
 }
 
+// What an entry is (entry_device), from the model index when its cards are not read.
+@(private = "file")
+catalog_device :: proc(e: ^Lib_Entry) -> string {
+	if e.stub && len(e.cat) > 0 {
+		dev, _, _ := strings.partition(e.cat, "\x1f")
+		return dev
+	}
+	entry_load(e)
+	return entry_device(e)
+}
+
+// Whether a model is one to offer for a part with this symbol: it fits, and it is such a device
+// itself, not a chip with one in it (a regulator with a diode is no diode), but as the user sorted
+// it (user_kind).
+entry_offered :: proc(e: ^Lib_Entry, sym: ^Symbol, user_kind := false) -> bool {
+	if e.private || !entry_fits_symbol(e, sym) do return false
+	return user_kind || !e.subckt || len(e.dev) == 0 || len(sym.models) == 0 || catalog_device(e) == e.dev
+}
+
 // A library entry as a row (strings in the context allocator); false: no kind Vspice knows.
 catalog_row :: proc(e: ^Lib_Entry) -> (row: Catalog_Row, ok: bool) {
 	// from the model index without its cards, or from the cards
-	dev: string
+	dev := catalog_device(e)
 	params: map[string]string
 	if e.stub && len(e.cat) > 0 {
 		params = make(map[string]string, 8, context.temp_allocator)
 		parts := strings.split(e.cat, "\x1f", context.temp_allocator)
-		dev = parts[0]
 		for x in parts[1:] do if eq := strings.index_byte(x, '='); eq > 0 do params[x[:eq]] = x[eq + 1:]
 	} else {
 		entry_load(e)
-		dev = entry_device(e)
 		params = card_values(e)
 	}
 	if len(dev) == 0 do return
@@ -268,11 +284,16 @@ entry_device :: proc(e: ^Lib_Entry) -> string {
 			// a dual transistor) with one or two transistors in it; many transistors behind
 			// more terminals are something else (an op-amp, a driver). Nor is an input pair
 			// (TL071's two JFETs, the rest behavioural) or a chip of subcircuits (a load
-			// switch round its MOSFET)
+			// switch round its MOSFET; two transistors and blocks: INA103), or with a supply (a
+			// gate driver's VDD) or a buffer's many transistors (BUF600)
 			sh := subckt_shape(e)
-			if (len(e.ports) <= 4 || sh.transistors < 3) && len(sh.pairs) == 0 && sh.calls <= len(e.ports) {
-				return e.dev
+			if len(sh.pairs) > 0 || sh.calls > len(e.ports) do return "SUB"
+			if len(e.ports) <= 4 do return e.dev if sh.transistors <= 6 else "SUB"
+			if sh.transistors > 2 || (sh.transistors == 2 && sh.calls > 0) do return "SUB"
+			for p in e.pins do switch opamp_port(p) {
+			case "vp", "vn": return "SUB"
 			}
+			return e.dev
 		}
 		return "SUB"
 	}
@@ -284,14 +305,16 @@ entry_device :: proc(e: ^Lib_Entry) -> string {
 }
 
 // A subcircuit with diodes in it that is a diode: two ports, or more (a dual diode, BAV99) of
-// diodes and passives only. A TL431 (three ports, behavioural and controlled sources) is not.
+// diodes and passives only. A TL431 (three ports, behavioural and controlled sources) is not, nor
+// a gate driver (eight, with subcircuits).
 @(private = "file")
 diode_like :: proc(e: ^Lib_Entry) -> bool {
 	if len(e.ports) <= 2 do return true
 	for l, n in spice_lines(e.text) {
 		if n == 0 || len(l) == 0 do continue
 		switch l[0] {
-		case 'B', 'b', 'E', 'e', 'F', 'f', 'G', 'g', 'H', 'h': return false
+		case '.', '+', '*', 'D', 'd', 'R', 'r', 'C', 'c', 'L', 'l', 'K', 'k':
+		case: return false
 		}
 	}
 	return true

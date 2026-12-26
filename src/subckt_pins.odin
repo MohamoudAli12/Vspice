@@ -837,7 +837,7 @@ models_for_symbol :: proc(sym: ^Symbol, local: []Lib_Entry) -> []string {
 	out := make([dynamic]string, context.temp_allocator)
 	seen := make(map[string]bool, 16, context.temp_allocator)
 	add :: proc(out: ^[dynamic]string, seen: ^map[string]bool, e: ^Lib_Entry, sym: ^Symbol) {
-		if seen[e.name] || !entry_fits_symbol(e, sym) do return
+		if seen[e.name] || !entry_offered(e, sym) do return
 		seen[e.name] = true
 		append(out, entry_display_name(e))
 	}

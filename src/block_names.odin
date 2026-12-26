@@ -22,11 +22,12 @@ import "core:strings"
 // A vendor's part is built from subcircuits and .model cards of its file (TI's TPS62480 calls
 // AND2_BASIC_GEN, COMPHYS_BASIC_GEN, D_D1 …), and other files use the same names for other
 // circuits (D_D1 in 670 of TI's files, 135 versions of it). Vspice finds a subcircuit or model
-// by its name in all the libraries, so in an import those building blocks get the file's name
-// in front, "<stem>__AND2_BASIC_GEN": each part keeps its own. A building block is a subcircuit
-// or model at the file's top level that a subcircuit of the file uses; the parts (used by none,
-// or named as the file and used only by its test benches) keep their names. A model a subcircuit
-// defines inside itself is its own and stays.
+// by its name in all the libraries, and a netlist has one of each name, so those building
+// blocks get the file's name in front, in an import and in any library file as it is read
+// (blocks_scoped), "<stem>__AND2_BASIC_GEN": each part keeps its own. A building block is a
+// subcircuit or model at the file's top level that a subcircuit of the file uses; the parts
+// (used by none, or named as the file and used only by its test benches) keep their names. A
+// model a subcircuit defines inside itself is its own and stays.
 
 // The token spans of a card line: runs between spaces, tabs, parentheses and commas, after a
 // "+" and before a ";" comment.
@@ -91,6 +92,17 @@ card_named :: proc(text, name: string) -> string {
 	}
 	return strings.join(out, "\n", context.temp_allocator)
 }
+
+// A library file's text with its building blocks named after the file: as it is when an import
+// named them so already (under the name the file had then).
+blocks_scoped :: proc(text, stem: string) -> string {
+	if strings.contains(text, BLOCKS_NOTE) do return text
+	out, _, _ := blocks_renamed_as(text, stem)
+	return out
+}
+
+@(private = "file")
+BLOCKS_NOTE :: " subcircuit(s) and model(s) used inside this file's parts named \""
 
 // The text with its building blocks named "<stem>__<name>", how many were renamed, and the prefix
 // ("<stem>__", as a SPICE name).
@@ -256,7 +268,7 @@ blocks_renamed_as :: proc(text, stem: string) -> (string, int, string) {
 	}
 	b := strings.builder_make(context.temp_allocator)
 	strings.write_string(&b, tcat(
-		"* Vspice: ", itoa(renamed), " subcircuit(s) and model(s) used inside this file's parts named \"", prefix,
+		"* Vspice: ", itoa(renamed), BLOCKS_NOTE, prefix,
 		"<name>\" (other libraries use the same names for other circuits)\n",
 	))
 	for l, i in lines {

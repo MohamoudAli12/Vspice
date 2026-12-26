@@ -855,8 +855,14 @@ folder and makes a symbol for each part in it. Your file is never changed.
   every model of the name, with its file. A part whose value is typed by hand gets the model its
   name finds: the schematic's directives, then Vspice's own models, then the libraries in
   `:model-libraries`, then the imported ones.
-- **Which subcircuits are parts.** Only a file's parts get symbols, not its building blocks or
-  test benches.
+- **Which subcircuits are parts.** Only a file's parts get symbols and are listed in *Choose
+  model…*, not its building blocks, leftover models or test benches. A chip with a diode or
+  transistor inside is not offered for a diode or transistor.
+- **What a part uses inside is its own.** Several chips can go in one schematic even when their
+  files use the same names inside: in the netlist, those names start with the file's
+  (`LMR50410X_TRANS__D_D1`). Nothing outside a file finds them by name. This holds for imported
+  files, `:model-libraries` and `.include` files that share names. Two `.include` files with
+  different parts of the same name are an error.
 - **Pins.** A symbol's pins match the subcircuit's ports. An op-amp or comparator gets the
   triangle, and a JFET subcircuit the JFET symbol.
 - **Faults.** Vspice lists faults in vendor files; with `--repair` (or *repair* in the window) it

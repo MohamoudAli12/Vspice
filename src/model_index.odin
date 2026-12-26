@@ -33,12 +33,13 @@ import "core:strings"
 
 // (the number goes up when what it keeps is worked out differently: 4-5, op-amps of transistors no
 // longer sorted as transistors, PSpice's op-amps with numbered ports named In+ In- V+ V- Out; 6,
-// the blocks a vendor's file has and its part does not use are inner: subckts_not_parts)
-MODEL_INDEX_HEAD :: "Vspice model index 6"
+// the blocks a vendor's file has and its part does not use are private: subckts_not_parts; 8, so
+// are a chip's leftover models, and each file's blocks are named after it: lib_file_text)
+MODEL_INDEX_HEAD :: "Vspice model index 8"
 
 Index_Entry :: struct {
 	name, shown, model_type, dev, src, cat: string,
-	subckt, inner:                     bool,
+	subckt, private:                   bool,
 	ports, pins:                       []string,
 	pins_ports:                        bool,
 }
@@ -69,7 +70,7 @@ model_index_read :: proc() -> map[string]Index_File {
 			cur = &out[f[1]]
 		case len(f) == 11 && f[0] == "E" && cur != nil:
 			e := Index_Entry{
-				name = f[1], shown = f[2], subckt = f[3] == "1", inner = f[4] == "1", model_type = f[5], dev = f[6],
+				name = f[1], shown = f[2], subckt = f[3] == "1", private = f[4] == "1", model_type = f[5], dev = f[6],
 				src = f[7], cat = f[10],
 			}
 			e.ports = strings.fields(f[8], context.temp_allocator)
@@ -95,7 +96,9 @@ builtin_parts_text :: proc(path: string) -> (text: string, ok: bool) {
 @(private = "file")
 lib_file_text :: proc(path: string, origin: Lib_Origin) -> (text: string, ok: bool) {
 	if origin == .Builtin do return builtin_parts_text(path)
-	return read_text(path, context.temp_allocator)
+	text = read_text(path, context.temp_allocator) or_return
+	if device_kind_of_file(path) == nil do text = blocks_scoped(text, stem_name(path))
+	return text, true
 }
 
 // What tells whether a library file is still the one in the index: its size and time; a file
@@ -107,12 +110,10 @@ lib_file_stamp :: proc(path: string, origin: Lib_Origin) -> (size, mtime: i64) {
 	return i64(len(text)), i64(hash.fnv64a(transmute([]u8)text) >> 1)
 }
 
-// A library file into model_lib: from the index when it is unchanged there, else read.
+// A library file into the libraries: from the index when it is unchanged there, else read.
 model_lib_add :: proc(path: string, idx: map[string]Index_File, origin := Lib_Origin.Library) -> Index_File {
 	size, mtime := lib_file_stamp(path, origin)
 	f := Index_File{path = path, size = size, mtime = mtime}
-	n := len(model_lib)
-	defer lib_names_add(n)
 	if ix, ok := idx[path]; ok && ix.size == size && ix.mtime == mtime && size >= 0 {
 		for x in ix.entries {
 			e := Lib_Entry {
@@ -123,7 +124,7 @@ model_lib_add :: proc(path: string, idx: map[string]Index_File, origin := Lib_Or
 				src        = strings.clone(x.src),
 				cat        = strings.clone(x.cat),
 				subckt     = x.subckt,
-				inner      = x.inner,
+				private    = x.private,
 				stub       = true,
 				origin     = origin,
 				file       = strings.clone(path),
@@ -136,7 +137,7 @@ model_lib_add :: proc(path: string, idx: map[string]Index_File, origin := Lib_Or
 				e.pins = make([]string, len(x.pins))
 				for p, i in x.pins do e.pins[i] = strings.clone(p)
 			}
-			append(&model_lib, e)
+			lib_add(e)
 		}
 		f.from_index = true
 		return f
@@ -161,14 +162,15 @@ index_file_fields :: proc(f: []string) -> (size, mtime: i64) {
 	return
 }
 
-// The index of the library files read (model_lib's entries of each).
+// The index of the library files read (the libraries' entries of each).
 model_index_write :: proc(files: []Index_File) {
 	b := strings.builder_make(context.temp_allocator)
 	strings.write_string(&b, MODEL_INDEX_HEAD)
 	strings.write_byte(&b, '\n')
 	// each file's entries, in their order
 	of := make(map[string][dynamic]^Lib_Entry, len(files), context.temp_allocator)
-	for &e in model_lib do if e.origin == .Library || (e.origin == .Builtin && len(e.file) > 0) {
+	for list in lib_lists() do for &e in list {
+		if e.origin != .Library && (e.origin != .Builtin || len(e.file) == 0) do continue
 		if e.file not_in of do of[e.file] = make([dynamic]^Lib_Entry, context.temp_allocator)
 		append(&of[e.file], &e)
 	}
@@ -183,8 +185,9 @@ model_index_write :: proc(files: []Index_File) {
 			cat := e.cat if e.stub else catalog_entry_info(e)
 			strings.write_string(&b, tcat(
 				"E\t", tsv_field(e.name), "\t", tsv_field(entry_display_name(e)), "\t", "1" if e.subckt else "0", "\t",
-				"1" if e.inner else "0", "\t", tsv_field(e.model_type), "\t", tsv_field(e.dev), "\t", tsv_field(e.src),
-				"\t", tsv_field(strings.join(e.ports, " ", context.temp_allocator)), "\t", tsv_field(pins), "\t",
+				"1" if e.private else "0", "\t", tsv_field(e.model_type), "\t",
+				tsv_field(e.dev), "\t", tsv_field(e.src), "\t",
+				tsv_field(strings.join(e.ports, " ", context.temp_allocator)), "\t", tsv_field(pins), "\t",
 				tsv_field(cat), "\n",
 			))
 		}
@@ -199,10 +202,10 @@ entry_load :: proc(e: ^Lib_Entry) {
 	if e == nil || !e.stub do return
 	file, origin := strings.clone(e.file, context.temp_allocator), e.origin
 	// the file's entries no stubs before it is read: reading it looks up names (subckt_device)
-	loading := make([dynamic]int, context.temp_allocator)
-	for &x, i in model_lib do if x.stub && x.file == file {
+	loading := make([dynamic]^Lib_Entry, context.temp_allocator)
+	for list in lib_lists() do for &x in list do if x.stub && x.file == file {
 		x.stub = false
-		append(&loading, i)
+		append(&loading, &x)
 	}
 	parsed := make([dynamic]Lib_Entry, context.temp_allocator)
 	if text, ok := lib_file_text(file, origin); ok {
@@ -216,8 +219,7 @@ entry_load :: proc(e: ^Lib_Entry) {
 	}
 	// model_lib's strings with its own allocator (lib_entry_free), whatever the caller's (the
 	// model catalog builds its rows in an arena)
-	for i in loading {
-		x := &model_lib[i]
+	for x in loading {
 		if k, ok := by[tcat("s:" if x.subckt else "m:", x.name)]; ok {
 			x.text = strings.clone(parsed[k].text, model_lib.allocator)
 		}

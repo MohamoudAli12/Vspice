@@ -52,27 +52,82 @@ their emitter at vce, their base current drawn out; their curves are -Ic."}
  ;; computer with Vspice (used before the models of the computer that opens it; refreshed on
  ;; every save, keeping the copies; :schematic :embed-models in settings.edn); :files, the files
  ;; and modules its Lua blocks read (used where the computer has none of the name)
- :embedded         {:models  [{:name "q1"
-                               :from "TPS12000-Q1_TRANS.lib"
-                               :text ".model Q1 nmos
-+ vto=3
-+ kp=50"}
-                              {:name "nmos" :from "Vspice default" :text ".model NMOS NMOS(LEVEL=1 VTO=1 KP=20m)"}
-                              {:name "bc557"
+ :embedded         {:models  [{:name "bc557"
                                :from "Vspice built-in"
                                :text ".model BC557 PNP(IS=10f BF=250 VAF=45 IKF=0.08 ISE=10f NE=1.5 BR=3 RB=10 RE=0.6 RC=0.3 CJE=15p CJC=8p TF=0.6n TR=10n)"}
-                              {:name "pnp" :from "Vspice default" :text ".model PNP PNP"}
                               {:name "2n3906"
                                :from "Vspice built-in"
-                               :text ".model 2N3906 PNP(IS=1e-14 VAF=100 BF=200 IKF=0.4 XTB=1.5 BR=4 CJC=4.5p CJE=10p RB=20 RC=0.1 RE=0.1 TR=250n TF=350p ITF=1 VTF=2 XTF=3)"}
+                               :text ".subckt 2N3906 C B E params: TJ=25
+Rrb B bi 1.87082
+Rrc C ci 0.752014
+Rre ei E 0.251556
+Ejf jf 0 ei bi 1
+Dbf jf sf 2N3906_f
+.model 2N3906_f D(IS=9.27287e-14 N=1.09976 TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2N3906_r
+.model 2N3906_r D(IS=9.27287e-14 N=1.09976 TT=0)
+Vsr sr 0 0
+Dbl jf sl 2N3906_l
+.model 2N3906_l D(IS=7.3642e-15 N=1.23748 TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*27.9618,0.819705))
+Bct ei ci I=(I(Vsf)-I(Vsr))*V(q)
+Bbe ei bi I=(I(Vsf)*0.000169796+I(Vsl))-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*0.880273-0.001*I(Vsr)
+Dbe ei bi 2N3906_be
+.model 2N3906_be D(IS=1e-30 CJO=5.79767e-12 VJ=0.34804 M=0.218812)
+Dbve ei bi 2N3906_bev
+.model 2N3906_bev D(IS=1e-30 N=1 BV=5 IBV=1e-05 NBV=1)
+Dbc ci bi 2N3906_bc
+.model 2N3906_bc D(IS=1e-30 CJO=9.33539e-12 VJ=0.05 M=0.230019)
+Dbvc ci bi 2N3906_bcv
+.model 2N3906_bcv D(IS=1e-30 N=1 BV=40 IBV=1e-05 NBV=1)
+Dbqf ei bi 2N3906_qf
+.model 2N3906_qf D(IS=9.27287e-17 N=1.09976 CJO=1e-18 TT=4.67063e-07)
+Dbqr ci bi 2N3906_qr
+.model 2N3906_qr D(IS=9.27287e-17 N=1.09976 CJO=1e-18 TT=0.000277296)
+.ends 2N3906"}
                               {:name "bc547"
                                :from "Vspice built-in"
                                :text ".model BC547 NPN(IS=7.05f BF=378 VAF=70 IKF=0.08 ISE=68f NE=1.58 BR=3.3 RB=10 RE=0.6 RC=0.25 CJE=13p CJC=4p TF=0.6n TR=10n)"}
-                              {:name "npn" :from "Vspice default" :text ".model NPN NPN"}
                               {:name "2n2222"
                                :from "Vspice built-in"
                                :text ".model 2N2222 NPN(IS=14.34f XTI=3 EG=1.11 VAF=74.03 BF=255.9 NE=1.307 ISE=14.34f IKF=0.2847 XTB=1.5 BR=6.092 NC=2 ISC=0 IKR=0 RC=1 CJC=7.306p MJC=0.3416 VJC=0.75 FC=0.5 CJE=22.01p MJE=0.377 VJE=0.75 TR=46.91n TF=411.1p ITF=0.6 VTF=1.7 XTF=3 RB=10)"}
                               {:name "2n3904"
                                :from "Vspice built-in"
-                               :text ".model 2N3904 NPN(IS=1e-14 VAF=100 BF=300 IKF=0.4 XTB=1.5 BR=4 CJC=4p CJE=8p RB=20 RC=0.1 RE=0.1 TR=250n TF=350p ITF=1 VTF=2 XTF=3)"}]
+                               :text ".subckt 2N3904 C B E params: TJ=25
+Rrb B bi 6.68133
+Rrc C ci 1.44968
+Rre ei E 0.383579
+Ejf jf 0 bi ei 1
+Dbf jf sf 2N3904_f
+.model 2N3904_f D(IS=3.41814e-15 N=0.943688 TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2N3904_r
+.model 2N3904_r D(IS=3.41814e-15 N=0.943688 TT=0)
+Vsr sr 0 0
+Dbl jf sl 2N3904_l
+.model 2N3904_l D(IS=2.77114e-14 N=1.29402 TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*87.8476,0.662367))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=(I(Vsf)*0.000592944+I(Vsl))-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*2.34707-0.001*I(Vsr)
+Bav ci bi I=(I(Vsf)-I(Vsr))*V(q)*pow(min(max(-V(jr),0)/60,0.98),11.7359)/(1-pow(min(max(-V(jr),0)/60,0.98),11.7359))
+Dbe bi ei 2N3904_be
+.model 2N3904_be D(IS=1e-30 CJO=4.66773e-12 VJ=0.320578 M=0.248385)
+Dbve bi ei 2N3904_bev
+.model 2N3904_bev D(IS=1e-30 N=1 BV=6 IBV=1e-05 NBV=1)
+Dbc bi ci 2N3904_bc
+.model 2N3904_bc D(IS=1e-30 CJO=3.9133e-12 VJ=0.22684 M=0.215818)
+Dbvc bi ci 2N3904_bcv
+.model 2N3904_bcv D(IS=1e-30 N=1 BV=60 IBV=1e-05 NBV=1)
+Dbqf bi ei 2N3904_qf
+.model 2N3904_qf D(IS=3.41814e-18 N=0.943688 CJO=1e-18 TT=2.85099e-07)
+Dbqr bi ci 2N3904_qr
+.model 2N3904_qr D(IS=3.41814e-18 N=0.943688 CJO=1e-18 TT=0.000719115)
+.ends 2N3904"}]
                     :symbols []}}

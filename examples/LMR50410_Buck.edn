@@ -465,7 +465,6 @@ E_E3         VINI 0 VIN GND 1
 C_C180         0 VCC  2.2u
 .IC         V(VCOMP )={MODE}
 .ENDS LMR50410X_TRANS"}
-                              {:name "sw" :from "Vspice built-in" :text ".model SW SW(RON=1 ROFF=1Meg VT=0.5 VH=0)"}
                               {:name "lmr50410x_trans__and2_basic_gen"
                                :from "LMR50410X_TRANS.lib"
                                :text ".SUBCKT LMR50410X_TRANS__AND2_BASIC_GEN A B Y PARAMS: VDD=1 VSS=0 VTHRESH=0.5
@@ -528,10 +527,6 @@ cdummy2 qb 0 1nf
 + rs=0.05
 + n=0.1
 .ends LMR50410X_TRANS__dffsr_rhpbasic_gen"}
-                              {:name "d" :from "Vspice default" :text ".model D D"}
-                              {:name "d_d1"
-                               :from "LM5041_TRANS.lib"
-                               :text ".MODEL D_D1 D ( IS=1e-15 TT=10p Rs=1m N=.1  )"}
                               {:name "lmr50410x_trans__buf_delay_basic_gen"
                                :from "LMR50410X_TRANS.lib"
                                :text ".SUBCKT LMR50410X_TRANS__BUF_DELAY_BASIC_GEN A  Y PARAMS: VDD=1 VSS=0 VTHRESH=0.5 DELAY = 10n
@@ -554,9 +549,6 @@ d1 1 2 dd1
 + rs=0.01
 + n=0.1
 .ends LMR50410X_TRANS__D_D2"}
-                              {:name "d1"
-                               :from "amc3311.lib"
-                               :text ".MODEL D1 D( IS=1p N=1.0 RS=0 XTI=3 AF=0 KF=0 T_ABS=27 )"}
                               {:name "lmr50410x_trans__comp_basic_gen"
                                :from "LMR50410X_TRANS.lib"
                                :text ".SUBCKT LMR50410X_TRANS__COMP_BASIC_GEN INP INM Y PARAMS: VDD=1 VSS=0 VTHRESH=0.5

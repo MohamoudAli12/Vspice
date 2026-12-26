@@ -612,8 +612,15 @@ device_lines_as_calls :: proc(text: string, local: []Lib_Entry, user: string) ->
 // device's model (D, Q, J, M …: the last word that is not an area or OFF; PSpice's digital U
 // lines name two, a timing and an I/O model), an R, C or L's model (PSpice's "RD 10 1 Rmod
 // 1.02"), a coupling's core model ("K1 L1 L2 0.99 KMOD"), an AKO model's base (".model Q2
-// AKO:Q1 NPN"). Not the nodes: a node d1 is not a model D1.
-card_refs :: proc(queue: ^[dynamic]string, text: string) {
+// AKO:Q1 NPN"). Not the nodes: a node d1 is not a model D1. Nor what a subcircuit defines inside
+// itself, unless inside asks for it.
+card_refs :: proc(queue: ^[dynamic]string, text: string, inside := false) {
+	lines := split_lines(text)
+	own: map[string]bool
+	if !inside && len(lines) > 1 && directive_cmd(lines[0]) == ".subckt" do own = card_names(lines[1:])
+	use :: proc(queue: ^[dynamic]string, own: map[string]bool, name: string) {
+		if n := lower(name); !own[n] do append(queue, n)
+	}
 	// a name, not a number, an expression or a device's ON / OFF
 	name_like :: proc(w: string) -> bool {
 		if len(w) == 0 || w[0] == '{' do return false
@@ -627,25 +634,25 @@ card_refs :: proc(queue: ^[dynamic]string, text: string) {
 		f := strings.fields(replace_parens(l), context.temp_allocator)
 		if len(f) == 0 do continue
 		if lower(f[0]) == ".model" {
-			for w in f[min(2, len(f)):] do if len(w) > 4 && lower(w[:4]) == "ako:" do append(queue, lower(w[4:]))
+			for w in f[min(2, len(f)):] do if len(w) > 4 && lower(w[:4]) == "ako:" do use(queue, own, w[4:])
 			continue
 		}
 		if f[0][0] == '.' do continue
 		_, _, pos := card_params(f, 1) // the nodes, the model, an area … without the k=v
 		switch f[0][0] | 0x20 {
 		case 'x':
-			if sub := x_line_subckt(l); len(sub) > 0 do append(queue, lower(sub))
+			if sub := x_line_subckt(l); len(sub) > 0 do use(queue, own, sub)
 		case 'd', 'q', 'j', 'm', 'z', 's', 'w', 'o', 'a', 'n', 'y', 'u':
 			want := 2 if f[0][0] | 0x20 == 'u' else 1
 			for i := len(pos) - 1; i >= 0 && want > 0; i -= 1 do if name_like(pos[i]) {
-				append(queue, lower(pos[i]))
+				use(queue, own, pos[i])
 				want -= 1
 			}
 		case 'r', 'c', 'l':
-			if len(pos) > 2 && name_like(pos[2]) do append(queue, lower(pos[2]))
+			if len(pos) > 2 && name_like(pos[2]) do use(queue, own, pos[2])
 		case 'k':
 			if n := len(pos); n >= 2 && name_like(pos[n - 1]) && !name_like(pos[n - 2]) {
-				append(queue, lower(pos[n - 1]))
+				use(queue, own, pos[n - 1])
 			}
 		}
 	}
@@ -727,6 +734,14 @@ model_polarity_error :: proc(c: ^Comp, sym: ^Symbol, local: []Lib_Entry) -> stri
 	)
 }
 
+// A simulator has one model of a name: these two would be mixed up.
+two_models_error :: proc(a, b: ^Lib_Entry) -> string {
+	return fmt.tprintf(
+		"%s is in %s and, another one, in %s: a netlist has one model of a name. Rename it in one of them",
+		entry_display_name(a), base_name(entry_from(a)), base_name(entry_from(b)),
+	)
+}
+
 check_models :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def) {
 	// .include / .lib files
 	for t in s.texts {
@@ -749,6 +764,15 @@ check_models :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def) {
 				strings.trim(strings.fields(strings.trim_space(l), context.temp_allocator)[1], "\"'"),
 			) || len(nl.base_dir) > 0 else " (save the schematic first: relative paths are read from its folder)"
 			append(&nl.errors, fmt.tprintf("%s: file not found: %s%s", strings.trim_space(l), p, note))
+		}
+	}
+	// a part in two of them (what they use inside is kept apart: included_files)
+	in_file := make(map[string]^Lib_Entry, 16, context.temp_allocator)
+	for &e in nl.local do if e.origin == .Library {
+		o := in_file[e.name]
+		if o == nil do in_file[e.name] = &e
+		else if o.file != e.file && strings.trim_space(o.text) != strings.trim_space(e.text) {
+			append(&nl.errors, two_models_error(o, &e))
 		}
 	}
 	// names defined in the schematic's directives and the parts' own definitions

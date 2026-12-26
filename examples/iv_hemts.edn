@@ -32,13 +32,7 @@ V(t) is its temperature rise in K."}
  ;; computer with Vspice (used before the models of the computer that opens it; refreshed on
  ;; every save, keeping the copies; :schematic :embed-models in settings.edn); :files, the files
  ;; and modules its Lua blocks read (used where the computer has none of the name)
- :embedded         {:models  [{:name "q1"
-                               :from "TPS12000-Q1_TRANS.lib"
-                               :text ".model Q1 nmos
-+ vto=3
-+ kp=50"}
-                              {:name "nmos" :from "Vspice default" :text ".model NMOS NMOS(LEVEL=1 VTO=1 KP=20m)"}
-                              {:name "va_angelov_gan"
+ :embedded         {:models  [{:name "va_angelov_gan"
                                :from "Vspice built-in"
                                :text "/*
 

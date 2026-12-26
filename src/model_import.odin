@@ -46,7 +46,7 @@ Import_Result :: struct {
 import_clashes :: proc(entries: []Lib_Entry, dst: string) -> [dynamic]string {
 	out := make([dynamic]string, context.temp_allocator)
 	for &e in entries {
-		if e.inner do continue
+		if e.private do continue
 		o := lib_find_index(e.name)
 		if o == nil || (o.origin == .Library && base_name(o.file) == base_name(dst)) do continue
 		append(&out, tcat(entry_display_name(&e), " (", "built-in" if o.origin == .Builtin else base_name(o.file), ")"))
@@ -185,7 +185,7 @@ import_model_file :: proc(src: string, repair := false, batch: ^Import_Batch = n
 	entries := make([dynamic]Lib_Entry, context.temp_allocator)
 	{
 		context.allocator = context.temp_allocator
-		parse_lib_into(&entries, text, .Library, src)
+		parse_lib_into(&entries, text, .Library, import_dest(src))
 	}
 	if len(entries) == 0 {
 		res.message = tcat(base_name(src), " has no .model or .subckt")
@@ -202,7 +202,7 @@ import_model_file :: proc(src: string, repair := false, batch: ^Import_Batch = n
 	}
 	res.file = dst
 	res.clashes = import_clashes(entries[:], dst)
-	if !import_symbols(&res, entries[:], text, dst, prefix, batch) do return res, false
+	if !import_symbols(&res, entries[:], text, dst, batch) do return res, false
 	log.infof("imported %s: %d subcircuit(s), %d model(s)", src, len(res.symbols), len(res.models))
 	return res, true
 }
@@ -211,7 +211,7 @@ import_model_file :: proc(src: string, repair := false, batch: ^Import_Batch = n
 // symbols/imported.edn or the batch; res gets their names and the file's models.
 @(private = "file")
 import_symbols :: proc(
-	res: ^Import_Result, entries: []Lib_Entry, text, dst, prefix: string, batch: ^Import_Batch,
+	res: ^Import_Result, entries: []Lib_Entry, text, dst: string, batch: ^Import_Batch,
 ) -> bool {
 	stem := stem_name(dst)
 	// symbols for the subcircuits, except the building blocks of other parts (subckts_not_parts:
@@ -224,8 +224,7 @@ import_symbols :: proc(
 	made := make([dynamic]string, context.temp_allocator)
 	for &e in entries {
 		if !entry_has_ports(&e) {
-			// a building block's model ("<stem>__dx") is no model to choose
-			if !strings.has_prefix(e.name, lower(prefix)) do append(&res.models, entry_display_name(&e))
+			if !e.private do append(&res.models, entry_display_name(&e))
 			continue
 		}
 		name := entry_display_name(&e)
@@ -362,7 +361,7 @@ import_device_text :: proc(
 		return res, false
 	}
 	res.file = dst
-	if !import_symbols(&res, entries, full, dst, "", batch) do return res, false
+	if !import_symbols(&res, entries, full, dst, batch) do return res, false
 	log.infof("imported %s: %d %s(s)", src, len(res.symbols), kind.noun)
 	return res, true
 }

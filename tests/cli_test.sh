@@ -2465,6 +2465,24 @@ EOF
 		check "pspice mode ($name)"    "$bin" --netlist "$work/psw.edn" "ngbehavior=psa"
 		check "pspice model run ($name)" "$bin" --text --run "$work/psw.edn" "999 mV"
 	done
+	# two chips with a DIVIDER and a DX of their own in one circuit, from .include'd files and from
+	# imported ones: 1k and 3k into 1k of 10 V is 5 V and 2.5 V (one's was used for both)
+	for c in a:1k b:3k; do
+		printf '%s\n' ".subckt CHIP${c%:*} A B G" "X1 A B DIVIDER" "D1 G B DX" .ends ".subckt DIVIDER A B" \
+			"R1 A B ${c#*:}" .ends ".model DX D(IS=1e-14 RS=${c#*:})" >"$work/chip${c%:*}.lib"
+		sed 's/CHIP/CHIPI/' "$work/chip${c%:*}.lib" >"$work/chipi${c%:*}.lib"
+		"$bin" --import-model "$work/chipi${c%:*}.lib" >/dev/null 2>&1
+	done
+	for which in "CHIP:.include chipa.lib\n.include chipb.lib\n" "CHIPI:"; do
+		n=${which%%:*}
+		printf '%s\n' '{:vspice-schematic 1 :components [{:symbol "res" :ref "R1" :value "1k" :at [0 0]}' \
+			' {:symbol "res" :ref "R2" :value "1k" :at [128 0]}] :flags [{:name "oa" :at [16 16]}' \
+			' {:name "0" :at [16 96]} {:name "ob" :at [144 16]} {:name "0" :at [144 96]}]' \
+			" :texts [{:at [0 200] :text \"${which#*:}V1 in 0 10\nX1 in oa 0 ${n}a\nX2 in ob 0 ${n}b\n.op\"" \
+			" :directive true}]}" >"$work/chips$n.edn"
+		check "blocks of two chips ($n a)" "$bin" --text --run "$work/chips$n.edn" "v(oa)                        5 V"
+		check "blocks of two chips ($n b)" "$bin" --text --run "$work/chips$n.edn" "v(ob)                        2.5 V"
+	done
 	# LTspice models in ngspice's LTspice mode. The ideal diode: 2 V less Vfwd = 0.5 V through
 	# Ron = 1 ohm into 1k is 1.499 V (a plain diode gave 1.34 V); mfg= stopped ngspice
 	check "lt ideal diode run"   "$bin" --text --run "$work/ltideal.edn" "v(b)                         1.499 V"

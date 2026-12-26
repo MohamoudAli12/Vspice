@@ -34,7 +34,8 @@ setup :: proc() {
 	C.symbol_at = {}
 	C.model_lib = {}
 	C.lib_names = {}
-	C.lib_inner = {}
+	C.lib_blocks = {}
+	C.lib_block_at = {}
 	C.lib_files = {}
 	C.config_errors = {}
 	C.watched = {}
@@ -478,8 +479,7 @@ D1 2 1 DZ
 // A library file's building blocks are its own: a block named as one of Vspice's models
 // (TPS3703A4330-Q1_trans.lib's AND2) is found from that file's cards alone, not for a part's
 // value, a directive or another file's card; a block nothing calls is not found at all. A
-// schematic's copy of one, saved before they were kept apart, goes the same way, and the next
-// save takes the right model in its place.
+// schematic's copy of one goes the same way, and the next save drops it when nothing uses it.
 @(test)
 library_blocks_stay_in_their_file :: proc(t: ^testing.T) {
 	setup()
@@ -503,6 +503,10 @@ library_blocks_stay_in_their_file :: proc(t: ^testing.T) {
 	append(&s.embedded, C.Embedded_Model{
 		name = strings.clone("and2"), from = strings.clone("TPSX.lib"),
 		text = strings.clone(".SUBCKT AND2 A B Y\nR1 A Y 1\n.ENDS"),
+	})
+	append(&s.embedded, C.Embedded_Model{
+		name = strings.clone("tpsx"), from = strings.clone("TPSX.lib"),
+		text = strings.clone(".SUBCKT TPSX A Y\nX1 A A Y AND2\n.ENDS"),
 	})
 	local := C.sch_models(&s, nil, "")
 	g := C.model_lookup("and2", local)
@@ -1322,7 +1326,7 @@ subckts_not_parts_test :: proc(t: ^testing.T) {
 		list := make([dynamic]C.Lib_Entry, context.temp_allocator)
 		C.parse_lib_into(&list, text, .Library, file)
 		names := make([dynamic]string, context.temp_allocator)
-		for &e in list do if e.subckt && !e.inner do append(&names, e.name)
+		for &e in list do if e.subckt && !e.private do append(&names, e.name)
 		return strings.join(names[:], " ", context.temp_allocator)
 	}
 	blk :: ".SUBCKT GAIN A B\nE1 B 0 A 0 10\n.ENDS\n"
@@ -1399,8 +1403,120 @@ X1 A B GAIN
 	)
 }
 
+// The models a list offers of a chip's file: the chip, not the diodes and transistors its vendor
+// left in it, used or not; all of a file of parts.
+@(test)
+chip_files_offer_the_chip :: proc(t: ^testing.T) {
+	kinds :: proc(text, file: string) -> string {
+		list := make([dynamic]C.Lib_Entry, context.temp_allocator)
+		C.parse_lib_into(&list, text, .Library, file)
+		out := make([dynamic]string, context.temp_allocator)
+		for &e in list do if !e.private {
+			row, ok := C.catalog_row(&e)
+			append(&out, strings.concatenate({e.name, "=", row.kind if ok else "-"}, context.temp_allocator))
+		}
+		return strings.join(out[:], " ", context.temp_allocator)
+	}
+	left :: ".MODEL DIDEAL D N=0.01\n.MODEL NPN1 NPN BF=100\n"
+	drv :: ".SUBCKT UCC27624V INA GND INB OUTB VDD OUTA ENA ENB\nX1 INA OUTA BUF\nD1 INA VDD DI\n.ENDS\n" +
+		".SUBCKT BUF A B\nE1 B 0 A 0 1\n.ENDS\n.MODEL DI D\n"
+	// a gate driver with diodes at its inputs is no diode
+	testing.expect_value(t, kinds(drv + left, "ucc27624v.lib"), "ucc27624v=Subcircuit")
+	// the part named with less than the file ("lm74703-q1_trans")
+	testing.expect_value(
+		t, kinds(".SUBCKT LM74703 A B C D E\nE1 A B C D 1\n.ENDS\n" + left, "lm74703-q1_trans.lib"),
+		"lm74703=Subcircuit",
+	)
+	// one part's file with its blocks alone
+	block :: ".SUBCKT D_LIM A K\nD1 A K DX\n.MODEL DX D\n.ENDS\n"
+	testing.expect_value(t, kinds("* Part: AMC3311\n" + block + left, "amc3311.lib"), "")
+	// the part under a name of the same family stays, and a lone one under another name
+	amp :: "\nE1 A B C D 1\n.ENDS\n"
+	testing.expect_value(
+		t, kinds("* Part: OPA2205\n.SUBCKT OPA205 A B C D E" + amp, "OPAx205.lib"), "opa205=Subcircuit",
+	)
+	testing.expect_value(t, kinds("* Part: TPS123\n.SUBCKT CHIP A B C D E" + amp, "tps123.lib"), "chip=Subcircuit")
+	// files of parts, and a file of models alone
+	testing.expect_value(
+		t, kinds(".SUBCKT DZ1 1 2\nD1 1 2 DX\n.MODEL DX D\n.ENDS\n" + left, "Diodes_Zeners.lib"),
+		"dz1=Zener dideal=Zener npn1=NPN",
+	)
+	testing.expect_value(t, kinds(left, "tps123.lib"), "dideal=Diode npn1=NPN")
+	// diodes and transistors of more pins: an array, a dual; not a chip with a supply
+	testing.expect_value(
+		t, kinds(".SUBCKT ESD4 1 2 3 4 5\nD1 1 5 DX\nD2 2 5 DX\nL1 3 4 1n\n.MODEL DX D\n.ENDS\n", "ESD4.lib"),
+		"esd4=Diode",
+	)
+	pair :: "\nQ1 1 2 3 QX\nQ2 4 5 6 QX\n.MODEL QX NPN\n.ENDS\n"
+	testing.expect_value(t, kinds(".SUBCKT DUAL 1 2 3 4 5 6" + pair, "duals.lib"), "dual=NPN")
+	testing.expect_value(t, kinds(".SUBCKT DRV IN EN GND OUT VDD" + pair, "drv.lib"), "drv=Subcircuit")
+	// a chip with a diode in it is not offered for a diode; the diode is, and the chip as sorted
+	diode := C.Symbol{name = "diode", models = {"D"}}
+	for x in ([?]struct {text, name: string, offered: bool}{
+		{drv, "ucc27624v", false}, {".SUBCKT DZ1 A K\nD1 A K DX\n.MODEL DX D\n.ENDS\n", "dz1", true},
+	}) {
+		l := make([dynamic]C.Lib_Entry, context.temp_allocator)
+		C.parse_lib_into(&l, x.text, .Library, "parts.lib")
+		for &e in l do if e.name == x.name {
+			testing.expectf(t, C.entry_offered(&e, &diode) == x.offered, "%s offered", x.name)
+			testing.expect(t, C.entry_offered(&e, &diode, user_kind = true))
+		}
+	}
+	// a chip's copies saved in a schematic: its diode's is not offered, a diode's own copy is
+	s: C.Schematic
+	for m in ([?]C.Embedded_Model{
+		{name = "drv", from = "drv.lib", text = ".subckt drv A B\nD1 A B DI\n.ends"},
+		{name = "di", from = "drv.lib", text = ".model DI D"},
+		{name = "dz1", from = "z.lib", text = ".subckt DZ1 A K\nD1 A K DZ1\n.model DZ1 D\n.ends"},
+	}) {
+		append(&s.embedded, m)
+	}
+	defer delete(s.embedded)
+	copies := make([dynamic]C.Lib_Entry, context.temp_allocator)
+	C.embedded_entries(&s, &copies)
+	for &e in copies do if e.name != "drv" do testing.expect_value(t, C.entry_offered(&e, &diode), e.name == "dz1")
+}
+
+// Two chips whose files use the same names inside, for other circuits: each keeps its own, read from
+// a library file or an .include, and nothing outside finds them.
+@(test)
+chips_keep_their_own_blocks :: proc(t: ^testing.T) {
+	setup()
+	defer C.models_load()
+	DIR :: "build/testcfg/blocks/"
+	os.make_directory_all(DIR)
+	chip :: proc(name, r: string) -> string {
+		return strings.concatenate({
+			".subckt ", name, " A B\nX1 A B DIVIDER\nD1 A B DX\n.ends\n.subckt DIVIDER A B\nR1 A B ", r,
+			"\n.ends\n.model DX D(RS=", r, ")\n",
+		}, context.temp_allocator)
+	}
+	files := [2]string{DIR + "bucka.lib", DIR + "buckb.lib"}
+	testing.expect(t, C.write_text(files[0], chip("BUCKA", "1k")) && C.write_text(files[1], chip("BUCKB", "3k")))
+	for f in files do C.model_lib_add(f, nil)
+	for r, i in ([2]string{"1k", "3k"}) {
+		user := files[i]
+		name := "bucka__divider" if i == 0 else "buckb__divider"
+		e := C.model_lookup(name, nil, user)
+		testing.expectf(t, e != nil && strings.contains(e.text, r), "%s in %s", name, user)
+		testing.expect(t, C.model_lookup(name, nil) == nil && C.model_lookup(name, nil, files[1 - i]) == nil, "private")
+	}
+	testing.expect(t, C.lib_find("divider") == nil && C.lib_find("dx") == nil, "no part")
+	for &e in C.model_lib do testing.expectf(t, !e.private, "%s in the list of parts", e.name)
+	// included: the same, and a file without another's names stays as it is
+	inc := C.included_files({".include bucka.lib", ".include buckb.lib"}, DIR)
+	testing.expect_value(t, len(inc), 2)
+	if len(inc) == 2 {
+		testing.expect(t, inc[0].scoped && strings.contains(inc[0].text, "D1 A B bucka__DX"), inc[0].text)
+		testing.expect(t, inc[1].scoped && strings.contains(inc[1].text, "X1 A B buckb__DIVIDER"), inc[1].text)
+	}
+	one := C.included_files({".include bucka.lib"}, DIR)
+	testing.expect(t, len(one) == 1 && !one[0].scoped)
+}
+
 // What a card uses: the subcircuits and models at the places SPICE names them, not the nodes
-// (a datasheet MOSFET's nodes D and d1 are not the models D and D1 of other libraries).
+// (a datasheet MOSFET's nodes D and d1 are not the models D and D1 of other libraries), and not its
+// own model inside it (FET_ch).
 @(test)
 card_refs_names_not_nodes :: proc(t: ^testing.T) {
 	text := `.subckt FET D G S params: TJ=25
@@ -1425,7 +1541,7 @@ Bpq 0 qm I=I(Vbs)
 	q := make([dynamic]string, context.temp_allocator)
 	C.card_refs(&q, text)
 	want := []string{
-		"fet_ch", "fet_gd", "fet_bd", "2n2222", "opamp", "1n4148", "rmod", "kcore", "io_std", "d0_gate", "q1",
+		"fet_gd", "fet_bd", "2n2222", "opamp", "1n4148", "rmod", "kcore", "io_std", "d0_gate", "q1",
 	}
 	testing.expectf(t, len(q) == len(want), "refs %v, want %v", q[:], want)
 	for w in want {
