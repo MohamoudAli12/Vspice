@@ -1721,6 +1721,7 @@ vacask_element :: proc(
 ) -> (string, string) {
 	// PSpice's bracketed control pairs ("ECMR 84 99 (2,99) 1", "POLY (2) (3,0) (4,0)") plain
 	line := brace_spaces_removed(drop_ratings(pspice_paren_nodes(line_in)))
+	line = device_line_as_call(line, o.local, o.sub_file, local_models)
 	f := strings.fields(replace_parens(line), context.temp_allocator)
 	if len(f) < 3 do return "", fmt.tprintf("\"%s\" is too short", line)
 	name := sanitize(lower(f[0]))
@@ -1918,11 +1919,26 @@ vacask_element :: proc(
 		sub := plain[len(plain) - 1]
 		e := model_lookup(sub, o.local, o.sub_file)
 		if e == nil || !e.subckt do return "", fmt.tprintf("\"%s\": subcircuit %s not found", line, sub)
+		// SPICE's multiplier of a call: VACASK has none, so copies of it in parallel
+		names, _ := subckt_params(e)
+		copies := 1
+		if i := strings.index(extra, " m="); i >= 0 && !slice.contains(names, "m") {
+			m, _, rest := strings.partition(extra[i + 3:], " ")
+			n, ok := parse_eng(m)
+			if !ok || n < 1 || n > 1000 || n != f64(int(n)) {
+				return "", fmt.tprintf("\"%s\": VACASK takes a whole number for a subcircuit's M", line)
+			}
+			copies = int(n)
+			extra = tcat(extra[:i], " ", rest) if len(rest) > 0 else extra[:i]
+		}
 		vacask_subckt(nl, o, e)
 		for p in subckt_self_params(e) {
 			if !strings.contains(lower(extra), tcat(" ", p, "=")) do extra = tcat(extra, " ", p, "=", p)
 		}
-		return fmt.tprintf("%s (%s) %s%s", name, nodes(plain[:len(plain) - 1]), vacask_name(sub), extra), ""
+		call := fmt.tprintf("(%s) %s%s", nodes(plain[:len(plain) - 1]), vacask_name(sub), extra)
+		out := tcat(name, " ", call)
+		for k in 2 ..= copies do out = fmt.tprintf("%s\n%s_m%d %s", out, name, k, call)
+		return out, ""
 	}
 	return "", fmt.tprintf("\"%s\": this kind of element cannot be translated", line)
 }
@@ -2823,18 +2839,24 @@ vacask_cc_poly :: proc(o: ^Vacask_Out, name: string, f: []string) -> (string, st
 // negative x gave no number); pwr inside its arguments too.
 pspice_pwr :: proc(e: string) -> string {return call_rewrite(e, "pwr", pwr_as_pow)}
 
-// The parameters of a subcircuit whose default is themselves, "PARAMS: TAMB={TAMB}": PSpice
-// takes the value of the caller's TAMB.
+// The parameters a subcircuit defines on its first line (with its "+" lines), in lower case, and
+// their defaults as written.
+@(private = "file")
+subckt_params :: proc(e: ^Lib_Entry) -> (names, defaults: []string) {
+	cards := spice_cards(e.text)
+	if len(cards) == 0 do return
+	f := strings.fields(replace_parens(params_spaced(cards[0])), context.temp_allocator)
+	k, v, _ := card_params(f, 2)
+	return k[:], v[:]
+}
+
+// Those whose default is themselves, "PARAMS: TAMB={TAMB}": PSpice takes the value of the
+// caller's TAMB.
 @(private = "file")
 subckt_self_params :: proc(e: ^Lib_Entry) -> []string {
 	out := make([dynamic]string, context.temp_allocator)
-	head := e.text
-	if k := strings.index_byte(head, '\n'); k >= 0 do head = head[:k]
-	hf := strings.fields(replace_parens(params_spaced(head)), context.temp_allocator)
-	for i := 2; i + 2 < len(hf); i += 1 do if hf[i + 1] == "=" {
-		if lower(strings.trim(hf[i + 2], "{} ")) == lower(hf[i]) do append(&out, lower(hf[i]))
-		i += 2
-	}
+	names, defaults := subckt_params(e)
+	for n, i in names do if lower(strings.trim(defaults[i], "{} ")) == n do append(&out, n)
 	return out[:]
 }
 

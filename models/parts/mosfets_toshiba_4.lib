@@ -1,0 +1,3394 @@
+* Vspice's built-in models of real parts: Toshiba MOSFETs.
+* Each is fitted by Vspice to the values and curves of the manufacturer's datasheet.
+* Runs on ngspice, Xyce and VACASK. TJ = junction temperature in °C (default 25): X1 d g s NAME TJ=100.
+* Leave the simulator's temperature at 27 °C.
+*SRC=TK42E12N1;TK42E12N1;MOSFETs N;Enh;  120V  0.0094ohms   N-channel MOSFET, Toshiba
+*SRC=TK430A60F;TK430A60F;MOSFETs N;Enh;  600V  13A  0.43ohms   N-channel MOSFET, Toshiba
+*SRC=TK46A08N1;TK46A08N1;MOSFETs N;Enh;  80V  80A  0.0084ohms   N-channel MOSFET, Toshiba
+*SRC=TK46E08N1;TK46E08N1;MOSFETs N;Enh;  80V  0.0084ohms   N-channel MOSFET, Toshiba
+*SRC=TK49N65W;TK49N65W;MOSFETs N;Enh;  650V  49.2A  0.055ohms   N-channel MOSFET, Toshiba
+*SRC=TK49N65W5;TK49N65W5;MOSFETs N;Enh;  650V  49.2A  0.057ohms   N-channel MOSFET, Toshiba
+*SRC=TK4A80E;TK4A80E;MOSFETs N;Enh;  800V  4A  3.5ohms   N-channel MOSFET, Toshiba
+*SRC=TK4K1A60F;TK4K1A60F;MOSFETs N;Enh;  600V  2A  4.1ohms   N-channel MOSFET, Toshiba
+*SRC=TK4P60D;TK4P60D;MOSFETs N;Enh;  600V  4A  1.7ohms   N-channel MOSFET, Toshiba
+*SRC=TK4R1A10PL;TK4R1A10PL;MOSFETs N;Enh;  100V  85A  0.0041ohms   N-channel MOSFET, Toshiba
+*SRC=TK4R3A06PL;TK4R3A06PL;MOSFETs N;Enh;  60V  0.0043ohms   N-channel MOSFET, Toshiba
+*SRC=TK4R3E06PL;TK4R3E06PL;MOSFETs N;Enh;  60V  0.0043ohms   N-channel MOSFET, Toshiba
+*SRC=TK4R4P06PL;TK4R4P06PL;MOSFETs N;Enh;  60V  0.0044ohms   N-channel MOSFET, Toshiba
+*SRC=TK560A60Y;TK560A60Y;MOSFETs N;Enh;  600V  0.56ohms   N-channel MOSFET, Toshiba
+*SRC=TK560A65Y;TK560A65Y;MOSFETs N;Enh;  650V  0.56ohms   N-channel MOSFET, Toshiba
+*SRC=TK560P60Y;TK560P60Y;MOSFETs N;Enh;  600V  0.56ohms   N-channel MOSFET, Toshiba
+*SRC=TK560P65Y;TK560P65Y;MOSFETs N;Enh;  650V  0.56ohms   N-channel MOSFET, Toshiba
+*SRC=TK56A12N1;TK56A12N1;MOSFETs N;Enh;  120V  112A  0.0075ohms   N-channel MOSFET, Toshiba
+*SRC=TK56E12N1;TK56E12N1;MOSFETs N;Enh;  120V  112A  0.007ohms   N-channel MOSFET, Toshiba
+*SRC=TK58A06N1;TK58A06N1;MOSFETs N;Enh;  60V  105A  0.0054ohms   N-channel MOSFET, Toshiba
+*SRC=TK58E06N1;TK58E06N1;MOSFETs N;Enh;  60V  105A  0.0054ohms   N-channel MOSFET, Toshiba
+*SRC=TK5A50D;TK5A50D;MOSFETs N;Enh;  500V  1.5ohms   N-channel MOSFET, Toshiba
+*SRC=TK5A60D;TK5A60D;MOSFETs N;Enh;  600V  1.43ohms   N-channel MOSFET, Toshiba
+*SRC=TK5A80E;TK5A80E;MOSFETs N;Enh;  800V  5A  2.4ohms   N-channel MOSFET, Toshiba
+*SRC=TK5A90E;TK5A90E;MOSFETs N;Enh;  900V  4.5A  3.1ohms   N-channel MOSFET, Toshiba
+*SRC=TK5R1E06PL;TK5R1E06PL;MOSFETs N;Enh;  60V  0.0051ohms   N-channel MOSFET, Toshiba
+*SRC=TK5R3A06PL;TK5R3A06PL;MOSFETs N;Enh;  60V  62A  0.0053ohms   N-channel MOSFET, Toshiba
+*SRC=TK62J60W;TK62J60W;MOSFETs N;Enh;  600V  61.8A  0.04ohms   N-channel MOSFET, Toshiba
+*SRC=TK62N60W;TK62N60W;MOSFETs N;Enh;  600V  61.8A  0.04ohms   N-channel MOSFET, Toshiba
+*SRC=TK62N60W5;TK62N60W5;MOSFETs N;Enh;  600V  61.8A  0.045ohms   N-channel MOSFET, Toshiba
+*SRC=TK62N60X;TK62N60X;MOSFETs N;Enh;  600V  61.8A  0.04ohms   N-channel MOSFET, Toshiba
+*SRC=TK62Z60X;TK62Z60X;MOSFETs N;Enh;  600V  61.8A  0.04ohms   N-channel MOSFET, Toshiba
+*SRC=TK650A60F;TK650A60F;MOSFETs N;Enh;  600V  11A  0.65ohms   N-channel MOSFET, Toshiba
+*SRC=TK65A10N1;TK65A10N1;MOSFETs N;Enh;  100V  148A  0.0048ohms   N-channel MOSFET, Toshiba
+*SRC=TK65E10N1;TK65E10N1;MOSFETs N;Enh;  100V  148A  0.0048ohms   N-channel MOSFET, Toshiba
+*SRC=TK6A60W;TK6A60W;MOSFETs N;Enh;  600V  6.2A  0.75ohms   N-channel MOSFET, Toshiba
+*SRC=TK6A65W;TK6A65W;MOSFETs N;Enh;  650V  5.8A  1ohms   N-channel MOSFET, Toshiba
+*SRC=TK6A80E;TK6A80E;MOSFETs N;Enh;  800V  6A  1.7ohms   N-channel MOSFET, Toshiba
+*SRC=TK6P60W;TK6P60W;MOSFETs N;Enh;  600V  6.2A  0.82ohms   N-channel MOSFET, Toshiba
+*SRC=TK6P65W;TK6P65W;MOSFETs N;Enh;  650V  5.8A  1.05ohms   N-channel MOSFET, Toshiba
+*SRC=TK6Q60W;TK6Q60W;MOSFETs N;Enh;  600V  6.2A  0.82ohms   N-channel MOSFET, Toshiba
+*SRC=TK6Q65W;TK6Q65W;MOSFETs N;Enh;  650V  5.8A  1.05ohms   N-channel MOSFET, Toshiba
+*SRC=TK6R4E10PL;TK6R4E10PL;MOSFETs N;Enh;  100V  0.0064ohms   N-channel MOSFET, Toshiba
+*SRC=TK6R7A10PL;TK6R7A10PL;MOSFETs N;Enh;  100V  0.0067ohms   N-channel MOSFET, Toshiba
+*SRC=TK6R7P06PL;TK6R7P06PL;MOSFETs N;Enh;  60V  0.0067ohms   N-channel MOSFET, Toshiba
+*SRC=TK72A08N1;TK72A08N1;MOSFETs N;Enh;  80V  157A  0.0045ohms   N-channel MOSFET, Toshiba
+*SRC=TK72A12N1;TK72A12N1;MOSFETs N;Enh;  120V  179A  0.0045ohms   N-channel MOSFET, Toshiba
+*SRC=TK72E08N1;TK72E08N1;MOSFETs N;Enh;  80V  157A  0.0043ohms   N-channel MOSFET, Toshiba
+*SRC=TK72E12N1;TK72E12N1;MOSFETs N;Enh;  120V  179A  0.0044ohms   N-channel MOSFET, Toshiba
+*SRC=TK750A60F;TK750A60F;MOSFETs N;Enh;  600V  10A  0.75ohms   N-channel MOSFET, Toshiba
+*SRC=TK7A60W;TK7A60W;MOSFETs N;Enh;  600V  7A  0.6ohms   N-channel MOSFET, Toshiba
+*SRC=TK7A60W5;TK7A60W5;MOSFETs N;Enh;  600V  7A  0.65ohms   N-channel MOSFET, Toshiba
+*SRC=TK7A65W;TK7A65W;MOSFETs N;Enh;  650V  6.8A  0.78ohms   N-channel MOSFET, Toshiba
+*SRC=TK7A80W;TK7A80W;MOSFETs N;Enh;  800V  6.5A  0.95ohms   N-channel MOSFET, Toshiba
+*SRC=TK7A90E;TK7A90E;MOSFETs N;Enh;  900V  7A  2ohms   N-channel MOSFET, Toshiba
+*SRC=TK7E80W;TK7E80W;MOSFETs N;Enh;  800V  6.5A  0.95ohms   N-channel MOSFET, Toshiba
+*SRC=TK7J90E;TK7J90E;MOSFETs N;Enh;  900V  7A  2ohms   N-channel MOSFET, Toshiba
+*SRC=TK7P60W;TK7P60W;MOSFETs N;Enh;  600V  7A  0.6ohms   N-channel MOSFET, Toshiba
+*SRC=TK7P60W5;TK7P60W5;MOSFETs N;Enh;  600V  7A  0.67ohms   N-channel MOSFET, Toshiba
+*SRC=TK7P65W;TK7P65W;MOSFETs N;Enh;  650V  6.8A  0.8ohms   N-channel MOSFET, Toshiba
+*SRC=TK7Q60W;TK7Q60W;MOSFETs N;Enh;  600V  7A  0.6ohms   N-channel MOSFET, Toshiba
+*SRC=TK7Q65W;TK7Q65W;MOSFETs N;Enh;  650V  6.8A  0.8ohms   N-channel MOSFET, Toshiba
+*SRC=TK7R2E10PL;TK7R2E10PL;MOSFETs N;Enh;  100V  0.0072ohms   N-channel MOSFET, Toshiba
+*SRC=TK7R4A10PL;TK7R4A10PL;MOSFETs N;Enh;  100V  0.0074ohms   N-channel MOSFET, Toshiba
+*SRC=TK7R7P10PL;TK7R7P10PL;MOSFETs N;Enh;  100V  0.0077ohms   N-channel MOSFET, Toshiba
+*SRC=TK8A50D;TK8A50D;MOSFETs N;Enh;  500V  0.85ohms   N-channel MOSFET, Toshiba
+*SRC=TK8A60W;TK8A60W;MOSFETs N;Enh;  600V  8A  0.5ohms   N-channel MOSFET, Toshiba
+*SRC=TK8A60W5;TK8A60W5;MOSFETs N;Enh;  600V  8A  0.54ohms   N-channel MOSFET, Toshiba
+*SRC=TK8A65W;TK8A65W;MOSFETs N;Enh;  650V  7.8A  0.65ohms   N-channel MOSFET, Toshiba
+*SRC=TK8P25DA;TK8P25DA;MOSFETs N;Enh;  250V  7.5A  0.5ohms   N-channel MOSFET, Toshiba
+*SRC=TK8P60W;TK8P60W;MOSFETs N;Enh;  600V  8A  0.5ohms   N-channel MOSFET, Toshiba
+*SRC=TK8P60W5;TK8P60W5;MOSFETs N;Enh;  600V  8A  0.56ohms   N-channel MOSFET, Toshiba
+*SRC=TK8P65W;TK8P65W;MOSFETs N;Enh;  650V  7.8A  0.67ohms   N-channel MOSFET, Toshiba
+*SRC=TK8Q60W;TK8Q60W;MOSFETs N;Enh;  600V  8A  0.5ohms   N-channel MOSFET, Toshiba
+*SRC=TK8Q65W;TK8Q65W;MOSFETs N;Enh;  650V  7.8A  0.67ohms   N-channel MOSFET, Toshiba
+*SRC=TK8R2A06PL;TK8R2A06PL;MOSFETs N;Enh;  60V  0.0082ohms   N-channel MOSFET, Toshiba
+*SRC=TK8R2E06PL;TK8R2E06PL;MOSFETs N;Enh;  60V  0.0082ohms   N-channel MOSFET, Toshiba
+*SRC=TK9A60D;TK9A60D;MOSFETs N;Enh;  600V  0.83ohms   N-channel MOSFET, Toshiba
+*SRC=TK9A65W;TK9A65W;MOSFETs N;Enh;  650V  9.3A  0.5ohms   N-channel MOSFET, Toshiba
+*SRC=TK9A90E;TK9A90E;MOSFETs N;Enh;  900V  9A  1.3ohms   N-channel MOSFET, Toshiba
+*SRC=TK9J90E;TK9J90E;MOSFETs N;Enh;  900V  9A  1.3ohms   N-channel MOSFET, Toshiba
+*SRC=TK9P65W;TK9P65W;MOSFETs N;Enh;  650V  9.3A  0.56ohms   N-channel MOSFET, Toshiba
+*SRC=TK9Q65W;TK9Q65W;MOSFETs N;Enh;  650V  9.3A  0.56ohms   N-channel MOSFET, Toshiba
+*SRC=TP86R203NL;TP86R203NL;MOSFETs N;Enh;  30V  19A  0.0062ohms   N-channel MOSFET, Toshiba
+*SRC=TP89R103NL;TP89R103NL;MOSFETs N;Enh;  30V  15A  0.0091ohms   N-channel MOSFET, Toshiba
+*SRC=TPC8125;TPC8125;MOSFETs P;Enh;  30V  0.013ohms   P-channel MOSFET, Toshiba
+*SRC=TPC8129;TPC8129;MOSFETs P;Enh;  30V  9A  0.022ohms   P-channel MOSFET, Toshiba
+*SRC=TPC8132;TPC8132;MOSFETs P;Enh;  40V  7A  0.025ohms   P-channel MOSFET, Toshiba
+*SRC=TPC8133;TPC8133;MOSFETs P;Enh;  40V  9A  0.015ohms   P-channel MOSFET, Toshiba
+*SRC=TPC8134;TPC8134;MOSFETs P;Enh;  40V  5A  0.052ohms   P-channel MOSFET, Toshiba
+*SRC=TPCA8120;TPCA8120;MOSFETs P;Enh;  30V  45A  0.003ohms   P-channel MOSFET, Toshiba
+*SRC=TPCA8128;TPCA8128;MOSFETs P;Enh;  30V  0.0048ohms   P-channel MOSFET, Toshiba
+*SRC=TPCA8131;TPCA8131;MOSFETs P;Enh;  30V  13A  0.017ohms   P-channel MOSFET, Toshiba
+*SRC=TPCC8104;TPCC8104;MOSFETs P;Enh;  30V  20A  0.0088ohms   P-channel MOSFET, Toshiba
+*SRC=TPCC8105;TPCC8105;MOSFETs P;Enh;  30V  23A  0.0078ohms   P-channel MOSFET, Toshiba
+*SRC=TPCC8131;TPCC8131;MOSFETs P;Enh;  30V  10A  0.0176ohms   P-channel MOSFET, Toshiba
+*SRC=TPCC8136;TPCC8136;MOSFETs P;Enh;  20V  9.4A  0.016ohms   P-channel MOSFET, Toshiba
+*SRC=TPCC8137;TPCC8137;MOSFETs P;Enh;  20V  13A  0.01ohms   P-channel MOSFET, Toshiba
+*SRC=TPCC8138;TPCC8138;MOSFETs P;Enh;  20V  18A  0.0075ohms   P-channel MOSFET, Toshiba
+*SRC=TPCP8012;TPCP8012;MOSFETs N;Enh;  60V  8A  0.0202ohms   N-channel MOSFET, Toshiba
+
+* TK42E12N1: N-channel MOSFET, Toshiba
+* Fitted to 17 table values and 2 curves of its datasheet (curves: median 4 %, worst 6 % RMS)
+.subckt TK42E12N1 D G S params: TJ=25
+Rrg G g1 2.4
+Vd D d1 0
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-3.07679+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-3.07679+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=18.4877*pow((TJ+273.15)/298.15,-1.87211)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 3.13267e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-3.07679)/(0.0513851),200)))+max((V(g1,s1)-3.07679)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.00395629*V(d1,g1)-0.996044*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00243163
+Cgd gdi 0 4.11247e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 1.21212e+07
+Dbj S D TK42E12N1_bdj
+.model TK42E12N1_bdj D(IS=1e-30 CJO=4.7373e-10 VJ=1 M=0)
+Db S dbs TK42E12N1_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 1.79658e-08
+Vcq qc 0 0
+Brr S D I=2.57577*I(Vcq)
+.model TK42E12N1_bd D(IS=2.18295e-19 N=0.993337 TT=0)
+Dbv S D TK42E12N1_bdv
+.model TK42E12N1_bdv D(IS=1e-30 N=10 BV=120.298 IBV=0.01 NBV=1)
+.ends TK42E12N1
+
+* TK430A60F: N-channel MOSFET, Toshiba
+* Fitted to 16 table values and 7 curves of its datasheet (curves: median 8 %, worst 29 % RMS)
+.subckt TK430A60F D G S params: TJ=25
+Rrg G g1 6
+Rd D d1 0.257641
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-3.04727+0.0136515*(TJ-25)+0.000306849*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-3.04727+0.0136515*(TJ-25)+0.000306849*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=2.83091*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(41.127*(sqrt(1+0.0486299*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(41.127*(sqrt(1+0.0486299*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333)/(1+0.131805*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(41.127*(sqrt(1+0.0486299*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333)/41.127)
+Cgs g1 s1 1.84606e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-3.04727)/(0.0513851),200)))+max((V(g1,s1)-3.04727)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.00304897*V(d1,g1)-0.996951*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00226239
+Cgd gdi 0 4.4201e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 6.0669e+07
+Dbj S D TK430A60F_bdj
+.model TK430A60F_bdj D(IS=1e-30 CJO=5.25233e-11 VJ=1 M=0)
+Db S dbs TK430A60F_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 2.81191e-07
+Vcq qc 0 0
+Brr S D I=2.06984*I(Vcq)
+.model TK430A60F_bd D(IS=1.02739e-08 N=1.44812 RS=0.00747853 TT=0)
+Dbv S D TK430A60F_bdv
+.model TK430A60F_bdv D(IS=1e-30 N=10 RS=0.00747853 BV=600.298 IBV=0.01 NBV=1)
+.ends TK430A60F
+
+* TK46A08N1: N-channel MOSFET, Toshiba
+* Fitted to 17 table values and 18 curves of its datasheet (curves: median 9 %, worst 29 % RMS)
+.subckt TK46A08N1 D G S params: TJ=25
+Rrg G g1 2.8
+Rd D d1 0.00624359
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.23226+0.0392693*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.23226+0.0392693*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=276.494*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.406576*(sqrt(1+4.91912*max(V(cho),0))-1)+1e-09),1e9),1),-1))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(0.406576*(sqrt(1+4.91912*max(V(cho),0))-1)+1e-09),1e9),1),-1)/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.406576*(sqrt(1+4.91912*max(V(cho),0))-1)+1e-09),1e9),1),-1)/0.406576)
+Cgs g1 s1 3.48779e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-4.23226)/(0.0513851),200)))+max((V(g1,s1)-4.23226)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=1*V(d1,g1)-4.58159e-08*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.458159
+Cgd gdi 0 2.18265e-11
+Fgd d1 g1 Vgd 1
+Rleak D S 8.08081e+06
+Dbj S D TK46A08N1_bdj
+.model TK46A08N1_bdj D(IS=1e-30 CJO=5.98174e-10 VJ=1 M=0)
+Db S dbs TK46A08N1_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 1.44028e-08
+Vcq qc 0 0
+Brr S D I=2.21752*I(Vcq)
+.model TK46A08N1_bd D(IS=2.39085e-19 N=0.993337 TT=0)
+Dbv S D TK46A08N1_bdv
+.model TK46A08N1_bdv D(IS=1e-30 N=10 BV=80.2978 IBV=0.01 NBV=1)
+.ends TK46A08N1
+
+* TK46E08N1: N-channel MOSFET, Toshiba
+* Fitted to 17 table values and 27 curves of its datasheet (curves: median 4 %, worst 21 % RMS)
+.subckt TK46E08N1 D G S params: TJ=25
+Rrg G g1 2.8
+Rd D d1 0.000626226
+Rs s1 S 0.00547937
+Bcho cho 0 V=(0.000906587*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.32188+0.00232645*(TJ-25)+0.0199031*abs(V(d1,s1)))/(0.000906587*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.32188+0.00232645*(TJ-25)+0.0199031*abs(V(d1,s1)))/(0.000906587*(TJ+273.15))-200,0))
+Bch d1 s1 I=228.845*pow((TJ+273.15)/298.15,-0.422142)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(18.1578*(sqrt(1+0.110145*max(V(cho),0))-1)+1e-09),1e9),1),-1))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(18.1578*(sqrt(1+0.110145*max(V(cho),0))-1)+1e-09),1e9),1),-1)/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(18.1578*(sqrt(1+0.110145*max(V(cho),0))-1)+1e-09),1e9),1),-1)/18.1578)
+Cgs g1 s1 3.02769e-09
+Bgi giq 0 V=(0.270299)*(ln(1+exp(min((V(g1,s1)-4.32188)/(0.270299),200)))+max((V(g1,s1)-4.32188)/(0.270299)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.798449*(min(V(d1,g1),0)+-13.7866*(pow(1+max(V(d1,g1),0)/10.005,-0.725704)-1))-0.201551*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0224215
+Cgd gdi 0 4.46e-10
+Fgd d1 g1 Vgd 1
+Rleak D S 8.09237e+06
+Dbj S D TK46E08N1_bdj
+.model TK46E08N1_bdj D(IS=1e-30 CJO=2.08707e-09 VJ=20 M=1.13766)
+Db S dbs TK46E08N1_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 1.44028e-08
+Vcq qc 0 0
+Brr S D I=2.21752*I(Vcq)
+.model TK46E08N1_bd D(IS=2.39085e-19 N=0.993337 TT=0)
+Dbv S D TK46E08N1_bdv
+.model TK46E08N1_bdv D(IS=1e-30 N=10 BV=80.2978 IBV=0.01 NBV=1)
+.ends TK46E08N1
+
+* TK49N65W: N-channel MOSFET, Toshiba
+* Fitted to 16 table values and 13 curves of its datasheet (curves: median 10 %, worst 17 % RMS)
+.subckt TK49N65W D G S params: TJ=25
+Rrg G g1 2
+Rd D d1 0.0428056
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-3.09973+0.00902026*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-3.09973+0.00902026*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=30.9495*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(2.25587*(sqrt(1+0.886577*max(V(cho),0))-1)+1e-09),1e9),3.86293),-0.258871))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(2.25587*(sqrt(1+0.886577*max(V(cho),0))-1)+1e-09),1e9),3.86293),-0.258871)/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(2.25587*(sqrt(1+0.886577*max(V(cho),0))-1)+1e-09),1e9),3.86293),-0.258871)/2.25587)
+Cgs g1 s1 6.57024e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-3.09973)/(0.0513851),200)))+max((V(g1,s1)-3.09973)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.00110885*V(d1,g1)-0.998891*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.000730913
+Cgd gdi 0 1.36815e-08
+Fgd d1 g1 Vgd 1
+Rleak D S 6.56566e+07
+Dbj S D TK49N65W_bdj
+.model TK49N65W_bdj D(IS=1e-30 CJO=1.24829e-10 VJ=1 M=0)
+Db S dbs TK49N65W_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 6.64316e-09
+Vcq qc 0 0
+Brr S D I=100*I(Vcq)
+.model TK49N65W_bd D(IS=9.03665e-28 N=0.993337 TT=0)
+Dbv S D TK49N65W_bdv
+.model TK49N65W_bdv D(IS=1e-30 N=10 BV=650.298 IBV=0.01 NBV=1)
+.ends TK49N65W
+
+* TK49N65W5: N-channel MOSFET, Toshiba
+* Fitted to 16 table values and 16 curves of its datasheet (curves: median 6 %, worst 20 % RMS)
+.subckt TK49N65W5 D G S params: TJ=25
+Rrg G g1 2
+Rd D d1 {0.0263644*(1+0.00879694*(TJ-25)+3.13823e-05*(TJ-25)*(TJ-25))}
+Rs s1 S 0.00439544
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.8901+0.00919481*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.8901+0.00919481*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=15.7087*pow((TJ+273.15)/298.15,-0.775767)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),5.34764),-0.186999))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),5.34764),-0.186999)/(1+0.0888264*max(V(cho),0))
+Cgs g1 s1 6.58444e-09
+Bgi giq 0 V=(0.308311)*(ln(1+exp(min((V(g1,s1)-4.8901)/(0.308311),200)))+max((V(g1,s1)-4.8901)/(0.308311)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.000875199*V(d1,g1)-0.999125*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.000581518
+Cgd gdi 0 1.71964e-08
+Fgd d1 g1 Vgd 1
+Rleak D S 6.56566e+06
+Dbj S D TK49N65W5_bdj
+.model TK49N65W5_bdj D(IS=1e-30 CJO=8.4965e-10 VJ=3.88712 M=0.439306)
+Db S dbs TK49N65W5_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 1.60277e-09
+Vcq qc 0 0
+Brr S D I=100*I(Vcq)
+.model TK49N65W5_bd D(IS=9.03665e-28 N=0.993337 TT=0)
+Dbv S D TK49N65W5_bdv
+.model TK49N65W5_bdv D(IS=1e-30 N=10 BV=650.238 IBV=0.01 NBV=1)
+.ends TK49N65W5
+
+* TK4A80E: N-channel MOSFET, Toshiba
+* Fitted to 16 table values and 1 curves of its datasheet (curves: median 3 %, worst 3 % RMS)
+.subckt TK4A80E D G S params: TJ=25
+Rrg G g1 5
+Vd D d1 0
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-3.16992+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-3.16992+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=0.0990048*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 6.74403e-10
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-3.16992)/(0.0513851),200)))+max((V(g1,s1)-3.16992)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0815172
+Cgi gii 0 1.22673e-10
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.00369184*V(d1,g1)-0.996308*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00615307
+Cgd gdi 0 1.62521e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 6.4e+07
+Bhi S dh I=0.764876*(sinh(max(min(V(S,dh)/(0.0258649*0.993337),10),-10))+11013.2*(V(S,dh)/(0.0258649*0.993337)-max(min(V(S,dh)/(0.0258649*0.993337),10),-10)))
+Dbj S D TK4A80E_bdj
+.model TK4A80E_bdj D(IS=1e-30 CJO=4.9e-11 VJ=1 M=0)
+Db dh dbs TK4A80E_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 4.23037e-07
+Vcq qc 0 0
+Brr S D I=3.08539*I(Vcq)
+.model TK4A80E_bd D(IS=3.94446e-13 N=0.993337 RS=0.0105425 TT=0)
+Dbv S D TK4A80E_bdv
+.model TK4A80E_bdv D(IS=1e-30 N=10 RS=0.0105425 BV=800 IBV=0.01 NBV=1)
+.ends TK4A80E
+
+* TK4K1A60F: N-channel MOSFET, Toshiba
+* Fitted to 16 table values and 8 curves of its datasheet (curves: median 9 %, worst 39 % RMS)
+.subckt TK4K1A60F D G S params: TJ=25
+Rrg G g1 6.6
+Rd D d1 3.2409
+Rs s1 S 9.03746e-05
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-3.95354+0.0098209*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-3.95354+0.0098209*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=1.43101*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.737365*(sqrt(1+2.71236*max(V(cho),0))-1)+1e-09),1e9),2.31257),-0.43242))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(0.737365*(sqrt(1+2.71236*max(V(cho),0))-1)+1e-09),1e9),2.31257),-0.43242)/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.737365*(sqrt(1+2.71236*max(V(cho),0))-1)+1e-09),1e9),2.31257),-0.43242)/0.737365)
+Cgs g1 s1 2.67866e-10
+Bgi giq 0 V=(0.308311)*(ln(1+exp(min((V(g1,s1)-3.95354)/(0.308311),200)))+max((V(g1,s1)-3.95354)/(0.308311)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.152799
+Cgi gii 0 6.54455e-11
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.00549785*V(d1,g1)-0.994502*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0219639
+Cgd gdi 0 4.55293e-10
+Fgd d1 g1 Vgd 1
+Rleak D S 6.06061e+07
+Dbj S D TK4K1A60F_bdj
+.model TK4K1A60F_bdj D(IS=1e-30 CJO=8.49687e-12 VJ=1 M=0)
+Db S dbs TK4K1A60F_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 2.85779e-07
+Vcq qc 0 0
+Brr S D I=3.6143*I(Vcq)
+.model TK4K1A60F_bd D(IS=3.67343e-29 N=0.993337 TT=0)
+Dbv S D TK4K1A60F_bdv
+.model TK4K1A60F_bdv D(IS=1e-30 N=10 BV=600.298 IBV=0.01 NBV=1)
+.ends TK4K1A60F
+
+* TK4P60D: N-channel MOSFET, Toshiba
+* Fitted to 15 table values and 13 curves of its datasheet (curves: median 8 %, worst 16 % RMS)
+.subckt TK4P60D D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 {1.15987*(1+0.00927108*(TJ-25)+1.84636e-05*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.39394+0.0204583*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.39394+0.0204583*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=1.17772*pow((TJ+273.15)/298.15,-4)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2.84153),-0.351924))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2.84153),-0.351924)
+Cgs g1 s1 5.63005e-10
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-4.39394)/(0.0513851),200)))+max((V(g1,s1)-4.39394)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.00551645*V(d1,g1)-0.994484*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0135145
+Cgd gdi 0 7.39946e-10
+Fgd d1 g1 Vgd 1
+Rleak D S 6.06061e+07
+Dbj S D TK4P60D_bdj
+.model TK4P60D_bdj D(IS=1e-30 CJO=6.59181e-11 VJ=1 M=0)
+Db S dbs TK4P60D_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 5.79991e-07
+Vcq qc 0 0
+Brr S D I=3.11605*I(Vcq)
+.model TK4P60D_bd D(IS=7.34687e-29 N=0.993337 TT=0)
+Dbv S D TK4P60D_bdv
+.model TK4P60D_bdv D(IS=1e-30 N=10 BV=600.298 IBV=0.01 NBV=1)
+.ends TK4P60D
+
+* TK4R1A10PL: N-channel MOSFET, Toshiba
+* Fitted to 19 table values of its datasheet
+.subckt TK4R1A10PL D G S params: TJ=25
+Rrg G g1 2
+Rd D d1 0.00320579
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.16209+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.16209+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=433.975*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 6.19782e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-2.16209)/(0.0513851),200)))+max((V(g1,s1)-2.16209)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.00546642*V(d1,g1)-0.994534*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00117398
+Cgd gdi 0 8.51804e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 1.0101e+07
+Dbj S D TK4R1A10PL_bdj
+.model TK4R1A10PL_bdj D(IS=1e-30 CJO=9.03437e-10 VJ=1 M=0)
+Db S dbs TK4R1A10PL_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 1.5988e-08
+Vcq qc 0 0
+Brr S D I=2.20927*I(Vcq)
+.model TK4R1A10PL_bd D(IS=3.53047e-24 N=0.993337 TT=0)
+Dbv S D TK4R1A10PL_bdv
+.model TK4R1A10PL_bdv D(IS=1e-30 N=10 BV=100.298 IBV=0.01 NBV=1)
+.ends TK4R1A10PL
+
+* TK4R3A06PL: N-channel MOSFET, Toshiba
+* Fitted to 19 table values of its datasheet
+.subckt TK4R3A06PL D G S params: TJ=25
+Rrg G g1 1.7
+Rd D d1 0.00249767
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.15394+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.15394+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=159.131*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 3.40209e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-2.15394)/(0.0513851),200)))+max((V(g1,s1)-2.15394)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.0219027*V(d1,g1)-0.978097*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00346217
+Cgd gdi 0 2.88836e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 6.06061e+06
+Dbj S D TK4R3A06PL_bdj
+.model TK4R3A06PL_bdj D(IS=1e-30 CJO=5.36737e-10 VJ=1 M=0)
+Db S dbs TK4R3A06PL_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 1.25078e-08
+Vcq qc 0 0
+Brr S D I=1.8876*I(Vcq)
+.model TK4R3A06PL_bd D(IS=3.0009e-24 N=0.993337 TT=0)
+Dbv S D TK4R3A06PL_bdv
+.model TK4R3A06PL_bdv D(IS=1e-30 N=10 BV=60.2978 IBV=0.01 NBV=1)
+.ends TK4R3A06PL
+
+* TK4R3E06PL: N-channel MOSFET, Toshiba
+* Fitted to 19 table values and 1 curves of its datasheet (curves: median 3 %, worst 3 % RMS)
+.subckt TK4R3E06PL D G S params: TJ=25
+Rrg G g1 1.7
+Rd D d1 0.00249767
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.15394+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.15394+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=159.131*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 3.37693e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-2.15394)/(0.0513851),200)))+max((V(g1,s1)-2.15394)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.0218011*V(d1,g1)-0.978199*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00344928
+Cgd gdi 0 2.89915e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 6.06061e+06
+Dbj S D TK4R3E06PL_bdj
+.model TK4R3E06PL_bdj D(IS=1e-30 CJO=5.36795e-10 VJ=1 M=0)
+Db S dbs TK4R3E06PL_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 1.25078e-08
+Vcq qc 0 0
+Brr S D I=1.88253*I(Vcq)
+.model TK4R3E06PL_bd D(IS=3.53047e-24 N=0.993337 TT=0)
+Dbv S D TK4R3E06PL_bdv
+.model TK4R3E06PL_bdv D(IS=1e-30 N=10 BV=60.2978 IBV=0.01 NBV=1)
+.ends TK4R3E06PL
+
+* TK4R4P06PL: N-channel MOSFET, Toshiba
+* Fitted to 18 table values of its datasheet
+.subckt TK4R4P06PL D G S params: TJ=25
+Rrg G g1 1.7
+Rd D d1 0.00280942
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.162+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.162+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=216.269*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 3.463e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-2.162)/(0.0513851),200)))+max((V(g1,s1)-2.162)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.0221548*V(d1,g1)-0.977845*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00349632
+Cgd gdi 0 2.86015e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 6.06061e+06
+Dbj S D TK4R4P06PL_bdj
+.model TK4R4P06PL_bdj D(IS=1e-30 CJO=5.36634e-10 VJ=1 M=0)
+Db S dbs TK4R4P06PL_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 1.25078e-08
+Vcq qc 0 0
+Brr S D I=1.89684*I(Vcq)
+.model TK4R4P06PL_bd D(IS=2.55959e-24 N=0.993337 TT=0)
+Dbv S D TK4R4P06PL_bdv
+.model TK4R4P06PL_bdv D(IS=1e-30 N=10 BV=60.2978 IBV=0.01 NBV=1)
+.ends TK4R4P06PL
+
+* TK560A60Y: N-channel MOSFET, Toshiba
+* Fitted to 16 table values of its datasheet
+.subckt TK560A60Y D G S params: TJ=25
+Rrg G g1 32
+Vd D d1 0
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-3.5032+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-3.5032+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=0.414171*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 3.03084e-10
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-3.5032)/(0.0513851),200)))+max((V(g1,s1)-3.5032)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.00119407*V(d1,g1)-0.998806*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0047711
+Cgd gdi 0 2.09595e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 6.06061e+07
+Dbj S D TK560A60Y_bdj
+.model TK560A60Y_bdj D(IS=1e-30 CJO=1.54973e-11 VJ=1 M=0)
+Db S dbs TK560A60Y_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 5.88131e-08
+Vcq qc 0 0
+Brr S D I=10.401*I(Vcq)
+.model TK560A60Y_bd D(IS=1.2857e-28 N=0.993337 TT=0)
+Dbv S D TK560A60Y_bdv
+.model TK560A60Y_bdv D(IS=1e-30 N=10 BV=600.298 IBV=0.01 NBV=1)
+.ends TK560A60Y
+
+* TK560A65Y: N-channel MOSFET, Toshiba
+* Fitted to 16 table values of its datasheet
+.subckt TK560A65Y D G S params: TJ=25
+Rrg G g1 32
+Vd D d1 0
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-3.5032+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-3.5032+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=0.414171*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 3.03084e-10
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-3.5032)/(0.0513851),200)))+max((V(g1,s1)-3.5032)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.00119407*V(d1,g1)-0.998806*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0047711
+Cgd gdi 0 2.09595e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 6.56566e+07
+Dbj S D TK560A65Y_bdj
+.model TK560A65Y_bdj D(IS=1e-30 CJO=1.54973e-11 VJ=1 M=0)
+Db S dbs TK560A65Y_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 5.88131e-08
+Vcq qc 0 0
+Brr S D I=10.401*I(Vcq)
+.model TK560A65Y_bd D(IS=1.2857e-28 N=0.993337 TT=0)
+Dbv S D TK560A65Y_bdv
+.model TK560A65Y_bdv D(IS=1e-30 N=10 BV=650.298 IBV=0.01 NBV=1)
+.ends TK560A65Y
+
+* TK560P60Y: N-channel MOSFET, Toshiba
+* Fitted to 16 table values and 1 curves of its datasheet (curves: median 1 %, worst 1 % RMS)
+.subckt TK560P60Y D G S params: TJ=25
+Rrg G g1 32
+Vd D d1 0
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-3.5032+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-3.5032+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=0.414171*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 3.03084e-10
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-3.5032)/(0.0513851),200)))+max((V(g1,s1)-3.5032)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.00119407*V(d1,g1)-0.998806*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0047711
+Cgd gdi 0 2.09595e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 6.06061e+07
+Dbj S D TK560P60Y_bdj
+.model TK560P60Y_bdj D(IS=1e-30 CJO=1.54973e-11 VJ=1 M=0)
+Db S dbs TK560P60Y_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 5.88131e-08
+Vcq qc 0 0
+Brr S D I=10.401*I(Vcq)
+.model TK560P60Y_bd D(IS=1.2857e-28 N=0.993337 TT=0)
+Dbv S D TK560P60Y_bdv
+.model TK560P60Y_bdv D(IS=1e-30 N=10 BV=600.298 IBV=0.01 NBV=1)
+.ends TK560P60Y
+
+* TK560P65Y: N-channel MOSFET, Toshiba
+* Fitted to 16 table values and 1 curves of its datasheet (curves: median 1 %, worst 1 % RMS)
+.subckt TK560P65Y D G S params: TJ=25
+Rrg G g1 32
+Vd D d1 0
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-3.5032+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-3.5032+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=0.414171*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 3.03084e-10
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-3.5032)/(0.0513851),200)))+max((V(g1,s1)-3.5032)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.00119407*V(d1,g1)-0.998806*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0047711
+Cgd gdi 0 2.09595e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 6.56566e+07
+Dbj S D TK560P65Y_bdj
+.model TK560P65Y_bdj D(IS=1e-30 CJO=1.54973e-11 VJ=1 M=0)
+Db S dbs TK560P65Y_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 5.88131e-08
+Vcq qc 0 0
+Brr S D I=10.401*I(Vcq)
+.model TK560P65Y_bd D(IS=1.2857e-28 N=0.993337 TT=0)
+Dbv S D TK560P65Y_bdv
+.model TK560P65Y_bdv D(IS=1e-30 N=10 BV=650.298 IBV=0.01 NBV=1)
+.ends TK560P65Y
+
+* TK56A12N1: N-channel MOSFET, Toshiba
+* Fitted to 17 table values and 5 curves of its datasheet (curves: median 3 %, worst 7 % RMS)
+.subckt TK56A12N1 D G S params: TJ=25
+Rrg G g1 2.1
+Rd D d1 0.0030733
+Vs s1 S 0
+Bcho cho 0 V=(0.000831103*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-3.82073+0.00338458*(TJ-25)+0*abs(V(d1,s1)))/(0.000831103*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-3.82073+0.00338458*(TJ-25)+0*abs(V(d1,s1)))/(0.000831103*(TJ+273.15))-200,0))
+Bch d1 s1 I=52.1372*pow((TJ+273.15)/298.15,-0.598294)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 4.21064e-09
+Bgi giq 0 V=(0.247793)*(ln(1+exp(min((V(g1,s1)-3.82073)/(0.247793),200)))+max((V(g1,s1)-3.82073)/(0.247793)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.00428843*V(d1,g1)-0.995712*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00223871
+Cgd gdi 0 4.46686e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 1.21212e+07
+Dbj S D TK56A12N1_bdj
+.model TK56A12N1_bdj D(IS=1e-30 CJO=6.30844e-10 VJ=1 M=0)
+Db S dbs TK56A12N1_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 2.05075e-08
+Vcq qc 0 0
+Brr S D I=2.31493*I(Vcq)
+.model TK56A12N1_bd D(IS=2.9106e-19 N=0.993337 TT=0)
+Dbv S D TK56A12N1_bdv
+.model TK56A12N1_bdv D(IS=1e-30 N=10 BV=120.298 IBV=0.01 NBV=1)
+.ends TK56A12N1
+
+* TK56E12N1: N-channel MOSFET, Toshiba
+* Fitted to 17 table values and 1 curves of its datasheet (curves: median 2 %, worst 2 % RMS)
+.subckt TK56E12N1 D G S params: TJ=25
+Rrg G g1 2.1
+Vd D d1 0
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-3.08557+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-3.08557+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=25.2385*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 4.19707e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-3.08557)/(0.0513851),200)))+max((V(g1,s1)-3.08557)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.00363308*V(d1,g1)-0.996367*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00188468
+Cgd gdi 0 5.30595e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 1.21212e+07
+Dbj S D TK56E12N1_bdj
+.model TK56E12N1_bdj D(IS=1e-30 CJO=6.30723e-10 VJ=1 M=0)
+Db S dbs TK56E12N1_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 2.05075e-08
+Vcq qc 0 0
+Brr S D I=2.31493*I(Vcq)
+.model TK56E12N1_bd D(IS=2.9106e-19 N=0.993337 TT=0)
+Dbv S D TK56E12N1_bdv
+.model TK56E12N1_bdv D(IS=1e-30 N=10 BV=120.298 IBV=0.01 NBV=1)
+.ends TK56E12N1
+
+* TK58A06N1: N-channel MOSFET, Toshiba
+* Fitted to 17 table values and 8 curves of its datasheet (curves: median 4 %, worst 23 % RMS)
+.subckt TK58A06N1 D G S params: TJ=25
+Rrg G g1 2.6
+Rd D d1 0.00165541
+Vs s1 S 0
+Bcho cho 0 V=(0.000880032*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.04148+0.0034666*(TJ-25)+0*abs(V(d1,s1)))/(0.000880032*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.04148+0.0034666*(TJ-25)+0*abs(V(d1,s1)))/(0.000880032*(TJ+273.15))-200,0))
+Bch d1 s1 I=96.5483*pow((TJ+273.15)/298.15,-0.566824)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)/(1+0.0954422*max(V(cho),0))
+Cgs g1 s1 3.06873e-09
+Bgi giq 0 V=(0.262382)*(ln(1+exp(min((V(g1,s1)-4.04148)/(0.262382),200)))+max((V(g1,s1)-4.04148)/(0.262382)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.760003*(min(V(d1,g1),0)+-9.14611*(pow(1+max(V(d1,g1),0)/9.14611,-1)-1))-0.239997*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00911429
+Cgd gdi 0 1.09718e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 6.06061e+06
+Dbj S D TK58A06N1_bdj
+.model TK58A06N1_bdj D(IS=1e-30 CJO=3.26024e-09 VJ=20 M=1.21501)
+Db S dbs TK58A06N1_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 1.71733e-08
+Vcq qc 0 0
+Brr S D I=1.78953*I(Vcq)
+.model TK58A06N1_bd D(IS=3.01455e-19 N=0.993337 TT=0)
+Dbv S D TK58A06N1_bdv
+.model TK58A06N1_bdv D(IS=1e-30 N=10 BV=60.2978 IBV=0.01 NBV=1)
+.ends TK58A06N1
+
+* TK58E06N1: N-channel MOSFET, Toshiba
+* Fitted to 17 table values and 21 curves of its datasheet (curves: median 8 %, worst 29 % RMS)
+.subckt TK58E06N1 D G S params: TJ=25
+Rrg G g1 2.6
+Rd D d1 {0.00196107*(1+0.0108546*(TJ-25)+1.92733e-05*(TJ-25)*(TJ-25))}
+Rs s1 S 0.00187938
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.59508+0.00179052*(TJ-25)+0.0183532*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.59508+0.00179052*(TJ-25)+0.0183532*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=588.234*pow((TJ+273.15)/298.15,0.356797)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.481853*(sqrt(1+4.15064*max(V(cho),0))-1)+1e-09),1e9),1),-1))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(0.481853*(sqrt(1+4.15064*max(V(cho),0))-1)+1e-09),1e9),1),-1)/(1+0.135777*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.481853*(sqrt(1+4.15064*max(V(cho),0))-1)+1e-09),1e9),1),-1)/0.481853)
+Cgs g1 s1 3.37499e-09
+Bgi giq 0 V=(0.308311)*(ln(1+exp(min((V(g1,s1)-4.59508)/(0.308311),200)))+max((V(g1,s1)-4.59508)/(0.308311)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0311028
+Cgi gii 0 3.21515e-10
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=1*(min(V(d1,g1),0)+-12.3159*(pow(1+max(V(d1,g1),0)/12.3159,-1)-1))-1.86838e-09*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0186838
+Cgd gdi 0 5.35224e-10
+Fgd d1 g1 Vgd 1
+Rleak D S 6.06306e+06
+Dbj S D TK58E06N1_bdj
+.model TK58E06N1_bdj D(IS=1e-30 CJO=3.4351e-09 VJ=20 M=1.27176)
+Db S dbs TK58E06N1_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 1.71733e-08
+Vcq qc 0 0
+Brr S D I=1.78953*I(Vcq)
+.model TK58E06N1_bd D(IS=3.01455e-19 N=0.993337 TT=0)
+Dbv S D TK58E06N1_bdv
+.model TK58E06N1_bdv D(IS=1e-30 N=10 BV=60.2978 IBV=0.01 NBV=1)
+.ends TK58E06N1
+
+* TK5A50D: N-channel MOSFET, Toshiba
+* Fitted to 14 table values and 18 curves of its datasheet (curves: median 10 %, worst 32 % RMS)
+.subckt TK5A50D D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 {1.07422*(1+0.0104467*(TJ-25)+3.06962e-05*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.11333+0.00775901*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.11333+0.00775901*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=1.31965*pow((TJ+273.15)/298.15,0.205065)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),12),-0.0833333))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),12),-0.0833333)/(1+0.0936667*max(V(cho),0))
+Cgs g1 s1 4.71141e-10
+Bgi giq 0 V=(0.308311)*(ln(1+exp(min((V(g1,s1)-4.11333)/(0.308311),200)))+max((V(g1,s1)-4.11333)/(0.308311)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.487984*(min(V(d1,g1),0)+0.00190817*(pow(1+max(V(d1,g1),0)/0.001,0.524063)-1))-0.512016*(3)*(ln(1+exp(min((-(V(d1,g1)+-2))/(3),200)))+max((-(V(d1,g1)+-2))/(3)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0137322
+Cgd gdi 0 7.28217e-10
+Fgd d1 g1 Vgd 1
+Rleak D S 5.05051e+07
+Dbj S D TK5A50D_bdj
+.model TK5A50D_bdj D(IS=1e-30 CJO=6.62657e-10 VJ=1.40116 M=0.861758)
+Db S dbs TK5A50D_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 4.81921e-07
+Vcq qc 0 0
+Brr S D I=2.17751*I(Vcq)
+.model TK5A50D_bd D(IS=9.18358e-29 N=0.993337 TT=0)
+Dbv S D TK5A50D_bdv
+.model TK5A50D_bdv D(IS=1e-30 N=10 BV=500.298 IBV=0.01 NBV=1)
+.ends TK5A50D
+
+* TK5A60D: N-channel MOSFET, Toshiba
+* Fitted to 14 table values and 23 curves of its datasheet (curves: median 12 %, worst 26 % RMS)
+.subckt TK5A60D D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 {1.08864*(1+0.00949801*(TJ-25)+5.94871e-05*(TJ-25)*(TJ-25))}
+Rs s1 S 0.00686721
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.05648+0.00695587*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.05648+0.00695587*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=1.08209*pow((TJ+273.15)/298.15,-0.210823)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(192.626*(sqrt(1+0.0103828*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(192.626*(sqrt(1+0.0103828*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333)/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(192.626*(sqrt(1+0.0103828*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333)/192.626)
+Cgs g1 s1 7.05676e-10
+Bgi giq 0 V=(0.308311)*(ln(1+exp(min((V(g1,s1)-4.05648)/(0.308311),200)))+max((V(g1,s1)-4.05648)/(0.308311)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.519824*(min(V(d1,g1),0)+0.00191946*(pow(1+max(V(d1,g1),0)/0.001,0.52098)-1))-0.480176*(3)*(ln(1+exp(min((-(V(d1,g1)+-2))/(3),200)))+max((-(V(d1,g1)+-2))/(3)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0106741
+Cgd gdi 0 9.36845e-10
+Fgd d1 g1 Vgd 1
+Rleak D S 6.06061e+07
+Dbj S D TK5A60D_bdj
+.model TK5A60D_bdj D(IS=1e-30 CJO=8.09884e-10 VJ=11.0618 M=2)
+Db S dbs TK5A60D_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 5.78306e-07
+Vcq qc 0 0
+Brr S D I=2.59226*I(Vcq)
+.model TK5A60D_bd D(IS=9.18358e-29 N=0.993337 TT=0)
+Dbv S D TK5A60D_bdv
+.model TK5A60D_bdv D(IS=1e-30 N=10 BV=600.298 IBV=0.01 NBV=1)
+.ends TK5A60D
+
+* TK5A80E: N-channel MOSFET, Toshiba
+* Fitted to 16 table values and 16 curves of its datasheet (curves: median 8 %, worst 36 % RMS)
+.subckt TK5A80E D G S params: TJ=25
+Rrg G g1 4
+Rd D d1 1.35339
+Rs s1 S 0.423525
+Bcho cho 0 V=(0.000743965*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-3.78592+0.00758937*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.000743965*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-3.78592+0.00758937*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.000743965*(TJ+273.15))-200,0))
+Bch d1 s1 I=2.72445*pow((TJ+273.15)/298.15,1)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(15.8476*(sqrt(1+0.126202*max(V(cho),0))-1)+1e-09),1e9),5.25164),-0.190417))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(15.8476*(sqrt(1+0.126202*max(V(cho),0))-1)+1e-09),1e9),5.25164),-0.190417)/(1+0.0377188*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(15.8476*(sqrt(1+0.126202*max(V(cho),0))-1)+1e-09),1e9),5.25164),-0.190417)/15.8476)
+Cgs g1 s1 9.6233e-10
+Bgi giq 0 V=(0.221813)*(ln(1+exp(min((V(g1,s1)-3.78592)/(0.221813),200)))+max((V(g1,s1)-3.78592)/(0.221813)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0316176
+Cgi gii 0 3.16279e-10
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.00481352*V(d1,g1)-0.995186*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00590485
+Cgd gdi 0 1.69352e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 6.4e+07
+Bhi S dh I=0.879465*(sinh(max(min(V(S,dh)/(0.0258649*0.99342),10),-10))+11013.2*(V(S,dh)/(0.0258649*0.99342)-max(min(V(S,dh)/(0.0258649*0.99342),10),-10)))
+Dbj S D TK5A80E_bdj
+.model TK5A80E_bdj D(IS=1e-30 CJO=6.68482e-11 VJ=1 M=0)
+Db dh dbs TK5A80E_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 4.1175e-07
+Vcq qc 0 0
+Brr S D I=3.07727*I(Vcq)
+.model TK5A80E_bd D(IS=8.29326e-13 N=0.99342 RS=0.00922855 TT=0)
+Dbv S D TK5A80E_bdv
+.model TK5A80E_bdv D(IS=1e-30 N=10 RS=0.00922855 BV=800 IBV=0.01 NBV=1)
+.ends TK5A80E
+
+* TK5A90E: N-channel MOSFET, Toshiba
+* Fitted to 16 table values and 12 curves of its datasheet (curves: median 6 %, worst 26 % RMS)
+.subckt TK5A90E D G S params: TJ=25
+Rrg G g1 4
+Rd D d1 2.09773
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-3.45737+0.0125897*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-3.45737+0.0125897*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=0.751149*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),3.90194),-0.256283))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),3.90194),-0.256283)/(1+0.0885078*max(V(cho),0))
+Cgs g1 s1 8.91156e-10
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-3.45737)/(0.0513851),200)))+max((V(g1,s1)-3.45737)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.00505435*V(d1,g1)-0.994946*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00602164
+Cgd gdi 0 1.66068e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 7.20001e+07
+Bhi S dh I=1.54739*(sinh(max(min(V(S,dh)/(0.0258649*1.09919),10),-10))+11013.2*(V(S,dh)/(0.0258649*1.09919)-max(min(V(S,dh)/(0.0258649*1.09919),10),-10)))
+Dbj S D TK5A90E_bdj
+.model TK5A90E_bdj D(IS=1e-30 CJO=6.66063e-11 VJ=1 M=0)
+Db dh dbs TK5A90E_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 4.66721e-07
+Vcq qc 0 0
+Brr S D I=3.23368*I(Vcq)
+.model TK5A90E_bd D(IS=8.21304e-12 N=1.09919 RS=0.00895609 TT=0)
+Dbv S D TK5A90E_bdv
+.model TK5A90E_bdv D(IS=1e-30 N=10 RS=0.00895609 BV=900 IBV=0.01 NBV=1)
+.ends TK5A90E
+
+* TK5R1E06PL: N-channel MOSFET, Toshiba
+* Fitted to 19 table values and 10 curves of its datasheet (curves: median 18 %, worst 34 % RMS)
+.subckt TK5R1E06PL D G S params: TJ=25
+Rrg G g1 1.4
+Rd D d1 0.00325126
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-3.07547+0.00260804*(TJ-25)+0.0390234*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-3.07547+0.00260804*(TJ-25)+0.0390234*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=270.609*pow((TJ+273.15)/298.15,-0.179562)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.595262*(sqrt(1+3.35986*max(V(cho),0))-1)+1e-09),1e9),1.13366),-0.882096))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(0.595262*(sqrt(1+3.35986*max(V(cho),0))-1)+1e-09),1e9),1.13366),-0.882096)/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.595262*(sqrt(1+3.35986*max(V(cho),0))-1)+1e-09),1e9),1.13366),-0.882096)/0.595262)
+Cgs g1 s1 2.83751e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-3.07547)/(0.0513851),200)))+max((V(g1,s1)-3.07547)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.143367
+Cgi gii 0 6.9751e-11
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.0784882*V(d1,g1)-0.921512*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.015711
+Cgd gdi 0 6.36495e-10
+Fgd d1 g1 Vgd 1
+Rleak D S 6.06061e+06
+Dbj S D TK5R1E06PL_bdj
+.model TK5R1E06PL_bdj D(IS=1e-30 CJO=4.20043e-10 VJ=1 M=0)
+Db S dbs TK5R1E06PL_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 1.15169e-08
+Vcq qc 0 0
+Brr S D I=1.59667*I(Vcq)
+.model TK5R1E06PL_bd D(IS=3.08917e-24 N=0.993337 TT=0)
+Dbv S D TK5R1E06PL_bdv
+.model TK5R1E06PL_bdv D(IS=1e-30 N=10 BV={60.2978*(1+0.000566427*(TJ-25))} IBV=0.01 NBV=1)
+.ends TK5R1E06PL
+
+* TK5R3A06PL: N-channel MOSFET, Toshiba
+* Fitted to 19 table values and 15 curves of its datasheet (curves: median 12 %, worst 34 % RMS)
+.subckt TK5R3A06PL D G S params: TJ=25
+Rrg G g1 1.4
+Rd D d1 0.00343133
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-3.10271+0.00257988*(TJ-25)+0.0415124*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-3.10271+0.00257988*(TJ-25)+0.0415124*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=267.63*pow((TJ+273.15)/298.15,-0.110927)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.710248*(sqrt(1+2.81592*max(V(cho),0))-1)+1e-09),1e9),1.02896),-0.97185))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(0.710248*(sqrt(1+2.81592*max(V(cho),0))-1)+1e-09),1e9),1.02896),-0.97185)/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.710248*(sqrt(1+2.81592*max(V(cho),0))-1)+1e-09),1e9),1.02896),-0.97185)/0.710248)
+Cgs g1 s1 2.93202e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-3.10271)/(0.0513851),200)))+max((V(g1,s1)-3.10271)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0786843
+Cgi gii 0 1.2709e-10
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.0989416*V(d1,g1)-0.901058*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0198032
+Cgd gdi 0 5.04968e-10
+Fgd d1 g1 Vgd 1
+Rleak D S 6.06062e+06
+Dbj S D TK5R3A06PL_bdj
+.model TK5R3A06PL_bdj D(IS=1e-30 CJO=4.20038e-10 VJ=1 M=0)
+Db S dbs TK5R3A06PL_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 1.15169e-08
+Vcq qc 0 0
+Brr S D I=1.60232*I(Vcq)
+.model TK5R3A06PL_bd D(IS=2.47133e-24 N=0.993337 TT=0)
+Dbv S D TK5R3A06PL_bdv
+.model TK5R3A06PL_bdv D(IS=1e-30 N=10 BV={60.2978*(1+0.000566427*(TJ-25))} IBV=0.01 NBV=1)
+.ends TK5R3A06PL
+
+* TK62J60W: N-channel MOSFET, Toshiba
+* Fitted to 16 table values and 14 curves of its datasheet (curves: median 6 %, worst 17 % RMS)
+.subckt TK62J60W D G S params: TJ=25
+Rrg G g1 2
+Rd D d1 {0.0224843*(1+0.00562791*(TJ-25)+1.18464e-05*(TJ-25)*(TJ-25))}
+Rs s1 S 0.000676495
+Bcho cho 0 V=(0.00093432*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.22091+0.00489866*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.00093432*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.22091+0.00489866*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.00093432*(TJ+273.15))-200,0))
+Bch d1 s1 I=220.77*pow((TJ+273.15)/298.15,-2.39467)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(12.8996*(sqrt(1+0.155044*max(V(cho),0))-1)+1e-09),1e9),1.01366),-0.98652))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(12.8996*(sqrt(1+0.155044*max(V(cho),0))-1)+1e-09),1e9),1.01366),-0.98652)/(1+1.93294*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(12.8996*(sqrt(1+0.155044*max(V(cho),0))-1)+1e-09),1e9),1.01366),-0.98652)/12.8996)
+Cgs g1 s1 6.34186e-09
+Bgi giq 0 V=(0.278568)*(ln(1+exp(min((V(g1,s1)-4.22091)/(0.278568),200)))+max((V(g1,s1)-4.22091)/(0.278568)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.001221*V(d1,g1)-0.998779*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.000605692
+Cgd gdi 0 1.65101e-08
+Fgd d1 g1 Vgd 1
+Rleak D S 6.08263e+07
+Bhi S dh I=1.97566*(sinh(max(min(V(S,dh)/(0.0258649*1.32044),10),-10))+11013.2*(V(S,dh)/(0.0258649*1.32044)-max(min(V(S,dh)/(0.0258649*1.32044),10),-10)))
+Dbj S D TK62J60W_bdj
+.model TK62J60W_bdj D(IS=1e-30 CJO=5.18814e-09 VJ=0.0536218 M=0.437115)
+Db dh dbs TK62J60W_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 6.16739e-09
+Vcq qc 0 0
+Brr S D I=100*I(Vcq)
+.model TK62J60W_bd D(IS=3.58507e-08 N=1.32044 RS=0.00159641 TT=0)
+Dbv S D TK62J60W_bdv
+.model TK62J60W_bdv D(IS=1e-30 N=10 RS=0.00159641 BV=600.298 IBV=0.01 NBV=1)
+.ends TK62J60W
+
+* TK62N60W: N-channel MOSFET, Toshiba
+* Fitted to 16 table values and 13 curves of its datasheet (curves: median 9 %, worst 33 % RMS)
+.subckt TK62N60W D G S params: TJ=25
+Rrg G g1 2
+Rd D d1 {0.0203138*(1+0.00732759*(TJ-25)+2.35095e-05*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.000884048*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.20104+0.00468734*(TJ-25)+0.000615975*abs(V(d1,s1)))/(0.000884048*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.20104+0.00468734*(TJ-25)+0.000615975*abs(V(d1,s1)))/(0.000884048*(TJ+273.15))-200,0))
+Bch d1 s1 I=290.095*pow((TJ+273.15)/298.15,-1.47103)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(8.65718*(sqrt(1+0.231022*max(V(cho),0))-1)+1e-09),1e9),1),-1))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(8.65718*(sqrt(1+0.231022*max(V(cho),0))-1)+1e-09),1e9),1),-1)/(1+3.13226*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(8.65718*(sqrt(1+0.231022*max(V(cho),0))-1)+1e-09),1e9),1),-1)/8.65718)
+Cgs g1 s1 6.36933e-09
+Bgi giq 0 V=(0.263579)*(ln(1+exp(min((V(g1,s1)-4.20104)/(0.263579),200)))+max((V(g1,s1)-4.20104)/(0.263579)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.00126562*V(d1,g1)-0.998734*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00062909
+Cgd gdi 0 1.5896e-08
+Fgd d1 g1 Vgd 1
+Rleak D S 6.08064e+07
+Bhi S dh I=1.95235*(sinh(max(min(V(S,dh)/(0.0258649*1.31407),10),-10))+11013.2*(V(S,dh)/(0.0258649*1.31407)-max(min(V(S,dh)/(0.0258649*1.31407),10),-10)))
+Dbj S D TK62N60W_bdj
+.model TK62N60W_bdj D(IS=1e-30 CJO=5.18549e-09 VJ=0.0536092 M=0.437003)
+Db dh dbs TK62N60W_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 6.16739e-09
+Vcq qc 0 0
+Brr S D I=100*I(Vcq)
+.model TK62N60W_bd D(IS=3.26108e-08 N=1.31407 RS=0.00160701 TT=0)
+Dbv S D TK62N60W_bdv
+.model TK62N60W_bdv D(IS=1e-30 N=10 RS=0.00160701 BV=600.298 IBV=0.01 NBV=1)
+.ends TK62N60W
+
+* TK62N60W5: N-channel MOSFET, Toshiba
+* Fitted to 16 table values and 10 curves of its datasheet (curves: median 8 %, worst 15 % RMS)
+.subckt TK62N60W5 D G S params: TJ=25
+Rrg G g1 2
+Rd D d1 {0.00491382*(1+0.0115*(TJ-25)+0.0001*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.53833+0.0113565*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.53833+0.0113565*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=6.46797*pow((TJ+273.15)/298.15,-2.07107)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),12),-0.0833333))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),12),-0.0833333)
+Cgs g1 s1 6.52413e-09
+Bgi giq 0 V=(0.308311)*(ln(1+exp(min((V(g1,s1)-4.53833)/(0.308311),200)))+max((V(g1,s1)-4.53833)/(0.308311)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.00619486
+Cgi gii 0 1.61424e-09
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.000674857*V(d1,g1)-0.999325*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.000419964
+Cgd gdi 0 2.38115e-08
+Fgd d1 g1 Vgd 1
+Bhi S dh I=5.71203*(sinh(max(min(V(S,dh)/(0.0258649*2.68271),10),-10))+11013.2*(V(S,dh)/(0.0258649*2.68271)-max(min(V(S,dh)/(0.0258649*2.68271),10),-10)))
+Dbj S D TK62N60W5_bdj
+.model TK62N60W5_bdj D(IS=1e-30 CJO=1.23931e-10 VJ=1 M=0)
+Db dh dbs TK62N60W5_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 1.61967e-08
+Vcq qc 0 0
+Brr S D I=9.23368*I(Vcq)
+.model TK62N60W5_bd D(IS=0.000249766 N=2.68271 RS=0.00286386 TT=0)
+Dbv S D TK62N60W5_bdv
+.model TK62N60W5_bdv D(IS=1e-30 N=10 RS=0.00286386 BV=600.238 IBV=0.01 NBV=1)
+.ends TK62N60W5
+
+* TK62N60X: N-channel MOSFET, Toshiba
+* Fitted to 16 table values and 12 curves of its datasheet (curves: median 4 %, worst 11 % RMS)
+.subckt TK62N60X D G S params: TJ=25
+Rrg G g1 1.6
+Rd D d1 {0.0241689*(1+0.00697524*(TJ-25)+4.26378e-06*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.40665+0.00440822*(TJ-25)+0.00344519*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.40665+0.00440822*(TJ-25)+0.00344519*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=615.767*pow((TJ+273.15)/298.15,-2.44259)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(10.3163*(sqrt(1+0.193867*max(V(cho),0))-1)+1e-09),1e9),1),-1))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(10.3163*(sqrt(1+0.193867*max(V(cho),0))-1)+1e-09),1e9),1),-1)/(1+5*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(10.3163*(sqrt(1+0.193867*max(V(cho),0))-1)+1e-09),1e9),1),-1)/10.3163)
+Cgs g1 s1 7.17529e-09
+Bgi giq 0 V=(0.308311)*(ln(1+exp(min((V(g1,s1)-4.40665)/(0.308311),200)))+max((V(g1,s1)-4.40665)/(0.308311)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.00204788*V(d1,g1)-0.997952*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00136181
+Cgd gdi 0 7.34318e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 2.49424e+08
+Dbj S D TK62N60X_bdj
+.model TK62N60X_bdj D(IS=1e-30 CJO=1.24962e-10 VJ=1 M=0)
+Db S dbs TK62N60X_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 6.16739e-09
+Vcq qc 0 0
+Brr S D I=100*I(Vcq)
+.model TK62N60X_bd D(IS=1.13509e-27 N=0.993337 TT=0)
+Dbv S D TK62N60X_bdv
+.model TK62N60X_bdv D(IS=1e-30 N=10 BV=600.298 IBV=0.01 NBV=1)
+.ends TK62N60X
+
+* TK62Z60X: N-channel MOSFET, Toshiba
+* Fitted to 16 table values and 12 curves of its datasheet (curves: median 4 %, worst 11 % RMS)
+.subckt TK62Z60X D G S params: TJ=25
+Rrg G g1 1.6
+Rd D d1 {0.0241689*(1+0.00697524*(TJ-25)+4.26378e-06*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.40665+0.00440822*(TJ-25)+0.00344519*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.40665+0.00440822*(TJ-25)+0.00344519*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=615.767*pow((TJ+273.15)/298.15,-2.44259)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(10.3163*(sqrt(1+0.193867*max(V(cho),0))-1)+1e-09),1e9),1),-1))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(10.3163*(sqrt(1+0.193867*max(V(cho),0))-1)+1e-09),1e9),1),-1)/(1+5*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(10.3163*(sqrt(1+0.193867*max(V(cho),0))-1)+1e-09),1e9),1),-1)/10.3163)
+Cgs g1 s1 7.17529e-09
+Bgi giq 0 V=(0.308311)*(ln(1+exp(min((V(g1,s1)-4.40665)/(0.308311),200)))+max((V(g1,s1)-4.40665)/(0.308311)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.00204788*V(d1,g1)-0.997952*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00136181
+Cgd gdi 0 7.34318e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 2.49424e+08
+Dbj S D TK62Z60X_bdj
+.model TK62Z60X_bdj D(IS=1e-30 CJO=1.24962e-10 VJ=1 M=0)
+Db S dbs TK62Z60X_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 6.16739e-09
+Vcq qc 0 0
+Brr S D I=100*I(Vcq)
+.model TK62Z60X_bd D(IS=1.13509e-27 N=0.993337 TT=0)
+Dbv S D TK62Z60X_bdv
+.model TK62Z60X_bdv D(IS=1e-30 N=10 BV=600.298 IBV=0.01 NBV=1)
+.ends TK62Z60X
+
+* TK650A60F: N-channel MOSFET, Toshiba
+* Fitted to 16 table values and 9 curves of its datasheet (curves: median 11 %, worst 49 % RMS)
+.subckt TK650A60F D G S params: TJ=25
+Rrg G g1 6.2
+Rd D d1 0.421405
+Rs s1 S 0.00724923
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-3.86747+0.0110022*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-3.86747+0.0110022*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=3.27633*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(64.0891*(sqrt(1+0.0312066*max(V(cho),0))-1)+1e-09),1e9),1.77867),-0.562217))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(64.0891*(sqrt(1+0.0312066*max(V(cho),0))-1)+1e-09),1e9),1.77867),-0.562217)/(1+0.180584*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(64.0891*(sqrt(1+0.0312066*max(V(cho),0))-1)+1e-09),1e9),1.77867),-0.562217)/64.0891)
+Cgs g1 s1 1.27544e-09
+Bgi giq 0 V=(0.308311)*(ln(1+exp(min((V(g1,s1)-3.86747)/(0.308311),200)))+max((V(g1,s1)-3.86747)/(0.308311)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.00367636*V(d1,g1)-0.996324*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00361057
+Cgd gdi 0 2.76964e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 6.08306e+07
+Bhi S dh I=10.9619*(sinh(max(min(V(S,dh)/(0.0258649*1.58863),10),-10))+11013.2*(V(S,dh)/(0.0258649*1.58863)-max(min(V(S,dh)/(0.0258649*1.58863),10),-10)))
+Dbj S D TK650A60F_bdj
+.model TK650A60F_bdj D(IS=1e-30 CJO=3.68178e-11 VJ=1 M=0)
+Db dh dbs TK650A60F_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 2.55213e-07
+Vcq qc 0 0
+Brr S D I=1.61797*I(Vcq)
+.model TK650A60F_bd D(IS=3.65385e-08 N=1.58863 RS=0.00722411 TT=0)
+Dbv S D TK650A60F_bdv
+.model TK650A60F_bdv D(IS=1e-30 N=10 RS=0.00722411 BV=600.298 IBV=0.01 NBV=1)
+.ends TK650A60F
+
+* TK65A10N1: N-channel MOSFET, Toshiba
+* Fitted to 17 table values and 11 curves of its datasheet (curves: median 16 %, worst 28 % RMS)
+.subckt TK65A10N1 D G S params: TJ=25
+Rrg G g1 2.4
+Rd D d1 0.00359581
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.04767+1e-07*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.04767+1e-07*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=458.955*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.28744*(sqrt(1+6.95796*max(V(cho),0))-1)+1e-09),1e9),1),-1))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(0.28744*(sqrt(1+6.95796*max(V(cho),0))-1)+1e-09),1e9),1),-1)/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.28744*(sqrt(1+6.95796*max(V(cho),0))-1)+1e-09),1e9),1),-1)/0.28744)
+Cgs g1 s1 5.52802e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-4.04767)/(0.0513851),200)))+max((V(g1,s1)-4.04767)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.0129107*V(d1,g1)-0.987089*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00305893
+Cgd gdi 0 3.26912e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 1.0101e+07
+Dbj S D TK65A10N1_bdj
+.model TK65A10N1_bdj D(IS=1e-30 CJO=9.07793e-10 VJ=1 M=0)
+Db S dbs TK65A10N1_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 2.0091e-08
+Vcq qc 0 0
+Brr S D I=1.90384*I(Vcq)
+.model TK65A10N1_bd D(IS=3.37837e-19 N=0.993337 TT=0)
+Dbv S D TK65A10N1_bdv
+.model TK65A10N1_bdv D(IS=1e-30 N=10 BV=100.298 IBV=0.01 NBV=1)
+.ends TK65A10N1
+
+* TK65E10N1: N-channel MOSFET, Toshiba
+* Fitted to 17 table values and 19 curves of its datasheet (curves: median 10 %, worst 30 % RMS)
+.subckt TK65E10N1 D G S params: TJ=25
+Rrg G g1 2.4
+Rd D d1 {0.00216825*(1+0.0115*(TJ-25)+2.10377e-05*(TJ-25)*(TJ-25))}
+Rs s1 S 0.00147448
+Bcho cho 0 V=(0.000784608*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.0663+0.0022468*(TJ-25)+0.0026232*abs(V(d1,s1)))/(0.000784608*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.0663+0.0022468*(TJ-25)+0.0026232*abs(V(d1,s1)))/(0.000784608*(TJ+273.15))-200,0))
+Bch d1 s1 I=506.074*pow((TJ+273.15)/298.15,0.119588)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.340514*(sqrt(1+5.87347*max(V(cho),0))-1)+1e-09),1e9),1),-1))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(0.340514*(sqrt(1+5.87347*max(V(cho),0))-1)+1e-09),1e9),1),-1)/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.340514*(sqrt(1+5.87347*max(V(cho),0))-1)+1e-09),1e9),1),-1)/0.340514)
+Cgs g1 s1 5.74502e-09
+Bgi giq 0 V=(0.233931)*(ln(1+exp(min((V(g1,s1)-4.0663)/(0.233931),200)))+max((V(g1,s1)-4.0663)/(0.233931)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.0137574*V(d1,g1)-0.986243*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0032599
+Cgd gdi 0 3.06758e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 1.0101e+07
+Dbj S D TK65E10N1_bdj
+.model TK65E10N1_bdj D(IS=1e-30 CJO=5.06912e-09 VJ=18.6325 M=1.31555)
+Db S dbs TK65E10N1_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 2.0091e-08
+Vcq qc 0 0
+Brr S D I=1.90384*I(Vcq)
+.model TK65E10N1_bd D(IS=3.37837e-19 N=0.993337 TT=0)
+Dbv S D TK65E10N1_bdv
+.model TK65E10N1_bdv D(IS=1e-30 N=10 BV=100.298 IBV=0.01 NBV=1)
+.ends TK65E10N1
+
+* TK6A60W: N-channel MOSFET, Toshiba
+* Fitted to 16 table values and 12 curves of its datasheet (curves: median 4 %, worst 25 % RMS)
+.subckt TK6A60W D G S params: TJ=25
+Rrg G g1 7.5
+Rd D d1 0.47395
+Rs s1 S 0.00105406
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.50298+0.00371086*(TJ-25)+0.00429922*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.50298+0.00371086*(TJ-25)+0.00429922*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=28.4988*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),1.05564),-0.947291))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),1.05564),-0.947291)/(1+4.8691*max(V(cho),0))
+Cgs g1 s1 3.90936e-10
+Bgi giq 0 V=(0.308311)*(ln(1+exp(min((V(g1,s1)-4.50298)/(0.308311),200)))+max((V(g1,s1)-4.50298)/(0.308311)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0072532
+Cgi gii 0 1.3787e-09
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.00996785*V(d1,g1)-0.990032*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0582932
+Cgd gdi 0 1.71547e-10
+Fgd d1 g1 Vgd 1
+Bhi S dh I=3.18541*(sinh(max(min(V(S,dh)/(0.0258649*2.4605),10),-10))+11013.2*(V(S,dh)/(0.0258649*2.4605)-max(min(V(S,dh)/(0.0258649*2.4605),10),-10)))
+Dbj S D TK6A60W_bdj
+.model TK6A60W_bdj D(IS=1e-30 CJO=1.02901e-11 VJ=1 M=0)
+Db dh dbs TK6A60W_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 4.13976e-08
+Vcq qc 0 0
+Brr S D I=14.6134*I(Vcq)
+.model TK6A60W_bd D(IS=5.41301e-06 N=2.4605 RS=0.017929 TT=0)
+Dbv S D TK6A60W_bdv
+.model TK6A60W_bdv D(IS=1e-30 N=10 RS=0.017929 BV=600.298 IBV=0.01 NBV=1)
+.ends TK6A60W
+
+* TK6A65W: N-channel MOSFET, Toshiba
+* Fitted to 16 table values and 13 curves of its datasheet (curves: median 8 %, worst 20 % RMS)
+.subckt TK6A65W D G S params: TJ=25
+Rrg G g1 7.5
+Rd D d1 0.526204
+Rs s1 S 0.20865
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.59516+0.00352693*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.59516+0.00352693*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=73.1298*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(1.28758*(sqrt(1+1.5533*max(V(cho),0))-1)+1e-09),1e9),1),-1))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(1.28758*(sqrt(1+1.5533*max(V(cho),0))-1)+1e-09),1e9),1),-1)/(1+5*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(1.28758*(sqrt(1+1.5533*max(V(cho),0))-1)+1e-09),1e9),1),-1)/1.28758)
+Cgs g1 s1 3.86971e-10
+Bgi giq 0 V=(0.308311)*(ln(1+exp(min((V(g1,s1)-4.59516)/(0.308311),200)))+max((V(g1,s1)-4.59516)/(0.308311)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0417413
+Cgi gii 0 2.39571e-10
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.00219202*V(d1,g1)-0.997808*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.012905
+Cgd gdi 0 7.74891e-10
+Fgd d1 g1 Vgd 1
+Rleak D S 6.56708e+07
+Bhi S dh I=1.6424*(sinh(max(min(V(S,dh)/(0.0258649*1.46849),10),-10))+11013.2*(V(S,dh)/(0.0258649*1.46849)-max(min(V(S,dh)/(0.0258649*1.46849),10),-10)))
+Dbj S D TK6A65W_bdj
+.model TK6A65W_bdj D(IS=1e-30 CJO=1.03014e-11 VJ=1 M=0)
+Db dh dbs TK6A65W_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 7.50839e-08
+Vcq qc 0 0
+Brr S D I=8.28278*I(Vcq)
+.model TK6A65W_bd D(IS=2.15064e-09 N=1.46849 RS=0.0288873 TT=0)
+Dbv S D TK6A65W_bdv
+.model TK6A65W_bdv D(IS=1e-30 N=10 RS=0.0288873 BV=650.298 IBV=0.01 NBV=1)
+.ends TK6A65W
+
+* TK6A80E: N-channel MOSFET, Toshiba
+* Fitted to 16 table values and 13 curves of its datasheet (curves: median 8 %, worst 50 % RMS)
+.subckt TK6A80E D G S params: TJ=25
+Rrg G g1 4
+Rd D d1 {1.23395*(1+0.0101506*(TJ-25)+2.62982e-05*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-3.93889+0.00497696*(TJ-25)+0.00419027*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-3.93889+0.00497696*(TJ-25)+0.00419027*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=1.95784*pow((TJ+273.15)/298.15,1)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(7.6964*(sqrt(1+0.259862*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(7.6964*(sqrt(1+0.259862*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333)/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(7.6964*(sqrt(1+0.259862*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333)/7.6964)
+Cgs g1 s1 1.35286e-09
+Bgi giq 0 V=(0.308311)*(ln(1+exp(min((V(g1,s1)-3.93889)/(0.308311),200)))+max((V(g1,s1)-3.93889)/(0.308311)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.004894
+Cgi gii 0 2.04332e-09
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.0203807*V(d1,g1)-0.979619*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0201718
+Cgd gdi 0 4.95742e-10
+Fgd d1 g1 Vgd 1
+Bhi S dh I=2.15203*(sinh(max(min(V(S,dh)/(0.0258649*1.21191),10),-10))+11013.2*(V(S,dh)/(0.0258649*1.21191)-max(min(V(S,dh)/(0.0258649*1.21191),10),-10)))
+Dbj S D TK6A80E_bdj
+.model TK6A80E_bdj D(IS=1e-30 CJO=9.98964e-11 VJ=1 M=0)
+Db dh dbs TK6A80E_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 5.12147e-07
+Vcq qc 0 0
+Brr S D I=2.74545*I(Vcq)
+.model TK6A80E_bd D(IS=1.53556e-10 N=1.21191 RS=0.00750269 TT=0)
+Dbv S D TK6A80E_bdv
+.model TK6A80E_bdv D(IS=1e-30 N=10 RS=0.00750269 BV=800 IBV=0.01 NBV=1)
+.ends TK6A80E
+
+* TK6P60W: N-channel MOSFET, Toshiba
+* Fitted to 15 table values and 12 curves of its datasheet (curves: median 5 %, worst 25 % RMS)
+.subckt TK6P60W D G S params: TJ=25
+Rrg G g1 7.5
+Rd D d1 0.472249
+Rs s1 S 0.00357372
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.39031+0.00392795*(TJ-25)+0.00358562*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.39031+0.00392795*(TJ-25)+0.00358562*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=14.8673*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),1.04624),-0.955804))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),1.04624),-0.955804)/(1+2.44951*max(V(cho),0))
+Cgs g1 s1 3.91238e-10
+Bgi giq 0 V=(0.308311)*(ln(1+exp(min((V(g1,s1)-4.39031)/(0.308311),200)))+max((V(g1,s1)-4.39031)/(0.308311)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0127332
+Cgi gii 0 7.85346e-10
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.00286772*V(d1,g1)-0.997132*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0167544
+Cgd gdi 0 5.96857e-10
+Fgd d1 g1 Vgd 1
+Rleak D S 1.44947e+08
+Bhi S dh I=3.18541*(sinh(max(min(V(S,dh)/(0.0258649*2.4605),10),-10))+11013.2*(V(S,dh)/(0.0258649*2.4605)-max(min(V(S,dh)/(0.0258649*2.4605),10),-10)))
+Dbj S D TK6P60W_bdj
+.model TK6P60W_bdj D(IS=1e-30 CJO=1.02884e-11 VJ=1 M=0)
+Db dh dbs TK6P60W_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 4.13976e-08
+Vcq qc 0 0
+Brr S D I=14.6134*I(Vcq)
+.model TK6P60W_bd D(IS=5.41301e-06 N=2.4605 RS=0.017929 TT=0)
+Dbv S D TK6P60W_bdv
+.model TK6P60W_bdv D(IS=1e-30 N=10 RS=0.017929 BV=600.298 IBV=0.01 NBV=1)
+.ends TK6P60W
+
+* TK6P65W: N-channel MOSFET, Toshiba
+* Fitted to 15 table values and 13 curves of its datasheet (curves: median 10 %, worst 21 % RMS)
+.subckt TK6P65W D G S params: TJ=25
+Rrg G g1 7.5
+Rd D d1 0.569221
+Rs s1 S 0.184449
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.56397+0.0035895*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.56397+0.0035895*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=61.2404*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(1.75289*(sqrt(1+1.14098*max(V(cho),0))-1)+1e-09),1e9),1),-1))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(1.75289*(sqrt(1+1.14098*max(V(cho),0))-1)+1e-09),1e9),1),-1)/(1+5*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(1.75289*(sqrt(1+1.14098*max(V(cho),0))-1)+1e-09),1e9),1),-1)/1.75289)
+Cgs g1 s1 3.87333e-10
+Bgi giq 0 V=(0.308311)*(ln(1+exp(min((V(g1,s1)-4.56397)/(0.308311),200)))+max((V(g1,s1)-4.56397)/(0.308311)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0477994
+Cgi gii 0 2.09208e-10
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.00215545*V(d1,g1)-0.997845*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.012688
+Cgd gdi 0 7.88148e-10
+Fgd d1 g1 Vgd 1
+Rleak D S 6.56708e+07
+Bhi S dh I=1.6424*(sinh(max(min(V(S,dh)/(0.0258649*1.46849),10),-10))+11013.2*(V(S,dh)/(0.0258649*1.46849)-max(min(V(S,dh)/(0.0258649*1.46849),10),-10)))
+Dbj S D TK6P65W_bdj
+.model TK6P65W_bdj D(IS=1e-30 CJO=1.03012e-11 VJ=1 M=0)
+Db dh dbs TK6P65W_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 7.50839e-08
+Vcq qc 0 0
+Brr S D I=8.28278*I(Vcq)
+.model TK6P65W_bd D(IS=2.15064e-09 N=1.46849 RS=0.0288873 TT=0)
+Dbv S D TK6P65W_bdv
+.model TK6P65W_bdv D(IS=1e-30 N=10 RS=0.0288873 BV=650.298 IBV=0.01 NBV=1)
+.ends TK6P65W
+
+* TK6Q60W: N-channel MOSFET, Toshiba
+* Fitted to 16 table values and 12 curves of its datasheet (curves: median 5 %, worst 24 % RMS)
+.subckt TK6Q60W D G S params: TJ=25
+Rrg G g1 7.5
+Rd D d1 0.482715
+Vs s1 S 0
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.24913+0.00388792*(TJ-25)+0.00232778*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.24913+0.00388792*(TJ-25)+0.00232778*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=7.7603*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),1.08138),-0.924746))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),1.08138),-0.924746)/(1+1.18026*max(V(cho),0))
+Cgs g1 s1 3.92696e-10
+Bgi giq 0 V=(0.308311)*(ln(1+exp(min((V(g1,s1)-4.24913)/(0.308311),200)))+max((V(g1,s1)-4.24913)/(0.308311)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0296344
+Cgi gii 0 3.37446e-10
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.00182757*V(d1,g1)-0.998172*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0106565
+Cgd gdi 0 9.38392e-10
+Fgd d1 g1 Vgd 1
+Rleak D S 1.34461e+08
+Bhi S dh I=3.08363*(sinh(max(min(V(S,dh)/(0.0258649*2.45845),10),-10))+11013.2*(V(S,dh)/(0.0258649*2.45845)-max(min(V(S,dh)/(0.0258649*2.45845),10),-10)))
+Dbj S D TK6Q60W_bdj
+.model TK6Q60W_bdj D(IS=1e-30 CJO=1.0285e-11 VJ=1 M=0)
+Db dh dbs TK6Q60W_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 4.13976e-08
+Vcq qc 0 0
+Brr S D I=14.6134*I(Vcq)
+.model TK6Q60W_bd D(IS=5.43436e-06 N=2.45845 RS=0.0178155 TT=0)
+Dbv S D TK6Q60W_bdv
+.model TK6Q60W_bdv D(IS=1e-30 N=10 RS=0.0178155 BV=600.298 IBV=0.01 NBV=1)
+.ends TK6Q60W
+
+* TK6Q65W: N-channel MOSFET, Toshiba
+* Fitted to 16 table values and 13 curves of its datasheet (curves: median 9 %, worst 23 % RMS)
+.subckt TK6Q65W D G S params: TJ=25
+Rrg G g1 7.5
+Rd D d1 0.643356
+Rs s1 S 0.00407204
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.37314+0.00426655*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.37314+0.00426655*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=17.4913*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(5.44546*(sqrt(1+0.367278*max(V(cho),0))-1)+1e-09),1e9),1.65),-0.606061))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(5.44546*(sqrt(1+0.367278*max(V(cho),0))-1)+1e-09),1e9),1.65),-0.606061)/(1+3.00672*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(5.44546*(sqrt(1+0.367278*max(V(cho),0))-1)+1e-09),1e9),1.65),-0.606061)/5.44546)
+Cgs g1 s1 3.84294e-10
+Bgi giq 0 V=(0.308311)*(ln(1+exp(min((V(g1,s1)-4.37314)/(0.308311),200)))+max((V(g1,s1)-4.37314)/(0.308311)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.00195198*V(d1,g1)-0.998048*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0114761
+Cgd gdi 0 8.71378e-10
+Fgd d1 g1 Vgd 1
+Rleak D S 6.56839e+07
+Bhi S dh I=1.7718*(sinh(max(min(V(S,dh)/(0.0258649*1.52674),10),-10))+11013.2*(V(S,dh)/(0.0258649*1.52674)-max(min(V(S,dh)/(0.0258649*1.52674),10),-10)))
+Dbj S D TK6Q65W_bdj
+.model TK6Q65W_bdj D(IS=1e-30 CJO=1.02991e-11 VJ=1 M=0)
+Db dh dbs TK6Q65W_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 7.50839e-08
+Vcq qc 0 0
+Brr S D I=8.28278*I(Vcq)
+.model TK6Q65W_bd D(IS=4.11671e-09 N=1.52674 RS=0.0281573 TT=0)
+Dbv S D TK6Q65W_bdv
+.model TK6Q65W_bdv D(IS=1e-30 N=10 RS=0.0281573 BV=650.298 IBV=0.01 NBV=1)
+.ends TK6Q65W
+
+* TK6R4E10PL: N-channel MOSFET, Toshiba
+* Fitted to 19 table values and 1 curves of its datasheet (curves: median 3 %, worst 3 % RMS)
+.subckt TK6R4E10PL D G S params: TJ=25
+Rrg G g1 2.4
+Rd D d1 0.00490961
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.16202+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.16202+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=216.385*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 3.49121e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-2.16202)/(0.0513851),200)))+max((V(g1,s1)-2.16202)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.00697963*V(d1,g1)-0.99302*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00224251
+Cgd gdi 0 4.45928e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 1.0101e+07
+Dbj S D TK6R4E10PL_bdj
+.model TK6R4E10PL_bdj D(IS=1e-30 CJO=2.64494e-09 VJ=8.6105 M=0.879611)
+Db S dbs TK6R4E10PL_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 1.17346e-08
+Vcq qc 0 0
+Brr S D I=2.57172*I(Vcq)
+.model TK6R4E10PL_bd D(IS=3.08917e-24 N=0.993337 TT=0)
+Dbv S D TK6R4E10PL_bdv
+.model TK6R4E10PL_bdv D(IS=1e-30 N=10 BV=100.298 IBV=0.01 NBV=1)
+.ends TK6R4E10PL
+
+* TK6R7A10PL: N-channel MOSFET, Toshiba
+* Fitted to 19 table values of its datasheet
+.subckt TK6R7A10PL D G S params: TJ=25
+Rrg G g1 2.4
+Rd D d1 0.00506756
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.1602+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.1602+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=201.915*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 3.51387e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-2.1602)/(0.0513851),200)))+max((V(g1,s1)-2.1602)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.00699509*V(d1,g1)-0.993005*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00224636
+Cgd gdi 0 4.45165e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 1.0101e+07
+Dbj S D TK6R7A10PL_bdj
+.model TK6R7A10PL_bdj D(IS=1e-30 CJO=4.8886e-10 VJ=1 M=0)
+Db S dbs TK6R7A10PL_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 1.17346e-08
+Vcq qc 0 0
+Brr S D I=2.59883*I(Vcq)
+.model TK6R7A10PL_bd D(IS=2.47133e-24 N=0.993337 TT=0)
+Dbv S D TK6R7A10PL_bdv
+.model TK6R7A10PL_bdv D(IS=1e-30 N=10 BV=100.298 IBV=0.01 NBV=1)
+.ends TK6R7A10PL
+
+* TK6R7P06PL: N-channel MOSFET, Toshiba
+* Fitted to 18 table values of its datasheet
+.subckt TK6R7P06PL D G S params: TJ=25
+Rrg G g1 2
+Rd D d1 0.0039434
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.16015+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.16015+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=120.909*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 2.02802e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-2.16015)/(0.0513851),200)))+max((V(g1,s1)-2.16015)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.0375041*V(d1,g1)-0.962496*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00772859
+Cgd gdi 0 1.2939e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 6.06061e+06
+Dbj S D TK6R7P06PL_bdj
+.model TK6R7P06PL_bdj D(IS=1e-30 CJO=3.01474e-10 VJ=1 M=0)
+Db S dbs TK6R7P06PL_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 8.18014e-09
+Vcq qc 0 0
+Brr S D I=1.91877*I(Vcq)
+.model TK6R7P06PL_bd D(IS=2.03002e-24 N=0.993337 TT=0)
+Dbv S D TK6R7P06PL_bdv
+.model TK6R7P06PL_bdv D(IS=1e-30 N=10 BV=60.2978 IBV=0.01 NBV=1)
+.ends TK6R7P06PL
+
+* TK72A08N1: N-channel MOSFET, Toshiba
+* Fitted to 17 table values and 18 curves of its datasheet (curves: median 9 %, worst 20 % RMS)
+.subckt TK72A08N1 D G S params: TJ=25
+Rrg G g1 3.2
+Rd D d1 0.00334641
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.27477+0.05*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.27477+0.05*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=523.865*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.341745*(sqrt(1+5.85232*max(V(cho),0))-1)+1e-09),1e9),1),-1))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(0.341745*(sqrt(1+5.85232*max(V(cho),0))-1)+1e-09),1e9),1),-1)/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.341745*(sqrt(1+5.85232*max(V(cho),0))-1)+1e-09),1e9),1),-1)/0.341745)
+Cgs g1 s1 7.79084e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-4.27477)/(0.0513851),200)))+max((V(g1,s1)-4.27477)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=1*V(d1,g1)-2.69391e-08*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.269391
+Cgd gdi 0 3.71207e-11
+Fgd d1 g1 Vgd 1
+Dbj S D TK72A08N1_bdj
+.model TK72A08N1_bdj D(IS=1e-30 CJO=1.26288e-09 VJ=1 M=0)
+Db S dbs TK72A08N1_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 2.09044e-08
+Vcq qc 0 0
+Brr S D I=1.80448*I(Vcq)
+.model TK72A08N1_bd D(IS=3.7422e-19 N=0.993337 TT=0)
+Dbv S D TK72A08N1_bdv
+.model TK72A08N1_bdv D(IS=1e-30 N=10 BV=80.2978 IBV=0.01 NBV=1)
+.ends TK72A08N1
+
+* TK72A12N1: N-channel MOSFET, Toshiba
+* Fitted to 17 table values and 2 curves of its datasheet (curves: median 3 %, worst 5 % RMS)
+.subckt TK72A12N1 D G S params: TJ=25
+Rrg G g1 2.4
+Vd D d1 0
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-3.09801+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-3.09801+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=39.5379*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 7.8973e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-3.09801)/(0.0513851),200)))+max((V(g1,s1)-3.09801)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.00311541*V(d1,g1)-0.996885*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00102635
+Cgd gdi 0 9.74327e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 1.21212e+07
+Dbj S D TK72A12N1_bdj
+.model TK72A12N1_bdj D(IS=1e-30 CJO=1.16965e-09 VJ=1 M=0)
+Db S dbs TK72A12N1_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 3.14188e-08
+Vcq qc 0 0
+Brr S D I=1.62227*I(Vcq)
+.model TK72A12N1_bd D(IS=3.7422e-19 N=0.993337 TT=0)
+Dbv S D TK72A12N1_bdv
+.model TK72A12N1_bdv D(IS=1e-30 N=10 BV=120.298 IBV=0.01 NBV=1)
+.ends TK72A12N1
+
+* TK72E08N1: N-channel MOSFET, Toshiba
+* Fitted to 17 table values and 3 curves of its datasheet (curves: median 6 %, worst 10 % RMS)
+.subckt TK72E08N1 D G S params: TJ=25
+Rrg G g1 3.2
+Vd D d1 0
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-3.09877+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-3.09877+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=40.6391*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 5.26654e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-3.09877)/(0.0513851),200)))+max((V(g1,s1)-3.09877)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.0067034*V(d1,g1)-0.993297*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0017356
+Cgd gdi 0 5.76168e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 8.08081e+06
+Dbj S D TK72E08N1_bdj
+.model TK72E08N1_bdj D(IS=1e-30 CJO=5.16912e-09 VJ=18.6087 M=1.22355)
+Db S dbs TK72E08N1_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 2.09044e-08
+Vcq qc 0 0
+Brr S D I=1.80448*I(Vcq)
+.model TK72E08N1_bd D(IS=3.7422e-19 N=0.993337 TT=0)
+Dbv S D TK72E08N1_bdv
+.model TK72E08N1_bdv D(IS=1e-30 N=10 BV=80.2978 IBV=0.01 NBV=1)
+.ends TK72E08N1
+
+* TK72E12N1: N-channel MOSFET, Toshiba
+* Fitted to 17 table values and 1 curves of its datasheet (curves: median 1 %, worst 1 % RMS)
+.subckt TK72E12N1 D G S params: TJ=25
+Rrg G g1 2.4
+Vd D d1 0
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-3.09756+0.00649609*(TJ-25)+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-3.09756+0.00649609*(TJ-25)+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=40.6319*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 7.91519e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-3.09756)/(0.0513851),200)))+max((V(g1,s1)-3.09756)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.00311642*V(d1,g1)-0.996884*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00102662
+Cgd gdi 0 9.74072e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 1.21212e+07
+Dbj S D TK72E12N1_bdj
+.model TK72E12N1_bdj D(IS=1e-30 CJO=1.16964e-09 VJ=1 M=0)
+Db S dbs TK72E12N1_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 3.14188e-08
+Vcq qc 0 0
+Brr S D I=1.62227*I(Vcq)
+.model TK72E12N1_bd D(IS=3.7422e-19 N=0.993337 TT=0)
+Dbv S D TK72E12N1_bdv
+.model TK72E12N1_bdv D(IS=1e-30 N=10 BV=120.298 IBV=0.01 NBV=1)
+.ends TK72E12N1
+
+* TK750A60F: N-channel MOSFET, Toshiba
+* Fitted to 16 table values and 12 curves of its datasheet (curves: median 16 %, worst 42 % RMS)
+.subckt TK750A60F D G S params: TJ=25
+Rrg G g1 5.4
+Rd D d1 0.53529
+Vs s1 S 0
+Bcho cho 0 V=(0.000305682*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-3.05003+0.0125692*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.000305682*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-3.05003+0.0125692*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.000305682*(TJ+273.15))-200,0))
+Bch d1 s1 I=1.65735*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2.32267),-0.430538))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2.32267),-0.430538)
+Cgs g1 s1 1.05587e-09
+Bgi giq 0 V=(0.0911391)*(ln(1+exp(min((V(g1,s1)-3.05003)/(0.0911391),200)))+max((V(g1,s1)-3.05003)/(0.0911391)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.00326854*V(d1,g1)-0.996731*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00366545
+Cgd gdi 0 2.72818e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 6.09998e+07
+Bhi S dh I=10.2065*(sinh(max(min(V(S,dh)/(0.0258649*1.6585),10),-10))+11013.2*(V(S,dh)/(0.0258649*1.6585)-max(min(V(S,dh)/(0.0258649*1.6585),10),-10)))
+Dbj S D TK750A60F_bdj
+.model TK750A60F_bdj D(IS=1e-30 CJO=3.10828e-11 VJ=1 M=0)
+Db dh dbs TK750A60F_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 2.55213e-07
+Vcq qc 0 0
+Brr S D I=1.75214*I(Vcq)
+.model TK750A60F_bd D(IS=6.39027e-08 N=1.6585 RS=0.00789533 TT=0)
+Dbv S D TK750A60F_bdv
+.model TK750A60F_bdv D(IS=1e-30 N=10 RS=0.00789533 BV=600.298 IBV=0.01 NBV=1)
+.ends TK750A60F
+
+* TK7A60W: N-channel MOSFET, Toshiba
+* Fitted to 16 table values and 11 curves of its datasheet (curves: median 6 %, worst 16 % RMS)
+.subckt TK7A60W D G S params: TJ=25
+Rrg G g1 7
+Rd D d1 0.332707
+Vs s1 S 0
+Bcho cho 0 V=(0.00102202*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.16568+0.00375965*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.00102202*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.16568+0.00375965*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.00102202*(TJ+273.15))-200,0))
+Bch d1 s1 I=6.69846*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),1),-1))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),1),-1)/(1+0.810302*max(V(cho),0))
+Cgs g1 s1 4.71679e-10
+Bgi giq 0 V=(0.304715)*(ln(1+exp(min((V(g1,s1)-4.16568)/(0.304715),200)))+max((V(g1,s1)-4.16568)/(0.304715)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.00107499*V(d1,g1)-0.998925*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00626909
+Cgd gdi 0 1.59513e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 1.15039e+08
+Bhi S dh I=2.94242*(sinh(max(min(V(S,dh)/(0.0258649*2.39343),10),-10))+11013.2*(V(S,dh)/(0.0258649*2.39343)-max(min(V(S,dh)/(0.0258649*2.39343),10),-10)))
+Dbj S D TK7A60W_bdj
+.model TK7A60W_bdj D(IS=1e-30 CJO=1.12853e-11 VJ=1 M=0)
+Db dh dbs TK7A60W_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 4.55765e-08
+Vcq qc 0 0
+Brr S D I=12.6309*I(Vcq)
+.model TK7A60W_bd D(IS=4.68439e-06 N=2.39343 RS=0.0145054 TT=0)
+Dbv S D TK7A60W_bdv
+.model TK7A60W_bdv D(IS=1e-30 N=10 RS=0.0145054 BV=600.298 IBV=0.01 NBV=1)
+.ends TK7A60W
+
+* TK7A60W5: N-channel MOSFET, Toshiba
+* Fitted to 16 table values and 9 curves of its datasheet (curves: median 8 %, worst 39 % RMS)
+.subckt TK7A60W5 D G S params: TJ=25
+Rrg G g1 7
+Rd D d1 0.243545
+Vs s1 S 0
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.63584+0.0102144*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.63584+0.0102144*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=1.10881*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(14.8424*(sqrt(1+0.134749*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(14.8424*(sqrt(1+0.134749*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333)/(1+0.0904142*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(14.8424*(sqrt(1+0.134749*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333)/14.8424)
+Cgs g1 s1 4.77392e-10
+Bgi giq 0 V=(0.308311)*(ln(1+exp(min((V(g1,s1)-4.63584)/(0.308311),200)))+max((V(g1,s1)-4.63584)/(0.308311)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.000903601*V(d1,g1)-0.999096*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00530627
+Cgd gdi 0 1.88456e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 6.06061e+06
+Dbj S D TK7A60W5_bdj
+.model TK7A60W5_bdj D(IS=1e-30 CJO=1.12971e-11 VJ=1 M=0)
+Db S dbs TK7A60W5_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 1.38019e-09
+Vcq qc 0 0
+Brr S D I=100*I(Vcq)
+.model TK7A60W5_bd D(IS=1.2857e-28 N=0.993337 TT=0)
+Dbv S D TK7A60W5_bdv
+.model TK7A60W5_bdv D(IS=1e-30 N=10 BV=600.238 IBV=0.01 NBV=1)
+.ends TK7A60W5
+
+* TK7A65W: N-channel MOSFET, Toshiba
+* Fitted to 16 table values and 22 curves of its datasheet (curves: median 7 %, worst 25 % RMS)
+.subckt TK7A65W D G S params: TJ=25
+Rrg G g1 7
+Rd D d1 0.527338
+Vs s1 S 0
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.37096+0.00754434*(TJ-25)+0.00317713*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.37096+0.00754434*(TJ-25)+0.00317713*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=5.7343*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(3.3979*(sqrt(1+0.588598*max(V(cho),0))-1)+1e-09),1e9),1.64449),-0.608092))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(3.3979*(sqrt(1+0.588598*max(V(cho),0))-1)+1e-09),1e9),1.64449),-0.608092)/(1+0.376665*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(3.3979*(sqrt(1+0.588598*max(V(cho),0))-1)+1e-09),1e9),1.64449),-0.608092)/3.3979)
+Cgs g1 s1 4.89958e-10
+Bgi giq 0 V=(0.308311)*(ln(1+exp(min((V(g1,s1)-4.37096)/(0.308311),200)))+max((V(g1,s1)-4.37096)/(0.308311)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.110185
+Cgi gii 0 9.07563e-11
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.00152409*V(d1,g1)-0.998476*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00895418
+Cgd gdi 0 1.1168e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 6.62677e+07
+Bhi S dh I=2.5096*(sinh(max(min(V(S,dh)/(0.0258649*1.50833),10),-10))+11013.2*(V(S,dh)/(0.0258649*1.50833)-max(min(V(S,dh)/(0.0258649*1.50833),10),-10)))
+Dbj S D TK7A65W_bdj
+.model TK7A65W_bdj D(IS=1e-30 CJO=1.12979e-11 VJ=1 M=0)
+Db dh dbs TK7A65W_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 6.14991e-09
+Vcq qc 0 0
+Brr S D I=100*I(Vcq)
+.model TK7A65W_bd D(IS=4.3986e-09 N=1.50833 RS=0.020593 TT=0)
+Dbv S D TK7A65W_bdv
+.model TK7A65W_bdv D(IS=1e-30 N=10 RS=0.020593 BV=650.298 IBV=0.01 NBV=1)
+.ends TK7A65W
+
+* TK7A80W: N-channel MOSFET, Toshiba
+* Fitted to 16 table values and 3 curves of its datasheet (curves: median 15 %, worst 30 % RMS)
+.subckt TK7A80W D G S params: TJ=25
+Rrg G g1 30
+Rd D d1 0.371534
+Vs s1 S 0
+Bcho cho 0 V=(0.000591147*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.0433+0*abs(V(d1,s1)))/(0.000591147*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.0433+0*abs(V(d1,s1)))/(0.000591147*(TJ+273.15))-200,0))
+Bch d1 s1 I=14.0256*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)/(1+5*max(V(cho),0))
+Cgs g1 s1 6.09145e-10
+Bgi giq 0 V=(0.17625)*(ln(1+exp(min((V(g1,s1)-4.0433)/(0.17625),200)))+max((V(g1,s1)-4.0433)/(0.17625)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.00132323*V(d1,g1)-0.998677*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0110653
+Cgd gdi 0 9.03726e-10
+Fgd d1 g1 Vgd 1
+Rleak D S 8.08081e+07
+Dbj S D TK7A80W_bdj
+.model TK7A80W_bdj D(IS=1e-30 CJO=1.88042e-11 VJ=1 M=0)
+Db S dbs TK7A80W_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 8.49145e-08
+Vcq qc 0 0
+Brr S D I=11.5495*I(Vcq)
+.model TK7A80W_bd D(IS=1.19387e-28 N=0.993337 TT=0)
+Dbv S D TK7A80W_bdv
+.model TK7A80W_bdv D(IS=1e-30 N=10 BV=800.298 IBV=0.01 NBV=1)
+.ends TK7A80W
+
+* TK7A90E: N-channel MOSFET, Toshiba
+* Fitted to 16 table values and 9 curves of its datasheet (curves: median 6 %, worst 10 % RMS)
+.subckt TK7A90E D G S params: TJ=25
+Rrg G g1 4
+Rd D d1 1.50718
+Vs s1 S 0
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.27163+0.00915972*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.27163+0.00915972*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=2.66566*pow((TJ+273.15)/298.15,0.0319871)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(7.0173*(sqrt(1+0.28501*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(7.0173*(sqrt(1+0.28501*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333)/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(7.0173*(sqrt(1+0.28501*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333)/7.0173)
+Cgs g1 s1 1.35408e-09
+Bgi giq 0 V=(0.308311)*(ln(1+exp(min((V(g1,s1)-4.27163)/(0.308311),200)))+max((V(g1,s1)-4.27163)/(0.308311)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.244905
+Cgi gii 0 4.08321e-11
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.0054559*V(d1,g1)-0.994544*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00541869
+Cgd gdi 0 1.84547e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 7.20139e+07
+Bhi S dh I=4.21488*(sinh(max(min(V(S,dh)/(0.0258649*1.38026),10),-10))+11013.2*(V(S,dh)/(0.0258649*1.38026)-max(min(V(S,dh)/(0.0258649*1.38026),10),-10)))
+Dbj S D TK7A90E_bdj
+.model TK7A90E_bdj D(IS=1e-30 CJO=9.99313e-11 VJ=1 M=0)
+Db dh dbs TK7A90E_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 5.12147e-07
+Vcq qc 0 0
+Brr S D I=2.37392*I(Vcq)
+.model TK7A90E_bd D(IS=1.9353e-09 N=1.38026 RS=0.00807099 TT=0)
+Dbv S D TK7A90E_bdv
+.model TK7A90E_bdv D(IS=1e-30 N=10 RS=0.00807099 BV=900 IBV=0.01 NBV=1)
+.ends TK7A90E
+
+* TK7E80W: N-channel MOSFET, Toshiba
+* Fitted to 16 table values and 2 curves of its datasheet (curves: median 23 %, worst 30 % RMS)
+.subckt TK7E80W D G S params: TJ=25
+Rrg G g1 30
+Rd D d1 0.371534
+Vs s1 S 0
+Bcho cho 0 V=(0.000591147*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.0433+0*abs(V(d1,s1)))/(0.000591147*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.0433+0*abs(V(d1,s1)))/(0.000591147*(TJ+273.15))-200,0))
+Bch d1 s1 I=14.0256*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)/(1+5*max(V(cho),0))
+Cgs g1 s1 6.09145e-10
+Bgi giq 0 V=(0.17625)*(ln(1+exp(min((V(g1,s1)-4.0433)/(0.17625),200)))+max((V(g1,s1)-4.0433)/(0.17625)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.00132323*V(d1,g1)-0.998677*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0110653
+Cgd gdi 0 9.03726e-10
+Fgd d1 g1 Vgd 1
+Rleak D S 8.08081e+07
+Dbj S D TK7E80W_bdj
+.model TK7E80W_bdj D(IS=1e-30 CJO=1.88042e-11 VJ=1 M=0)
+Db S dbs TK7E80W_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 8.49145e-08
+Vcq qc 0 0
+Brr S D I=11.5495*I(Vcq)
+.model TK7E80W_bd D(IS=1.19387e-28 N=0.993337 TT=0)
+Dbv S D TK7E80W_bdv
+.model TK7E80W_bdv D(IS=1e-30 N=10 BV=800.298 IBV=0.01 NBV=1)
+.ends TK7E80W
+
+* TK7J90E: N-channel MOSFET, Toshiba
+* Fitted to 16 table values and 10 curves of its datasheet (curves: median 5 %, worst 10 % RMS)
+.subckt TK7J90E D G S params: TJ=25
+Rrg G g1 4
+Rd D d1 1.50717
+Vs s1 S 0
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.2716+0.00915974*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.2716+0.00915974*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=2.6653*pow((TJ+273.15)/298.15,0.0319712)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(7.02122*(sqrt(1+0.284851*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(7.02122*(sqrt(1+0.284851*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333)/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(7.02122*(sqrt(1+0.284851*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333)/7.02122)
+Cgs g1 s1 1.35408e-09
+Bgi giq 0 V=(0.308311)*(ln(1+exp(min((V(g1,s1)-4.2716)/(0.308311),200)))+max((V(g1,s1)-4.2716)/(0.308311)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.244981
+Cgi gii 0 4.08196e-11
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.00545575*V(d1,g1)-0.994544*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00541852
+Cgd gdi 0 1.84552e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 7.20139e+07
+Bhi S dh I=4.21488*(sinh(max(min(V(S,dh)/(0.0258649*1.38026),10),-10))+11013.2*(V(S,dh)/(0.0258649*1.38026)-max(min(V(S,dh)/(0.0258649*1.38026),10),-10)))
+Dbj S D TK7J90E_bdj
+.model TK7J90E_bdj D(IS=1e-30 CJO=9.99313e-11 VJ=1 M=0)
+Db dh dbs TK7J90E_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 5.12147e-07
+Vcq qc 0 0
+Brr S D I=2.37392*I(Vcq)
+.model TK7J90E_bd D(IS=1.9353e-09 N=1.38026 RS=0.00807099 TT=0)
+Dbv S D TK7J90E_bdv
+.model TK7J90E_bdv D(IS=1e-30 N=10 RS=0.00807099 BV=900 IBV=0.01 NBV=1)
+.ends TK7J90E
+
+* TK7P60W: N-channel MOSFET, Toshiba
+* Fitted to 15 table values and 10 curves of its datasheet (curves: median 5 %, worst 16 % RMS)
+.subckt TK7P60W D G S params: TJ=25
+Rrg G g1 7
+Rd D d1 0.332707
+Vs s1 S 0
+Bcho cho 0 V=(0.00102202*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.16568+0.00375965*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.00102202*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.16568+0.00375965*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.00102202*(TJ+273.15))-200,0))
+Bch d1 s1 I=6.69846*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),1),-1))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),1),-1)/(1+0.810302*max(V(cho),0))
+Cgs g1 s1 4.71679e-10
+Bgi giq 0 V=(0.304715)*(ln(1+exp(min((V(g1,s1)-4.16568)/(0.304715),200)))+max((V(g1,s1)-4.16568)/(0.304715)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.00107499*V(d1,g1)-0.998925*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00626909
+Cgd gdi 0 1.59513e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 1.15039e+08
+Bhi S dh I=2.94242*(sinh(max(min(V(S,dh)/(0.0258649*2.39343),10),-10))+11013.2*(V(S,dh)/(0.0258649*2.39343)-max(min(V(S,dh)/(0.0258649*2.39343),10),-10)))
+Dbj S D TK7P60W_bdj
+.model TK7P60W_bdj D(IS=1e-30 CJO=1.12853e-11 VJ=1 M=0)
+Db dh dbs TK7P60W_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 4.55765e-08
+Vcq qc 0 0
+Brr S D I=12.6309*I(Vcq)
+.model TK7P60W_bd D(IS=4.68439e-06 N=2.39343 RS=0.0145054 TT=0)
+Dbv S D TK7P60W_bdv
+.model TK7P60W_bdv D(IS=1e-30 N=10 RS=0.0145054 BV=600.298 IBV=0.01 NBV=1)
+.ends TK7P60W
+
+* TK7P60W5: N-channel MOSFET, Toshiba
+* Fitted to 15 table values and 8 curves of its datasheet (curves: median 9 %, worst 39 % RMS)
+.subckt TK7P60W5 D G S params: TJ=25
+Rrg G g1 7
+Rd D d1 0.243579
+Vs s1 S 0
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.63582+0.0102143*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.63582+0.0102143*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=1.10875*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(14.834*(sqrt(1+0.134825*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(14.834*(sqrt(1+0.134825*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333)/(1+0.0903657*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(14.834*(sqrt(1+0.134825*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333)/14.834)
+Cgs g1 s1 4.77392e-10
+Bgi giq 0 V=(0.308311)*(ln(1+exp(min((V(g1,s1)-4.63582)/(0.308311),200)))+max((V(g1,s1)-4.63582)/(0.308311)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.000903644*V(d1,g1)-0.999096*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00530652
+Cgd gdi 0 1.88447e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 6.06061e+06
+Dbj S D TK7P60W5_bdj
+.model TK7P60W5_bdj D(IS=1e-30 CJO=1.12971e-11 VJ=1 M=0)
+Db S dbs TK7P60W5_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 1.38019e-09
+Vcq qc 0 0
+Brr S D I=100*I(Vcq)
+.model TK7P60W5_bd D(IS=1.2857e-28 N=0.993337 TT=0)
+Dbv S D TK7P60W5_bdv
+.model TK7P60W5_bdv D(IS=1e-30 N=10 BV=600.238 IBV=0.01 NBV=1)
+.ends TK7P60W5
+
+* TK7P65W: N-channel MOSFET, Toshiba
+* Fitted to 15 table values and 21 curves of its datasheet (curves: median 7 %, worst 25 % RMS)
+.subckt TK7P65W D G S params: TJ=25
+Rrg G g1 7
+Rd D d1 0.547124
+Vs s1 S 0
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.37062+0.00754294*(TJ-25)+0.00315217*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.37062+0.00754294*(TJ-25)+0.00315217*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=5.72992*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(3.41662*(sqrt(1+0.585374*max(V(cho),0))-1)+1e-09),1e9),1.63795),-0.61052))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(3.41662*(sqrt(1+0.585374*max(V(cho),0))-1)+1e-09),1e9),1.63795),-0.61052)/(1+0.377431*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(3.41662*(sqrt(1+0.585374*max(V(cho),0))-1)+1e-09),1e9),1.63795),-0.61052)/3.41662)
+Cgs g1 s1 4.89944e-10
+Bgi giq 0 V=(0.308311)*(ln(1+exp(min((V(g1,s1)-4.37062)/(0.308311),200)))+max((V(g1,s1)-4.37062)/(0.308311)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.113901
+Cgi gii 0 8.77957e-11
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.00152036*V(d1,g1)-0.99848*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0089324
+Cgd gdi 0 1.11952e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 6.62099e+07
+Bhi S dh I=2.5096*(sinh(max(min(V(S,dh)/(0.0258649*1.50833),10),-10))+11013.2*(V(S,dh)/(0.0258649*1.50833)-max(min(V(S,dh)/(0.0258649*1.50833),10),-10)))
+Dbj S D TK7P65W_bdj
+.model TK7P65W_bdj D(IS=1e-30 CJO=1.12979e-11 VJ=1 M=0)
+Db dh dbs TK7P65W_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 6.14991e-09
+Vcq qc 0 0
+Brr S D I=100*I(Vcq)
+.model TK7P65W_bd D(IS=4.3986e-09 N=1.50833 RS=0.020593 TT=0)
+Dbv S D TK7P65W_bdv
+.model TK7P65W_bdv D(IS=1e-30 N=10 RS=0.020593 BV=650.298 IBV=0.01 NBV=1)
+.ends TK7P65W
+
+* TK7Q60W: N-channel MOSFET, Toshiba
+* Fitted to 16 table values and 10 curves of its datasheet (curves: median 6 %, worst 15 % RMS)
+.subckt TK7Q60W D G S params: TJ=25
+Rrg G g1 7
+Rd D d1 0.334062
+Vs s1 S 0
+Bcho cho 0 V=(0.00102903*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.18016+0.00368701*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.00102903*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.18016+0.00368701*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.00102903*(TJ+273.15))-200,0))
+Bch d1 s1 I=6.98744*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),1.0173),-0.982991))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),1.0173),-0.982991)/(1+0.850481*max(V(cho),0))
+Cgs g1 s1 4.7175e-10
+Bgi giq 0 V=(0.306805)*(ln(1+exp(min((V(g1,s1)-4.18016)/(0.306805),200)))+max((V(g1,s1)-4.18016)/(0.306805)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.00107781*V(d1,g1)-0.998922*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00628559
+Cgd gdi 0 1.59094e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 2.19983e+08
+Bhi S dh I=3.34457*(sinh(max(min(V(S,dh)/(0.0258649*2.48278),10),-10))+11013.2*(V(S,dh)/(0.0258649*2.48278)-max(min(V(S,dh)/(0.0258649*2.48278),10),-10)))
+Dbj S D TK7Q60W_bdj
+.model TK7Q60W_bdj D(IS=1e-30 CJO=1.12853e-11 VJ=1 M=0)
+Db dh dbs TK7Q60W_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 4.55765e-08
+Vcq qc 0 0
+Brr S D I=12.6309*I(Vcq)
+.model TK7Q60W_bd D(IS=7.17251e-06 N=2.48278 RS=0.0141174 TT=0)
+Dbv S D TK7Q60W_bdv
+.model TK7Q60W_bdv D(IS=1e-30 N=10 RS=0.0141174 BV=600.298 IBV=0.01 NBV=1)
+.ends TK7Q60W
+
+* TK7Q65W: N-channel MOSFET, Toshiba
+* Fitted to 16 table values and 21 curves of its datasheet (curves: median 7 %, worst 25 % RMS)
+.subckt TK7Q65W D G S params: TJ=25
+Rrg G g1 7
+Rd D d1 0.547083
+Vs s1 S 0
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.37235+0.00754985*(TJ-25)+0.0031171*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.37235+0.00754985*(TJ-25)+0.0031171*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=5.76205*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(3.40886*(sqrt(1+0.586707*max(V(cho),0))-1)+1e-09),1e9),1.63395),-0.612014))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(3.40886*(sqrt(1+0.586707*max(V(cho),0))-1)+1e-09),1e9),1.63395),-0.612014)/(1+0.380425*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(3.40886*(sqrt(1+0.586707*max(V(cho),0))-1)+1e-09),1e9),1.63395),-0.612014)/3.40886)
+Cgs g1 s1 4.89933e-10
+Bgi giq 0 V=(0.308311)*(ln(1+exp(min((V(g1,s1)-4.37235)/(0.308311),200)))+max((V(g1,s1)-4.37235)/(0.308311)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.119928
+Cgi gii 0 8.33833e-11
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.00151686*V(d1,g1)-0.998483*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00891195
+Cgd gdi 0 1.12209e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 6.61169e+07
+Bhi S dh I=2.21365*(sinh(max(min(V(S,dh)/(0.0258649*1.43598),10),-10))+11013.2*(V(S,dh)/(0.0258649*1.43598)-max(min(V(S,dh)/(0.0258649*1.43598),10),-10)))
+Dbj S D TK7Q65W_bdj
+.model TK7Q65W_bdj D(IS=1e-30 CJO=1.12979e-11 VJ=1 M=0)
+Db dh dbs TK7Q65W_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 6.14991e-09
+Vcq qc 0 0
+Brr S D I=100*I(Vcq)
+.model TK7Q65W_bd D(IS=1.73398e-09 N=1.43598 RS=0.0210481 TT=0)
+Dbv S D TK7Q65W_bdv
+.model TK7Q65W_bdv D(IS=1e-30 N=10 RS=0.0210481 BV=650.298 IBV=0.01 NBV=1)
+.ends TK7Q65W
+
+* TK7R2E10PL: N-channel MOSFET, Toshiba
+* Fitted to 19 table values and 12 curves of its datasheet (curves: median 13 %, worst 32 % RMS)
+.subckt TK7R2E10PL D G S params: TJ=25
+Rrg G g1 1.8
+Rd D d1 0.00547474
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.27752+0.006473*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.27752+0.006473*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=222.831*pow((TJ+273.15)/298.15,-1.07925)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.261131*(sqrt(1+7.659*max(V(cho),0))-1)+1e-09),1e9),7.43096),-0.134572))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(0.261131*(sqrt(1+7.659*max(V(cho),0))-1)+1e-09),1e9),7.43096),-0.134572)/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.261131*(sqrt(1+7.659*max(V(cho),0))-1)+1e-09),1e9),7.43096),-0.134572)/0.261131)
+Cgs g1 s1 2.84882e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-2.27752)/(0.0513851),200)))+max((V(g1,s1)-2.27752)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.019651
+Cgi gii 0 5.08881e-10
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.936084*(min(V(d1,g1),0)+-13.2759*(pow(1+max(V(d1,g1),0)/13.2759,-1)-1))-0.0639163*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0163691
+Cgd gdi 0 6.10907e-10
+Fgd d1 g1 Vgd 1
+Rleak D S 1.0101e+07
+Dbj S D TK7R2E10PL_bdj
+.model TK7R2E10PL_bdj D(IS=1e-30 CJO=1.79202e-09 VJ=6.78895 M=0.677603)
+Db S dbs TK7R2E10PL_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 1.25616e-08
+Vcq qc 0 0
+Brr S D I=2.1252*I(Vcq)
+.model TK7R2E10PL_bd D(IS=2.64786e-24 N=0.993337 TT=0)
+Dbv S D TK7R2E10PL_bdv
+.model TK7R2E10PL_bdv D(IS=1e-30 N=10 BV=100.298 IBV=0.01 NBV=1)
+.ends TK7R2E10PL
+
+* TK7R4A10PL: N-channel MOSFET, Toshiba
+* Fitted to 19 table values and 5 curves of its datasheet (curves: median 18 %, worst 21 % RMS)
+.subckt TK7R4A10PL D G S params: TJ=25
+Rrg G g1 1.8
+Rd D d1 0.00562184
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.15588+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.15588+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=171.224*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 3.16692e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-2.15588)/(0.0513851),200)))+max((V(g1,s1)-2.15588)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0597221
+Cgi gii 0 1.67442e-10
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=1*(min(V(d1,g1),0)+-13.0363*(pow(1+max(V(d1,g1),0)/13.0363,-1)-1))-1.68853e-09*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0168853
+Cgd gdi 0 5.92232e-10
+Fgd d1 g1 Vgd 1
+Rleak D S 1.0101e+07
+Dbj S D TK7R4A10PL_bdj
+.model TK7R4A10PL_bdj D(IS=1e-30 CJO=1.77011e-09 VJ=6.98566 M=0.680075)
+Db S dbs TK7R4A10PL_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 1.25616e-08
+Vcq qc 0 0
+Brr S D I=2.14814*I(Vcq)
+.model TK7R4A10PL_bd D(IS=2.20655e-24 N=0.993337 TT=0)
+Dbv S D TK7R4A10PL_bdv
+.model TK7R4A10PL_bdv D(IS=1e-30 N=10 BV=100.298 IBV=0.01 NBV=1)
+.ends TK7R4A10PL
+
+* TK7R7P10PL: N-channel MOSFET, Toshiba
+* Fitted to 18 table values and 23 curves of its datasheet (curves: median 5 %, worst 36 % RMS)
+.subckt TK7R7P10PL D G S params: TJ=25
+Rrg G g1 1.8
+Rd D d1 0.00155487
+Rs s1 S 0.00214735
+Bcho cho 0 V=(0.000696223*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.95795+0.00138486*(TJ-25)+0.0118795*abs(V(d1,s1)))/(0.000696223*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.95795+0.00138486*(TJ-25)+0.0118795*abs(V(d1,s1)))/(0.000696223*(TJ+273.15))-200,0))
+Bch d1 s1 I=376.838*pow((TJ+273.15)/298.15,0.141732)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),1.53343),-0.652131))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),1.53343),-0.652131)/(1+0.951028*max(V(cho),0))
+Cgs g1 s1 3.2297e-09
+Bgi giq 0 V=(0.207579)*(ln(1+exp(min((V(g1,s1)-2.95795)/(0.207579),200)))+max((V(g1,s1)-2.95795)/(0.207579)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0330597
+Cgi gii 0 3.02483e-10
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=1*(min(V(d1,g1),0)+-19.6638*(pow(1+max(V(d1,g1),0)/4.91586,-0.249996)-1))-1.96431e-09*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0196431
+Cgd gdi 0 5.09084e-10
+Fgd d1 g1 Vgd 1
+Rleak D S 1.04367e+07
+Dbj S D TK7R7P10PL_bdj
+.model TK7R7P10PL_bdj D(IS=1e-30 CJO=1.86133e-09 VJ=9.84204 M=0.818124)
+Db S dbs TK7R7P10PL_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 1.25616e-08
+Vcq qc 0 0
+Brr S D I=2.13423*I(Vcq)
+.model TK7R7P10PL_bd D(IS=2.4272e-24 N=0.993337 TT=0)
+Dbv S D TK7R7P10PL_bdv
+.model TK7R7P10PL_bdv D(IS=1e-30 N=10 BV=100.298 IBV=0.01 NBV=1)
+.ends TK7R7P10PL
+
+* TK8A50D: N-channel MOSFET, Toshiba
+* Fitted to 14 table values and 20 curves of its datasheet (curves: median 12 %, worst 40 % RMS)
+.subckt TK8A50D D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 {0.458961*(1+0.0115*(TJ-25)+6.74742e-05*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-3.88429+0.010752*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-3.88429+0.010752*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=0.720972*pow((TJ+273.15)/298.15,-0.375446)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),8.13544),-0.122919))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),8.13544),-0.122919)
+Cgs g1 s1 7.71763e-10
+Bgi giq 0 V=(0.308311)*(ln(1+exp(min((V(g1,s1)-3.88429)/(0.308311),200)))+max((V(g1,s1)-3.88429)/(0.308311)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.447485*(min(V(d1,g1),0)+0.00184725*(pow(1+max(V(d1,g1),0)/0.001,0.541346)-1))-0.552515*(2.06311)*(ln(1+exp(min((-(V(d1,g1)+-2))/(2.06311),200)))+max((-(V(d1,g1)+-2))/(2.06311)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0106917
+Cgd gdi 0 9.35301e-10
+Fgd d1 g1 Vgd 1
+Rleak D S 5.05051e+07
+Dbj S D TK8A50D_bdj
+.model TK8A50D_bdj D(IS=1e-30 CJO=9.38838e-10 VJ=2.50306 M=0.954119)
+Db S dbs TK8A50D_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 5.54649e-07
+Vcq qc 0 0
+Brr S D I=2.40484*I(Vcq)
+.model TK8A50D_bd D(IS=1.46937e-28 N=0.993337 TT=0)
+Dbv S D TK8A50D_bdv
+.model TK8A50D_bdv D(IS=1e-30 N=10 BV=500.298 IBV=0.01 NBV=1)
+.ends TK8A50D
+
+* TK8A60W: N-channel MOSFET, Toshiba
+* Fitted to 16 table values and 19 curves of its datasheet (curves: median 4 %, worst 13 % RMS)
+.subckt TK8A60W D G S params: TJ=25
+Rrg G g1 7.5
+Rd D d1 {0.247169*(1+0.00694742*(TJ-25)+2.98293e-05*(TJ-25)*(TJ-25))}
+Rs s1 S 6.06116e-05
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.35526+0.00502226*(TJ-25)+0.00379532*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.35526+0.00502226*(TJ-25)+0.00379532*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=14.5832*pow((TJ+273.15)/298.15,-1.54799)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),1.34075),-0.745853))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),1.34075),-0.745853)/(1+2.1897*max(V(cho),0))
+Cgs g1 s1 5.68886e-10
+Bgi giq 0 V=(0.308311)*(ln(1+exp(min((V(g1,s1)-4.35526)/(0.308311),200)))+max((V(g1,s1)-4.35526)/(0.308311)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0587817
+Cgi gii 0 1.70121e-10
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.00159876*V(d1,g1)-0.998401*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00637275
+Cgd gdi 0 1.56918e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 6.72131e+07
+Bhi S dh I=0.134628*(sinh(max(min(V(S,dh)/(0.0258649*1.39112),10),-10))+11013.2*(V(S,dh)/(0.0258649*1.39112)-max(min(V(S,dh)/(0.0258649*1.39112),10),-10)))
+Dbj S D TK8A60W_bdj
+.model TK8A60W_bdj D(IS=1e-30 CJO=1.34913e-11 VJ=1 M=0)
+Db dh dbs TK8A60W_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 3.6118e-08
+Vcq qc 0 0
+Brr S D I=16.0165*I(Vcq)
+.model TK8A60W_bd D(IS=6.0281e-09 N=1.39112 RS=0.0231338 TT=0)
+Dbv S D TK8A60W_bdv
+.model TK8A60W_bdv D(IS=1e-30 N=10 RS=0.0231338 BV=600.298 IBV=0.01 NBV=1)
+.ends TK8A60W
+
+* TK8A60W5: N-channel MOSFET, Toshiba
+* Fitted to 16 table values and 8 curves of its datasheet (curves: median 13 %, worst 22 % RMS)
+.subckt TK8A60W5 D G S params: TJ=25
+Rrg G g1 7.5
+Rd D d1 0.0145934
+Vs s1 S 0
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.55393+0.0109248*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.55393+0.0109248*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=0.619109*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(156.012*(sqrt(1+0.0128196*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(156.012*(sqrt(1+0.0128196*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333)/(1+0.0363409*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(156.012*(sqrt(1+0.0128196*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333)/156.012)
+Cgs g1 s1 5.91258e-10
+Bgi giq 0 V=(0.308311)*(ln(1+exp(min((V(g1,s1)-4.55393)/(0.308311),200)))+max((V(g1,s1)-4.55393)/(0.308311)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.00816623
+Cgi gii 0 1.22455e-09
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.000573683*V(d1,g1)-0.999426*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00337461
+Cgd gdi 0 2.96331e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 6.06061e+06
+Dbj S D TK8A60W5_bdj
+.model TK8A60W5_bdj D(IS=1e-30 CJO=1.43e-11 VJ=1 M=0)
+Db S dbs TK8A60W5_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 1.43736e-09
+Vcq qc 0 0
+Brr S D I=100*I(Vcq)
+.model TK8A60W5_bd D(IS=1.46937e-28 N=0.993337 TT=0)
+Dbv S D TK8A60W5_bdv
+.model TK8A60W5_bdv D(IS=1e-30 N=10 BV=600.238 IBV=0.01 NBV=1)
+.ends TK8A60W5
+
+* TK8A65W: N-channel MOSFET, Toshiba
+* Fitted to 16 table values and 9 curves of its datasheet (curves: median 8 %, worst 20 % RMS)
+.subckt TK8A65W D G S params: TJ=25
+Rrg G g1 7.5
+Rd D d1 0.383922
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-3.14677+0.0095894*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-3.14677+0.0095894*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=4.14864*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(5.51418*(sqrt(1+0.362701*max(V(cho),0))-1)+1e-09),1e9),1.49213),-0.670184))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(5.51418*(sqrt(1+0.362701*max(V(cho),0))-1)+1e-09),1e9),1.49213),-0.670184)/(1+0.368172*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(5.51418*(sqrt(1+0.362701*max(V(cho),0))-1)+1e-09),1e9),1.49213),-0.670184)/5.51418)
+Cgs g1 s1 5.5693e-10
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-3.14677)/(0.0513851),200)))+max((V(g1,s1)-3.14677)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.0016789*V(d1,g1)-0.998321*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00665191
+Cgd gdi 0 1.50333e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 6.56606e+07
+Bhi S dh I=1.92237*(sinh(max(min(V(S,dh)/(0.0258649*1.34484),10),-10))+11013.2*(V(S,dh)/(0.0258649*1.34484)-max(min(V(S,dh)/(0.0258649*1.34484),10),-10)))
+Dbj S D TK8A65W_bdj
+.model TK8A65W_bdj D(IS=1e-30 CJO=1.34761e-11 VJ=1 M=0)
+Db dh dbs TK8A65W_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 2.69129e-08
+Vcq qc 0 0
+Brr S D I=20.0371*I(Vcq)
+.model TK8A65W_bd D(IS=6.07373e-10 N=1.34484 RS=0.0180005 TT=0)
+Dbv S D TK8A65W_bdv
+.model TK8A65W_bdv D(IS=1e-30 N=10 RS=0.0180005 BV=650.298 IBV=0.01 NBV=1)
+.ends TK8A65W
+
+* TK8P25DA: N-channel MOSFET, Toshiba
+* Fitted to 16 table values and 7 curves of its datasheet (curves: median 2 %, worst 7 % RMS)
+.subckt TK8P25DA D G S params: TJ=25
+Rrg G g1 5.8
+Rd D d1 {0.343032*(1+0.00700697*(TJ-25)+5.73625e-05*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.61628+0.00566237*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.61628+0.00566237*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=102.028*pow((TJ+273.15)/298.15,-1.34966)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(1.02206*(sqrt(1+1.95683*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(1.02206*(sqrt(1+1.95683*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333)/(1+5*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(1.02206*(sqrt(1+1.95683*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333)/1.02206)
+Cgs g1 s1 5.60618e-10
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-2.61628)/(0.0513851),200)))+max((V(g1,s1)-2.61628)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0694463
+Cgi gii 0 1.43996e-10
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.00414515*V(d1,g1)-0.995855*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00799878
+Cgd gdi 0 1.25019e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 2.52525e+07
+Dbj S D TK8P25DA_bdj
+.model TK8P25DA_bdj D(IS=1e-30 CJO=3.48178e-11 VJ=1 M=0)
+Db S dbs TK8P25DA_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 2.41474e-08
+Vcq qc 0 0
+Brr S D I=7.34465*I(Vcq)
+.model TK8P25DA_bd D(IS=1.37754e-28 N=0.993337 TT=0)
+Dbv S D TK8P25DA_bdv
+.model TK8P25DA_bdv D(IS=1e-30 N=10 BV=250.298 IBV=0.01 NBV=1)
+.ends TK8P25DA
+
+* TK8P60W: N-channel MOSFET, Toshiba
+* Fitted to 15 table values and 20 curves of its datasheet (curves: median 4 %, worst 13 % RMS)
+.subckt TK8P60W D G S params: TJ=25
+Rrg G g1 7.5
+Rd D d1 {0.247162*(1+0.00695224*(TJ-25)+2.98544e-05*(TJ-25)*(TJ-25))}
+Rs s1 S 6.78081e-05
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.35888+0.00502382*(TJ-25)+0.00387695*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.35888+0.00502382*(TJ-25)+0.00387695*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=14.8143*pow((TJ+273.15)/298.15,-1.54598)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),1.33991),-0.74632))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),1.33991),-0.74632)/(1+2.22665*max(V(cho),0))
+Cgs g1 s1 5.68791e-10
+Bgi giq 0 V=(0.308311)*(ln(1+exp(min((V(g1,s1)-4.35888)/(0.308311),200)))+max((V(g1,s1)-4.35888)/(0.308311)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0523713
+Cgi gii 0 1.90944e-10
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.00161623*V(d1,g1)-0.998384*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0064427
+Cgd gdi 0 1.55214e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 6.99638e+07
+Bhi S dh I=0.134628*(sinh(max(min(V(S,dh)/(0.0258649*1.39112),10),-10))+11013.2*(V(S,dh)/(0.0258649*1.39112)-max(min(V(S,dh)/(0.0258649*1.39112),10),-10)))
+Dbj S D TK8P60W_bdj
+.model TK8P60W_bdj D(IS=1e-30 CJO=1.34914e-11 VJ=1 M=0)
+Db dh dbs TK8P60W_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 3.6118e-08
+Vcq qc 0 0
+Brr S D I=16.0165*I(Vcq)
+.model TK8P60W_bd D(IS=6.0281e-09 N=1.39112 RS=0.0231338 TT=0)
+Dbv S D TK8P60W_bdv
+.model TK8P60W_bdv D(IS=1e-30 N=10 RS=0.0231338 BV=600.298 IBV=0.01 NBV=1)
+.ends TK8P60W
+
+* TK8P60W5: N-channel MOSFET, Toshiba
+* Fitted to 15 table values and 9 curves of its datasheet (curves: median 6 %, worst 21 % RMS)
+.subckt TK8P60W5 D G S params: TJ=25
+Rrg G g1 7.5
+Rd D d1 0.0121132
+Vs s1 S 0
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.55451+0.0109264*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.55451+0.0109264*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=0.620355*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),12),-0.0833333))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),12),-0.0833333)/(1+0.0383493*max(V(cho),0))
+Cgs g1 s1 5.90173e-10
+Bgi giq 0 V=(0.308311)*(ln(1+exp(min((V(g1,s1)-4.55451)/(0.308311),200)))+max((V(g1,s1)-4.55451)/(0.308311)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.00804628
+Cgi gii 0 1.24281e-09
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.00055992*V(d1,g1)-0.99944*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00329365
+Cgd gdi 0 3.03615e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 6.06061e+06
+Dbj S D TK8P60W5_bdj
+.model TK8P60W5_bdj D(IS=1e-30 CJO=1.43e-11 VJ=1 M=0)
+Db S dbs TK8P60W5_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 1.43736e-09
+Vcq qc 0 0
+Brr S D I=100*I(Vcq)
+.model TK8P60W5_bd D(IS=1.46937e-28 N=0.993337 TT=0)
+Dbv S D TK8P60W5_bdv
+.model TK8P60W5_bdv D(IS=1e-30 N=10 BV=600.238 IBV=0.01 NBV=1)
+.ends TK8P60W5
+
+* TK8P65W: N-channel MOSFET, Toshiba
+* Fitted to 15 table values and 7 curves of its datasheet (curves: median 6 %, worst 18 % RMS)
+.subckt TK8P65W D G S params: TJ=25
+Rrg G g1 7.5
+Rd D d1 0.263142
+Rs s1 S 0.120402
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.31944+0.00623773*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.31944+0.00623773*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=9.89223*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),1.03865),-0.962786))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),1.03865),-0.962786)/(1+1.19559*max(V(cho),0))
+Cgs g1 s1 5.6913e-10
+Bgi giq 0 V=(0.308311)*(ln(1+exp(min((V(g1,s1)-4.31944)/(0.308311),200)))+max((V(g1,s1)-4.31944)/(0.308311)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.901582
+Cgi gii 0 1.10916e-11
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.00161893*V(d1,g1)-0.998381*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00646276
+Cgd gdi 0 1.54733e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 6.56606e+07
+Bhi S dh I=1.92237*(sinh(max(min(V(S,dh)/(0.0258649*1.34484),10),-10))+11013.2*(V(S,dh)/(0.0258649*1.34484)-max(min(V(S,dh)/(0.0258649*1.34484),10),-10)))
+Dbj S D TK8P65W_bdj
+.model TK8P65W_bdj D(IS=1e-30 CJO=1.3495e-11 VJ=1 M=0)
+Db dh dbs TK8P65W_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 2.69129e-08
+Vcq qc 0 0
+Brr S D I=20.0371*I(Vcq)
+.model TK8P65W_bd D(IS=6.07373e-10 N=1.34484 RS=0.0180005 TT=0)
+Dbv S D TK8P65W_bdv
+.model TK8P65W_bdv D(IS=1e-30 N=10 RS=0.0180005 BV=650.298 IBV=0.01 NBV=1)
+.ends TK8P65W
+
+* TK8Q60W: N-channel MOSFET, Toshiba
+* Fitted to 16 table values and 21 curves of its datasheet (curves: median 4 %, worst 13 % RMS)
+.subckt TK8Q60W D G S params: TJ=25
+Rrg G g1 7.5
+Rd D d1 {0.249691*(1+0.00683808*(TJ-25)+2.91115e-05*(TJ-25)*(TJ-25))}
+Rs s1 S 4.49243e-06
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.41297+0.00508062*(TJ-25)+0.00496169*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.41297+0.00508062*(TJ-25)+0.00496169*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=18.8206*pow((TJ+273.15)/298.15,-1.5792)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),1.3544),-0.738334))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),1.3544),-0.738334)/(1+2.84186*max(V(cho),0))
+Cgs g1 s1 5.67453e-10
+Bgi giq 0 V=(0.308311)*(ln(1+exp(min((V(g1,s1)-4.41297)/(0.308311),200)))+max((V(g1,s1)-4.41297)/(0.308311)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.01508
+Cgi gii 0 6.63128e-10
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.00212507*V(d1,g1)-0.997875*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00847604
+Cgd gdi 0 1.1798e-09
+Fgd d1 g1 Vgd 1
+Bhi S dh I=0.135143*(sinh(max(min(V(S,dh)/(0.0258649*1.39222),10),-10))+11013.2*(V(S,dh)/(0.0258649*1.39222)-max(min(V(S,dh)/(0.0258649*1.39222),10),-10)))
+Dbj S D TK8Q60W_bdj
+.model TK8Q60W_bdj D(IS=1e-30 CJO=1.34928e-11 VJ=1 M=0)
+Db dh dbs TK8Q60W_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 3.6118e-08
+Vcq qc 0 0
+Brr S D I=16.0165*I(Vcq)
+.model TK8Q60W_bd D(IS=6.10041e-09 N=1.39222 RS=0.0231141 TT=0)
+Dbv S D TK8Q60W_bdv
+.model TK8Q60W_bdv D(IS=1e-30 N=10 RS=0.0231141 BV=600.298 IBV=0.01 NBV=1)
+.ends TK8Q60W
+
+* TK8Q65W: N-channel MOSFET, Toshiba
+* Fitted to 16 table values and 7 curves of its datasheet (curves: median 6 %, worst 18 % RMS)
+.subckt TK8Q65W D G S params: TJ=25
+Rrg G g1 7.5
+Rd D d1 0.263063
+Rs s1 S 0.120617
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.32042+0.00624147*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.32042+0.00624147*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=9.93157*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),1.03765),-0.963715))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),1.03765),-0.963715)/(1+1.19962*max(V(cho),0))
+Cgs g1 s1 5.69127e-10
+Bgi giq 0 V=(0.308311)*(ln(1+exp(min((V(g1,s1)-4.32042)/(0.308311),200)))+max((V(g1,s1)-4.32042)/(0.308311)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.861544
+Cgi gii 0 1.16071e-11
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.0016193*V(d1,g1)-0.998381*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00646428
+Cgd gdi 0 1.54696e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 6.56611e+07
+Bhi S dh I=2.03177*(sinh(max(min(V(S,dh)/(0.0258649*1.35495),10),-10))+11013.2*(V(S,dh)/(0.0258649*1.35495)-max(min(V(S,dh)/(0.0258649*1.35495),10),-10)))
+Dbj S D TK8Q65W_bdj
+.model TK8Q65W_bdj D(IS=1e-30 CJO=1.3495e-11 VJ=1 M=0)
+Db dh dbs TK8Q65W_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 2.69129e-08
+Vcq qc 0 0
+Brr S D I=20.0371*I(Vcq)
+.model TK8Q65W_bd D(IS=6.9029e-10 N=1.35495 RS=0.0179114 TT=0)
+Dbv S D TK8Q65W_bdv
+.model TK8Q65W_bdv D(IS=1e-30 N=10 RS=0.0179114 BV=650.298 IBV=0.01 NBV=1)
+.ends TK8Q65W
+
+* TK8R2A06PL: N-channel MOSFET, Toshiba
+* Fitted to 19 table values and 1 curves of its datasheet (curves: median 2 %, worst 2 % RMS)
+.subckt TK8R2A06PL D G S params: TJ=25
+Rrg G g1 2
+Rd D d1 0.00512816
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.16235+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.16235+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=131.49*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 2.04779e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-2.16235)/(0.0513851),200)))+max((V(g1,s1)-2.16235)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.0268921*V(d1,g1)-0.973108*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00554624
+Cgd gdi 0 1.80302e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 6.06061e+06
+Dbj S D TK8R2A06PL_bdj
+.model TK8R2A06PL_bdj D(IS=1e-30 CJO=3.01513e-10 VJ=1 M=0)
+Db S dbs TK8R2A06PL_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 8.52448e-09
+Vcq qc 0 0
+Brr S D I=2.35909*I(Vcq)
+.model TK8R2A06PL_bd D(IS=2.20655e-24 N=0.993337 TT=0)
+Dbv S D TK8R2A06PL_bdv
+.model TK8R2A06PL_bdv D(IS=1e-30 N=10 BV=60.2978 IBV=0.01 NBV=1)
+.ends TK8R2A06PL
+
+* TK8R2E06PL: N-channel MOSFET, Toshiba
+* Fitted to 19 table values of its datasheet
+.subckt TK8R2E06PL D G S params: TJ=25
+Rrg G g1 2
+Rd D d1 0.00512816
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.16235+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.16235+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=131.49*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 2.04779e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-2.16235)/(0.0513851),200)))+max((V(g1,s1)-2.16235)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.0268921*V(d1,g1)-0.973108*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00554624
+Cgd gdi 0 1.80302e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 6.06061e+06
+Dbj S D TK8R2E06PL_bdj
+.model TK8R2E06PL_bdj D(IS=1e-30 CJO=3.01513e-10 VJ=1 M=0)
+Db S dbs TK8R2E06PL_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 8.52448e-09
+Vcq qc 0 0
+Brr S D I=2.35909*I(Vcq)
+.model TK8R2E06PL_bd D(IS=2.20655e-24 N=0.993337 TT=0)
+Dbv S D TK8R2E06PL_bdv
+.model TK8R2E06PL_bdv D(IS=1e-30 N=10 BV=60.2978 IBV=0.01 NBV=1)
+.ends TK8R2E06PL
+
+* TK9A60D: N-channel MOSFET, Toshiba
+* Fitted to 15 table values and 20 curves of its datasheet (curves: median 13 %, worst 34 % RMS)
+.subckt TK9A60D D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 0.574164
+Vs s1 S 0
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.04473+0.0137831*(TJ-25)+0.00478303*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.04473+0.0137831*(TJ-25)+0.00478303*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=1.81847*pow((TJ+273.15)/298.15,-2.24794)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),7.61617),-0.1313))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),7.61617),-0.1313)
+Cgs g1 s1 1.2182e-09
+Bgi giq 0 V=(0.308311)*(ln(1+exp(min((V(g1,s1)-4.04473)/(0.308311),200)))+max((V(g1,s1)-4.04473)/(0.308311)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0107938
+Cgi gii 0 9.2646e-10
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.0132064*V(d1,g1)-0.986794*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0220139
+Cgd gdi 0 4.54258e-10
+Fgd d1 g1 Vgd 1
+Dbj S D TK9A60D_bdj
+.model TK9A60D_bdj D(IS=1e-30 CJO=2.1361e-09 VJ=7.50984 M=2)
+Db S dbs TK9A60D_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 5.98806e-07
+Vcq qc 0 0
+Brr S D I=2.38203*I(Vcq)
+.model TK9A60D_bd D(IS=1.65305e-28 N=0.993337 TT=0)
+Dbv S D TK9A60D_bdv
+.model TK9A60D_bdv D(IS=1e-30 N=10 BV=600.298 IBV=0.01 NBV=1)
+.ends TK9A60D
+
+* TK9A65W: N-channel MOSFET, Toshiba
+* Fitted to 16 table values and 8 curves of its datasheet (curves: median 8 %, worst 21 % RMS)
+.subckt TK9A65W D G S params: TJ=25
+Rrg G g1 8
+Rd D d1 0.312415
+Rs s1 S 0.00159609
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.02851+0.00542499*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.02851+0.00542499*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=3.67806*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(4.42822*(sqrt(1+0.451649*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(4.42822*(sqrt(1+0.451649*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333)/(1+0.199136*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(4.42822*(sqrt(1+0.451649*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333)/4.42822)
+Cgs g1 s1 6.22719e-10
+Bgi giq 0 V=(0.308311)*(ln(1+exp(min((V(g1,s1)-4.02851)/(0.308311),200)))+max((V(g1,s1)-4.02851)/(0.308311)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.00146542*V(d1,g1)-0.998535*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00637498
+Cgd gdi 0 1.56863e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 6.56607e+07
+Bhi S dh I=2.34843*(sinh(max(min(V(S,dh)/(0.0258649*1.33711),10),-10))+11013.2*(V(S,dh)/(0.0258649*1.33711)-max(min(V(S,dh)/(0.0258649*1.33711),10),-10)))
+Dbj S D TK9A65W_bdj
+.model TK9A65W_bdj D(IS=1e-30 CJO=1.77013e-11 VJ=1 M=0)
+Db dh dbs TK9A65W_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 6.0651e-09
+Vcq qc 0 0
+Brr S D I=100*I(Vcq)
+.model TK9A65W_bd D(IS=6.17657e-10 N=1.33711 RS=0.0151418 TT=0)
+Dbv S D TK9A65W_bdv
+.model TK9A65W_bdv D(IS=1e-30 N=10 RS=0.0151418 BV=650.298 IBV=0.01 NBV=1)
+.ends TK9A65W
+
+* TK9A90E: N-channel MOSFET, Toshiba
+* Fitted to 16 table values and 7 curves of its datasheet (curves: median 9 %, worst 17 % RMS)
+.subckt TK9A90E D G S params: TJ=25
+Rrg G g1 3.5
+Rd D d1 0.974238
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-3.11395+0.0106924*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-3.11395+0.0106924*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=15.5903*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.193181*(sqrt(1+10.353*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(0.193181*(sqrt(1+10.353*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333)/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.193181*(sqrt(1+10.353*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333)/0.193181)
+Cgs g1 s1 1.89177e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-3.11395)/(0.0513851),200)))+max((V(g1,s1)-3.11395)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.00672892*V(d1,g1)-0.993271*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00449811
+Cgd gdi 0 2.22316e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 7.22895e+07
+Dbj S D TK9A90E_bdj
+.model TK9A90E_bdj D(IS=1e-30 CJO=1.35041e-10 VJ=1 M=0)
+Db S dbs TK9A90E_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 5.37685e-07
+Vcq qc 0 0
+Brr S D I=2.66913*I(Vcq)
+.model TK9A90E_bd D(IS=4.00504e-08 N=1.58894 RS=0.00697623 TT=0)
+Dbv S D TK9A90E_bdv
+.model TK9A90E_bdv D(IS=1e-30 N=10 RS=0.00697623 BV=900 IBV=0.01 NBV=1)
+.ends TK9A90E
+
+* TK9J90E: N-channel MOSFET, Toshiba
+* Fitted to 16 table values and 8 curves of its datasheet (curves: median 7 %, worst 17 % RMS)
+.subckt TK9J90E D G S params: TJ=25
+Rrg G g1 3.5
+Rd D d1 0.974238
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-3.11395+0.0106924*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-3.11395+0.0106924*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=15.5903*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.193181*(sqrt(1+10.353*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(0.193181*(sqrt(1+10.353*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333)/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.193181*(sqrt(1+10.353*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333)/0.193181)
+Cgs g1 s1 1.89177e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-3.11395)/(0.0513851),200)))+max((V(g1,s1)-3.11395)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.00672892*V(d1,g1)-0.993271*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00449811
+Cgd gdi 0 2.22316e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 7.22895e+07
+Dbj S D TK9J90E_bdj
+.model TK9J90E_bdj D(IS=1e-30 CJO=1.35041e-10 VJ=1 M=0)
+Db S dbs TK9J90E_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 5.37685e-07
+Vcq qc 0 0
+Brr S D I=2.66913*I(Vcq)
+.model TK9J90E_bd D(IS=4.00504e-08 N=1.58894 RS=0.00697623 TT=0)
+Dbv S D TK9J90E_bdv
+.model TK9J90E_bdv D(IS=1e-30 N=10 RS=0.00697623 BV=900 IBV=0.01 NBV=1)
+.ends TK9J90E
+
+* TK9P65W: N-channel MOSFET, Toshiba
+* Fitted to 15 table values and 9 curves of its datasheet (curves: median 8 %, worst 21 % RMS)
+.subckt TK9P65W D G S params: TJ=25
+Rrg G g1 8
+Rd D d1 0.363169
+Rs s1 S 0.0129857
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.05012+0.00540108*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.05012+0.00540108*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=4.11356*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(2.44894*(sqrt(1+0.816681*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(2.44894*(sqrt(1+0.816681*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333)/(1+0.110647*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(2.44894*(sqrt(1+0.816681*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333)/2.44894)
+Cgs g1 s1 6.30742e-10
+Bgi giq 0 V=(0.308311)*(ln(1+exp(min((V(g1,s1)-4.05012)/(0.308311),200)))+max((V(g1,s1)-4.05012)/(0.308311)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.00154878*V(d1,g1)-0.998451*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00674004
+Cgd gdi 0 1.48367e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 6.56607e+07
+Bhi S dh I=2.34842*(sinh(max(min(V(S,dh)/(0.0258649*1.33711),10),-10))+11013.2*(V(S,dh)/(0.0258649*1.33711)-max(min(V(S,dh)/(0.0258649*1.33711),10),-10)))
+Dbj S D TK9P65W_bdj
+.model TK9P65W_bdj D(IS=1e-30 CJO=1.77021e-11 VJ=1 M=0)
+Db dh dbs TK9P65W_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 6.0651e-09
+Vcq qc 0 0
+Brr S D I=100*I(Vcq)
+.model TK9P65W_bd D(IS=6.17646e-10 N=1.33711 RS=0.0151418 TT=0)
+Dbv S D TK9P65W_bdv
+.model TK9P65W_bdv D(IS=1e-30 N=10 RS=0.0151418 BV=650.298 IBV=0.01 NBV=1)
+.ends TK9P65W
+
+* TK9Q65W: N-channel MOSFET, Toshiba
+* Fitted to 16 table values and 9 curves of its datasheet (curves: median 8 %, worst 21 % RMS)
+.subckt TK9Q65W D G S params: TJ=25
+Rrg G g1 8
+Rd D d1 0.362965
+Rs s1 S 0.0131535
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.05057+0.00540206*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.05057+0.00540206*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=4.11659*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(2.453*(sqrt(1+0.815327*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(2.453*(sqrt(1+0.815327*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333)/(1+0.110981*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(2.453*(sqrt(1+0.815327*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333)/2.453)
+Cgs g1 s1 6.30806e-10
+Bgi giq 0 V=(0.308311)*(ln(1+exp(min((V(g1,s1)-4.05057)/(0.308311),200)))+max((V(g1,s1)-4.05057)/(0.308311)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.00154828*V(d1,g1)-0.998452*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00673786
+Cgd gdi 0 1.48415e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 6.56613e+07
+Bhi S dh I=2.48208*(sinh(max(min(V(S,dh)/(0.0258649*1.34915),10),-10))+11013.2*(V(S,dh)/(0.0258649*1.34915)-max(min(V(S,dh)/(0.0258649*1.34915),10),-10)))
+Dbj S D TK9Q65W_bdj
+.model TK9Q65W_bdj D(IS=1e-30 CJO=1.77021e-11 VJ=1 M=0)
+Db dh dbs TK9Q65W_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 6.0651e-09
+Vcq qc 0 0
+Brr S D I=100*I(Vcq)
+.model TK9Q65W_bd D(IS=7.19028e-10 N=1.34915 RS=0.0151703 TT=0)
+Dbv S D TK9Q65W_bdv
+.model TK9Q65W_bdv D(IS=1e-30 N=10 RS=0.0151703 BV=650.298 IBV=0.01 NBV=1)
+.ends TK9Q65W
+
+* TP86R203NL: N-channel MOSFET, Toshiba
+* Fitted to 16 table values and 22 curves of its datasheet (curves: median 11 %, worst 34 % RMS)
+.subckt TP86R203NL D G S params: TJ=25
+Rrg G g1 1.1
+Rd D d1 0.0013266
+Rs s1 S 0.00173121
+Bcho cho 0 V=(0.000691064*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.91689+0.00175283*(TJ-25)+0.0206715*abs(V(d1,s1)))/(0.000691064*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.91689+0.00175283*(TJ-25)+0.0206715*abs(V(d1,s1)))/(0.000691064*(TJ+273.15))-200,0))
+Bch d1 s1 I=361.553*pow((TJ+273.15)/298.15,-1.49214)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(22.6011*(sqrt(1+0.0884912*max(V(cho),0))-1)+1e-09),1e9),1),-1))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(22.6011*(sqrt(1+0.0884912*max(V(cho),0))-1)+1e-09),1e9),1),-1)/(1+0.742983*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(22.6011*(sqrt(1+0.0884912*max(V(cho),0))-1)+1e-09),1e9),1),-1)/22.6011)
+Cgs g1 s1 1.11153e-09
+Bgi giq 0 V=(0.206041)*(ln(1+exp(min((V(g1,s1)-2.91689)/(0.206041),200)))+max((V(g1,s1)-2.91689)/(0.206041)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.025344
+Cgi gii 0 3.94571e-10
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=1*(min(V(d1,g1),0)+-11.4925*(pow(1+max(V(d1,g1),0)/8.40651,-0.731477)-1))-4.56448e-09*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0456448
+Cgd gdi 0 2.19083e-10
+Fgd d1 g1 Vgd 1
+Rleak D S 3.03079e+06
+Db S D TP86R203NL_bd
+.model TP86R203NL_bd D(IS=9.3555e-20 N=0.993337 CJO=1.19e-09 VJ=20 M=1.33368 TT=0)
+Dbv S D TP86R203NL_bdv
+.model TP86R203NL_bdv D(IS=1e-30 N=10 BV=30.2978 IBV=0.01 NBV=1)
+.ends TP86R203NL
+
+* TP89R103NL: N-channel MOSFET, Toshiba
+* Fitted to 16 table values and 11 curves of its datasheet (curves: median 13 %, worst 29 % RMS)
+.subckt TP89R103NL D G S params: TJ=25
+Rrg G g1 1.1
+Rd D d1 0.00703043
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-3.01342+0.05*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-3.01342+0.05*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=227.031*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.136649*(sqrt(1+14.6361*max(V(cho),0))-1)+1e-09),1e9),1),-1))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(0.136649*(sqrt(1+14.6361*max(V(cho),0))-1)+1e-09),1e9),1),-1)/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.136649*(sqrt(1+14.6361*max(V(cho),0))-1)+1e-09),1e9),1),-1)/0.136649)
+Cgs g1 s1 7.02357e-10
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-3.01342)/(0.0513851),200)))+max((V(g1,s1)-3.01342)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0387799
+Cgi gii 0 2.57866e-10
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.227028*V(d1,g1)-0.772972*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.108016
+Cgd gdi 0 9.25793e-11
+Fgd d1 g1 Vgd 1
+Rleak D S 3.0303e+06
+Db S D TP89R103NL_bd
+.model TP89R103NL_bd D(IS=7.79625e-20 N=0.993337 CJO=3.28982e-10 VJ=1 M=0 TT=0)
+Dbv S D TP89R103NL_bdv
+.model TP89R103NL_bdv D(IS=1e-30 N=10 BV=30.2978 IBV=0.01 NBV=1)
+.ends TP89R103NL
+
+* TPC8125: P-channel MOSFET, Toshiba
+* Fitted to 14 table values and 13 curves of its datasheet (curves: median 8 %, worst 17 % RMS)
+.subckt TPC8125 D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 0.00683572
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-1.7705+0.00359564*(TJ-25)+0.0212834*abs(V(s1,d1)))/(0.000172347*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-1.7705+0.00359564*(TJ-25)+0.0212834*abs(V(s1,d1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch s1 d1 I=77.0898*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),1.34935),-0.7411))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),1.34935),-0.7411)/(1+0.116501*max(V(cho),0))
+Cgs g1 s1 2.48175e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(s1,g1)-1.7705)/(0.0513851),200)))+max((V(s1,g1)-1.7705)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.00878619
+Cgi gii 0 1.13815e-09
+Fgi s1 g1 Vgi 1
+Bgd gdq 0 V=0.583874*(min(V(g1,d1),0)+0.00110993*(pow(1+max(V(g1,d1),0)/0.001,0.900959)-1))-0.416126*(1.33475)*(ln(1+exp(min((-(V(g1,d1)+-1.95763))/(1.33475),200)))+max((-(V(g1,d1)+-1.95763))/(1.33475)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00543468
+Cgd gdi 0 1.84003e-09
+Fgd g1 d1 Vgd 1
+Rleak D S 3.0303e+06
+Db D S TPC8125_bd
+.model TPC8125_bd D(IS=5.1975e-20 N=0.993337 CJO=1.30724e-10 VJ=18.2716 M=2 TT=0)
+Dbv D S TPC8125_bdv
+.model TPC8125_bdv D(IS=1e-30 N=10 BV=30.2978 IBV=0.01 NBV=1)
+.ends TPC8125
+
+* TPC8129: P-channel MOSFET, Toshiba
+* Fitted to 14 table values and 1 curves of its datasheet (curves: median 7 %, worst 7 % RMS)
+.subckt TPC8129 D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 0.0143378
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-1.54809+-4.59292e-05*(TJ-25)+0*abs(V(s1,d1)))/(0.000172347*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-1.54809+-4.59292e-05*(TJ-25)+0*abs(V(s1,d1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch s1 d1 I=44.4753*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 1.41788e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(s1,g1)-1.54809)/(0.0513851),200)))+max((V(s1,g1)-1.54809)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi s1 g1 Vgi 1
+Bgd gdq 0 V=0.129954*V(g1,d1)-0.870046*(0.2)*(ln(1+exp(min((-(V(g1,d1)+0.5))/(0.2),200)))+max((-(V(g1,d1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00454454
+Cgd gdi 0 2.20044e-09
+Fgd g1 d1 Vgd 1
+Rleak D S 3.0303e+06
+Db D S TPC8129_bd
+.model TPC8129_bd D(IS=4.67775e-20 N=0.993337 CJO=1.40439e-11 VJ=1 M=0 TT=0)
+Dbv D S TPC8129_bdv
+.model TPC8129_bdv D(IS=1e-30 N=10 BV=30.2978 IBV=0.01 NBV=1)
+.ends TPC8129
+
+* TPC8132: P-channel MOSFET, Toshiba
+* Fitted to 14 table values and 5 curves of its datasheet (curves: median 3 %, worst 8 % RMS)
+.subckt TPC8132 D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 0.0174066
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-1.5927+0.00136332*(TJ-25)+1.06572e-07*abs(V(s1,d1)))/(0.000172347*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-1.5927+0.00136332*(TJ-25)+1.06572e-07*abs(V(s1,d1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch s1 d1 I=45.9475*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(63.7285*(sqrt(1+0.0313831*max(V(cho),0))-1)+1e-09),1e9),1),-1))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(63.7285*(sqrt(1+0.0313831*max(V(cho),0))-1)+1e-09),1e9),1),-1)/(1+abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(63.7285*(sqrt(1+0.0313831*max(V(cho),0))-1)+1e-09),1e9),1),-1)/63.7285)
+Cgs g1 s1 1.36114e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(s1,g1)-1.5927)/(0.0513851),200)))+max((V(s1,g1)-1.5927)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi s1 g1 Vgi 1
+Bgd gdq 0 V=1*(min(V(g1,d1),0)+0.0328959*(pow(1+max(V(g1,d1),0)/0.0218844,0.665262)-1))-6.65373e-10*(0.2)*(ln(1+exp(min((-(V(g1,d1)+0.5))/(0.2),200)))+max((-(V(g1,d1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00665373
+Cgd gdi 0 1.50292e-09
+Fgd g1 d1 Vgd 1
+Rleak D S 4.0404e+06
+Db D S TPC8132_bd
+.model TPC8132_bd D(IS=3.63825e-20 N=0.993337 CJO=8.09199e-11 VJ=20 M=1.97139 TT=0)
+Dbv D S TPC8132_bdv
+.model TPC8132_bdv D(IS=1e-30 N=10 BV=40.2978 IBV=0.01 NBV=1)
+.ends TPC8132
+
+* TPC8133: P-channel MOSFET, Toshiba
+* Fitted to 14 table values and 1 curves of its datasheet (curves: median 9 %, worst 9 % RMS)
+.subckt TPC8133 D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 0.0096612
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-1.54291+-9.05769e-05*(TJ-25)+0*abs(V(s1,d1)))/(0.000172347*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-1.54291+-9.05769e-05*(TJ-25)+0*abs(V(s1,d1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch s1 d1 I=88.3522*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 2.61682e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(s1,g1)-1.54291)/(0.0513851),200)))+max((V(s1,g1)-1.54291)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi s1 g1 Vgi 1
+Bgd gdq 0 V=0.12294*V(g1,d1)-0.87706*(0.2)*(ln(1+exp(min((-(V(g1,d1)+0.5))/(0.2),200)))+max((-(V(g1,d1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00320664
+Cgd gdi 0 3.11853e-09
+Fgd g1 d1 Vgd 1
+Rleak D S 4.0404e+06
+Db D S TPC8133_bd
+.model TPC8133_bd D(IS=4.67775e-20 N=0.993337 CJO=2.66091e-11 VJ=1 M=0 TT=0)
+Dbv D S TPC8133_bdv
+.model TPC8133_bdv D(IS=1e-30 N=10 BV=40.2978 IBV=0.01 NBV=1)
+.ends TPC8133
+
+* TPC8134: P-channel MOSFET, Toshiba
+* Fitted to 14 table values and 2 curves of its datasheet (curves: median 4 %, worst 8 % RMS)
+.subckt TPC8134 D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 0.0336739
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-1.54446+0*abs(V(s1,d1)))/(0.000172347*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-1.54446+0*abs(V(s1,d1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch s1 d1 I=22.2225*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 8.26185e-10
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(s1,g1)-1.54446)/(0.0513851),200)))+max((V(s1,g1)-1.54446)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.106787
+Cgi gii 0 9.36441e-11
+Fgi s1 g1 Vgi 1
+Bgd gdq 0 V=1*(min(V(g1,d1),0)+0.0618068*(pow(1+max(V(g1,d1),0)/0.0381689,0.617553)-1))-1.14276e-09*(0.2)*(ln(1+exp(min((-(V(g1,d1)+0.5))/(0.2),200)))+max((-(V(g1,d1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0114276
+Cgd gdi 0 8.75074e-10
+Fgd g1 d1 Vgd 1
+Rleak D S 4.0404e+06
+Db D S TPC8134_bd
+.model TPC8134_bd D(IS=2.59875e-20 N=0.993337 CJO=4.7588e-11 VJ=18.7653 M=1.4036 TT=0)
+Dbv D S TPC8134_bdv
+.model TPC8134_bdv D(IS=1e-30 N=10 BV=40.2978 IBV=0.01 NBV=1)
+.ends TPC8134
+
+* TPCA8120: P-channel MOSFET, Toshiba
+* Fitted to 15 table values and 2 curves of its datasheet (curves: median 5 %, worst 7 % RMS)
+.subckt TPCA8120 D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 0.00210235
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-2.15889+0.05*abs(V(s1,d1)))/(0.000172347*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-2.15889+0.05*abs(V(s1,d1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch s1 d1 I=429.578*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),12),-0.0833333))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),12),-0.0833333)
+Cgs g1 s1 9.71984e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(s1,g1)-2.15889)/(0.0513851),200)))+max((V(s1,g1)-2.15889)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.00351673
+Cgi gii 0 2.84355e-09
+Fgi s1 g1 Vgi 1
+Bgd gdq 0 V=0.270323*V(g1,d1)-0.729677*(0.2)*(ln(1+exp(min((-(V(g1,d1)+0.5))/(0.2),200)))+max((-(V(g1,d1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00228451
+Cgd gdi 0 4.37731e-09
+Fgd g1 d1 Vgd 1
+Rleak D S 3.0303e+06
+Db D S TPCA8120_bd
+.model TPCA8120_bd D(IS=2.33887e-19 N=0.993337 CJO=2.56715e-10 VJ=1 M=0 TT=0)
+Dbv D S TPCA8120_bdv
+.model TPCA8120_bdv D(IS=1e-30 N=10 BV=30.2978 IBV=0.01 NBV=1)
+.ends TPCA8120
+
+* TPCA8128: P-channel MOSFET, Toshiba
+* Fitted to 15 table values and 3 curves of its datasheet (curves: median 3 %, worst 6 % RMS)
+.subckt TPCA8128 D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 0.00295644
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-1.55398+0*abs(V(s1,d1)))/(0.000172347*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-1.55398+0*abs(V(s1,d1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch s1 d1 I=159.351*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 4.07453e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(s1,g1)-1.55398)/(0.0513851),200)))+max((V(s1,g1)-1.55398)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0229643
+Cgi gii 0 4.35459e-10
+Fgi s1 g1 Vgi 1
+Bgd gdq 0 V=1*(min(V(g1,d1),0)+0.103826*(pow(1+max(V(g1,d1),0)/0.0656645,0.632448)-1))-1.92887e-10*(0.2)*(ln(1+exp(min((-(V(g1,d1)+0.5))/(0.2),200)))+max((-(V(g1,d1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00192887
+Cgd gdi 0 5.18438e-09
+Fgd g1 d1 Vgd 1
+Rleak D S 3.0303e+06
+Db D S TPCA8128_bd
+.model TPCA8128_bd D(IS=1.76715e-19 N=0.993337 CJO=1.26615e-10 VJ=20 M=1.02075 TT=0)
+Dbv D S TPCA8128_bdv
+.model TPCA8128_bdv D(IS=1e-30 N=10 BV=30.2978 IBV=0.01 NBV=1)
+.ends TPCA8128
+
+* TPCA8131: P-channel MOSFET, Toshiba
+* Fitted to 15 table values and 7 curves of its datasheet (curves: median 5 %, worst 31 % RMS)
+.subckt TPCA8131 D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 0.010078
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-1.59436+0.00247375*(TJ-25)+1e-07*abs(V(s1,d1)))/(0.000172347*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-1.59436+0.00247375*(TJ-25)+1e-07*abs(V(s1,d1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch s1 d1 I=56.494*pow((TJ+273.15)/298.15,-3.26261)*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(0.581439*(sqrt(1+3.43974*max(V(cho),0))-1)+1e-09),1e9),1),-1))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(0.581439*(sqrt(1+3.43974*max(V(cho),0))-1)+1e-09),1e9),1),-1)/(1+abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(0.581439*(sqrt(1+3.43974*max(V(cho),0))-1)+1e-09),1e9),1),-1)/0.581439)
+Cgs g1 s1 1.4017e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(s1,g1)-1.59436)/(0.0513851),200)))+max((V(s1,g1)-1.59436)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi s1 g1 Vgi 1
+Bgd gdq 0 V=0.385556*(min(V(g1,d1),0)+3.44182*(pow(1+max(V(g1,d1),0)/1.7071,0.495987)-1))-0.614444*(0.2)*(ln(1+exp(min((-(V(g1,d1)+0.5))/(0.2),200)))+max((-(V(g1,d1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00525035
+Cgd gdi 0 1.90464e-09
+Fgd g1 d1 Vgd 1
+Rleak D S 3.0303e+06
+Db D S TPCA8131_bd
+.model TPCA8131_bd D(IS=6.75675e-20 N=0.993337 CJO=5.57199e-10 VJ=0.05 M=0.48882 TT=0)
+Dbv D S TPCA8131_bdv
+.model TPCA8131_bdv D(IS=1e-30 N=10 BV=30.2978 IBV=0.01 NBV=1)
+.ends TPCA8131
+
+* TPCC8104: P-channel MOSFET, Toshiba
+* Fitted to 15 table values and 12 curves of its datasheet (curves: median 7 %, worst 32 % RMS)
+.subckt TPCC8104 D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 0.00552348
+Vs s1 S 0
+Bcho cho 0 V=(0.000412997*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-1.91259+0.000562557*(TJ-25)+0.0199574*abs(V(s1,d1)))/(0.000412997*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-1.91259+0.000562557*(TJ-25)+0.0199574*abs(V(s1,d1)))/(0.000412997*(TJ+273.15))-200,0))
+Bch s1 d1 I=98.5437*pow((TJ+273.15)/298.15,-0.724796)*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),1),-1))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),1),-1)
+Cgs g1 s1 2.0824e-09
+Bgi giq 0 V=(0.123135)*(ln(1+exp(min((V(s1,g1)-1.91259)/(0.123135),200)))+max((V(s1,g1)-1.91259)/(0.123135)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.00354819
+Cgi gii 0 2.81834e-09
+Fgi s1 g1 Vgi 1
+Bgd gdq 0 V=0.610463*V(g1,d1)-0.389537*(0.2)*(ln(1+exp(min((-(V(g1,d1)+0.5))/(0.2),200)))+max((-(V(g1,d1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.01327
+Cgd gdi 0 7.53577e-10
+Fgd g1 d1 Vgd 1
+Rleak D S 3.03043e+06
+Db D S TPCC8104_bd
+.model TPCC8104_bd D(IS=1.0395e-19 N=0.993337 CJO=2.49692e-11 VJ=1 M=0 TT=0)
+Dbv D S TPCC8104_bdv
+.model TPCC8104_bdv D(IS=1e-30 N=10 BV=30.2978 IBV=0.01 NBV=1)
+.ends TPCC8104
+
+* TPCC8105: P-channel MOSFET, Toshiba
+* Fitted to 15 table values and 15 curves of its datasheet (curves: median 12 %, worst 30 % RMS)
+.subckt TPCC8105 D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 0.00497804
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-1.75579+0.00411828*(TJ-25)+0.05*abs(V(s1,d1)))/(0.000172347*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-1.75579+0.00411828*(TJ-25)+0.05*abs(V(s1,d1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch s1 d1 I=119.993*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),1),-1))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),1),-1)
+Cgs g1 s1 4.02309e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(s1,g1)-1.75579)/(0.0513851),200)))+max((V(s1,g1)-1.75579)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0148929
+Cgi gii 0 6.71462e-10
+Fgi s1 g1 Vgi 1
+Bgd gdq 0 V=1*(min(V(g1,d1),0)+0.127729*(pow(1+max(V(g1,d1),0)/0.0961521,0.752783)-1))-6.14752e-10*(0.2)*(ln(1+exp(min((-(V(g1,d1)+0.5))/(0.2),200)))+max((-(V(g1,d1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00614752
+Cgd gdi 0 1.62667e-09
+Fgd g1 d1 Vgd 1
+Rleak D S 1.23259e+07
+Db D S TPCC8105_bd
+.model TPCC8105_bd D(IS=1.19542e-19 N=0.993337 CJO=7.645e-10 VJ=2.45856 M=1.52203 TT=0)
+Dbv D S TPCC8105_bdv
+.model TPCC8105_bdv D(IS=1e-30 N=10 BV=30.2978 IBV=0.01 NBV=1)
+.ends TPCC8105
+
+* TPCC8131: P-channel MOSFET, Toshiba
+* Fitted to 15 table values and 3 curves of its datasheet (curves: median 13 %, worst 23 % RMS)
+.subckt TPCC8131 D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 0.00999606
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-1.56716+0.00157775*(TJ-25)+3.35426e-06*abs(V(s1,d1)))/(0.000172347*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-1.56716+0.00157775*(TJ-25)+3.35426e-06*abs(V(s1,d1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch s1 d1 I=88.4182*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(0.092634*(sqrt(1+21.5904*max(V(cho),0))-1)+1e-09),1e9),1.40611),-0.711181))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(0.092634*(sqrt(1+21.5904*max(V(cho),0))-1)+1e-09),1e9),1.40611),-0.711181)/(1+0.135324*max(V(cho),0))/(1+abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(0.092634*(sqrt(1+21.5904*max(V(cho),0))-1)+1e-09),1e9),1.40611),-0.711181)/0.092634)
+Cgs g1 s1 1.17542e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(s1,g1)-1.56716)/(0.0513851),200)))+max((V(s1,g1)-1.56716)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi s1 g1 Vgi 1
+Bgd gdq 0 V=0.130695*V(g1,d1)-0.869305*(0.2)*(ln(1+exp(min((-(V(g1,d1)+0.5))/(0.2),200)))+max((-(V(g1,d1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00475156
+Cgd gdi 0 2.10457e-09
+Fgd g1 d1 Vgd 1
+Rleak D S 3.0303e+06
+Db D S TPCC8131_bd
+.model TPCC8131_bd D(IS=5.1975e-20 N=0.993337 CJO=4.49434e-11 VJ=1 M=0 TT=0)
+Dbv D S TPCC8131_bdv
+.model TPCC8131_bdv D(IS=1e-30 N=10 BV=30.2978 IBV=0.01 NBV=1)
+.ends TPCC8131
+
+* TPCC8136: P-channel MOSFET, Toshiba
+* Fitted to 17 table values and 1 curves of its datasheet (curves: median 4 %, worst 4 % RMS)
+.subckt TPCC8136 D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 0.00900063
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-0.965184+0.00134512*(TJ-25)+0*abs(V(s1,d1)))/(0.000172347*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-0.965184+0.00134512*(TJ-25)+0*abs(V(s1,d1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch s1 d1 I=75.7335*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 2.19726e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(s1,g1)-0.965184)/(0.0513851),200)))+max((V(s1,g1)-0.965184)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.00155461
+Cgi gii 0 6.43248e-09
+Fgi s1 g1 Vgi 1
+Bgd gdq 0 V=1*V(g1,d1)-2.88179e-09*(0.2)*(ln(1+exp(min((-(V(g1,d1)+0.5))/(0.2),200)))+max((-(V(g1,d1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0288179
+Cgd gdi 0 3.47006e-10
+Fgd g1 d1 Vgd 1
+Rleak D S 2.0202e+06
+Db D S TPCC8136_bd
+.model TPCC8136_bd D(IS=3.94047e-20 N=0.993337 CJO=1.29939e-11 VJ=1 M=0 TT=0)
+Dbv D S TPCC8136_bdv
+.model TPCC8136_bdv D(IS=1e-30 N=10 BV=20.2978 IBV=0.01 NBV=1)
+.ends TPCC8136
+
+* TPCC8137: P-channel MOSFET, Toshiba
+* Fitted to 17 table values and 2 curves of its datasheet (curves: median 9 %, worst 14 % RMS)
+.subckt TPCC8137 D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 0.00436977
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-0.968415+0.00196749*(TJ-25)+0*abs(V(s1,d1)))/(0.000172347*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-0.968415+0.00196749*(TJ-25)+0*abs(V(s1,d1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch s1 d1 I=81.3091*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 2.53622e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(s1,g1)-0.968415)/(0.0513851),200)))+max((V(s1,g1)-0.968415)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi s1 g1 Vgi 1
+Bgd gdq 0 V=0.0666766*V(g1,d1)-0.933323*(0.2)*(ln(1+exp(min((-(V(g1,d1)+0.5))/(0.2),200)))+max((-(V(g1,d1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00145334
+Cgd gdi 0 6.8807e-09
+Fgd g1 d1 Vgd 1
+Rleak D S 2.0202e+06
+Db D S TPCC8137_bd
+.model TPCC8137_bd D(IS=5.70258e-20 N=0.993337 CJO=1e-15 VJ=1 M=0 TT=0)
+Dbv D S TPCC8137_bdv
+.model TPCC8137_bdv D(IS=1e-30 N=10 BV=20.2978 IBV=0.01 NBV=1)
+.ends TPCC8137
+
+* TPCC8138: P-channel MOSFET, Toshiba
+* Fitted to 17 table values and 11 curves of its datasheet (curves: median 9 %, worst 36 % RMS)
+.subckt TPCC8138 D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 0.000766464
+Vs s1 S 0
+Bcho cho 0 V=(0.000369866*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-1.23942+0.0013127*(TJ-25)+0.0134316*abs(V(s1,d1)))/(0.000369866*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-1.23942+0.0013127*(TJ-25)+0.0134316*abs(V(s1,d1)))/(0.000369866*(TJ+273.15))-200,0))
+Bch s1 d1 I=249.817*pow((TJ+273.15)/298.15,-4)*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),1),-1))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),1),-1)/(1+0.93955*max(V(cho),0))
+Cgs g1 s1 3.70302e-09
+Bgi giq 0 V=(0.110275)*(ln(1+exp(min((V(s1,g1)-1.23942)/(0.110275),200)))+max((V(s1,g1)-1.23942)/(0.110275)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.00244082
+Cgi gii 0 4.09699e-09
+Fgi s1 g1 Vgi 1
+Bgd gdq 0 V=1*(min(V(g1,d1),0)+0.586045*(pow(1+max(V(g1,d1),0)/0.284403,0.485292)-1))-2.71625e-10*(0.2)*(ln(1+exp(min((-(V(g1,d1)+0.5))/(0.2),200)))+max((-(V(g1,d1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00271625
+Cgd gdi 0 3.68154e-09
+Fgd g1 d1 Vgd 1
+Rleak D S 2.02722e+06
+Db D S TPCC8138_bd
+.model TPCC8138_bd D(IS=9.09593e-20 N=0.993337 CJO=4.12499e-11 VJ=20 M=0.05 TT=0)
+Dbv D S TPCC8138_bdv
+.model TPCC8138_bdv D(IS=1e-30 N=10 BV=20.2978 IBV=0.01 NBV=1)
+.ends TPCC8138
+
+* TPCP8012: N-channel MOSFET, Toshiba
+* Fitted to 14 table values and 15 curves of its datasheet (curves: median 4 %, worst 21 % RMS)
+.subckt TPCP8012 D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 0.00561015
+Rs s1 S 0.00810372
+Bcho cho 0 V=(0.000884765*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-3.58072+0.00191195*(TJ-25)+0.0030509*abs(V(d1,s1)))/(0.000884765*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-3.58072+0.00191195*(TJ-25)+0.0030509*abs(V(d1,s1)))/(0.000884765*(TJ+273.15))-200,0))
+Bch d1 s1 I=83.9042*pow((TJ+273.15)/298.15,1)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.552725*(sqrt(1+3.61844*max(V(cho),0))-1)+1e-09),1e9),1),-1))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(0.552725*(sqrt(1+3.61844*max(V(cho),0))-1)+1e-09),1e9),1),-1)/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.552725*(sqrt(1+3.61844*max(V(cho),0))-1)+1e-09),1e9),1),-1)/0.552725)
+Cgs g1 s1 9.50146e-10
+Bgi giq 0 V=(0.263793)*(ln(1+exp(min((V(g1,s1)-3.58072)/(0.263793),200)))+max((V(g1,s1)-3.58072)/(0.263793)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.10694*V(d1,g1)-0.89306*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00906185
+Cgd gdi 0 1.10353e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 6.06062e+06
+Db S D TPCP8012_bd
+.model TPCP8012_bd D(IS=4.158e-20 N=0.993337 CJO=8.19885e-11 VJ=1 M=0 TT=0)
+Dbv S D TPCP8012_bdv
+.model TPCP8012_bdv D(IS=1e-30 N=10 BV=60.2978 IBV=0.01 NBV=1)
+.ends TPCP8012

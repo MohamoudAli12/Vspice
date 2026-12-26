@@ -1,0 +1,217 @@
+* Vspice's built-in models of real parts: Toshiba MOSFETs.
+* Each is fitted by Vspice to the values and curves of the manufacturer's datasheet.
+* Runs on ngspice, Xyce and VACASK. TJ = junction temperature in °C (default 25): X1 d g s NAME TJ=100.
+* Leave the simulator's temperature at 27 °C.
+*SRC=XPH1R104PS;XPH1R104PS;MOSFETs N;Enh;  40V  120A  0.0011ohms   N-channel MOSFET, Toshiba
+*SRC=XPH2R404PS;XPH2R404PS;MOSFETs N;Enh;  40V  90A  0.0024ohms   N-channel MOSFET, Toshiba
+*SRC=XPH3R304PS;XPH3R304PS;MOSFETs N;Enh;  40V  60A  0.0033ohms   N-channel MOSFET, Toshiba
+*SRC=XPHR7904PS;XPHR7904PS;MOSFETs N;Enh;  40V  150A  0.0008ohms   N-channel MOSFET, Toshiba
+*SRC=XPQ1R00AQB;XPQ1R00AQB;MOSFETs N;Enh;  100V  300A  0.001ohms   N-channel MOSFET, Toshiba
+*SRC=XPQR3004PB;XPQR3004PB;MOSFETs N;Enh;  40V  400A  0.0003ohms   N-channel MOSFET, Toshiba
+*SRC=XPQR8308QB;XPQR8308QB;MOSFETs N;Enh;  80V  350A  0.0008ohms   N-channel MOSFET, Toshiba
+
+* XPH1R104PS: N-channel MOSFET, Toshiba
+* Fitted to 16 table values and 3 curves of its datasheet (curves: median 3 %, worst 6 % RMS)
+.subckt XPH1R104PS D G S params: TJ=25
+Rrg G g1 2.9
+Rd D d1 0.000665615
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.68157+0.00464765*(TJ-25)+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.68157+0.00464765*(TJ-25)+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=477.772*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 4.56746e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-2.68157)/(0.0513851),200)))+max((V(g1,s1)-2.68157)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.525118*V(d1,g1)-0.474882*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0151686
+Cgd gdi 0 6.59256e-10
+Fgd d1 g1 Vgd 1
+Rleak D S 4.0404e+06
+Db S D XPH1R104PS_bd
+.model XPH1R104PS_bd D(IS=6.237e-19 N=0.993337 CJO=2.59381e-09 VJ=1 M=0 TT=0)
+Dbv S D XPH1R104PS_bdv
+.model XPH1R104PS_bdv D(IS=1e-30 N=10 BV={40.2978*(1+0.000983922*(TJ-25))} IBV=0.01 NBV=1)
+.ends XPH1R104PS
+
+* XPH2R404PS: N-channel MOSFET, Toshiba
+* Fitted to 16 table values and 13 curves of its datasheet (curves: median 14 %, worst 34 % RMS)
+.subckt XPH2R404PS D G S params: TJ=25
+Rrg G g1 2.6
+Rd D d1 0.00114988
+Rs s1 S 0.000280168
+Bcho cho 0 V=(0.000608392*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-3.3775+0.000674494*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.000608392*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-3.3775+0.000674494*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.000608392*(TJ+273.15))-200,0))
+Bch d1 s1 I=472.515*pow((TJ+273.15)/298.15,1)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.173947*(sqrt(1+11.4977*max(V(cho),0))-1)+1e-09),1e9),1),-1))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(0.173947*(sqrt(1+11.4977*max(V(cho),0))-1)+1e-09),1e9),1),-1)/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.173947*(sqrt(1+11.4977*max(V(cho),0))-1)+1e-09),1e9),1),-1)/0.173947)
+Cgs g1 s1 2.33973e-09
+Bgi giq 0 V=(0.181392)*(ln(1+exp(min((V(g1,s1)-3.3775)/(0.181392),200)))+max((V(g1,s1)-3.3775)/(0.181392)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.00772628
+Cgi gii 0 1.29428e-09
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=1*(min(V(d1,g1),0)+-20.8245*(pow(1+max(V(d1,g1),0)/20.8245,-1)-1))-2.47588e-09*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0247588
+Cgd gdi 0 4.03897e-10
+Fgd d1 g1 Vgd 1
+Rleak D S 4.0404e+06
+Db S D XPH2R404PS_bd
+.model XPH2R404PS_bd D(IS=4.67775e-19 N=0.993337 CJO=2.76874e-09 VJ=20 M=1.68425 TT=0)
+Dbv S D XPH2R404PS_bdv
+.model XPH2R404PS_bdv D(IS=1e-30 N=10 BV={40.2978*(1+0.00129623*(TJ-25))} IBV=0.01 NBV=1)
+.ends XPH2R404PS
+
+* XPH3R304PS: N-channel MOSFET, Toshiba
+* Fitted to 16 table values and 4 curves of its datasheet (curves: median 4 %, worst 9 % RMS)
+.subckt XPH3R304PS D G S params: TJ=25
+Rrg G g1 1.9
+Rd D d1 0.00142942
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.67104+0.00517711*(TJ-25)+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.67104+0.00517711*(TJ-25)+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=127.631*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 1.77806e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-2.67104)/(0.0513851),200)))+max((V(g1,s1)-2.67104)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.00790541
+Cgi gii 0 1.26496e-09
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.454638*V(d1,g1)-0.545362*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.02909
+Cgd gdi 0 3.43761e-10
+Fgd d1 g1 Vgd 1
+Rleak D S 4.0404e+06
+Db S D XPH3R304PS_bd
+.model XPH3R304PS_bd D(IS=3.1185e-19 N=0.993337 CJO=8.83713e-10 VJ=1 M=0 TT=0)
+Dbv S D XPH3R304PS_bdv
+.model XPH3R304PS_bdv D(IS=1e-30 N=10 BV={40.2978*(1+0.00131463*(TJ-25))} IBV=0.01 NBV=1)
+.ends XPH3R304PS
+
+* XPHR7904PS: N-channel MOSFET, Toshiba
+* Fitted to 16 table values and 11 curves of its datasheet (curves: median 13 %, worst 39 % RMS)
+.subckt XPHR7904PS D G S params: TJ=25
+Rrg G g1 4.1
+Rd D d1 0.000475029
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.84238+0.00541649*(TJ-25)+0.05*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.84238+0.00541649*(TJ-25)+0.05*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=1070.61*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.0835284*(sqrt(1+23.9439*max(V(cho),0))-1)+1e-09),1e9),1),-1))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(0.0835284*(sqrt(1+23.9439*max(V(cho),0))-1)+1e-09),1e9),1),-1)/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.0835284*(sqrt(1+23.9439*max(V(cho),0))-1)+1e-09),1e9),1),-1)/0.0835284)
+Cgs g1 s1 6.30585e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-2.84238)/(0.0513851),200)))+max((V(g1,s1)-2.84238)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=1*V(d1,g1)-2.62101e-09*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0262101
+Cgd gdi 0 3.81533e-10
+Fgd d1 g1 Vgd 1
+Rleak D S 4.0404e+06
+Db S D XPHR7904PS_bd
+.model XPHR7904PS_bd D(IS=7.79625e-19 N=0.993337 CJO=3.91847e-09 VJ=1 M=0 TT=0)
+Dbv S D XPHR7904PS_bdv
+.model XPHR7904PS_bdv D(IS=1e-30 N=10 BV={40.2978*(1+-0.000231286*(TJ-25))} IBV=0.01 NBV=1)
+.ends XPHR7904PS
+
+* XPQ1R00AQB: N-channel MOSFET, Toshiba
+* Fitted to 17 table values of its datasheet
+.subckt XPQ1R00AQB D G S params: TJ=25
+Rrg G g1 2.3
+Rd D d1 0.000659022
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-3.16783+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-3.16783+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=810.367*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 1.64284e-08
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-3.16783)/(0.0513851),200)))+max((V(g1,s1)-3.16783)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.00233685
+Cgi gii 0 4.27927e-09
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=1*V(d1,g1)-1.05053e-09*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0105053
+Cgd gdi 0 9.51902e-10
+Fgd d1 g1 Vgd 1
+Rleak D S 1.0101e+07
+Dbj S D XPQ1R00AQB_bdj
+.model XPQ1R00AQB_bdj D(IS=1e-30 CJO=5.8481e-09 VJ=1 M=0)
+Db S dbs XPQ1R00AQB_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 3.37792e-08
+Vcq qc 0 0
+Brr S D I=1.73273*I(Vcq)
+.model XPQ1R00AQB_bd D(IS=1.55925e-18 N=0.993337 TT=0)
+Dbv S D XPQ1R00AQB_bdv
+.model XPQ1R00AQB_bdv D(IS=1e-30 N=10 BV=100.298 IBV=0.01 NBV=1)
+.ends XPQ1R00AQB
+
+* XPQR3004PB: N-channel MOSFET, Toshiba
+* Fitted to 17 table values and 3 curves of its datasheet (curves: median 12 %, worst 29 % RMS)
+.subckt XPQR3004PB D G S params: TJ=25
+Rrg G g1 4
+Rd D d1 0.00017437
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.71065+0.00514043*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.71065+0.00514043*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=8400.61*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.02*(sqrt(1+100*max(V(cho),0))-1)+1e-09),1e9),1.37393),-0.727841))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(0.02*(sqrt(1+100*max(V(cho),0))-1)+1e-09),1e9),1.37393),-0.727841)/(1+0.164357*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.02*(sqrt(1+100*max(V(cho),0))-1)+1e-09),1e9),1.37393),-0.727841)/0.02)
+Cgs g1 s1 1.41913e-08
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-2.71065)/(0.0513851),200)))+max((V(g1,s1)-2.71065)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.205438*V(d1,g1)-0.794562*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0013848
+Cgd gdi 0 7.22125e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 4.0404e+06
+Dbj S D XPQR3004PB_bdj
+.model XPQR3004PB_bdj D(IS=1e-30 CJO=1.21665e-08 VJ=1 M=0)
+Db S dbs XPQR3004PB_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 7.30046e-08
+Vcq qc 0 0
+Brr S D I=0.600335*I(Vcq)
+.model XPQR3004PB_bd D(IS=2.079e-18 N=0.993337 TT=0)
+Dbv S D XPQR3004PB_bdv
+.model XPQR3004PB_bdv D(IS=1e-30 N=10 BV=40.2978 IBV=0.01 NBV=1)
+.ends XPQR3004PB
+
+* XPQR8308QB: N-channel MOSFET, Toshiba
+* Fitted to 17 table values and 1 curves of its datasheet (curves: median 2 %, worst 2 % RMS)
+.subckt XPQR8308QB D G S params: TJ=25
+Rrg G g1 2.2
+Rd D d1 0.000488962
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-3.14972+0.0064291*(TJ-25)+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-3.14972+0.0064291*(TJ-25)+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=908.369*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 1.94523e-08
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-3.14972)/(0.0513851),200)))+max((V(g1,s1)-3.14972)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.00143482
+Cgi gii 0 6.96953e-09
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.689796*V(d1,g1)-0.310204*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00669968
+Cgd gdi 0 1.49261e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 8.08081e+06
+Dbj S D XPQR8308QB_bdj
+.model XPQR8308QB_bdj D(IS=1e-30 CJO=6.9704e-09 VJ=1 M=0)
+Db S dbs XPQR8308QB_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 4.66465e-08
+Vcq qc 0 0
+Brr S D I=1.65828*I(Vcq)
+.model XPQR8308QB_bd D(IS=1.81912e-18 N=0.993337 TT=0)
+Dbv S D XPQR8308QB_bdv
+.model XPQR8308QB_bdv D(IS=1e-30 N=10 BV=80.2978 IBV=0.01 NBV=1)
+.ends XPQR8308QB

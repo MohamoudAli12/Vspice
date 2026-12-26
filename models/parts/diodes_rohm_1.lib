@@ -1,0 +1,1133 @@
+* Vspice's built-in models of real parts: ROHM diodes.
+* Each is fitted by Vspice to the values and curves of the manufacturer's datasheet.
+* Runs on ngspice, Xyce and VACASK. TJ = junction temperature in °C (default 25): X1 d g s NAME TJ=100.
+* Leave the simulator's temperature at 27 °C.
+*SRC=1SS355VM;1SS355VM;Diodes;Switching;  90V  0.100A   Silicon diode, ROHM
+*SRC=1SS380VM;1SS380VM;Diodes;Switching;  80V  0.100A   Silicon diode, ROHM
+*SRC=1SS390SM;1SS390SM;Diodes;Switching;  35V  0.100A   Silicon diode, ROHM
+*SRC=1SS400SM;1SS400SM;Diodes;Switching;  90V  0.100A   Silicon diode, ROHM
+*SRC=BAV199UM;BAV199UM;Diodes;Switching;  100V  0.215A   Silicon diode, ROHM
+*SRC=CDZV10B;CDZV10B;Diodes;Zener;  9.77V   Zener diode, ROHM
+*SRC=CDZV11B;CDZV11B;Diodes;Zener;  10.8V   Zener diode, ROHM
+*SRC=CDZV12B;CDZV12B;Diodes;Zener;  11.7V   Zener diode, ROHM
+*SRC=CDZV13B;CDZV13B;Diodes;Zener;  12.9V   Zener diode, ROHM
+*SRC=CDZV15B;CDZV15B;Diodes;Zener;  14.3V   Zener diode, ROHM
+*SRC=CDZV16B;CDZV16B;Diodes;Zener;  15.8V   Zener diode, ROHM
+*SRC=CDZV18B;CDZV18B;Diodes;Zener;  17.6V   Zener diode, ROHM
+*SRC=CDZV20B;CDZV20B;Diodes;Zener;  19.5V   Zener diode, ROHM
+*SRC=CDZV22B;CDZV22B;Diodes;Zener;  21.5V   Zener diode, ROHM
+*SRC=CDZV24B;CDZV24B;Diodes;Zener;  23.7V   Zener diode, ROHM
+*SRC=CDZV27B;CDZV27B;Diodes;Zener;  26.2V   Zener diode, ROHM
+*SRC=CDZV30B;CDZV30B;Diodes;Zener;  29.2V   Zener diode, ROHM
+*SRC=CDZV33B;CDZV33B;Diodes;Zener;  32.1V   Zener diode, ROHM
+*SRC=CDZV36B;CDZV36B;Diodes;Zener;  35.1V   Zener diode, ROHM
+*SRC=CDZV6.2B;CDZV6.2B;Diodes;Zener;  6.06V   Zener diode, ROHM
+*SRC=CDZV6.8B;CDZV6.8B;Diodes;Zener;  6.65V   Zener diode, ROHM
+*SRC=CDZV7.5B;CDZV7.5B;Diodes;Zener;  7.28V   Zener diode, ROHM
+*SRC=CDZV8.2B;CDZV8.2B;Diodes;Zener;  8.02V   Zener diode, ROHM
+*SRC=CDZV9.1B;CDZV9.1B;Diodes;Zener;  8.85V   Zener diode, ROHM
+*SRC=DAN202K;DAN202K;Diodes;Switching;  80V  0.100A   Silicon diode, ROHM
+*SRC=DAN202UM;DAN202UM;Diodes;Switching;  80V  0.100A   Silicon diode, ROHM
+*SRC=DAN217;DAN217;Diodes;Switching;  80V  0.100A   Silicon diode, ROHM
+*SRC=DAN217UM;DAN217UM;Diodes;Switching;  80V  0.100A   Silicon diode, ROHM
+*SRC=DAN222WM;DAN222WM;Diodes;Switching;  80V  0.100A   Silicon diode, ROHM
+*SRC=DAN235E;DAN235E;Diodes;Switching;  35V   Silicon diode, ROHM
+*SRC=DAN235U;DAN235U;Diodes;Switching;  35V   Silicon diode, ROHM
+*SRC=DAP202K;DAP202K;Diodes;Switching;  80V  0.100A   Silicon diode, ROHM
+*SRC=DAP202UM;DAP202UM;Diodes;Switching;  80V  0.100A   Silicon diode, ROHM
+*SRC=DAP222WM;DAP222WM;Diodes;Switching;  80V  0.100A   Silicon diode, ROHM
+*SRC=DAP236U;DAP236U;Diodes;Switching;  35V   Silicon diode, ROHM
+*SRC=EDZV10B;EDZV10B;Diodes;Zener;  9.77V   Zener diode, ROHM
+*SRC=EDZV11B;EDZV11B;Diodes;Zener;  10.8V   Zener diode, ROHM
+*SRC=EDZV12B;EDZV12B;Diodes;Zener;  11.7V   Zener diode, ROHM
+*SRC=EDZV13B;EDZV13B;Diodes;Zener;  12.9V   Zener diode, ROHM
+*SRC=EDZV15B;EDZV15B;Diodes;Zener;  14.3V   Zener diode, ROHM
+*SRC=EDZV16B;EDZV16B;Diodes;Zener;  15.8V   Zener diode, ROHM
+*SRC=EDZV18B;EDZV18B;Diodes;Zener;  17.6V   Zener diode, ROHM
+*SRC=EDZV20B;EDZV20B;Diodes;Zener;  19.5V   Zener diode, ROHM
+*SRC=EDZV22B;EDZV22B;Diodes;Zener;  21.5V   Zener diode, ROHM
+*SRC=EDZV24B;EDZV24B;Diodes;Zener;  23.7V   Zener diode, ROHM
+*SRC=EDZV27B;EDZV27B;Diodes;Zener;  26.2V   Zener diode, ROHM
+*SRC=EDZV30B;EDZV30B;Diodes;Zener;  29.2V   Zener diode, ROHM
+*SRC=EDZV33B;EDZV33B;Diodes;Zener;  32.1V   Zener diode, ROHM
+*SRC=EDZV36B;EDZV36B;Diodes;Zener;  35.1V   Zener diode, ROHM
+*SRC=EDZV6.2B;EDZV6.2B;Diodes;Zener;  6.06V   Zener diode, ROHM
+*SRC=EDZV6.8B;EDZV6.8B;Diodes;Zener;  6.65V   Zener diode, ROHM
+*SRC=EDZV7.5B;EDZV7.5B;Diodes;Zener;  7.28V   Zener diode, ROHM
+*SRC=EDZV8.2B;EDZV8.2B;Diodes;Zener;  8.02V   Zener diode, ROHM
+*SRC=EDZV9.1B;EDZV9.1B;Diodes;Zener;  8.85V   Zener diode, ROHM
+*SRC=EMN11;EMN11;Diodes;Switching;  80V  0.100A   Silicon diode, ROHM
+*SRC=EMP11;EMP11;Diodes;Switching;  80V  0.100A   Silicon diode, ROHM
+*SRC=EMZ6.8N;EMZ6.8N;Diodes;Zener;  6.47V   Zener diode, ROHM
+*SRC=FMN1;FMN1;Diodes;Switching;  80V  0.025A   Silicon diode, ROHM
+*SRC=FMP1;FMP1;Diodes;Switching;  80V  0.025A   Silicon diode, ROHM
+*SRC=FTZ30E;FTZ30E;Diodes;Zener;  29.2V   Zener diode, ROHM
+*SRC=FTZ6.8E;FTZ6.8E;Diodes;Zener;  6.47V   Zener diode, ROHM
+*SRC=FTZU6.2E;FTZU6.2E;Diodes;Zener;  5.9V   Zener diode, ROHM
+*SRC=IMN10;IMN10;Diodes;Switching;  80V  0.100A   Silicon diode, ROHM
+*SRC=KDZLV100;KDZLV100;Diodes;Zener;  94V   Zener diode, ROHM
+*SRC=KDZLV110;KDZLV110;Diodes;Zener;  104V   Zener diode, ROHM
+*SRC=KDZLV120;KDZLV120;Diodes;Zener;  114V   Zener diode, ROHM
+*SRC=KDZLV130;KDZLV130;Diodes;Zener;  122V   Zener diode, ROHM
+*SRC=KDZLV150;KDZLV150;Diodes;Zener;  140V   Zener diode, ROHM
+*SRC=KDZLV51;KDZLV51;Diodes;Zener;  48V   Zener diode, ROHM
+*SRC=KDZLV56;KDZLV56;Diodes;Zener;  53V   Zener diode, ROHM
+*SRC=KDZLV62;KDZLV62;Diodes;Zener;  58V   Zener diode, ROHM
+*SRC=KDZLV68;KDZLV68;Diodes;Zener;  64V   Zener diode, ROHM
+*SRC=KDZLV75;KDZLV75;Diodes;Zener;  70V   Zener diode, ROHM
+*SRC=KDZLV82;KDZLV82;Diodes;Zener;  77V   Zener diode, ROHM
+*SRC=KDZLV91;KDZLV91;Diodes;Zener;  85V   Zener diode, ROHM
+*SRC=KDZV10B;KDZV10B;Diodes;Zener;  10V   Zener diode, ROHM
+*SRC=KDZV11B;KDZV11B;Diodes;Zener;  11V   Zener diode, ROHM
+*SRC=KDZV12B;KDZV12B;Diodes;Zener;  12V   Zener diode, ROHM
+*SRC=KDZV13B;KDZV13B;Diodes;Zener;  13.3V   Zener diode, ROHM
+*SRC=KDZV15B;KDZV15B;Diodes;Zener;  14.7V   Zener diode, ROHM
+*SRC=KDZV16B;KDZV16B;Diodes;Zener;  16.2V   Zener diode, ROHM
+*SRC=KDZV18B;KDZV18B;Diodes;Zener;  18V   Zener diode, ROHM
+*SRC=KDZV20B;KDZV20B;Diodes;Zener;  20V   Zener diode, ROHM
+*SRC=KDZV22B;KDZV22B;Diodes;Zener;  22V   Zener diode, ROHM
+*SRC=KDZV24B;KDZV24B;Diodes;Zener;  24V   Zener diode, ROHM
+*SRC=KDZV27B;KDZV27B;Diodes;Zener;  27V   Zener diode, ROHM
+*SRC=KDZV30B;KDZV30B;Diodes;Zener;  30V   Zener diode, ROHM
+*SRC=KDZV33B;KDZV33B;Diodes;Zener;  33V   Zener diode, ROHM
+*SRC=KDZV36B;KDZV36B;Diodes;Zener;  36V   Zener diode, ROHM
+*SRC=KDZV6.2B;KDZV6.2B;Diodes;Zener;  6.2V   Zener diode, ROHM
+*SRC=KDZV6.8B;KDZV6.8B;Diodes;Zener;  6.8V   Zener diode, ROHM
+*SRC=KDZV7.5B;KDZV7.5B;Diodes;Zener;  7.5V   Zener diode, ROHM
+*SRC=KDZV8.2B;KDZV8.2B;Diodes;Zener;  8.2V   Zener diode, ROHM
+*SRC=KDZV9.1B;KDZV9.1B;Diodes;Zener;  9.1V   Zener diode, ROHM
+*SRC=PDZV10B;PDZV10B;Diodes;Zener;  10V   Zener diode, ROHM
+*SRC=PDZV11B;PDZV11B;Diodes;Zener;  11V   Zener diode, ROHM
+*SRC=PDZV12B;PDZV12B;Diodes;Zener;  12V   Zener diode, ROHM
+*SRC=PDZV13B;PDZV13B;Diodes;Zener;  13.3V   Zener diode, ROHM
+*SRC=PDZV15B;PDZV15B;Diodes;Zener;  14.7V   Zener diode, ROHM
+*SRC=PDZV16B;PDZV16B;Diodes;Zener;  16.2V   Zener diode, ROHM
+
+* 1SS355VM: Silicon diode, ROHM
+* Fitted to 3 table values and 9 curves of its datasheet (curves: median 4 %, worst 7 % RMS)
+.subckt 1SS355VM A K params: TJ=25
+Db A K 1SS355VM_d
+.model 1SS355VM_d D(IS={3.38696e-09*exp(((TJ+273.15)/298.15-1)*1.22209/(1.85889*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-0.923885)} N={1.85889*(TJ+273.15)/300.15} RS={1.72003*(1+-0.00123496*(TJ-25))} CJO=6.73314e-13 VJ=0.05 M=0.040126 TT=0)
+Blk K A I=((1.57589e-11*exp(8303.61*(1/298.15-1/(TJ+273.15)))+3.98713e-09*exp(0.0565096*(TJ-25)))*pow(1+max(V(K,A),0),0.131746)*exp(0.00464969*max(V(K,A),0))-3.38696e-09*exp(((TJ+273.15)/298.15-1)*1.22209/(1.85889*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-0.923885))*(1-exp(-max(V(K,A),0)/(0.000160187*(TJ+273.15))))
+.ends 1SS355VM
+
+* 1SS380VM: Silicon diode, ROHM
+* Fitted to 3 table values and 5 curves of its datasheet (curves: median 5 %, worst 10 % RMS)
+.subckt 1SS380VM A K params: TJ=25
+Db A K 1SS380VM_d
+.model 1SS380VM_d D(IS={7.44958e-11*exp(((TJ+273.15)/298.15-1)*1.9766/(1.8348*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.63505)} N={1.8348*(TJ+273.15)/300.15} RS={0.273308*(1+0.0115*(TJ-25))} CJO=5e-12 VJ=1 M=0 TT=0)
+Blk K A I=((7.66082e-16*exp(8754.22*(1/298.15-1/(TJ+273.15)))+1.10085e-12*exp(0.0538483*(TJ-25)))*pow(1+max(V(K,A),0),0.66125)*exp(0.00134443*max(V(K,A),0))-7.44958e-11*exp(((TJ+273.15)/298.15-1)*1.9766/(1.8348*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.63505))*(1-exp(-max(V(K,A),0)/(0.000158111*(TJ+273.15))))
+.ends 1SS380VM
+
+* 1SS390SM: Silicon diode, ROHM
+* Fitted to 3 table values and 8 curves of its datasheet (curves: median 7 %, worst 11 % RMS)
+.subckt 1SS390SM A K params: TJ=25
+Bhi A dh I=1.5596*(sinh(max(min(V(A,dh)/(0.0258649*1.21542*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.21542*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.21542*(TJ+273.15)/300.15),10),-10)))
+Db dh K 1SS390SM_d
+.model 1SS390SM_d D(IS={2.05418e-14*exp(((TJ+273.15)/298.15-1)*1.12546/(1.21542*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.13923)} N={1.21542*(TJ+273.15)/300.15} RS={0.332198*(1+-0.00386678*(TJ-25))} CJO=1.2e-12 VJ=1 M=0 TT=0)
+Blk K A I=((1.41046e-15*exp(8906.95*(1/298.15-1/(TJ+273.15)))+6.60379e-13*exp(0.0476501*(TJ-25)))*pow(1+max(V(K,A),0),0.441766)-2.05418e-14*exp(((TJ+273.15)/298.15-1)*1.12546/(1.21542*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.13923))*(1-exp(-max(V(K,A),0)/(0.000104737*(TJ+273.15))))
+.ends 1SS390SM
+
+* 1SS400SM: Silicon diode, ROHM
+* Fitted to 3 table values and 9 curves of its datasheet (curves: median 4 %, worst 7 % RMS)
+.subckt 1SS400SM A K params: TJ=25
+Db A K 1SS400SM_d
+.model 1SS400SM_d D(IS={3.38696e-09*exp(((TJ+273.15)/298.15-1)*1.22209/(1.85889*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-0.923885)} N={1.85889*(TJ+273.15)/300.15} RS={1.72003*(1+-0.00123496*(TJ-25))} CJO=6.73314e-13 VJ=0.05 M=0.040126 TT=0)
+Blk K A I=((1.57589e-11*exp(8303.61*(1/298.15-1/(TJ+273.15)))+3.98713e-09*exp(0.0565096*(TJ-25)))*pow(1+max(V(K,A),0),0.131746)*exp(0.00464969*max(V(K,A),0))-3.38696e-09*exp(((TJ+273.15)/298.15-1)*1.22209/(1.85889*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-0.923885))*(1-exp(-max(V(K,A),0)/(0.000160187*(TJ+273.15))))
+.ends 1SS400SM
+
+* BAV199UM: Silicon diode, ROHM
+* Fitted to 8 table values and 5 curves of its datasheet (curves: median 5 %, worst 10 % RMS)
+.subckt BAV199UM A K params: TJ=25
+Db A K BAV199UM_d
+.model BAV199UM_d D(IS={6.86852e-12*exp(((TJ+273.15)/298.15-1)*2.75903/(1.83479*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.63506)} N={1.83479*(TJ+273.15)/300.15} RS={0.53837*(1+-0.004*(TJ-25))} CJO=4e-12 VJ=1 M=0 TT=0)
+Blk K A I=((3.1088e-16*exp(9091.72*(1/298.15-1/(TJ+273.15)))+1.1226e-12*exp(0.0538807*(TJ-25)))*pow(1+max(V(K,A),0),0.654713)*exp(0.00145518*max(V(K,A),0))-6.86852e-12*exp(((TJ+273.15)/298.15-1)*2.75903/(1.83479*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.63506))*(1-exp(-max(V(K,A),0)/(0.00015811*(TJ+273.15))))
+.ends BAV199UM
+
+* CDZV10B: Zener diode, ROHM
+* Fitted to 2 table values and 9 curves of its datasheet (curves: median 4 %, worst 5 % RMS)
+.subckt CDZV10B A K params: TJ=25
+Bhi A dh I=0.0680076*(sinh(max(min(V(A,dh)/(0.0258649*1.02388*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.02388*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.02388*(TJ+273.15)/300.15),10),-10)))
+Db dh K CDZV10B_d
+.model CDZV10B_d D(IS={1.20964e-16*exp(((TJ+273.15)/298.15-1)*1.07153/(1.02388*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,5.01159)} N={1.02388*(TJ+273.15)/300.15} RS={0.244365*(1+-0.004*(TJ-25))} CJO=1.72066e-11 VJ=0.524267 M=0.33161 TT=0)
+Dbv A K CDZV10B_dv
+.model CDZV10B_dv D(IS=1e-30 N=10 RS=0.244365 BV=9.99 IBV=0.005 NBV=1)
+Blk K A I=((7.05303e-16*exp(7835.8*(1/298.15-1/(TJ+273.15)))+2.5819e-13*exp(0.043229*(TJ-25)))*pow(1+max(V(K,A),0),0.517833)*exp(0.1*max(V(K,A),0))-1.20964e-16*exp(((TJ+273.15)/298.15-1)*1.07153/(1.02388*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,5.01159))*(1-exp(-max(V(K,A),0)/(8.82312e-05*(TJ+273.15))))
+.ends CDZV10B
+
+* CDZV11B: Zener diode, ROHM
+* Fitted to 2 table values and 9 curves of its datasheet (curves: median 4 %, worst 16 % RMS)
+.subckt CDZV11B A K params: TJ=25
+Bhi A dh I=0.0376819*(sinh(max(min(V(A,dh)/(0.0258649*1*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1*(TJ+273.15)/300.15),10),-10)))
+Db dh K CDZV11B_d
+.model CDZV11B_d D(IS={6.88744e-17*exp(((TJ+273.15)/298.15-1)*1.10208/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.78332)} N={1*(TJ+273.15)/300.15} RS={0.114618*(1+-0.004*(TJ-25))} CJO=1.52485e-11 VJ=0.512093 M=0.32396 TT=0)
+Dbv A K CDZV11B_dv
+.model CDZV11B_dv D(IS=1e-30 N=10 RS=0.114618 BV=10.99 IBV=0.005 NBV=1)
+Blk K A I=((1.28195e-15*exp(8104.18*(1/298.15-1/(TJ+273.15)))+2.06621e-13*exp(0.0433994*(TJ-25)))*pow(1+max(V(K,A),0),0.844657)-6.88744e-17*exp(((TJ+273.15)/298.15-1)*1.10208/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.78332))*(1-exp(-max(V(K,A),0)/(8.61733e-05*(TJ+273.15))))
+.ends CDZV11B
+
+* CDZV12B: Zener diode, ROHM
+* Fitted to 2 table values and 8 curves of its datasheet (curves: median 3 %, worst 7 % RMS)
+.subckt CDZV12B A K params: TJ=25
+Bhi A dh I=0.043819*(sinh(max(min(V(A,dh)/(0.0258649*1*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1*(TJ+273.15)/300.15),10),-10)))
+Db dh K CDZV12B_d
+.model CDZV12B_d D(IS={6.89487e-17*exp(((TJ+273.15)/298.15-1)*1.131/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.54542)} N={1*(TJ+273.15)/300.15} RS={0.100515*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K CDZV12B_dv
+.model CDZV12B_dv D(IS=1e-30 N=10 RS=0.100515 BV=11.99 IBV=0.005 NBV=1)
+Blk K A I=((1.24525e-15*exp(7909.01*(1/298.15-1/(TJ+273.15)))+2.85708e-13*exp(0.0423232*(TJ-25)))*pow(1+max(V(K,A),0),0.54141)*exp(0.0348201*max(V(K,A),0))-6.89487e-17*exp(((TJ+273.15)/298.15-1)*1.131/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.54542))*(1-exp(-max(V(K,A),0)/(8.61733e-05*(TJ+273.15))))
+.ends CDZV12B
+
+* CDZV13B: Zener diode, ROHM
+* Fitted to 2 table values and 8 curves of its datasheet (curves: median 3 %, worst 5 % RMS)
+.subckt CDZV13B A K params: TJ=25
+Bhi A dh I=0.0438387*(sinh(max(min(V(A,dh)/(0.0258649*1.00339*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.00339*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.00339*(TJ+273.15)/300.15),10),-10)))
+Db dh K CDZV13B_d
+.model CDZV13B_d D(IS={8.34067e-17*exp(((TJ+273.15)/298.15-1)*1.09935/(1.00339*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.56232)} N={1.00339*(TJ+273.15)/300.15} RS={0.148841*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K CDZV13B_dv
+.model CDZV13B_dv D(IS=1e-30 N=10 RS=0.148841 BV=13.2 IBV=0.005 NBV=1)
+Blk K A I=((1.39021e-16*exp(9803.38*(1/298.15-1/(TJ+273.15)))+2.84997e-13*exp(0.0452081*(TJ-25)))*pow(1+max(V(K,A),0),0.583756)*exp(0.0311054*max(V(K,A),0))-8.34067e-17*exp(((TJ+273.15)/298.15-1)*1.09935/(1.00339*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.56232))*(1-exp(-max(V(K,A),0)/(8.64655e-05*(TJ+273.15))))
+.ends CDZV13B
+
+* CDZV15B: Zener diode, ROHM
+* Fitted to 2 table values and 9 curves of its datasheet (curves: median 4 %, worst 5 % RMS)
+.subckt CDZV15B A K params: TJ=25
+Bhi A dh I=0.0516803*(sinh(max(min(V(A,dh)/(0.0258649*1.0045*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.0045*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.0045*(TJ+273.15)/300.15),10),-10)))
+Db dh K CDZV15B_d
+.model CDZV15B_d D(IS={7.69436e-17*exp(((TJ+273.15)/298.15-1)*1.12008/(1.0045*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.40121)} N={1.0045*(TJ+273.15)/300.15} RS={0.158774*(1+-0.004*(TJ-25))} CJO=1.54373e-11 VJ=0.412502 M=0.315668 TT=0)
+Dbv A K CDZV15B_dv
+.model CDZV15B_dv D(IS=1e-30 N=10 RS=0.158774 BV=14.66 IBV=0.005 NBV=1)
+Blk K A I=((8.99172e-16*exp(7790.1*(1/298.15-1/(TJ+273.15)))+2.65019e-13*exp(0.0439453*(TJ-25)))*pow(1+max(V(K,A),0),0.330632)*exp(0.0996009*max(V(K,A),0))-7.69436e-17*exp(((TJ+273.15)/298.15-1)*1.12008/(1.0045*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.40121))*(1-exp(-max(V(K,A),0)/(8.65611e-05*(TJ+273.15))))
+.ends CDZV15B
+
+* CDZV16B: Zener diode, ROHM
+* Fitted to 2 table values and 8 curves of its datasheet (curves: median 4 %, worst 8 % RMS)
+.subckt CDZV16B A K params: TJ=25
+Bhi A dh I=0.0479187*(sinh(max(min(V(A,dh)/(0.0258649*1.01905*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.01905*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.01905*(TJ+273.15)/300.15),10),-10)))
+Db dh K CDZV16B_d
+.model CDZV16B_d D(IS={1.36377e-16*exp(((TJ+273.15)/298.15-1)*1.10537/(1.01905*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.1768)} N={1.01905*(TJ+273.15)/300.15} RS={0.15496*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K CDZV16B_dv
+.model CDZV16B_dv D(IS=1e-30 N=10 RS=0.15496 BV=16.18 IBV=0.005 NBV=1)
+Blk K A I=((4.90107e-16*exp(7965.17*(1/298.15-1/(TJ+273.15)))+3.40481e-13*exp(0.0410667*(TJ-25)))*pow(1+max(V(K,A),0),0.460359)*exp(0.0510067*max(V(K,A),0))-1.36377e-16*exp(((TJ+273.15)/298.15-1)*1.10537/(1.01905*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.1768))*(1-exp(-max(V(K,A),0)/(8.78149e-05*(TJ+273.15))))
+.ends CDZV16B
+
+* CDZV18B: Zener diode, ROHM
+* Fitted to 2 table values and 8 curves of its datasheet (curves: median 7 %, worst 15 % RMS)
+.subckt CDZV18B A K params: TJ=25
+Bhi A dh I=0.045463*(sinh(max(min(V(A,dh)/(0.0258649*1.02606*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.02606*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.02606*(TJ+273.15)/300.15),10),-10)))
+Db dh K CDZV18B_d
+.model CDZV18B_d D(IS={2.11732e-16*exp(((TJ+273.15)/298.15-1)*1.12878/(1.02606*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.08735)} N={1.02606*(TJ+273.15)/300.15} RS={0.130303*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K CDZV18B_dv
+.model CDZV18B_dv D(IS=1e-30 N=10 RS=0.130303 BV=17.955 IBV=0.002 NBV=1)
+Blk K A I=((1.19638e-13*exp(4887.72*(1/298.15-1/(TJ+273.15)))+1.92503e-15*exp(0.0729142*(TJ-25)))*pow(1+max(V(K,A),0),0.596416)*exp(0.0787892*max(V(K,A),0))-2.11732e-16*exp(((TJ+273.15)/298.15-1)*1.12878/(1.02606*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.08735))*(1-exp(-max(V(K,A),0)/(8.8419e-05*(TJ+273.15))))
+.ends CDZV18B
+
+* CDZV20B: Zener diode, ROHM
+* Fitted to 2 table values and 8 curves of its datasheet (curves: median 4 %, worst 7 % RMS)
+.subckt CDZV20B A K params: TJ=25
+Bhi A dh I=0.045463*(sinh(max(min(V(A,dh)/(0.0258649*1.02606*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.02606*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.02606*(TJ+273.15)/300.15),10),-10)))
+Db dh K CDZV20B_d
+.model CDZV20B_d D(IS={2.11732e-16*exp(((TJ+273.15)/298.15-1)*1.12878/(1.02606*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.08735)} N={1.02606*(TJ+273.15)/300.15} RS={0.130303*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K CDZV20B_dv
+.model CDZV20B_dv D(IS=1e-30 N=10 RS=0.130303 BV=19.955 IBV=0.002 NBV=1)
+Blk K A I=((1.43468e-17*exp(11381.6*(1/298.15-1/(TJ+273.15)))+9.71709e-14*exp(0.0544415*(TJ-25)))*pow(1+max(V(K,A),0),0.55314)*exp(0.0302291*max(V(K,A),0))-2.11732e-16*exp(((TJ+273.15)/298.15-1)*1.12878/(1.02606*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.08735))*(1-exp(-max(V(K,A),0)/(8.8419e-05*(TJ+273.15))))
+.ends CDZV20B
+
+* CDZV22B: Zener diode, ROHM
+* Fitted to 2 table values and 9 curves of its datasheet (curves: median 8 %, worst 20 % RMS)
+.subckt CDZV22B A K params: TJ=25
+Bhi A dh I=0.0308644*(sinh(max(min(V(A,dh)/(0.0258649*1.0251*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.0251*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.0251*(TJ+273.15)/300.15),10),-10)))
+Db dh K CDZV22B_d
+.model CDZV22B_d D(IS={2.64698e-16*exp(((TJ+273.15)/298.15-1)*1.12331/(1.0251*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.23855)} N={1.0251*(TJ+273.15)/300.15} RS={0.0835214*(1+-0.00154892*(TJ-25))} CJO=9.79902e-12 VJ=0.848668 M=0.358147 TT=0)
+Dbv A K CDZV22B_dv
+.model CDZV22B_dv D(IS=1e-30 N=10 RS=0.0835214 BV=22.005 IBV=0.002 NBV=1)
+Blk K A I=((1.97126e-14*exp(7611.18*(1/298.15-1/(TJ+273.15)))+9.79842e-14*exp(0*(TJ-25)))*pow(1+max(V(K,A),0),0.820702)*exp(0.020816*max(V(K,A),0))-2.64698e-16*exp(((TJ+273.15)/298.15-1)*1.12331/(1.0251*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.23855))*(1-exp(-max(V(K,A),0)/(8.83366e-05*(TJ+273.15))))
+.ends CDZV22B
+
+* CDZV24B: Zener diode, ROHM
+* Fitted to 2 table values and 8 curves of its datasheet (curves: median 6 %, worst 10 % RMS)
+.subckt CDZV24B A K params: TJ=25
+Bhi A dh I=0.0308644*(sinh(max(min(V(A,dh)/(0.0258649*1.0251*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.0251*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.0251*(TJ+273.15)/300.15),10),-10)))
+Db dh K CDZV24B_d
+.model CDZV24B_d D(IS={2.64698e-16*exp(((TJ+273.15)/298.15-1)*1.12331/(1.0251*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.23855)} N={1.0251*(TJ+273.15)/300.15} RS={0.0835214*(1+-0.00154892*(TJ-25))} TT=0)
+Dbv A K CDZV24B_dv
+.model CDZV24B_dv D(IS=1e-30 N=10 RS=0.0835214 BV=24.25 IBV=0.002 NBV=1)
+Blk K A I=((2.22055e-15*exp(5726.02*(1/298.15-1/(TJ+273.15)))+9.82789e-14*exp(0.0556764*(TJ-25)))*pow(1+max(V(K,A),0),0.511532)*exp(0.0279847*max(V(K,A),0))-2.64698e-16*exp(((TJ+273.15)/298.15-1)*1.12331/(1.0251*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.23855))*(1-exp(-max(V(K,A),0)/(8.83366e-05*(TJ+273.15))))
+.ends CDZV24B
+
+* CDZV27B: Zener diode, ROHM
+* Fitted to 2 table values and 9 curves of its datasheet (curves: median 9 %, worst 14 % RMS)
+.subckt CDZV27B A K params: TJ=25
+Bhi A dh I=0.0364356*(sinh(max(min(V(A,dh)/(0.0258649*1.04268*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.04268*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.04268*(TJ+273.15)/300.15),10),-10)))
+Db dh K CDZV27B_d
+.model CDZV27B_d D(IS={5.18013e-16*exp(((TJ+273.15)/298.15-1)*1.2378/(1.04268*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-0.471206)} N={1.04268*(TJ+273.15)/300.15} RS={0.044213*(1+-0.004*(TJ-25))} CJO=9.23144e-12 VJ=0.438032 M=0.291252 TT=0)
+Dbv A K CDZV27B_dv
+.model CDZV27B_dv D(IS=1e-30 N=10 RS=0.044213 BV=26.86 IBV=0.002 NBV=1)
+Blk K A I=((1.39747e-15*exp(8123.1*(1/298.15-1/(TJ+273.15)))+2.74957e-13*exp(0.0424125*(TJ-25)))*pow(1+max(V(K,A),0),0.471714)*exp(0.028188*max(V(K,A),0))-5.18013e-16*exp(((TJ+273.15)/298.15-1)*1.2378/(1.04268*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-0.471206))*(1-exp(-max(V(K,A),0)/(8.98513e-05*(TJ+273.15))))
+.ends CDZV27B
+
+* CDZV30B: Zener diode, ROHM
+* Fitted to 2 table values and 8 curves of its datasheet (curves: median 8 %, worst 13 % RMS)
+.subckt CDZV30B A K params: TJ=25
+Bhi A dh I=0.0307159*(sinh(max(min(V(A,dh)/(0.0258649*1.05093*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.05093*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.05093*(TJ+273.15)/300.15),10),-10)))
+Db dh K CDZV30B_d
+.model CDZV30B_d D(IS={7.28038e-16*exp(((TJ+273.15)/298.15-1)*1.25529/(1.05093*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-1.21871)} N={1.05093*(TJ+273.15)/300.15} RS={0.0845063*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K CDZV30B_dv
+.model CDZV30B_dv D(IS=1e-30 N=10 RS=0.0845063 BV=29.94 IBV=0.002 NBV=1)
+Blk K A I=((1.37415e-15*exp(7401.61*(1/298.15-1/(TJ+273.15)))+2.85733e-13*exp(0.0431732*(TJ-25)))*pow(1+max(V(K,A),0),0.538677)*exp(0.00736822*max(V(K,A),0))-7.28038e-16*exp(((TJ+273.15)/298.15-1)*1.25529/(1.05093*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-1.21871))*(1-exp(-max(V(K,A),0)/(9.05624e-05*(TJ+273.15))))
+.ends CDZV30B
+
+* CDZV33B: Zener diode, ROHM
+* Fitted to 2 table values and 8 curves of its datasheet (curves: median 6 %, worst 14 % RMS)
+.subckt CDZV33B A K params: TJ=25
+Bhi A dh I=0.0328116*(sinh(max(min(V(A,dh)/(0.0258649*1.07494*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.07494*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.07494*(TJ+273.15)/300.15),10),-10)))
+Db dh K CDZV33B_d
+.model CDZV33B_d D(IS={1.6459e-15*exp(((TJ+273.15)/298.15-1)*1.23329/(1.07494*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-0.740185)} N={1.07494*(TJ+273.15)/300.15} RS={0.0382694*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K CDZV33B_dv
+.model CDZV33B_dv D(IS=1e-30 N=10 RS=0.0382694 BV=32.97 IBV=0.002 NBV=1)
+Blk K A I=((4.14286e-16*exp(8259.43*(1/298.15-1/(TJ+273.15)))+2.55319e-13*exp(0.0436614*(TJ-25)))*pow(1+max(V(K,A),0),0.549003)*exp(0.0125045*max(V(K,A),0))-1.6459e-15*exp(((TJ+273.15)/298.15-1)*1.23329/(1.07494*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-0.740185))*(1-exp(-max(V(K,A),0)/(9.2631e-05*(TJ+273.15))))
+.ends CDZV33B
+
+* CDZV36B: Zener diode, ROHM
+* Fitted to 2 table values and 8 curves of its datasheet (curves: median 10 %, worst 14 % RMS)
+.subckt CDZV36B A K params: TJ=25
+Bhi A dh I=0.029248*(sinh(max(min(V(A,dh)/(0.0258649*1.08188*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.08188*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.08188*(TJ+273.15)/300.15),10),-10)))
+Db dh K CDZV36B_d
+.model CDZV36B_d D(IS={2.18268e-15*exp(((TJ+273.15)/298.15-1)*1.25902/(1.08188*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-2.01067)} N={1.08188*(TJ+273.15)/300.15} RS={0.0775929*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K CDZV36B_dv
+.model CDZV36B_dv D(IS=1e-30 N=10 RS=0.0775929 BV=35.97 IBV=0.002 NBV=1)
+Blk K A I=((7.47585e-16*exp(9121.58*(1/298.15-1/(TJ+273.15)))+2.01082e-13*exp(0.0488535*(TJ-25)))*pow(1+max(V(K,A),0),0.779217)-2.18268e-15*exp(((TJ+273.15)/298.15-1)*1.25902/(1.08188*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-2.01067))*(1-exp(-max(V(K,A),0)/(9.32288e-05*(TJ+273.15))))
+.ends CDZV36B
+
+* CDZV6.2B: Zener diode, ROHM
+* Fitted to 2 table values and 5 curves of its datasheet (curves: median 3 %, worst 4 % RMS)
+.subckt CDZV6.2B A K params: TJ=25
+Bhi A dh I=0.0866358*(sinh(max(min(V(A,dh)/(0.0258649*1.02448*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.02448*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.02448*(TJ+273.15)/300.15),10),-10)))
+Db dh K CDZV6_2B_d
+.model CDZV6_2B_d D(IS={1.28856e-16*exp(((TJ+273.15)/298.15-1)*1.11592/(1.02448*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.59182)} N={1.02448*(TJ+273.15)/300.15} RS={0.147497*(1+-0.004*(TJ-25))} CJO=2.30695e-11 VJ=0.549313 M=0.32585 TT=0)
+Dbv A K CDZV6_2B_dv
+.model CDZV6_2B_dv D(IS=1e-30 N=10 RS=0.147497 BV=6.195 IBV=0.005 NBV=1)
+Blk K A I=(1e-06-1.28856e-16*exp(((TJ+273.15)/298.15-1)*1.11592/(1.02448*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.59182))*(1-exp(-max(V(K,A),0)/(8.82829e-05*(TJ+273.15))))
+.ends CDZV6.2B
+
+* CDZV6.8B: Zener diode, ROHM
+* Fitted to 2 table values and 9 curves of its datasheet (curves: median 5 %, worst 26 % RMS)
+.subckt CDZV6.8B A K params: TJ=25
+Bhi A dh I=0.114282*(sinh(max(min(V(A,dh)/(0.0258649*1.02457*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.02457*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.02457*(TJ+273.15)/300.15),10),-10)))
+Db dh K CDZV6_8B_d
+.model CDZV6_8B_d D(IS={1.35234e-16*exp(((TJ+273.15)/298.15-1)*1.14363/(1.02457*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.31547)} N={1.02457*(TJ+273.15)/300.15} RS={0.182548*(1+-0.004*(TJ-25))} CJO=1.95596e-11 VJ=0.574302 M=0.324884 TT=0)
+Dbv A K CDZV6_8B_dv
+.model CDZV6_8B_dv D(IS=1e-30 N=10 RS=0.182548 BV=6.79 IBV=0.005 NBV=1)
+Blk K A I=((2.14473e-15*exp(7388.57*(1/298.15-1/(TJ+273.15)))+1.70658e-13*exp(0.0379838*(TJ-25)))*pow(1+max(V(K,A),0),1.1969)-1.35234e-16*exp(((TJ+273.15)/298.15-1)*1.14363/(1.02457*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.31547))*(1-exp(-max(V(K,A),0)/(8.82908e-05*(TJ+273.15))))
+.ends CDZV6.8B
+
+* CDZV7.5B: Zener diode, ROHM
+* Fitted to 2 table values and 8 curves of its datasheet (curves: median 8 %, worst 36 % RMS)
+.subckt CDZV7.5B A K params: TJ=25
+Bhi A dh I=0.0680416*(sinh(max(min(V(A,dh)/(0.0258649*1.03346*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.03346*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.03346*(TJ+273.15)/300.15),10),-10)))
+Db dh K CDZV7_5B_d
+.model CDZV7_5B_d D(IS={1.75125e-16*exp(((TJ+273.15)/298.15-1)*1.06528/(1.03346*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,5.59704)} N={1.03346*(TJ+273.15)/300.15} RS={0.131215*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K CDZV7_5B_dv
+.model CDZV7_5B_dv D(IS=1e-30 N=10 RS=0.131215 BV=7.44 IBV=0.005 NBV=1)
+Blk K A I=((9.89931e-15*exp(7572.33*(1/298.15-1/(TJ+273.15)))+3.07449e-13*exp(0.0389847*(TJ-25)))*pow(1+max(V(K,A),0),1.87604)*exp(0.1*max(V(K,A),0))-1.75125e-16*exp(((TJ+273.15)/298.15-1)*1.06528/(1.03346*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,5.59704))*(1-exp(-max(V(K,A),0)/(8.90565e-05*(TJ+273.15))))
+.ends CDZV7.5B
+
+* CDZV8.2B: Zener diode, ROHM
+* Fitted to 2 table values and 8 curves of its datasheet (curves: median 4 %, worst 14 % RMS)
+.subckt CDZV8.2B A K params: TJ=25
+Bhi A dh I=0.0589989*(sinh(max(min(V(A,dh)/(0.0258649*1.02332*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.02332*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.02332*(TJ+273.15)/300.15),10),-10)))
+Db dh K CDZV8_2B_d
+.model CDZV8_2B_d D(IS={1.21738e-16*exp(((TJ+273.15)/298.15-1)*1.0657/(1.02332*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,5.58315)} N={1.02332*(TJ+273.15)/300.15} RS={0.130056*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K CDZV8_2B_dv
+.model CDZV8_2B_dv D(IS=1e-30 N=10 RS=0.130056 BV=8.19 IBV=0.005 NBV=1)
+Blk K A I=((2.72985e-15*exp(7239.19*(1/298.15-1/(TJ+273.15)))+3.45185e-13*exp(0.0368061*(TJ-25)))*pow(1+max(V(K,A),0),1.2463)*exp(0.1*max(V(K,A),0))-1.21738e-16*exp(((TJ+273.15)/298.15-1)*1.0657/(1.02332*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,5.58315))*(1-exp(-max(V(K,A),0)/(8.81829e-05*(TJ+273.15))))
+.ends CDZV8.2B
+
+* CDZV9.1B: Zener diode, ROHM
+* Fitted to 2 table values and 9 curves of its datasheet (curves: median 7 %, worst 26 % RMS)
+.subckt CDZV9.1B A K params: TJ=25
+Bhi A dh I=0.169786*(sinh(max(min(V(A,dh)/(0.0258649*1.02468*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.02468*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.02468*(TJ+273.15)/300.15),10),-10)))
+Db dh K CDZV9_1B_d
+.model CDZV9_1B_d D(IS={1.24425e-16*exp(((TJ+273.15)/298.15-1)*1.09923/(1.02468*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.25625)} N={1.02468*(TJ+273.15)/300.15} RS={0.512695*(1+-0.004*(TJ-25))} CJO=1.99994e-11 VJ=0.463728 M=0.327141 TT=0)
+Dbv A K CDZV9_1B_dv
+.model CDZV9_1B_dv D(IS=1e-30 N=10 RS=0.512695 BV=9.04 IBV=0.005 NBV=1)
+Blk K A I=((6.97833e-16*exp(9148.19*(1/298.15-1/(TJ+273.15)))+1.96166e-13*exp(0.04806*(TJ-25)))*pow(1+max(V(K,A),0),1.11448)*exp(0.0474043*max(V(K,A),0))-1.24425e-16*exp(((TJ+273.15)/298.15-1)*1.09923/(1.02468*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.25625))*(1-exp(-max(V(K,A),0)/(8.83005e-05*(TJ+273.15))))
+.ends CDZV9.1B
+
+* DAN202K: Silicon diode, ROHM
+* Fitted to 3 table values and 8 curves of its datasheet (curves: median 4 %, worst 8 % RMS)
+.subckt DAN202K A K params: TJ=25
+Db A K DAN202K_d
+.model DAN202K_d D(IS={1.52763e-09*exp(((TJ+273.15)/298.15-1)*1.26796/(1.79567*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-2.02255)} N={1.79567*(TJ+273.15)/300.15} RS={1.58048*(1+-0.000404136*(TJ-25))} CJO=3.5e-12 VJ=1 M=0 TT=0)
+Blk K A I=((7.24092e-13*exp(9646.68*(1/298.15-1/(TJ+273.15)))+8.40403e-10*exp(0.0510214*(TJ-25)))*pow(1+max(V(K,A),0),0.443184)*exp(0.00106706*max(V(K,A),0))-1.52763e-09*exp(((TJ+273.15)/298.15-1)*1.26796/(1.79567*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-2.02255))*(1-exp(-max(V(K,A),0)/(0.000154739*(TJ+273.15))))
+.ends DAN202K
+
+* DAN202UM: Silicon diode, ROHM
+* Fitted to 3 table values and 8 curves of its datasheet (curves: median 4 %, worst 8 % RMS)
+.subckt DAN202UM A K params: TJ=25
+Db A K DAN202UM_d
+.model DAN202UM_d D(IS={1.52763e-09*exp(((TJ+273.15)/298.15-1)*1.26796/(1.79567*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-2.02255)} N={1.79567*(TJ+273.15)/300.15} RS={1.58048*(1+-0.000404136*(TJ-25))} CJO=3.5e-12 VJ=1 M=0 TT=0)
+Blk K A I=((7.24092e-13*exp(9646.68*(1/298.15-1/(TJ+273.15)))+8.40403e-10*exp(0.0510214*(TJ-25)))*pow(1+max(V(K,A),0),0.443184)*exp(0.00106706*max(V(K,A),0))-1.52763e-09*exp(((TJ+273.15)/298.15-1)*1.26796/(1.79567*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-2.02255))*(1-exp(-max(V(K,A),0)/(0.000154739*(TJ+273.15))))
+.ends DAN202UM
+
+* DAN217: Silicon diode, ROHM
+* Fitted to 3 table values and 8 curves of its datasheet (curves: median 4 %, worst 8 % RMS)
+.subckt DAN217 A K params: TJ=25
+Db A K DAN217_d
+.model DAN217_d D(IS={1.52763e-09*exp(((TJ+273.15)/298.15-1)*1.26796/(1.79567*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-2.02255)} N={1.79567*(TJ+273.15)/300.15} RS={1.58048*(1+-0.000404136*(TJ-25))} CJO=3.5e-12 VJ=1 M=0 TT=0)
+Blk K A I=((7.24092e-13*exp(9646.68*(1/298.15-1/(TJ+273.15)))+8.40403e-10*exp(0.0510214*(TJ-25)))*pow(1+max(V(K,A),0),0.443184)*exp(0.00106706*max(V(K,A),0))-1.52763e-09*exp(((TJ+273.15)/298.15-1)*1.26796/(1.79567*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-2.02255))*(1-exp(-max(V(K,A),0)/(0.000154739*(TJ+273.15))))
+.ends DAN217
+
+* DAN217UM: Silicon diode, ROHM
+* Fitted to 3 table values and 8 curves of its datasheet (curves: median 4 %, worst 7 % RMS)
+.subckt DAN217UM A K params: TJ=25
+Db A K DAN217UM_d
+.model DAN217UM_d D(IS={3.41408e-09*exp(((TJ+273.15)/298.15-1)*1.21961/(1.86017*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-0.880276)} N={1.86017*(TJ+273.15)/300.15} RS={1.72385*(1+-0.00121763*(TJ-25))} CJO=3.5e-12 VJ=1 M=0 TT=0)
+Blk K A I=((1.24699e-11*exp(7723.79*(1/298.15-1/(TJ+273.15)))+3.80429e-09*exp(0.0564302*(TJ-25)))*pow(1+max(V(K,A),0),0.161178)*exp(0.00344155*max(V(K,A),0))-3.41408e-09*exp(((TJ+273.15)/298.15-1)*1.21961/(1.86017*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-0.880276))*(1-exp(-max(V(K,A),0)/(0.000160297*(TJ+273.15))))
+.ends DAN217UM
+
+* DAN222WM: Silicon diode, ROHM
+* Fitted to 3 table values and 5 curves of its datasheet (curves: median 7 %, worst 7 % RMS)
+.subckt DAN222WM A K params: TJ=25
+Db A K DAN222WM_d
+.model DAN222WM_d D(IS={1.49715e-09*exp(((TJ+273.15)/298.15-1)*1.27745/(1.81325*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-1.93805)} N={1.81325*(TJ+273.15)/300.15} RS={1.47917*(1+-0.00050275*(TJ-25))} CJO=5.77404e-13 VJ=0.05 M=0.0353356 TT=0)
+Blk K A I=(1e-07-1.49715e-09*exp(((TJ+273.15)/298.15-1)*1.27745/(1.81325*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-1.93805))*(1-exp(-max(V(K,A),0)/(0.000156254*(TJ+273.15))))
+.ends DAN222WM
+
+* DAN235E: Silicon diode, ROHM
+* Fitted to 3 table values and 8 curves of its datasheet (curves: median 6 %, worst 10 % RMS)
+.subckt DAN235E A K params: TJ=25
+Bhi A dh I=0.342742*(sinh(max(min(V(A,dh)/(0.0258649*1.22569*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.22569*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.22569*(TJ+273.15)/300.15),10),-10)))
+Db dh K DAN235E_d
+.model DAN235E_d D(IS={2.50185e-14*exp(((TJ+273.15)/298.15-1)*1.10569/(1.22569*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.54758)} N={1.22569*(TJ+273.15)/300.15} RS={0.351238*(1+-0.004*(TJ-25))} CJO=1.2e-12 VJ=1 M=0 TT=0)
+Blk K A I=((9.22946e-16*exp(9059.38*(1/298.15-1/(TJ+273.15)))+4.87903e-13*exp(0.0497599*(TJ-25)))*pow(1+max(V(K,A),0),0.491702)-2.50185e-14*exp(((TJ+273.15)/298.15-1)*1.10569/(1.22569*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.54758))*(1-exp(-max(V(K,A),0)/(0.000105622*(TJ+273.15))))
+.ends DAN235E
+
+* DAN235U: Silicon diode, ROHM
+* Fitted to 3 table values and 8 curves of its datasheet (curves: median 6 %, worst 10 % RMS)
+.subckt DAN235U A K params: TJ=25
+Bhi A dh I=0.342742*(sinh(max(min(V(A,dh)/(0.0258649*1.22569*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.22569*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.22569*(TJ+273.15)/300.15),10),-10)))
+Db dh K DAN235U_d
+.model DAN235U_d D(IS={2.50185e-14*exp(((TJ+273.15)/298.15-1)*1.10569/(1.22569*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.54758)} N={1.22569*(TJ+273.15)/300.15} RS={0.351238*(1+-0.004*(TJ-25))} CJO=1.2e-12 VJ=1 M=0 TT=0)
+Blk K A I=((9.22946e-16*exp(9059.38*(1/298.15-1/(TJ+273.15)))+4.87903e-13*exp(0.0497599*(TJ-25)))*pow(1+max(V(K,A),0),0.491702)-2.50185e-14*exp(((TJ+273.15)/298.15-1)*1.10569/(1.22569*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.54758))*(1-exp(-max(V(K,A),0)/(0.000105622*(TJ+273.15))))
+.ends DAN235U
+
+* DAP202K: Silicon diode, ROHM
+* Fitted to 3 table values and 8 curves of its datasheet (curves: median 8 %, worst 27 % RMS)
+.subckt DAP202K A K params: TJ=25
+Db A K DAP202K_d
+.model DAP202K_d D(IS={5.11298e-10*exp(((TJ+273.15)/298.15-1)*1.28835/(1.59139*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-4.76174)} N={1.59139*(TJ+273.15)/300.15} RS={1.99625*(1+-0.004*(TJ-25))} CJO=3.5e-12 VJ=1 M=0 TT=0)
+Blk K A I=((1.99205e-14*exp(11325.5*(1/298.15-1/(TJ+273.15)))+4.53077e-10*exp(0.0494332*(TJ-25)))*pow(1+max(V(K,A),0),0.63668)*exp(0.00317935*max(V(K,A),0))-5.11298e-10*exp(((TJ+273.15)/298.15-1)*1.28835/(1.59139*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-4.76174))*(1-exp(-max(V(K,A),0)/(0.000137135*(TJ+273.15))))
+.ends DAP202K
+
+* DAP202UM: Silicon diode, ROHM
+* Fitted to 3 table values and 8 curves of its datasheet (curves: median 7 %, worst 28 % RMS)
+.subckt DAP202UM A K params: TJ=25
+Db A K DAP202UM_d
+.model DAP202UM_d D(IS={6.98428e-10*exp(((TJ+273.15)/298.15-1)*1.20359/(1.64846*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-2.2782)} N={1.64846*(TJ+273.15)/300.15} RS={1.58692*(1+-0.004*(TJ-25))} CJO=3.5e-12 VJ=1 M=0 TT=0)
+Blk K A I=((6.79088e-13*exp(10558*(1/298.15-1/(TJ+273.15)))+8.70053e-10*exp(0.0579462*(TJ-25)))*pow(1+max(V(K,A),0),0.464156)*exp(0.00333901*max(V(K,A),0))-6.98428e-10*exp(((TJ+273.15)/298.15-1)*1.20359/(1.64846*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-2.2782))*(1-exp(-max(V(K,A),0)/(0.000142053*(TJ+273.15))))
+.ends DAP202UM
+
+* DAP222WM: Silicon diode, ROHM
+* Fitted to 3 table values and 8 curves of its datasheet (curves: median 7 %, worst 28 % RMS)
+.subckt DAP222WM A K params: TJ=25
+Db A K DAP222WM_d
+.model DAP222WM_d D(IS={6.98428e-10*exp(((TJ+273.15)/298.15-1)*1.20359/(1.64846*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-2.2782)} N={1.64846*(TJ+273.15)/300.15} RS={1.58692*(1+-0.004*(TJ-25))} CJO=3.5e-12 VJ=1 M=0 TT=0)
+Blk K A I=((6.79088e-13*exp(10558*(1/298.15-1/(TJ+273.15)))+8.70053e-10*exp(0.0579462*(TJ-25)))*pow(1+max(V(K,A),0),0.464156)*exp(0.00333901*max(V(K,A),0))-6.98428e-10*exp(((TJ+273.15)/298.15-1)*1.20359/(1.64846*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-2.2782))*(1-exp(-max(V(K,A),0)/(0.000142053*(TJ+273.15))))
+.ends DAP222WM
+
+* DAP236U: Silicon diode, ROHM
+* Fitted to 3 table values and 8 curves of its datasheet (curves: median 5 %, worst 11 % RMS)
+.subckt DAP236U A K params: TJ=25
+Bhi A dh I=1.13062*(sinh(max(min(V(A,dh)/(0.0258649*1.21433*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.21433*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.21433*(TJ+273.15)/300.15),10),-10)))
+Db dh K DAP236U_d
+.model DAP236U_d D(IS={2.01206e-14*exp(((TJ+273.15)/298.15-1)*1.12069/(1.21433*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.28025)} N={1.21433*(TJ+273.15)/300.15} RS={0.331412*(1+-0.004*(TJ-25))} CJO=1.2e-12 VJ=1 M=0 TT=0)
+Blk K A I=((1.85602e-15*exp(6954.54*(1/298.15-1/(TJ+273.15)))+5.97275e-13*exp(0.0371023*(TJ-25)))*pow(1+max(V(K,A),0),0.610221)*exp(0.00350027*max(V(K,A),0))-2.01206e-14*exp(((TJ+273.15)/298.15-1)*1.12069/(1.21433*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.28025))*(1-exp(-max(V(K,A),0)/(0.000104643*(TJ+273.15))))
+.ends DAP236U
+
+* EDZV10B: Zener diode, ROHM
+* Fitted to 2 table values and 9 curves of its datasheet (curves: median 4 %, worst 5 % RMS)
+.subckt EDZV10B A K params: TJ=25
+Bhi A dh I=0.0680076*(sinh(max(min(V(A,dh)/(0.0258649*1.02388*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.02388*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.02388*(TJ+273.15)/300.15),10),-10)))
+Db dh K EDZV10B_d
+.model EDZV10B_d D(IS={1.20964e-16*exp(((TJ+273.15)/298.15-1)*1.07153/(1.02388*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,5.01159)} N={1.02388*(TJ+273.15)/300.15} RS={0.244365*(1+-0.004*(TJ-25))} CJO=1.72066e-11 VJ=0.524267 M=0.33161 TT=0)
+Dbv A K EDZV10B_dv
+.model EDZV10B_dv D(IS=1e-30 N=10 RS=0.244365 BV=9.99 IBV=0.005 NBV=1)
+Blk K A I=((7.05303e-16*exp(7835.8*(1/298.15-1/(TJ+273.15)))+2.5819e-13*exp(0.043229*(TJ-25)))*pow(1+max(V(K,A),0),0.517833)*exp(0.1*max(V(K,A),0))-1.20964e-16*exp(((TJ+273.15)/298.15-1)*1.07153/(1.02388*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,5.01159))*(1-exp(-max(V(K,A),0)/(8.82312e-05*(TJ+273.15))))
+.ends EDZV10B
+
+* EDZV11B: Zener diode, ROHM
+* Fitted to 2 table values and 9 curves of its datasheet (curves: median 4 %, worst 16 % RMS)
+.subckt EDZV11B A K params: TJ=25
+Bhi A dh I=0.0376819*(sinh(max(min(V(A,dh)/(0.0258649*1*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1*(TJ+273.15)/300.15),10),-10)))
+Db dh K EDZV11B_d
+.model EDZV11B_d D(IS={6.88744e-17*exp(((TJ+273.15)/298.15-1)*1.10208/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.78332)} N={1*(TJ+273.15)/300.15} RS={0.114618*(1+-0.004*(TJ-25))} CJO=1.52485e-11 VJ=0.512093 M=0.32396 TT=0)
+Dbv A K EDZV11B_dv
+.model EDZV11B_dv D(IS=1e-30 N=10 RS=0.114618 BV=10.99 IBV=0.005 NBV=1)
+Blk K A I=((1.28195e-15*exp(8104.18*(1/298.15-1/(TJ+273.15)))+2.06621e-13*exp(0.0433994*(TJ-25)))*pow(1+max(V(K,A),0),0.844657)-6.88744e-17*exp(((TJ+273.15)/298.15-1)*1.10208/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.78332))*(1-exp(-max(V(K,A),0)/(8.61733e-05*(TJ+273.15))))
+.ends EDZV11B
+
+* EDZV12B: Zener diode, ROHM
+* Fitted to 2 table values and 8 curves of its datasheet (curves: median 3 %, worst 7 % RMS)
+.subckt EDZV12B A K params: TJ=25
+Bhi A dh I=0.043819*(sinh(max(min(V(A,dh)/(0.0258649*1*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1*(TJ+273.15)/300.15),10),-10)))
+Db dh K EDZV12B_d
+.model EDZV12B_d D(IS={6.89487e-17*exp(((TJ+273.15)/298.15-1)*1.131/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.54542)} N={1*(TJ+273.15)/300.15} RS={0.100515*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K EDZV12B_dv
+.model EDZV12B_dv D(IS=1e-30 N=10 RS=0.100515 BV=11.99 IBV=0.005 NBV=1)
+Blk K A I=((1.24525e-15*exp(7909.01*(1/298.15-1/(TJ+273.15)))+2.85708e-13*exp(0.0423232*(TJ-25)))*pow(1+max(V(K,A),0),0.54141)*exp(0.0348201*max(V(K,A),0))-6.89487e-17*exp(((TJ+273.15)/298.15-1)*1.131/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.54542))*(1-exp(-max(V(K,A),0)/(8.61733e-05*(TJ+273.15))))
+.ends EDZV12B
+
+* EDZV13B: Zener diode, ROHM
+* Fitted to 2 table values and 8 curves of its datasheet (curves: median 3 %, worst 5 % RMS)
+.subckt EDZV13B A K params: TJ=25
+Bhi A dh I=0.0438387*(sinh(max(min(V(A,dh)/(0.0258649*1.00339*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.00339*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.00339*(TJ+273.15)/300.15),10),-10)))
+Db dh K EDZV13B_d
+.model EDZV13B_d D(IS={8.34067e-17*exp(((TJ+273.15)/298.15-1)*1.09935/(1.00339*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.56232)} N={1.00339*(TJ+273.15)/300.15} RS={0.148841*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K EDZV13B_dv
+.model EDZV13B_dv D(IS=1e-30 N=10 RS=0.148841 BV=13.2 IBV=0.005 NBV=1)
+Blk K A I=((1.39021e-16*exp(9803.38*(1/298.15-1/(TJ+273.15)))+2.84997e-13*exp(0.0452081*(TJ-25)))*pow(1+max(V(K,A),0),0.583756)*exp(0.0311054*max(V(K,A),0))-8.34067e-17*exp(((TJ+273.15)/298.15-1)*1.09935/(1.00339*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.56232))*(1-exp(-max(V(K,A),0)/(8.64655e-05*(TJ+273.15))))
+.ends EDZV13B
+
+* EDZV15B: Zener diode, ROHM
+* Fitted to 2 table values and 9 curves of its datasheet (curves: median 4 %, worst 5 % RMS)
+.subckt EDZV15B A K params: TJ=25
+Bhi A dh I=0.0516803*(sinh(max(min(V(A,dh)/(0.0258649*1.0045*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.0045*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.0045*(TJ+273.15)/300.15),10),-10)))
+Db dh K EDZV15B_d
+.model EDZV15B_d D(IS={7.69436e-17*exp(((TJ+273.15)/298.15-1)*1.12008/(1.0045*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.40121)} N={1.0045*(TJ+273.15)/300.15} RS={0.158774*(1+-0.004*(TJ-25))} CJO=1.54373e-11 VJ=0.412502 M=0.315668 TT=0)
+Dbv A K EDZV15B_dv
+.model EDZV15B_dv D(IS=1e-30 N=10 RS=0.158774 BV=14.66 IBV=0.005 NBV=1)
+Blk K A I=((8.99172e-16*exp(7790.1*(1/298.15-1/(TJ+273.15)))+2.65019e-13*exp(0.0439453*(TJ-25)))*pow(1+max(V(K,A),0),0.330632)*exp(0.0996009*max(V(K,A),0))-7.69436e-17*exp(((TJ+273.15)/298.15-1)*1.12008/(1.0045*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.40121))*(1-exp(-max(V(K,A),0)/(8.65611e-05*(TJ+273.15))))
+.ends EDZV15B
+
+* EDZV16B: Zener diode, ROHM
+* Fitted to 2 table values and 8 curves of its datasheet (curves: median 4 %, worst 8 % RMS)
+.subckt EDZV16B A K params: TJ=25
+Bhi A dh I=0.0479187*(sinh(max(min(V(A,dh)/(0.0258649*1.01905*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.01905*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.01905*(TJ+273.15)/300.15),10),-10)))
+Db dh K EDZV16B_d
+.model EDZV16B_d D(IS={1.36377e-16*exp(((TJ+273.15)/298.15-1)*1.10537/(1.01905*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.1768)} N={1.01905*(TJ+273.15)/300.15} RS={0.15496*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K EDZV16B_dv
+.model EDZV16B_dv D(IS=1e-30 N=10 RS=0.15496 BV=16.18 IBV=0.005 NBV=1)
+Blk K A I=((4.90107e-16*exp(7965.17*(1/298.15-1/(TJ+273.15)))+3.40481e-13*exp(0.0410667*(TJ-25)))*pow(1+max(V(K,A),0),0.460359)*exp(0.0510067*max(V(K,A),0))-1.36377e-16*exp(((TJ+273.15)/298.15-1)*1.10537/(1.01905*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.1768))*(1-exp(-max(V(K,A),0)/(8.78149e-05*(TJ+273.15))))
+.ends EDZV16B
+
+* EDZV18B: Zener diode, ROHM
+* Fitted to 2 table values and 8 curves of its datasheet (curves: median 4 %, worst 9 % RMS)
+.subckt EDZV18B A K params: TJ=25
+Bhi A dh I=0.0440552*(sinh(max(min(V(A,dh)/(0.0258649*1.01689*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.01689*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.01689*(TJ+273.15)/300.15),10),-10)))
+Db dh K EDZV18B_d
+.model EDZV18B_d D(IS={1.39865e-16*exp(((TJ+273.15)/298.15-1)*1.08237/(1.01689*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,5.3317)} N={1.01689*(TJ+273.15)/300.15} RS={0.113478*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K EDZV18B_dv
+.model EDZV18B_dv D(IS=1e-30 N=10 RS=0.113478 BV=17.955 IBV=0.005 NBV=1)
+Blk K A I=((8.63138e-16*exp(8658.14*(1/298.15-1/(TJ+273.15)))+2.92035e-13*exp(0.0465157*(TJ-25)))*pow(1+max(V(K,A),0),0.514391)*exp(0.0488898*max(V(K,A),0))-1.39865e-16*exp(((TJ+273.15)/298.15-1)*1.08237/(1.01689*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,5.3317))*(1-exp(-max(V(K,A),0)/(8.76292e-05*(TJ+273.15))))
+.ends EDZV18B
+
+* EDZV20B: Zener diode, ROHM
+* Fitted to 2 table values and 9 curves of its datasheet (curves: median 3 %, worst 6 % RMS)
+.subckt EDZV20B A K params: TJ=25
+Bhi A dh I=0.0404436*(sinh(max(min(V(A,dh)/(0.0258649*1*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1*(TJ+273.15)/300.15),10),-10)))
+Db dh K EDZV20B_d
+.model EDZV20B_d D(IS={8.38498e-17*exp(((TJ+273.15)/298.15-1)*1.12026/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.16826)} N={1*(TJ+273.15)/300.15} RS={0.113655*(1+-0.004*(TJ-25))} CJO=1.17859e-11 VJ=0.386304 M=0.302017 TT=0)
+Dbv A K EDZV20B_dv
+.model EDZV20B_dv D(IS=1e-30 N=10 RS=0.113655 BV=19.955 IBV=0.005 NBV=1)
+Blk K A I=((4.69875e-16*exp(8341.75*(1/298.15-1/(TJ+273.15)))+3.68283e-13*exp(0.0429924*(TJ-25)))*pow(1+max(V(K,A),0),0.500012)*exp(0.049*max(V(K,A),0))-8.38498e-17*exp(((TJ+273.15)/298.15-1)*1.12026/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.16826))*(1-exp(-max(V(K,A),0)/(8.61733e-05*(TJ+273.15))))
+.ends EDZV20B
+
+* EDZV22B: Zener diode, ROHM
+* Fitted to 2 table values and 9 curves of its datasheet (curves: median 4 %, worst 13 % RMS)
+.subckt EDZV22B A K params: TJ=25
+Bhi A dh I=0.0335486*(sinh(max(min(V(A,dh)/(0.0258649*1*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1*(TJ+273.15)/300.15),10),-10)))
+Db dh K EDZV22B_d
+.model EDZV22B_d D(IS={1.08183e-16*exp(((TJ+273.15)/298.15-1)*1.15777/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.53929)} N={1*(TJ+273.15)/300.15} RS={0.128959*(1+-0.004*(TJ-25))} CJO=1.04182e-11 VJ=0.426498 M=0.304682 TT=0)
+Dbv A K EDZV22B_dv
+.model EDZV22B_dv D(IS=1e-30 N=10 RS=0.128959 BV=22.005 IBV=0.005 NBV=1)
+Blk K A I=((1.00568e-18*exp(14327.7*(1/298.15-1/(TJ+273.15)))+3.67827e-13*exp(0.0409568*(TJ-25)))*pow(1+max(V(K,A),0),0.1449)*exp(0.0827614*max(V(K,A),0))-1.08183e-16*exp(((TJ+273.15)/298.15-1)*1.15777/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.53929))*(1-exp(-max(V(K,A),0)/(8.61733e-05*(TJ+273.15))))
+.ends EDZV22B
+
+* EDZV24B: Zener diode, ROHM
+* Fitted to 2 table values and 8 curves of its datasheet (curves: median 4 %, worst 7 % RMS)
+.subckt EDZV24B A K params: TJ=25
+Bhi A dh I=0.0342298*(sinh(max(min(V(A,dh)/(0.0258649*1.0007*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.0007*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.0007*(TJ+273.15)/300.15),10),-10)))
+Db dh K EDZV24B_d
+.model EDZV24B_d D(IS={1.08618e-16*exp(((TJ+273.15)/298.15-1)*1.15509/(1.0007*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.58089)} N={1.0007*(TJ+273.15)/300.15} RS={0.107792*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K EDZV24B_dv
+.model EDZV24B_dv D(IS=1e-30 N=10 RS=0.107792 BV=24.25 IBV=0.005 NBV=1)
+Blk K A I=((6.74644e-16*exp(6786.21*(1/298.15-1/(TJ+273.15)))+2.50768e-13*exp(0.044157*(TJ-25)))*pow(1+max(V(K,A),0),0.513864)*exp(0.016787*max(V(K,A),0))-1.08618e-16*exp(((TJ+273.15)/298.15-1)*1.15509/(1.0007*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.58089))*(1-exp(-max(V(K,A),0)/(8.6234e-05*(TJ+273.15))))
+.ends EDZV24B
+
+* EDZV27B: Zener diode, ROHM
+* Fitted to 2 table values and 9 curves of its datasheet (curves: median 9 %, worst 14 % RMS)
+.subckt EDZV27B A K params: TJ=25
+Bhi A dh I=0.0364356*(sinh(max(min(V(A,dh)/(0.0258649*1.04268*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.04268*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.04268*(TJ+273.15)/300.15),10),-10)))
+Db dh K EDZV27B_d
+.model EDZV27B_d D(IS={5.18013e-16*exp(((TJ+273.15)/298.15-1)*1.2378/(1.04268*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-0.471206)} N={1.04268*(TJ+273.15)/300.15} RS={0.044213*(1+-0.004*(TJ-25))} CJO=9.23144e-12 VJ=0.438032 M=0.291252 TT=0)
+Dbv A K EDZV27B_dv
+.model EDZV27B_dv D(IS=1e-30 N=10 RS=0.044213 BV=26.86 IBV=0.002 NBV=1)
+Blk K A I=((1.39747e-15*exp(8123.1*(1/298.15-1/(TJ+273.15)))+2.74957e-13*exp(0.0424125*(TJ-25)))*pow(1+max(V(K,A),0),0.471714)*exp(0.028188*max(V(K,A),0))-5.18013e-16*exp(((TJ+273.15)/298.15-1)*1.2378/(1.04268*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-0.471206))*(1-exp(-max(V(K,A),0)/(8.98513e-05*(TJ+273.15))))
+.ends EDZV27B
+
+* EDZV30B: Zener diode, ROHM
+* Fitted to 2 table values and 8 curves of its datasheet (curves: median 8 %, worst 13 % RMS)
+.subckt EDZV30B A K params: TJ=25
+Bhi A dh I=0.0307159*(sinh(max(min(V(A,dh)/(0.0258649*1.05093*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.05093*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.05093*(TJ+273.15)/300.15),10),-10)))
+Db dh K EDZV30B_d
+.model EDZV30B_d D(IS={7.28038e-16*exp(((TJ+273.15)/298.15-1)*1.25529/(1.05093*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-1.21871)} N={1.05093*(TJ+273.15)/300.15} RS={0.0845063*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K EDZV30B_dv
+.model EDZV30B_dv D(IS=1e-30 N=10 RS=0.0845063 BV=29.94 IBV=0.002 NBV=1)
+Blk K A I=((1.37415e-15*exp(7401.61*(1/298.15-1/(TJ+273.15)))+2.85733e-13*exp(0.0431732*(TJ-25)))*pow(1+max(V(K,A),0),0.538677)*exp(0.00736822*max(V(K,A),0))-7.28038e-16*exp(((TJ+273.15)/298.15-1)*1.25529/(1.05093*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-1.21871))*(1-exp(-max(V(K,A),0)/(9.05624e-05*(TJ+273.15))))
+.ends EDZV30B
+
+* EDZV33B: Zener diode, ROHM
+* Fitted to 2 table values and 8 curves of its datasheet (curves: median 6 %, worst 14 % RMS)
+.subckt EDZV33B A K params: TJ=25
+Bhi A dh I=0.0328116*(sinh(max(min(V(A,dh)/(0.0258649*1.07494*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.07494*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.07494*(TJ+273.15)/300.15),10),-10)))
+Db dh K EDZV33B_d
+.model EDZV33B_d D(IS={1.6459e-15*exp(((TJ+273.15)/298.15-1)*1.23329/(1.07494*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-0.740185)} N={1.07494*(TJ+273.15)/300.15} RS={0.0382694*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K EDZV33B_dv
+.model EDZV33B_dv D(IS=1e-30 N=10 RS=0.0382694 BV=32.97 IBV=0.002 NBV=1)
+Blk K A I=((4.14286e-16*exp(8259.43*(1/298.15-1/(TJ+273.15)))+2.55319e-13*exp(0.0436614*(TJ-25)))*pow(1+max(V(K,A),0),0.549003)*exp(0.0125045*max(V(K,A),0))-1.6459e-15*exp(((TJ+273.15)/298.15-1)*1.23329/(1.07494*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-0.740185))*(1-exp(-max(V(K,A),0)/(9.2631e-05*(TJ+273.15))))
+.ends EDZV33B
+
+* EDZV36B: Zener diode, ROHM
+* Fitted to 2 table values and 8 curves of its datasheet (curves: median 10 %, worst 14 % RMS)
+.subckt EDZV36B A K params: TJ=25
+Bhi A dh I=0.029248*(sinh(max(min(V(A,dh)/(0.0258649*1.08188*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.08188*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.08188*(TJ+273.15)/300.15),10),-10)))
+Db dh K EDZV36B_d
+.model EDZV36B_d D(IS={2.18268e-15*exp(((TJ+273.15)/298.15-1)*1.25902/(1.08188*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-2.01067)} N={1.08188*(TJ+273.15)/300.15} RS={0.0775929*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K EDZV36B_dv
+.model EDZV36B_dv D(IS=1e-30 N=10 RS=0.0775929 BV=35.97 IBV=0.002 NBV=1)
+Blk K A I=((7.47585e-16*exp(9121.58*(1/298.15-1/(TJ+273.15)))+2.01082e-13*exp(0.0488535*(TJ-25)))*pow(1+max(V(K,A),0),0.779217)-2.18268e-15*exp(((TJ+273.15)/298.15-1)*1.25902/(1.08188*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-2.01067))*(1-exp(-max(V(K,A),0)/(9.32288e-05*(TJ+273.15))))
+.ends EDZV36B
+
+* EDZV6.2B: Zener diode, ROHM
+* Fitted to 2 table values and 5 curves of its datasheet (curves: median 3 %, worst 4 % RMS)
+.subckt EDZV6.2B A K params: TJ=25
+Bhi A dh I=0.0866358*(sinh(max(min(V(A,dh)/(0.0258649*1.02448*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.02448*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.02448*(TJ+273.15)/300.15),10),-10)))
+Db dh K EDZV6_2B_d
+.model EDZV6_2B_d D(IS={1.28856e-16*exp(((TJ+273.15)/298.15-1)*1.11592/(1.02448*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.59182)} N={1.02448*(TJ+273.15)/300.15} RS={0.147497*(1+-0.004*(TJ-25))} CJO=2.30695e-11 VJ=0.549313 M=0.32585 TT=0)
+Dbv A K EDZV6_2B_dv
+.model EDZV6_2B_dv D(IS=1e-30 N=10 RS=0.147497 BV=6.195 IBV=0.005 NBV=1)
+Blk K A I=(1e-06-1.28856e-16*exp(((TJ+273.15)/298.15-1)*1.11592/(1.02448*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.59182))*(1-exp(-max(V(K,A),0)/(8.82829e-05*(TJ+273.15))))
+.ends EDZV6.2B
+
+* EDZV6.8B: Zener diode, ROHM
+* Fitted to 2 table values and 9 curves of its datasheet (curves: median 5 %, worst 26 % RMS)
+.subckt EDZV6.8B A K params: TJ=25
+Bhi A dh I=0.114282*(sinh(max(min(V(A,dh)/(0.0258649*1.02457*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.02457*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.02457*(TJ+273.15)/300.15),10),-10)))
+Db dh K EDZV6_8B_d
+.model EDZV6_8B_d D(IS={1.35234e-16*exp(((TJ+273.15)/298.15-1)*1.14363/(1.02457*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.31547)} N={1.02457*(TJ+273.15)/300.15} RS={0.182548*(1+-0.004*(TJ-25))} CJO=1.95596e-11 VJ=0.574302 M=0.324884 TT=0)
+Dbv A K EDZV6_8B_dv
+.model EDZV6_8B_dv D(IS=1e-30 N=10 RS=0.182548 BV=6.79 IBV=0.005 NBV=1)
+Blk K A I=((2.14473e-15*exp(7388.57*(1/298.15-1/(TJ+273.15)))+1.70658e-13*exp(0.0379838*(TJ-25)))*pow(1+max(V(K,A),0),1.1969)-1.35234e-16*exp(((TJ+273.15)/298.15-1)*1.14363/(1.02457*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.31547))*(1-exp(-max(V(K,A),0)/(8.82908e-05*(TJ+273.15))))
+.ends EDZV6.8B
+
+* EDZV7.5B: Zener diode, ROHM
+* Fitted to 2 table values and 8 curves of its datasheet (curves: median 8 %, worst 36 % RMS)
+.subckt EDZV7.5B A K params: TJ=25
+Bhi A dh I=0.0680416*(sinh(max(min(V(A,dh)/(0.0258649*1.03346*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.03346*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.03346*(TJ+273.15)/300.15),10),-10)))
+Db dh K EDZV7_5B_d
+.model EDZV7_5B_d D(IS={1.75125e-16*exp(((TJ+273.15)/298.15-1)*1.06528/(1.03346*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,5.59704)} N={1.03346*(TJ+273.15)/300.15} RS={0.131215*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K EDZV7_5B_dv
+.model EDZV7_5B_dv D(IS=1e-30 N=10 RS=0.131215 BV=7.44 IBV=0.005 NBV=1)
+Blk K A I=((9.89931e-15*exp(7572.33*(1/298.15-1/(TJ+273.15)))+3.07449e-13*exp(0.0389847*(TJ-25)))*pow(1+max(V(K,A),0),1.87604)*exp(0.1*max(V(K,A),0))-1.75125e-16*exp(((TJ+273.15)/298.15-1)*1.06528/(1.03346*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,5.59704))*(1-exp(-max(V(K,A),0)/(8.90565e-05*(TJ+273.15))))
+.ends EDZV7.5B
+
+* EDZV8.2B: Zener diode, ROHM
+* Fitted to 2 table values and 8 curves of its datasheet (curves: median 4 %, worst 14 % RMS)
+.subckt EDZV8.2B A K params: TJ=25
+Bhi A dh I=0.0589989*(sinh(max(min(V(A,dh)/(0.0258649*1.02332*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.02332*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.02332*(TJ+273.15)/300.15),10),-10)))
+Db dh K EDZV8_2B_d
+.model EDZV8_2B_d D(IS={1.21738e-16*exp(((TJ+273.15)/298.15-1)*1.0657/(1.02332*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,5.58315)} N={1.02332*(TJ+273.15)/300.15} RS={0.130056*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K EDZV8_2B_dv
+.model EDZV8_2B_dv D(IS=1e-30 N=10 RS=0.130056 BV=8.19 IBV=0.005 NBV=1)
+Blk K A I=((2.72985e-15*exp(7239.19*(1/298.15-1/(TJ+273.15)))+3.45185e-13*exp(0.0368061*(TJ-25)))*pow(1+max(V(K,A),0),1.2463)*exp(0.1*max(V(K,A),0))-1.21738e-16*exp(((TJ+273.15)/298.15-1)*1.0657/(1.02332*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,5.58315))*(1-exp(-max(V(K,A),0)/(8.81829e-05*(TJ+273.15))))
+.ends EDZV8.2B
+
+* EDZV9.1B: Zener diode, ROHM
+* Fitted to 2 table values and 9 curves of its datasheet (curves: median 7 %, worst 26 % RMS)
+.subckt EDZV9.1B A K params: TJ=25
+Bhi A dh I=0.169786*(sinh(max(min(V(A,dh)/(0.0258649*1.02468*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.02468*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.02468*(TJ+273.15)/300.15),10),-10)))
+Db dh K EDZV9_1B_d
+.model EDZV9_1B_d D(IS={1.24425e-16*exp(((TJ+273.15)/298.15-1)*1.09923/(1.02468*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.25625)} N={1.02468*(TJ+273.15)/300.15} RS={0.512695*(1+-0.004*(TJ-25))} CJO=1.99994e-11 VJ=0.463728 M=0.327141 TT=0)
+Dbv A K EDZV9_1B_dv
+.model EDZV9_1B_dv D(IS=1e-30 N=10 RS=0.512695 BV=9.04 IBV=0.005 NBV=1)
+Blk K A I=((6.97833e-16*exp(9148.19*(1/298.15-1/(TJ+273.15)))+1.96166e-13*exp(0.04806*(TJ-25)))*pow(1+max(V(K,A),0),1.11448)*exp(0.0474043*max(V(K,A),0))-1.24425e-16*exp(((TJ+273.15)/298.15-1)*1.09923/(1.02468*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.25625))*(1-exp(-max(V(K,A),0)/(8.83005e-05*(TJ+273.15))))
+.ends EDZV9.1B
+
+* EMN11: Silicon diode, ROHM
+* Fitted to 3 table values and 8 curves of its datasheet (curves: median 4 %, worst 8 % RMS)
+.subckt EMN11 A K params: TJ=25
+Db A K EMN11_d
+.model EMN11_d D(IS={1.52763e-09*exp(((TJ+273.15)/298.15-1)*1.26796/(1.79567*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-2.02255)} N={1.79567*(TJ+273.15)/300.15} RS={1.58048*(1+-0.000404136*(TJ-25))} CJO=3.5e-12 VJ=1 M=0 TT=0)
+Blk K A I=((7.24092e-13*exp(9646.68*(1/298.15-1/(TJ+273.15)))+8.40403e-10*exp(0.0510214*(TJ-25)))*pow(1+max(V(K,A),0),0.443184)*exp(0.00106706*max(V(K,A),0))-1.52763e-09*exp(((TJ+273.15)/298.15-1)*1.26796/(1.79567*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-2.02255))*(1-exp(-max(V(K,A),0)/(0.000154739*(TJ+273.15))))
+.ends EMN11
+
+* EMP11: Silicon diode, ROHM
+* Fitted to 3 table values and 8 curves of its datasheet (curves: median 7 %, worst 28 % RMS)
+.subckt EMP11 A K params: TJ=25
+Db A K EMP11_d
+.model EMP11_d D(IS={6.98428e-10*exp(((TJ+273.15)/298.15-1)*1.20359/(1.64846*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-2.2782)} N={1.64846*(TJ+273.15)/300.15} RS={1.58692*(1+-0.004*(TJ-25))} CJO=3.5e-12 VJ=1 M=0 TT=0)
+Blk K A I=((6.79088e-13*exp(10558*(1/298.15-1/(TJ+273.15)))+8.70053e-10*exp(0.0579462*(TJ-25)))*pow(1+max(V(K,A),0),0.464156)*exp(0.00333901*max(V(K,A),0))-6.98428e-10*exp(((TJ+273.15)/298.15-1)*1.20359/(1.64846*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-2.2782))*(1-exp(-max(V(K,A),0)/(0.000142053*(TJ+273.15))))
+.ends EMP11
+
+* EMZ6.8N: Zener diode, ROHM
+* Forward voltage: 0.75 V at 10 mA is assumed (a silicon junction's typical value: the datasheet gives none)
+* Fitted to 2 table values and 1 curves of its datasheet (curves: median 1 %, worst 1 % RMS)
+.subckt EMZ6.8N A K params: TJ=25
+Db A K EMZ6_8N_d
+.model EMZ6_8N_d D(IS=2.10074e-15 N=0.993337 CJO=1.92842e-11 VJ=0.68667 M=0.313822 TT=0)
+Dbv A K EMZ6_8N_dv
+.model EMZ6_8N_dv D(IS=1e-30 N=10 BV=6.805 IBV=0.005 NBV=1)
+Blk K A I=(5e-07-2.10074e-15)*(1-exp(-max(V(K,A),0)/(8.61733e-05*298.15)))
+.ends EMZ6.8N
+
+* FMN1: Silicon diode, ROHM
+* Fitted to 3 table values and 8 curves of its datasheet (curves: median 5 %, worst 8 % RMS)
+.subckt FMN1 A K params: TJ=25
+Bhi A dh I=0.0477621*(sinh(max(min(V(A,dh)/(0.0258649*1.83122*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.83122*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.83122*(TJ+273.15)/300.15),10),-10)))
+Db dh K FMN1_d
+.model FMN1_d D(IS={2.10224e-09*exp(((TJ+273.15)/298.15-1)*1.24245/(1.83122*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-0.838915)} N={1.83122*(TJ+273.15)/300.15} RS={0.606359*(1+-0.004*(TJ-25))} CJO=3.5e-12 VJ=1 M=0 TT=0)
+Blk K A I=((1.84117e-18*exp(23209*(1/298.15-1/(TJ+273.15)))+1.73545e-09*exp(0.0503837*(TJ-25)))*pow(1+max(V(K,A),0),0.304917)*exp(0.00529302*max(V(K,A),0))-2.10224e-09*exp(((TJ+273.15)/298.15-1)*1.24245/(1.83122*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-0.838915))*(1-exp(-max(V(K,A),0)/(0.000157802*(TJ+273.15))))
+.ends FMN1
+
+* FMP1: Silicon diode, ROHM
+* Fitted to 3 table values and 8 curves of its datasheet (curves: median 7 %, worst 24 % RMS)
+.subckt FMP1 A K params: TJ=25
+Db A K FMP1_d
+.model FMP1_d D(IS={6.15132e-10*exp(((TJ+273.15)/298.15-1)*1.24028/(1.6411*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-3.08724)} N={1.6411*(TJ+273.15)/300.15} RS={1.92525*(1+-0.004*(TJ-25))} CJO=3.5e-12 VJ=1 M=0 TT=0)
+Blk K A I=((6.21e-13*exp(9601.29*(1/298.15-1/(TJ+273.15)))+3.43166e-10*exp(0.0510428*(TJ-25)))*pow(1+max(V(K,A),0),0.697487)*exp(0.000362284*max(V(K,A),0))-6.15132e-10*exp(((TJ+273.15)/298.15-1)*1.24028/(1.6411*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-3.08724))*(1-exp(-max(V(K,A),0)/(0.000141419*(TJ+273.15))))
+.ends FMP1
+
+* FTZ30E: Zener diode, ROHM
+* Fitted to 2 table values and 9 curves of its datasheet (curves: median 5 %, worst 11 % RMS)
+.subckt FTZ30E A K params: TJ=25
+Bhi A dh I=0.058721*(sinh(max(min(V(A,dh)/(0.0258649*1.03683*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.03683*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.03683*(TJ+273.15)/300.15),10),-10)))
+Db dh K FTZ30E_d
+.model FTZ30E_d D(IS={2.62038e-16*exp(((TJ+273.15)/298.15-1)*0.987394/(1.03683*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,7.92152)} N={1.03683*(TJ+273.15)/300.15} RS={0.115634*(1+-0.004*(TJ-25))} CJO=1.02917e-11 VJ=0.305407 M=0.248757 TT=0)
+Dbv A K FTZ30E_dv
+.model FTZ30E_dv D(IS=1e-30 N=10 RS=0.115634 BV=29.94 IBV=0.005 NBV=1)
+Blk K A I=((1.00619e-18*exp(12809.7*(1/298.15-1/(TJ+273.15)))+1.34543e-13*exp(0.0429885*(TJ-25)))*pow(1+max(V(K,A),0),0.769386)*exp(0.00940279*max(V(K,A),0))-2.62038e-16*exp(((TJ+273.15)/298.15-1)*0.987394/(1.03683*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,7.92152))*(1-exp(-max(V(K,A),0)/(8.93468e-05*(TJ+273.15))))
+.ends FTZ30E
+
+* FTZ6.8E: Zener diode, ROHM
+* Fitted to 2 table values and 9 curves of its datasheet (curves: median 5 %, worst 60 % RMS)
+.subckt FTZ6.8E A K params: TJ=25
+Bhi A dh I=0.113142*(sinh(max(min(V(A,dh)/(0.0258649*1.03978*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.03978*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.03978*(TJ+273.15)/300.15),10),-10)))
+Db dh K FTZ6_8E_d
+.model FTZ6_8E_d D(IS={2.01083e-16*exp(((TJ+273.15)/298.15-1)*1.03578/(1.03978*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,6.5008)} N={1.03978*(TJ+273.15)/300.15} RS={0.198453*(1+-0.004*(TJ-25))} CJO=1.83466e-11 VJ=0.537807 M=0.304143 TT=0)
+Dbv A K FTZ6_8E_dv
+.model FTZ6_8E_dv D(IS=1e-30 N=10 RS=0.198453 BV=6.805 IBV=0.005 NBV=1)
+Blk K A I=((4.06045e-16*exp(9523.96*(1/298.15-1/(TJ+273.15)))+4.19259e-14*exp(0.0504428*(TJ-25)))*pow(1+max(V(K,A),0),1.28786)*exp(0.1*max(V(K,A),0))-2.01083e-16*exp(((TJ+273.15)/298.15-1)*1.03578/(1.03978*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,6.5008))*(1-exp(-max(V(K,A),0)/(8.96008e-05*(TJ+273.15))))
+.ends FTZ6.8E
+
+* FTZU6.2E: Zener diode, ROHM
+* Forward voltage: 0.75 V at 10 mA is assumed (a silicon junction's typical value: the datasheet gives none)
+* Fitted to 2 table values of its datasheet
+.subckt FTZU6.2E A K params: TJ=25
+Db A K FTZU6_2E_d
+.model FTZU6_2E_d D(IS=2.10074e-15 N=0.993337 CJO=8e-12 VJ=1 M=0 TT=0)
+Dbv A K FTZU6_2E_dv
+.model FTZU6_2E_dv D(IS=1e-30 N=10 BV=6.2 IBV=0.005 NBV=1)
+.ends FTZU6.2E
+
+* IMN10: Silicon diode, ROHM
+* Fitted to 3 table values and 8 curves of its datasheet (curves: median 4 %, worst 8 % RMS)
+.subckt IMN10 A K params: TJ=25
+Db A K IMN10_d
+.model IMN10_d D(IS={1.52763e-09*exp(((TJ+273.15)/298.15-1)*1.26796/(1.79567*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-2.02255)} N={1.79567*(TJ+273.15)/300.15} RS={1.58048*(1+-0.000404136*(TJ-25))} CJO=3.5e-12 VJ=1 M=0 TT=0)
+Blk K A I=((7.24092e-13*exp(9646.68*(1/298.15-1/(TJ+273.15)))+8.40403e-10*exp(0.0510214*(TJ-25)))*pow(1+max(V(K,A),0),0.443184)*exp(0.00106706*max(V(K,A),0))-1.52763e-09*exp(((TJ+273.15)/298.15-1)*1.26796/(1.79567*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-2.02255))*(1-exp(-max(V(K,A),0)/(0.000154739*(TJ+273.15))))
+.ends IMN10
+
+* KDZLV100: Zener diode, ROHM
+* Fitted to 2 table values and 8 curves of its datasheet (curves: median 13 %, worst 36 % RMS)
+.subckt KDZLV100 A K params: TJ=25
+Db A K KDZLV100_d
+.model KDZLV100_d D(IS={2.48484e-15*exp(((TJ+273.15)/298.15-1)*0.919222/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,8.12629)} N={1*(TJ+273.15)/300.15} RS={0.860246*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K KDZLV100_dv
+.model KDZLV100_dv D(IS=1e-30 N=10 RS=0.860246 BV=100 IBV=0.002 NBV=1)
+Blk K A I=((2.93185e-14*exp(8668.95*(1/298.15-1/(TJ+273.15)))+3.15185e-12*exp(0.0436313*(TJ-25)))*pow(1+max(V(K,A),0),0.292498)*exp(0.0169769*max(V(K,A),0))-2.48484e-15*exp(((TJ+273.15)/298.15-1)*0.919222/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,8.12629))*(1-exp(-max(V(K,A),0)/(8.61733e-05*(TJ+273.15))))
+.ends KDZLV100
+
+* KDZLV110: Zener diode, ROHM
+* Fitted to 2 table values and 8 curves of its datasheet (curves: median 9 %, worst 33 % RMS)
+.subckt KDZLV110 A K params: TJ=25
+Db A K KDZLV110_d
+.model KDZLV110_d D(IS={3.05897e-15*exp(((TJ+273.15)/298.15-1)*1.09963/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.78912)} N={1*(TJ+273.15)/300.15} RS={0.805818*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K KDZLV110_dv
+.model KDZLV110_dv D(IS=1e-30 N=10 RS=0.805818 BV=110 IBV=0.002 NBV=1)
+Blk K A I=((1e-18*exp(18594.7*(1/298.15-1/(TJ+273.15)))+6.04799e-12*exp(0.0424059*(TJ-25)))*pow(1+max(V(K,A),0),0.186877)*exp(0.0186167*max(V(K,A),0))-3.05897e-15*exp(((TJ+273.15)/298.15-1)*1.09963/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.78912))*(1-exp(-max(V(K,A),0)/(8.61733e-05*(TJ+273.15))))
+.ends KDZLV110
+
+* KDZLV120: Zener diode, ROHM
+* Fitted to 2 table values and 8 curves of its datasheet (curves: median 11 %, worst 33 % RMS)
+.subckt KDZLV120 A K params: TJ=25
+Db A K KDZLV120_d
+.model KDZLV120_d D(IS={3.47326e-15*exp(((TJ+273.15)/298.15-1)*1.13933/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,0.647677)} N={1*(TJ+273.15)/300.15} RS={0.975156*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K KDZLV120_dv
+.model KDZLV120_dv D(IS=1e-30 N=10 RS=0.975156 BV=120 IBV=0.002 NBV=1)
+Blk K A I=((1e-18*exp(18455.3*(1/298.15-1/(TJ+273.15)))+7.76885e-12*exp(0.0394002*(TJ-25)))*pow(1+max(V(K,A),0),0.121794)*exp(0.0167853*max(V(K,A),0))-3.47326e-15*exp(((TJ+273.15)/298.15-1)*1.13933/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,0.647677))*(1-exp(-max(V(K,A),0)/(8.61733e-05*(TJ+273.15))))
+.ends KDZLV120
+
+* KDZLV130: Zener diode, ROHM
+* Fitted to 2 table values and 8 curves of its datasheet (curves: median 11 %, worst 36 % RMS)
+.subckt KDZLV130 A K params: TJ=25
+Db A K KDZLV130_d
+.model KDZLV130_d D(IS={5.83594e-15*exp(((TJ+273.15)/298.15-1)*1.12115/(1.01045*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.38493)} N={1.01045*(TJ+273.15)/300.15} RS={0.950271*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K KDZLV130_dv
+.model KDZLV130_dv D(IS=1e-30 N=10 RS=0.950271 BV=130 IBV=0.002 NBV=1)
+Blk K A I=((2.92907e-17*exp(15188.3*(1/298.15-1/(TJ+273.15)))+1.44579e-12*exp(0.052964*(TJ-25)))*pow(1+max(V(K,A),0),0.310111)*exp(0.01374*max(V(K,A),0))-5.83594e-15*exp(((TJ+273.15)/298.15-1)*1.12115/(1.01045*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.38493))*(1-exp(-max(V(K,A),0)/(8.70739e-05*(TJ+273.15))))
+.ends KDZLV130
+
+* KDZLV150: Zener diode, ROHM
+* Fitted to 2 table values and 8 curves of its datasheet (curves: median 11 %, worst 34 % RMS)
+.subckt KDZLV150 A K params: TJ=25
+Db A K KDZLV150_d
+.model KDZLV150_d D(IS={1.11021e-14*exp(((TJ+273.15)/298.15-1)*1.09821/(1.03678*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.57567)} N={1.03678*(TJ+273.15)/300.15} RS={1.0357*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K KDZLV150_dv
+.model KDZLV150_dv D(IS=1e-30 N=10 RS=1.0357 BV=150 IBV=0.002 NBV=1)
+Blk K A I=((1.41381e-14*exp(8079.54*(1/298.15-1/(TJ+273.15)))+2.43385e-12*exp(0.0454115*(TJ-25)))*pow(1+max(V(K,A),0),0.638353)-1.11021e-14*exp(((TJ+273.15)/298.15-1)*1.09821/(1.03678*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.57567))*(1-exp(-max(V(K,A),0)/(8.93432e-05*(TJ+273.15))))
+.ends KDZLV150
+
+* KDZLV51: Zener diode, ROHM
+* Fitted to 2 table values and 8 curves of its datasheet (curves: median 10 %, worst 40 % RMS)
+.subckt KDZLV51 A K params: TJ=25
+Db A K KDZLV51_d
+.model KDZLV51_d D(IS={1.76746e-15*exp(((TJ+273.15)/298.15-1)*1.05532/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.29275)} N={1*(TJ+273.15)/300.15} RS={0.598212*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K KDZLV51_dv
+.model KDZLV51_dv D(IS=1e-30 N=10 RS=0.598212 BV=51 IBV=0.002 NBV=1)
+Blk K A I=((5.96691e-10*exp(6201.51*(1/298.15-1/(TJ+273.15)))+2.03539e-09*exp(0.00940571*(TJ-25)))*pow(1+max(V(K,A),0),0.223543)*exp(0.0221831*max(V(K,A),0))-1.76746e-15*exp(((TJ+273.15)/298.15-1)*1.05532/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.29275))*(1-exp(-max(V(K,A),0)/(8.61733e-05*(TJ+273.15))))
+.ends KDZLV51
+
+* KDZLV56: Zener diode, ROHM
+* Fitted to 2 table values and 8 curves of its datasheet (curves: median 13 %, worst 38 % RMS)
+.subckt KDZLV56 A K params: TJ=25
+Db A K KDZLV56_d
+.model KDZLV56_d D(IS={1.75737e-15*exp(((TJ+273.15)/298.15-1)*1.10919/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.95167)} N={1*(TJ+273.15)/300.15} RS={0.648384*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K KDZLV56_dv
+.model KDZLV56_dv D(IS=1e-30 N=10 RS=0.648384 BV=56.5 IBV=0.002 NBV=1)
+Blk K A I=((1.18406e-11*exp(7002.33*(1/298.15-1/(TJ+273.15)))+1.12787e-09*exp(0.034733*(TJ-25)))*pow(1+max(V(K,A),0),0.646663)*exp(0.00605125*max(V(K,A),0))-1.75737e-15*exp(((TJ+273.15)/298.15-1)*1.10919/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.95167))*(1-exp(-max(V(K,A),0)/(8.61733e-05*(TJ+273.15))))
+.ends KDZLV56
+
+* KDZLV62: Zener diode, ROHM
+* Fitted to 2 table values and 8 curves of its datasheet (curves: median 15 %, worst 40 % RMS)
+.subckt KDZLV62 A K params: TJ=25
+Db A K KDZLV62_d
+.model KDZLV62_d D(IS={2.22857e-15*exp(((TJ+273.15)/298.15-1)*0.84503/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,14.8618)} N={1*(TJ+273.15)/300.15} RS={0.66931*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K KDZLV62_dv
+.model KDZLV62_dv D(IS=1e-30 N=10 RS=0.66931 BV=62 IBV=0.002 NBV=1)
+Blk K A I=((2.75567e-12*exp(7083.35*(1/298.15-1/(TJ+273.15)))+2.62076e-09*exp(0.036419*(TJ-25)))*pow(1+max(V(K,A),0),0.274453)*exp(0.0202369*max(V(K,A),0))-2.22857e-15*exp(((TJ+273.15)/298.15-1)*0.84503/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,14.8618))*(1-exp(-max(V(K,A),0)/(8.61733e-05*(TJ+273.15))))
+.ends KDZLV62
+
+* KDZLV68: Zener diode, ROHM
+* Fitted to 2 table values and 8 curves of its datasheet (curves: median 19 %, worst 36 % RMS)
+.subckt KDZLV68 A K params: TJ=25
+Db A K KDZLV68_d
+.model KDZLV68_d D(IS={2.08872e-15*exp(((TJ+273.15)/298.15-1)*1.1481/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.16933)} N={1*(TJ+273.15)/300.15} RS={0.695838*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K KDZLV68_dv
+.model KDZLV68_dv D(IS=1e-30 N=10 RS=0.695838 BV=68.5508 IBV=0.002 NBV=1)
+Blk K A I=((8.00217e-13*exp(3906.67*(1/298.15-1/(TJ+273.15)))+4.91054e-12*exp(0.0402324*(TJ-25)))*exp(0.0333751*max(V(K,A),0))-2.08872e-15*exp(((TJ+273.15)/298.15-1)*1.1481/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.16933))*(1-exp(-max(V(K,A),0)/(8.61733e-05*(TJ+273.15))))
+.ends KDZLV68
+
+* KDZLV75: Zener diode, ROHM
+* Fitted to 2 table values and 8 curves of its datasheet (curves: median 13 %, worst 41 % RMS)
+.subckt KDZLV75 A K params: TJ=25
+Db A K KDZLV75_d
+.model KDZLV75_d D(IS={2.16099e-15*exp(((TJ+273.15)/298.15-1)*1.12924/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.11575)} N={1*(TJ+273.15)/300.15} RS={0.504695*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K KDZLV75_dv
+.model KDZLV75_dv D(IS=1e-30 N=10 RS=0.504695 BV=74.5 IBV=0.002 NBV=1)
+Blk K A I=((2.07898e-12*exp(4875.91*(1/298.15-1/(TJ+273.15)))+8.75316e-13*exp(0.0562207*(TJ-25)))*pow(1+max(V(K,A),0),0.163968)*exp(0.0229321*max(V(K,A),0))-2.16099e-15*exp(((TJ+273.15)/298.15-1)*1.12924/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.11575))*(1-exp(-max(V(K,A),0)/(8.61733e-05*(TJ+273.15))))
+.ends KDZLV75
+
+* KDZLV82: Zener diode, ROHM
+* Fitted to 2 table values and 8 curves of its datasheet (curves: median 15 %, worst 39 % RMS)
+.subckt KDZLV82 A K params: TJ=25
+Db A K KDZLV82_d
+.model KDZLV82_d D(IS={2.91544e-15*exp(((TJ+273.15)/298.15-1)*1.13489/(1.01045*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.8846)} N={1.01045*(TJ+273.15)/300.15} RS={0.737854*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K KDZLV82_dv
+.model KDZLV82_dv D(IS=1e-30 N=10 RS=0.737854 BV=82 IBV=0.002 NBV=1)
+Blk K A I=((2.2722e-14*exp(7955.14*(1/298.15-1/(TJ+273.15)))+3.12204e-12*exp(0.0487919*(TJ-25)))*pow(1+max(V(K,A),0),0.206869)*exp(0.0116383*max(V(K,A),0))-2.91544e-15*exp(((TJ+273.15)/298.15-1)*1.13489/(1.01045*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.8846))*(1-exp(-max(V(K,A),0)/(8.70741e-05*(TJ+273.15))))
+.ends KDZLV82
+
+* KDZLV91: Zener diode, ROHM
+* Fitted to 2 table values and 8 curves of its datasheet (curves: median 12 %, worst 34 % RMS)
+.subckt KDZLV91 A K params: TJ=25
+Db A K KDZLV91_d
+.model KDZLV91_d D(IS={2.48874e-15*exp(((TJ+273.15)/298.15-1)*1.20545/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,0.984051)} N={1*(TJ+273.15)/300.15} RS={0.592017*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K KDZLV91_dv
+.model KDZLV91_dv D(IS=1e-30 N=10 RS=0.592017 BV=90.5 IBV=0.002 NBV=1)
+Blk K A I=((5.32137e-14*exp(7144.38*(1/298.15-1/(TJ+273.15)))+3.79155e-12*exp(0.0368083*(TJ-25)))*pow(1+max(V(K,A),0),0.267866)*exp(0.0160595*max(V(K,A),0))-2.48874e-15*exp(((TJ+273.15)/298.15-1)*1.20545/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,0.984051))*(1-exp(-max(V(K,A),0)/(8.61733e-05*(TJ+273.15))))
+.ends KDZLV91
+
+* KDZV10B: Zener diode, ROHM
+* Fitted to 2 table values and 8 curves of its datasheet (curves: median 8 %, worst 30 % RMS)
+.subckt KDZV10B A K params: TJ=25
+Bhi A dh I=0.344727*(sinh(max(min(V(A,dh)/(0.0258649*1.01928*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.01928*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.01928*(TJ+273.15)/300.15),10),-10)))
+Db dh K KDZV10B_d
+.model KDZV10B_d D(IS={2.1551e-15*exp(((TJ+273.15)/298.15-1)*1.09797/(1.01928*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.18964)} N={1.01928*(TJ+273.15)/300.15} RS={0.144718*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K KDZV10B_dv
+.model KDZV10B_dv D(IS=1e-30 N=10 RS=0.144718 BV=10.6 IBV=0.04 NBV=1)
+Blk K A I=((1.17695e-14*exp(6734.42*(1/298.15-1/(TJ+273.15)))+3.1295e-13*exp(0.0335343*(TJ-25)))*pow(1+max(V(K,A),0),1.38302)*exp(0.1*max(V(K,A),0))-2.1551e-15*exp(((TJ+273.15)/298.15-1)*1.09797/(1.01928*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.18964))*(1-exp(-max(V(K,A),0)/(8.78348e-05*(TJ+273.15))))
+.ends KDZV10B
+
+* KDZV11B: Zener diode, ROHM
+* Fitted to 2 table values and 9 curves of its datasheet (curves: median 4 %, worst 27 % RMS)
+.subckt KDZV11B A K params: TJ=25
+Bhi A dh I=0.285312*(sinh(max(min(V(A,dh)/(0.0258649*1.02179*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.02179*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.02179*(TJ+273.15)/300.15),10),-10)))
+Db dh K KDZV11B_d
+.model KDZV11B_d D(IS={2.45484e-15*exp(((TJ+273.15)/298.15-1)*1.13881/(1.02179*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.83479)} N={1.02179*(TJ+273.15)/300.15} RS={0.173327*(1+-0.004*(TJ-25))} CJO=3.44225e-10 VJ=0.591029 M=0.334866 TT=0)
+Dbv A K KDZV11B_dv
+.model KDZV11B_dv D(IS=1e-30 N=10 RS=0.173327 BV=11.65 IBV=0.02 NBV=1)
+Blk K A I=((3.56145e-15*exp(6696.57*(1/298.15-1/(TJ+273.15)))+5.368e-13*exp(0.0337868*(TJ-25)))*pow(1+max(V(K,A),0),0.805767)*exp(0.1*max(V(K,A),0))-2.45484e-15*exp(((TJ+273.15)/298.15-1)*1.13881/(1.02179*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.83479))*(1-exp(-max(V(K,A),0)/(8.80507e-05*(TJ+273.15))))
+.ends KDZV11B
+
+* KDZV12B: Zener diode, ROHM
+* Fitted to 2 table values and 9 curves of its datasheet (curves: median 4 %, worst 36 % RMS)
+.subckt KDZV12B A K params: TJ=25
+Bhi A dh I=0.218539*(sinh(max(min(V(A,dh)/(0.0258649*1.01118*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.01118*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.01118*(TJ+273.15)/300.15),10),-10)))
+Db dh K KDZV12B_d
+.model KDZV12B_d D(IS={1.41454e-15*exp(((TJ+273.15)/298.15-1)*1.08436/(1.01118*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.44093)} N={1.01118*(TJ+273.15)/300.15} RS={0.1184*(1+-0.004*(TJ-25))} CJO=3.54335e-10 VJ=0.451051 M=0.326584 TT=0)
+Dbv A K KDZV12B_dv
+.model KDZV12B_dv D(IS=1e-30 N=10 RS=0.1184 BV=12.75 IBV=0.02 NBV=1)
+Blk K A I=((2.91139e-14*exp(7150.47*(1/298.15-1/(TJ+273.15)))+7.88632e-13*exp(0.0366436*(TJ-25)))*pow(1+max(V(K,A),0),1.24758)*exp(0.1*max(V(K,A),0))-1.41454e-15*exp(((TJ+273.15)/298.15-1)*1.08436/(1.01118*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.44093))*(1-exp(-max(V(K,A),0)/(8.71363e-05*(TJ+273.15))))
+.ends KDZV12B
+
+* KDZV13B: Zener diode, ROHM
+* Fitted to 2 table values and 8 curves of its datasheet (curves: median 13 %, worst 61 % RMS)
+.subckt KDZV13B A K params: TJ=25
+Bhi A dh I=0.281691*(sinh(max(min(V(A,dh)/(0.0258649*1.01601*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.01601*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.01601*(TJ+273.15)/300.15),10),-10)))
+Db dh K KDZV13B_d
+.model KDZV13B_d D(IS={1.70273e-15*exp(((TJ+273.15)/298.15-1)*1.12798/(1.01601*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.05645)} N={1.01601*(TJ+273.15)/300.15} RS={0.138737*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K KDZV13B_dv
+.model KDZV13B_dv D(IS=1e-30 N=10 RS=0.138737 BV=14.15 IBV=0.02 NBV=1)
+Blk K A I=((1.58245e-14*exp(7656.38*(1/298.15-1/(TJ+273.15)))+3.53311e-13*exp(0.0387909*(TJ-25)))*pow(1+max(V(K,A),0),1.3045)*exp(0.1*max(V(K,A),0))-1.70273e-15*exp(((TJ+273.15)/298.15-1)*1.12798/(1.01601*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.05645))*(1-exp(-max(V(K,A),0)/(8.75528e-05*(TJ+273.15))))
+.ends KDZV13B
+
+* KDZV15B: Zener diode, ROHM
+* Fitted to 2 table values and 9 curves of its datasheet (curves: median 4 %, worst 29 % RMS)
+.subckt KDZV15B A K params: TJ=25
+Bhi A dh I=0.273667*(sinh(max(min(V(A,dh)/(0.0258649*1.01097*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.01097*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.01097*(TJ+273.15)/300.15),10),-10)))
+Db dh K KDZV15B_d
+.model KDZV15B_d D(IS={1.54242e-15*exp(((TJ+273.15)/298.15-1)*1.15439/(1.01097*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.88696)} N={1.01097*(TJ+273.15)/300.15} RS={0.139236*(1+-0.004*(TJ-25))} CJO=2.84803e-10 VJ=0.451545 M=0.317859 TT=0)
+Dbv A K KDZV15B_dv
+.model KDZV15B_dv D(IS=1e-30 N=10 RS=0.139236 BV=15.6 IBV=0.02 NBV=1)
+Blk K A I=((4.87944e-15*exp(7976.63*(1/298.15-1/(TJ+273.15)))+5.21149e-13*exp(0.0437688*(TJ-25)))*pow(1+max(V(K,A),0),0.584014)*exp(0.1*max(V(K,A),0))-1.54242e-15*exp(((TJ+273.15)/298.15-1)*1.15439/(1.01097*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.88696))*(1-exp(-max(V(K,A),0)/(8.71186e-05*(TJ+273.15))))
+.ends KDZV15B
+
+* KDZV16B: Zener diode, ROHM
+* Fitted to 2 table values and 9 curves of its datasheet (curves: median 5 %, worst 20 % RMS)
+.subckt KDZV16B A K params: TJ=25
+Bhi A dh I=0.441048*(sinh(max(min(V(A,dh)/(0.0258649*1.01623*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.01623*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.01623*(TJ+273.15)/300.15),10),-10)))
+Db dh K KDZV16B_d
+.model KDZV16B_d D(IS={1.86364e-15*exp(((TJ+273.15)/298.15-1)*1.15652/(1.01623*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.48645)} N={1.01623*(TJ+273.15)/300.15} RS={0.171754*(1+-0.004*(TJ-25))} CJO=2.5844e-10 VJ=0.42423 M=0.312567 TT=0)
+Dbv A K KDZV16B_dv
+.model KDZV16B_dv D(IS=1e-30 N=10 RS=0.171754 BV=17.25 IBV=0.02 NBV=1)
+Blk K A I=((3.40957e-15*exp(8667.3*(1/298.15-1/(TJ+273.15)))+4.73185e-13*exp(0.0456824*(TJ-25)))*pow(1+max(V(K,A),0),0.586666)*exp(0.1*max(V(K,A),0))-1.86364e-15*exp(((TJ+273.15)/298.15-1)*1.15652/(1.01623*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.48645))*(1-exp(-max(V(K,A),0)/(8.75722e-05*(TJ+273.15))))
+.ends KDZV16B
+
+* KDZV18B: Zener diode, ROHM
+* Fitted to 2 table values and 8 curves of its datasheet (curves: median 7 %, worst 32 % RMS)
+.subckt KDZV18B A K params: TJ=25
+Bhi A dh I=0.545117*(sinh(max(min(V(A,dh)/(0.0258649*1.01258*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.01258*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.01258*(TJ+273.15)/300.15),10),-10)))
+Db dh K KDZV18B_d
+.model KDZV18B_d D(IS={1.66825e-15*exp(((TJ+273.15)/298.15-1)*1.19332/(1.01258*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-0.208739)} N={1.01258*(TJ+273.15)/300.15} RS={0.163088*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K KDZV18B_dv
+.model KDZV18B_dv D(IS=1e-30 N=10 RS=0.163088 BV=19.15 IBV=0.02 NBV=1)
+Blk K A I=((1.11488e-15*exp(8488.55*(1/298.15-1/(TJ+273.15)))+2.54491e-13*exp(0.0481314*(TJ-25)))*pow(1+max(V(K,A),0),0.623428)*exp(0.0520398*max(V(K,A),0))-1.66825e-15*exp(((TJ+273.15)/298.15-1)*1.19332/(1.01258*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-0.208739))*(1-exp(-max(V(K,A),0)/(8.72571e-05*(TJ+273.15))))
+.ends KDZV18B
+
+* KDZV20B: Zener diode, ROHM
+* Fitted to 2 table values and 8 curves of its datasheet (curves: median 3 %, worst 6 % RMS)
+.subckt KDZV20B A K params: TJ=25
+Bhi A dh I=0.187906*(sinh(max(min(V(A,dh)/(0.0258649*1.01142*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.01142*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.01142*(TJ+273.15)/300.15),10),-10)))
+Db dh K KDZV20B_d
+.model KDZV20B_d D(IS={1.53885e-15*exp(((TJ+273.15)/298.15-1)*1.04793/(1.01142*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,6.5493)} N={1.01142*(TJ+273.15)/300.15} RS={0.160829*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K KDZV20B_dv
+.model KDZV20B_dv D(IS=1e-30 N=10 RS=0.160829 BV=21.2 IBV=0.02 NBV=1)
+Blk K A I=((1.96785e-15*exp(7935.52*(1/298.15-1/(TJ+273.15)))+6.93553e-13*exp(0.0453332*(TJ-25)))*pow(1+max(V(K,A),0),0.120116)*exp(0.0866044*max(V(K,A),0))-1.53885e-15*exp(((TJ+273.15)/298.15-1)*1.04793/(1.01142*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,6.5493))*(1-exp(-max(V(K,A),0)/(8.71577e-05*(TJ+273.15))))
+.ends KDZV20B
+
+* KDZV22B: Zener diode, ROHM
+* Fitted to 2 table values and 8 curves of its datasheet (curves: median 6 %, worst 17 % RMS)
+.subckt KDZV22B A K params: TJ=25
+Bhi A dh I=0.318656*(sinh(max(min(V(A,dh)/(0.0258649*1.01644*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.01644*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.01644*(TJ+273.15)/300.15),10),-10)))
+Db dh K KDZV22B_d
+.model KDZV22B_d D(IS={1.95745e-15*exp(((TJ+273.15)/298.15-1)*1.11701/(1.01644*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.51769)} N={1.01644*(TJ+273.15)/300.15} RS={0.174019*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K KDZV22B_dv
+.model KDZV22B_dv D(IS=1e-30 N=10 RS=0.174019 BV=23.25 IBV=0.01 NBV=1)
+Blk K A I=((4.19849e-14*exp(4571.17*(1/298.15-1/(TJ+273.15)))+5.43192e-13*exp(0.0392231*(TJ-25)))*pow(1+max(V(K,A),0),0.41249)*exp(0.0444728*max(V(K,A),0))-1.95745e-15*exp(((TJ+273.15)/298.15-1)*1.11701/(1.01644*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.51769))*(1-exp(-max(V(K,A),0)/(8.75904e-05*(TJ+273.15))))
+.ends KDZV22B
+
+* KDZV24B: Zener diode, ROHM
+* Fitted to 2 table values and 8 curves of its datasheet (curves: median 4 %, worst 10 % RMS)
+.subckt KDZV24B A K params: TJ=25
+Bhi A dh I=0.241773*(sinh(max(min(V(A,dh)/(0.0258649*1.01576*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.01576*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.01576*(TJ+273.15)/300.15),10),-10)))
+Db dh K KDZV24B_d
+.model KDZV24B_d D(IS={1.87221e-15*exp(((TJ+273.15)/298.15-1)*1.05335/(1.01576*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,6.10288)} N={1.01576*(TJ+273.15)/300.15} RS={0.11932*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K KDZV24B_dv
+.model KDZV24B_dv D(IS=1e-30 N=10 RS=0.11932 BV=25.8 IBV=0.01 NBV=1)
+Blk K A I=((2.32804e-15*exp(8758.42*(1/298.15-1/(TJ+273.15)))+7.3732e-13*exp(0.0483058*(TJ-25)))*pow(1+max(V(K,A),0),0.145609)*exp(0.0540756*max(V(K,A),0))-1.87221e-15*exp(((TJ+273.15)/298.15-1)*1.05335/(1.01576*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,6.10288))*(1-exp(-max(V(K,A),0)/(8.75311e-05*(TJ+273.15))))
+.ends KDZV24B
+
+* KDZV27B: Zener diode, ROHM
+* Fitted to 2 table values and 9 curves of its datasheet (curves: median 3 %, worst 22 % RMS)
+.subckt KDZV27B A K params: TJ=25
+Bhi A dh I=0.324971*(sinh(max(min(V(A,dh)/(0.0258649*1.02391*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.02391*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.02391*(TJ+273.15)/300.15),10),-10)))
+Db dh K KDZV27B_d
+.model KDZV27B_d D(IS={2.48215e-15*exp(((TJ+273.15)/298.15-1)*1.0204/(1.02391*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,6.90032)} N={1.02391*(TJ+273.15)/300.15} RS={0.134519*(1+-0.004*(TJ-25))} CJO=1.5496e-10 VJ=0.554288 M=0.332737 TT=0)
+Dbv A K KDZV27B_dv
+.model KDZV27B_dv D(IS=1e-30 N=10 RS=0.134519 BV=28.9 IBV=0.01 NBV=1)
+Blk K A I=((5.14829e-15*exp(8055.51*(1/298.15-1/(TJ+273.15)))+8.74973e-13*exp(0.0355329*(TJ-25)))*pow(1+max(V(K,A),0),0.174576)*exp(0.0910767*max(V(K,A),0))-2.48215e-15*exp(((TJ+273.15)/298.15-1)*1.0204/(1.02391*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,6.90032))*(1-exp(-max(V(K,A),0)/(8.82339e-05*(TJ+273.15))))
+.ends KDZV27B
+
+* KDZV30B: Zener diode, ROHM
+* Fitted to 2 table values and 8 curves of its datasheet (curves: median 3 %, worst 11 % RMS)
+.subckt KDZV30B A K params: TJ=25
+Bhi A dh I=0.187257*(sinh(max(min(V(A,dh)/(0.0258649*1.01164*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.01164*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.01164*(TJ+273.15)/300.15),10),-10)))
+Db dh K KDZV30B_d
+.model KDZV30B_d D(IS={1.76337e-15*exp(((TJ+273.15)/298.15-1)*1.02814/(1.01164*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,6.58537)} N={1.01164*(TJ+273.15)/300.15} RS={0.110385*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K KDZV30B_dv
+.model KDZV30B_dv D(IS=1e-30 N=10 RS=0.110385 BV=32 IBV=0.01 NBV=1)
+Blk K A I=((5.1568e-16*exp(8452.23*(1/298.15-1/(TJ+273.15)))+6.04027e-13*exp(0.044518*(TJ-25)))*pow(1+max(V(K,A),0),0.108707)*exp(0.0507912*max(V(K,A),0))-1.76337e-15*exp(((TJ+273.15)/298.15-1)*1.02814/(1.01164*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,6.58537))*(1-exp(-max(V(K,A),0)/(8.71763e-05*(TJ+273.15))))
+.ends KDZV30B
+
+* KDZV33B: Zener diode, ROHM
+* Fitted to 2 table values and 8 curves of its datasheet (curves: median 4 %, worst 6 % RMS)
+.subckt KDZV33B A K params: TJ=25
+Bhi A dh I=0.145456*(sinh(max(min(V(A,dh)/(0.0258649*1.013*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.013*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.013*(TJ+273.15)/300.15),10),-10)))
+Db dh K KDZV33B_d
+.model KDZV33B_d D(IS={1.91864e-15*exp(((TJ+273.15)/298.15-1)*1.06218/(1.013*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,5.97871)} N={1.013*(TJ+273.15)/300.15} RS={0.13025*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K KDZV33B_dv
+.model KDZV33B_dv D(IS=1e-30 N=10 RS=0.13025 BV=35 IBV=0.01 NBV=1)
+Blk K A I=((1e-18*exp(15241.8*(1/298.15-1/(TJ+273.15)))+4.49928e-13*exp(0.0514713*(TJ-25)))*pow(1+max(V(K,A),0),0.1988)*exp(0.0338365*max(V(K,A),0))-1.91864e-15*exp(((TJ+273.15)/298.15-1)*1.06218/(1.013*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,5.97871))*(1-exp(-max(V(K,A),0)/(8.72934e-05*(TJ+273.15))))
+.ends KDZV33B
+
+* KDZV36B: Zener diode, ROHM
+* Fitted to 2 table values and 9 curves of its datasheet (curves: median 2 %, worst 4 % RMS)
+.subckt KDZV36B A K params: TJ=25
+Bhi A dh I=0.14791*(sinh(max(min(V(A,dh)/(0.0258649*1.01323*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.01323*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.01323*(TJ+273.15)/300.15),10),-10)))
+Db dh K KDZV36B_d
+.model KDZV36B_d D(IS={2.02042e-15*exp(((TJ+273.15)/298.15-1)*1.08994/(1.01323*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.76724)} N={1.01323*(TJ+273.15)/300.15} RS={0.0815486*(1+-0.004*(TJ-25))} CJO=1.27021e-10 VJ=0.498608 M=0.339178 TT=0)
+Dbv A K KDZV36B_dv
+.model KDZV36B_dv D(IS=1e-30 N=10 RS=0.0815486 BV=38 IBV=0.01 NBV=1)
+Blk K A I=((1.07407e-17*exp(9806.21*(1/298.15-1/(TJ+273.15)))+1.90322e-13*exp(0.049042*(TJ-25)))*pow(1+max(V(K,A),0),0.537757)*exp(0.018472*max(V(K,A),0))-2.02042e-15*exp(((TJ+273.15)/298.15-1)*1.08994/(1.01323*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.76724))*(1-exp(-max(V(K,A),0)/(8.73136e-05*(TJ+273.15))))
+.ends KDZV36B
+
+* KDZV6.2B: Zener diode, ROHM
+* Fitted to 2 table values and 4 curves of its datasheet (curves: median 3 %, worst 4 % RMS)
+.subckt KDZV6.2B A K params: TJ=25
+Bhi A dh I=0.402333*(sinh(max(min(V(A,dh)/(0.0258649*1.01877*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.01877*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.01877*(TJ+273.15)/300.15),10),-10)))
+Db dh K KDZV6_2B_d
+.model KDZV6_2B_d D(IS={4.72048e-15*exp(((TJ+273.15)/298.15-1)*1.04712/(1.01877*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,5.05342)} N={1.01877*(TJ+273.15)/300.15} RS={0.206128*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K KDZV6_2B_dv
+.model KDZV6_2B_dv D(IS=1e-30 N=10 RS=0.206128 BV=6.6 IBV=0.04 NBV=1)
+Blk K A I=(2e-05-4.72048e-15*exp(((TJ+273.15)/298.15-1)*1.04712/(1.01877*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,5.05342))*(1-exp(-max(V(K,A),0)/(8.77909e-05*(TJ+273.15))))
+.ends KDZV6.2B
+
+* KDZV6.8B: Zener diode, ROHM
+* Fitted to 2 table values and 4 curves of its datasheet (curves: median 5 %, worst 6 % RMS)
+.subckt KDZV6.8B A K params: TJ=25
+Bhi A dh I=0.427115*(sinh(max(min(V(A,dh)/(0.0258649*1.01817*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.01817*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.01817*(TJ+273.15)/300.15),10),-10)))
+Db dh K KDZV6_8B_d
+.model KDZV6_8B_d D(IS={3.70851e-15*exp(((TJ+273.15)/298.15-1)*1.03633/(1.01817*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,5.66747)} N={1.01817*(TJ+273.15)/300.15} RS={0.166089*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K KDZV6_8B_dv
+.model KDZV6_8B_dv D(IS=1e-30 N=10 RS=0.166089 BV=7.25 IBV=0.04 NBV=1)
+Blk K A I=(2e-05-3.70851e-15*exp(((TJ+273.15)/298.15-1)*1.03633/(1.01817*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,5.66747))*(1-exp(-max(V(K,A),0)/(8.7739e-05*(TJ+273.15))))
+.ends KDZV6.8B
+
+* KDZV7.5B: Zener diode, ROHM
+* Fitted to 2 table values and 8 curves of its datasheet (curves: median 8 %, worst 38 % RMS)
+.subckt KDZV7.5B A K params: TJ=25
+Bhi A dh I=0.154839*(sinh(max(min(V(A,dh)/(0.0258649*1.01202*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.01202*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.01202*(TJ+273.15)/300.15),10),-10)))
+Db dh K KDZV7_5B_d
+.model KDZV7_5B_d D(IS={1.76998e-15*exp(((TJ+273.15)/298.15-1)*1.08289/(1.01202*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,5.12425)} N={1.01202*(TJ+273.15)/300.15} RS={0.169961*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K KDZV7_5B_dv
+.model KDZV7_5B_dv D(IS=1e-30 N=10 RS=0.169961 BV=7.95 IBV=0.04 NBV=1)
+Blk K A I=((6.34424e-14*exp(6419.2*(1/298.15-1/(TJ+273.15)))+1.25172e-12*exp(0.0317219*(TJ-25)))*pow(1+max(V(K,A),0),2.68876)*exp(0.1*max(V(K,A),0))-1.76998e-15*exp(((TJ+273.15)/298.15-1)*1.08289/(1.01202*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,5.12425))*(1-exp(-max(V(K,A),0)/(8.72088e-05*(TJ+273.15))))
+.ends KDZV7.5B
+
+* KDZV8.2B: Zener diode, ROHM
+* Fitted to 2 table values and 4 curves of its datasheet (curves: median 2 %, worst 3 % RMS)
+.subckt KDZV8.2B A K params: TJ=25
+Bhi A dh I=0.295496*(sinh(max(min(V(A,dh)/(0.0258649*1.01432*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.01432*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.01432*(TJ+273.15)/300.15),10),-10)))
+Db dh K KDZV8_2B_d
+.model KDZV8_2B_d D(IS={1.85263e-15*exp(((TJ+273.15)/298.15-1)*1.09678/(1.01432*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.45867)} N={1.01432*(TJ+273.15)/300.15} RS={0.147573*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K KDZV8_2B_dv
+.model KDZV8_2B_dv D(IS=1e-30 N=10 RS=0.147573 BV=8.75 IBV=0.04 NBV=1)
+Blk K A I=(2e-05-1.85263e-15*exp(((TJ+273.15)/298.15-1)*1.09678/(1.01432*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.45867))*(1-exp(-max(V(K,A),0)/(8.74077e-05*(TJ+273.15))))
+.ends KDZV8.2B
+
+* KDZV9.1B: Zener diode, ROHM
+* Fitted to 2 table values and 8 curves of its datasheet (curves: median 10 %, worst 38 % RMS)
+.subckt KDZV9.1B A K params: TJ=25
+Bhi A dh I=0.202014*(sinh(max(min(V(A,dh)/(0.0258649*1.01071*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.01071*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.01071*(TJ+273.15)/300.15),10),-10)))
+Db dh K KDZV9_1B_d
+.model KDZV9_1B_d D(IS={1.55811e-15*exp(((TJ+273.15)/298.15-1)*0.999451/(1.01071*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,7.36989)} N={1.01071*(TJ+273.15)/300.15} RS={0.235339*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K KDZV9_1B_dv
+.model KDZV9_1B_dv D(IS=1e-30 N=10 RS=0.235339 BV=9.65 IBV=0.04 NBV=1)
+Blk K A I=((1.77283e-14*exp(6619.48*(1/298.15-1/(TJ+273.15)))+2.47196e-13*exp(0.0318317*(TJ-25)))*pow(1+max(V(K,A),0),1.854)*exp(0.1*max(V(K,A),0))-1.55811e-15*exp(((TJ+273.15)/298.15-1)*0.999451/(1.01071*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,7.36989))*(1-exp(-max(V(K,A),0)/(8.70961e-05*(TJ+273.15))))
+.ends KDZV9.1B
+
+* PDZV10B: Zener diode, ROHM
+* Fitted to 2 table values and 8 curves of its datasheet (curves: median 8 %, worst 30 % RMS)
+.subckt PDZV10B A K params: TJ=25
+Bhi A dh I=0.344727*(sinh(max(min(V(A,dh)/(0.0258649*1.01928*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.01928*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.01928*(TJ+273.15)/300.15),10),-10)))
+Db dh K PDZV10B_d
+.model PDZV10B_d D(IS={2.1551e-15*exp(((TJ+273.15)/298.15-1)*1.09797/(1.01928*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.18964)} N={1.01928*(TJ+273.15)/300.15} RS={0.144718*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K PDZV10B_dv
+.model PDZV10B_dv D(IS=1e-30 N=10 RS=0.144718 BV=10.6 IBV=0.04 NBV=1)
+Blk K A I=((1.17695e-14*exp(6734.42*(1/298.15-1/(TJ+273.15)))+3.1295e-13*exp(0.0335343*(TJ-25)))*pow(1+max(V(K,A),0),1.38302)*exp(0.1*max(V(K,A),0))-2.1551e-15*exp(((TJ+273.15)/298.15-1)*1.09797/(1.01928*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.18964))*(1-exp(-max(V(K,A),0)/(8.78348e-05*(TJ+273.15))))
+.ends PDZV10B
+
+* PDZV11B: Zener diode, ROHM
+* Fitted to 2 table values and 9 curves of its datasheet (curves: median 4 %, worst 27 % RMS)
+.subckt PDZV11B A K params: TJ=25
+Bhi A dh I=0.285312*(sinh(max(min(V(A,dh)/(0.0258649*1.02179*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.02179*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.02179*(TJ+273.15)/300.15),10),-10)))
+Db dh K PDZV11B_d
+.model PDZV11B_d D(IS={2.45484e-15*exp(((TJ+273.15)/298.15-1)*1.13881/(1.02179*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.83479)} N={1.02179*(TJ+273.15)/300.15} RS={0.173327*(1+-0.004*(TJ-25))} CJO=3.44225e-10 VJ=0.591029 M=0.334866 TT=0)
+Dbv A K PDZV11B_dv
+.model PDZV11B_dv D(IS=1e-30 N=10 RS=0.173327 BV=11.65 IBV=0.02 NBV=1)
+Blk K A I=((3.56145e-15*exp(6696.57*(1/298.15-1/(TJ+273.15)))+5.368e-13*exp(0.0337868*(TJ-25)))*pow(1+max(V(K,A),0),0.805767)*exp(0.1*max(V(K,A),0))-2.45484e-15*exp(((TJ+273.15)/298.15-1)*1.13881/(1.02179*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.83479))*(1-exp(-max(V(K,A),0)/(8.80507e-05*(TJ+273.15))))
+.ends PDZV11B
+
+* PDZV12B: Zener diode, ROHM
+* Fitted to 2 table values and 9 curves of its datasheet (curves: median 4 %, worst 36 % RMS)
+.subckt PDZV12B A K params: TJ=25
+Bhi A dh I=0.218539*(sinh(max(min(V(A,dh)/(0.0258649*1.01118*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.01118*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.01118*(TJ+273.15)/300.15),10),-10)))
+Db dh K PDZV12B_d
+.model PDZV12B_d D(IS={1.41454e-15*exp(((TJ+273.15)/298.15-1)*1.08436/(1.01118*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.44093)} N={1.01118*(TJ+273.15)/300.15} RS={0.1184*(1+-0.004*(TJ-25))} CJO=3.54335e-10 VJ=0.451051 M=0.326584 TT=0)
+Dbv A K PDZV12B_dv
+.model PDZV12B_dv D(IS=1e-30 N=10 RS=0.1184 BV=12.75 IBV=0.02 NBV=1)
+Blk K A I=((2.91139e-14*exp(7150.47*(1/298.15-1/(TJ+273.15)))+7.88632e-13*exp(0.0366436*(TJ-25)))*pow(1+max(V(K,A),0),1.24758)*exp(0.1*max(V(K,A),0))-1.41454e-15*exp(((TJ+273.15)/298.15-1)*1.08436/(1.01118*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.44093))*(1-exp(-max(V(K,A),0)/(8.71363e-05*(TJ+273.15))))
+.ends PDZV12B
+
+* PDZV13B: Zener diode, ROHM
+* Fitted to 2 table values and 8 curves of its datasheet (curves: median 13 %, worst 61 % RMS)
+.subckt PDZV13B A K params: TJ=25
+Bhi A dh I=0.281691*(sinh(max(min(V(A,dh)/(0.0258649*1.01601*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.01601*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.01601*(TJ+273.15)/300.15),10),-10)))
+Db dh K PDZV13B_d
+.model PDZV13B_d D(IS={1.70273e-15*exp(((TJ+273.15)/298.15-1)*1.12798/(1.01601*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.05645)} N={1.01601*(TJ+273.15)/300.15} RS={0.138737*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K PDZV13B_dv
+.model PDZV13B_dv D(IS=1e-30 N=10 RS=0.138737 BV=14.15 IBV=0.02 NBV=1)
+Blk K A I=((1.58245e-14*exp(7656.38*(1/298.15-1/(TJ+273.15)))+3.53311e-13*exp(0.0387909*(TJ-25)))*pow(1+max(V(K,A),0),1.3045)*exp(0.1*max(V(K,A),0))-1.70273e-15*exp(((TJ+273.15)/298.15-1)*1.12798/(1.01601*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.05645))*(1-exp(-max(V(K,A),0)/(8.75528e-05*(TJ+273.15))))
+.ends PDZV13B
+
+* PDZV15B: Zener diode, ROHM
+* Fitted to 2 table values and 9 curves of its datasheet (curves: median 4 %, worst 29 % RMS)
+.subckt PDZV15B A K params: TJ=25
+Bhi A dh I=0.273667*(sinh(max(min(V(A,dh)/(0.0258649*1.01097*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.01097*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.01097*(TJ+273.15)/300.15),10),-10)))
+Db dh K PDZV15B_d
+.model PDZV15B_d D(IS={1.54242e-15*exp(((TJ+273.15)/298.15-1)*1.15439/(1.01097*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.88696)} N={1.01097*(TJ+273.15)/300.15} RS={0.139236*(1+-0.004*(TJ-25))} CJO=2.84803e-10 VJ=0.451545 M=0.317859 TT=0)
+Dbv A K PDZV15B_dv
+.model PDZV15B_dv D(IS=1e-30 N=10 RS=0.139236 BV=15.6 IBV=0.02 NBV=1)
+Blk K A I=((4.87944e-15*exp(7976.63*(1/298.15-1/(TJ+273.15)))+5.21149e-13*exp(0.0437688*(TJ-25)))*pow(1+max(V(K,A),0),0.584014)*exp(0.1*max(V(K,A),0))-1.54242e-15*exp(((TJ+273.15)/298.15-1)*1.15439/(1.01097*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.88696))*(1-exp(-max(V(K,A),0)/(8.71186e-05*(TJ+273.15))))
+.ends PDZV15B
+
+* PDZV16B: Zener diode, ROHM
+* Fitted to 2 table values and 9 curves of its datasheet (curves: median 5 %, worst 20 % RMS)
+.subckt PDZV16B A K params: TJ=25
+Bhi A dh I=0.441048*(sinh(max(min(V(A,dh)/(0.0258649*1.01623*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.01623*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.01623*(TJ+273.15)/300.15),10),-10)))
+Db dh K PDZV16B_d
+.model PDZV16B_d D(IS={1.86364e-15*exp(((TJ+273.15)/298.15-1)*1.15652/(1.01623*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.48645)} N={1.01623*(TJ+273.15)/300.15} RS={0.171754*(1+-0.004*(TJ-25))} CJO=2.5844e-10 VJ=0.42423 M=0.312567 TT=0)
+Dbv A K PDZV16B_dv
+.model PDZV16B_dv D(IS=1e-30 N=10 RS=0.171754 BV=17.25 IBV=0.02 NBV=1)
+Blk K A I=((3.40957e-15*exp(8667.3*(1/298.15-1/(TJ+273.15)))+4.73185e-13*exp(0.0456824*(TJ-25)))*pow(1+max(V(K,A),0),0.586666)*exp(0.1*max(V(K,A),0))-1.86364e-15*exp(((TJ+273.15)/298.15-1)*1.15652/(1.01623*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.48645))*(1-exp(-max(V(K,A),0)/(8.75722e-05*(TJ+273.15))))
+.ends PDZV16B

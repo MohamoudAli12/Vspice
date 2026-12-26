@@ -1,0 +1,476 @@
+* Vspice's built-in models of real parts: MOSFETs.
+* Each is fitted by Vspice to the values and curves of the manufacturer's datasheet.
+* Runs on ngspice, Xyce and VACASK. TJ = junction temperature in °C (default 25): X1 d g s NAME TJ=100.
+* Leave the simulator's temperature at 27 °C.
+*SRC=2N7002;2N7002;MOSFETs N;Enh;  60V  0.280A  7.5ohms   N-channel MOSFET
+*SRC=BS170;BS170;MOSFETs N;Enh;  60V  0.500A  5ohms   N-channel MOSFET
+*SRC=BSS123;BSS123;MOSFETs N;Enh;  100V  6ohms   N-channel MOSFET
+*SRC=BSS84;BSS84;MOSFETs P;Enh;  50V  10ohms   P-channel MOSFET
+*SRC=CSD17506Q5A;CSD17506Q5A;MOSFETs N;Enh;  30V  0.004ohms   N-channel MOSFET
+*SRC=CSD17556Q5B;CSD17556Q5B;MOSFETs N;Enh;  30V  215A  0.0014ohms   N-channel MOSFET
+*SRC=EPC2204;EPC2204;MOSFETs N;Enh;  100V  29A  0.006ohms   N-channel MOSFET
+*SRC=IRF510;IRF510;MOSFETs N;Enh;  100V  0.54ohms   N-channel MOSFET
+*SRC=IRF530;IRF530;MOSFETs N;Enh;  100V  0.16ohms   N-channel MOSFET
+*SRC=IRF9640;IRF9640;MOSFETs P;Enh;  200V  0.5ohms   P-channel MOSFET
+*SRC=IRFP240;IRFP240;MOSFETs N;Enh;  200V  0.18ohms   N-channel MOSFET
+*SRC=STN3N45K3;STN3N45K3;MOSFETs N;Enh;  450V  4ohms   N-channel MOSFET
+*SRC=STS12NF30L;STS12NF30L;MOSFETs N;Enh;  30V  0.009ohms   N-channel MOSFET
+*SRC=STW11NM80;STW11NM80;MOSFETs N;Enh;  800V  0.4ohms   N-channel MOSFET
+*SRC=ZXM62P02E6;ZXM62P02E6;MOSFETs P;Enh;  20V  0.2ohms   P-channel MOSFET
+*SRC=ZXMP10A18G;ZXMP10A18G;MOSFETs P;Enh;  100V  0.15ohms   P-channel MOSFET
+
+* 2N7002: N-channel MOSFET
+* Fitted to 12 table values and 14 curves of its datasheet (curves: median 4 %, worst 21 % RMS)
+.subckt 2N7002 D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 {0.625681*(1+0.0115*(TJ-25)+4.61399e-06*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.000667529*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.43863+0.00177698*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.000667529*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.43863+0.00177698*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.000667529*(TJ+273.15))-200,0))
+Bch d1 s1 I=0.456102*pow((TJ+273.15)/298.15,-0.338596)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(3.3224*(sqrt(1+0.601975*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(3.3224*(sqrt(1+0.601975*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333)/(1+0.0944249*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(3.3224*(sqrt(1+0.601975*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333)/3.3224)
+Cgs g1 s1 1.60868e-11
+Bgd gdq 0 V=1*(min(V(d1,g1),0)+1.21354*(pow(1+max(V(d1,g1),0)/0.505737,0.416745)-1))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.254024
+Cgd gdi 0 3.93663e-11
+Fgd d1 g1 Vgd 1
+Rleak D S {6.06061e+07*exp(-7389.19*(1/298.15-1/(TJ+273.15)))}
+Db S D 2N7002_bd
+.model 2N7002_bd D(IS=1.53325e-16 N=0.993337 CJO=2.42227e-11 VJ=1.34981 M=0.41733 TT=0)
+Dbv S D 2N7002_bdv
+.model 2N7002_bdv D(IS=1e-30 N=10 BV={60.1787*(1+0.000704481*(TJ-25))} IBV=1e-05 NBV=1)
+.ends 2N7002
+
+* BS170: N-channel MOSFET
+* Fitted to 9 table values and 8 curves of its datasheet (curves: median 3 %, worst 6 % RMS)
+.subckt BS170 D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 0.465518
+Rs s1 S 5.819e-07
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.55698+0.0015957*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.55698+0.0015957*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=0.506598*pow((TJ+273.15)/298.15,-0.734756)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(7.15159*(sqrt(1+0.279658*max(V(cho),0))-1)+1e-09),1e9),1.07311),-0.931873))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(7.15159*(sqrt(1+0.279658*max(V(cho),0))-1)+1e-09),1e9),1.07311),-0.931873)/(1+0.219957*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(7.15159*(sqrt(1+0.279658*max(V(cho),0))-1)+1e-09),1e9),1.07311),-0.931873)/7.15159)
+Cgs g1 s1 1.70407e-11
+Bgd gdq 0 V=1*(min(V(d1,g1),0)+2.41664*(pow(1+max(V(d1,g1),0)/0.956792,0.395919)-1))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.328595
+Cgd gdi 0 3.04326e-11
+Fgd d1 g1 Vgd 1
+Rleak D S 5.01511e+07
+Db S D BS170_bd
+.model BS170_bd D(IS=1e-30 CJO=2.60045e-11 VJ=0.975213 M=0.394047)
+Dbv S D BS170_bdv
+.model BS170_bdv D(IS=1e-30 N=10 BV=60 IBV=0.0001 NBV=1)
+.ends BS170
+
+* BSS123: N-channel MOSFET
+* Fitted to 10 table values and 17 curves of its datasheet (curves: median 8 %, worst 20 % RMS)
+.subckt BSS123 D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 2.04424
+Rs s1 S 0.798502
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-3.34603+-0.0013869*(TJ-25)+0.012222*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-3.34603+-0.0013869*(TJ-25)+0.012222*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=230.778*pow((TJ+273.15)/298.15,0.0995456)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.0341831*(sqrt(1+58.5084*max(V(cho),0))-1)+1e-09),1e9),1),-1))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(0.0341831*(sqrt(1+58.5084*max(V(cho),0))-1)+1e-09),1e9),1),-1)/(1+5*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.0341831*(sqrt(1+58.5084*max(V(cho),0))-1)+1e-09),1e9),1),-1)/0.0341831)
+Cgs g1 s1 1.60371e-11
+Bgd gdq 0 V=1*(min(V(d1,g1),0)+9.04763*(pow(1+max(V(d1,g1),0)/2.34412,0.259086)-1))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.410521
+Cgd gdi 0 2.43593e-11
+Fgd d1 g1 Vgd 1
+Rleak D S 2.78848e+07
+Bhi S dh I=0.139034*(sinh(max(min(V(S,dh)/(0.0258649*1.22628*(TJ+273.15)/300.15),10),-10))+11013.2*(V(S,dh)/(0.0258649*1.22628*(TJ+273.15)/300.15)-max(min(V(S,dh)/(0.0258649*1.22628*(TJ+273.15)/300.15),10),-10)))
+Db dh D BSS123_bd
+.model BSS123_bd D(IS={7.74154e-12*exp(((TJ+273.15)/298.15-1)*0.748394/(1.22628*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,16.3095)} N={1.22628*(TJ+273.15)/300.15} RS={0.0872878*(1+-0.00028794*(TJ-25))} CJO=1.40469e-11 VJ=16.7548 M=1.13664 TT=0)
+Dbv S D BSS123_bdv
+.model BSS123_bdv D(IS=1e-30 N=10 RS=0.0872878 BV=100.192 IBV=0.00025 NBV=1)
+.ends BSS123
+
+* BSS84: P-channel MOSFET
+* Fitted to 11 table values and 6 curves of its datasheet (curves: median 4 %, worst 11 % RMS)
+.subckt BSS84 D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 4.27377
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-1.96547+0.0107963*abs(V(s1,d1)))/(0.000172347*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-1.96547+0.0107963*abs(V(s1,d1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch s1 d1 I=0.830333*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(1.35053*(sqrt(1+1.4809*max(V(cho),0))-1)+1e-09),1e9),1),-1))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(1.35053*(sqrt(1+1.4809*max(V(cho),0))-1)+1e-09),1e9),1),-1)/(1+abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(1.35053*(sqrt(1+1.4809*max(V(cho),0))-1)+1e-09),1e9),1),-1)/1.35053)
+Cgs g1 s1 2.95e-11
+Cgd g1 d1 6.5e-12
+Rleak D S {2.5e+08*exp(-6767.9*(1/298.15-1/(TJ+273.15)))}
+Db D S BSS84_bd
+.model BSS84_bd D(IS=1e-30 N=0.993337 CJO=1.05e-11 VJ=1 M=0 TT=0)
+Dbv D S BSS84_bdv
+.model BSS84_bdv D(IS=1e-30 N=10 BV=50.1919 IBV=0.00025 NBV=1)
+.ends BSS84
+
+* CSD17506Q5A: N-channel MOSFET
+* Fitted to 18 table values and 1 curves of its datasheet (curves: median 7 %, worst 7 % RMS)
+.subckt CSD17506Q5A D G S params: TJ=25
+Rrg G g1 1.1
+Rd D d1 0.00243174
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-1.47364+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-1.47364+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=172.117*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 1.26094e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-1.47364)/(0.0513851),200)))+max((V(g1,s1)-1.47364)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.0456294*V(d1,g1)-0.954371*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00858383
+Cgd gdi 0 1.16498e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 2.40025e+07
+Dbj S D CSD17506Q5A_bdj
+.model CSD17506Q5A_bdj D(IS=1e-30 CJO=8.06843e-10 VJ=1 M=0)
+Db S dbs CSD17506Q5A_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 1.02232e-08
+Vcq qc 0 0
+Brr S D I=0.7749*I(Vcq)
+.model CSD17506Q5A_bd D(IS={1.05848e-10*exp(((TJ+273.15)/298.15-1)*1.0114/(1.13209*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.64997)} N={1.13209*(TJ+273.15)/300.15} RS={0.00223896*(1+-0.004*(TJ-25))} TT=0)
+Dbv S D CSD17506Q5A_bdv
+.model CSD17506Q5A_bdv D(IS=1e-30 N=10 RS=0.00223896 BV=30 IBV=0.00025 NBV=1)
+.ends CSD17506Q5A
+
+* CSD17556Q5B: N-channel MOSFET
+* Fitted to 18 table values and 1 curves of its datasheet (curves: median 2 %, worst 2 % RMS)
+.subckt CSD17556Q5B D G S params: TJ=25
+Rrg G g1 0.7
+Rd D d1 0.000956262
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-1.60485+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-1.60485+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=572.711*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 4.93953e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-1.60485)/(0.0513851),200)))+max((V(g1,s1)-1.60485)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.0146651*V(d1,g1)-0.985335*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00211189
+Cgd gdi 0 4.73511e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 2.40006e+07
+Dbj S D CSD17556Q5B_bdj
+.model CSD17556Q5B_bdj D(IS=1e-30 CJO=1.70056e-09 VJ=1 M=0)
+Db S dbs CSD17556Q5B_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 1.27328e-08
+Vcq qc 0 0
+Brr S D I=0.951122*I(Vcq)
+.model CSD17556Q5B_bd D(IS={2.49925e-11*exp(((TJ+273.15)/298.15-1)*1.087/(1.03413*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.90098)} N={1.03413*(TJ+273.15)/300.15} RS={0.00133387*(1+-0.00385379*(TJ-25))} TT=0)
+Dbv S D CSD17556Q5B_bdv
+.model CSD17556Q5B_bdv D(IS=1e-30 N=10 RS=0.00133387 BV=30 IBV=0.00025 NBV=1)
+.ends CSD17556Q5B
+
+* EPC2204: N-channel MOSFET
+* Fitted to 14 table values and 1 curves of its datasheet (curves: median 4 %, worst 4 % RMS)
+.subckt EPC2204 D G S params: TJ=25
+Rrg G g1 0.4
+Vd D d1 0
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-1.17079+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-1.17079+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=59.9131*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 7.22707e-10
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-1.17079)/(0.0513851),200)))+max((V(g1,s1)-1.17079)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.260991
+Cgi gii 0 3.83156e-11
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.00294323*V(d1,g1)-0.997057*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0125093
+Cgd gdi 0 7.99408e-10
+Fgd d1 g1 Vgd 1
+Rleak D S 2e+06
+Db S D EPC2204_bd
+.model EPC2204_bd D(IS=1e-30 N=0.993337 CJO=3.01647e-10 VJ=1 M=0 TT=0)
+Dbv S D EPC2204_bdv
+.model EPC2204_bdv D(IS=1e-30 N=10 BV=100 IBV=0.00025 NBV=1)
+.ends EPC2204
+
+* IRF510: N-channel MOSFET
+* Fitted to 17 table values and 8 curves of its datasheet (curves: median 4 %, worst 24 % RMS)
+.subckt IRF510 D G S params: TJ=25
+Rrg G g1 7.05
+Rd D d1 {0.000242356*(1+0.0115*(TJ-25)+3.11905e-05*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.32408+0.0162243*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.32408+0.0162243*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=16314.2*pow((TJ+273.15)/298.15,0.0606112)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.0207545*(sqrt(1+96.3646*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(0.0207545*(sqrt(1+96.3646*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333)/(1+2.6297*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.0207545*(sqrt(1+96.3646*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333)/0.0207545)
+Cgs g1 s1 1.62847e-10
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-2.32408)/(0.0513851),200)))+max((V(g1,s1)-2.32408)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.0254706*(min(V(d1,g1),0)+52.6316*(pow(1+max(V(d1,g1),0)/50,0.95)-1))-0.974529*(0.05)*(ln(1+exp(min((-(V(d1,g1)+9.41721))/(0.05),200)))+max((-(V(d1,g1)+9.41721))/(0.05)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.016969
+Cgd gdi 0 5.89309e-10
+Fgd d1 g1 Vgd 1
+Rleak D S {4.04041e+06*exp(-2559.36*(1/298.15-1/(TJ+273.15)))}
+Dbj S D IRF510_bdj
+.model IRF510_bdj D(IS=1e-30 CJO=6.62912e-11 VJ=1 M=0)
+Db S dbs IRF510_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 6.767e-09
+Vcq qc 0 0
+Brr S D I=20.702*I(Vcq)
+.model IRF510_bd D(IS=1e-30 N=0.993337 TT=0)
+Dbv S D IRF510_bdv
+.model IRF510_bdv D(IS=1e-30 N=10 BV=100.179 IBV=0.00025 NBV=1)
+.ends IRF510
+
+* IRF530: N-channel MOSFET
+* Fitted to 17 table values and 2 curves of its datasheet (curves: median 9 %, worst 14 % RMS)
+.subckt IRF530 D G S params: TJ=25
+Rrg G g1 2.85
+Vd D d1 0
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-3.03106+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-3.03106+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=1.01514*pow((TJ+273.15)/298.15,-1.20555)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 6.00098e-10
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-3.03106)/(0.0513851),200)))+max((V(g1,s1)-3.03106)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.115928
+Cgi gii 0 8.62601e-11
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=1*(min(V(d1,g1),0)+-11.8837*(pow(1+max(V(d1,g1),0)/11.8837,-1)-1))-1.72815e-09*(3)*(ln(1+exp(min((-(V(d1,g1)+-1.5092))/(3),200)))+max((-(V(d1,g1)+-1.5092))/(3)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0172815
+Cgd gdi 0 5.78655e-10
+Fgd d1 g1 Vgd 1
+Rleak D S {4.0404e+06*exp(-2559.36*(1/298.15-1/(TJ+273.15)))}
+Dbj S D IRF530_bdj
+.model IRF530_bdj D(IS=1e-30 CJO=1.8993e-10 VJ=1 M=0)
+Db S dbs IRF530_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 2.04956e-08
+Vcq qc 0 0
+Brr S D I=6.89896*I(Vcq)
+.model IRF530_bd D(IS=1e-30 N=0.993337 TT=0)
+Dbv S D IRF530_bdv
+.model IRF530_bdv D(IS=1e-30 N=10 BV=100.179 IBV=0.00025 NBV=1)
+.ends IRF530
+
+* IRF9640: P-channel MOSFET
+* Fitted to 17 table values and 13 curves of its datasheet (curves: median 4 %, worst 43 % RMS)
+.subckt IRF9640 D G S params: TJ=25
+Rrg G g1 1
+Rd D d1 {0.264304*(1+0.00811265*(TJ-25)+1.54877e-05*(TJ-25)*(TJ-25))}
+Rs s1 S 0.00610696
+Bcho cho 0 V=(0.000570486*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-2.99137+-0.000679936*(TJ-25)+0*abs(V(s1,d1)))/(0.000570486*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-2.99137+-0.000679936*(TJ-25)+0*abs(V(s1,d1)))/(0.000570486*(TJ+273.15))-200,0))
+Bch s1 d1 I=2010.13*pow((TJ+273.15)/298.15,0.00574859)*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)/(1+4.13798*max(V(cho),0))
+Cgs g1 s1 1.47225e-09
+Bgi giq 0 V=(0.17009)*(ln(1+exp(min((V(s1,g1)-2.99137)/(0.17009),200)))+max((V(s1,g1)-2.99137)/(0.17009)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi s1 g1 Vgi 1
+Bgd gdq 0 V=0.0504643*V(g1,d1)-0.949536*(0.2)*(ln(1+exp(min((-(V(g1,d1)+0.5))/(0.2),200)))+max((-(V(g1,d1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00515113
+Cgd gdi 0 1.94132e-09
+Fgd g1 d1 Vgd 1
+Rleak D S {2.02788e+06*exp(-1199.74*(1/298.15-1/(TJ+273.15)))}
+Bhi D dh I=0.39525*(sinh(max(min(V(D,dh)/(0.0258649*4.90663*(TJ+273.15)/300.15),10),-10))+11013.2*(V(D,dh)/(0.0258649*4.90663*(TJ+273.15)/300.15)-max(min(V(D,dh)/(0.0258649*4.90663*(TJ+273.15)/300.15),10),-10)))
+Dbj D S IRF9640_bdj
+.model IRF9640_bdj D(IS=1e-30 CJO=2.72032e-10 VJ=1 M=0)
+Db dh dbs IRF9640_bd
+Vbs dbs S 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 1.01857e-08
+Vcq qc 0 0
+Brr D S I=41.7511*I(Vcq)
+.model IRF9640_bd D(IS={3.74839e-07*exp(((TJ+273.15)/298.15-1)*3.23774/(4.90663*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,0.611418)} N={4.90663*(TJ+273.15)/300.15} RS={0.114278*(1+-0.004*(TJ-25))} TT=0)
+Dbv D S IRF9640_bdv
+.model IRF9640_bdv D(IS=1e-30 N=10 RS=0.114278 BV=200.143 IBV=0.00025 NBV=1)
+.ends IRF9640
+
+* IRFP240: N-channel MOSFET
+* Fitted to 16 table values of its datasheet
+.subckt IRFP240 D G S params: TJ=25
+Vrg G g1 0
+Vd D d1 0
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-3.03051+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-3.03051+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=0.979514*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 1.16884e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-3.03051)/(0.0513851),200)))+max((V(g1,s1)-3.03051)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0550271
+Cgi gii 0 1.81729e-10
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.0190799*V(d1,g1)-0.98092*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00145343
+Cgd gdi 0 6.88028e-09
+Fgd d1 g1 Vgd 1
+Rleak D S {8.08081e+06*exp(-3010.18*(1/298.15-1/(TJ+273.15)))}
+Dbj S D IRFP240_bdj
+.model IRFP240_bdj D(IS=1e-30 CJO=2.68725e-10 VJ=1 M=0)
+Db S dbs IRFP240_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 4.09913e-08
+Vcq qc 0 0
+Brr S D I=8.37323*I(Vcq)
+.model IRFP240_bd D(IS=1e-30 N=0.993337 TT=0)
+Dbv S D IRFP240_bdv
+.model IRFP240_bdv D(IS=1e-30 N=10 BV=200.179 IBV=0.00025 NBV=1)
+.ends IRFP240
+
+* STN3N45K3: N-channel MOSFET
+* Fitted to 16 table values of its datasheet
+.subckt STN3N45K3 D G S params: TJ=25
+Rrg G g1 8
+Vd D d1 0
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-3.73993+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-3.73993+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=0.059785*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 3.6716e-10
+Bgd gdq 0 V=0.222539*V(d1,g1)-0.777461*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.135537
+Cgd gdi 0 7.37805e-11
+Fgd d1 g1 Vgd 1
+Rleak D S {4.54545e+08*exp(-4655.59*(1/298.15-1/(TJ+273.15)))}
+Dbj S D STN3N45K3_bdj
+.model STN3N45K3_bdj D(IS=1e-30 CJO=5.80986e-13 VJ=1 M=0)
+Db S dbs STN3N45K3_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 6.10385e-08
+Vcq qc 0 0
+Brr S D I=5.5699*I(Vcq)
+.model STN3N45K3_bd D(IS=1.08037e-27 N=0.993337 TT=0)
+Dbv S D STN3N45K3_bdv
+.model STN3N45K3_bdv D(IS=1e-30 N=10 BV=450.298 IBV=0.001 NBV=1)
+.ends STN3N45K3
+
+* STS12NF30L: N-channel MOSFET
+* Fitted to 12 table values of its datasheet
+.subckt STS12NF30L D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 0.00678965
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-1.15818+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-1.15818+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=93.4813*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 2.5159e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-1.15818)/(0.0513851),200)))+max((V(g1,s1)-1.15818)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.00288545
+Cgi gii 0 3.46566e-09
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.0374333*V(d1,g1)-0.962567*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00145475
+Cgd gdi 0 6.87402e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 3.0303e+07
+Db S D STS12NF30L_bd
+.model STS12NF30L_bd D(IS=1.17636e-21 N=0.993337 CJO=3.32683e-10 VJ=1 M=0 TT=0)
+Dbv S D STS12NF30L_bdv
+.model STS12NF30L_bdv D(IS=1e-30 N=10 BV=30.2619 IBV=0.00025 NBV=1)
+.ends STS12NF30L
+
+* STW11NM80: N-channel MOSFET
+* Fitted to 17 table values and 4 curves of its datasheet (curves: median 17 %, worst 34 % RMS)
+.subckt STW11NM80 D G S params: TJ=25
+Rrg G g1 2.7
+Rd D d1 0.303121
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.06643+1e-07*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.06643+1e-07*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=2.27427*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),12),-0.0833333))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),12),-0.0833333)
+Cgs g1 s1 1.64387e-09
+Bgd gdq 0 V=0.00777677*V(d1,g1)-0.992223*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00403458
+Cgd gdi 0 2.47857e-09
+Fgd d1 g1 Vgd 1
+Rleak D S {8.08081e+07*exp(-2744.11*(1/298.15-1/(TJ+273.15)))}
+Dbj S D STW11NM80_bdj
+.model STW11NM80_bdj D(IS=1e-30 CJO=7.30725e-10 VJ=1 M=0)
+Db S dbs STW11NM80_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 2.05032e-07
+Vcq qc 0 0
+Brr S D I=3.84962*I(Vcq)
+.model STW11NM80_bd D(IS=3.19432e-14 N=0.993337 TT=0)
+Dbv S D STW11NM80_bdv
+.model STW11NM80_bdv D(IS=1e-30 N=10 BV=800.202 IBV=0.00025 NBV=1)
+.ends STW11NM80
+
+* ZXM62P02E6: P-channel MOSFET
+* Fitted to 13 table values and 7 curves of its datasheet (curves: median 9 %, worst 17 % RMS)
+.subckt ZXM62P02E6 D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 0.117858
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-2.11567+0.0149588*abs(V(s1,d1)))/(0.000172347*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-2.11567+0.0149588*abs(V(s1,d1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch s1 d1 I=64.3507*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(0.270365*(sqrt(1+7.3974*max(V(cho),0))-1)+1e-09),1e9),1),-1))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(0.270365*(sqrt(1+7.3974*max(V(cho),0))-1)+1e-09),1e9),1),-1)/(1+0.748875*max(V(cho),0))/(1+abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(0.270365*(sqrt(1+7.3974*max(V(cho),0))-1)+1e-09),1e9),1),-1)/0.270365)
+Cgs g1 s1 2.51069e-10
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(s1,g1)-2.11567)/(0.0513851),200)))+max((V(s1,g1)-2.11567)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi s1 g1 Vgi 1
+Bgd gdq 0 V=0.260539*(min(V(g1,d1),0)+0.10717*(pow(1+max(V(g1,d1),0)/0.0832156,0.776481)-1))-0.739461*(1.07275)*(ln(1+exp(min((-(V(g1,d1)+1.49224))/(1.07275),200)))+max((-(V(g1,d1)+1.49224))/(1.07275)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0108804
+Cgd gdi 0 9.19085e-10
+Fgd g1 d1 Vgd 1
+Rleak D S 2.0202e+07
+Db D S ZXM62P02E6_bd
+.model ZXM62P02E6_bd D(IS=1e-30 CJO=5.61643e-10 VJ=0.319002 M=0.519686)
+Dbv D S ZXM62P02E6_bdv
+.model ZXM62P02E6_bdv D(IS=1e-30 N=10 BV=20.2619 IBV=0.00025 NBV=1)
+.ends ZXM62P02E6
+
+* ZXMP10A18G: P-channel MOSFET
+* Fitted to 13 table values and 12 curves of its datasheet (curves: median 6 %, worst 20 % RMS)
+.subckt ZXMP10A18G D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 0.0683657
+Rs s1 S 0.0335901
+Bcho cho 0 V=(0.000736978*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-3.64195+0.00320763*(TJ-25)+0.00363135*abs(V(s1,d1)))/(0.000736978*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-3.64195+0.00320763*(TJ-25)+0.00363135*abs(V(s1,d1)))/(0.000736978*(TJ+273.15))-200,0))
+Bch s1 d1 I=11.9247*pow((TJ+273.15)/298.15,-1.64586)*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),1),-1))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),1),-1)
+Cgs g1 s1 8.89206e-10
+Bgi giq 0 V=(0.21973)*(ln(1+exp(min((V(s1,g1)-3.64195)/(0.21973),200)))+max((V(s1,g1)-3.64195)/(0.21973)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi s1 g1 Vgi 1
+Bgd gdq 0 V=0.367026*(min(V(g1,d1),0)+7.00038*(pow(1+max(V(g1,d1),0)/2.28783,0.326815)-1))-0.632974*(0.2)*(ln(1+exp(min((-(V(g1,d1)+0.5))/(0.2),200)))+max((-(V(g1,d1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.007763
+Cgd gdi 0 1.28816e-09
+Fgd g1 d1 Vgd 1
+Rleak D S 1.01023e+08
+Dbj D S ZXMP10A18G_bdj
+.model ZXMP10A18G_bdj D(IS=1e-30 CJO=2.56482e-10 VJ=0.05 M=0.386994)
+Db D dbs ZXMP10A18G_bd
+Vbs dbs S 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 3.00615e-09
+Vcq qc 0 0
+Brr D S I=22.9133*I(Vcq)
+.model ZXMP10A18G_bd D(IS={1.27373e-10*exp(((TJ+273.15)/298.15-1)*1.13265/(1.26891*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.36423)} N={1.26891*(TJ+273.15)/300.15} RS={0.0193335*(1+0.00249564*(TJ-25))} TT=0)
+Dbv D S ZXMP10A18G_bdv
+.model ZXMP10A18G_bdv D(IS=1e-30 N=10 RS=0.0193335 BV=100.262 IBV=0.00025 NBV=1)
+.ends ZXMP10A18G

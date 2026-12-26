@@ -40,7 +40,8 @@ Goal: place a part from a manufacturer's `.lib` file.
    sorted by kind (Zener, N-MOSFET, Op-amp …) with their ratings.
 
 You can also type a model's name as a part's value: a diode with the value `1N4148` uses that
-model. See [Importing models](vspice_RG.md#61-importing-models) and
+model. Many real parts are [built in](vspice_RG.md#6-models) and need no import. See
+[Importing models](vspice_RG.md#61-importing-models) and
 [PSpice and LTspice compatibility](vspice_RG.md#62-pspice-and-ltspice-compatibility).
 
 ## Open an LTspice schematic

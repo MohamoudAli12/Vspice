@@ -339,7 +339,7 @@ fi
 mkdir -p "$work/ds"
 cp "$root/examples/rc_lowpass.edn" "$work/ds/g.edn"
 printf '%%PDF-1.4\n' >"$work/ds/d1.pdf"
-run dsbrowse "edit:D1;click:0.639,0.432;dblclick:0.29,0.294;click:0.676,0.715;file/save" "$work/ds/g.edn"
+run dsbrowse "edit:D1;click:0.639,0.371;dblclick:0.29,0.294;click:0.676,0.776;file/save" "$work/ds/g.edn"
 shots="$shots dsbrowse"
 if ! flat "$work/ds/g.edn" | grep -qF ':attrs {"datasheet" "d1.pdf"}'; then
 	echo "FAIL: the datasheet picked in D1's editor is not saved as d1.pdf"

@@ -1,0 +1,484 @@
+* Vspice's built-in models of real parts: Toshiba diodes.
+* Each is fitted by Vspice to the values and curves of the manufacturer's datasheet.
+* Runs on ngspice, Xyce and VACASK. TJ = junction temperature in °C (default 25): X1 d g s NAME TJ=100.
+* Leave the simulator's temperature at 27 °C.
+*SRC=DF2S5M4CT;DF2S5M4CT;Diodes;Switching;  3.7V   Diode, Toshiba
+*SRC=DF2S5M4SL;DF2S5M4SL;Diodes;Switching;  3.7V   Diode, Toshiba
+*SRC=DF2S6.2ASL;DF2S6.2ASL;Diodes;Switching;  5.8V   Diode, Toshiba
+*SRC=DF2S6.2CT;DF2S6.2CT;Diodes;Switching;  5.8V   Diode, Toshiba
+*SRC=DF2S6.8ASL;DF2S6.8ASL;Diodes;Switching;  6.4V   Diode, Toshiba
+*SRC=DF2S6.8CT;DF2S6.8CT;Diodes;Switching;  6.4V   Diode, Toshiba
+*SRC=DF2S6M4CT;DF2S6M4CT;Diodes;Switching;  5.6V   Diode, Toshiba
+*SRC=DF2S6M4FS;DF2S6M4FS;Diodes;Switching;  5.6V   Diode, Toshiba
+*SRC=DF2S6M4SL;DF2S6M4SL;Diodes;Switching;  5.6V   Diode, Toshiba
+*SRC=DF2S6P2CTC;DF2S6P2CTC;Diodes;Switching;  5.6V   Diode, Toshiba
+*SRC=DF2S8.2ASL;DF2S8.2ASL;Diodes;Switching;  7.7V   Diode, Toshiba
+*SRC=DF2S8.2CT;DF2S8.2CT;Diodes;Switching;  7.7V   Diode, Toshiba
+*SRC=DSF01S30SL;DSF01S30SL;Diodes;Switching;  30V   Diode, Toshiba
+*SRC=DSR01S30SL;DSR01S30SL;Diodes;Switching;  30V  0.100A   Diode, Toshiba
+*SRC=HN1D02FE;HN1D02FE;Diodes;Switching;  85V   Diode, Toshiba
+*SRC=JDH2S02SL;JDH2S02SL;Diodes;Switching;  10V  0.010A   Diode, Toshiba
+*SRC=MSZ12V;MSZ12V;Diodes;Switching;  11.4V   Diode, Toshiba
+*SRC=MSZ16V;MSZ16V;Diodes;Switching;  15.3V   Diode, Toshiba
+*SRC=MSZ20V;MSZ20V;Diodes;Switching;  18.8V   Diode, Toshiba
+*SRC=MSZ24V;MSZ24V;Diodes;Switching;  22.8V   Diode, Toshiba
+*SRC=MSZ30V;MSZ30V;Diodes;Switching;  28V   Diode, Toshiba
+*SRC=MSZ36V;MSZ36V;Diodes;Switching;  34V   Diode, Toshiba
+*SRC=MSZ5V6;MSZ5V6;Diodes;Switching;  5.3V   Diode, Toshiba
+*SRC=MSZ6V2;MSZ6V2;Diodes;Switching;  5.8V   Diode, Toshiba
+*SRC=MSZ6V8;MSZ6V8;Diodes;Switching;  6.4V   Diode, Toshiba
+*SRC=MSZ8V2;MSZ8V2;Diodes;Switching;  7.7V   Diode, Toshiba
+*SRC=MUZ12V;MUZ12V;Diodes;Switching;  11.4V   Diode, Toshiba
+*SRC=MUZ16V;MUZ16V;Diodes;Switching;  15.3V   Diode, Toshiba
+*SRC=MUZ20V;MUZ20V;Diodes;Switching;  18.8V   Diode, Toshiba
+*SRC=MUZ24V;MUZ24V;Diodes;Switching;  22.8V   Diode, Toshiba
+*SRC=MUZ30V;MUZ30V;Diodes;Switching;  28V   Diode, Toshiba
+*SRC=MUZ36V;MUZ36V;Diodes;Switching;  34V   Diode, Toshiba
+*SRC=MUZ5V6;MUZ5V6;Diodes;Switching;  5.3V   Diode, Toshiba
+*SRC=MUZ6V2;MUZ6V2;Diodes;Switching;  5.8V   Diode, Toshiba
+*SRC=MUZ6V8;MUZ6V8;Diodes;Switching;  6.4V   Diode, Toshiba
+*SRC=MUZ8V2;MUZ8V2;Diodes;Switching;  7.7V   Diode, Toshiba
+*SRC=TBAS16;TBAS16;Diodes;Switching;  85V  0.215A   Diode, Toshiba
+*SRC=TBAT54;TBAT54;Diodes;Switching;  35V  0.200A   Diode, Toshiba
+*SRC=TBAT54A;TBAT54A;Diodes;Switching;  35V  0.200A   Diode, Toshiba
+*SRC=TBAT54C;TBAT54C;Diodes;Switching;  35V  0.200A   Diode, Toshiba
+*SRC=TBAT54S;TBAT54S;Diodes;Switching;  35V  0.200A   Diode, Toshiba
+*SRC=TBAW56;TBAW56;Diodes;Switching;  85V  0.215A   Diode, Toshiba
+
+* DF2S5M4CT: Diode, Toshiba
+* Forward voltage: 0.75 V at 10 mA is assumed (a silicon junction's typical value: the datasheet gives none)
+* Fitted to 3 table values and 1 curves of its datasheet (curves: median 1 %, worst 1 % RMS)
+.subckt DF2S5M4CT A K params: TJ=25
+Db A K DF2S5M4CT_d
+.model DF2S5M4CT_d D(IS=2.10074e-15 N=0.993337 CJO=3.5e-13 VJ=1 M=0 TT=0)
+Dbv A K DF2S5M4CT_dv
+.model DF2S5M4CT_dv D(IS=1e-30 N=10 BV=4.3 IBV=0.001 NBV=1)
+Blk K A I=(3.09866e-10*pow(1+max(V(K,A),0),0.0226067)*exp(0.0586038*max(V(K,A),0))-2.10074e-15)*(1-exp(-max(V(K,A),0)/(8.61733e-05*298.15)))
+.ends DF2S5M4CT
+
+* DF2S5M4SL: Diode, Toshiba
+* Forward voltage: 0.75 V at 10 mA is assumed (a silicon junction's typical value: the datasheet gives none)
+* Fitted to 3 table values and 1 curves of its datasheet (curves: median 4 %, worst 4 % RMS)
+.subckt DF2S5M4SL A K params: TJ=25
+Db A K DF2S5M4SL_d
+.model DF2S5M4SL_d D(IS=2.10074e-15 N=0.993337 CJO=3.5e-13 VJ=1 M=0 TT=0)
+Dbv A K DF2S5M4SL_dv
+.model DF2S5M4SL_dv D(IS=1e-30 N=10 BV=4.3 IBV=0.001 NBV=1)
+Blk K A I=(3.13967e-10*exp(0.0610218*max(V(K,A),0))-2.10074e-15)*(1-exp(-max(V(K,A),0)/(8.61733e-05*298.15)))
+.ends DF2S5M4SL
+
+* DF2S6.2ASL: Diode, Toshiba
+* Forward voltage: 0.75 V at 10 mA is assumed (a silicon junction's typical value: the datasheet gives none)
+* Fitted to 3 table values and 1 curves of its datasheet (curves: median 0 %, worst 0 % RMS)
+.subckt DF2S6.2ASL A K params: TJ=25
+Db A K DF2S6_2ASL_d
+.model DF2S6_2ASL_d D(IS=2.10074e-15 N=0.993337 CJO=3.19988e-11 VJ=0.405122 M=0.307471 TT=0)
+Dbv A K DF2S6_2ASL_dv
+.model DF2S6_2ASL_dv D(IS=1e-30 N=10 BV=6.2 IBV=0.005 NBV=1)
+Blk K A I=(2.5e-06-2.10074e-15)*(1-exp(-max(V(K,A),0)/(8.61733e-05*298.15)))
+.ends DF2S6.2ASL
+
+* DF2S6.2CT: Diode, Toshiba
+* Forward voltage: 0.75 V at 10 mA is assumed (a silicon junction's typical value: the datasheet gives none)
+* Fitted to 3 table values and 1 curves of its datasheet (curves: median 0 %, worst 0 % RMS)
+.subckt DF2S6.2CT A K params: TJ=25
+Db A K DF2S6_2CT_d
+.model DF2S6_2CT_d D(IS=2.10074e-15 N=0.993337 CJO=3.19975e-11 VJ=0.367541 M=0.304415 TT=0)
+Dbv A K DF2S6_2CT_dv
+.model DF2S6_2CT_dv D(IS=1e-30 N=10 BV=6.2 IBV=0.005 NBV=1)
+Blk K A I=(2.5e-06-2.10074e-15)*(1-exp(-max(V(K,A),0)/(8.61733e-05*298.15)))
+.ends DF2S6.2CT
+
+* DF2S6.8ASL: Diode, Toshiba
+* Forward voltage: 0.75 V at 10 mA is assumed (a silicon junction's typical value: the datasheet gives none)
+* Fitted to 3 table values and 1 curves of its datasheet (curves: median 1 %, worst 1 % RMS)
+.subckt DF2S6.8ASL A K params: TJ=25
+Db A K DF2S6_8ASL_d
+.model DF2S6_8ASL_d D(IS=2.10074e-15 N=0.993337 CJO=2.49977e-11 VJ=0.439932 M=0.304013 TT=0)
+Dbv A K DF2S6_8ASL_dv
+.model DF2S6_8ASL_dv D(IS=1e-30 N=10 BV=6.8 IBV=0.005 NBV=1)
+Blk K A I=(5e-07-2.10074e-15)*(1-exp(-max(V(K,A),0)/(8.61733e-05*298.15)))
+.ends DF2S6.8ASL
+
+* DF2S6.8CT: Diode, Toshiba
+* Forward voltage: 0.75 V at 10 mA is assumed (a silicon junction's typical value: the datasheet gives none)
+* Fitted to 3 table values and 2 curves of its datasheet (curves: median 20 %, worst 38 % RMS)
+.subckt DF2S6.8CT A K params: TJ=25
+Db A K DF2S6_8CT_d
+.model DF2S6_8CT_d D(IS=2.10074e-15 N=0.993337 CJO=2.50138e-11 VJ=1.05295 M=0.385627 TT=0)
+Dbv A K DF2S6_8CT_dv
+.model DF2S6_8CT_dv D(IS=1e-30 N=10 BV=6.8 IBV=0.005 NBV=1)
+Blk K A I=(3.35577e-12*pow(1+max(V(K,A),0),1.43705)*exp(0.1*max(V(K,A),0))-2.10074e-15)*(1-exp(-max(V(K,A),0)/(8.61733e-05*298.15)))
+.ends DF2S6.8CT
+
+* DF2S6M4CT: Diode, Toshiba
+* Forward voltage: 0.75 V at 10 mA is assumed (a silicon junction's typical value: the datasheet gives none)
+* Fitted to 3 table values and 2 curves of its datasheet (curves: median 13 %, worst 24 % RMS)
+.subckt DF2S6M4CT A K params: TJ=25
+Db A K DF2S6M4CT_d
+.model DF2S6M4CT_d D(IS=2.10074e-15 N=0.993337 CJO=3.50006e-13 VJ=0.05 M=0.0122653 TT=0)
+Dbv A K DF2S6M4CT_dv
+.model DF2S6M4CT_dv D(IS=1e-30 N=10 BV=7 IBV=2e-06 NBV=1)
+Blk K A I=(2.86938e-12*pow(1+max(V(K,A),0),1.62909)-2.10074e-15)*(1-exp(-max(V(K,A),0)/(8.61733e-05*298.15)))
+.ends DF2S6M4CT
+
+* DF2S6M4FS: Diode, Toshiba
+* Forward voltage: 0.75 V at 10 mA is assumed (a silicon junction's typical value: the datasheet gives none)
+* Fitted to 3 table values and 1 curves of its datasheet (curves: median 39 %, worst 39 % RMS)
+.subckt DF2S6M4FS A K params: TJ=25
+Db A K DF2S6M4FS_d
+.model DF2S6M4FS_d D(IS=2.10074e-15 N=0.993337 CJO=4.5e-13 VJ=1 M=0 TT=0)
+Dbv A K DF2S6M4FS_dv
+.model DF2S6M4FS_dv D(IS=1e-30 N=10 BV=6.3 IBV=0.001 NBV=1)
+Blk K A I=(1.6849e-11*pow(1+max(V(K,A),0),2.04031)-2.10074e-15)*(1-exp(-max(V(K,A),0)/(8.61733e-05*298.15)))
+.ends DF2S6M4FS
+
+* DF2S6M4SL: Diode, Toshiba
+* Forward voltage: 0.75 V at 10 mA is assumed (a silicon junction's typical value: the datasheet gives none)
+* Fitted to 3 table values and 1 curves of its datasheet (curves: median 5 %, worst 5 % RMS)
+.subckt DF2S6M4SL A K params: TJ=25
+Db A K DF2S6M4SL_d
+.model DF2S6M4SL_d D(IS=2.10074e-15 N=0.993337 CJO=3.49942e-13 VJ=0.05 M=0.0268474 TT=0)
+Dbv A K DF2S6M4SL_dv
+.model DF2S6M4SL_dv D(IS=1e-30 N=10 BV=6 IBV=2e-06 NBV=1)
+Blk K A I=(1e-07-2.10074e-15)*(1-exp(-max(V(K,A),0)/(8.61733e-05*298.15)))
+.ends DF2S6M4SL
+
+* DF2S6P2CTC: Diode, Toshiba
+* Forward voltage: 0.75 V at 10 mA is assumed (a silicon junction's typical value: the datasheet gives none)
+* Fitted to 3 table values and 1 curves of its datasheet (curves: median 1 %, worst 1 % RMS)
+.subckt DF2S6P2CTC A K params: TJ=25
+Db A K DF2S6P2CTC_d
+.model DF2S6P2CTC_d D(IS=2.10074e-15 N=0.993337 CJO=6.00066e-10 VJ=0.742693 M=0.344806 TT=0)
+Dbv A K DF2S6P2CTC_dv
+.model DF2S6P2CTC_dv D(IS=1e-30 N=10 BV=6.7 IBV=0.001 NBV=1)
+Blk K A I=(1e-07-2.10074e-15)*(1-exp(-max(V(K,A),0)/(8.61733e-05*298.15)))
+.ends DF2S6P2CTC
+
+* DF2S8.2ASL: Diode, Toshiba
+* Forward voltage: 0.75 V at 10 mA is assumed (a silicon junction's typical value: the datasheet gives none)
+* Fitted to 3 table values and 2 curves of its datasheet (curves: median 18 %, worst 34 % RMS)
+.subckt DF2S8.2ASL A K params: TJ=25
+Db A K DF2S8_2ASL_d
+.model DF2S8_2ASL_d D(IS=2.10074e-15 N=0.993337 CJO=1.99938e-11 VJ=0.24943 M=0.283191 TT=0)
+Dbv A K DF2S8_2ASL_dv
+.model DF2S8_2ASL_dv D(IS=1e-30 N=10 BV=8.2 IBV=0.005 NBV=1)
+Blk K A I=(9.80025e-12*pow(1+max(V(K,A),0),1.59727)-2.10074e-15)*(1-exp(-max(V(K,A),0)/(8.61733e-05*298.15)))
+.ends DF2S8.2ASL
+
+* DF2S8.2CT: Diode, Toshiba
+* Forward voltage: 0.75 V at 10 mA is assumed (a silicon junction's typical value: the datasheet gives none)
+* Fitted to 3 table values and 2 curves of its datasheet (curves: median 9 %, worst 18 % RMS)
+.subckt DF2S8.2CT A K params: TJ=25
+Db A K DF2S8_2CT_d
+.model DF2S8_2CT_d D(IS=2.10074e-15 N=0.993337 CJO=2.00001e-11 VJ=0.523479 M=0.320962 TT=0)
+Dbv A K DF2S8_2CT_dv
+.model DF2S8_2CT_dv D(IS=1e-30 N=10 BV=8.2 IBV=0.005 NBV=1)
+Blk K A I=(3.20384e-12*pow(1+max(V(K,A),0),0.546563)*exp(0.1*max(V(K,A),0))-2.10074e-15)*(1-exp(-max(V(K,A),0)/(8.61733e-05*298.15)))
+.ends DF2S8.2CT
+
+* DSF01S30SL: Diode, Toshiba
+* Fitted to 5 table values and 4 curves of its datasheet (curves: median 4 %, worst 6 % RMS)
+.subckt DSF01S30SL A K params: TJ=25
+Db A K DSF01S30SL_d
+.model DSF01S30SL_d D(IS=0.000121846 N=2.3619 CJO=9.3044e-12 VJ=0.231225 M=0.380909 TT=0)
+Blk K A I=((6.86426e-07*exp(7188.28*(1/298.15-1/(TJ+273.15)))+2.29834e-18*exp(0*(TJ-25)))*pow(1+max(V(K,A),0),0.162001)*exp(0.0429792*max(V(K,A),0))-0.000121846)*(1-exp(-max(V(K,A),0)/(0.000204898*298.15)))
+.ends DSF01S30SL
+
+* DSR01S30SL: Diode, Toshiba
+* Fitted to 5 table values and 6 curves of its datasheet (curves: median 6 %, worst 26 % RMS)
+.subckt DSR01S30SL A K params: TJ=25
+Db A K DSR01S30SL_d
+.model DSR01S30SL_d D(IS={1.16081e-07*exp(((TJ+273.15)/298.15-1)*1.35005/(1.23808*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.42311)} N={1.23808*(TJ+273.15)/300.15} RS={0.768522*(1+0.0115*(TJ-25))} CJO=8.20324e-12 VJ=0.252712 M=0.350297 TT=0)
+Blk K A I=((8.53602e-09*exp(8512.62*(1/298.15-1/(TJ+273.15)))+3.42314e-09*exp(0.0730875*(TJ-25)))*pow(1+max(V(K,A),0),0.102346)*exp(0.0461651*max(V(K,A),0))-1.16081e-07*exp(((TJ+273.15)/298.15-1)*1.35005/(1.23808*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.42311))*(1-exp(-max(V(K,A),0)/(0.000106689*(TJ+273.15))))
+.ends DSR01S30SL
+
+* HN1D02FE: Diode, Toshiba
+* Fitted to 5 table values and 4 curves of its datasheet (curves: median 2 %, worst 5 % RMS)
+.subckt HN1D02FE A K params: TJ=25
+Db A K HN1D02FE_d
+.model HN1D02FE_d D(IS=5.15742e-09 N=1.90297 RS=0.740738 TT=0)
+Blk K A I=((3.83683e-09*exp(7457.35*(1/298.15-1/(TJ+273.15)))+4.69849e-11*exp(0.1*(TJ-25)))*exp(0.0149665*max(V(K,A),0))-5.15742e-09)*(1-exp(-max(V(K,A),0)/(0.000165085*298.15)))
+.ends HN1D02FE
+
+* JDH2S02SL: Diode, Toshiba
+* Fitted to 3 table values of its datasheet
+.subckt JDH2S02SL A K params: TJ=25
+Db A K JDH2S02SL_d
+.model JDH2S02SL_d D(IS=8.77399e-08 N=0.993337 CJO=2.5e-13 VJ=1 M=0 TT=0)
+Blk K A I=(2.5e-05-8.77399e-08)*(1-exp(-max(V(K,A),0)/(8.61733e-05*298.15)))
+.ends JDH2S02SL
+
+* MSZ12V: Diode, Toshiba
+* Forward voltage: 0.75 V at 10 mA is assumed (a silicon junction's typical value: the datasheet gives none)
+* Fitted to 3 table values and 1 curves of its datasheet (curves: median 1 %, worst 1 % RMS)
+.subckt MSZ12V A K params: TJ=25
+Db A K MSZ12V_d
+.model MSZ12V_d D(IS=2.10074e-15 N=0.993337 CJO=4.4e-11 VJ=1 M=0 TT=0)
+Dbv A K MSZ12V_dv
+.model MSZ12V_dv D(IS=1e-30 N=10 BV=12 IBV=0.005 NBV=1)
+Blk K A I=(1e-07-2.10074e-15)*(1-exp(-max(V(K,A),0)/(8.61733e-05*298.15)))
+.ends MSZ12V
+
+* MSZ16V: Diode, Toshiba
+* Forward voltage: 0.75 V at 10 mA is assumed (a silicon junction's typical value: the datasheet gives none)
+* Fitted to 3 table values and 1 curves of its datasheet (curves: median 1 %, worst 1 % RMS)
+.subckt MSZ16V A K params: TJ=25
+Db A K MSZ16V_d
+.model MSZ16V_d D(IS=2.10074e-15 N=0.993337 CJO=3.5e-11 VJ=1 M=0 TT=0)
+Dbv A K MSZ16V_dv
+.model MSZ16V_dv D(IS=1e-30 N=10 BV=16 IBV=0.005 NBV=1)
+Blk K A I=(1e-07-2.10074e-15)*(1-exp(-max(V(K,A),0)/(8.61733e-05*298.15)))
+.ends MSZ16V
+
+* MSZ20V: Diode, Toshiba
+* Forward voltage: 0.75 V at 10 mA is assumed (a silicon junction's typical value: the datasheet gives none)
+* Fitted to 3 table values and 1 curves of its datasheet (curves: median 1 %, worst 1 % RMS)
+.subckt MSZ20V A K params: TJ=25
+Db A K MSZ20V_d
+.model MSZ20V_d D(IS=2.10074e-15 N=0.993337 CJO=2.9e-11 VJ=1 M=0 TT=0)
+Dbv A K MSZ20V_dv
+.model MSZ20V_dv D(IS=1e-30 N=10 BV=20 IBV=0.005 NBV=1)
+Blk K A I=(1e-07-2.10074e-15)*(1-exp(-max(V(K,A),0)/(8.61733e-05*298.15)))
+.ends MSZ20V
+
+* MSZ24V: Diode, Toshiba
+* Forward voltage: 0.75 V at 10 mA is assumed (a silicon junction's typical value: the datasheet gives none)
+* Fitted to 3 table values and 1 curves of its datasheet (curves: median 1 %, worst 1 % RMS)
+.subckt MSZ24V A K params: TJ=25
+Db A K MSZ24V_d
+.model MSZ24V_d D(IS=2.10074e-15 N=0.993337 CJO=2.6e-11 VJ=1 M=0 TT=0)
+Dbv A K MSZ24V_dv
+.model MSZ24V_dv D(IS=1e-30 N=10 BV=24 IBV=0.005 NBV=1)
+Blk K A I=(1e-07-2.10074e-15)*(1-exp(-max(V(K,A),0)/(8.61733e-05*298.15)))
+.ends MSZ24V
+
+* MSZ30V: Diode, Toshiba
+* Forward voltage: 0.75 V at 10 mA is assumed (a silicon junction's typical value: the datasheet gives none)
+* Fitted to 3 table values and 1 curves of its datasheet (curves: median 1 %, worst 1 % RMS)
+.subckt MSZ30V A K params: TJ=25
+Db A K MSZ30V_d
+.model MSZ30V_d D(IS=2.10074e-15 N=0.993337 CJO=2.1e-11 VJ=1 M=0 TT=0)
+Dbv A K MSZ30V_dv
+.model MSZ30V_dv D(IS=1e-30 N=10 BV=30 IBV=0.002 NBV=1)
+Blk K A I=(1e-07-2.10074e-15)*(1-exp(-max(V(K,A),0)/(8.61733e-05*298.15)))
+.ends MSZ30V
+
+* MSZ36V: Diode, Toshiba
+* Forward voltage: 0.75 V at 10 mA is assumed (a silicon junction's typical value: the datasheet gives none)
+* Fitted to 3 table values and 1 curves of its datasheet (curves: median 1 %, worst 1 % RMS)
+.subckt MSZ36V A K params: TJ=25
+Db A K MSZ36V_d
+.model MSZ36V_d D(IS=2.10074e-15 N=0.993337 CJO=1.8e-11 VJ=1 M=0 TT=0)
+Dbv A K MSZ36V_dv
+.model MSZ36V_dv D(IS=1e-30 N=10 BV=36 IBV=0.002 NBV=1)
+Blk K A I=(1e-07-2.10074e-15)*(1-exp(-max(V(K,A),0)/(8.61733e-05*298.15)))
+.ends MSZ36V
+
+* MSZ5V6: Diode, Toshiba
+* Forward voltage: 0.75 V at 10 mA is assumed (a silicon junction's typical value: the datasheet gives none)
+* Fitted to 3 table values and 1 curves of its datasheet (curves: median 1 %, worst 1 % RMS)
+.subckt MSZ5V6 A K params: TJ=25
+Db A K MSZ5V6_d
+.model MSZ5V6_d D(IS=2.10074e-15 N=0.993337 CJO=1.25e-10 VJ=1 M=0 TT=0)
+Dbv A K MSZ5V6_dv
+.model MSZ5V6_dv D(IS=1e-30 N=10 BV=5.6 IBV=0.005 NBV=1)
+Blk K A I=(1e-06-2.10074e-15)*(1-exp(-max(V(K,A),0)/(8.61733e-05*298.15)))
+.ends MSZ5V6
+
+* MSZ6V2: Diode, Toshiba
+* Forward voltage: 0.75 V at 10 mA is assumed (a silicon junction's typical value: the datasheet gives none)
+* Fitted to 3 table values and 1 curves of its datasheet (curves: median 1 %, worst 1 % RMS)
+.subckt MSZ6V2 A K params: TJ=25
+Db A K MSZ6V2_d
+.model MSZ6V2_d D(IS=2.10074e-15 N=0.993337 CJO=1.05e-10 VJ=1 M=0 TT=0)
+Dbv A K MSZ6V2_dv
+.model MSZ6V2_dv D(IS=1e-30 N=10 BV=6.2 IBV=0.005 NBV=1)
+Blk K A I=(2.5e-06-2.10074e-15)*(1-exp(-max(V(K,A),0)/(8.61733e-05*298.15)))
+.ends MSZ6V2
+
+* MSZ6V8: Diode, Toshiba
+* Forward voltage: 0.75 V at 10 mA is assumed (a silicon junction's typical value: the datasheet gives none)
+* Fitted to 3 table values and 1 curves of its datasheet (curves: median 1 %, worst 1 % RMS)
+.subckt MSZ6V8 A K params: TJ=25
+Db A K MSZ6V8_d
+.model MSZ6V8_d D(IS=2.10074e-15 N=0.993337 CJO=8.8e-11 VJ=1 M=0 TT=0)
+Dbv A K MSZ6V8_dv
+.model MSZ6V8_dv D(IS=1e-30 N=10 BV=6.8 IBV=0.005 NBV=1)
+Blk K A I=(1.5e-06-2.10074e-15)*(1-exp(-max(V(K,A),0)/(8.61733e-05*298.15)))
+.ends MSZ6V8
+
+* MSZ8V2: Diode, Toshiba
+* Forward voltage: 0.75 V at 10 mA is assumed (a silicon junction's typical value: the datasheet gives none)
+* Fitted to 3 table values and 1 curves of its datasheet (curves: median 1 %, worst 1 % RMS)
+.subckt MSZ8V2 A K params: TJ=25
+Db A K MSZ8V2_d
+.model MSZ8V2_d D(IS=2.10074e-15 N=0.993337 CJO=6.7e-11 VJ=1 M=0 TT=0)
+Dbv A K MSZ8V2_dv
+.model MSZ8V2_dv D(IS=1e-30 N=10 BV=8.2 IBV=0.005 NBV=1)
+Blk K A I=(1e-07-2.10074e-15)*(1-exp(-max(V(K,A),0)/(8.61733e-05*298.15)))
+.ends MSZ8V2
+
+* MUZ12V: Diode, Toshiba
+* Forward voltage: 0.75 V at 10 mA is assumed (a silicon junction's typical value: the datasheet gives none)
+* Fitted to 3 table values and 2 curves of its datasheet (curves: median 6 %, worst 11 % RMS)
+.subckt MUZ12V A K params: TJ=25
+Db A K MUZ12V_d
+.model MUZ12V_d D(IS=2.10074e-15 N=0.993337 CJO=4.39648e-11 VJ=0.05 M=0.320211 TT=0)
+Dbv A K MUZ12V_dv
+.model MUZ12V_dv D(IS=1e-30 N=10 BV=12 IBV=0.005 NBV=1)
+Blk K A I=(1e-07-2.10074e-15)*(1-exp(-max(V(K,A),0)/(8.61733e-05*298.15)))
+.ends MUZ12V
+
+* MUZ16V: Diode, Toshiba
+* Forward voltage: 0.75 V at 10 mA is assumed (a silicon junction's typical value: the datasheet gives none)
+* Fitted to 3 table values and 2 curves of its datasheet (curves: median 5 %, worst 10 % RMS)
+.subckt MUZ16V A K params: TJ=25
+Db A K MUZ16V_d
+.model MUZ16V_d D(IS=2.10074e-15 N=0.993337 CJO=3.49947e-11 VJ=0.0856632 M=0.308139 TT=0)
+Dbv A K MUZ16V_dv
+.model MUZ16V_dv D(IS=1e-30 N=10 BV=16 IBV=0.005 NBV=1)
+Blk K A I=(1e-07-2.10074e-15)*(1-exp(-max(V(K,A),0)/(8.61733e-05*298.15)))
+.ends MUZ16V
+
+* MUZ20V: Diode, Toshiba
+* Forward voltage: 0.75 V at 10 mA is assumed (a silicon junction's typical value: the datasheet gives none)
+* Fitted to 3 table values and 2 curves of its datasheet (curves: median 5 %, worst 10 % RMS)
+.subckt MUZ20V A K params: TJ=25
+Db A K MUZ20V_d
+.model MUZ20V_d D(IS=2.10074e-15 N=0.993337 CJO=2.89911e-11 VJ=0.199582 M=0.324274 TT=0)
+Dbv A K MUZ20V_dv
+.model MUZ20V_dv D(IS=1e-30 N=10 BV=20 IBV=0.005 NBV=1)
+Blk K A I=(1e-07-2.10074e-15)*(1-exp(-max(V(K,A),0)/(8.61733e-05*298.15)))
+.ends MUZ20V
+
+* MUZ24V: Diode, Toshiba
+* Forward voltage: 0.75 V at 10 mA is assumed (a silicon junction's typical value: the datasheet gives none)
+* Fitted to 3 table values and 2 curves of its datasheet (curves: median 5 %, worst 9 % RMS)
+.subckt MUZ24V A K params: TJ=25
+Db A K MUZ24V_d
+.model MUZ24V_d D(IS=2.10074e-15 N=0.993337 CJO=2.59885e-11 VJ=0.35093 M=0.342668 TT=0)
+Dbv A K MUZ24V_dv
+.model MUZ24V_dv D(IS=1e-30 N=10 BV=24 IBV=0.005 NBV=1)
+Blk K A I=(1e-07-2.10074e-15)*(1-exp(-max(V(K,A),0)/(8.61733e-05*298.15)))
+.ends MUZ24V
+
+* MUZ30V: Diode, Toshiba
+* Forward voltage: 0.75 V at 10 mA is assumed (a silicon junction's typical value: the datasheet gives none)
+* Fitted to 3 table values and 2 curves of its datasheet (curves: median 4 %, worst 8 % RMS)
+.subckt MUZ30V A K params: TJ=25
+Db A K MUZ30V_d
+.model MUZ30V_d D(IS=2.10074e-15 N=0.993337 CJO=2.09904e-11 VJ=1.27003 M=0.4205 TT=0)
+Dbv A K MUZ30V_dv
+.model MUZ30V_dv D(IS=1e-30 N=10 BV=30 IBV=0.002 NBV=1)
+Blk K A I=(1e-07-2.10074e-15)*(1-exp(-max(V(K,A),0)/(8.61733e-05*298.15)))
+.ends MUZ30V
+
+* MUZ36V: Diode, Toshiba
+* Forward voltage: 0.75 V at 10 mA is assumed (a silicon junction's typical value: the datasheet gives none)
+* Fitted to 3 table values and 2 curves of its datasheet (curves: median 4 %, worst 8 % RMS)
+.subckt MUZ36V A K params: TJ=25
+Db A K MUZ36V_d
+.model MUZ36V_d D(IS=2.10074e-15 N=0.993337 CJO=1.80091e-11 VJ=3.3343 M=0.530106 TT=0)
+Dbv A K MUZ36V_dv
+.model MUZ36V_dv D(IS=1e-30 N=10 BV=36 IBV=0.002 NBV=1)
+Blk K A I=(1e-07-2.10074e-15)*(1-exp(-max(V(K,A),0)/(8.61733e-05*298.15)))
+.ends MUZ36V
+
+* MUZ5V6: Diode, Toshiba
+* Forward voltage: 0.75 V at 10 mA is assumed (a silicon junction's typical value: the datasheet gives none)
+* Fitted to 3 table values and 1 curves of its datasheet (curves: median 1 %, worst 1 % RMS)
+.subckt MUZ5V6 A K params: TJ=25
+Db A K MUZ5V6_d
+.model MUZ5V6_d D(IS=2.10074e-15 N=0.993337 CJO=1.25e-10 VJ=1 M=0 TT=0)
+Dbv A K MUZ5V6_dv
+.model MUZ5V6_dv D(IS=1e-30 N=10 BV=5.6 IBV=0.005 NBV=1)
+Blk K A I=(1e-06-2.10074e-15)*(1-exp(-max(V(K,A),0)/(8.61733e-05*298.15)))
+.ends MUZ5V6
+
+* MUZ6V2: Diode, Toshiba
+* Forward voltage: 0.75 V at 10 mA is assumed (a silicon junction's typical value: the datasheet gives none)
+* Fitted to 3 table values and 1 curves of its datasheet (curves: median 1 %, worst 1 % RMS)
+.subckt MUZ6V2 A K params: TJ=25
+Db A K MUZ6V2_d
+.model MUZ6V2_d D(IS=2.10074e-15 N=0.993337 CJO=1.05e-10 VJ=1 M=0 TT=0)
+Dbv A K MUZ6V2_dv
+.model MUZ6V2_dv D(IS=1e-30 N=10 BV=6.2 IBV=0.005 NBV=1)
+Blk K A I=(2.5e-06-2.10074e-15)*(1-exp(-max(V(K,A),0)/(8.61733e-05*298.15)))
+.ends MUZ6V2
+
+* MUZ6V8: Diode, Toshiba
+* Forward voltage: 0.75 V at 10 mA is assumed (a silicon junction's typical value: the datasheet gives none)
+* Fitted to 3 table values and 2 curves of its datasheet (curves: median 15 %, worst 30 % RMS)
+.subckt MUZ6V8 A K params: TJ=25
+Db A K MUZ6V8_d
+.model MUZ6V8_d D(IS=2.10074e-15 N=0.993337 CJO=8.74809e-11 VJ=0.05 M=0.448392 TT=0)
+Dbv A K MUZ6V8_dv
+.model MUZ6V8_dv D(IS=1e-30 N=10 BV=6.8 IBV=0.005 NBV=1)
+Blk K A I=(1.5e-06-2.10074e-15)*(1-exp(-max(V(K,A),0)/(8.61733e-05*298.15)))
+.ends MUZ6V8
+
+* MUZ8V2: Diode, Toshiba
+* Forward voltage: 0.75 V at 10 mA is assumed (a silicon junction's typical value: the datasheet gives none)
+* Fitted to 3 table values and 2 curves of its datasheet (curves: median 10 %, worst 20 % RMS)
+.subckt MUZ8V2 A K params: TJ=25
+Db A K MUZ8V2_d
+.model MUZ8V2_d D(IS=2.10074e-15 N=0.993337 CJO=6.6739e-11 VJ=0.05 M=0.397973 TT=0)
+Dbv A K MUZ8V2_dv
+.model MUZ8V2_dv D(IS=1e-30 N=10 BV=8.2 IBV=0.005 NBV=1)
+Blk K A I=(1e-07-2.10074e-15)*(1-exp(-max(V(K,A),0)/(8.61733e-05*298.15)))
+.ends MUZ8V2
+
+* TBAS16: Diode, Toshiba
+* Fitted to 10 table values and 8 curves of its datasheet (curves: median 4 %, worst 14 % RMS)
+.subckt TBAS16 A K params: TJ=25
+Bhi A dh I=0.060978*(sinh(max(min(V(A,dh)/(0.0258649*1.81889*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.81889*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.81889*(TJ+273.15)/300.15),10),-10)))
+Db dh K TBAS16_d
+.model TBAS16_d D(IS={1.29697e-09*exp(((TJ+273.15)/298.15-1)*1.37689/(1.81889*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-2.22051)} N={1.81889*(TJ+273.15)/300.15} RS={1.34725*(1+0.00241585*(TJ-25))} CJO=9e-13 VJ=1 M=0 TT=0)
+Blk K A I=((9.54112e-10*exp(7824.95*(1/298.15-1/(TJ+273.15)))+9.66793e-12*exp(0*(TJ-25)))*pow(1+max(V(K,A),0),0.373384)*exp(0.00369142*max(V(K,A),0))-1.29697e-09*exp(((TJ+273.15)/298.15-1)*1.37689/(1.81889*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-2.22051))*(1-exp(-max(V(K,A),0)/(0.00015674*(TJ+273.15))))
+.ends TBAS16
+
+* TBAT54: Diode, Toshiba
+* Fitted to 7 table values and 7 curves of its datasheet (curves: median 10 %, worst 17 % RMS)
+.subckt TBAT54 A K params: TJ=25
+Bhi A dh I=0.018046*(sinh(max(min(V(A,dh)/(0.0258649*1*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1*(TJ+273.15)/300.15),10),-10)))
+Db dh K TBAT54_d
+.model TBAT54_d D(IS={2.40269e-07*exp(((TJ+273.15)/298.15-1)*0.566541/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.09011)} N={1*(TJ+273.15)/300.15} RS={0.593663*(1+0.00380418*(TJ-25))} CJO=2.53341e-11 VJ=0.137933 M=0.474605 TT=0)
+Blk K A I=((1.81677e-07*exp(8581.22*(1/298.15-1/(TJ+273.15)))+6.96543e-08*exp(0*(TJ-25)))*pow(1+max(V(K,A),0),0.0635275)*exp(0.0259861*max(V(K,A),0))-2.40269e-07*exp(((TJ+273.15)/298.15-1)*0.566541/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.09011))*(1-exp(-max(V(K,A),0)/(8.61733e-05*(TJ+273.15))))
+.ends TBAT54
+
+* TBAT54A: Diode, Toshiba
+* Fitted to 7 table values and 7 curves of its datasheet (curves: median 10 %, worst 17 % RMS)
+.subckt TBAT54A A K params: TJ=25
+Bhi A dh I=0.018046*(sinh(max(min(V(A,dh)/(0.0258649*1*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1*(TJ+273.15)/300.15),10),-10)))
+Db dh K TBAT54A_d
+.model TBAT54A_d D(IS={2.40269e-07*exp(((TJ+273.15)/298.15-1)*0.566541/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.09011)} N={1*(TJ+273.15)/300.15} RS={0.593663*(1+0.00380418*(TJ-25))} CJO=2.53341e-11 VJ=0.137933 M=0.474605 TT=0)
+Blk K A I=((1.81677e-07*exp(8581.22*(1/298.15-1/(TJ+273.15)))+6.96543e-08*exp(0*(TJ-25)))*pow(1+max(V(K,A),0),0.0635275)*exp(0.0259861*max(V(K,A),0))-2.40269e-07*exp(((TJ+273.15)/298.15-1)*0.566541/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.09011))*(1-exp(-max(V(K,A),0)/(8.61733e-05*(TJ+273.15))))
+.ends TBAT54A
+
+* TBAT54C: Diode, Toshiba
+* Fitted to 7 table values and 7 curves of its datasheet (curves: median 10 %, worst 17 % RMS)
+.subckt TBAT54C A K params: TJ=25
+Bhi A dh I=0.018046*(sinh(max(min(V(A,dh)/(0.0258649*1*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1*(TJ+273.15)/300.15),10),-10)))
+Db dh K TBAT54C_d
+.model TBAT54C_d D(IS={2.40269e-07*exp(((TJ+273.15)/298.15-1)*0.566541/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.09011)} N={1*(TJ+273.15)/300.15} RS={0.593663*(1+0.00380418*(TJ-25))} CJO=2.53341e-11 VJ=0.137933 M=0.474605 TT=0)
+Blk K A I=((1.81677e-07*exp(8581.22*(1/298.15-1/(TJ+273.15)))+6.96543e-08*exp(0*(TJ-25)))*pow(1+max(V(K,A),0),0.0635275)*exp(0.0259861*max(V(K,A),0))-2.40269e-07*exp(((TJ+273.15)/298.15-1)*0.566541/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.09011))*(1-exp(-max(V(K,A),0)/(8.61733e-05*(TJ+273.15))))
+.ends TBAT54C
+
+* TBAT54S: Diode, Toshiba
+* Fitted to 7 table values and 7 curves of its datasheet (curves: median 10 %, worst 17 % RMS)
+.subckt TBAT54S A K params: TJ=25
+Bhi A dh I=0.018046*(sinh(max(min(V(A,dh)/(0.0258649*1*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1*(TJ+273.15)/300.15),10),-10)))
+Db dh K TBAT54S_d
+.model TBAT54S_d D(IS={2.40269e-07*exp(((TJ+273.15)/298.15-1)*0.566541/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.09011)} N={1*(TJ+273.15)/300.15} RS={0.593663*(1+0.00380418*(TJ-25))} CJO=2.53341e-11 VJ=0.137933 M=0.474605 TT=0)
+Blk K A I=((1.81677e-07*exp(8581.22*(1/298.15-1/(TJ+273.15)))+6.96543e-08*exp(0*(TJ-25)))*pow(1+max(V(K,A),0),0.0635275)*exp(0.0259861*max(V(K,A),0))-2.40269e-07*exp(((TJ+273.15)/298.15-1)*0.566541/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.09011))*(1-exp(-max(V(K,A),0)/(8.61733e-05*(TJ+273.15))))
+.ends TBAT54S
+
+* TBAW56: Diode, Toshiba
+* Fitted to 10 table values and 8 curves of its datasheet (curves: median 4 %, worst 14 % RMS)
+.subckt TBAW56 A K params: TJ=25
+Bhi A dh I=0.060978*(sinh(max(min(V(A,dh)/(0.0258649*1.81889*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.81889*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.81889*(TJ+273.15)/300.15),10),-10)))
+Db dh K TBAW56_d
+.model TBAW56_d D(IS={1.29697e-09*exp(((TJ+273.15)/298.15-1)*1.37689/(1.81889*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-2.22051)} N={1.81889*(TJ+273.15)/300.15} RS={1.34725*(1+0.00241585*(TJ-25))} CJO=9e-13 VJ=1 M=0 TT=0)
+Blk K A I=((9.54112e-10*exp(7824.95*(1/298.15-1/(TJ+273.15)))+9.66793e-12*exp(0*(TJ-25)))*pow(1+max(V(K,A),0),0.373384)*exp(0.00369142*max(V(K,A),0))-1.29697e-09*exp(((TJ+273.15)/298.15-1)*1.37689/(1.81889*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-2.22051))*(1-exp(-max(V(K,A),0)/(0.00015674*(TJ+273.15))))
+.ends TBAW56

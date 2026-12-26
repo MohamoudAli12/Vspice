@@ -88,7 +88,7 @@ netlist_spice :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, title: s
 	emitted := make(map[string]bool, 16, context.temp_allocator)
 	for e in cards {
 		if entry_is_device(e) do continue // (their parts' lines: device_sim_error, lua_spice_instance)
-		write_card(&b, e.text)
+		write_card(&b, device_lines_as_calls(e.text, nl.local, e.file))
 		emitted[e.name] = true
 	}
 	// what those cards and the directives use in turn (the subcircuits and models inside a
@@ -103,7 +103,7 @@ netlist_spice :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, title: s
 		e := model_lookup(n, nl.local, r.user)
 		// (directives and .include files are in defined: they are in the netlist already)
 		if e == nil || entry_is_device(e) do continue
-		write_card(&b, e.text)
+		write_card(&b, device_lines_as_calls(e.text, nl.local, e.file))
 		emitted[n] = true
 		card_uses(&queue, e.text, e.file)
 	}
@@ -150,7 +150,7 @@ netlist_spice :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, title: s
 				continue
 			}
 		}
-		fmt.sbprintf(&b, "%s\n", spice_fix_directive(l))
+		fmt.sbprintf(&b, "%s\n", spice_fix_directive(device_line_as_call(l, nl.local, "", defined)))
 	}
 	if sim_is_xyce(sim) do xyce_analyses(nl, &b, s, sim, dl)
 	if !have_analysis && !nl.has_fra {

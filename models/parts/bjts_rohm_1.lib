@@ -1,0 +1,3289 @@
+* Vspice's built-in models of real parts: ROHM bipolar transistors.
+* Each is fitted by Vspice to the values and curves of the manufacturer's datasheet.
+* Runs on ngspice, Xyce and VACASK. TJ = junction temperature in °C (default 25): X1 d g s NAME TJ=100.
+* Leave the simulator's temperature at 27 °C.
+*SRC=2SA1036K;2SA1036K;BJTs PNP;Si;  32V  0.500A   PNP BJT, ROHM
+*SRC=2SA1037AK;2SA1037AK;BJTs PNP;Si;  50V  0.150A   PNP BJT, ROHM
+*SRC=2SA1514K;2SA1514K;BJTs PNP;Si;  120V  0.050A   PNP BJT, ROHM
+*SRC=2SA1576U3;2SA1576U3;BJTs PNP;Si;  50V  0.150A   PNP BJT, ROHM
+*SRC=2SA1576UB;2SA1576UB;BJTs PNP;Si;  50V  0.150A   PNP BJT, ROHM
+*SRC=2SA1577;2SA1577;BJTs PNP;Si;  32V  0.500A   PNP BJT, ROHM
+*SRC=2SA1579U3;2SA1579U3;BJTs PNP;Si;  120V  0.050A   PNP BJT, ROHM
+*SRC=2SA1774;2SA1774;BJTs PNP;Si;  50V  0.150A   PNP BJT, ROHM
+*SRC=2SA1774EB;2SA1774EB;BJTs PNP;Si;  50V  0.150A   PNP BJT, ROHM
+*SRC=2SA2018;2SA2018;BJTs PNP;Si;  12V  0.500A   PNP BJT, ROHM
+*SRC=2SA2029;2SA2029;BJTs PNP;Si;  50V  0.150A   PNP BJT, ROHM
+*SRC=2SA2030;2SA2030;BJTs PNP;Si;  12V  0.500A   PNP BJT, ROHM
+*SRC=2SA2071P5;2SA2071P5;BJTs PNP;Si;  60V  3A   PNP BJT, ROHM
+*SRC=2SA2088U3;2SA2088U3;BJTs PNP;Si;  60V  0.500A   PNP BJT, ROHM
+*SRC=2SA2119K;2SA2119K;BJTs PNP;Si;  12V  0.500A   PNP BJT, ROHM
+*SRC=2SAR293P5;2SAR293P5;BJTs PNP;Si;  30V  1A   PNP BJT, ROHM
+*SRC=2SAR372P5;2SAR372P5;BJTs PNP;Si;  120V  0.700A   PNP BJT, ROHM
+*SRC=2SAR375P5;2SAR375P5;BJTs PNP;Si;  120V  1.5A   PNP BJT, ROHM
+*SRC=2SAR502EB;2SAR502EB;BJTs PNP;Si;  30V   PNP BJT, ROHM
+*SRC=2SAR502U3;2SAR502U3;BJTs PNP;Si;  30V  0.500A   PNP BJT, ROHM
+*SRC=2SAR502UB;2SAR502UB;BJTs PNP;Si;  30V   PNP BJT, ROHM
+*SRC=2SAR512P5;2SAR512P5;BJTs PNP;Si;  30V  2A   PNP BJT, ROHM
+*SRC=2SAR513P5;2SAR513P5;BJTs PNP;Si;  50V  1A   PNP BJT, ROHM
+*SRC=2SAR514P5;2SAR514P5;BJTs PNP;Si;  80V  0.700A   PNP BJT, ROHM
+*SRC=2SAR522EB;2SAR522EB;BJTs PNP;Si;  20V  0.200A   PNP BJT, ROHM
+*SRC=2SAR522M;2SAR522M;BJTs PNP;Si;  20V  0.200A   PNP BJT, ROHM
+*SRC=2SAR522UB;2SAR522UB;BJTs PNP;Si;  20V  0.200A   PNP BJT, ROHM
+*SRC=2SAR523EB;2SAR523EB;BJTs PNP;Si;  50V  0.100A   PNP BJT, ROHM
+*SRC=2SAR523M;2SAR523M;BJTs PNP;Si;  50V  0.100A   PNP BJT, ROHM
+*SRC=2SAR523UB;2SAR523UB;BJTs PNP;Si;  50V  0.100A   PNP BJT, ROHM
+*SRC=2SAR533P5;2SAR533P5;BJTs PNP;Si;  50V  3A   PNP BJT, ROHM
+*SRC=2SAR542F3;2SAR542F3;BJTs PNP;Si;  30V  3A   PNP BJT, ROHM
+*SRC=2SAR544P5;2SAR544P5;BJTs PNP;Si;  80V  2.5A   PNP BJT, ROHM
+*SRC=2SAR552P5;2SAR552P5;BJTs PNP;Si;  30V  3A   PNP BJT, ROHM
+*SRC=2SAR553P5;2SAR553P5;BJTs PNP;Si;  50V  2A   PNP BJT, ROHM
+*SRC=2SAR554P5;2SAR554P5;BJTs PNP;Si;  80V  1.5A   PNP BJT, ROHM
+*SRC=2SAR562F3;2SAR562F3;BJTs PNP;Si;  30V  6A   PNP BJT, ROHM
+*SRC=2SAR563F3;2SAR563F3;BJTs PNP;Si;  50V  6A   PNP BJT, ROHM
+*SRC=2SAR564F3;2SAR564F3;BJTs PNP;Si;  80V  4A   PNP BJT, ROHM
+*SRC=2SAR567F3;2SAR567F3;BJTs PNP;Si;  120V  2.5A   PNP BJT, ROHM
+*SRC=2SAR572D3;2SAR572D3;BJTs PNP;Si;  30V  5A   PNP BJT, ROHM
+*SRC=2SAR573D3;2SAR573D3;BJTs PNP;Si;  50V  3A   PNP BJT, ROHM
+*SRC=2SAR574D3;2SAR574D3;BJTs PNP;Si;  80V  2A   PNP BJT, ROHM
+*SRC=2SAR582D3;2SAR582D3;BJTs PNP;Si;  30V  10A   PNP BJT, ROHM
+*SRC=2SAR583D3;2SAR583D3;BJTs PNP;Si;  50V  7A   PNP BJT, ROHM
+*SRC=2SAR586D3;2SAR586D3;BJTs PNP;Si;  80V  5A   PNP BJT, ROHM
+*SRC=2SAR587D3;2SAR587D3;BJTs PNP;Si;  120V  3A   PNP BJT, ROHM
+*SRC=2SB1197K;2SB1197K;BJTs PNP;Si;  32V  0.800A   PNP BJT, ROHM
+*SRC=2SB1198K;2SB1198K;BJTs PNP;Si;  80V   PNP BJT, ROHM
+*SRC=2SB1590K;2SB1590K;BJTs PNP;Si;  15V  1A   PNP BJT, ROHM
+*SRC=2SB1689;2SB1689;BJTs PNP;Si;  12V  1.5A   PNP BJT, ROHM
+*SRC=2SB1690K;2SB1690K;BJTs PNP;Si;  12V   PNP BJT, ROHM
+*SRC=2SB1694;2SB1694;BJTs PNP;Si;  30V  1A   PNP BJT, ROHM
+*SRC=2SB1695K;2SB1695K;BJTs PNP;Si;  30V  1.5A   PNP BJT, ROHM
+*SRC=2SC2411K;2SC2411K;BJTs NPN;Si;  32V  0.500A   NPN BJT, ROHM
+*SRC=2SC2412K;2SC2412K;BJTs NPN;Si;  50V  0.150A   NPN BJT, ROHM
+*SRC=2SC3906K;2SC3906K;BJTs NPN;Si;  120V  0.050A   NPN BJT, ROHM
+*SRC=2SC4061K;2SC4061K;BJTs NPN;Si;  300V  0.100A   NPN BJT, ROHM
+*SRC=2SC4081U3;2SC4081U3;BJTs NPN;Si;  50V  0.150A   NPN BJT, ROHM
+*SRC=2SC4081UB;2SC4081UB;BJTs NPN;Si;  50V  0.150A   NPN BJT, ROHM
+*SRC=2SC4097;2SC4097;BJTs NPN;Si;  32V  0.500A   NPN BJT, ROHM
+*SRC=2SC4102U3;2SC4102U3;BJTs NPN;Si;  120V  0.050A   NPN BJT, ROHM
+*SRC=2SC4617;2SC4617;BJTs NPN;Si;  50V  0.150A   NPN BJT, ROHM
+*SRC=2SC4617EB;2SC4617EB;BJTs NPN;Si;  50V  0.150A   NPN BJT, ROHM
+*SRC=2SC5585;2SC5585;BJTs NPN;Si;  12V  0.500A   NPN BJT, ROHM
+*SRC=2SC5658;2SC5658;BJTs NPN;Si;  50V  0.150A   NPN BJT, ROHM
+*SRC=2SC5663;2SC5663;BJTs NPN;Si;  12V  0.500A   NPN BJT, ROHM
+*SRC=2SC5876U3;2SC5876U3;BJTs NPN;Si;  60V  0.500A   NPN BJT, ROHM
+*SRC=2SCR293P5;2SCR293P5;BJTs NPN;Si;  30V  1A   NPN BJT, ROHM
+*SRC=2SCR372P5;2SCR372P5;BJTs NPN;Si;  120V  0.700A   NPN BJT, ROHM
+*SRC=2SCR502EB;2SCR502EB;BJTs NPN;Si;  30V   NPN BJT, ROHM
+*SRC=2SCR502U3;2SCR502U3;BJTs NPN;Si;  30V  0.500A   NPN BJT, ROHM
+*SRC=2SCR502UB;2SCR502UB;BJTs NPN;Si;  30V   NPN BJT, ROHM
+*SRC=2SCR512P5;2SCR512P5;BJTs NPN;Si;  30V  2A   NPN BJT, ROHM
+*SRC=2SCR513P5;2SCR513P5;BJTs NPN;Si;  50V  1A   NPN BJT, ROHM
+*SRC=2SCR514P5;2SCR514P5;BJTs NPN;Si;  80V  0.700A   NPN BJT, ROHM
+*SRC=2SCR522EB;2SCR522EB;BJTs NPN;Si;  20V  0.200A   NPN BJT, ROHM
+*SRC=2SCR522M;2SCR522M;BJTs NPN;Si;  20V  0.200A   NPN BJT, ROHM
+*SRC=2SCR522UB;2SCR522UB;BJTs NPN;Si;  20V  0.200A   NPN BJT, ROHM
+*SRC=2SCR523EB;2SCR523EB;BJTs NPN;Si;  50V  0.100A   NPN BJT, ROHM
+*SRC=2SCR523M;2SCR523M;BJTs NPN;Si;  50V  0.100A   NPN BJT, ROHM
+*SRC=2SCR523UB;2SCR523UB;BJTs NPN;Si;  50V  0.100A   NPN BJT, ROHM
+*SRC=2SCR533P5;2SCR533P5;BJTs NPN;Si;  50V  3A   NPN BJT, ROHM
+*SRC=2SCR542F3;2SCR542F3;BJTs NPN;Si;  30V  3A   NPN BJT, ROHM
+*SRC=2SCR544P5;2SCR544P5;BJTs NPN;Si;  80V  2.5A   NPN BJT, ROHM
+*SRC=2SCR552P5;2SCR552P5;BJTs NPN;Si;  30V  3A   NPN BJT, ROHM
+*SRC=2SCR553P5;2SCR553P5;BJTs NPN;Si;  50V  2A   NPN BJT, ROHM
+*SRC=2SCR554P5;2SCR554P5;BJTs NPN;Si;  80V  1.5A   NPN BJT, ROHM
+*SRC=2SCR562F3;2SCR562F3;BJTs NPN;Si;  30V  6A   NPN BJT, ROHM
+*SRC=2SCR563F3;2SCR563F3;BJTs NPN;Si;  50V  6A   NPN BJT, ROHM
+*SRC=2SCR564F3;2SCR564F3;BJTs NPN;Si;  80V  4A   NPN BJT, ROHM
+*SRC=2SCR567F3;2SCR567F3;BJTs NPN;Si;  120V  2.5A   NPN BJT, ROHM
+*SRC=2SCR572D3;2SCR572D3;BJTs NPN;Si;  30V  5A   NPN BJT, ROHM
+*SRC=2SCR573D3;2SCR573D3;BJTs NPN;Si;  50V  3A   NPN BJT, ROHM
+*SRC=2SCR574D3;2SCR574D3;BJTs NPN;Si;  80V  2A   NPN BJT, ROHM
+*SRC=2SCR582D3;2SCR582D3;BJTs NPN;Si;  30V  10A   NPN BJT, ROHM
+*SRC=2SCR583D3;2SCR583D3;BJTs NPN;Si;  50V  7A   NPN BJT, ROHM
+*SRC=2SCR586D3;2SCR586D3;BJTs NPN;Si;  80V  5A   NPN BJT, ROHM
+*SRC=2SCR587D3;2SCR587D3;BJTs NPN;Si;  120V  3A   NPN BJT, ROHM
+*SRC=2SD1484K;2SD1484K;BJTs NPN;Si;  50V  0.500A   NPN BJT, ROHM
+
+* 2SA1036K: PNP BJT, ROHM
+* Fitted to 8 table values and 5 curves of its datasheet (curves: median 32 %, worst 38 % RMS)
+.subckt 2SA1036K C B E params: TJ=25
+Rrb B bi 32.1217
+Rrc C ci {0.688338*(1+0.0115*(TJ-25))}
+Vre ei E 0
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SA1036K_f
+.model 2SA1036K_f D(IS={1.06718e-11*exp(((TJ+273.15)/298.15-1)*1.08815/(1.25253*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.39515)} N={1.25253*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SA1036K_r
+.model 2SA1036K_r D(IS={1.06718e-11*exp(((TJ+273.15)/298.15-1)*1.08815/(1.25253*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.39515)} N={1.25253*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bct ei ci I=(I(Vsf)-I(Vsr))
+Bbe ei bi I=I(Vsf)*0.00423839-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*0.0260383
+Rcb ci bi 2e+07
+Bav bi ci I=(I(Vsf)-I(Vsr))*pow(min(max(-V(jr),0)/40,0.98),24.5317)/(1-pow(min(max(-V(jr),0)/40,0.98),24.5317))
+Dbve ei bi 2SA1036K_bev
+.model 2SA1036K_bev D(IS=1e-30 N=1 BV=5 IBV=0.0001 NBV=1)
+Dbc ci bi 2SA1036K_bc
+.model 2SA1036K_bc D(IS=1e-30 CJO=7e-12 VJ=1 M=0)
+Dbvc ci bi 2SA1036K_bcv
+.model 2SA1036K_bcv D(IS=1e-30 N=1 BV=40 IBV=0.0001 NBV=1)
+Dbqf ei bi 2SA1036K_qf
+.model 2SA1036K_qf D(IS={1.06718e-14*exp(((TJ+273.15)/298.15-1)*1.08815/(1.25253*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.39515)} N={1.25253*(TJ+273.15)/300.15} CJO=1e-18 TT=7.79693e-07)
+.ends 2SA1036K
+
+* 2SA1037AK: PNP BJT, ROHM
+* Fitted to 8 table values and 4 curves of its datasheet (curves: median 3 %, worst 4 % RMS)
+.subckt 2SA1037AK C B E params: TJ=25
+Rrb B bi 3.69229
+Vrc C ci 0
+Vre ei E 0
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SA1037AK_f
+.model 2SA1037AK_f D(IS={7.29473e-09*exp(((TJ+273.15)/298.15-1)*1.08652/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SA1037AK_r
+.model 2SA1037AK_r D(IS={7.29473e-09*exp(((TJ+273.15)/298.15-1)*1.08652/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bct ei ci I=(I(Vsf)-I(Vsr))
+Bbe ei bi I=I(Vsf)*0.0046709-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*100
+Rcb ci bi 6e+08
+Bav bi ci I=(I(Vsf)-I(Vsr))*pow(min(max(-V(jr),0)/60.2799,0.98),27.9224)/(1-pow(min(max(-V(jr),0)/60.2799,0.98),27.9224))
+Dbve ei bi 2SA1037AK_bev
+.model 2SA1037AK_bev D(IS=1e-30 N=1 BV=6 IBV=5e-05 NBV=1)
+Dbc ci bi 2SA1037AK_bc
+.model 2SA1037AK_bc D(IS=1e-30 CJO=4e-12 VJ=1 M=0)
+Dbvc ci bi 2SA1037AK_bcv
+.model 2SA1037AK_bcv D(IS=1e-30 N=1 BV=60.2799 IBV=5e-05 NBV=1)
+Dbqf ei bi 2SA1037AK_qf
+.model 2SA1037AK_qf D(IS={7.29473e-12*exp(((TJ+273.15)/298.15-1)*1.08652/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} CJO=1e-18 TT=1.03401e-06)
+.ends 2SA1037AK
+
+* 2SA1514K: PNP BJT, ROHM
+* Fitted to 8 table values and 5 curves of its datasheet (curves: median 4 %, worst 5 % RMS)
+.subckt 2SA1514K C B E params: TJ=25
+Vrb B bi 0
+Vrc C ci 0
+Vre ei E 0
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SA1514K_f
+.model 2SA1514K_f D(IS={3.43009e-09*exp(((TJ+273.15)/298.15-1)*1.12749/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SA1514K_r
+.model 2SA1514K_r D(IS={3.43009e-09*exp(((TJ+273.15)/298.15-1)*1.12749/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bct ei ci I=(I(Vsf)-I(Vsr))
+Bbe ei bi I=I(Vsf)*0.00289152-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*100
+Rcb ci bi 2e+08
+Dbve ei bi 2SA1514K_bev
+.model 2SA1514K_bev D(IS=1e-30 N=1 BV=5 IBV=5e-05 NBV=1)
+Dbc ci bi 2SA1514K_bc
+.model 2SA1514K_bc D(IS=1e-30 CJO=1.90015e-11 VJ=0.0890895 M=0.362133)
+Dbvc ci bi 2SA1514K_bcv
+.model 2SA1514K_bcv D(IS=1e-30 N=1 BV=120 IBV=5e-05 NBV=1)
+Dbqf ei bi 2SA1514K_qf
+.model 2SA1514K_qf D(IS={3.43009e-12*exp(((TJ+273.15)/298.15-1)*1.12749/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} CJO=1e-18 TT=1.05258e-06)
+.ends 2SA1514K
+
+* 2SA1576U3: PNP BJT, ROHM
+* Fitted to 8 table values and 4 curves of its datasheet (curves: median 3 %, worst 4 % RMS)
+.subckt 2SA1576U3 C B E params: TJ=25
+Rrb B bi 3.69229
+Vrc C ci 0
+Vre ei E 0
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SA1576U3_f
+.model 2SA1576U3_f D(IS={7.29473e-09*exp(((TJ+273.15)/298.15-1)*1.08652/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SA1576U3_r
+.model 2SA1576U3_r D(IS={7.29473e-09*exp(((TJ+273.15)/298.15-1)*1.08652/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bct ei ci I=(I(Vsf)-I(Vsr))
+Bbe ei bi I=I(Vsf)*0.0046709-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*100
+Rcb ci bi 6e+08
+Bav bi ci I=(I(Vsf)-I(Vsr))*pow(min(max(-V(jr),0)/60.2799,0.98),27.9224)/(1-pow(min(max(-V(jr),0)/60.2799,0.98),27.9224))
+Dbve ei bi 2SA1576U3_bev
+.model 2SA1576U3_bev D(IS=1e-30 N=1 BV=6 IBV=5e-05 NBV=1)
+Dbc ci bi 2SA1576U3_bc
+.model 2SA1576U3_bc D(IS=1e-30 CJO=4e-12 VJ=1 M=0)
+Dbvc ci bi 2SA1576U3_bcv
+.model 2SA1576U3_bcv D(IS=1e-30 N=1 BV=60.2799 IBV=5e-05 NBV=1)
+Dbqf ei bi 2SA1576U3_qf
+.model 2SA1576U3_qf D(IS={7.29473e-12*exp(((TJ+273.15)/298.15-1)*1.08652/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} CJO=1e-18 TT=1.03401e-06)
+.ends 2SA1576U3
+
+* 2SA1576UB: PNP BJT, ROHM
+* Fitted to 8 table values and 4 curves of its datasheet (curves: median 3 %, worst 4 % RMS)
+.subckt 2SA1576UB C B E params: TJ=25
+Rrb B bi 3.69229
+Vrc C ci 0
+Vre ei E 0
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SA1576UB_f
+.model 2SA1576UB_f D(IS={7.29473e-09*exp(((TJ+273.15)/298.15-1)*1.08652/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SA1576UB_r
+.model 2SA1576UB_r D(IS={7.29473e-09*exp(((TJ+273.15)/298.15-1)*1.08652/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bct ei ci I=(I(Vsf)-I(Vsr))
+Bbe ei bi I=I(Vsf)*0.0046709-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*100
+Rcb ci bi 6e+08
+Bav bi ci I=(I(Vsf)-I(Vsr))*pow(min(max(-V(jr),0)/60.2799,0.98),27.9224)/(1-pow(min(max(-V(jr),0)/60.2799,0.98),27.9224))
+Dbve ei bi 2SA1576UB_bev
+.model 2SA1576UB_bev D(IS=1e-30 N=1 BV=6 IBV=5e-05 NBV=1)
+Dbc ci bi 2SA1576UB_bc
+.model 2SA1576UB_bc D(IS=1e-30 CJO=4e-12 VJ=1 M=0)
+Dbvc ci bi 2SA1576UB_bcv
+.model 2SA1576UB_bcv D(IS=1e-30 N=1 BV=60.2799 IBV=5e-05 NBV=1)
+Dbqf ei bi 2SA1576UB_qf
+.model 2SA1576UB_qf D(IS={7.29473e-12*exp(((TJ+273.15)/298.15-1)*1.08652/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} CJO=1e-18 TT=1.03401e-06)
+.ends 2SA1576UB
+
+* 2SA1577: PNP BJT, ROHM
+* Base-emitter voltage: 0.7 V at the current of the table's hFE is assumed (a silicon junction's typical value)
+* Fitted to 8 table values and 4 curves of its datasheet (curves: median 11 %, worst 21 % RMS)
+.subckt 2SA1577 C B E params: TJ=25
+Vrb B bi 0
+Rrc C ci 0.585794
+Vre ei E 0
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SA1577_f
+.model 2SA1577_f D(IS=1.49203e-14 N=0.993337 TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SA1577_r
+.model 2SA1577_r D(IS=1.49203e-14 N=0.993337 TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SA1577_l
+.model 2SA1577_l D(IS=1.09226e-15 N=1.0998 TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*3.16094,0.85))
+Bct ei ci I=(I(Vsf)-I(Vsr))*V(q)
+Bbe ei bi I=(I(Vsf)*0.000494767+I(Vsl))-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*0.0502628
+Rcb ci bi 2.07606e+07
+Bav bi ci I=(I(Vsf)-I(Vsr))*V(q)*pow(min(max(-V(jr),0)/40,0.98),21.3702)/(1-pow(min(max(-V(jr),0)/40,0.98),21.3702))
+Dbve ei bi 2SA1577_bev
+.model 2SA1577_bev D(IS=1e-30 N=1 BV=5 IBV=0.0001 NBV=1)
+Dbc ci bi 2SA1577_bc
+.model 2SA1577_bc D(IS=1e-30 CJO=7e-12 VJ=1 M=0)
+Dbvc ci bi 2SA1577_bcv
+.model 2SA1577_bcv D(IS=1e-30 N=1 BV=40 IBV=0.0001 NBV=1)
+Dbqf ei bi 2SA1577_qf
+.model 2SA1577_qf D(IS=1.49203e-17 N=0.993337 CJO=1e-18 TT=7.41246e-07)
+.ends 2SA1577
+
+* 2SA1579U3: PNP BJT, ROHM
+* Fitted to 8 table values and 5 curves of its datasheet (curves: median 4 %, worst 5 % RMS)
+.subckt 2SA1579U3 C B E params: TJ=25
+Vrb B bi 0
+Vrc C ci 0
+Vre ei E 0
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SA1579U3_f
+.model 2SA1579U3_f D(IS={3.43009e-09*exp(((TJ+273.15)/298.15-1)*1.12749/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SA1579U3_r
+.model 2SA1579U3_r D(IS={3.43009e-09*exp(((TJ+273.15)/298.15-1)*1.12749/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bct ei ci I=(I(Vsf)-I(Vsr))
+Bbe ei bi I=I(Vsf)*0.00289152-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*100
+Rcb ci bi 2e+08
+Dbve ei bi 2SA1579U3_bev
+.model 2SA1579U3_bev D(IS=1e-30 N=1 BV=5 IBV=5e-05 NBV=1)
+Dbc ci bi 2SA1579U3_bc
+.model 2SA1579U3_bc D(IS=1e-30 CJO=1.90015e-11 VJ=0.0890895 M=0.362133)
+Dbvc ci bi 2SA1579U3_bcv
+.model 2SA1579U3_bcv D(IS=1e-30 N=1 BV=120 IBV=5e-05 NBV=1)
+Dbqf ei bi 2SA1579U3_qf
+.model 2SA1579U3_qf D(IS={3.43009e-12*exp(((TJ+273.15)/298.15-1)*1.12749/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} CJO=1e-18 TT=1.05258e-06)
+.ends 2SA1579U3
+
+* 2SA1774: PNP BJT, ROHM
+* Fitted to 8 table values and 5 curves of its datasheet (curves: median 4 %, worst 30 % RMS)
+.subckt 2SA1774 C B E params: TJ=25
+Rrb B bi 1.03642
+Vrc C ci 0
+Vre ei E 0
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SA1774_f
+.model 2SA1774_f D(IS={3.93816e-09*exp(((TJ+273.15)/298.15-1)*1.09853/(1.42284*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.10845)} N={1.42284*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SA1774_r
+.model 2SA1774_r D(IS={3.93816e-09*exp(((TJ+273.15)/298.15-1)*1.09853/(1.42284*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.10845)} N={1.42284*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SA1774_l
+.model 2SA1774_l D(IS={9.33301e-10*exp(((TJ+273.15)/298.15-1)*1.09853/(2.96952*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.01026)} N={2.96952*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*4e+06,0.379651))
+Bct ei ci I=(I(Vsf)-I(Vsr))*V(q)
+Bbe ei bi I=(I(Vsf)*1e-05+I(Vsl))-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*100
+Rcb ci bi 6e+08
+Bav bi ci I=(I(Vsf)-I(Vsr))*V(q)*pow(min(max(-V(jr),0)/60.2799,0.98),30.1339)/(1-pow(min(max(-V(jr),0)/60.2799,0.98),30.1339))
+Dbve ei bi 2SA1774_bev
+.model 2SA1774_bev D(IS=1e-30 N=1 BV=6 IBV=5e-05 NBV=1)
+Dbc ci bi 2SA1774_bc
+.model 2SA1774_bc D(IS=1e-30 CJO=4e-12 VJ=1 M=0)
+Dbvc ci bi 2SA1774_bcv
+.model 2SA1774_bcv D(IS=1e-30 N=1 BV=60.2799 IBV=5e-05 NBV=1)
+Dbqf ei bi 2SA1774_qf
+.model 2SA1774_qf D(IS={3.93816e-12*exp(((TJ+273.15)/298.15-1)*1.09853/(1.42284*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.10845)} N={1.42284*(TJ+273.15)/300.15} CJO=1e-18 TT=7.85072e-09)
+.ends 2SA1774
+
+* 2SA1774EB: PNP BJT, ROHM
+* Fitted to 8 table values and 4 curves of its datasheet (curves: median 3 %, worst 4 % RMS)
+.subckt 2SA1774EB C B E params: TJ=25
+Rrb B bi 3.69229
+Vrc C ci 0
+Vre ei E 0
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SA1774EB_f
+.model 2SA1774EB_f D(IS={7.29473e-09*exp(((TJ+273.15)/298.15-1)*1.08652/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SA1774EB_r
+.model 2SA1774EB_r D(IS={7.29473e-09*exp(((TJ+273.15)/298.15-1)*1.08652/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bct ei ci I=(I(Vsf)-I(Vsr))
+Bbe ei bi I=I(Vsf)*0.0046709-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*100
+Rcb ci bi 6e+08
+Bav bi ci I=(I(Vsf)-I(Vsr))*pow(min(max(-V(jr),0)/60.2799,0.98),27.9224)/(1-pow(min(max(-V(jr),0)/60.2799,0.98),27.9224))
+Dbve ei bi 2SA1774EB_bev
+.model 2SA1774EB_bev D(IS=1e-30 N=1 BV=6 IBV=5e-05 NBV=1)
+Dbc ci bi 2SA1774EB_bc
+.model 2SA1774EB_bc D(IS=1e-30 CJO=4e-12 VJ=1 M=0)
+Dbvc ci bi 2SA1774EB_bcv
+.model 2SA1774EB_bcv D(IS=1e-30 N=1 BV=60.2799 IBV=5e-05 NBV=1)
+Dbqf ei bi 2SA1774EB_qf
+.model 2SA1774EB_qf D(IS={7.29473e-12*exp(((TJ+273.15)/298.15-1)*1.08652/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} CJO=1e-18 TT=1.03401e-06)
+.ends 2SA1774EB
+
+* 2SA2018: PNP BJT, ROHM
+* Fitted to 8 table values and 15 curves of its datasheet (curves: median 8 %, worst 33 % RMS)
+.subckt 2SA2018 C B E params: TJ=25
+Rrb B bi 2.8924
+Rrc C ci 0.300804
+Rre ei E 0.063093
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SA2018_f
+.model 2SA2018_f D(IS={6.95208e-12*exp(((TJ+273.15)/298.15-1)*1.17389/(1.2311*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.43685)} N={1.2311*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SA2018_r
+.model 2SA2018_r D(IS={6.95208e-12*exp(((TJ+273.15)/298.15-1)*1.17389/(1.2311*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.43685)} N={1.2311*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SA2018_l
+.model 2SA2018_l D(IS={1.72409e-24*exp(((TJ+273.15)/298.15-1)*1.17389/(4*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,0.75)} N={4*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*2.63049*pow(((TJ+273.15)/298.15),0.830545),0.821236))
+Bct ei ci I=(I(Vsf)-I(Vsr))*V(q)
+Bbe ei bi I=(I(Vsf)*0.00283166+I(Vsl))*pow(((TJ+273.15)/298.15),-1.52304)-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*0.0261846*pow(((TJ+273.15)/298.15),-1.52304)
+Rcb ci bi 1.5e+08
+Bav bi ci I=(I(Vsf)-I(Vsr))*V(q)*pow(min(max(-V(jr),0)/15.2382,0.98),20.351)/(1-pow(min(max(-V(jr),0)/15.2382,0.98),20.351))
+Dbe ei bi 2SA2018_be
+.model 2SA2018_be D(IS=1e-30 CJO=2.91522e-11 VJ=20 M=0.01)
+Dbve ei bi 2SA2018_bev
+.model 2SA2018_bev D(IS=1e-30 N=1 BV=6 IBV=1e-05 NBV=1)
+Dbc ci bi 2SA2018_bc
+.model 2SA2018_bc D(IS=1e-30 CJO=6.52832e-12 VJ=20 M=0.01)
+Dbvc ci bi 2SA2018_bcv
+.model 2SA2018_bcv D(IS=1e-30 N=1 BV=15.2382 IBV=1e-05 NBV=1)
+Dbqf ei bi 2SA2018_qf
+.model 2SA2018_qf D(IS={6.95208e-15*exp(((TJ+273.15)/298.15-1)*1.17389/(1.2311*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.43685)} N={1.2311*(TJ+273.15)/300.15} CJO=1e-18 TT=4.85044e-07)
+.ends 2SA2018
+
+* 2SA2029: PNP BJT, ROHM
+* Fitted to 8 table values and 4 curves of its datasheet (curves: median 3 %, worst 4 % RMS)
+.subckt 2SA2029 C B E params: TJ=25
+Rrb B bi 3.69229
+Vrc C ci 0
+Vre ei E 0
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SA2029_f
+.model 2SA2029_f D(IS={7.29473e-09*exp(((TJ+273.15)/298.15-1)*1.08652/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SA2029_r
+.model 2SA2029_r D(IS={7.29473e-09*exp(((TJ+273.15)/298.15-1)*1.08652/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bct ei ci I=(I(Vsf)-I(Vsr))
+Bbe ei bi I=I(Vsf)*0.0046709-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*100
+Rcb ci bi 6e+08
+Bav bi ci I=(I(Vsf)-I(Vsr))*pow(min(max(-V(jr),0)/60.2799,0.98),27.9224)/(1-pow(min(max(-V(jr),0)/60.2799,0.98),27.9224))
+Dbve ei bi 2SA2029_bev
+.model 2SA2029_bev D(IS=1e-30 N=1 BV=6 IBV=5e-05 NBV=1)
+Dbc ci bi 2SA2029_bc
+.model 2SA2029_bc D(IS=1e-30 CJO=4e-12 VJ=1 M=0)
+Dbvc ci bi 2SA2029_bcv
+.model 2SA2029_bcv D(IS=1e-30 N=1 BV=60.2799 IBV=5e-05 NBV=1)
+Dbqf ei bi 2SA2029_qf
+.model 2SA2029_qf D(IS={7.29473e-12*exp(((TJ+273.15)/298.15-1)*1.08652/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} CJO=1e-18 TT=1.03401e-06)
+.ends 2SA2029
+
+* 2SA2030: PNP BJT, ROHM
+* Fitted to 8 table values and 15 curves of its datasheet (curves: median 8 %, worst 33 % RMS)
+.subckt 2SA2030 C B E params: TJ=25
+Rrb B bi 2.8924
+Rrc C ci 0.300804
+Rre ei E 0.063093
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SA2030_f
+.model 2SA2030_f D(IS={6.95208e-12*exp(((TJ+273.15)/298.15-1)*1.17389/(1.2311*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.43685)} N={1.2311*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SA2030_r
+.model 2SA2030_r D(IS={6.95208e-12*exp(((TJ+273.15)/298.15-1)*1.17389/(1.2311*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.43685)} N={1.2311*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SA2030_l
+.model 2SA2030_l D(IS={1.72409e-24*exp(((TJ+273.15)/298.15-1)*1.17389/(4*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,0.75)} N={4*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*2.63049*pow(((TJ+273.15)/298.15),0.830545),0.821236))
+Bct ei ci I=(I(Vsf)-I(Vsr))*V(q)
+Bbe ei bi I=(I(Vsf)*0.00283166+I(Vsl))*pow(((TJ+273.15)/298.15),-1.52304)-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*0.0261846*pow(((TJ+273.15)/298.15),-1.52304)
+Rcb ci bi 1.5e+08
+Bav bi ci I=(I(Vsf)-I(Vsr))*V(q)*pow(min(max(-V(jr),0)/15.2382,0.98),20.351)/(1-pow(min(max(-V(jr),0)/15.2382,0.98),20.351))
+Dbe ei bi 2SA2030_be
+.model 2SA2030_be D(IS=1e-30 CJO=2.91522e-11 VJ=20 M=0.01)
+Dbve ei bi 2SA2030_bev
+.model 2SA2030_bev D(IS=1e-30 N=1 BV=6 IBV=1e-05 NBV=1)
+Dbc ci bi 2SA2030_bc
+.model 2SA2030_bc D(IS=1e-30 CJO=6.52832e-12 VJ=20 M=0.01)
+Dbvc ci bi 2SA2030_bcv
+.model 2SA2030_bcv D(IS=1e-30 N=1 BV=15.2382 IBV=1e-05 NBV=1)
+Dbqf ei bi 2SA2030_qf
+.model 2SA2030_qf D(IS={6.95208e-15*exp(((TJ+273.15)/298.15-1)*1.17389/(1.2311*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.43685)} N={1.2311*(TJ+273.15)/300.15} CJO=1e-18 TT=4.85044e-07)
+.ends 2SA2030
+
+* 2SA2071P5: PNP BJT, ROHM
+* Fitted to 9 table values and 5 curves of its datasheet (curves: median 4 %, worst 9 % RMS)
+.subckt 2SA2071P5 C B E params: TJ=25
+Rrb B bi 1.54867
+Vrc C ci 0
+Vre ei E 0
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SA2071P5_f
+.model 2SA2071P5_f D(IS={8.42584e-12*exp(((TJ+273.15)/298.15-1)*1.14536/(1.12977*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.65541)} N={1.12977*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SA2071P5_r
+.model 2SA2071P5_r D(IS={8.42584e-12*exp(((TJ+273.15)/298.15-1)*1.14536/(1.12977*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.65541)} N={1.12977*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bct ei ci I=(I(Vsf)-I(Vsr))
+Bbe ei bi I=I(Vsf)*0.00512833-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*84.667-0.001*I(Vsr)
+Rcb ci bi 4e+07
+Dbve ei bi 2SA2071P5_bev
+.model 2SA2071P5_bev D(IS=1e-30 N=1 BV=6 IBV=0.0001 NBV=1)
+Dbc ci bi 2SA2071P5_bc
+.model 2SA2071P5_bc D(IS=1e-30 CJO=1.23488e-10 VJ=2.82898 M=0.60209)
+Dbvc ci bi 2SA2071P5_bcv
+.model 2SA2071P5_bcv D(IS=1e-30 N=1 BV=60 IBV=0.0001 NBV=1)
+Dbqf ei bi 2SA2071P5_qf
+.model 2SA2071P5_qf D(IS={8.42584e-15*exp(((TJ+273.15)/298.15-1)*1.14536/(1.12977*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.65541)} N={1.12977*(TJ+273.15)/300.15} CJO=1e-18 TT=8.69293e-07)
+Dbqr ci bi 2SA2071P5_qr
+.model 2SA2071P5_qr D(IS={8.42584e-15*exp(((TJ+273.15)/298.15-1)*1.14536/(1.12977*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.65541)} N={1.12977*(TJ+273.15)/300.15} CJO=1e-18 TT=0.0197515)
+.ends 2SA2071P5
+
+* 2SA2088U3: PNP BJT, ROHM
+* Base-emitter voltage: 0.7 V at the current of the table's hFE is assumed (a silicon junction's typical value)
+* Fitted to 8 table values and 14 curves of its datasheet (curves: median 4 %, worst 18 % RMS)
+.subckt 2SA2088U3 C B E params: TJ=25
+Vrb B bi 0
+Rrc C ci 0.841385
+Vre ei E 0
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SA2088U3_f
+.model 2SA2088U3_f D(IS=6.44887e-14 N=0.993337 TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SA2088U3_r
+.model 2SA2088U3_r D(IS=6.44887e-14 N=0.993337 TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SA2088U3_l
+.model 2SA2088U3_l D(IS=1.67458e-15 N=1.09267 TT=0)
+Vsl sl 0 0
+Bq q 0 V=max(1-V(jr)/4.77155,0.05)*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*9.50635*pow(((TJ+273.15)/298.15),1.08927)*pow(((0.1)*(ln(1+exp(min((0.7-V(jr))/(0.1),200)))+max((0.7-V(jr))/(0.1)-200,0)))/0.7,-0.328872),0.752571))
+Bct ei ci I=(I(Vsf)-I(Vsr))*V(q)
+Bbe ei bi I=(I(Vsf)*0.00271842+I(Vsl))*pow(((TJ+273.15)/298.15),-1.61083)-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*0.192992*pow(((TJ+273.15)/298.15),-1.61083)-0.001*I(Vsr)
+Dbve ei bi 2SA2088U3_bev
+.model 2SA2088U3_bev D(IS=1e-30 N=1 BV=6 IBV=0.0001 NBV=1)
+Dbc ci bi 2SA2088U3_bc
+.model 2SA2088U3_bc D(IS=1e-30 CJO=1.83441e-11 VJ=14.1722 M=1.15748)
+Dbvc ci bi 2SA2088U3_bcv
+.model 2SA2088U3_bcv D(IS=1e-30 N=1 BV=60 IBV=0.0001 NBV=1)
+Dbqf ei bi 2SA2088U3_qf
+.model 2SA2088U3_qf D(IS=6.44887e-17 N=0.993337 CJO=1e-18 TT=1.01503e-06)
+Dbqr ci bi 2SA2088U3_qr
+.model 2SA2088U3_qr D(IS=6.44887e-17 N=0.993337 CJO=1e-18 TT=0.1)
+.ends 2SA2088U3
+
+* 2SA2119K: PNP BJT, ROHM
+* Fitted to 8 table values and 15 curves of its datasheet (curves: median 8 %, worst 33 % RMS)
+.subckt 2SA2119K C B E params: TJ=25
+Rrb B bi 2.8924
+Rrc C ci 0.300804
+Rre ei E 0.063093
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SA2119K_f
+.model 2SA2119K_f D(IS={6.95208e-12*exp(((TJ+273.15)/298.15-1)*1.17389/(1.2311*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.43685)} N={1.2311*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SA2119K_r
+.model 2SA2119K_r D(IS={6.95208e-12*exp(((TJ+273.15)/298.15-1)*1.17389/(1.2311*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.43685)} N={1.2311*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SA2119K_l
+.model 2SA2119K_l D(IS={1.72409e-24*exp(((TJ+273.15)/298.15-1)*1.17389/(4*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,0.75)} N={4*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*2.63049*pow(((TJ+273.15)/298.15),0.830545),0.821236))
+Bct ei ci I=(I(Vsf)-I(Vsr))*V(q)
+Bbe ei bi I=(I(Vsf)*0.00283166+I(Vsl))*pow(((TJ+273.15)/298.15),-1.52304)-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*0.0261846*pow(((TJ+273.15)/298.15),-1.52304)
+Rcb ci bi 1.5e+08
+Bav bi ci I=(I(Vsf)-I(Vsr))*V(q)*pow(min(max(-V(jr),0)/15.2382,0.98),20.351)/(1-pow(min(max(-V(jr),0)/15.2382,0.98),20.351))
+Dbe ei bi 2SA2119K_be
+.model 2SA2119K_be D(IS=1e-30 CJO=2.91522e-11 VJ=20 M=0.01)
+Dbve ei bi 2SA2119K_bev
+.model 2SA2119K_bev D(IS=1e-30 N=1 BV=6 IBV=1e-05 NBV=1)
+Dbc ci bi 2SA2119K_bc
+.model 2SA2119K_bc D(IS=1e-30 CJO=6.52832e-12 VJ=20 M=0.01)
+Dbvc ci bi 2SA2119K_bcv
+.model 2SA2119K_bcv D(IS=1e-30 N=1 BV=15.2382 IBV=1e-05 NBV=1)
+Dbqf ei bi 2SA2119K_qf
+.model 2SA2119K_qf D(IS={6.95208e-15*exp(((TJ+273.15)/298.15-1)*1.17389/(1.2311*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.43685)} N={1.2311*(TJ+273.15)/300.15} CJO=1e-18 TT=4.85044e-07)
+.ends 2SA2119K
+
+* 2SAR293P5: PNP BJT, ROHM
+* Fitted to 9 table values and 18 curves of its datasheet (curves: median 7 %, worst 22 % RMS)
+.subckt 2SAR293P5 C B E params: TJ=25
+Rrb B bi 2.50068
+Vrc C ci 0
+Rre ei E 0.104138
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SAR293P5_f
+.model 2SAR293P5_f D(IS={1.97787e-13*exp(((TJ+273.15)/298.15-1)*1.21847/(0.96639*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.10434)} N={0.96639*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SAR293P5_r
+.model 2SAR293P5_r D(IS={1.97787e-13*exp(((TJ+273.15)/298.15-1)*1.21847/(0.96639*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.10434)} N={0.96639*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bq q 0 V=max(1-V(jr)/224.632,0.05)*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*20.4688*pow(((0.1)*(ln(1+exp(min((0.7-V(jr))/(0.1),200)))+max((0.7-V(jr))/(0.1)-200,0)))/0.7,-0.641108),0.551174))
+Bct ei ci I=(I(Vsf)-I(Vsr))*V(q)
+Bbe ei bi I=I(Vsf)*0.00195167-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*0.00224997-0.001*I(Vsr)
+Rcb ci bi 3e+08
+Dbve ei bi 2SAR293P5_bev
+.model 2SAR293P5_bev D(IS=1e-30 N=1 BV=6 IBV=1e-05 NBV=1)
+Dbc ci bi 2SAR293P5_bc
+.model 2SAR293P5_bc D(IS=1e-30 CJO=2.12781e-11 VJ=1.34484 M=0.521109)
+Dbvc ci bi 2SAR293P5_bcv
+.model 2SAR293P5_bcv D(IS=1e-30 N=1 BV=30.2382 IBV=1e-05 NBV=1)
+Dbqf ei bi 2SAR293P5_qf
+.model 2SAR293P5_qf D(IS={1.97787e-16*exp(((TJ+273.15)/298.15-1)*1.21847/(0.96639*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.10434)} N={0.96639*(TJ+273.15)/300.15} CJO=1e-18 TT=3.05485e-07)
+Dbqr ci bi 2SAR293P5_qr
+.model 2SAR293P5_qr D(IS={1.97787e-16*exp(((TJ+273.15)/298.15-1)*1.21847/(0.96639*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.10434)} N={0.96639*(TJ+273.15)/300.15} CJO=1e-18 TT=1.42931e-05)
+.ends 2SAR293P5
+
+* 2SAR372P5: PNP BJT, ROHM
+* Fitted to 8 table values and 18 curves of its datasheet (curves: median 7 %, worst 18 % RMS)
+.subckt 2SAR372P5 C B E params: TJ=25
+Rrb B bi 0.92209
+Vrc C ci 0
+Vre ei E 0
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SAR372P5_f
+.model 2SAR372P5_f D(IS={6.08706e-14*exp(((TJ+273.15)/298.15-1)*1.1488/(0.95*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.15789)} N={0.95*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SAR372P5_r
+.model 2SAR372P5_r D(IS={6.08706e-14*exp(((TJ+273.15)/298.15-1)*1.1488/(0.95*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.15789)} N={0.95*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*10.517*pow(((TJ+273.15)/298.15),7.38936)*pow(((0.1)*(ln(1+exp(min((0.7-V(jr))/(0.1),200)))+max((0.7-V(jr))/(0.1)-200,0)))/0.7,-1.16664),0.528468))
+Bct ei ci I=(I(Vsf)-I(Vsr))*V(q)
+Bbe ei bi I=I(Vsf)*0.00625812*pow(((TJ+273.15)/298.15),-1.9648)-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*0.231807*pow(((TJ+273.15)/298.15),-1.9648)
+Rcb ci bi 1e+08
+Dbve ei bi 2SAR372P5_bev
+.model 2SAR372P5_bev D(IS=1e-30 N=1 BV=6 IBV=0.0001 NBV=1)
+Dbc ci bi 2SAR372P5_bc
+.model 2SAR372P5_bc D(IS=1e-30 CJO=2.5e-11 VJ=1 M=0)
+Dbvc ci bi 2SAR372P5_bcv
+.model 2SAR372P5_bcv D(IS=1e-30 N=1 BV=120 IBV=0.0001 NBV=1)
+Dbqf ei bi 2SAR372P5_qf
+.model 2SAR372P5_qf D(IS={6.08706e-17*exp(((TJ+273.15)/298.15-1)*1.1488/(0.95*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.15789)} N={0.95*(TJ+273.15)/300.15} CJO=1e-18 TT=5.02155e-07)
+.ends 2SAR372P5
+
+* 2SAR375P5: PNP BJT, ROHM
+* Fitted to 8 table values and 22 curves of its datasheet (curves: median 12 %, worst 24 % RMS)
+.subckt 2SAR375P5 C B E params: TJ=25
+Rrb B bi 0.755901
+Vrc C ci 0
+Rre ei E 0.00790868
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SAR375P5_f
+.model 2SAR375P5_f D(IS={4.72683e-13*exp(((TJ+273.15)/298.15-1)*1.1565/(1.01713*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.94949)} N={1.01713*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SAR375P5_r
+.model 2SAR375P5_r D(IS={4.72683e-13*exp(((TJ+273.15)/298.15-1)*1.1565/(1.01713*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.94949)} N={1.01713*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SAR375P5_l
+.model 2SAR375P5_l D(IS={5.61205e-14*exp(((TJ+273.15)/298.15-1)*1.1565/(1.14762*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.61412)} N={1.14762*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=max(1-V(jr)/12.4555,0.05)*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*6.84324*pow(((TJ+273.15)/298.15),1.62854)*pow(((0.1)*(ln(1+exp(min((0.7-V(jr))/(0.1),200)))+max((0.7-V(jr))/(0.1)-200,0)))/0.7,-0.252372),0.703923))
+Bct ei ci I=(I(Vsf)-I(Vsr))*V(q)
+Bbe ei bi I=(I(Vsf)*1e-05+I(Vsl))*pow(((TJ+273.15)/298.15),-2.14414)-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*0.168761*pow(((TJ+273.15)/298.15),-2.14414)
+Rcb ci bi 1e+08
+Dbve ei bi 2SAR375P5_bev
+.model 2SAR375P5_bev D(IS=1e-30 N=1 BV=6 IBV=0.0001 NBV=1)
+Dbc ci bi 2SAR375P5_bc
+.model 2SAR375P5_bc D(IS=1e-30 CJO=2.5e-11 VJ=1 M=0)
+Dbvc ci bi 2SAR375P5_bcv
+.model 2SAR375P5_bcv D(IS=1e-30 N=1 BV=120 IBV=0.0001 NBV=1)
+Dbqf ei bi 2SAR375P5_qf
+.model 2SAR375P5_qf D(IS={4.72683e-16*exp(((TJ+273.15)/298.15-1)*1.1565/(1.01713*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.94949)} N={1.01713*(TJ+273.15)/300.15} CJO=1e-18 TT=5.70927e-07)
+.ends 2SAR375P5
+
+* 2SAR502EB: PNP BJT, ROHM
+* Fitted to 8 table values and 10 curves of its datasheet (curves: median 3 %, worst 14 % RMS)
+.subckt 2SAR502EB C B E params: TJ=25
+Rrb B bi 2.99995
+Vrc C ci 0
+Vre ei E 0
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SAR502EB_f
+.model 2SAR502EB_f D(IS={2.12378e-11*exp(((TJ+273.15)/298.15-1)*1.16344/(1.38774*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.16179)} N={1.38774*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SAR502EB_r
+.model 2SAR502EB_r D(IS={2.12378e-11*exp(((TJ+273.15)/298.15-1)*1.16344/(1.38774*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.16179)} N={1.38774*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*6.24516*pow(((TJ+273.15)/298.15),1.10285),0.713129))
+Bct ei ci I=(I(Vsf)-I(Vsr))*V(q)
+Bbe ei bi I=I(Vsf)*0.00210801*pow(((TJ+273.15)/298.15),-1.29741)-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*1.76982*pow(((TJ+273.15)/298.15),-1.29741)
+Rcb ci bi 1.25e+08
+Dbve ei bi 2SAR502EB_bev
+.model 2SAR502EB_bev D(IS=1e-30 N=1 BV=6 IBV=0.0001 NBV=1)
+Dbc ci bi 2SAR502EB_bc
+.model 2SAR502EB_bc D(IS=1e-30 CJO=4e-12 VJ=1 M=0)
+Dbvc ci bi 2SAR502EB_bcv
+.model 2SAR502EB_bcv D(IS=1e-30 N=1 BV=30 IBV=0.0001 NBV=1)
+Dbqf ei bi 2SAR502EB_qf
+.model 2SAR502EB_qf D(IS={2.12378e-14*exp(((TJ+273.15)/298.15-1)*1.16344/(1.38774*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.16179)} N={1.38774*(TJ+273.15)/300.15} CJO=1e-18 TT=1.96658e-07)
+.ends 2SAR502EB
+
+* 2SAR502U3: PNP BJT, ROHM
+* Fitted to 8 table values and 6 curves of its datasheet (curves: median 1 %, worst 8 % RMS)
+.subckt 2SAR502U3 C B E params: TJ=25
+Rrb B bi 3.71518
+Vrc C ci 0
+Vre ei E 0
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SAR502U3_f
+.model 2SAR502U3_f D(IS={3.20964e-11*exp(((TJ+273.15)/298.15-1)*1.15288/(1.41361*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.12223)} N={1.41361*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SAR502U3_r
+.model 2SAR502U3_r D(IS={3.20964e-11*exp(((TJ+273.15)/298.15-1)*1.15288/(1.41361*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.12223)} N={1.41361*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*8.10431,0.599388))
+Bct ei ci I=(I(Vsf)-I(Vsr))*V(q)
+Bbe ei bi I=I(Vsf)*0.00208693-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*1.67553
+Rcb ci bi 1.25e+08
+Dbve ei bi 2SAR502U3_bev
+.model 2SAR502U3_bev D(IS=1e-30 N=1 BV=6 IBV=0.0001 NBV=1)
+Dbc ci bi 2SAR502U3_bc
+.model 2SAR502U3_bc D(IS=1e-30 CJO=4e-12 VJ=1 M=0)
+Dbvc ci bi 2SAR502U3_bcv
+.model 2SAR502U3_bcv D(IS=1e-30 N=1 BV=30 IBV=0.0001 NBV=1)
+Dbqf ei bi 2SAR502U3_qf
+.model 2SAR502U3_qf D(IS={3.20964e-14*exp(((TJ+273.15)/298.15-1)*1.15288/(1.41361*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.12223)} N={1.41361*(TJ+273.15)/300.15} CJO=1e-18 TT=1.96827e-07)
+.ends 2SAR502U3
+
+* 2SAR502UB: PNP BJT, ROHM
+* Fitted to 8 table values and 10 curves of its datasheet (curves: median 3 %, worst 14 % RMS)
+.subckt 2SAR502UB C B E params: TJ=25
+Rrb B bi 2.99995
+Vrc C ci 0
+Vre ei E 0
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SAR502UB_f
+.model 2SAR502UB_f D(IS={2.12378e-11*exp(((TJ+273.15)/298.15-1)*1.16344/(1.38774*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.16179)} N={1.38774*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SAR502UB_r
+.model 2SAR502UB_r D(IS={2.12378e-11*exp(((TJ+273.15)/298.15-1)*1.16344/(1.38774*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.16179)} N={1.38774*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*6.24516*pow(((TJ+273.15)/298.15),1.10285),0.713129))
+Bct ei ci I=(I(Vsf)-I(Vsr))*V(q)
+Bbe ei bi I=I(Vsf)*0.00210801*pow(((TJ+273.15)/298.15),-1.29741)-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*1.76982*pow(((TJ+273.15)/298.15),-1.29741)
+Rcb ci bi 1.25e+08
+Dbve ei bi 2SAR502UB_bev
+.model 2SAR502UB_bev D(IS=1e-30 N=1 BV=6 IBV=0.0001 NBV=1)
+Dbc ci bi 2SAR502UB_bc
+.model 2SAR502UB_bc D(IS=1e-30 CJO=4e-12 VJ=1 M=0)
+Dbvc ci bi 2SAR502UB_bcv
+.model 2SAR502UB_bcv D(IS=1e-30 N=1 BV=30 IBV=0.0001 NBV=1)
+Dbqf ei bi 2SAR502UB_qf
+.model 2SAR502UB_qf D(IS={2.12378e-14*exp(((TJ+273.15)/298.15-1)*1.16344/(1.38774*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.16179)} N={1.38774*(TJ+273.15)/300.15} CJO=1e-18 TT=1.96658e-07)
+.ends 2SAR502UB
+
+* 2SAR512P5: PNP BJT, ROHM
+* Fitted to 9 table values and 14 curves of its datasheet (curves: median 6 %, worst 11 % RMS)
+.subckt 2SAR512P5 C B E params: TJ=25
+Rrb B bi 1.76464
+Vrc C ci 0
+Rre ei E 0.0640265
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SAR512P5_f
+.model 2SAR512P5_f D(IS={4.61883e-13*exp(((TJ+273.15)/298.15-1)*1.14271/(1.04922*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.85927)} N={1.04922*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SAR512P5_r
+.model 2SAR512P5_r D(IS={4.61883e-13*exp(((TJ+273.15)/298.15-1)*1.14271/(1.04922*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.85927)} N={1.04922*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*0.976014*pow(((TJ+273.15)/298.15),1.06915),0.85))
+Bct ei ci I=(I(Vsf)-I(Vsr))*V(q)
+Bbe ei bi I=I(Vsf)*0.00328417*pow(((TJ+273.15)/298.15),-1.78083)-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*8.78559*pow(((TJ+273.15)/298.15),-1.78083)-0.001*I(Vsr)
+Rcb ci bi 3e+07
+Dbve ei bi 2SAR512P5_bev
+.model 2SAR512P5_bev D(IS=1e-30 N=1 BV=6 IBV=0.0001 NBV=1)
+Dbc ci bi 2SAR512P5_bc
+.model 2SAR512P5_bc D(IS=1e-30 CJO=1.5e-11 VJ=1 M=0)
+Dbvc ci bi 2SAR512P5_bcv
+.model 2SAR512P5_bcv D(IS=1e-30 N=1 BV=30.2382 IBV=0.0001 NBV=1)
+Dbqf ei bi 2SAR512P5_qf
+.model 2SAR512P5_qf D(IS={4.61883e-16*exp(((TJ+273.15)/298.15-1)*1.14271/(1.04922*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.85927)} N={1.04922*(TJ+273.15)/300.15} CJO=1e-18 TT=3.35616e-07)
+Dbqr ci bi 2SAR512P5_qr
+.model 2SAR512P5_qr D(IS={4.61883e-16*exp(((TJ+273.15)/298.15-1)*1.14271/(1.04922*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.85927)} N={1.04922*(TJ+273.15)/300.15} CJO=1e-18 TT=0.00234205)
+.ends 2SAR512P5
+
+* 2SAR513P5: PNP BJT, ROHM
+* Fitted to 9 table values and 12 curves of its datasheet (curves: median 5 %, worst 10 % RMS)
+.subckt 2SAR513P5 C B E params: TJ=25
+Rrb B bi 3.00613
+Vrc C ci 0
+Rre ei E 0.040934
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SAR513P5_f
+.model 2SAR513P5_f D(IS={3.94149e-13*exp(((TJ+273.15)/298.15-1)*1.15402/(1.04047*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.88332)} N={1.04047*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SAR513P5_r
+.model 2SAR513P5_r D(IS={3.94149e-13*exp(((TJ+273.15)/298.15-1)*1.15402/(1.04047*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.88332)} N={1.04047*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SAR513P5_l
+.model 2SAR513P5_l D(IS={3.0668e-15*exp(((TJ+273.15)/298.15-1)*1.15402/(1.10013*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.72694)} N={1.10013*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*1.96199*pow(((TJ+273.15)/298.15),1.38828),0.85))
+Bct ei ci I=(I(Vsf)-I(Vsr))*V(q)
+Bbe ei bi I=(I(Vsf)*0.00177477+I(Vsl))*pow(((TJ+273.15)/298.15),-1.93351)-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*19.6036*pow(((TJ+273.15)/298.15),-1.93351)-0.001*I(Vsr)
+Rcb ci bi 5e+07
+Dbve ei bi 2SAR513P5_bev
+.model 2SAR513P5_bev D(IS=1e-30 N=1 BV=6 IBV=0.0001 NBV=1)
+Dbc ci bi 2SAR513P5_bc
+.model 2SAR513P5_bc D(IS=1e-30 CJO=1.2e-11 VJ=1 M=0)
+Dbvc ci bi 2SAR513P5_bcv
+.model 2SAR513P5_bcv D(IS=1e-30 N=1 BV=50.2382 IBV=0.0001 NBV=1)
+Dbqf ei bi 2SAR513P5_qf
+.model 2SAR513P5_qf D(IS={3.94149e-16*exp(((TJ+273.15)/298.15-1)*1.15402/(1.04047*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.88332)} N={1.04047*(TJ+273.15)/300.15} CJO=1e-18 TT=2.79324e-07)
+Dbqr ci bi 2SAR513P5_qr
+.model 2SAR513P5_qr D(IS={3.94149e-16*exp(((TJ+273.15)/298.15-1)*1.15402/(1.04047*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.88332)} N={1.04047*(TJ+273.15)/300.15} CJO=1e-18 TT=0.0077281)
+.ends 2SAR513P5
+
+* 2SAR514P5: PNP BJT, ROHM
+* Fitted to 9 table values and 8 curves of its datasheet (curves: median 7 %, worst 19 % RMS)
+.subckt 2SAR514P5 C B E params: TJ=25
+Rrb B bi 3.45962
+Vrc C ci 0
+Rre ei E 0.124628
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SAR514P5_f
+.model 2SAR514P5_f D(IS={1.19952e-13*exp(((TJ+273.15)/298.15-1)*1.14922/(0.994874*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.01546)} N={0.994874*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SAR514P5_r
+.model 2SAR514P5_r D(IS={1.19952e-13*exp(((TJ+273.15)/298.15-1)*1.14922/(0.994874*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.01546)} N={0.994874*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bct ei ci I=(I(Vsf)-I(Vsr))
+Bbe ei bi I=I(Vsf)*0.00392174-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*23.5624-0.001*I(Vsr)
+Rcb ci bi 8e+07
+Dbve ei bi 2SAR514P5_bev
+.model 2SAR514P5_bev D(IS=1e-30 N=1 BV=6 IBV=0.0001 NBV=1)
+Dbc ci bi 2SAR514P5_bc
+.model 2SAR514P5_bc D(IS=1e-30 CJO=1e-11 VJ=1 M=0)
+Dbvc ci bi 2SAR514P5_bcv
+.model 2SAR514P5_bcv D(IS=1e-30 N=1 BV=80.2382 IBV=0.0001 NBV=1)
+Dbqf ei bi 2SAR514P5_qf
+.model 2SAR514P5_qf D(IS={1.19952e-16*exp(((TJ+273.15)/298.15-1)*1.14922/(0.994874*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.01546)} N={0.994874*(TJ+273.15)/300.15} CJO=1e-18 TT=4.163e-07)
+Dbqr ci bi 2SAR514P5_qr
+.model 2SAR514P5_qr D(IS={1.19952e-16*exp(((TJ+273.15)/298.15-1)*1.14922/(0.994874*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.01546)} N={0.994874*(TJ+273.15)/300.15} CJO=1e-18 TT=0.012637)
+.ends 2SAR514P5
+
+* 2SAR522EB: PNP BJT, ROHM
+* Fitted to 8 table values and 21 curves of its datasheet (curves: median 3 %, worst 24 % RMS)
+.subckt 2SAR522EB C B E params: TJ=25
+Rrb B bi 2.63302
+Rrc C ci 0.501905
+Rre ei E 0.322038
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SAR522EB_f
+.model 2SAR522EB_f D(IS={3.24555e-14*exp(((TJ+273.15)/298.15-1)*1.12086/(1.03448*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.9)} N={1.03448*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SAR522EB_r
+.model 2SAR522EB_r D(IS={3.24555e-14*exp(((TJ+273.15)/298.15-1)*1.12086/(1.03448*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.9)} N={1.03448*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bq q 0 V=max(1-V(jr)/79.3029,0.05)*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*15.4466*pow(((TJ+273.15)/298.15),1.17817)*pow(((0.1)*(ln(1+exp(min((0.7-V(jr))/(0.1),200)))+max((0.7-V(jr))/(0.1)-200,0)))/0.7,-0.36078),0.52445))
+Bct ei ci I=(I(Vsf)-I(Vsr))*V(q)
+Bbe ei bi I=I(Vsf)*0.00616586*pow(((TJ+273.15)/298.15),-1.62571)-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*0.0485142*pow(((TJ+273.15)/298.15),-1.62571)
+Rcb ci bi 2e+08
+Bav bi ci I=(I(Vsf)-I(Vsr))*V(q)*pow(min(max(-V(jr),0)/20.2799,0.98),115.252)/(1-pow(min(max(-V(jr),0)/20.2799,0.98),115.252))
+Dbe ei bi 2SAR522EB_be
+.model 2SAR522EB_be D(IS=1e-30 CJO=1.31713e-11 VJ=0.989147 M=0.393396)
+Dbve ei bi 2SAR522EB_bev
+.model 2SAR522EB_bev D(IS=1e-30 N=1 BV=5 IBV=5e-05 NBV=1)
+Dbc ci bi 2SAR522EB_bc
+.model 2SAR522EB_bc D(IS=1e-30 CJO=1.10289e-11 VJ=1.00664 M=0.54115)
+Dbvc ci bi 2SAR522EB_bcv
+.model 2SAR522EB_bcv D(IS=1e-30 N=1 BV=20.2799 IBV=5e-05 NBV=1)
+Dbqf ei bi 2SAR522EB_qf
+.model 2SAR522EB_qf D(IS={3.24555e-17*exp(((TJ+273.15)/298.15-1)*1.12086/(1.03448*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.9)} N={1.03448*(TJ+273.15)/300.15} CJO=1e-18 TT=4.24173e-07)
+.ends 2SAR522EB
+
+* 2SAR522M: PNP BJT, ROHM
+* Fitted to 8 table values and 21 curves of its datasheet (curves: median 3 %, worst 24 % RMS)
+.subckt 2SAR522M C B E params: TJ=25
+Rrb B bi 2.63302
+Rrc C ci 0.501905
+Rre ei E 0.322038
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SAR522M_f
+.model 2SAR522M_f D(IS={3.24555e-14*exp(((TJ+273.15)/298.15-1)*1.12086/(1.03448*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.9)} N={1.03448*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SAR522M_r
+.model 2SAR522M_r D(IS={3.24555e-14*exp(((TJ+273.15)/298.15-1)*1.12086/(1.03448*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.9)} N={1.03448*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bq q 0 V=max(1-V(jr)/79.3029,0.05)*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*15.4466*pow(((TJ+273.15)/298.15),1.17817)*pow(((0.1)*(ln(1+exp(min((0.7-V(jr))/(0.1),200)))+max((0.7-V(jr))/(0.1)-200,0)))/0.7,-0.36078),0.52445))
+Bct ei ci I=(I(Vsf)-I(Vsr))*V(q)
+Bbe ei bi I=I(Vsf)*0.00616586*pow(((TJ+273.15)/298.15),-1.62571)-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*0.0485142*pow(((TJ+273.15)/298.15),-1.62571)
+Rcb ci bi 2e+08
+Bav bi ci I=(I(Vsf)-I(Vsr))*V(q)*pow(min(max(-V(jr),0)/20.2799,0.98),115.252)/(1-pow(min(max(-V(jr),0)/20.2799,0.98),115.252))
+Dbe ei bi 2SAR522M_be
+.model 2SAR522M_be D(IS=1e-30 CJO=1.31713e-11 VJ=0.989147 M=0.393396)
+Dbve ei bi 2SAR522M_bev
+.model 2SAR522M_bev D(IS=1e-30 N=1 BV=5 IBV=5e-05 NBV=1)
+Dbc ci bi 2SAR522M_bc
+.model 2SAR522M_bc D(IS=1e-30 CJO=1.10289e-11 VJ=1.00664 M=0.54115)
+Dbvc ci bi 2SAR522M_bcv
+.model 2SAR522M_bcv D(IS=1e-30 N=1 BV=20.2799 IBV=5e-05 NBV=1)
+Dbqf ei bi 2SAR522M_qf
+.model 2SAR522M_qf D(IS={3.24555e-17*exp(((TJ+273.15)/298.15-1)*1.12086/(1.03448*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.9)} N={1.03448*(TJ+273.15)/300.15} CJO=1e-18 TT=4.24173e-07)
+.ends 2SAR522M
+
+* 2SAR522UB: PNP BJT, ROHM
+* Fitted to 8 table values and 21 curves of its datasheet (curves: median 3 %, worst 24 % RMS)
+.subckt 2SAR522UB C B E params: TJ=25
+Rrb B bi 2.63302
+Rrc C ci 0.501905
+Rre ei E 0.322038
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SAR522UB_f
+.model 2SAR522UB_f D(IS={3.24555e-14*exp(((TJ+273.15)/298.15-1)*1.12086/(1.03448*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.9)} N={1.03448*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SAR522UB_r
+.model 2SAR522UB_r D(IS={3.24555e-14*exp(((TJ+273.15)/298.15-1)*1.12086/(1.03448*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.9)} N={1.03448*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bq q 0 V=max(1-V(jr)/79.3029,0.05)*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*15.4466*pow(((TJ+273.15)/298.15),1.17817)*pow(((0.1)*(ln(1+exp(min((0.7-V(jr))/(0.1),200)))+max((0.7-V(jr))/(0.1)-200,0)))/0.7,-0.36078),0.52445))
+Bct ei ci I=(I(Vsf)-I(Vsr))*V(q)
+Bbe ei bi I=I(Vsf)*0.00616586*pow(((TJ+273.15)/298.15),-1.62571)-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*0.0485142*pow(((TJ+273.15)/298.15),-1.62571)
+Rcb ci bi 2e+08
+Bav bi ci I=(I(Vsf)-I(Vsr))*V(q)*pow(min(max(-V(jr),0)/20.2799,0.98),115.252)/(1-pow(min(max(-V(jr),0)/20.2799,0.98),115.252))
+Dbe ei bi 2SAR522UB_be
+.model 2SAR522UB_be D(IS=1e-30 CJO=1.31713e-11 VJ=0.989147 M=0.393396)
+Dbve ei bi 2SAR522UB_bev
+.model 2SAR522UB_bev D(IS=1e-30 N=1 BV=5 IBV=5e-05 NBV=1)
+Dbc ci bi 2SAR522UB_bc
+.model 2SAR522UB_bc D(IS=1e-30 CJO=1.10289e-11 VJ=1.00664 M=0.54115)
+Dbvc ci bi 2SAR522UB_bcv
+.model 2SAR522UB_bcv D(IS=1e-30 N=1 BV=20.2799 IBV=5e-05 NBV=1)
+Dbqf ei bi 2SAR522UB_qf
+.model 2SAR522UB_qf D(IS={3.24555e-17*exp(((TJ+273.15)/298.15-1)*1.12086/(1.03448*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.9)} N={1.03448*(TJ+273.15)/300.15} CJO=1e-18 TT=4.24173e-07)
+.ends 2SAR522UB
+
+* 2SAR523EB: PNP BJT, ROHM
+* Fitted to 8 table values and 7 curves of its datasheet (curves: median 7 %, worst 22 % RMS)
+.subckt 2SAR523EB C B E params: TJ=25
+Rrb B bi 14.0778
+Vrc C ci 0
+Rre ei E 0.603511
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SAR523EB_f
+.model 2SAR523EB_f D(IS={3.7335e-14*exp(((TJ+273.15)/298.15-1)*1.13083/(1.03486*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.89896)} N={1.03486*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SAR523EB_r
+.model 2SAR523EB_r D(IS={3.7335e-14*exp(((TJ+273.15)/298.15-1)*1.13083/(1.03486*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.89896)} N={1.03486*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bct ei ci I=(I(Vsf)-I(Vsr))
+Bbe ei bi I=I(Vsf)*0.00295188-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*7.03486
+Rcb ci bi 5e+08
+Dbve ei bi 2SAR523EB_bev
+.model 2SAR523EB_bev D(IS=1e-30 N=1 BV=5 IBV=5e-05 NBV=1)
+Dbc ci bi 2SAR523EB_bc
+.model 2SAR523EB_bc D(IS=1e-30 CJO=2.17394e-11 VJ=0.0500294 M=0.450267)
+Dbvc ci bi 2SAR523EB_bcv
+.model 2SAR523EB_bcv D(IS=1e-30 N=1 BV=50.2799 IBV=5e-05 NBV=1)
+Dbqf ei bi 2SAR523EB_qf
+.model 2SAR523EB_qf D(IS={3.7335e-17*exp(((TJ+273.15)/298.15-1)*1.13083/(1.03486*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.89896)} N={1.03486*(TJ+273.15)/300.15} CJO=1e-18 TT=5.23782e-07)
+.ends 2SAR523EB
+
+* 2SAR523M: PNP BJT, ROHM
+* Fitted to 8 table values and 7 curves of its datasheet (curves: median 7 %, worst 22 % RMS)
+.subckt 2SAR523M C B E params: TJ=25
+Rrb B bi 14.0778
+Vrc C ci 0
+Rre ei E 0.603511
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SAR523M_f
+.model 2SAR523M_f D(IS={3.7335e-14*exp(((TJ+273.15)/298.15-1)*1.13083/(1.03486*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.89896)} N={1.03486*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SAR523M_r
+.model 2SAR523M_r D(IS={3.7335e-14*exp(((TJ+273.15)/298.15-1)*1.13083/(1.03486*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.89896)} N={1.03486*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bct ei ci I=(I(Vsf)-I(Vsr))
+Bbe ei bi I=I(Vsf)*0.00295188-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*7.03486
+Rcb ci bi 5e+08
+Dbve ei bi 2SAR523M_bev
+.model 2SAR523M_bev D(IS=1e-30 N=1 BV=5 IBV=5e-05 NBV=1)
+Dbc ci bi 2SAR523M_bc
+.model 2SAR523M_bc D(IS=1e-30 CJO=2.17394e-11 VJ=0.0500294 M=0.450267)
+Dbvc ci bi 2SAR523M_bcv
+.model 2SAR523M_bcv D(IS=1e-30 N=1 BV=50.2799 IBV=5e-05 NBV=1)
+Dbqf ei bi 2SAR523M_qf
+.model 2SAR523M_qf D(IS={3.7335e-17*exp(((TJ+273.15)/298.15-1)*1.13083/(1.03486*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.89896)} N={1.03486*(TJ+273.15)/300.15} CJO=1e-18 TT=5.23782e-07)
+.ends 2SAR523M
+
+* 2SAR523UB: PNP BJT, ROHM
+* Fitted to 8 table values and 7 curves of its datasheet (curves: median 7 %, worst 22 % RMS)
+.subckt 2SAR523UB C B E params: TJ=25
+Rrb B bi 14.0778
+Vrc C ci 0
+Rre ei E 0.603511
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SAR523UB_f
+.model 2SAR523UB_f D(IS={3.7335e-14*exp(((TJ+273.15)/298.15-1)*1.13083/(1.03486*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.89896)} N={1.03486*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SAR523UB_r
+.model 2SAR523UB_r D(IS={3.7335e-14*exp(((TJ+273.15)/298.15-1)*1.13083/(1.03486*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.89896)} N={1.03486*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bct ei ci I=(I(Vsf)-I(Vsr))
+Bbe ei bi I=I(Vsf)*0.00295188-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*7.03486
+Rcb ci bi 5e+08
+Dbve ei bi 2SAR523UB_bev
+.model 2SAR523UB_bev D(IS=1e-30 N=1 BV=5 IBV=5e-05 NBV=1)
+Dbc ci bi 2SAR523UB_bc
+.model 2SAR523UB_bc D(IS=1e-30 CJO=2.17394e-11 VJ=0.0500294 M=0.450267)
+Dbvc ci bi 2SAR523UB_bcv
+.model 2SAR523UB_bcv D(IS=1e-30 N=1 BV=50.2799 IBV=5e-05 NBV=1)
+Dbqf ei bi 2SAR523UB_qf
+.model 2SAR523UB_qf D(IS={3.7335e-17*exp(((TJ+273.15)/298.15-1)*1.13083/(1.03486*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.89896)} N={1.03486*(TJ+273.15)/300.15} CJO=1e-18 TT=5.23782e-07)
+.ends 2SAR523UB
+
+* 2SAR533P5: PNP BJT, ROHM
+* Fitted to 9 table values and 11 curves of its datasheet (curves: median 6 %, worst 13 % RMS)
+.subckt 2SAR533P5 C B E params: TJ=25
+Rrb B bi 8.86536
+Rrc C ci 0.0686499
+Vre ei E 0
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SAR533P5_f
+.model 2SAR533P5_f D(IS={5.41651e-13*exp(((TJ+273.15)/298.15-1)*1.1734/(1.02698*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.92117)} N={1.02698*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SAR533P5_r
+.model 2SAR533P5_r D(IS={5.41651e-13*exp(((TJ+273.15)/298.15-1)*1.1734/(1.02698*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.92117)} N={1.02698*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bq q 0 V=max(1-V(jr)/44.9598,0.05)*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*2.76447*pow(((0.1)*(ln(1+exp(min((0.7-V(jr))/(0.1),200)))+max((0.7-V(jr))/(0.1)-200,0)))/0.7,-0.740019),0.604494))
+Bct ei ci I=(I(Vsf)-I(Vsr))*V(q)
+Bbe ei bi I=I(Vsf)*0.00394259-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*0.0570158-0.001*I(Vsr)
+Rcb ci bi 5e+07
+Dbve ei bi 2SAR533P5_bev
+.model 2SAR533P5_bev D(IS=1e-30 N=1 BV=6 IBV=0.0001 NBV=1)
+Dbc ci bi 2SAR533P5_bc
+.model 2SAR533P5_bc D(IS=1e-30 CJO=2.4e-11 VJ=1 M=0)
+Dbvc ci bi 2SAR533P5_bcv
+.model 2SAR533P5_bcv D(IS=1e-30 N=1 BV=50.2382 IBV=0.0001 NBV=1)
+Dbqf ei bi 2SAR533P5_qf
+.model 2SAR533P5_qf D(IS={5.41651e-16*exp(((TJ+273.15)/298.15-1)*1.1734/(1.02698*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.92117)} N={1.02698*(TJ+273.15)/300.15} CJO=1e-18 TT=5.77521e-07)
+Dbqr ci bi 2SAR533P5_qr
+.model 2SAR533P5_qr D(IS={5.41651e-16*exp(((TJ+273.15)/298.15-1)*1.1734/(1.02698*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.92117)} N={1.02698*(TJ+273.15)/300.15} CJO=1e-18 TT=0.000260802)
+.ends 2SAR533P5
+
+* 2SAR542F3: PNP BJT, ROHM
+* Fitted to 9 table values and 15 curves of its datasheet (curves: median 7 %, worst 21 % RMS)
+.subckt 2SAR542F3 C B E params: TJ=25
+Rrb B bi 3.39239
+Vrc C ci 0
+Rre ei E 0.0124278
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SAR542F3_f
+.model 2SAR542F3_f D(IS={1.47258e-12*exp(((TJ+273.15)/298.15-1)*1.15694/(1.03869*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.88826)} N={1.03869*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SAR542F3_r
+.model 2SAR542F3_r D(IS={1.47258e-12*exp(((TJ+273.15)/298.15-1)*1.15694/(1.03869*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.88826)} N={1.03869*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SAR542F3_l
+.model 2SAR542F3_l D(IS={1.75454e-24*exp(((TJ+273.15)/298.15-1)*1.15694/(4*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,0.75)} N={4*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*0.226796*pow(((TJ+273.15)/298.15),3.25848),0.85))
+Bct ei ci I=(I(Vsf)-I(Vsr))*V(q)
+Bbe ei bi I=(I(Vsf)*0.00324531+I(Vsl))*pow(((TJ+273.15)/298.15),-2.0564)-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*0.655655*pow(((TJ+273.15)/298.15),-2.0564)-0.001*I(Vsr)
+Rcb ci bi 3e+08
+Dbve ei bi 2SAR542F3_bev
+.model 2SAR542F3_bev D(IS=1e-30 N=1 BV=6 IBV=0.0001 NBV=1)
+Dbc ci bi 2SAR542F3_bc
+.model 2SAR542F3_bc D(IS=1e-30 CJO=4e-11 VJ=1 M=0)
+Dbvc ci bi 2SAR542F3_bcv
+.model 2SAR542F3_bcv D(IS=1e-30 N=1 BV=30.2978 IBV=0.0001 NBV=1)
+Dbqf ei bi 2SAR542F3_qf
+.model 2SAR542F3_qf D(IS={1.47258e-15*exp(((TJ+273.15)/298.15-1)*1.15694/(1.03869*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.88826)} N={1.03869*(TJ+273.15)/300.15} CJO=1e-18 TT=6.45267e-07)
+Dbqr ci bi 2SAR542F3_qr
+.model 2SAR542F3_qr D(IS={1.47258e-15*exp(((TJ+273.15)/298.15-1)*1.15694/(1.03869*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.88826)} N={1.03869*(TJ+273.15)/300.15} CJO=1e-18 TT=0.000202099)
+.ends 2SAR542F3
+
+* 2SAR544P5: PNP BJT, ROHM
+* Base-emitter voltage: 0.7 V at the current of the table's hFE is assumed (a silicon junction's typical value)
+* Fitted to 9 table values of its datasheet
+.subckt 2SAR544P5 C B E params: TJ=25
+Vrb B bi 0
+Vrc C ci 0
+Vre ei E 0
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SAR544P5_f
+.model 2SAR544P5_f D(IS=1.47078e-13 N=0.993337 TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SAR544P5_r
+.model 2SAR544P5_r D(IS=1.47078e-13 N=0.993337 TT=0)
+Vsr sr 0 0
+Bct ei ci I=(I(Vsf)-I(Vsr))
+Bbe ei bi I=I(Vsf)*0.00392215-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*100-0.001*I(Vsr)
+Rcb ci bi 8e+07
+Dbve ei bi 2SAR544P5_bev
+.model 2SAR544P5_bev D(IS=1e-30 N=1 BV=6 IBV=0.0001 NBV=1)
+Dbc ci bi 2SAR544P5_bc
+.model 2SAR544P5_bc D(IS=1e-30 CJO=3.2e-11 VJ=1 M=0)
+Dbvc ci bi 2SAR544P5_bcv
+.model 2SAR544P5_bcv D(IS=1e-30 N=1 BV=80.2382 IBV=0.0001 NBV=1)
+Dbqf ei bi 2SAR544P5_qf
+.model 2SAR544P5_qf D(IS=1.47078e-16 N=0.993337 CJO=1e-18 TT=5.66766e-07)
+Dbqr ci bi 2SAR544P5_qr
+.model 2SAR544P5_qr D(IS=1.47078e-16 N=0.993337 CJO=1e-18 TT=0.0612858)
+.ends 2SAR544P5
+
+* 2SAR552P5: PNP BJT, ROHM
+* Fitted to 9 table values and 6 curves of its datasheet (curves: median 7 %, worst 8 % RMS)
+.subckt 2SAR552P5 C B E params: TJ=25
+Rrb B bi 9.462
+Vrc C ci 0
+Vre ei E 0
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SAR552P5_f
+.model 2SAR552P5_f D(IS={1.38021e-12*exp(((TJ+273.15)/298.15-1)*1.16793/(1.05653*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.8395)} N={1.05653*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SAR552P5_r
+.model 2SAR552P5_r D(IS={1.38021e-12*exp(((TJ+273.15)/298.15-1)*1.16793/(1.05653*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.8395)} N={1.05653*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*1.63673,0.453248))
+Bct ei ci I=(I(Vsf)-I(Vsr))*V(q)
+Bbe ei bi I=I(Vsf)*0.00310542-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*50.6245-0.001*I(Vsr)
+Rcb ci bi 3e+07
+Dbve ei bi 2SAR552P5_bev
+.model 2SAR552P5_bev D(IS=1e-30 N=1 BV=6 IBV=0.0001 NBV=1)
+Dbc ci bi 2SAR552P5_bc
+.model 2SAR552P5_bc D(IS=1e-30 CJO=2.5e-11 VJ=1 M=0)
+Dbvc ci bi 2SAR552P5_bcv
+.model 2SAR552P5_bcv D(IS=1e-30 N=1 BV=30.2382 IBV=0.0001 NBV=1)
+Dbqf ei bi 2SAR552P5_qf
+.model 2SAR552P5_qf D(IS={1.38021e-15*exp(((TJ+273.15)/298.15-1)*1.16793/(1.05653*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.8395)} N={1.05653*(TJ+273.15)/300.15} CJO=1e-18 TT=4.42781e-07)
+Dbqr ci bi 2SAR552P5_qr
+.model 2SAR552P5_qr D(IS={1.38021e-15*exp(((TJ+273.15)/298.15-1)*1.16793/(1.05653*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.8395)} N={1.05653*(TJ+273.15)/300.15} CJO=1e-18 TT=0.0164799)
+.ends 2SAR552P5
+
+* 2SAR553P5: PNP BJT, ROHM
+* Base-emitter voltage: 0.7 V at the current of the table's hFE is assumed (a silicon junction's typical value)
+* Fitted to 9 table values of its datasheet
+.subckt 2SAR553P5 C B E params: TJ=25
+Vrb B bi 0
+Vrc C ci 0
+Vre ei E 0
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SAR553P5_f
+.model 2SAR553P5_f D(IS=7.35388e-14 N=0.993337 TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SAR553P5_r
+.model 2SAR553P5_r D(IS=7.35388e-14 N=0.993337 TT=0)
+Vsr sr 0 0
+Bct ei ci I=(I(Vsf)-I(Vsr))
+Bbe ei bi I=I(Vsf)*0.00317537-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*100-0.001*I(Vsr)
+Rcb ci bi 5e+07
+Dbve ei bi 2SAR553P5_bev
+.model 2SAR553P5_bev D(IS=1e-30 N=1 BV=6 IBV=0.0001 NBV=1)
+Dbc ci bi 2SAR553P5_bc
+.model 2SAR553P5_bc D(IS=1e-30 CJO=2.2e-11 VJ=1 M=0)
+Dbvc ci bi 2SAR553P5_bcv
+.model 2SAR553P5_bcv D(IS=1e-30 N=1 BV=50.2382 IBV=0.0001 NBV=1)
+Dbqf ei bi 2SAR553P5_qf
+.model 2SAR553P5_qf D(IS=7.35388e-17 N=0.993337 CJO=1e-18 TT=4.95475e-07)
+Dbqr ci bi 2SAR553P5_qr
+.model 2SAR553P5_qr D(IS=7.35388e-17 N=0.993337 CJO=1e-18 TT=0.0332887)
+.ends 2SAR553P5
+
+* 2SAR554P5: PNP BJT, ROHM
+* Fitted to 9 table values and 5 curves of its datasheet (curves: median 6 %, worst 10 % RMS)
+.subckt 2SAR554P5 C B E params: TJ=25
+Rrb B bi 8.96599
+Vrc C ci 0
+Vre ei E 0
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SAR554P5_f
+.model 2SAR554P5_f D(IS={6.07517e-13*exp(((TJ+273.15)/298.15-1)*1.15821/(1.03085*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.91022)} N={1.03085*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SAR554P5_r
+.model 2SAR554P5_r D(IS={6.07517e-13*exp(((TJ+273.15)/298.15-1)*1.15821/(1.03085*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.91022)} N={1.03085*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SAR554P5_l
+.model 2SAR554P5_l D(IS={3.85402e-15*exp(((TJ+273.15)/298.15-1)*1.15821/(1.1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.72727)} N={1.1*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*1.021,0.85))
+Bct ei ci I=(I(Vsf)-I(Vsr))*V(q)
+Bbe ei bi I=(I(Vsf)*0.00306971+I(Vsl))-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*63.3266-0.001*I(Vsr)
+Rcb ci bi 8e+07
+Dbve ei bi 2SAR554P5_bev
+.model 2SAR554P5_bev D(IS=1e-30 N=1 BV=6 IBV=0.0001 NBV=1)
+Dbc ci bi 2SAR554P5_bc
+.model 2SAR554P5_bc D(IS=1e-30 CJO=1.5e-11 VJ=1 M=0)
+Dbvc ci bi 2SAR554P5_bcv
+.model 2SAR554P5_bcv D(IS=1e-30 N=1 BV=80.2382 IBV=0.0001 NBV=1)
+Dbqf ei bi 2SAR554P5_qf
+.model 2SAR554P5_qf D(IS={6.07517e-16*exp(((TJ+273.15)/298.15-1)*1.15821/(1.03085*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.91022)} N={1.03085*(TJ+273.15)/300.15} CJO=1e-18 TT=3.90243e-07)
+Dbqr ci bi 2SAR554P5_qr
+.model 2SAR554P5_qr D(IS={6.07517e-16*exp(((TJ+273.15)/298.15-1)*1.15821/(1.03085*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.91022)} N={1.03085*(TJ+273.15)/300.15} CJO=1e-18 TT=0.0300409)
+.ends 2SAR554P5
+
+* 2SAR562F3: PNP BJT, ROHM
+* Fitted to 9 table values and 17 curves of its datasheet (curves: median 2 %, worst 14 % RMS)
+.subckt 2SAR562F3 C B E params: TJ=25
+Rrb B bi 0.760258
+Rrc C ci 0.0379493
+Vre ei E 0
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SAR562F3_f
+.model 2SAR562F3_f D(IS={8.7899e-11*exp(((TJ+273.15)/298.15-1)*1.0222/(1.17736*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.54807)} N={1.17736*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SAR562F3_r
+.model 2SAR562F3_r D(IS={8.7899e-11*exp(((TJ+273.15)/298.15-1)*1.0222/(1.17736*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.54807)} N={1.17736*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SAR562F3_l
+.model 2SAR562F3_l D(IS={1.41365e-13*exp(((TJ+273.15)/298.15-1)*1.0222/(1.26891*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.36423)} N={1.26891*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*0.776933*pow(((TJ+273.15)/298.15),4.14657)*pow(((0.1)*(ln(1+exp(min((0.7-V(jr))/(0.1),200)))+max((0.7-V(jr))/(0.1)-200,0)))/0.7,-0.505757),0.502926))
+Bct ei ci I=(I(Vsf)-I(Vsr))*V(q)
+Bbe ei bi I=(I(Vsf)*0.00261162+I(Vsl))*pow(((TJ+273.15)/298.15),0.814183)-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*0.0103726*pow(((TJ+273.15)/298.15),0.814183)-0.001*I(Vsr)
+Rcb ci bi 3e+08
+Dbve ei bi 2SAR562F3_bev
+.model 2SAR562F3_bev D(IS=1e-30 N=1 BV=6 IBV=0.0001 NBV=1)
+Dbc ci bi 2SAR562F3_bc
+.model 2SAR562F3_bc D(IS=1e-30 CJO=2.64066e-10 VJ=0.669986 M=0.453896)
+Dbvc ci bi 2SAR562F3_bcv
+.model 2SAR562F3_bcv D(IS=1e-30 N=1 BV=30.2978 IBV=0.0001 NBV=1)
+Dbqf ei bi 2SAR562F3_qf
+.model 2SAR562F3_qf D(IS={8.7899e-14*exp(((TJ+273.15)/298.15-1)*1.0222/(1.17736*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.54807)} N={1.17736*(TJ+273.15)/300.15} CJO=1e-18 TT=8.45495e-07)
+Bqi qiq 0 V=100*I(Vsf)*I(Vsf)*0.0186029
+Vqi qiq qiir 0
+Rqi qiir qii 1.18274
+Cqi qii 0 8.45495e-12
+Fqi ei bi Vqi 1
+Dbqr ci bi 2SAR562F3_qr
+.model 2SAR562F3_qr D(IS={8.7899e-14*exp(((TJ+273.15)/298.15-1)*1.0222/(1.17736*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.54807)} N={1.17736*(TJ+273.15)/300.15} CJO=1e-18 TT=3.84016e-07)
+.ends 2SAR562F3
+
+* 2SAR563F3: PNP BJT, ROHM
+* Fitted to 9 table values and 19 curves of its datasheet (curves: median 6 %, worst 16 % RMS)
+.subckt 2SAR563F3 C B E params: TJ=25
+Rrb B bi 4.07149
+Vrc C ci 0
+Vre ei E 0
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SAR563F3_f
+.model 2SAR563F3_f D(IS={2.98129e-12*exp(((TJ+273.15)/298.15-1)*1.11585/(1.03423*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.90072)} N={1.03423*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SAR563F3_r
+.model 2SAR563F3_r D(IS={2.98129e-12*exp(((TJ+273.15)/298.15-1)*1.11585/(1.03423*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.90072)} N={1.03423*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SAR563F3_l
+.model 2SAR563F3_l D(IS={4.9851e-26*exp(((TJ+273.15)/298.15-1)*1.11585/(1.82421*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.64454)} N={1.82421*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*0.644021*pow(((TJ+273.15)/298.15),3.93337)*pow(((0.1)*(ln(1+exp(min((0.7-V(jr))/(0.1),200)))+max((0.7-V(jr))/(0.1)-200,0)))/0.7,-0.85549),0.693158))
+Bct ei ci I=(I(Vsf)-I(Vsr))*V(q)
+Bbe ei bi I=(I(Vsf)*0.00349751+I(Vsl))*pow(((TJ+273.15)/298.15),-1.74968)-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*0.0466538*pow(((TJ+273.15)/298.15),-1.74968)-0.001*I(Vsr)
+Rcb ci bi 5e+07
+Dbve ei bi 2SAR563F3_bev
+.model 2SAR563F3_bev D(IS=1e-30 N=1 BV=6 IBV=0.0001 NBV=1)
+Dbc ci bi 2SAR563F3_bc
+.model 2SAR563F3_bc D(IS=1e-30 CJO=7e-11 VJ=1 M=0)
+Dbvc ci bi 2SAR563F3_bcv
+.model 2SAR563F3_bcv D(IS=1e-30 N=1 BV=50.2382 IBV=0.0001 NBV=1)
+Dbqf ei bi 2SAR563F3_qf
+.model 2SAR563F3_qf D(IS={2.98129e-15*exp(((TJ+273.15)/298.15-1)*1.11585/(1.03423*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.90072)} N={1.03423*(TJ+273.15)/300.15} CJO=1e-18 TT=7.80297e-07)
+Dbqr ci bi 2SAR563F3_qr
+.model 2SAR563F3_qr D(IS={2.98129e-15*exp(((TJ+273.15)/298.15-1)*1.11585/(1.03423*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.90072)} N={1.03423*(TJ+273.15)/300.15} CJO=1e-18 TT=0.000273359)
+.ends 2SAR563F3
+
+* 2SAR564F3: PNP BJT, ROHM
+* Fitted to 8 table values and 23 curves of its datasheet (curves: median 9 %, worst 29 % RMS)
+.subckt 2SAR564F3 C B E params: TJ=25
+Rrb B bi 0.816544
+Rrc C ci {0.0268208*(1+-0.004*(TJ-25))}
+Vre ei E 0
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SAR564F3_f
+.model 2SAR564F3_f D(IS={1.3583e-11*exp(((TJ+273.15)/298.15-1)*1.07072/(1.11467*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.69138)} N={1.11467*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SAR564F3_r
+.model 2SAR564F3_r D(IS={1.3583e-11*exp(((TJ+273.15)/298.15-1)*1.07072/(1.11467*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.69138)} N={1.11467*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SAR564F3_l
+.model 2SAR564F3_l D(IS={1.74898e-10*exp(((TJ+273.15)/298.15-1)*1.07072/(1.74391*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.72028)} N={1.74391*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*2.15832*pow(((TJ+273.15)/298.15),-0.0642712)*pow(((0.1)*(ln(1+exp(min((0.7-V(jr))/(0.1),200)))+max((0.7-V(jr))/(0.1)-200,0)))/0.7,-0.600715),0.621605))
+Bct ei ci I=(I(Vsf)-I(Vsr))*V(q)
+Bbe ei bi I=(I(Vsf)*0.00198581+I(Vsl))*pow(((TJ+273.15)/298.15),2.16637)-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*0.0214896*pow(((TJ+273.15)/298.15),2.16637)-0.001*I(Vsr)
+Dbve ei bi 2SAR564F3_bev
+.model 2SAR564F3_bev D(IS=1e-30 N=1 BV=6 IBV=0.0001 NBV=1)
+Dbc ci bi 2SAR564F3_bc
+.model 2SAR564F3_bc D(IS=1e-30 CJO=1.87319e-10 VJ=0.488601 M=0.4299)
+Dbvc ci bi 2SAR564F3_bcv
+.model 2SAR564F3_bcv D(IS=1e-30 N=1 BV=80 IBV=0.0001 NBV=1)
+Dbqf ei bi 2SAR564F3_qf
+.model 2SAR564F3_qf D(IS={1.3583e-14*exp(((TJ+273.15)/298.15-1)*1.07072/(1.11467*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.69138)} N={1.11467*(TJ+273.15)/300.15} CJO=1e-18 TT=6.29734e-07)
+Dbqr ci bi 2SAR564F3_qr
+.model 2SAR564F3_qr D(IS={1.3583e-14*exp(((TJ+273.15)/298.15-1)*1.07072/(1.11467*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.69138)} N={1.11467*(TJ+273.15)/300.15} CJO=1e-18 TT=2.66511e-05)
+.ends 2SAR564F3
+
+* 2SAR567F3: PNP BJT, ROHM
+* Fitted to 9 table values and 13 curves of its datasheet (curves: median 9 %, worst 19 % RMS)
+.subckt 2SAR567F3 C B E params: TJ=25
+Rrb B bi 1.07597
+Vrc C ci 0
+Vre ei E 0
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SAR567F3_f
+.model 2SAR567F3_f D(IS={7.22825e-13*exp(((TJ+273.15)/298.15-1)*1.15245/(0.990561*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.02859)} N={0.990561*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SAR567F3_r
+.model 2SAR567F3_r D(IS={7.22825e-13*exp(((TJ+273.15)/298.15-1)*1.15245/(0.990561*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.02859)} N={0.990561*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SAR567F3_l
+.model 2SAR567F3_l D(IS={2.08752e-14*exp(((TJ+273.15)/298.15-1)*1.15245/(1.1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.72727)} N={1.1*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*1.08807*pow(((TJ+273.15)/298.15),0.555319),0.85))
+Bct ei ci I=(I(Vsf)-I(Vsr))*V(q)
+Bbe ei bi I=(I(Vsf)*0.00104993+I(Vsl))*pow(((TJ+273.15)/298.15),-1.01474)-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*2.62869*pow(((TJ+273.15)/298.15),-1.01474)-0.001*I(Vsr)
+Rcb ci bi 1e+08
+Dbve ei bi 2SAR567F3_bev
+.model 2SAR567F3_bev D(IS=1e-30 N=1 BV=6 IBV=0.0001 NBV=1)
+Dbc ci bi 2SAR567F3_bc
+.model 2SAR567F3_bc D(IS=1e-30 CJO=1.48381e-10 VJ=0.498761 M=0.430254)
+Dbvc ci bi 2SAR567F3_bcv
+.model 2SAR567F3_bcv D(IS=1e-30 N=1 BV=120 IBV=0.0001 NBV=1)
+Dbqf ei bi 2SAR567F3_qf
+.model 2SAR567F3_qf D(IS={7.22825e-16*exp(((TJ+273.15)/298.15-1)*1.15245/(0.990561*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.02859)} N={0.990561*(TJ+273.15)/300.15} CJO=1e-18 TT=5.93973e-07)
+Dbqr ci bi 2SAR567F3_qr
+.model 2SAR567F3_qr D(IS={7.22825e-16*exp(((TJ+273.15)/298.15-1)*1.15245/(0.990561*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.02859)} N={0.990561*(TJ+273.15)/300.15} CJO=1e-18 TT=0.00186801)
+.ends 2SAR567F3
+
+* 2SAR572D3: PNP BJT, ROHM
+* Fitted to 9 table values and 14 curves of its datasheet (curves: median 6 %, worst 18 % RMS)
+.subckt 2SAR572D3 C B E params: TJ=25
+Rrb B bi 0.229036
+Rrc C ci 0.0173916
+Rre ei E 0.0470524
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SAR572D3_f
+.model 2SAR572D3_f D(IS={7.06164e-12*exp(((TJ+273.15)/298.15-1)*1.10553/(1.10476*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.71552)} N={1.10476*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SAR572D3_r
+.model 2SAR572D3_r D(IS={7.06164e-12*exp(((TJ+273.15)/298.15-1)*1.10553/(1.10476*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.71552)} N={1.10476*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SAR572D3_l
+.model 2SAR572D3_l D(IS={9.85318e-20*exp(((TJ+273.15)/298.15-1)*1.10553/(1.1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.72727)} N={1.1*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=max(1-V(jr)/39.2999,0.05)*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*1.92744*pow(((0.1)*(ln(1+exp(min((0.7-V(jr))/(0.1),200)))+max((0.7-V(jr))/(0.1)-200,0)))/0.7,-0.994896),0.458758))
+Bct ei ci I=(I(Vsf)-I(Vsr))*V(q)
+Bbe ei bi I=(I(Vsf)*0.00283058+I(Vsl))-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*0.0102221-0.001*I(Vsr)
+Rcb ci bi 3.35771e+07
+Dbve ei bi 2SAR572D3_bev
+.model 2SAR572D3_bev D(IS=1e-30 N=1 BV=6 IBV=0.0001 NBV=1)
+Dbc ci bi 2SAR572D3_bc
+.model 2SAR572D3_bc D(IS=1e-30 CJO=4e-11 VJ=1 M=0)
+Dbvc ci bi 2SAR572D3_bcv
+.model 2SAR572D3_bcv D(IS=1e-30 N=1 BV=30.2382 IBV=0.0001 NBV=1)
+Dbqf ei bi 2SAR572D3_qf
+.model 2SAR572D3_qf D(IS={7.06164e-15*exp(((TJ+273.15)/298.15-1)*1.10553/(1.10476*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.71552)} N={1.10476*(TJ+273.15)/300.15} CJO=1e-18 TT=6.38905e-07)
+Dbqr ci bi 2SAR572D3_qr
+.model 2SAR572D3_qr D(IS={7.06164e-15*exp(((TJ+273.15)/298.15-1)*1.10553/(1.10476*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.71552)} N={1.10476*(TJ+273.15)/300.15} CJO=1e-18 TT=1.46488e-05)
+.ends 2SAR572D3
+
+* 2SAR573D3: PNP BJT, ROHM
+* Fitted to 9 table values and 10 curves of its datasheet (curves: median 6 %, worst 15 % RMS)
+.subckt 2SAR573D3 C B E params: TJ=25
+Rrb B bi 1.39056
+Vrc C ci 0
+Rre ei E 0.02318
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SAR573D3_f
+.model 2SAR573D3_f D(IS={7.9521e-12*exp(((TJ+273.15)/298.15-1)*1.14727/(1.11476*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.69116)} N={1.11476*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SAR573D3_r
+.model 2SAR573D3_r D(IS={7.9521e-12*exp(((TJ+273.15)/298.15-1)*1.14727/(1.11476*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.69116)} N={1.11476*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SAR573D3_l
+.model 2SAR573D3_l D(IS={1.67539e-24*exp(((TJ+273.15)/298.15-1)*1.14727/(4*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,0.75)} N={4*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*0.417023,0.85))
+Bct ei ci I=(I(Vsf)-I(Vsr))*V(q)
+Bbe ei bi I=(I(Vsf)*0.00386776+I(Vsl))-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*16.2429-0.001*I(Vsr)
+Rcb ci bi 5e+07
+Dbve ei bi 2SAR573D3_bev
+.model 2SAR573D3_bev D(IS=1e-30 N=1 BV=6 IBV=0.0001 NBV=1)
+Dbc ci bi 2SAR573D3_bc
+.model 2SAR573D3_bc D(IS=1e-30 CJO=3.5e-11 VJ=1 M=0)
+Dbvc ci bi 2SAR573D3_bcv
+.model 2SAR573D3_bcv D(IS=1e-30 N=1 BV=50.2382 IBV=0.0001 NBV=1)
+Dbqf ei bi 2SAR573D3_qf
+.model 2SAR573D3_qf D(IS={7.9521e-15*exp(((TJ+273.15)/298.15-1)*1.14727/(1.11476*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.69116)} N={1.11476*(TJ+273.15)/300.15} CJO=1e-18 TT=4.88317e-07)
+Dbqr ci bi 2SAR573D3_qr
+.model 2SAR573D3_qr D(IS={7.9521e-15*exp(((TJ+273.15)/298.15-1)*1.14727/(1.11476*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.69116)} N={1.11476*(TJ+273.15)/300.15} CJO=1e-18 TT=0.0114434)
+.ends 2SAR573D3
+
+* 2SAR574D3: PNP BJT, ROHM
+* Fitted to 9 table values and 10 curves of its datasheet (curves: median 10 %, worst 24 % RMS)
+.subckt 2SAR574D3 C B E params: TJ=25
+Rrb B bi 0.60345
+Vrc C ci 0
+Vre ei E 0
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SAR574D3_f
+.model 2SAR574D3_f D(IS={7.7472e-11*exp(((TJ+273.15)/298.15-1)*1.13443/(1.32168*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.26985)} N={1.32168*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SAR574D3_r
+.model 2SAR574D3_r D(IS={7.7472e-11*exp(((TJ+273.15)/298.15-1)*1.13443/(1.32168*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.26985)} N={1.32168*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*0.776676*pow(((TJ+273.15)/298.15),1.62113),0.85))
+Bct ei ci I=(I(Vsf)-I(Vsr))*V(q)
+Bbe ei bi I=I(Vsf)*0.00436419*pow(((TJ+273.15)/298.15),-1.91571)-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*10.0006*pow(((TJ+273.15)/298.15),-1.91571)-0.001*I(Vsr)
+Rcb ci bi 8e+07
+Dbve ei bi 2SAR574D3_bev
+.model 2SAR574D3_bev D(IS=1e-30 N=1 BV=6 IBV=0.0001 NBV=1)
+Dbc ci bi 2SAR574D3_bc
+.model 2SAR574D3_bc D(IS=1e-30 CJO=3e-11 VJ=1 M=0)
+Dbvc ci bi 2SAR574D3_bcv
+.model 2SAR574D3_bcv D(IS=1e-30 N=1 BV=80.2382 IBV=0.0001 NBV=1)
+Dbqf ei bi 2SAR574D3_qf
+.model 2SAR574D3_qf D(IS={7.7472e-14*exp(((TJ+273.15)/298.15-1)*1.13443/(1.32168*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.26985)} N={1.32168*(TJ+273.15)/300.15} CJO=1e-18 TT=4.01252e-07)
+Dbqr ci bi 2SAR574D3_qr
+.model 2SAR574D3_qr D(IS={7.7472e-14*exp(((TJ+273.15)/298.15-1)*1.13443/(1.32168*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.26985)} N={1.32168*(TJ+273.15)/300.15} CJO=1e-18 TT=0.00478606)
+.ends 2SAR574D3
+
+* 2SAR582D3: PNP BJT, ROHM
+* Fitted to 9 table values and 13 curves of its datasheet (curves: median 6 %, worst 21 % RMS)
+.subckt 2SAR582D3 C B E params: TJ=25
+Rrb B bi 0.396291
+Vrc C ci 0
+Rre ei E 0.0231148
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SAR582D3_f
+.model 2SAR582D3_f D(IS={5.07943e-12*exp(((TJ+273.15)/298.15-1)*1.09629/(1.04136*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.88085)} N={1.04136*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SAR582D3_r
+.model 2SAR582D3_r D(IS={5.07943e-12*exp(((TJ+273.15)/298.15-1)*1.09629/(1.04136*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.88085)} N={1.04136*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SAR582D3_l
+.model 2SAR582D3_l D(IS={9.79582e-11*exp(((TJ+273.15)/298.15-1)*1.09629/(1.52683*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.96485)} N={1.52683*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*0.0936231*pow(((TJ+273.15)/298.15),8),0.566491))
+Bct ei ci I=(I(Vsf)-I(Vsr))*V(q)
+Bbe ei bi I=(I(Vsf)*1e-05+I(Vsl))*pow(((TJ+273.15)/298.15),-0.397142)-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*0.811929*pow(((TJ+273.15)/298.15),-0.397142)-0.001*I(Vsr)
+Rcb ci bi 3e+07
+Dbve ei bi 2SAR582D3_bev
+.model 2SAR582D3_bev D(IS=1e-30 N=1 BV=6 IBV=0.0001 NBV=1)
+Dbc ci bi 2SAR582D3_bc
+.model 2SAR582D3_bc D(IS=1e-30 CJO=4.16653e-10 VJ=0.757793 M=0.439348)
+Dbvc ci bi 2SAR582D3_bcv
+.model 2SAR582D3_bcv D(IS=1e-30 N=1 BV=30.2382 IBV=0.0001 NBV=1)
+Dbqf ei bi 2SAR582D3_qf
+.model 2SAR582D3_qf D(IS={5.07943e-15*exp(((TJ+273.15)/298.15-1)*1.09629/(1.04136*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.88085)} N={1.04136*(TJ+273.15)/300.15} CJO=1e-18 TT=6.5038e-07)
+Dbqr ci bi 2SAR582D3_qr
+.model 2SAR582D3_qr D(IS={5.07943e-15*exp(((TJ+273.15)/298.15-1)*1.09629/(1.04136*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.88085)} N={1.04136*(TJ+273.15)/300.15} CJO=1e-18 TT=0.000170518)
+.ends 2SAR582D3
+
+* 2SAR583D3: PNP BJT, ROHM
+* Fitted to 9 table values and 20 curves of its datasheet (curves: median 4 %, worst 8 % RMS)
+.subckt 2SAR583D3 C B E params: TJ=25
+Rrb B bi 0.276522
+Rrc C ci 0.0273161
+Rre ei E 0.0229276
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SAR583D3_f
+.model 2SAR583D3_f D(IS={3.47764e-12*exp(((TJ+273.15)/298.15-1)*1.09498/(1.04204*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.87897)} N={1.04204*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SAR583D3_r
+.model 2SAR583D3_r D(IS={3.47764e-12*exp(((TJ+273.15)/298.15-1)*1.09498/(1.04204*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.87897)} N={1.04204*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SAR583D3_l
+.model 2SAR583D3_l D(IS={1.50306e-13*exp(((TJ+273.15)/298.15-1)*1.09498/(1.15957*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.58718)} N={1.15957*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*1.45466*pow(((0.1)*(ln(1+exp(min((0.7-V(jr))/(0.1),200)))+max((0.7-V(jr))/(0.1)-200,0)))/0.7,-0.412522),0.508706))
+Bct ei ci I=(I(Vsf)-I(Vsr))*V(q)
+Bbe ei bi I=(I(Vsf)*0.000572067+I(Vsl))-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*0.0208896-0.001*I(Vsr)
+Rcb ci bi 5e+07
+Dbve ei bi 2SAR583D3_bev
+.model 2SAR583D3_bev D(IS=1e-30 N=1 BV=6 IBV=0.0001 NBV=1)
+Dbc ci bi 2SAR583D3_bc
+.model 2SAR583D3_bc D(IS=1e-30 CJO=1.2e-10 VJ=1 M=0)
+Dbvc ci bi 2SAR583D3_bcv
+.model 2SAR583D3_bcv D(IS=1e-30 N=1 BV=50.2382 IBV=0.0001 NBV=1)
+Dbqf ei bi 2SAR583D3_qf
+.model 2SAR583D3_qf D(IS={3.47764e-15*exp(((TJ+273.15)/298.15-1)*1.09498/(1.04204*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.87897)} N={1.04204*(TJ+273.15)/300.15} CJO=1e-18 TT=5.46073e-07)
+Dbqr ci bi 2SAR583D3_qr
+.model 2SAR583D3_qr D(IS={3.47764e-15*exp(((TJ+273.15)/298.15-1)*1.09498/(1.04204*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.87897)} N={1.04204*(TJ+273.15)/300.15} CJO=1e-18 TT=1.00192e-05)
+.ends 2SAR583D3
+
+* 2SAR586D3: PNP BJT, ROHM
+* Fitted to 8 table values and 18 curves of its datasheet (curves: median 11 %, worst 26 % RMS)
+.subckt 2SAR586D3 C B E params: TJ=25
+Rrb B bi 2.4505
+Rrc C ci 0.0436895
+Rre ei E 0.021824
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SAR586D3_f
+.model 2SAR586D3_f D(IS={2.25505e-12*exp(((TJ+273.15)/298.15-1)*1.10945/(1.0177*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.94782)} N={1.0177*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SAR586D3_r
+.model 2SAR586D3_r D(IS={2.25505e-12*exp(((TJ+273.15)/298.15-1)*1.10945/(1.0177*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.94782)} N={1.0177*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bq q 0 V=max(1-V(jr)/6.26618,0.05)
+Bct ei ci I=(I(Vsf)-I(Vsr))*V(q)
+Bbe ei bi I=I(Vsf)*0.00528895-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*0.0644039-0.001*I(Vsr)
+Dbve ei bi 2SAR586D3_bev
+.model 2SAR586D3_bev D(IS=1e-30 N=1 BV=6 IBV=0.0001 NBV=1)
+Dbc ci bi 2SAR586D3_bc
+.model 2SAR586D3_bc D(IS=1e-30 CJO=1e-10 VJ=1 M=0)
+Dbvc ci bi 2SAR586D3_bcv
+.model 2SAR586D3_bcv D(IS=1e-30 N=1 BV=80 IBV=0.0001 NBV=1)
+Dbqf ei bi 2SAR586D3_qf
+.model 2SAR586D3_qf D(IS={2.25505e-15*exp(((TJ+273.15)/298.15-1)*1.10945/(1.0177*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.94782)} N={1.0177*(TJ+273.15)/300.15} CJO=1e-18 TT=1.94114e-06)
+Dbqr ci bi 2SAR586D3_qr
+.model 2SAR586D3_qr D(IS={2.25505e-15*exp(((TJ+273.15)/298.15-1)*1.10945/(1.0177*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.94782)} N={1.0177*(TJ+273.15)/300.15} CJO=1e-18 TT=3.62563e-05)
+.ends 2SAR586D3
+
+* 2SAR587D3: PNP BJT, ROHM
+* Fitted to 8 table values and 16 curves of its datasheet (curves: median 6 %, worst 22 % RMS)
+.subckt 2SAR587D3 C B E params: TJ=25
+Rrb B bi 0.303494
+Rrc C ci {0.052005*(1+0.00152117*(TJ-25))}
+Vre ei E 0
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SAR587D3_f
+.model 2SAR587D3_f D(IS={1.47938e-12*exp(((TJ+273.15)/298.15-1)*1.11982/(1.0089*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.97353)} N={1.0089*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SAR587D3_r
+.model 2SAR587D3_r D(IS={1.47938e-12*exp(((TJ+273.15)/298.15-1)*1.11982/(1.0089*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.97353)} N={1.0089*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SAR587D3_l
+.model 2SAR587D3_l D(IS={9.75684e-09*exp(((TJ+273.15)/298.15-1)*1.11982/(2.18544*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.37272)} N={2.18544*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*2.98172*pow(((TJ+273.15)/298.15),0.113158),0.723637))
+Bct ei ci I=(I(Vsf)-I(Vsr))*V(q)
+Bbe ei bi I=(I(Vsf)*7.93499e-05+I(Vsl))*pow(((TJ+273.15)/298.15),-1.31916)-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*0.072405*pow(((TJ+273.15)/298.15),-1.31916)
+Rcb ci bi 1e+08
+Dbve ei bi 2SAR587D3_bev
+.model 2SAR587D3_bev D(IS=1e-30 N=1 BV=6 IBV=0.0001 NBV=1)
+Dbc ci bi 2SAR587D3_bc
+.model 2SAR587D3_bc D(IS=1e-30 CJO=6.5e-11 VJ=1 M=0)
+Dbvc ci bi 2SAR587D3_bcv
+.model 2SAR587D3_bcv D(IS=1e-30 N=1 BV=120 IBV=0.0001 NBV=1)
+Dbqf ei bi 2SAR587D3_qf
+.model 2SAR587D3_qf D(IS={1.47938e-15*exp(((TJ+273.15)/298.15-1)*1.11982/(1.0089*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.97353)} N={1.0089*(TJ+273.15)/300.15} CJO=1e-18 TT=8.40358e-08)
+.ends 2SAR587D3
+
+* 2SB1197K: PNP BJT, ROHM
+* Fitted to 8 table values and 7 curves of its datasheet (curves: median 6 %, worst 30 % RMS)
+.subckt 2SB1197K C B E params: TJ=25
+Vrb B bi 0
+Vrc C ci 0
+Vre ei E 0
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SB1197K_f
+.model 2SB1197K_f D(IS={1.96332e-08*exp(((TJ+273.15)/298.15-1)*1.14285/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SB1197K_r
+.model 2SB1197K_r D(IS={1.96332e-08*exp(((TJ+273.15)/298.15-1)*1.14285/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*6.96115*pow(((TJ+273.15)/298.15),2.48389),0.662526))
+Bct ei ci I=(I(Vsf)-I(Vsr))*V(q)
+Bbe ei bi I=I(Vsf)*0.00291484*pow(((TJ+273.15)/298.15),-1.88982)-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*100*pow(((TJ+273.15)/298.15),-1.88982)
+Rcb ci bi 4e+07
+Bav bi ci I=(I(Vsf)-I(Vsr))*V(q)*pow(min(max(-V(jr),0)/40,0.98),36.2088)/(1-pow(min(max(-V(jr),0)/40,0.98),36.2088))
+Dbve ei bi 2SB1197K_bev
+.model 2SB1197K_bev D(IS=1e-30 N=1 BV=5 IBV=5e-05 NBV=1)
+Dbc ci bi 2SB1197K_bc
+.model 2SB1197K_bc D(IS=1e-30 CJO=4.22198e-11 VJ=0.658495 M=0.451864)
+Dbvc ci bi 2SB1197K_bcv
+.model 2SB1197K_bcv D(IS=1e-30 N=1 BV=40 IBV=5e-05 NBV=1)
+Dbqf ei bi 2SB1197K_qf
+.model 2SB1197K_qf D(IS={1.96332e-11*exp(((TJ+273.15)/298.15-1)*1.14285/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} CJO=1e-18 TT=6.20431e-07)
+.ends 2SB1197K
+
+* 2SB1198K: PNP BJT, ROHM
+* Base-emitter voltage: 0.7 V at the current of the table's hFE is assumed (a silicon junction's typical value)
+* Fitted to 7 table values of its datasheet
+.subckt 2SB1198K C B E params: TJ=25
+Vrb B bi 0
+Vrc C ci 0
+Vre ei E 0
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SB1198K_f
+.model 2SB1198K_f D(IS=1.47078e-13 N=0.993337 TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SB1198K_r
+.model 2SB1198K_r D(IS=1.47078e-13 N=0.993337 TT=0)
+Vsr sr 0 0
+Bct ei ci I=(I(Vsf)-I(Vsr))
+Bbe ei bi I=I(Vsf)*0.00394487-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*100
+Dbve ei bi 2SB1198K_bev
+.model 2SB1198K_bev D(IS=1e-30 N=1 BV=5 IBV=5e-05 NBV=1)
+Dbc ci bi 2SB1198K_bc
+.model 2SB1198K_bc D(IS=1e-30 CJO=1.1e-11 VJ=1 M=0)
+Dbvc ci bi 2SB1198K_bcv
+.model 2SB1198K_bcv D(IS=1e-30 N=1 BV=80 IBV=5e-05 NBV=1)
+Dbqf ei bi 2SB1198K_qf
+.model 2SB1198K_qf D(IS=1.47078e-16 N=0.993337 CJO=1e-18 TT=8.78542e-07)
+.ends 2SB1198K
+
+* 2SB1590K: PNP BJT, ROHM
+* Fitted to 9 table values and 13 curves of its datasheet (curves: median 5 %, worst 40 % RMS)
+.subckt 2SB1590K C B E params: TJ=25
+Rrb B bi 0.427296
+Vrc C ci 0
+Rre ei E 0.138273
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SB1590K_f
+.model 2SB1590K_f D(IS={4.75145e-13*exp(((TJ+273.15)/298.15-1)*1.03784/(1.04503*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.87072)} N={1.04503*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SB1590K_r
+.model 2SB1590K_r D(IS={4.75145e-13*exp(((TJ+273.15)/298.15-1)*1.03784/(1.04503*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.87072)} N={1.04503*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*0.487959*pow(((TJ+273.15)/298.15),-0.522821),0.85))
+Bct ei ci I=(I(Vsf)-I(Vsr))*V(q)
+Bbe ei bi I=I(Vsf)*0.00518166*pow(((TJ+273.15)/298.15),-1.23119)-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*100*pow(((TJ+273.15)/298.15),-1.23119)
+Rcb ci bi 2.4e+07
+Dbve ei bi 2SB1590K_bev
+.model 2SB1590K_bev D(IS=1e-30 N=1 BV=6 IBV=5e-05 NBV=1)
+Dbc ci bi 2SB1590K_bc
+.model 2SB1590K_bc D(IS=1e-30 CJO=1.5e-11 VJ=1 M=0)
+Dbvc ci bi 2SB1590K_bcv
+.model 2SB1590K_bcv D(IS=1e-30 N=1 BV=15 IBV=5e-05 NBV=1)
+Dbqf ei bi 2SB1590K_qf
+.model 2SB1590K_qf D(IS={4.75145e-16*exp(((TJ+273.15)/298.15-1)*1.03784/(1.04503*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.87072)} N={1.04503*(TJ+273.15)/300.15} CJO=1e-18 TT=7.69388e-07)
+.ends 2SB1590K
+
+* 2SB1689: PNP BJT, ROHM
+* Fitted to 8 table values and 11 curves of its datasheet (curves: median 5 %, worst 21 % RMS)
+.subckt 2SB1689 C B E params: TJ=25
+Rrb B bi 1.31741
+Vrc C ci 0
+Rre ei E 0.0784349
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SB1689_f
+.model 2SB1689_f D(IS={1.23384e-12*exp(((TJ+273.15)/298.15-1)*1.1629/(1.06907*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.80619)} N={1.06907*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SB1689_r
+.model 2SB1689_r D(IS={1.23384e-12*exp(((TJ+273.15)/298.15-1)*1.1629/(1.06907*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.80619)} N={1.06907*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*5.54471*pow(((TJ+273.15)/298.15),1.13098),0.475325))
+Bct ei ci I=(I(Vsf)-I(Vsr))*V(q)
+Bbe ei bi I=I(Vsf)*0.00193126*pow(((TJ+273.15)/298.15),-1.89259)-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*0.273691*pow(((TJ+273.15)/298.15),-1.89259)
+Rcb ci bi 1.5e+08
+Bav bi ci I=(I(Vsf)-I(Vsr))*V(q)*pow(min(max(-V(jr),0)/15.2382,0.98),21.9181)/(1-pow(min(max(-V(jr),0)/15.2382,0.98),21.9181))
+Dbe ei bi 2SB1689_be
+.model 2SB1689_be D(IS=1e-30 CJO=7.82987e-11 VJ=2.36908 M=0.315515)
+Dbve ei bi 2SB1689_bev
+.model 2SB1689_bev D(IS=1e-30 N=1 BV=6 IBV=1e-05 NBV=1)
+Dbc ci bi 2SB1689_bc
+.model 2SB1689_bc D(IS=1e-30 CJO=3.63493e-11 VJ=1.01585 M=0.464992)
+Dbvc ci bi 2SB1689_bcv
+.model 2SB1689_bcv D(IS=1e-30 N=1 BV=15.2382 IBV=1e-05 NBV=1)
+Dbqf ei bi 2SB1689_qf
+.model 2SB1689_qf D(IS={1.23384e-15*exp(((TJ+273.15)/298.15-1)*1.1629/(1.06907*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.80619)} N={1.06907*(TJ+273.15)/300.15} CJO=1e-18 TT=2.50132e-07)
+.ends 2SB1689
+
+* 2SB1690K: PNP BJT, ROHM
+* Base-emitter voltage: 0.7 V at the current of the table's hFE is assumed (a silicon junction's typical value)
+* Fitted to 7 table values and 2 curves of its datasheet (curves: median 6 %, worst 10 % RMS)
+.subckt 2SB1690K C B E params: TJ=25
+Vrb B bi 0
+Rrc C ci {0.114768*(1+-0.004*(TJ-25))}
+Vre ei E 0
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SB1690K_f
+.model 2SB1690K_f D(IS=2.94155e-13 N=0.993337 TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SB1690K_r
+.model 2SB1690K_r D(IS=2.94155e-13 N=0.993337 TT=0)
+Vsr sr 0 0
+Bct ei ci I=(I(Vsf)-I(Vsr))
+Bbe ei bi I=I(Vsf)*0.00210526-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*0.0059578
+Bav bi ci I=(I(Vsf)-I(Vsr))*pow(min(max(-V(jr),0)/15,0.98),22.7273)/(1-pow(min(max(-V(jr),0)/15,0.98),22.7273))
+Dbve ei bi 2SB1690K_bev
+.model 2SB1690K_bev D(IS=1e-30 N=1 BV=6 IBV=1e-05 NBV=1)
+Dbc ci bi 2SB1690K_bc
+.model 2SB1690K_bc D(IS=1e-30 CJO=1.5e-11 VJ=1 M=0)
+Dbvc ci bi 2SB1690K_bcv
+.model 2SB1690K_bcv D(IS=1e-30 N=1 BV=15 IBV=1e-05 NBV=1)
+Dbqf ei bi 2SB1690K_qf
+.model 2SB1690K_qf D(IS=2.94155e-16 N=0.993337 CJO=1e-18 TT=4.38449e-07)
+.ends 2SB1690K
+
+* 2SB1694: PNP BJT, ROHM
+* Fitted to 8 table values and 7 curves of its datasheet (curves: median 6 %, worst 7 % RMS)
+.subckt 2SB1694 C B E params: TJ=25
+Rrb B bi 10.0789
+Vrc C ci 0
+Vre ei E 0
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SB1694_f
+.model 2SB1694_f D(IS={6.91718e-13*exp(((TJ+273.15)/298.15-1)*1.14187/(1.05899*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.83289)} N={1.05899*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SB1694_r
+.model 2SB1694_r D(IS={6.91718e-13*exp(((TJ+273.15)/298.15-1)*1.14187/(1.05899*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.83289)} N={1.05899*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SB1694_l
+.model 2SB1694_l D(IS={5.70556e-16*exp(((TJ+273.15)/298.15-1)*1.14187/(1.10025*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.72666)} N={1.10025*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*2.9357*pow(((TJ+273.15)/298.15),1.60591),0.829748))
+Bct ei ci I=(I(Vsf)-I(Vsr))*V(q)
+Bbe ei bi I=(I(Vsf)*0.00181227+I(Vsl))*pow(((TJ+273.15)/298.15),-1.81797)-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*14.5802*pow(((TJ+273.15)/298.15),-1.81797)
+Rcb ci bi 3e+08
+Dbve ei bi 2SB1694_bev
+.model 2SB1694_bev D(IS=1e-30 N=1 BV=6 IBV=1e-05 NBV=1)
+Dbc ci bi 2SB1694_bc
+.model 2SB1694_bc D(IS=1e-30 CJO=2.19696e-11 VJ=1.37115 M=0.541113)
+Dbvc ci bi 2SB1694_bcv
+.model 2SB1694_bcv D(IS=1e-30 N=1 BV=30.2382 IBV=1e-05 NBV=1)
+Dbqf ei bi 2SB1694_qf
+.model 2SB1694_qf D(IS={6.91718e-16*exp(((TJ+273.15)/298.15-1)*1.14187/(1.05899*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.83289)} N={1.05899*(TJ+273.15)/300.15} CJO=1e-18 TT=3.83804e-07)
+.ends 2SB1694
+
+* 2SB1695K: PNP BJT, ROHM
+* Fitted to 8 table values and 24 curves of its datasheet (curves: median 6 %, worst 16 % RMS)
+.subckt 2SB1695K C B E params: TJ=25
+Rrb B bi 1.36082
+Vrc C ci 0
+Rre ei E 0.0154931
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SB1695K_f
+.model 2SB1695K_f D(IS={1.14084e-12*exp(((TJ+273.15)/298.15-1)*1.14508/(1.05035*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.8562)} N={1.05035*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SB1695K_r
+.model 2SB1695K_r D(IS={1.14084e-12*exp(((TJ+273.15)/298.15-1)*1.14508/(1.05035*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.8562)} N={1.05035*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SB1695K_l
+.model 2SB1695K_l D(IS={3.80968e-15*exp(((TJ+273.15)/298.15-1)*1.14508/(1.10261*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.72081)} N={1.10261*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=max(1-V(jr)/30.2707,0.05)*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*2.29565*pow(((TJ+273.15)/298.15),1.24334)*pow(((0.1)*(ln(1+exp(min((0.7-V(jr))/(0.1),200)))+max((0.7-V(jr))/(0.1)-200,0)))/0.7,-0.247555),0.85))
+Bct ei ci I=(I(Vsf)-I(Vsr))*V(q)
+Bbe ei bi I=(I(Vsf)*0.00130319+I(Vsl))*pow(((TJ+273.15)/298.15),-1.83345)-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*0.019957*pow(((TJ+273.15)/298.15),-1.83345)
+Rcb ci bi 3e+08
+Dbve ei bi 2SB1695K_bev
+.model 2SB1695K_bev D(IS=1e-30 N=1 BV=6 IBV=1e-05 NBV=1)
+Dbc ci bi 2SB1695K_bc
+.model 2SB1695K_bc D(IS=1e-30 CJO=1.3e-11 VJ=1 M=0)
+Dbvc ci bi 2SB1695K_bcv
+.model 2SB1695K_bcv D(IS=1e-30 N=1 BV=30.2382 IBV=1e-05 NBV=1)
+Dbqf ei bi 2SB1695K_qf
+.model 2SB1695K_qf D(IS={1.14084e-15*exp(((TJ+273.15)/298.15-1)*1.14508/(1.05035*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.8562)} N={1.05035*(TJ+273.15)/300.15} CJO=1e-18 TT=5.08155e-07)
+.ends 2SB1695K
+
+* 2SC2411K: NPN BJT, ROHM
+* Fitted to 8 table values and 5 curves of its datasheet (curves: median 4 %, worst 15 % RMS)
+.subckt 2SC2411K C B E params: TJ=25
+Vrb B bi 0
+Vrc C ci 0
+Vre ei E 0
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SC2411K_f
+.model 2SC2411K_f D(IS={9.76592e-09*exp(((TJ+273.15)/298.15-1)*1.16998/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SC2411K_r
+.model 2SC2411K_r D(IS={9.76592e-09*exp(((TJ+273.15)/298.15-1)*1.16998/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bct ci ei I=(I(Vsf)-I(Vsr))
+Bbe bi ei I=I(Vsf)*0.00426169-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*100
+Rcb ci bi 2e+07
+Bav ci bi I=(I(Vsf)-I(Vsr))*pow(min(max(-V(jr),0)/40,0.98),26.3674)/(1-pow(min(max(-V(jr),0)/40,0.98),26.3674))
+Dbve bi ei 2SC2411K_bev
+.model 2SC2411K_bev D(IS=1e-30 N=1 BV=5 IBV=0.0001 NBV=1)
+Dbc bi ci 2SC2411K_bc
+.model 2SC2411K_bc D(IS=1e-30 CJO=1.02286e-10 VJ=0.05 M=0.520856)
+Dbvc bi ci 2SC2411K_bcv
+.model 2SC2411K_bcv D(IS=1e-30 N=1 BV=40 IBV=0.0001 NBV=1)
+Dbqf bi ei 2SC2411K_qf
+.model 2SC2411K_qf D(IS={9.76592e-12*exp(((TJ+273.15)/298.15-1)*1.16998/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} CJO=1e-18 TT=6.10804e-07)
+.ends 2SC2411K
+
+* 2SC2412K: NPN BJT, ROHM
+* Fitted to 8 table values and 21 curves of its datasheet (curves: median 11 %, worst 27 % RMS)
+.subckt 2SC2412K C B E params: TJ=25
+Rrb B bi 5.87336
+Rrc C ci 7.20074
+Rre ei E 0.162416
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SC2412K_f
+.model 2SC2412K_f D(IS={3.05803e-14*exp(((TJ+273.15)/298.15-1)*1.14739/(1.01075*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.96809)} N={1.01075*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SC2412K_r
+.model 2SC2412K_r D(IS={3.05803e-14*exp(((TJ+273.15)/298.15-1)*1.14739/(1.01075*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.96809)} N={1.01075*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SC2412K_l
+.model 2SC2412K_l D(IS={8.51761e-16*exp(((TJ+273.15)/298.15-1)*1.14739/(1.10006*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.72712)} N={1.10006*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*13.1009*pow(((TJ+273.15)/298.15),1.99021)*pow(((0.1)*(ln(1+exp(min((0.7-V(jr))/(0.1),200)))+max((0.7-V(jr))/(0.1)-200,0)))/0.7,-0.120013),0.781077))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=(I(Vsf)*0.000526132+I(Vsl))*pow(((TJ+273.15)/298.15),-1.61895)-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*0.0131141*pow(((TJ+273.15)/298.15),-1.61895)
+Rcb ci bi 6e+08
+Bav ci bi I=(I(Vsf)-I(Vsr))*V(q)*pow(min(max(-V(jr),0)/60.2799,0.98),27.2296)/(1-pow(min(max(-V(jr),0)/60.2799,0.98),27.2296))
+Dbve bi ei 2SC2412K_bev
+.model 2SC2412K_bev D(IS=1e-30 N=1 BV=7 IBV=5e-05 NBV=1)
+Dbc bi ci 2SC2412K_bc
+.model 2SC2412K_bc D(IS=1e-30 CJO=6.31238e-12 VJ=0.190559 M=0.27883)
+Dbvc bi ci 2SC2412K_bcv
+.model 2SC2412K_bcv D(IS=1e-30 N=1 BV=60.2799 IBV=5e-05 NBV=1)
+Dbqf bi ei 2SC2412K_qf
+.model 2SC2412K_qf D(IS={3.05803e-17*exp(((TJ+273.15)/298.15-1)*1.14739/(1.01075*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.96809)} N={1.01075*(TJ+273.15)/300.15} CJO=1e-18 TT=8.30901e-07)
+.ends 2SC2412K
+
+* 2SC3906K: NPN BJT, ROHM
+* Fitted to 8 table values and 7 curves of its datasheet (curves: median 2 %, worst 7 % RMS)
+.subckt 2SC3906K C B E params: TJ=25
+Rrb B bi 37.4769
+Vrc C ci 0
+Vre ei E 0
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SC3906K_f
+.model 2SC3906K_f D(IS={6.19099e-15*exp(((TJ+273.15)/298.15-1)*1.12462/(0.95*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.15789)} N={0.95*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SC3906K_r
+.model 2SC3906K_r D(IS={6.19099e-15*exp(((TJ+273.15)/298.15-1)*1.12462/(0.95*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.15789)} N={0.95*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SC3906K_l
+.model 2SC3906K_l D(IS={2.25767e-12*exp(((TJ+273.15)/298.15-1)*1.12462/(1.70218*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.76245)} N={1.70218*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*176.031*pow(((TJ+273.15)/298.15),1.77142),0.669128))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=(I(Vsf)*0.00106768+I(Vsl))*pow(((TJ+273.15)/298.15),-3.88736)-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*0.211885*pow(((TJ+273.15)/298.15),-3.88736)
+Rcb ci bi 2e+08
+Dbve bi ei 2SC3906K_bev
+.model 2SC3906K_bev D(IS=1e-30 N=1 BV=5 IBV=5e-05 NBV=1)
+Dbc bi ci 2SC3906K_bc
+.model 2SC3906K_bc D(IS=1e-30 CJO=2.5e-12 VJ=1 M=0)
+Dbvc bi ci 2SC3906K_bcv
+.model 2SC3906K_bcv D(IS=1e-30 N=1 BV=120 IBV=5e-05 NBV=1)
+Dbqf bi ei 2SC3906K_qf
+.model 2SC3906K_qf D(IS={6.19099e-18*exp(((TJ+273.15)/298.15-1)*1.12462/(0.95*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.15789)} N={0.95*(TJ+273.15)/300.15} CJO=1e-18 TT=8.76744e-07)
+.ends 2SC3906K
+
+* 2SC4061K: NPN BJT, ROHM
+* Fitted to 7 table values and 22 curves of its datasheet (curves: median 8 %, worst 27 % RMS)
+.subckt 2SC4061K C B E params: TJ=25
+Rrb B bi 0.201945
+Rrc C ci {0.917399*(1+0.0115*(TJ-25))}
+Vre ei E 0
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SC4061K_f
+.model 2SC4061K_f D(IS={4.11948e-15*exp(((TJ+273.15)/298.15-1)*1.16516/(0.95*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.15789)} N={0.95*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SC4061K_r
+.model 2SC4061K_r D(IS={4.11948e-15*exp(((TJ+273.15)/298.15-1)*1.16516/(0.95*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.15789)} N={0.95*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SC4061K_l
+.model 2SC4061K_l D(IS={3.41321e-13*exp(((TJ+273.15)/298.15-1)*1.16516/(1.49515*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.00649)} N={1.49515*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=max(1-V(jr)/36.6009,0.05)*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*91.1245*pow(((TJ+273.15)/298.15),0.799902)*pow(((0.1)*(ln(1+exp(min((0.7-V(jr))/(0.1),200)))+max((0.7-V(jr))/(0.1)-200,0)))/0.7,-0.195505),0.681228))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=(I(Vsf)*0.00910747+I(Vsl))*pow(((TJ+273.15)/298.15),-0.745756)-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*4.26065*pow(((TJ+273.15)/298.15),-0.745756)
+Dbve bi ei 2SC4061K_bev
+.model 2SC4061K_bev D(IS=1e-30 N=1 BV=5 IBV=5e-05 NBV=1)
+Dbc bi ci 2SC4061K_bc
+.model 2SC4061K_bc D(IS=1e-30 CJO=3e-12 VJ=1 M=0)
+Dbvc bi ci 2SC4061K_bcv
+.model 2SC4061K_bcv D(IS=1e-30 N=1 BV=300 IBV=5e-05 NBV=1)
+Dbqf bi ei 2SC4061K_qf
+.model 2SC4061K_qf D(IS={4.11948e-18*exp(((TJ+273.15)/298.15-1)*1.16516/(0.95*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.15789)} N={0.95*(TJ+273.15)/300.15} CJO=1e-18 TT=2.41784e-06)
+.ends 2SC4061K
+
+* 2SC4081U3: NPN BJT, ROHM
+* Fitted to 8 table values and 21 curves of its datasheet (curves: median 11 %, worst 27 % RMS)
+.subckt 2SC4081U3 C B E params: TJ=25
+Rrb B bi 5.87336
+Rrc C ci 7.20074
+Rre ei E 0.162416
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SC4081U3_f
+.model 2SC4081U3_f D(IS={3.05803e-14*exp(((TJ+273.15)/298.15-1)*1.14739/(1.01075*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.96809)} N={1.01075*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SC4081U3_r
+.model 2SC4081U3_r D(IS={3.05803e-14*exp(((TJ+273.15)/298.15-1)*1.14739/(1.01075*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.96809)} N={1.01075*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SC4081U3_l
+.model 2SC4081U3_l D(IS={8.51761e-16*exp(((TJ+273.15)/298.15-1)*1.14739/(1.10006*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.72712)} N={1.10006*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*13.1009*pow(((TJ+273.15)/298.15),1.99021)*pow(((0.1)*(ln(1+exp(min((0.7-V(jr))/(0.1),200)))+max((0.7-V(jr))/(0.1)-200,0)))/0.7,-0.120013),0.781077))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=(I(Vsf)*0.000526132+I(Vsl))*pow(((TJ+273.15)/298.15),-1.61895)-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*0.0131141*pow(((TJ+273.15)/298.15),-1.61895)
+Rcb ci bi 6e+08
+Bav ci bi I=(I(Vsf)-I(Vsr))*V(q)*pow(min(max(-V(jr),0)/60.2799,0.98),27.2296)/(1-pow(min(max(-V(jr),0)/60.2799,0.98),27.2296))
+Dbve bi ei 2SC4081U3_bev
+.model 2SC4081U3_bev D(IS=1e-30 N=1 BV=7 IBV=5e-05 NBV=1)
+Dbc bi ci 2SC4081U3_bc
+.model 2SC4081U3_bc D(IS=1e-30 CJO=6.2119e-12 VJ=0.205671 M=0.280063)
+Dbvc bi ci 2SC4081U3_bcv
+.model 2SC4081U3_bcv D(IS=1e-30 N=1 BV=60.2799 IBV=5e-05 NBV=1)
+Dbqf bi ei 2SC4081U3_qf
+.model 2SC4081U3_qf D(IS={3.05803e-17*exp(((TJ+273.15)/298.15-1)*1.14739/(1.01075*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.96809)} N={1.01075*(TJ+273.15)/300.15} CJO=1e-18 TT=8.30905e-07)
+.ends 2SC4081U3
+
+* 2SC4081UB: NPN BJT, ROHM
+* Fitted to 8 table values and 21 curves of its datasheet (curves: median 11 %, worst 27 % RMS)
+.subckt 2SC4081UB C B E params: TJ=25
+Rrb B bi 5.87336
+Rrc C ci 7.20074
+Rre ei E 0.162416
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SC4081UB_f
+.model 2SC4081UB_f D(IS={3.05803e-14*exp(((TJ+273.15)/298.15-1)*1.14739/(1.01075*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.96809)} N={1.01075*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SC4081UB_r
+.model 2SC4081UB_r D(IS={3.05803e-14*exp(((TJ+273.15)/298.15-1)*1.14739/(1.01075*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.96809)} N={1.01075*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SC4081UB_l
+.model 2SC4081UB_l D(IS={8.51761e-16*exp(((TJ+273.15)/298.15-1)*1.14739/(1.10006*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.72712)} N={1.10006*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*13.1009*pow(((TJ+273.15)/298.15),1.99021)*pow(((0.1)*(ln(1+exp(min((0.7-V(jr))/(0.1),200)))+max((0.7-V(jr))/(0.1)-200,0)))/0.7,-0.120013),0.781077))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=(I(Vsf)*0.000526132+I(Vsl))*pow(((TJ+273.15)/298.15),-1.61895)-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*0.0131141*pow(((TJ+273.15)/298.15),-1.61895)
+Rcb ci bi 6e+08
+Bav ci bi I=(I(Vsf)-I(Vsr))*V(q)*pow(min(max(-V(jr),0)/60.2799,0.98),27.2296)/(1-pow(min(max(-V(jr),0)/60.2799,0.98),27.2296))
+Dbve bi ei 2SC4081UB_bev
+.model 2SC4081UB_bev D(IS=1e-30 N=1 BV=7 IBV=5e-05 NBV=1)
+Dbc bi ci 2SC4081UB_bc
+.model 2SC4081UB_bc D(IS=1e-30 CJO=6.31238e-12 VJ=0.190559 M=0.27883)
+Dbvc bi ci 2SC4081UB_bcv
+.model 2SC4081UB_bcv D(IS=1e-30 N=1 BV=60.2799 IBV=5e-05 NBV=1)
+Dbqf bi ei 2SC4081UB_qf
+.model 2SC4081UB_qf D(IS={3.05803e-17*exp(((TJ+273.15)/298.15-1)*1.14739/(1.01075*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.96809)} N={1.01075*(TJ+273.15)/300.15} CJO=1e-18 TT=8.30901e-07)
+.ends 2SC4081UB
+
+* 2SC4097: NPN BJT, ROHM
+* Fitted to 8 table values and 10 curves of its datasheet (curves: median 11 %, worst 41 % RMS)
+.subckt 2SC4097 C B E params: TJ=25
+Rrb B bi 2.52703
+Vrc C ci 0
+Rre ei E 0.0179517
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SC4097_f
+.model 2SC4097_f D(IS={1.28139e-14*exp(((TJ+273.15)/298.15-1)*1.15598/(0.956231*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.13732)} N={0.956231*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SC4097_r
+.model 2SC4097_r D(IS={1.28139e-14*exp(((TJ+273.15)/298.15-1)*1.15598/(0.956231*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.13732)} N={0.956231*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*6.45966,0.85))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=I(Vsf)*0.00853298-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*97.0996
+Rcb ci bi 2e+07
+Bav ci bi I=(I(Vsf)-I(Vsr))*V(q)*pow(min(max(-V(jr),0)/40,0.98),20.4984)/(1-pow(min(max(-V(jr),0)/40,0.98),20.4984))
+Dbve bi ei 2SC4097_bev
+.model 2SC4097_bev D(IS=1e-30 N=1 BV=5 IBV=0.0001 NBV=1)
+Dbc bi ci 2SC4097_bc
+.model 2SC4097_bc D(IS=1e-30 CJO=1.01934e-10 VJ=0.05 M=0.520203)
+Dbvc bi ci 2SC4097_bcv
+.model 2SC4097_bcv D(IS=1e-30 N=1 BV=40 IBV=0.0001 NBV=1)
+Dbqf bi ei 2SC4097_qf
+.model 2SC4097_qf D(IS={1.28139e-17*exp(((TJ+273.15)/298.15-1)*1.15598/(0.956231*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.13732)} N={0.956231*(TJ+273.15)/300.15} CJO=1e-18 TT=5.57831e-07)
+.ends 2SC4097
+
+* 2SC4102U3: NPN BJT, ROHM
+* Fitted to 7 table values and 11 curves of its datasheet (curves: median 14 %, worst 32 % RMS)
+.subckt 2SC4102U3 C B E params: TJ=25
+Rrb B bi 1.94813
+Vrc C ci 0
+Vre ei E 0
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SC4102U3_f
+.model 2SC4102U3_f D(IS={5.23652e-15*exp(((TJ+273.15)/298.15-1)*1.13329/(0.95*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.15789)} N={0.95*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SC4102U3_r
+.model 2SC4102U3_r D(IS={5.23652e-15*exp(((TJ+273.15)/298.15-1)*1.13329/(0.95*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.15789)} N={0.95*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SC4102U3_l
+.model 2SC4102U3_l D(IS={6.47734e-13*exp(((TJ+273.15)/298.15-1)*1.13329/(1.56502*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.91691)} N={1.56502*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*167.397*pow(((TJ+273.15)/298.15),3.44826),0.715104))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=(I(Vsf)*0.000296322+I(Vsl))*pow(((TJ+273.15)/298.15),-2.23086)-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*0.132525*pow(((TJ+273.15)/298.15),-2.23086)
+Dbve bi ei 2SC4102U3_bev
+.model 2SC4102U3_bev D(IS=1e-30 N=1 BV=5 IBV=5e-05 NBV=1)
+Dbc bi ci 2SC4102U3_bc
+.model 2SC4102U3_bc D(IS=1e-30 CJO=2.5e-12 VJ=1 M=0)
+Dbvc bi ci 2SC4102U3_bcv
+.model 2SC4102U3_bcv D(IS=1e-30 N=1 BV=120 IBV=5e-05 NBV=1)
+Dbqf bi ei 2SC4102U3_qf
+.model 2SC4102U3_qf D(IS={5.23652e-18*exp(((TJ+273.15)/298.15-1)*1.13329/(0.95*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.15789)} N={0.95*(TJ+273.15)/300.15} CJO=1e-18 TT=8.70022e-07)
+.ends 2SC4102U3
+
+* 2SC4617: NPN BJT, ROHM
+* Fitted to 8 table values and 20 curves of its datasheet (curves: median 12 %, worst 27 % RMS)
+.subckt 2SC4617 C B E params: TJ=25
+Rrb B bi 5.01089
+Rrc C ci 7.16855
+Rre ei E 0.133074
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SC4617_f
+.model 2SC4617_f D(IS={3.30262e-14*exp(((TJ+273.15)/298.15-1)*1.14816/(1.014*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.95858)} N={1.014*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SC4617_r
+.model 2SC4617_r D(IS={3.30262e-14*exp(((TJ+273.15)/298.15-1)*1.14816/(1.014*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.95858)} N={1.014*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SC4617_l
+.model 2SC4617_l D(IS={2.7753e-15*exp(((TJ+273.15)/298.15-1)*1.14816/(1.1638*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.57776)} N={1.1638*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*13.6742*pow(((TJ+273.15)/298.15),1.21427)*pow(((0.1)*(ln(1+exp(min((0.7-V(jr))/(0.1),200)))+max((0.7-V(jr))/(0.1)-200,0)))/0.7,-0.106151),0.85))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=(I(Vsf)*0.000934097+I(Vsl))*pow(((TJ+273.15)/298.15),-1.51176)-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*0.0123582*pow(((TJ+273.15)/298.15),-1.51176)
+Rcb ci bi 6e+08
+Bav ci bi I=(I(Vsf)-I(Vsr))*V(q)*pow(min(max(-V(jr),0)/60.2799,0.98),26.9283)/(1-pow(min(max(-V(jr),0)/60.2799,0.98),26.9283))
+Dbve bi ei 2SC4617_bev
+.model 2SC4617_bev D(IS=1e-30 N=1 BV=7 IBV=5e-05 NBV=1)
+Dbc bi ci 2SC4617_bc
+.model 2SC4617_bc D(IS=1e-30 CJO=6.16924e-12 VJ=0.220342 M=0.283073)
+Dbvc bi ci 2SC4617_bcv
+.model 2SC4617_bcv D(IS=1e-30 N=1 BV=60.2799 IBV=5e-05 NBV=1)
+Dbqf bi ei 2SC4617_qf
+.model 2SC4617_qf D(IS={3.30262e-17*exp(((TJ+273.15)/298.15-1)*1.14816/(1.014*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.95858)} N={1.014*(TJ+273.15)/300.15} CJO=1e-18 TT=8.28691e-07)
+.ends 2SC4617
+
+* 2SC4617EB: NPN BJT, ROHM
+* Fitted to 8 table values and 21 curves of its datasheet (curves: median 11 %, worst 27 % RMS)
+.subckt 2SC4617EB C B E params: TJ=25
+Rrb B bi 5.87336
+Rrc C ci 7.20074
+Rre ei E 0.162416
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SC4617EB_f
+.model 2SC4617EB_f D(IS={3.05803e-14*exp(((TJ+273.15)/298.15-1)*1.14739/(1.01075*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.96809)} N={1.01075*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SC4617EB_r
+.model 2SC4617EB_r D(IS={3.05803e-14*exp(((TJ+273.15)/298.15-1)*1.14739/(1.01075*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.96809)} N={1.01075*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SC4617EB_l
+.model 2SC4617EB_l D(IS={8.51761e-16*exp(((TJ+273.15)/298.15-1)*1.14739/(1.10006*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.72712)} N={1.10006*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*13.1009*pow(((TJ+273.15)/298.15),1.99021)*pow(((0.1)*(ln(1+exp(min((0.7-V(jr))/(0.1),200)))+max((0.7-V(jr))/(0.1)-200,0)))/0.7,-0.120013),0.781077))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=(I(Vsf)*0.000526132+I(Vsl))*pow(((TJ+273.15)/298.15),-1.61895)-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*0.0131141*pow(((TJ+273.15)/298.15),-1.61895)
+Rcb ci bi 6e+08
+Bav ci bi I=(I(Vsf)-I(Vsr))*V(q)*pow(min(max(-V(jr),0)/60.2799,0.98),27.2296)/(1-pow(min(max(-V(jr),0)/60.2799,0.98),27.2296))
+Dbve bi ei 2SC4617EB_bev
+.model 2SC4617EB_bev D(IS=1e-30 N=1 BV=7 IBV=5e-05 NBV=1)
+Dbc bi ci 2SC4617EB_bc
+.model 2SC4617EB_bc D(IS=1e-30 CJO=6.31238e-12 VJ=0.190559 M=0.27883)
+Dbvc bi ci 2SC4617EB_bcv
+.model 2SC4617EB_bcv D(IS=1e-30 N=1 BV=60.2799 IBV=5e-05 NBV=1)
+Dbqf bi ei 2SC4617EB_qf
+.model 2SC4617EB_qf D(IS={3.05803e-17*exp(((TJ+273.15)/298.15-1)*1.14739/(1.01075*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.96809)} N={1.01075*(TJ+273.15)/300.15} CJO=1e-18 TT=8.30901e-07)
+.ends 2SC4617EB
+
+* 2SC5585: NPN BJT, ROHM
+* Fitted to 8 table values and 11 curves of its datasheet (curves: median 4 %, worst 7 % RMS)
+.subckt 2SC5585 C B E params: TJ=25
+Rrb B bi 4.87961
+Rrc C ci {0.396473*(1+0.00197467*(TJ-25))}
+Vre ei E 0
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SC5585_f
+.model 2SC5585_f D(IS={9.80369e-11*exp(((TJ+273.15)/298.15-1)*1.13973/(1.35645*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.21165)} N={1.35645*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SC5585_r
+.model 2SC5585_r D(IS={9.80369e-11*exp(((TJ+273.15)/298.15-1)*1.13973/(1.35645*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.21165)} N={1.35645*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*5.92705*pow(((TJ+273.15)/298.15),-7.43701),0.3))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=I(Vsf)*0.00251754*pow(((TJ+273.15)/298.15),-0.21119)-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*0.00645532*pow(((TJ+273.15)/298.15),-0.21119)
+Rcb ci bi 1.5e+08
+Bav ci bi I=(I(Vsf)-I(Vsr))*V(q)*pow(min(max(-V(jr),0)/15.2382,0.98),20.9695)/(1-pow(min(max(-V(jr),0)/15.2382,0.98),20.9695))
+Dbe bi ei 2SC5585_be
+.model 2SC5585_be D(IS=1e-30 CJO=3.97529e-11 VJ=1.22657 M=0.474128)
+Dbve bi ei 2SC5585_bev
+.model 2SC5585_bev D(IS=1e-30 N=1 BV=6 IBV=1e-05 NBV=1)
+Dbc bi ci 2SC5585_bc
+.model 2SC5585_bc D(IS=1e-30 CJO=1.29933e-11 VJ=0.182511 M=0.136907)
+Dbvc bi ci 2SC5585_bcv
+.model 2SC5585_bcv D(IS=1e-30 N=1 BV=15.2382 IBV=1e-05 NBV=1)
+Dbqf bi ei 2SC5585_qf
+.model 2SC5585_qf D(IS={9.80369e-14*exp(((TJ+273.15)/298.15-1)*1.13973/(1.35645*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.21165)} N={1.35645*(TJ+273.15)/300.15} CJO=1e-18 TT=2.56353e-07)
+.ends 2SC5585
+
+* 2SC5658: NPN BJT, ROHM
+* Fitted to 8 table values and 21 curves of its datasheet (curves: median 11 %, worst 27 % RMS)
+.subckt 2SC5658 C B E params: TJ=25
+Rrb B bi 5.87336
+Rrc C ci 7.20074
+Rre ei E 0.162416
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SC5658_f
+.model 2SC5658_f D(IS={3.05803e-14*exp(((TJ+273.15)/298.15-1)*1.14739/(1.01075*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.96809)} N={1.01075*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SC5658_r
+.model 2SC5658_r D(IS={3.05803e-14*exp(((TJ+273.15)/298.15-1)*1.14739/(1.01075*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.96809)} N={1.01075*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SC5658_l
+.model 2SC5658_l D(IS={8.51761e-16*exp(((TJ+273.15)/298.15-1)*1.14739/(1.10006*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.72712)} N={1.10006*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*13.1009*pow(((TJ+273.15)/298.15),1.99021)*pow(((0.1)*(ln(1+exp(min((0.7-V(jr))/(0.1),200)))+max((0.7-V(jr))/(0.1)-200,0)))/0.7,-0.120013),0.781077))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=(I(Vsf)*0.000526132+I(Vsl))*pow(((TJ+273.15)/298.15),-1.61895)-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*0.0131141*pow(((TJ+273.15)/298.15),-1.61895)
+Rcb ci bi 6e+08
+Bav ci bi I=(I(Vsf)-I(Vsr))*V(q)*pow(min(max(-V(jr),0)/60.2799,0.98),27.2296)/(1-pow(min(max(-V(jr),0)/60.2799,0.98),27.2296))
+Dbve bi ei 2SC5658_bev
+.model 2SC5658_bev D(IS=1e-30 N=1 BV=7 IBV=5e-05 NBV=1)
+Dbc bi ci 2SC5658_bc
+.model 2SC5658_bc D(IS=1e-30 CJO=6.31238e-12 VJ=0.190559 M=0.27883)
+Dbvc bi ci 2SC5658_bcv
+.model 2SC5658_bcv D(IS=1e-30 N=1 BV=60.2799 IBV=5e-05 NBV=1)
+Dbqf bi ei 2SC5658_qf
+.model 2SC5658_qf D(IS={3.05803e-17*exp(((TJ+273.15)/298.15-1)*1.14739/(1.01075*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.96809)} N={1.01075*(TJ+273.15)/300.15} CJO=1e-18 TT=8.30901e-07)
+.ends 2SC5658
+
+* 2SC5663: NPN BJT, ROHM
+* Fitted to 8 table values and 11 curves of its datasheet (curves: median 4 %, worst 7 % RMS)
+.subckt 2SC5663 C B E params: TJ=25
+Rrb B bi 4.87961
+Rrc C ci {0.396473*(1+0.00197467*(TJ-25))}
+Vre ei E 0
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SC5663_f
+.model 2SC5663_f D(IS={9.80369e-11*exp(((TJ+273.15)/298.15-1)*1.13973/(1.35645*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.21165)} N={1.35645*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SC5663_r
+.model 2SC5663_r D(IS={9.80369e-11*exp(((TJ+273.15)/298.15-1)*1.13973/(1.35645*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.21165)} N={1.35645*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*5.92705*pow(((TJ+273.15)/298.15),-7.43701),0.3))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=I(Vsf)*0.00251754*pow(((TJ+273.15)/298.15),-0.21119)-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*0.00645532*pow(((TJ+273.15)/298.15),-0.21119)
+Rcb ci bi 1.5e+08
+Bav ci bi I=(I(Vsf)-I(Vsr))*V(q)*pow(min(max(-V(jr),0)/15.2382,0.98),20.9695)/(1-pow(min(max(-V(jr),0)/15.2382,0.98),20.9695))
+Dbe bi ei 2SC5663_be
+.model 2SC5663_be D(IS=1e-30 CJO=3.97529e-11 VJ=1.22657 M=0.474128)
+Dbve bi ei 2SC5663_bev
+.model 2SC5663_bev D(IS=1e-30 N=1 BV=6 IBV=1e-05 NBV=1)
+Dbc bi ci 2SC5663_bc
+.model 2SC5663_bc D(IS=1e-30 CJO=1.29933e-11 VJ=0.182511 M=0.136907)
+Dbvc bi ci 2SC5663_bcv
+.model 2SC5663_bcv D(IS=1e-30 N=1 BV=15.2382 IBV=1e-05 NBV=1)
+Dbqf bi ei 2SC5663_qf
+.model 2SC5663_qf D(IS={9.80369e-14*exp(((TJ+273.15)/298.15-1)*1.13973/(1.35645*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.21165)} N={1.35645*(TJ+273.15)/300.15} CJO=1e-18 TT=2.56353e-07)
+.ends 2SC5663
+
+* 2SC5876U3: NPN BJT, ROHM
+* Fitted to 8 table values and 17 curves of its datasheet (curves: median 11 %, worst 19 % RMS)
+.subckt 2SC5876U3 C B E params: TJ=25
+Rrb B bi 3.83582
+Rrc C ci {0.894282*(1+0.0115*(TJ-25))}
+Rre ei E 0.0732681
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SC5876U3_f
+.model 2SC5876U3_f D(IS={8.97451e-11*exp(((TJ+273.15)/298.15-1)*1.16143/(1.35976*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.20627)} N={1.35976*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SC5876U3_r
+.model 2SC5876U3_r D(IS={8.97451e-11*exp(((TJ+273.15)/298.15-1)*1.16143/(1.35976*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.20627)} N={1.35976*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SC5876U3_l
+.model 2SC5876U3_l D(IS={5.67858e-14*exp(((TJ+273.15)/298.15-1)*1.16143/(1.64067*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.82852)} N={1.64067*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=max(1-V(jr)/24.1507,0.05)*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*5.0687,0.846115))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=(I(Vsf)*0.00398547+I(Vsl))-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*0.131075-0.001*I(Vsr)
+Dbve bi ei 2SC5876U3_bev
+.model 2SC5876U3_bev D(IS=1e-30 N=1 BV=6 IBV=0.0001 NBV=1)
+Dbc bi ci 2SC5876U3_bc
+.model 2SC5876U3_bc D(IS=1e-30 CJO=7.52709e-11 VJ=3.47252 M=2)
+Dbvc bi ci 2SC5876U3_bcv
+.model 2SC5876U3_bcv D(IS=1e-30 N=1 BV=60 IBV=0.0001 NBV=1)
+Dbqf bi ei 2SC5876U3_qf
+.model 2SC5876U3_qf D(IS={8.97451e-14*exp(((TJ+273.15)/298.15-1)*1.16143/(1.35976*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.20627)} N={1.35976*(TJ+273.15)/300.15} CJO=1e-18 TT=5.20341e-07)
+Dbqr bi ci 2SC5876U3_qr
+.model 2SC5876U3_qr D(IS={8.97451e-14*exp(((TJ+273.15)/298.15-1)*1.16143/(1.35976*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.20627)} N={1.35976*(TJ+273.15)/300.15} CJO=1e-18 TT=3.91434e-05)
+.ends 2SC5876U3
+
+* 2SCR293P5: NPN BJT, ROHM
+* Fitted to 9 table values and 22 curves of its datasheet (curves: median 10 %, worst 24 % RMS)
+.subckt 2SCR293P5 C B E params: TJ=25
+Rrb B bi 0.246955
+Vrc C ci 0
+Rre ei E 0.0566998
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SCR293P5_f
+.model 2SCR293P5_f D(IS={1.64386e-12*exp(((TJ+273.15)/298.15-1)*1.13743/(1.09265*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.74561)} N={1.09265*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SCR293P5_r
+.model 2SCR293P5_r D(IS={1.64386e-12*exp(((TJ+273.15)/298.15-1)*1.13743/(1.09265*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.74561)} N={1.09265*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SCR293P5_l
+.model 2SCR293P5_l D(IS={1.41854e-14*exp(((TJ+273.15)/298.15-1)*1.13743/(1.1743*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.55472)} N={1.1743*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*3.88557*pow(((TJ+273.15)/298.15),0.917817)*pow(((0.1)*(ln(1+exp(min((0.7-V(jr))/(0.1),200)))+max((0.7-V(jr))/(0.1)-200,0)))/0.7,-0.226727),0.85))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=(I(Vsf)*1e-05+I(Vsl))*pow(((TJ+273.15)/298.15),-0.688849)-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*0.0179742*pow(((TJ+273.15)/298.15),-0.688849)-0.001*I(Vsr)
+Rcb ci bi 3e+08
+Dbe bi ei 2SCR293P5_be
+.model 2SCR293P5_be D(IS=1e-30 CJO=8.82748e-11 VJ=1.49781 M=0.520543)
+Dbve bi ei 2SCR293P5_bev
+.model 2SCR293P5_bev D(IS=1e-30 N=1 BV=6 IBV=1e-05 NBV=1)
+Dbc bi ci 2SCR293P5_bc
+.model 2SCR293P5_bc D(IS=1e-30 CJO=1.64938e-11 VJ=2.35186 M=0.520293)
+Dbvc bi ci 2SCR293P5_bcv
+.model 2SCR293P5_bcv D(IS=1e-30 N=1 BV=30.2382 IBV=1e-05 NBV=1)
+Dbqf bi ei 2SCR293P5_qf
+.model 2SCR293P5_qf D(IS={1.64386e-15*exp(((TJ+273.15)/298.15-1)*1.13743/(1.09265*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.74561)} N={1.09265*(TJ+273.15)/300.15} CJO=1e-18 TT=3.46011e-07)
+Dbqr bi ci 2SCR293P5_qr
+.model 2SCR293P5_qr D(IS={1.64386e-15*exp(((TJ+273.15)/298.15-1)*1.13743/(1.09265*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.74561)} N={1.09265*(TJ+273.15)/300.15} CJO=1e-18 TT=1.33994e-05)
+.ends 2SCR293P5
+
+* 2SCR372P5: NPN BJT, ROHM
+* Fitted to 7 table values and 9 curves of its datasheet (curves: median 19 %, worst 25 % RMS)
+.subckt 2SCR372P5 C B E params: TJ=25
+Rrb B bi 20.4508
+Rrc C ci 0.126198
+Vre ei E 0
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SCR372P5_f
+.model 2SCR372P5_f D(IS={6.44651e-14*exp(((TJ+273.15)/298.15-1)*1.11178/(0.959943*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.12519)} N={0.959943*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SCR372P5_r
+.model 2SCR372P5_r D(IS={6.44651e-14*exp(((TJ+273.15)/298.15-1)*1.11178/(0.959943*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.12519)} N={0.959943*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bq q 0 V=max(1-V(jr)/16.1823,0.05)
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=I(Vsf)*0.00493564-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*0.282868
+Dbve bi ei 2SCR372P5_bev
+.model 2SCR372P5_bev D(IS=1e-30 N=1 BV=6 IBV=0.0001 NBV=1)
+Dbc bi ci 2SCR372P5_bc
+.model 2SCR372P5_bc D(IS=1e-30 CJO=8e-12 VJ=1 M=0)
+Dbvc bi ci 2SCR372P5_bcv
+.model 2SCR372P5_bcv D(IS=1e-30 N=1 BV=120 IBV=0.0001 NBV=1)
+Dbqf bi ei 2SCR372P5_qf
+.model 2SCR372P5_qf D(IS={6.44651e-17*exp(((TJ+273.15)/298.15-1)*1.11178/(0.959943*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.12519)} N={0.959943*(TJ+273.15)/300.15} CJO=1e-18 TT=9.151e-07)
+.ends 2SCR372P5
+
+* 2SCR502EB: NPN BJT, ROHM
+* Base-emitter voltage: 0.7 V at the current of the table's hFE is assumed (a silicon junction's typical value)
+* Fitted to 8 table values and 3 curves of its datasheet (curves: median 6 %, worst 20 % RMS)
+.subckt 2SCR502EB C B E params: TJ=25
+Vrb B bi 0
+Rrc C ci {0.447518*(1+0.0057803*(TJ-25))}
+Vre ei E 0
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SCR502EB_f
+.model 2SCR502EB_f D(IS=1.47078e-13 N=0.993337 TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SCR502EB_r
+.model 2SCR502EB_r D(IS=1.47078e-13 N=0.993337 TT=0)
+Vsr sr 0 0
+Bct ci ei I=(I(Vsf)-I(Vsr))
+Bbe bi ei I=I(Vsf)*0.00285783-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*0.0252421
+Rcb ci bi 1.25e+08
+Dbve bi ei 2SCR502EB_bev
+.model 2SCR502EB_bev D(IS=1e-30 N=1 BV=6 IBV=0.0001 NBV=1)
+Dbc bi ci 2SCR502EB_bc
+.model 2SCR502EB_bc D(IS=1e-30 CJO=3e-12 VJ=1 M=0)
+Dbvc bi ci 2SCR502EB_bcv
+.model 2SCR502EB_bcv D(IS=1e-30 N=1 BV=30 IBV=0.0001 NBV=1)
+Dbqf bi ei 2SCR502EB_qf
+.model 2SCR502EB_qf D(IS=1.47078e-16 N=0.993337 CJO=1e-18 TT=4.39984e-07)
+.ends 2SCR502EB
+
+* 2SCR502U3: NPN BJT, ROHM
+* Base-emitter voltage: 0.7 V at the current of the table's hFE is assumed (a silicon junction's typical value)
+* Fitted to 8 table values and 6 curves of its datasheet (curves: median 10 %, worst 32 % RMS)
+.subckt 2SCR502U3 C B E params: TJ=25
+Vrb B bi 0
+Rrc C ci {0.385352*(1+0.00672157*(TJ-25))}
+Vre ei E 0
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SCR502U3_f
+.model 2SCR502U3_f D(IS=1.71267e-13 N=0.993337 TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SCR502U3_r
+.model 2SCR502U3_r D(IS=1.71267e-13 N=0.993337 TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SCR502U3_l
+.model 2SCR502U3_l D(IS=1.00994e-12 N=1.59989 TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*3.41196,0.85))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=(I(Vsf)*0.00220987+I(Vsl))-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*0.0267746
+Rcb ci bi 1.25e+08
+Dbve bi ei 2SCR502U3_bev
+.model 2SCR502U3_bev D(IS=1e-30 N=1 BV=6 IBV=0.0001 NBV=1)
+Dbc bi ci 2SCR502U3_bc
+.model 2SCR502U3_bc D(IS=1e-30 CJO=3e-12 VJ=1 M=0)
+Dbvc bi ci 2SCR502U3_bcv
+.model 2SCR502U3_bcv D(IS=1e-30 N=1 BV=30 IBV=0.0001 NBV=1)
+Dbqf bi ei 2SCR502U3_qf
+.model 2SCR502U3_qf D(IS=1.71267e-16 N=0.993337 CJO=1e-18 TT=3.29588e-07)
+.ends 2SCR502U3
+
+* 2SCR502UB: NPN BJT, ROHM
+* Base-emitter voltage: 0.7 V at the current of the table's hFE is assumed (a silicon junction's typical value)
+* Fitted to 8 table values and 3 curves of its datasheet (curves: median 6 %, worst 20 % RMS)
+.subckt 2SCR502UB C B E params: TJ=25
+Vrb B bi 0
+Rrc C ci {0.447518*(1+0.0057803*(TJ-25))}
+Vre ei E 0
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SCR502UB_f
+.model 2SCR502UB_f D(IS=1.47078e-13 N=0.993337 TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SCR502UB_r
+.model 2SCR502UB_r D(IS=1.47078e-13 N=0.993337 TT=0)
+Vsr sr 0 0
+Bct ci ei I=(I(Vsf)-I(Vsr))
+Bbe bi ei I=I(Vsf)*0.00285783-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*0.0252421
+Rcb ci bi 1.25e+08
+Dbve bi ei 2SCR502UB_bev
+.model 2SCR502UB_bev D(IS=1e-30 N=1 BV=6 IBV=0.0001 NBV=1)
+Dbc bi ci 2SCR502UB_bc
+.model 2SCR502UB_bc D(IS=1e-30 CJO=3e-12 VJ=1 M=0)
+Dbvc bi ci 2SCR502UB_bcv
+.model 2SCR502UB_bcv D(IS=1e-30 N=1 BV=30 IBV=0.0001 NBV=1)
+Dbqf bi ei 2SCR502UB_qf
+.model 2SCR502UB_qf D(IS=1.47078e-16 N=0.993337 CJO=1e-18 TT=4.39984e-07)
+.ends 2SCR502UB
+
+* 2SCR512P5: NPN BJT, ROHM
+* Base-emitter voltage: 0.7 V at the current of the table's hFE is assumed (a silicon junction's typical value)
+* Fitted to 9 table values and 5 curves of its datasheet (curves: median 6 %, worst 12 % RMS)
+.subckt 2SCR512P5 C B E params: TJ=25
+Vrb B bi 0
+Vrc C ci 0
+Vre ei E 0
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SCR512P5_f
+.model 2SCR512P5_f D(IS=1.51899e-13 N=0.993337 TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SCR512P5_r
+.model 2SCR512P5_r D(IS=1.51899e-13 N=0.993337 TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SCR512P5_l
+.model 2SCR512P5_l D(IS=6.3129e-16 N=1.0973 TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*0.751053*pow(((TJ+273.15)/298.15),1.51611),0.85))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=(I(Vsf)*0.00305135+I(Vsl))*pow(((TJ+273.15)/298.15),-1.44883)-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*81.1993*pow(((TJ+273.15)/298.15),-1.44883)-0.001*I(Vsr)
+Rcb ci bi 3e+07
+Dbve bi ei 2SCR512P5_bev
+.model 2SCR512P5_bev D(IS=1e-30 N=1 BV=6 IBV=0.0001 NBV=1)
+Dbc bi ci 2SCR512P5_bc
+.model 2SCR512P5_bc D(IS=1e-30 CJO=1e-11 VJ=1 M=0)
+Dbvc bi ci 2SCR512P5_bcv
+.model 2SCR512P5_bcv D(IS=1e-30 N=1 BV=30.2382 IBV=0.0001 NBV=1)
+Dbqf bi ei 2SCR512P5_qf
+.model 2SCR512P5_qf D(IS=1.51899e-16 N=0.993337 CJO=1e-18 TT=4.63885e-07)
+Dbqr bi ci 2SCR512P5_qr
+.model 2SCR512P5_qr D(IS=1.51899e-16 N=0.993337 CJO=1e-18 TT=0.0302469)
+.ends 2SCR512P5
+
+* 2SCR513P5: NPN BJT, ROHM
+* Fitted to 9 table values and 12 curves of its datasheet (curves: median 7 %, worst 14 % RMS)
+.subckt 2SCR513P5 C B E params: TJ=25
+Rrb B bi 8.18562
+Rrc C ci 0.125365
+Vre ei E 0
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SCR513P5_f
+.model 2SCR513P5_f D(IS={2.59589e-13*exp(((TJ+273.15)/298.15-1)*1.18679/(1.02799*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.91832)} N={1.02799*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SCR513P5_r
+.model 2SCR513P5_r D(IS={2.59589e-13*exp(((TJ+273.15)/298.15-1)*1.18679/(1.02799*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.91832)} N={1.02799*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SCR513P5_l
+.model 2SCR513P5_l D(IS={3.88147e-15*exp(((TJ+273.15)/298.15-1)*1.18679/(1.10002*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.72722)} N={1.10002*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*2.63139*pow(((TJ+273.15)/298.15),1.90105)*pow(((0.1)*(ln(1+exp(min((0.7-V(jr))/(0.1),200)))+max((0.7-V(jr))/(0.1)-200,0)))/0.7,-0.212318),0.795709))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=(I(Vsf)*0.000664122+I(Vsl))*pow(((TJ+273.15)/298.15),-1.567)-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*0.101804*pow(((TJ+273.15)/298.15),-1.567)-0.001*I(Vsr)
+Rcb ci bi 5e+07
+Dbve bi ei 2SCR513P5_bev
+.model 2SCR513P5_bev D(IS=1e-30 N=1 BV=6 IBV=0.0001 NBV=1)
+Dbc bi ci 2SCR513P5_bc
+.model 2SCR513P5_bc D(IS=1e-30 CJO=7e-12 VJ=1 M=0)
+Dbvc bi ci 2SCR513P5_bcv
+.model 2SCR513P5_bcv D(IS=1e-30 N=1 BV=50.2382 IBV=0.0001 NBV=1)
+Dbqf bi ei 2SCR513P5_qf
+.model 2SCR513P5_qf D(IS={2.59589e-16*exp(((TJ+273.15)/298.15-1)*1.18679/(1.02799*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.91832)} N={1.02799*(TJ+273.15)/300.15} CJO=1e-18 TT=3.45562e-07)
+Dbqr bi ci 2SCR513P5_qr
+.model 2SCR513P5_qr D(IS={2.59589e-16*exp(((TJ+273.15)/298.15-1)*1.18679/(1.02799*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.91832)} N={1.02799*(TJ+273.15)/300.15} CJO=1e-18 TT=7.43763e-05)
+.ends 2SCR513P5
+
+* 2SCR514P5: NPN BJT, ROHM
+* Base-emitter voltage: 0.7 V at the current of the table's hFE is assumed (a silicon junction's typical value)
+* Fitted to 9 table values of its datasheet
+.subckt 2SCR514P5 C B E params: TJ=25
+Vrb B bi 0
+Vrc C ci 0
+Vre ei E 0
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SCR514P5_f
+.model 2SCR514P5_f D(IS=1.47078e-13 N=0.993337 TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SCR514P5_r
+.model 2SCR514P5_r D(IS=1.47078e-13 N=0.993337 TT=0)
+Vsr sr 0 0
+Bct ci ei I=(I(Vsf)-I(Vsr))
+Bbe bi ei I=I(Vsf)*0.00392186-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*2.10346-0.001*I(Vsr)
+Rcb ci bi 8e+07
+Dbve bi ei 2SCR514P5_bev
+.model 2SCR514P5_bev D(IS=1e-30 N=1 BV=6 IBV=0.0001 NBV=1)
+Dbc bi ci 2SCR514P5_bc
+.model 2SCR514P5_bc D(IS=1e-30 CJO=6e-12 VJ=1 M=0)
+Dbvc bi ci 2SCR514P5_bcv
+.model 2SCR514P5_bcv D(IS=1e-30 N=1 BV=80.2382 IBV=0.0001 NBV=1)
+Dbqf bi ei 2SCR514P5_qf
+.model 2SCR514P5_qf D(IS=1.47078e-16 N=0.993337 CJO=1e-18 TT=4.96588e-07)
+Dbqr bi ci 2SCR514P5_qr
+.model 2SCR514P5_qr D(IS=1.47078e-16 N=0.993337 CJO=1e-18 TT=0.00209941)
+.ends 2SCR514P5
+
+* 2SCR522EB: NPN BJT, ROHM
+* Fitted to 8 table values and 16 curves of its datasheet (curves: median 7 %, worst 34 % RMS)
+.subckt 2SCR522EB C B E params: TJ=25
+Vrb B bi 0
+Rrc C ci 0.283778
+Rre ei E 0.363321
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SCR522EB_f
+.model 2SCR522EB_f D(IS={4.11001e-14*exp(((TJ+273.15)/298.15-1)*1.08897/(1.03937*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.88636)} N={1.03937*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SCR522EB_r
+.model 2SCR522EB_r D(IS={4.11001e-14*exp(((TJ+273.15)/298.15-1)*1.08897/(1.03937*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.88636)} N={1.03937*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SCR522EB_l
+.model 2SCR522EB_l D(IS={1.75808e-15*exp(((TJ+273.15)/298.15-1)*1.08897/(1.1251*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.66642)} N={1.1251*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=max(1-V(jr)/32.7672,0.05)*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*9.01637*pow(((TJ+273.15)/298.15),0.358265)*pow(((0.1)*(ln(1+exp(min((0.7-V(jr))/(0.1),200)))+max((0.7-V(jr))/(0.1)-200,0)))/0.7,-0.225319),0.85))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=(I(Vsf)*0.00182555+I(Vsl))*pow(((TJ+273.15)/298.15),-1.06086)-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*0.0678845*pow(((TJ+273.15)/298.15),-1.06086)
+Rcb ci bi 2e+08
+Bav ci bi I=(I(Vsf)-I(Vsr))*V(q)*pow(min(max(-V(jr),0)/20.2799,0.98),113.649)/(1-pow(min(max(-V(jr),0)/20.2799,0.98),113.649))
+Dbe bi ei 2SCR522EB_be
+.model 2SCR522EB_be D(IS=1e-30 CJO=1.58534e-11 VJ=0.755532 M=0.364729)
+Dbve bi ei 2SCR522EB_bev
+.model 2SCR522EB_bev D(IS=1e-30 N=1 BV=5 IBV=5e-05 NBV=1)
+Dbc bi ci 2SCR522EB_bc
+.model 2SCR522EB_bc D(IS=1e-30 CJO=5.78018e-12 VJ=0.459802 M=0.339479)
+Dbvc bi ci 2SCR522EB_bcv
+.model 2SCR522EB_bcv D(IS=1e-30 N=1 BV=20.2799 IBV=5e-05 NBV=1)
+Dbqf bi ei 2SCR522EB_qf
+.model 2SCR522EB_qf D(IS={4.11001e-17*exp(((TJ+273.15)/298.15-1)*1.08897/(1.03937*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.88636)} N={1.03937*(TJ+273.15)/300.15} CJO=1e-18 TT=3.92541e-07)
+.ends 2SCR522EB
+
+* 2SCR522M: NPN BJT, ROHM
+* Fitted to 8 table values and 16 curves of its datasheet (curves: median 7 %, worst 34 % RMS)
+.subckt 2SCR522M C B E params: TJ=25
+Vrb B bi 0
+Rrc C ci 0.283778
+Rre ei E 0.363321
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SCR522M_f
+.model 2SCR522M_f D(IS={4.11001e-14*exp(((TJ+273.15)/298.15-1)*1.08897/(1.03937*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.88636)} N={1.03937*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SCR522M_r
+.model 2SCR522M_r D(IS={4.11001e-14*exp(((TJ+273.15)/298.15-1)*1.08897/(1.03937*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.88636)} N={1.03937*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SCR522M_l
+.model 2SCR522M_l D(IS={1.75808e-15*exp(((TJ+273.15)/298.15-1)*1.08897/(1.1251*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.66642)} N={1.1251*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=max(1-V(jr)/32.7672,0.05)*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*9.01637*pow(((TJ+273.15)/298.15),0.358265)*pow(((0.1)*(ln(1+exp(min((0.7-V(jr))/(0.1),200)))+max((0.7-V(jr))/(0.1)-200,0)))/0.7,-0.225319),0.85))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=(I(Vsf)*0.00182555+I(Vsl))*pow(((TJ+273.15)/298.15),-1.06086)-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*0.0678845*pow(((TJ+273.15)/298.15),-1.06086)
+Rcb ci bi 2e+08
+Bav ci bi I=(I(Vsf)-I(Vsr))*V(q)*pow(min(max(-V(jr),0)/20.2799,0.98),113.649)/(1-pow(min(max(-V(jr),0)/20.2799,0.98),113.649))
+Dbe bi ei 2SCR522M_be
+.model 2SCR522M_be D(IS=1e-30 CJO=1.58534e-11 VJ=0.755532 M=0.364729)
+Dbve bi ei 2SCR522M_bev
+.model 2SCR522M_bev D(IS=1e-30 N=1 BV=5 IBV=5e-05 NBV=1)
+Dbc bi ci 2SCR522M_bc
+.model 2SCR522M_bc D(IS=1e-30 CJO=5.78018e-12 VJ=0.459802 M=0.339479)
+Dbvc bi ci 2SCR522M_bcv
+.model 2SCR522M_bcv D(IS=1e-30 N=1 BV=20.2799 IBV=5e-05 NBV=1)
+Dbqf bi ei 2SCR522M_qf
+.model 2SCR522M_qf D(IS={4.11001e-17*exp(((TJ+273.15)/298.15-1)*1.08897/(1.03937*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.88636)} N={1.03937*(TJ+273.15)/300.15} CJO=1e-18 TT=3.92541e-07)
+.ends 2SCR522M
+
+* 2SCR522UB: NPN BJT, ROHM
+* Fitted to 8 table values and 16 curves of its datasheet (curves: median 7 %, worst 34 % RMS)
+.subckt 2SCR522UB C B E params: TJ=25
+Vrb B bi 0
+Rrc C ci 0.283778
+Rre ei E 0.363321
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SCR522UB_f
+.model 2SCR522UB_f D(IS={4.11001e-14*exp(((TJ+273.15)/298.15-1)*1.08897/(1.03937*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.88636)} N={1.03937*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SCR522UB_r
+.model 2SCR522UB_r D(IS={4.11001e-14*exp(((TJ+273.15)/298.15-1)*1.08897/(1.03937*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.88636)} N={1.03937*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SCR522UB_l
+.model 2SCR522UB_l D(IS={1.75808e-15*exp(((TJ+273.15)/298.15-1)*1.08897/(1.1251*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.66642)} N={1.1251*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=max(1-V(jr)/32.7672,0.05)*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*9.01637*pow(((TJ+273.15)/298.15),0.358265)*pow(((0.1)*(ln(1+exp(min((0.7-V(jr))/(0.1),200)))+max((0.7-V(jr))/(0.1)-200,0)))/0.7,-0.225319),0.85))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=(I(Vsf)*0.00182555+I(Vsl))*pow(((TJ+273.15)/298.15),-1.06086)-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*0.0678845*pow(((TJ+273.15)/298.15),-1.06086)
+Rcb ci bi 2e+08
+Bav ci bi I=(I(Vsf)-I(Vsr))*V(q)*pow(min(max(-V(jr),0)/20.2799,0.98),113.649)/(1-pow(min(max(-V(jr),0)/20.2799,0.98),113.649))
+Dbe bi ei 2SCR522UB_be
+.model 2SCR522UB_be D(IS=1e-30 CJO=1.58534e-11 VJ=0.755532 M=0.364729)
+Dbve bi ei 2SCR522UB_bev
+.model 2SCR522UB_bev D(IS=1e-30 N=1 BV=5 IBV=5e-05 NBV=1)
+Dbc bi ci 2SCR522UB_bc
+.model 2SCR522UB_bc D(IS=1e-30 CJO=5.78018e-12 VJ=0.459802 M=0.339479)
+Dbvc bi ci 2SCR522UB_bcv
+.model 2SCR522UB_bcv D(IS=1e-30 N=1 BV=20.2799 IBV=5e-05 NBV=1)
+Dbqf bi ei 2SCR522UB_qf
+.model 2SCR522UB_qf D(IS={4.11001e-17*exp(((TJ+273.15)/298.15-1)*1.08897/(1.03937*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.88636)} N={1.03937*(TJ+273.15)/300.15} CJO=1e-18 TT=3.92541e-07)
+.ends 2SCR522UB
+
+* 2SCR523EB: NPN BJT, ROHM
+* Fitted to 8 table values and 12 curves of its datasheet (curves: median 4 %, worst 29 % RMS)
+.subckt 2SCR523EB C B E params: TJ=25
+Rrb B bi 6.29815
+Vrc C ci 0
+Rre ei E 0.475577
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SCR523EB_f
+.model 2SCR523EB_f D(IS={8.82478e-15*exp(((TJ+273.15)/298.15-1)*1.12222/(0.996079*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.01181)} N={0.996079*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SCR523EB_r
+.model 2SCR523EB_r D(IS={8.82478e-15*exp(((TJ+273.15)/298.15-1)*1.12222/(0.996079*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.01181)} N={0.996079*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*4.09603*pow(((TJ+273.15)/298.15),8),0.3))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=I(Vsf)*0.00685633*pow(((TJ+273.15)/298.15),-1.62559)-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*1.36812*pow(((TJ+273.15)/298.15),-1.62559)
+Rcb ci bi 5e+08
+Dbe bi ei 2SCR523EB_be
+.model 2SCR523EB_be D(IS=1e-30 CJO=1.51653e-11 VJ=1.03468 M=0.406597)
+Dbve bi ei 2SCR523EB_bev
+.model 2SCR523EB_bev D(IS=1e-30 N=1 BV=5 IBV=5e-05 NBV=1)
+Dbc bi ci 2SCR523EB_bc
+.model 2SCR523EB_bc D(IS=1e-30 CJO=4.8091e-12 VJ=0.266746 M=0.301559)
+Dbvc bi ci 2SCR523EB_bcv
+.model 2SCR523EB_bcv D(IS=1e-30 N=1 BV=50.2799 IBV=5e-05 NBV=1)
+Dbqf bi ei 2SCR523EB_qf
+.model 2SCR523EB_qf D(IS={8.82478e-18*exp(((TJ+273.15)/298.15-1)*1.12222/(0.996079*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.01181)} N={0.996079*(TJ+273.15)/300.15} CJO=1e-18 TT=3.86824e-07)
+.ends 2SCR523EB
+
+* 2SCR523M: NPN BJT, ROHM
+* Fitted to 8 table values and 12 curves of its datasheet (curves: median 4 %, worst 29 % RMS)
+.subckt 2SCR523M C B E params: TJ=25
+Rrb B bi 6.29815
+Vrc C ci 0
+Rre ei E 0.475577
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SCR523M_f
+.model 2SCR523M_f D(IS={8.82478e-15*exp(((TJ+273.15)/298.15-1)*1.12222/(0.996079*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.01181)} N={0.996079*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SCR523M_r
+.model 2SCR523M_r D(IS={8.82478e-15*exp(((TJ+273.15)/298.15-1)*1.12222/(0.996079*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.01181)} N={0.996079*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*4.09603*pow(((TJ+273.15)/298.15),8),0.3))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=I(Vsf)*0.00685633*pow(((TJ+273.15)/298.15),-1.62559)-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*1.36812*pow(((TJ+273.15)/298.15),-1.62559)
+Rcb ci bi 5e+08
+Dbe bi ei 2SCR523M_be
+.model 2SCR523M_be D(IS=1e-30 CJO=1.51653e-11 VJ=1.03468 M=0.406597)
+Dbve bi ei 2SCR523M_bev
+.model 2SCR523M_bev D(IS=1e-30 N=1 BV=5 IBV=5e-05 NBV=1)
+Dbc bi ci 2SCR523M_bc
+.model 2SCR523M_bc D(IS=1e-30 CJO=4.8091e-12 VJ=0.266746 M=0.301559)
+Dbvc bi ci 2SCR523M_bcv
+.model 2SCR523M_bcv D(IS=1e-30 N=1 BV=50.2799 IBV=5e-05 NBV=1)
+Dbqf bi ei 2SCR523M_qf
+.model 2SCR523M_qf D(IS={8.82478e-18*exp(((TJ+273.15)/298.15-1)*1.12222/(0.996079*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.01181)} N={0.996079*(TJ+273.15)/300.15} CJO=1e-18 TT=3.86824e-07)
+.ends 2SCR523M
+
+* 2SCR523UB: NPN BJT, ROHM
+* Fitted to 8 table values and 12 curves of its datasheet (curves: median 4 %, worst 29 % RMS)
+.subckt 2SCR523UB C B E params: TJ=25
+Rrb B bi 6.29815
+Vrc C ci 0
+Rre ei E 0.475577
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SCR523UB_f
+.model 2SCR523UB_f D(IS={8.82478e-15*exp(((TJ+273.15)/298.15-1)*1.12222/(0.996079*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.01181)} N={0.996079*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SCR523UB_r
+.model 2SCR523UB_r D(IS={8.82478e-15*exp(((TJ+273.15)/298.15-1)*1.12222/(0.996079*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.01181)} N={0.996079*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*4.09603*pow(((TJ+273.15)/298.15),8),0.3))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=I(Vsf)*0.00685633*pow(((TJ+273.15)/298.15),-1.62559)-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*1.36812*pow(((TJ+273.15)/298.15),-1.62559)
+Rcb ci bi 5e+08
+Dbe bi ei 2SCR523UB_be
+.model 2SCR523UB_be D(IS=1e-30 CJO=1.51653e-11 VJ=1.03468 M=0.406597)
+Dbve bi ei 2SCR523UB_bev
+.model 2SCR523UB_bev D(IS=1e-30 N=1 BV=5 IBV=5e-05 NBV=1)
+Dbc bi ci 2SCR523UB_bc
+.model 2SCR523UB_bc D(IS=1e-30 CJO=4.8091e-12 VJ=0.266746 M=0.301559)
+Dbvc bi ci 2SCR523UB_bcv
+.model 2SCR523UB_bcv D(IS=1e-30 N=1 BV=50.2799 IBV=5e-05 NBV=1)
+Dbqf bi ei 2SCR523UB_qf
+.model 2SCR523UB_qf D(IS={8.82478e-18*exp(((TJ+273.15)/298.15-1)*1.12222/(0.996079*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.01181)} N={0.996079*(TJ+273.15)/300.15} CJO=1e-18 TT=3.86824e-07)
+.ends 2SCR523UB
+
+* 2SCR533P5: NPN BJT, ROHM
+* Fitted to 9 table values and 5 curves of its datasheet (curves: median 6 %, worst 10 % RMS)
+.subckt 2SCR533P5 C B E params: TJ=25
+Rrb B bi 7.39416
+Vrc C ci 0
+Vre ei E 0
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SCR533P5_f
+.model 2SCR533P5_f D(IS={5.1759e-13*exp(((TJ+273.15)/298.15-1)*1.1777/(1.02787*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.91865)} N={1.02787*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SCR533P5_r
+.model 2SCR533P5_r D(IS={5.1759e-13*exp(((TJ+273.15)/298.15-1)*1.1777/(1.02787*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.91865)} N={1.02787*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SCR533P5_l
+.model 2SCR533P5_l D(IS={3.95773e-15*exp(((TJ+273.15)/298.15-1)*1.1777/(1.1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.72727)} N={1.1*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*0.812772,0.764622))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=(I(Vsf)*0.00195168+I(Vsl))-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*4.15905-0.001*I(Vsr)
+Rcb ci bi 5e+07
+Dbve bi ei 2SCR533P5_bev
+.model 2SCR533P5_bev D(IS=1e-30 N=1 BV=6 IBV=0.0001 NBV=1)
+Dbc bi ci 2SCR533P5_bc
+.model 2SCR533P5_bc D(IS=1e-30 CJO=1.3e-11 VJ=1 M=0)
+Dbvc bi ci 2SCR533P5_bcv
+.model 2SCR533P5_bcv D(IS=1e-30 N=1 BV=50.2382 IBV=0.0001 NBV=1)
+Dbqf bi ei 2SCR533P5_qf
+.model 2SCR533P5_qf D(IS={5.1759e-16*exp(((TJ+273.15)/298.15-1)*1.1777/(1.02787*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.91865)} N={1.02787*(TJ+273.15)/300.15} CJO=1e-18 TT=3.63101e-07)
+Dbqr bi ci 2SCR533P5_qr
+.model 2SCR533P5_qr D(IS={5.1759e-16*exp(((TJ+273.15)/298.15-1)*1.1777/(1.02787*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.91865)} N={1.02787*(TJ+273.15)/300.15} CJO=1e-18 TT=0.00293452)
+.ends 2SCR533P5
+
+* 2SCR542F3: NPN BJT, ROHM
+* Fitted to 9 table values and 8 curves of its datasheet (curves: median 7 %, worst 10 % RMS)
+.subckt 2SCR542F3 C B E params: TJ=25
+Rrb B bi 0.919685
+Vrc C ci 0
+Rre ei E 0.0271128
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SCR542F3_f
+.model 2SCR542F3_f D(IS={6.29711e-13*exp(((TJ+273.15)/298.15-1)*1.15625/(1.0101*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.96999)} N={1.0101*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SCR542F3_r
+.model 2SCR542F3_r D(IS={6.29711e-13*exp(((TJ+273.15)/298.15-1)*1.15625/(1.0101*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.96999)} N={1.0101*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bct ci ei I=(I(Vsf)-I(Vsr))
+Bbe bi ei I=I(Vsf)*0.00285671-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*0.427077-0.001*I(Vsr)
+Rcb ci bi 3e+08
+Dbve bi ei 2SCR542F3_bev
+.model 2SCR542F3_bev D(IS=1e-30 N=1 BV=6 IBV=0.0001 NBV=1)
+Dbc bi ci 2SCR542F3_bc
+.model 2SCR542F3_bc D(IS=1e-30 CJO=2.5e-11 VJ=1 M=0)
+Dbvc bi ci 2SCR542F3_bcv
+.model 2SCR542F3_bcv D(IS=1e-30 N=1 BV=30.2978 IBV=0.0001 NBV=1)
+Dbqf bi ei 2SCR542F3_qf
+.model 2SCR542F3_qf D(IS={6.29711e-16*exp(((TJ+273.15)/298.15-1)*1.15625/(1.0101*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.96999)} N={1.0101*(TJ+273.15)/300.15} CJO=1e-18 TT=6.29452e-07)
+Dbqr bi ci 2SCR542F3_qr
+.model 2SCR542F3_qr D(IS={6.29711e-16*exp(((TJ+273.15)/298.15-1)*1.15625/(1.0101*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.96999)} N={1.0101*(TJ+273.15)/300.15} CJO=1e-18 TT=0.000206615)
+.ends 2SCR542F3
+
+* 2SCR544P5: NPN BJT, ROHM
+* Base-emitter voltage: 0.7 V at the current of the table's hFE is assumed (a silicon junction's typical value)
+* Fitted to 8 table values and 2 curves of its datasheet (curves: median 8 %, worst 8 % RMS)
+.subckt 2SCR544P5 C B E params: TJ=25
+Vrb B bi 0
+Rrc C ci 0.050143
+Vre ei E 0
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SCR544P5_f
+.model 2SCR544P5_f D(IS=1.22057e-13 N=0.993337 TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SCR544P5_r
+.model 2SCR544P5_r D(IS=1.22057e-13 N=0.993337 TT=0)
+Vsr sr 0 0
+Bq q 0 V=max(1-V(jr)/11.1955,0.05)
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=I(Vsf)*0.0047107-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*0.234592-0.001*I(Vsr)
+Dbve bi ei 2SCR544P5_bev
+.model 2SCR544P5_bev D(IS=1e-30 N=1 BV=6 IBV=0.0001 NBV=1)
+Dbc bi ci 2SCR544P5_bc
+.model 2SCR544P5_bc D(IS=1e-30 CJO=1.6e-11 VJ=1 M=0)
+Dbvc bi ci 2SCR544P5_bcv
+.model 2SCR544P5_bcv D(IS=1e-30 N=1 BV=80 IBV=0.0001 NBV=1)
+Dbqf bi ei 2SCR544P5_qf
+.model 2SCR544P5_qf D(IS=1.22057e-16 N=0.993337 CJO=1e-18 TT=1.03222e-06)
+Dbqr bi ci 2SCR544P5_qr
+.model 2SCR544P5_qr D(IS=1.22057e-16 N=0.993337 CJO=1e-18 TT=0.00025992)
+.ends 2SCR544P5
+
+* 2SCR552P5: NPN BJT, ROHM
+* Fitted to 9 table values and 12 curves of its datasheet (curves: median 6 %, worst 32 % RMS)
+.subckt 2SCR552P5 C B E params: TJ=25
+Rrb B bi 8.71377
+Rrc C ci {0.153392*(1+-0.00031763*(TJ-25))}
+Rre ei E 0.0267685
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SCR552P5_f
+.model 2SCR552P5_f D(IS={3.10115e-13*exp(((TJ+273.15)/298.15-1)*1.16466/(1.00624*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.9814)} N={1.00624*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SCR552P5_r
+.model 2SCR552P5_r D(IS={3.10115e-13*exp(((TJ+273.15)/298.15-1)*1.16466/(1.00624*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.9814)} N={1.00624*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bct ci ei I=(I(Vsf)-I(Vsr))
+Bbe bi ei I=I(Vsf)*0.00285723-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*0.0155043-0.001*I(Vsr)
+Rcb ci bi 3e+07
+Dbve bi ei 2SCR552P5_bev
+.model 2SCR552P5_bev D(IS=1e-30 N=1 BV=6 IBV=0.0001 NBV=1)
+Dbc bi ci 2SCR552P5_bc
+.model 2SCR552P5_bc D(IS=1e-30 CJO=1.5e-11 VJ=1 M=0)
+Dbvc bi ci 2SCR552P5_bcv
+.model 2SCR552P5_bcv D(IS=1e-30 N=1 BV=30.2382 IBV=0.0001 NBV=1)
+Dbqf bi ei 2SCR552P5_qf
+.model 2SCR552P5_qf D(IS={3.10115e-16*exp(((TJ+273.15)/298.15-1)*1.16466/(1.00624*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.9814)} N={1.00624*(TJ+273.15)/300.15} CJO=1e-18 TT=5.61829e-07)
+Dbqr bi ci 2SCR552P5_qr
+.model 2SCR552P5_qr D(IS={3.10115e-16*exp(((TJ+273.15)/298.15-1)*1.16466/(1.00624*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.9814)} N={1.00624*(TJ+273.15)/300.15} CJO=1e-18 TT=7.7342e-06)
+.ends 2SCR552P5
+
+* 2SCR553P5: NPN BJT, ROHM
+* Fitted to 8 table values and 8 curves of its datasheet (curves: median 6 %, worst 16 % RMS)
+.subckt 2SCR553P5 C B E params: TJ=25
+Rrb B bi 1.46951
+Rrc C ci {0.170204*(1+0.00169968*(TJ-25))}
+Vre ei E 0
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SCR553P5_f
+.model 2SCR553P5_f D(IS={2.01817e-10*exp(((TJ+273.15)/298.15-1)*1.12777/(1.34368*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.23268)} N={1.34368*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SCR553P5_r
+.model 2SCR553P5_r D(IS={2.01817e-10*exp(((TJ+273.15)/298.15-1)*1.12777/(1.34368*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.23268)} N={1.34368*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bct ci ei I=(I(Vsf)-I(Vsr))
+Bbe bi ei I=I(Vsf)*0.0031746-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*0.0166163-0.001*I(Vsr)
+Dbve bi ei 2SCR553P5_bev
+.model 2SCR553P5_bev D(IS=1e-30 N=1 BV=6 IBV=0.0001 NBV=1)
+Dbc bi ci 2SCR553P5_bc
+.model 2SCR553P5_bc D(IS=1e-30 CJO=1.2e-11 VJ=1 M=0)
+Dbvc bi ci 2SCR553P5_bcv
+.model 2SCR553P5_bcv D(IS=1e-30 N=1 BV=50 IBV=0.0001 NBV=1)
+Dbqf bi ei 2SCR553P5_qf
+.model 2SCR553P5_qf D(IS={2.01817e-13*exp(((TJ+273.15)/298.15-1)*1.12777/(1.34368*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.23268)} N={1.34368*(TJ+273.15)/300.15} CJO=1e-18 TT=4.38674e-07)
+Dbqr bi ci 2SCR553P5_qr
+.model 2SCR553P5_qr D(IS={2.01817e-13*exp(((TJ+273.15)/298.15-1)*1.12777/(1.34368*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.23268)} N={1.34368*(TJ+273.15)/300.15} CJO=1e-18 TT=1.21476e-05)
+.ends 2SCR553P5
+
+* 2SCR554P5: NPN BJT, ROHM
+* Fitted to 9 table values and 10 curves of its datasheet (curves: median 9 %, worst 14 % RMS)
+.subckt 2SCR554P5 C B E params: TJ=25
+Rrb B bi 2.26501
+Vrc C ci 0
+Rre ei E 0.0255924
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SCR554P5_f
+.model 2SCR554P5_f D(IS={6.53656e-13*exp(((TJ+273.15)/298.15-1)*1.15116/(1.02604*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.92387)} N={1.02604*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SCR554P5_r
+.model 2SCR554P5_r D(IS={6.53656e-13*exp(((TJ+273.15)/298.15-1)*1.15116/(1.02604*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.92387)} N={1.02604*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SCR554P5_l
+.model 2SCR554P5_l D(IS={8.9539e-15*exp(((TJ+273.15)/298.15-1)*1.15116/(1.1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.72727)} N={1.1*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*1.6449,0.85))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=(I(Vsf)*0.00105523+I(Vsl))-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*0.690135-0.001*I(Vsr)
+Rcb ci bi 8e+07
+Dbve bi ei 2SCR554P5_bev
+.model 2SCR554P5_bev D(IS=1e-30 N=1 BV=6 IBV=0.0001 NBV=1)
+Dbc bi ci 2SCR554P5_bc
+.model 2SCR554P5_bc D(IS=1e-30 CJO=1e-11 VJ=1 M=0)
+Dbvc bi ci 2SCR554P5_bcv
+.model 2SCR554P5_bcv D(IS=1e-30 N=1 BV=80.2382 IBV=0.0001 NBV=1)
+Dbqf bi ei 2SCR554P5_qf
+.model 2SCR554P5_qf D(IS={6.53656e-16*exp(((TJ+273.15)/298.15-1)*1.15116/(1.02604*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.92387)} N={1.02604*(TJ+273.15)/300.15} CJO=1e-18 TT=3.95835e-07)
+Dbqr bi ci 2SCR554P5_qr
+.model 2SCR554P5_qr D(IS={6.53656e-16*exp(((TJ+273.15)/298.15-1)*1.15116/(1.02604*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.92387)} N={1.02604*(TJ+273.15)/300.15} CJO=1e-18 TT=0.000659555)
+.ends 2SCR554P5
+
+* 2SCR562F3: NPN BJT, ROHM
+* Fitted to 9 table values and 16 curves of its datasheet (curves: median 10 %, worst 27 % RMS)
+.subckt 2SCR562F3 C B E params: TJ=25
+Rrb B bi 1.02349
+Rrc C ci {0.0240243*(1+-0.004*(TJ-25))}
+Vre ei E 0
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SCR562F3_f
+.model 2SCR562F3_f D(IS={4.46351e-12*exp(((TJ+273.15)/298.15-1)*1.09554/(1.00139*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.99585)} N={1.00139*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SCR562F3_r
+.model 2SCR562F3_r D(IS={4.46351e-12*exp(((TJ+273.15)/298.15-1)*1.09554/(1.00139*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.99585)} N={1.00139*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SCR562F3_l
+.model 2SCR562F3_l D(IS={1.02238e-11*exp(((TJ+273.15)/298.15-1)*1.09554/(1.57785*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.90133)} N={1.57785*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*0.971194*pow(((TJ+273.15)/298.15),8)*pow(((0.1)*(ln(1+exp(min((0.7-V(jr))/(0.1),200)))+max((0.7-V(jr))/(0.1)-200,0)))/0.7,-0.496078),0.584047))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=(I(Vsf)*0.00229591+I(Vsl))*pow(((TJ+273.15)/298.15),-3.12297)-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*0.00103602*pow(((TJ+273.15)/298.15),-3.12297)-0.001*I(Vsr)
+Rcb ci bi {3e+08*exp(3387.44*(1/298.15-1/(TJ+273.15)))}
+Dbve bi ei 2SCR562F3_bev
+.model 2SCR562F3_bev D(IS=1e-30 N=1 BV=6 IBV=0.0001 NBV=1)
+Dbc bi ci 2SCR562F3_bc
+.model 2SCR562F3_bc D(IS=1e-30 CJO=4e-11 VJ=1 M=0)
+Dbvc bi ci 2SCR562F3_bcv
+.model 2SCR562F3_bcv D(IS=1e-30 N=1 BV=30.2978 IBV=0.0001 NBV=1)
+Dbqf bi ei 2SCR562F3_qf
+.model 2SCR562F3_qf D(IS={4.46351e-15*exp(((TJ+273.15)/298.15-1)*1.09554/(1.00139*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.99585)} N={1.00139*(TJ+273.15)/300.15} CJO=1e-18 TT=5.44437e-07)
+Dbqr bi ci 2SCR562F3_qr
+.model 2SCR562F3_qr D(IS={4.46351e-15*exp(((TJ+273.15)/298.15-1)*1.09554/(1.00139*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.99585)} N={1.00139*(TJ+273.15)/300.15} CJO=1e-18 TT=1.83573e-06)
+.ends 2SCR562F3
+
+* 2SCR563F3: NPN BJT, ROHM
+* Fitted to 9 table values and 13 curves of its datasheet (curves: median 4 %, worst 14 % RMS)
+.subckt 2SCR563F3 C B E params: TJ=25
+Rrb B bi 1.00122
+Rrc C ci {0.0386791*(1+0.00118929*(TJ-25))}
+Rre ei E 0.0018527
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SCR563F3_f
+.model 2SCR563F3_f D(IS={4.68714e-12*exp(((TJ+273.15)/298.15-1)*1.13149/(1.05377*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.84691)} N={1.05377*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SCR563F3_r
+.model 2SCR563F3_r D(IS={4.68714e-12*exp(((TJ+273.15)/298.15-1)*1.13149/(1.05377*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.84691)} N={1.05377*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SCR563F3_l
+.model 2SCR563F3_l D(IS={1.23215e-13*exp(((TJ+273.15)/298.15-1)*1.13149/(1.14179*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.62745)} N={1.14179*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*0.58444*pow(((TJ+273.15)/298.15),2.33637),0.713224))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=(I(Vsf)*0.00132563+I(Vsl))*pow(((TJ+273.15)/298.15),-1.12888)-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*0.0119942*pow(((TJ+273.15)/298.15),-1.12888)-0.001*I(Vsr)
+Rcb ci bi 5e+07
+Dbve bi ei 2SCR563F3_bev
+.model 2SCR563F3_bev D(IS=1e-30 N=1 BV=6 IBV=0.0001 NBV=1)
+Dbc bi ci 2SCR563F3_bc
+.model 2SCR563F3_bc D(IS=1e-30 CJO=4e-11 VJ=1 M=0)
+Dbvc bi ci 2SCR563F3_bcv
+.model 2SCR563F3_bcv D(IS=1e-30 N=1 BV=50.2382 IBV=0.0001 NBV=1)
+Dbqf bi ei 2SCR563F3_qf
+.model 2SCR563F3_qf D(IS={4.68714e-15*exp(((TJ+273.15)/298.15-1)*1.13149/(1.05377*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.84691)} N={1.05377*(TJ+273.15)/300.15} CJO=1e-18 TT=6.44126e-07)
+Dbqr bi ci 2SCR563F3_qr
+.model 2SCR563F3_qr D(IS={4.68714e-15*exp(((TJ+273.15)/298.15-1)*1.13149/(1.05377*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.84691)} N={1.05377*(TJ+273.15)/300.15} CJO=1e-18 TT=1.48591e-05)
+.ends 2SCR563F3
+
+* 2SCR564F3: NPN BJT, ROHM
+* Fitted to 9 table values and 24 curves of its datasheet (curves: median 9 %, worst 31 % RMS)
+.subckt 2SCR564F3 C B E params: TJ=25
+Rrb B bi 0.999245
+Rrc C ci {0.000551302*(1+0.0115*(TJ-25))}
+Rre ei E 0.00809373
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SCR564F3_f
+.model 2SCR564F3_f D(IS={1.49466e-12*exp(((TJ+273.15)/298.15-1)*1.14258/(1.01082*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.96787)} N={1.01082*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SCR564F3_r
+.model 2SCR564F3_r D(IS={1.49466e-12*exp(((TJ+273.15)/298.15-1)*1.14258/(1.01082*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.96787)} N={1.01082*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SCR564F3_l
+.model 2SCR564F3_l D(IS={3.92491e-14*exp(((TJ+273.15)/298.15-1)*1.14258/(1.10602*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.71242)} N={1.10602*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*1.85711*pow(((0.1)*(ln(1+exp(min((0.7-V(jr))/(0.1),200)))+max((0.7-V(jr))/(0.1)-200,0)))/0.7,-0.351096),0.666334))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=(I(Vsf)*0.000284199+I(Vsl))-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*0.0353775-0.001*I(Vsr)
+Rcb ci bi 8e+07
+Dbve bi ei 2SCR564F3_bev
+.model 2SCR564F3_bev D(IS=1e-30 N=1 BV=6 IBV=0.0001 NBV=1)
+Dbc bi ci 2SCR564F3_bc
+.model 2SCR564F3_bc D(IS=1e-30 CJO=1.16029e-10 VJ=0.127684 M=0.349387)
+Dbvc bi ci 2SCR564F3_bcv
+.model 2SCR564F3_bcv D(IS=1e-30 N=1 BV=80.2382 IBV=0.0001 NBV=1)
+Dbqf bi ei 2SCR564F3_qf
+.model 2SCR564F3_qf D(IS={1.49466e-15*exp(((TJ+273.15)/298.15-1)*1.14258/(1.01082*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.96787)} N={1.01082*(TJ+273.15)/300.15} CJO=1e-18 TT=4.47369e-07)
+Dbqr bi ci 2SCR564F3_qr
+.model 2SCR564F3_qr D(IS={1.49466e-15*exp(((TJ+273.15)/298.15-1)*1.14258/(1.01082*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.96787)} N={1.01082*(TJ+273.15)/300.15} CJO=1e-18 TT=6.31821e-05)
+.ends 2SCR564F3
+
+* 2SCR567F3: NPN BJT, ROHM
+* Fitted to 9 table values and 19 curves of its datasheet (curves: median 6 %, worst 15 % RMS)
+.subckt 2SCR567F3 C B E params: TJ=25
+Rrb B bi 0.861431
+Vrc C ci 0
+Vre ei E 0
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SCR567F3_f
+.model 2SCR567F3_f D(IS={6.95383e-13*exp(((TJ+273.15)/298.15-1)*1.15942/(0.992819*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.0217)} N={0.992819*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SCR567F3_r
+.model 2SCR567F3_r D(IS={6.95383e-13*exp(((TJ+273.15)/298.15-1)*1.15942/(0.992819*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.0217)} N={0.992819*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SCR567F3_l
+.model 2SCR567F3_l D(IS={8.47266e-14*exp(((TJ+273.15)/298.15-1)*1.15942/(1.16584*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.57326)} N={1.16584*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=max(1-V(jr)/64.5042,0.05)*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*3.38706*pow(((0.1)*(ln(1+exp(min((0.7-V(jr))/(0.1),200)))+max((0.7-V(jr))/(0.1)-200,0)))/0.7,-0.311021),0.715666))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=(I(Vsf)*0.00171502+I(Vsl))-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*0.0573663-0.001*I(Vsr)
+Rcb ci bi 1e+08
+Dbve bi ei 2SCR567F3_bev
+.model 2SCR567F3_bev D(IS=1e-30 N=1 BV=6 IBV=0.0001 NBV=1)
+Dbc bi ci 2SCR567F3_bc
+.model 2SCR567F3_bc D(IS=1e-30 CJO=2e-11 VJ=1 M=0)
+Dbvc bi ci 2SCR567F3_bcv
+.model 2SCR567F3_bcv D(IS=1e-30 N=1 BV=120 IBV=0.0001 NBV=1)
+Dbqf bi ei 2SCR567F3_qf
+.model 2SCR567F3_qf D(IS={6.95383e-16*exp(((TJ+273.15)/298.15-1)*1.15942/(0.992819*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.0217)} N={0.992819*(TJ+273.15)/300.15} CJO=1e-18 TT=4.38792e-07)
+Dbqr bi ci 2SCR567F3_qr
+.model 2SCR567F3_qr D(IS={6.95383e-16*exp(((TJ+273.15)/298.15-1)*1.15942/(0.992819*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.0217)} N={0.992819*(TJ+273.15)/300.15} CJO=1e-18 TT=0.000462272)
+.ends 2SCR567F3
+
+* 2SCR572D3: NPN BJT, ROHM
+* Fitted to 9 table values and 12 curves of its datasheet (curves: median 3 %, worst 6 % RMS)
+.subckt 2SCR572D3 C B E params: TJ=25
+Rrb B bi 0.442636
+Rrc C ci 0.0500397
+Rre ei E 0.023563
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SCR572D3_f
+.model 2SCR572D3_f D(IS={2.05907e-12*exp(((TJ+273.15)/298.15-1)*1.1353/(1.05426*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.84561)} N={1.05426*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SCR572D3_r
+.model 2SCR572D3_r D(IS={2.05907e-12*exp(((TJ+273.15)/298.15-1)*1.1353/(1.05426*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.84561)} N={1.05426*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SCR572D3_l
+.model 2SCR572D3_l D(IS={3.53831e-14*exp(((TJ+273.15)/298.15-1)*1.1353/(1.21815*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.46276)} N={1.21815*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=max(1-V(jr)/30.2043,0.05)*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*1.23513*pow(((TJ+273.15)/298.15),3.54029)*pow(((0.1)*(ln(1+exp(min((0.7-V(jr))/(0.1),200)))+max((0.7-V(jr))/(0.1)-200,0)))/0.7,-0.590833),0.57609))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=(I(Vsf)*0.00239557+I(Vsl))*pow(((TJ+273.15)/298.15),1.06718)-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*0.00496968*pow(((TJ+273.15)/298.15),1.06718)-0.001*I(Vsr)
+Rcb ci bi 3e+07
+Dbve bi ei 2SCR572D3_bev
+.model 2SCR572D3_bev D(IS=1e-30 N=1 BV=6 IBV=0.0001 NBV=1)
+Dbc bi ci 2SCR572D3_bc
+.model 2SCR572D3_bc D(IS=1e-30 CJO=3e-11 VJ=1 M=0)
+Dbvc bi ci 2SCR572D3_bcv
+.model 2SCR572D3_bcv D(IS=1e-30 N=1 BV=30.2382 IBV=0.0001 NBV=1)
+Dbqf bi ei 2SCR572D3_qf
+.model 2SCR572D3_qf D(IS={2.05907e-15*exp(((TJ+273.15)/298.15-1)*1.1353/(1.05426*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.84561)} N={1.05426*(TJ+273.15)/300.15} CJO=1e-18 TT=6.49622e-07)
+Dbqr bi ci 2SCR572D3_qr
+.model 2SCR572D3_qr D(IS={2.05907e-15*exp(((TJ+273.15)/298.15-1)*1.1353/(1.05426*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.84561)} N={1.05426*(TJ+273.15)/300.15} CJO=1e-18 TT=7.01082e-06)
+.ends 2SCR572D3
+
+* 2SCR573D3: NPN BJT, ROHM
+* Fitted to 8 table values and 13 curves of its datasheet (curves: median 5 %, worst 20 % RMS)
+.subckt 2SCR573D3 C B E params: TJ=25
+Rrb B bi 0.793187
+Rrc C ci {0.0864678*(1+-0.00154706*(TJ-25))}
+Rre ei E 0.0205492
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SCR573D3_f
+.model 2SCR573D3_f D(IS={2.18352e-12*exp(((TJ+273.15)/298.15-1)*1.15845/(1.05512*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.84328)} N={1.05512*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SCR573D3_r
+.model 2SCR573D3_r D(IS={2.18352e-12*exp(((TJ+273.15)/298.15-1)*1.15845/(1.05512*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.84328)} N={1.05512*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SCR573D3_l
+.model 2SCR573D3_l D(IS={3.66997e-14*exp(((TJ+273.15)/298.15-1)*1.15845/(1.13669*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.63925)} N={1.13669*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*0.55699*pow(((TJ+273.15)/298.15),1.24371),0.85))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=(I(Vsf)*0.000559737+I(Vsl))*pow(((TJ+273.15)/298.15),0.919889)-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*0.00923807*pow(((TJ+273.15)/298.15),0.919889)-0.001*I(Vsr)
+Dbve bi ei 2SCR573D3_bev
+.model 2SCR573D3_bev D(IS=1e-30 N=1 BV=6 IBV=0.0001 NBV=1)
+Dbc bi ci 2SCR573D3_bc
+.model 2SCR573D3_bc D(IS=1e-30 CJO=2e-11 VJ=1 M=0)
+Dbvc bi ci 2SCR573D3_bcv
+.model 2SCR573D3_bcv D(IS=1e-30 N=1 BV=50 IBV=0.0001 NBV=1)
+Dbqf bi ei 2SCR573D3_qf
+.model 2SCR573D3_qf D(IS={2.18352e-15*exp(((TJ+273.15)/298.15-1)*1.15845/(1.05512*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.84328)} N={1.05512*(TJ+273.15)/300.15} CJO=1e-18 TT=3.68201e-07)
+Dbqr bi ci 2SCR573D3_qr
+.model 2SCR573D3_qr D(IS={2.18352e-15*exp(((TJ+273.15)/298.15-1)*1.15845/(1.05512*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.84328)} N={1.05512*(TJ+273.15)/300.15} CJO=1e-18 TT=7.75274e-06)
+.ends 2SCR573D3
+
+* 2SCR574D3: NPN BJT, ROHM
+* Fitted to 9 table values and 8 curves of its datasheet (curves: median 6 %, worst 17 % RMS)
+.subckt 2SCR574D3 C B E params: TJ=25
+Rrb B bi 3.8248
+Vrc C ci 0
+Vre ei E 0
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SCR574D3_f
+.model 2SCR574D3_f D(IS={1.3031e-12*exp(((TJ+273.15)/298.15-1)*1.15151/(1.04597*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.86814)} N={1.04597*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SCR574D3_r
+.model 2SCR574D3_r D(IS={1.3031e-12*exp(((TJ+273.15)/298.15-1)*1.15151/(1.04597*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.86814)} N={1.04597*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SCR574D3_l
+.model 2SCR574D3_l D(IS={1.62471e-14*exp(((TJ+273.15)/298.15-1)*1.15151/(1.10568*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.71327)} N={1.10568*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*0.737867*pow(((TJ+273.15)/298.15),1.57353),0.85))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=(I(Vsf)*0.00116416+I(Vsl))*pow(((TJ+273.15)/298.15),-1.31632)-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*1.14724*pow(((TJ+273.15)/298.15),-1.31632)-0.001*I(Vsr)
+Rcb ci bi 8e+07
+Dbve bi ei 2SCR574D3_bev
+.model 2SCR574D3_bev D(IS=1e-30 N=1 BV=6 IBV=0.0001 NBV=1)
+Dbc bi ci 2SCR574D3_bc
+.model 2SCR574D3_bc D(IS=1e-30 CJO=2e-11 VJ=1 M=0)
+Dbvc bi ci 2SCR574D3_bcv
+.model 2SCR574D3_bcv D(IS=1e-30 N=1 BV=80.2382 IBV=0.0001 NBV=1)
+Dbqf bi ei 2SCR574D3_qf
+.model 2SCR574D3_qf D(IS={1.3031e-15*exp(((TJ+273.15)/298.15-1)*1.15151/(1.04597*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.86814)} N={1.04597*(TJ+273.15)/300.15} CJO=1e-18 TT=4.09329e-07)
+Dbqr bi ci 2SCR574D3_qr
+.model 2SCR574D3_qr D(IS={1.3031e-15*exp(((TJ+273.15)/298.15-1)*1.15151/(1.04597*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.86814)} N={1.04597*(TJ+273.15)/300.15} CJO=1e-18 TT=0.00109143)
+.ends 2SCR574D3
+
+* 2SCR582D3: NPN BJT, ROHM
+* Fitted to 9 table values and 16 curves of its datasheet (curves: median 4 %, worst 22 % RMS)
+.subckt 2SCR582D3 C B E params: TJ=25
+Rrb B bi 0.272656
+Rrc C ci {0.0123427*(1+0.00833511*(TJ-25))}
+Rre ei E 0.0213698
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SCR582D3_f
+.model 2SCR582D3_f D(IS={4.73135e-12*exp(((TJ+273.15)/298.15-1)*1.0913/(1.04276*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.87698)} N={1.04276*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SCR582D3_r
+.model 2SCR582D3_r D(IS={4.73135e-12*exp(((TJ+273.15)/298.15-1)*1.0913/(1.04276*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.87698)} N={1.04276*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SCR582D3_l
+.model 2SCR582D3_l D(IS={1.78082e-14*exp(((TJ+273.15)/298.15-1)*1.0913/(1.10049*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.72605)} N={1.10049*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*0.106788*pow(((TJ+273.15)/298.15),1.49937),0.85))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=(I(Vsf)*0.00234135+I(Vsl))*pow(((TJ+273.15)/298.15),-1.26456)-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*0.0111432*pow(((TJ+273.15)/298.15),-1.26456)-0.001*I(Vsr)
+Rcb ci bi 3e+07
+Dbve bi ei 2SCR582D3_bev
+.model 2SCR582D3_bev D(IS=1e-30 N=1 BV=6 IBV=0.0001 NBV=1)
+Dbc bi ci 2SCR582D3_bc
+.model 2SCR582D3_bc D(IS=1e-30 CJO=8.5e-11 VJ=1 M=0)
+Dbvc bi ci 2SCR582D3_bcv
+.model 2SCR582D3_bcv D(IS=1e-30 N=1 BV=30.2382 IBV=0.0001 NBV=1)
+Dbqf bi ei 2SCR582D3_qf
+.model 2SCR582D3_qf D(IS={4.73135e-15*exp(((TJ+273.15)/298.15-1)*1.0913/(1.04276*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.87698)} N={1.04276*(TJ+273.15)/300.15} CJO=1e-18 TT=5.76008e-07)
+Dbqr bi ci 2SCR582D3_qr
+.model 2SCR582D3_qr D(IS={4.73135e-15*exp(((TJ+273.15)/298.15-1)*1.0913/(1.04276*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.87698)} N={1.04276*(TJ+273.15)/300.15} CJO=1e-18 TT=5.18278e-06)
+.ends 2SCR582D3
+
+* 2SCR583D3: NPN BJT, ROHM
+* Fitted to 9 table values and 18 curves of its datasheet (curves: median 6 %, worst 18 % RMS)
+.subckt 2SCR583D3 C B E params: TJ=25
+Rrb B bi 0.333188
+Rrc C ci {0.0218919*(1+0.00143174*(TJ-25))}
+Rre ei E 0.019749
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SCR583D3_f
+.model 2SCR583D3_f D(IS={2.28908e-12*exp(((TJ+273.15)/298.15-1)*1.10977/(1.03101*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.90977)} N={1.03101*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SCR583D3_r
+.model 2SCR583D3_r D(IS={2.28908e-12*exp(((TJ+273.15)/298.15-1)*1.10977/(1.03101*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.90977)} N={1.03101*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SCR583D3_l
+.model 2SCR583D3_l D(IS={1.90719e-13*exp(((TJ+273.15)/298.15-1)*1.10977/(1.16736*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.56991)} N={1.16736*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=max(1-V(jr)/13.6446,0.05)*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*0.444263*pow(((TJ+273.15)/298.15),1.5373),0.794323))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=(I(Vsf)*1e-05+I(Vsl))*pow(((TJ+273.15)/298.15),-0.444122)-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*0.0162245*pow(((TJ+273.15)/298.15),-0.444122)-0.001*I(Vsr)
+Rcb ci bi 5e+07
+Dbve bi ei 2SCR583D3_bev
+.model 2SCR583D3_bev D(IS=1e-30 N=1 BV=6 IBV=0.0001 NBV=1)
+Dbc bi ci 2SCR583D3_bc
+.model 2SCR583D3_bc D(IS=1e-30 CJO=1.97833e-10 VJ=0.986 M=0.461857)
+Dbvc bi ci 2SCR583D3_bcv
+.model 2SCR583D3_bcv D(IS=1e-30 N=1 BV=50.2382 IBV=0.0001 NBV=1)
+Dbqf bi ei 2SCR583D3_qf
+.model 2SCR583D3_qf D(IS={2.28908e-15*exp(((TJ+273.15)/298.15-1)*1.10977/(1.03101*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.90977)} N={1.03101*(TJ+273.15)/300.15} CJO=1e-18 TT=7.62339e-07)
+Dbqr bi ci 2SCR583D3_qr
+.model 2SCR583D3_qr D(IS={2.28908e-15*exp(((TJ+273.15)/298.15-1)*1.10977/(1.03101*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.90977)} N={1.03101*(TJ+273.15)/300.15} CJO=1e-18 TT=1.53456e-05)
+.ends 2SCR583D3
+
+* 2SCR586D3: NPN BJT, ROHM
+* Fitted to 9 table values and 14 curves of its datasheet (curves: median 8 %, worst 29 % RMS)
+.subckt 2SCR586D3 C B E params: TJ=25
+Rrb B bi 4.40647
+Rrc C ci {0.00916956*(1+0.00734101*(TJ-25))}
+Vre ei E 0
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SCR586D3_f
+.model 2SCR586D3_f D(IS={6.4218e-12*exp(((TJ+273.15)/298.15-1)*1.11897/(1.04816*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.86215)} N={1.04816*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SCR586D3_r
+.model 2SCR586D3_r D(IS={6.4218e-12*exp(((TJ+273.15)/298.15-1)*1.11897/(1.04816*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.86215)} N={1.04816*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SCR586D3_l
+.model 2SCR586D3_l D(IS={2.95964e-13*exp(((TJ+273.15)/298.15-1)*1.11897/(1.17695*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.54896)} N={1.17695*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*1.07568*pow(((0.1)*(ln(1+exp(min((0.7-V(jr))/(0.1),200)))+max((0.7-V(jr))/(0.1)-200,0)))/0.7,-0.363487),0.751938))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=(I(Vsf)*1e-05+I(Vsl))-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*0.0283377-0.001*I(Vsr)
+Rcb ci bi 8e+07
+Dbve bi ei 2SCR586D3_bev
+.model 2SCR586D3_bev D(IS=1e-30 N=1 BV=6 IBV=0.0001 NBV=1)
+Dbc bi ci 2SCR586D3_bc
+.model 2SCR586D3_bc D(IS=1e-30 CJO=5e-11 VJ=1 M=0)
+Dbvc bi ci 2SCR586D3_bcv
+.model 2SCR586D3_bcv D(IS=1e-30 N=1 BV=80.2382 IBV=0.0001 NBV=1)
+Dbqf bi ei 2SCR586D3_qf
+.model 2SCR586D3_qf D(IS={6.4218e-15*exp(((TJ+273.15)/298.15-1)*1.11897/(1.04816*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.86215)} N={1.04816*(TJ+273.15)/300.15} CJO=1e-18 TT=6.79352e-07)
+Dbqr bi ci 2SCR586D3_qr
+.model 2SCR586D3_qr D(IS={6.4218e-15*exp(((TJ+273.15)/298.15-1)*1.11897/(1.04816*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.86215)} N={1.04816*(TJ+273.15)/300.15} CJO=1e-18 TT=6.02917e-05)
+.ends 2SCR586D3
+
+* 2SCR587D3: NPN BJT, ROHM
+* Fitted to 8 table values and 15 curves of its datasheet (curves: median 6 %, worst 12 % RMS)
+.subckt 2SCR587D3 C B E params: TJ=25
+Rrb B bi 0.471037
+Rrc C ci {0.0185877*(1+0.00292373*(TJ-25))}
+Rre ei E 0.0169164
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SCR587D3_f
+.model 2SCR587D3_f D(IS={2.67389e-12*exp(((TJ+273.15)/298.15-1)*1.11998/(1.03115*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.90937)} N={1.03115*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SCR587D3_r
+.model 2SCR587D3_r D(IS={2.67389e-12*exp(((TJ+273.15)/298.15-1)*1.11998/(1.03115*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.90937)} N={1.03115*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SCR587D3_l
+.model 2SCR587D3_l D(IS={1.62374e-08*exp(((TJ+273.15)/298.15-1)*1.11998/(2.44199*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.22851)} N={2.44199*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*0.624784*pow(((TJ+273.15)/298.15),1.69403),0.85))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=(I(Vsf)*0.00255523+I(Vsl))*pow(((TJ+273.15)/298.15),-1.09729)-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*0.047531*pow(((TJ+273.15)/298.15),-1.09729)
+Rcb ci bi 1e+08
+Dbve bi ei 2SCR587D3_bev
+.model 2SCR587D3_bev D(IS=1e-30 N=1 BV=6 IBV=0.0001 NBV=1)
+Dbc bi ci 2SCR587D3_bc
+.model 2SCR587D3_bc D(IS=1e-30 CJO=3.5e-11 VJ=1 M=0)
+Dbvc bi ci 2SCR587D3_bcv
+.model 2SCR587D3_bcv D(IS=1e-30 N=1 BV=120 IBV=0.0001 NBV=1)
+Dbqf bi ei 2SCR587D3_qf
+.model 2SCR587D3_qf D(IS={2.67389e-15*exp(((TJ+273.15)/298.15-1)*1.11998/(1.03115*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.90937)} N={1.03115*(TJ+273.15)/300.15} CJO=1e-18 TT=3.59059e-07)
+.ends 2SCR587D3
+
+* 2SD1484K: NPN BJT, ROHM
+* Fitted to 8 table values and 15 curves of its datasheet (curves: median 6 %, worst 21 % RMS)
+.subckt 2SD1484K C B E params: TJ=25
+Rrb B bi 0.22853
+Rrc C ci {0.234402*(1+-0.000718298*(TJ-25))}
+Vre ei E 0
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SD1484K_f
+.model 2SD1484K_f D(IS={4.12339e-11*exp(((TJ+273.15)/298.15-1)*1.11804/(1.3629*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.20118)} N={1.3629*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SD1484K_r
+.model 2SD1484K_r D(IS={4.12339e-11*exp(((TJ+273.15)/298.15-1)*1.11804/(1.3629*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.20118)} N={1.3629*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SD1484K_l
+.model 2SD1484K_l D(IS={5.36119e-13*exp(((TJ+273.15)/298.15-1)*1.11804/(1.4977*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.00308)} N={1.4977*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=max(1-V(jr)/41.597,0.05)*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*6.84937*pow(((0.1)*(ln(1+exp(min((0.7-V(jr))/(0.1),200)))+max((0.7-V(jr))/(0.1)-200,0)))/0.7,-0.174789),0.742507))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=(I(Vsf)*0.00186268+I(Vsl))-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*0.111688
+Rcb ci bi 6e+07
+Dbve bi ei 2SD1484K_bev
+.model 2SD1484K_bev D(IS=1e-30 N=1 BV=5 IBV=0.0001 NBV=1)
+Dbc bi ci 2SD1484K_bc
+.model 2SD1484K_bc D(IS=1e-30 CJO=6.5e-12 VJ=1 M=0)
+Dbvc bi ci 2SD1484K_bcv
+.model 2SD1484K_bcv D(IS=1e-30 N=1 BV=50 IBV=0.0001 NBV=1)
+Dbqf bi ei 2SD1484K_qf
+.model 2SD1484K_qf D(IS={4.12339e-14*exp(((TJ+273.15)/298.15-1)*1.11804/(1.3629*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.20118)} N={1.3629*(TJ+273.15)/300.15} CJO=1e-18 TT=6.43617e-07)
+.ends 2SD1484K

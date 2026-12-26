@@ -25,6 +25,9 @@ import "core:strings"
 // models, and the ones a schematic defines itself.
 
 DEFAULT_MODELS_LIB :: #load("../models/standard.lib", string)
+// The built-in models of real parts, fitted to their datasheets (some thousands: taken from
+// the model index as library files are, model_index.odin).
+PARTS_BUILTIN := #load_directory("../models/parts")
 
 // A .model card or a .subckt … .ends block.
 Lib_Entry :: struct {
@@ -54,7 +57,7 @@ Lib_Entry :: struct {
 // Where a library entry comes from.
 Lib_Origin :: enum u8 {
 	Library, // a model file: :model-libraries, an imported model, an .include'd file, a file being read
-	Builtin, // Vspice's own models/standard.lib
+	Builtin, // Vspice's own models/standard.lib and models/parts
 	Directive, // a .model or .subckt directive of the schematic (or of the netlist being imported)
 	Embedded, // the copy saved in the schematic
 }
@@ -110,7 +113,7 @@ user_models_dir :: proc() -> string {return path_join(data_dir(), "models")}
 // when it names its library (Comp.lib: picked from the model table).
 // A library file unchanged since the model index was written (model_index.odin) is taken
 // from the index, its cards read when first needed: starting takes about as long with
-// thousands of imported parts as with none.
+// thousands of imported parts as with none. The same goes for the built-in parts' files.
 models_load :: proc() {
 	models_gen += 1
 	clear(&lib_names)
@@ -124,6 +127,7 @@ models_load :: proc() {
 	for &k in DEVICE_FILE_KINDS do for f in k.builtin() do parse_lib(string(f.data), .Builtin, f.name)
 	idx := model_index_read()
 	files := make([dynamic]Index_File, context.temp_allocator)
+	for f in PARTS_BUILTIN do append(&files, model_lib_add(tcat(PARTS_BUILTIN_DIR, f.name), idx, .Builtin))
 	for p in S.model_libraries {
 		if !file_exists(p) {
 			config_error(tcat("settings.edn: cannot read model library ", p))

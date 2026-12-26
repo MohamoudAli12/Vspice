@@ -1,0 +1,2802 @@
+* Vspice's built-in models of real parts: Vishay MOSFETs.
+* Each is fitted by Vspice to the values and curves of the manufacturer's datasheet.
+* Runs on ngspice, Xyce and VACASK. TJ = junction temperature in °C (default 25): X1 d g s NAME TJ=100.
+* Leave the simulator's temperature at 27 °C.
+*SRC=SI4174DY;SI4174DY;MOSFETs N;Enh;  30V  0.0095ohms   N-channel MOSFET, Vishay
+*SRC=SI7454DP;SI7454DP;MOSFETs N;Enh;  100V  0.034ohms   N-channel MOSFET, Vishay
+*SRC=SI7658ADP;SI7658ADP;MOSFETs N;Enh;  30V  0.0022ohms   N-channel MOSFET, Vishay
+*SRC=SIJA72ADP;SIJA72ADP;MOSFETs N;Enh;  40V  0.0034ohms   N-channel MOSFET, Vishay
+*SRC=SQ4401EY;SQ4401EY;MOSFETs P;Enh;  40V  0.014ohms   P-channel MOSFET, Vishay
+*SRC=SQ4410EY;SQ4410EY;MOSFETs N;Enh;  30V  0.012ohms   N-channel MOSFET, Vishay
+*SRC=SQ4425EY;SQ4425EY;MOSFETs P;Enh;  30V  0.012ohms   P-channel MOSFET, Vishay
+*SRC=SQ4431EY;SQ4431EY;MOSFETs P;Enh;  30V  0.03ohms   P-channel MOSFET, Vishay
+*SRC=SQ4435EY;SQ4435EY;MOSFETs P;Enh;  30V  0.018ohms   P-channel MOSFET, Vishay
+*SRC=SQ4917EY;SQ4917EY;MOSFETs P;Enh;  60V  0.048ohms   P-channel MOSFET, Vishay
+*SRC=SQ4920EY;SQ4920EY;MOSFETs N;Enh;  30V  0.0145ohms   N-channel MOSFET, Vishay
+*SRC=SQ4937EY;SQ4937EY;MOSFETs P;Enh;  30V  0.075ohms   P-channel MOSFET, Vishay
+*SRC=SQ4949EY;SQ4949EY;MOSFETs P;Enh;  30V  0.035ohms   P-channel MOSFET, Vishay
+*SRC=SQ9407EY;SQ9407EY;MOSFETs P;Enh;  60V  0.085ohms   P-channel MOSFET, Vishay
+*SRC=SQJ422EP;SQJ422EP;MOSFETs N;Enh;  40V  0.0034ohms   N-channel MOSFET, Vishay
+*SRC=SQJ469EP;SQJ469EP;MOSFETs P;Enh;  80V  0.025ohms   P-channel MOSFET, Vishay
+*SRC=SQJ840EP;SQJ840EP;MOSFETs N;Enh;  30V  0.0093ohms   N-channel MOSFET, Vishay
+*SRC=SQJ844AEP;SQJ844AEP;MOSFETs N;Enh;  30V  0.0166ohms   N-channel MOSFET, Vishay
+*SRC=SQJ910AEP;SQJ910AEP;MOSFETs N;Enh;  30V  0.007ohms   N-channel MOSFET, Vishay
+*SRC=SQJ951EP;SQJ951EP;MOSFETs P;Enh;  30V  0.017ohms   P-channel MOSFET, Vishay
+*SRC=SQJ963EP;SQJ963EP;MOSFETs P;Enh;  60V  0.085ohms   P-channel MOSFET, Vishay
+*SRC=SQS405EN;SQS405EN;MOSFETs P;Enh;  12V  0.02ohms   P-channel MOSFET, Vishay
+*SRC=SQS482EN;SQS482EN;MOSFETs N;Enh;  30V  0.0085ohms   N-channel MOSFET, Vishay
+*SRC=SUD40N10-25;SUD40N10-25;MOSFETs N;Enh;  100V  0.025ohms   N-channel MOSFET, Vishay
+*SRC=SUM85N03-06P;SUM85N03-06P;MOSFETs N;Enh;  30V  0.006ohms   N-channel MOSFET, Vishay
+*SRC=Si1013;Si1013;MOSFETs P;Enh;  20V  0.76ohms   P-channel MOSFET, Vishay
+*SRC=Si2316DS;Si2316DS;MOSFETs N;Enh;  30V  0.05ohms   N-channel MOSFET, Vishay
+*SRC=Si2318CDS;Si2318CDS;MOSFETs N;Enh;  40V  0.042ohms   N-channel MOSFET, Vishay
+*SRC=Si3440DV;Si3440DV;MOSFETs N;Enh;  150V  0.375ohms   N-channel MOSFET, Vishay
+*SRC=Si3460DV;Si3460DV;MOSFETs N;Enh;  20V  0.027ohms   N-channel MOSFET, Vishay
+*SRC=Si4228DY;Si4228DY;MOSFETs N;Enh;  25V  0.018ohms   N-channel MOSFET, Vishay
+*SRC=Si4401DY;Si4401DY;MOSFETs P;Enh;  40V  0.0155ohms   P-channel MOSFET, Vishay
+*SRC=Si4403DY;Si4403DY;MOSFETs P;Enh;  20V   P-channel MOSFET, Vishay
+*SRC=Si4408DY;Si4408DY;MOSFETs N;Enh;  20V  0.0045ohms   N-channel MOSFET, Vishay
+*SRC=Si4412DY;Si4412DY;MOSFETs N;Enh;  30V  0.028ohms   N-channel MOSFET, Vishay
+*SRC=Si4425BDY;Si4425BDY;MOSFETs P;Enh;  30V  0.012ohms   P-channel MOSFET, Vishay
+*SRC=Si4426DY;Si4426DY;MOSFETs N;Enh;  20V  0.025ohms   N-channel MOSFET, Vishay
+*SRC=Si4433DY;Si4433DY;MOSFETs P;Enh;  20V   P-channel MOSFET, Vishay
+*SRC=Si4442DY;Si4442DY;MOSFETs N;Enh;  30V  0.0045ohms   N-channel MOSFET, Vishay
+*SRC=Si4450DY;Si4450DY;MOSFETs N;Enh;  60V  0.024ohms   N-channel MOSFET, Vishay
+*SRC=Si4451DY;Si4451DY;MOSFETs P;Enh;  12V  0.0083ohms   P-channel MOSFET, Vishay
+*SRC=Si4465DY;Si4465DY;MOSFETs P;Enh;  8V  0.011ohms   P-channel MOSFET, Vishay
+*SRC=Si4466DY;Si4466DY;MOSFETs N;Enh;  20V  0.009ohms   N-channel MOSFET, Vishay
+*SRC=Si4484EY;Si4484EY;MOSFETs N;Enh;  100V  0.034ohms   N-channel MOSFET, Vishay
+*SRC=Si4486EY;Si4486EY;MOSFETs N;Enh;  100V  0.025ohms   N-channel MOSFET, Vishay
+*SRC=Si4488DY;Si4488DY;MOSFETs N;Enh;  150V  0.05ohms   N-channel MOSFET, Vishay
+*SRC=Si4490DY;Si4490DY;MOSFETs N;Enh;  200V  0.08ohms   N-channel MOSFET, Vishay
+*SRC=Si4630DY;Si4630DY;MOSFETs N;Enh;  25V  0.0027ohms   N-channel MOSFET, Vishay
+*SRC=Si4838DY;Si4838DY;MOSFETs N;Enh;  12V  0.003ohms   N-channel MOSFET, Vishay
+*SRC=Si4848DY;Si4848DY;MOSFETs N;Enh;  150V  0.085ohms   N-channel MOSFET, Vishay
+*SRC=Si4850EY;Si4850EY;MOSFETs N;Enh;  60V  0.022ohms   N-channel MOSFET, Vishay
+*SRC=Si4862DY;Si4862DY;MOSFETs N;Enh;  16V  0.0033ohms   N-channel MOSFET, Vishay
+*SRC=Si4864DY;Si4864DY;MOSFETs N;Enh;  20V  0.0035ohms   N-channel MOSFET, Vishay
+*SRC=Si4866DY;Si4866DY;MOSFETs N;Enh;  12V  0.0055ohms   N-channel MOSFET, Vishay
+*SRC=Si4882DY;Si4882DY;MOSFETs N;Enh;  30V   N-channel MOSFET, Vishay
+*SRC=Si4890DY;Si4890DY;MOSFETs N;Enh;  30V  0.012ohms   N-channel MOSFET, Vishay
+*SRC=Si4896DY;Si4896DY;MOSFETs N;Enh;  80V  0.0165ohms   N-channel MOSFET, Vishay
+*SRC=Si4940DY;Si4940DY;MOSFETs N;Enh;  40V  0.036ohms   N-channel MOSFET, Vishay
+*SRC=Si5410DU;Si5410DU;MOSFETs N;Enh;  40V  0.018ohms   N-channel MOSFET, Vishay
+*SRC=Si7102DN;Si7102DN;MOSFETs N;Enh;  12V  0.0038ohms   N-channel MOSFET, Vishay
+*SRC=Si7106DN;Si7106DN;MOSFETs N;Enh;  20V  0.0062ohms   N-channel MOSFET, Vishay
+*SRC=Si7113DN;Si7113DN;MOSFETs P;Enh;  100V  0.134ohms   P-channel MOSFET, Vishay
+*SRC=Si7137DP;Si7137DP;MOSFETs P;Enh;  20V  0.0019ohms   P-channel MOSFET, Vishay
+*SRC=Si7143DP;Si7143DP;MOSFETs P;Enh;  30V  0.01ohms   P-channel MOSFET, Vishay
+*SRC=Si7164DP;Si7164DP;MOSFETs N;Enh;  60V  0.0063ohms   N-channel MOSFET, Vishay
+*SRC=Si7218DN;Si7218DN;MOSFETs N;Enh;  30V  0.025ohms   N-channel MOSFET, Vishay
+*SRC=Si7234DP;Si7234DP;MOSFETs N;Enh;  12V  0.0034ohms   N-channel MOSFET, Vishay
+*SRC=Si7336ADP;Si7336ADP;MOSFETs N;Enh;  30V  0.003ohms   N-channel MOSFET, Vishay
+*SRC=Si7370DP;Si7370DP;MOSFETs N;Enh;  60V  0.011ohms   N-channel MOSFET, Vishay
+*SRC=Si7386DP;Si7386DP;MOSFETs N;Enh;  30V  0.007ohms   N-channel MOSFET, Vishay
+*SRC=Si7461DP;Si7461DP;MOSFETs P;Enh;  60V  0.0145ohms   P-channel MOSFET, Vishay
+*SRC=Si7465DP;Si7465DP;MOSFETs P;Enh;  60V  0.064ohms   P-channel MOSFET, Vishay
+*SRC=Si7469DP;Si7469DP;MOSFETs P;Enh;  80V  0.025ohms   P-channel MOSFET, Vishay
+*SRC=Si7489DP;Si7489DP;MOSFETs P;Enh;  100V  0.041ohms   P-channel MOSFET, Vishay
+*SRC=Si7634BDP;Si7634BDP;MOSFETs N;Enh;  30V  0.0054ohms   N-channel MOSFET, Vishay
+*SRC=Si7686DP;Si7686DP;MOSFETs N;Enh;  30V  0.0095ohms   N-channel MOSFET, Vishay
+*SRC=Si7802DN;Si7802DN;MOSFETs N;Enh;  250V  0.435ohms   N-channel MOSFET, Vishay
+*SRC=Si7810DN;Si7810DN;MOSFETs N;Enh;  100V  0.062ohms   N-channel MOSFET, Vishay
+*SRC=Si7850DP;Si7850DP;MOSFETs N;Enh;  60V  0.022ohms   N-channel MOSFET, Vishay
+*SRC=Si7852DP;Si7852DP;MOSFETs N;Enh;  80V  0.0165ohms   N-channel MOSFET, Vishay
+*SRC=Si7866DP;Si7866DP;MOSFETs N;Enh;  20V   N-channel MOSFET, Vishay
+*SRC=Si7868DP;Si7868DP;MOSFETs N;Enh;  20V  0.0022ohms   N-channel MOSFET, Vishay
+*SRC=Si7942DP;Si7942DP;MOSFETs N;Enh;  100V  0.049ohms   N-channel MOSFET, Vishay
+*SRC=Si9434BDY;Si9434BDY;MOSFETs P;Enh;  20V  0.04ohms   P-channel MOSFET, Vishay
+*SRC=SiR158DP;SiR158DP;MOSFETs N;Enh;  30V  0.0018ohms   N-channel MOSFET, Vishay
+*SRC=SiR166DP;SiR166DP;MOSFETs N;Enh;  30V  0.0032ohms   N-channel MOSFET, Vishay
+*SRC=SiR402DP;SiR402DP;MOSFETs N;Enh;  30V  0.006ohms   N-channel MOSFET, Vishay
+*SRC=SiR416DP;SiR416DP;MOSFETs N;Enh;  40V  0.0038ohms   N-channel MOSFET, Vishay
+*SRC=SiR466DP;SiR466DP;MOSFETs N;Enh;  30V  0.0035ohms   N-channel MOSFET, Vishay
+*SRC=SiR470DP;SiR470DP;MOSFETs N;Enh;  40V  0.0023ohms   N-channel MOSFET, Vishay
+*SRC=SiR800DP;SiR800DP;MOSFETs N;Enh;  20V  0.0023ohms   N-channel MOSFET, Vishay
+*SRC=SiR802DP;SiR802DP;MOSFETs N;Enh;  20V  0.005ohms   N-channel MOSFET, Vishay
+*SRC=SiR818DP;SiR818DP;MOSFETs N;Enh;  30V  0.0028ohms   N-channel MOSFET, Vishay
+*SRC=SiR820DP;SiR820DP;MOSFETs N;Enh;  30V  0.0046ohms   N-channel MOSFET, Vishay
+*SRC=SiR862DP;SiR862DP;MOSFETs N;Enh;  25V  0.0028ohms   N-channel MOSFET, Vishay
+*SRC=SiR870ADP;SiR870ADP;MOSFETs N;Enh;  100V  0.0066ohms   N-channel MOSFET, Vishay
+
+* SI4174DY: N-channel MOSFET, Vishay
+* Fitted to 19 table values and 15 curves of its datasheet (curves: median 3 %, worst 7 % RMS)
+.subckt SI4174DY D G S params: TJ=25
+Rrg G g1 1.3
+Rd D d1 {0.00316454*(1+0.0100042*(TJ-25)+2.41671e-05*(TJ-25)*(TJ-25))}
+Rs s1 S 0.00253635
+Bcho cho 0 V=(0.000496753*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.11258+0.00184168*(TJ-25)+0.00803178*abs(V(d1,s1)))/(0.000496753*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.11258+0.00184168*(TJ-25)+0.00803178*abs(V(d1,s1)))/(0.000496753*(TJ+273.15))-200,0))
+Bch d1 s1 I=102.976*pow((TJ+273.15)/298.15,-0.778985)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(1.54212*(sqrt(1+1.29692*max(V(cho),0))-1)+1e-09),1e9),2.01282),-0.496816))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(1.54212*(sqrt(1+1.29692*max(V(cho),0))-1)+1e-09),1e9),2.01282),-0.496816)/(1+0.0866175*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(1.54212*(sqrt(1+1.29692*max(V(cho),0))-1)+1e-09),1e9),2.01282),-0.496816)/1.54212)
+Cgs g1 s1 8.92315e-10
+Bgi giq 0 V=(0.148107)*(ln(1+exp(min((V(g1,s1)-2.11258)/(0.148107),200)))+max((V(g1,s1)-2.11258)/(0.148107)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.296927*(min(V(d1,g1),0)+1.84385*(pow(1+max(V(d1,g1),0)/1.00007,0.542383)-1))-0.703073*(0.399819)*(ln(1+exp(min((-(V(d1,g1)+2.79059))/(0.399819),200)))+max((-(V(d1,g1)+2.79059))/(0.399819)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0109938
+Cgd gdi 0 9.09606e-10
+Fgd d1 g1 Vgd 1
+Rleak D S {3.03042e+07*exp(-7538.53*(1/298.15-1/(TJ+273.15)))}
+Bhi S dh I=9.66434*(sinh(max(min(V(S,dh)/(0.0258649*1.13614*(TJ+273.15)/300.15),10),-10))+11013.2*(V(S,dh)/(0.0258649*1.13614*(TJ+273.15)/300.15)-max(min(V(S,dh)/(0.0258649*1.13614*(TJ+273.15)/300.15),10),-10)))
+Dbj S D SI4174DY_bdj
+.model SI4174DY_bdj D(IS=1e-30 CJO=1.79243e-09 VJ=0.0610773 M=0.477803)
+Db dh dbs SI4174DY_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 3.76941e-09
+Vcq qc 0 0
+Brr S D I=1.83523*I(Vcq)
+.model SI4174DY_bd D(IS={2.67493e-11*exp(((TJ+273.15)/298.15-1)*1.10947/(1.13614*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.64052)} N={1.13614*(TJ+273.15)/300.15} RS={0.00134605*(1+-5.58952e-05*(TJ-25))} TT=0)
+Dbv S D SI4174DY_bdv
+.model SI4174DY_bdv D(IS=1e-30 N=10 RS=0.00134605 BV=30.2619 IBV=0.00025 NBV=1)
+.ends SI4174DY
+
+* SI7454DP: N-channel MOSFET, Vishay
+* Fitted to 15 table values and 11 curves of its datasheet (curves: median 4 %, worst 24 % RMS)
+.subckt SI7454DP D G S params: TJ=25
+Rrg G g1 1.25
+Rd D d1 {0.0207139*(1+0.00763511*(TJ-25)+1.97458e-05*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.00097555*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.06039+0.00449045*(TJ-25)+0*abs(V(d1,s1)))/(0.00097555*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.06039+0.00449045*(TJ-25)+0*abs(V(d1,s1)))/(0.00097555*(TJ+273.15))-200,0))
+Bch d1 s1 I=98.4777*pow((TJ+273.15)/298.15,-1.13823)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)/(1+0.550332*max(V(cho),0))
+Cgs g1 s1 1.58352e-09
+Bgd gdq 0 V=0.209272*(min(V(d1,g1),0)+24.4783*(pow(1+max(V(d1,g1),0)/19.9007,0.812995)-1))-0.790728*(0.131007)*(ln(1+exp(min((-(V(d1,g1)+6.31389))/(0.131007),200)))+max((-(V(d1,g1)+6.31389))/(0.131007)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0171754
+Cgd gdi 0 5.82229e-10
+Fgd d1 g1 Vgd 1
+Rleak D S {1.05643e+08*exp(-3902.01*(1/298.15-1/(TJ+273.15)))}
+Db S D SI7454DP_bd
+.model SI7454DP_bd D(IS={4.34141e-08*exp(((TJ+273.15)/298.15-1)*1.33177/(1.65478*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.81293)} N={1.65478*(TJ+273.15)/300.15} RS={0.00180944*(1+0.0104639*(TJ-25))} CJO=1e-18 TT=6.82659e-08)
+Dbv S D SI7454DP_bdv
+.model SI7454DP_bdv D(IS=1e-30 N=10 RS=0.00180944 BV=100.262 IBV=0.00025 NBV=1)
+.ends SI7454DP
+
+* SI7658ADP: N-channel MOSFET, Vishay
+* Fitted to 20 table values and 14 curves of its datasheet (curves: median 4 %, worst 16 % RMS)
+.subckt SI7658ADP D G S params: TJ=25
+Rrg G g1 0.8
+Rd D d1 {0.000926379*(1+0.0115*(TJ-25)+4.13827e-06*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.00059807*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.80354+0.00153846*(TJ-25)+0.00666272*abs(V(d1,s1)))/(0.00059807*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.80354+0.00153846*(TJ-25)+0.00666272*abs(V(d1,s1)))/(0.00059807*(TJ+273.15))-200,0))
+Bch d1 s1 I=1024.57*pow((TJ+273.15)/298.15,1)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.779362*(sqrt(1+2.5662*max(V(cho),0))-1)+1e-09),1e9),1),-1))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(0.779362*(sqrt(1+2.5662*max(V(cho),0))-1)+1e-09),1e9),1),-1)/(1+0.730752*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.779362*(sqrt(1+2.5662*max(V(cho),0))-1)+1e-09),1e9),1),-1)/0.779362)
+Cgs g1 s1 4.0742e-09
+Bgi giq 0 V=(0.178314)*(ln(1+exp(min((V(g1,s1)-2.80354)/(0.178314),200)))+max((V(g1,s1)-2.80354)/(0.178314)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.377473*(min(V(d1,g1),0)+0.801134*(pow(1+max(V(d1,g1),0)/0.493127,0.615536)-1))-0.622527*(0.05)*(ln(1+exp(min((-(V(d1,g1)+2.82676))/(0.05),200)))+max((-(V(d1,g1)+2.82676))/(0.05)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00314441
+Cgd gdi 0 3.18025e-09
+Fgd d1 g1 Vgd 1
+Rleak D S {3.03036e+07*exp(-7538.62*(1/298.15-1/(TJ+273.15)))}
+Bhi S dh I=31.2368*(sinh(max(min(V(S,dh)/(0.0258649*1.05987*(TJ+273.15)/300.15),10),-10))+11013.2*(V(S,dh)/(0.0258649*1.05987*(TJ+273.15)/300.15)-max(min(V(S,dh)/(0.0258649*1.05987*(TJ+273.15)/300.15),10),-10)))
+Dbj S D SI7658ADP_bdj
+.model SI7658ADP_bdj D(IS=1e-30 CJO=3.22645e-09 VJ=0.379646 M=0.507346)
+Db dh dbs SI7658ADP_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 9.77832e-09
+Vcq qc 0 0
+Brr S D I=1.51*I(Vcq)
+.model SI7658ADP_bd D(IS={1.54129e-11*exp(((TJ+273.15)/298.15-1)*1.09787/(1.05987*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.83053)} N={1.05987*(TJ+273.15)/300.15} RS={0.000330898*(1+-0.00257808*(TJ-25))} TT=0)
+Dbv S D SI7658ADP_bdv
+.model SI7658ADP_bdv D(IS=1e-30 N=10 RS=0.000330898 BV=30.2619 IBV=0.00025 NBV=1)
+.ends SI7658ADP
+
+* SIJA72ADP: N-channel MOSFET, Vishay
+* Fitted to 20 table values and 5 curves of its datasheet (curves: median 9 %, worst 18 % RMS)
+.subckt SIJA72ADP D G S params: TJ=25
+Rrg G g1 1.3
+Rd D d1 0.00242718
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-1.8787+0.00579487*(TJ-25)+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-1.8787+0.00579487*(TJ-25)+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=255.866*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 2.6684e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-1.8787)/(0.0513851),200)))+max((V(g1,s1)-1.8787)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.0160278*V(d1,g1)-0.983972*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00831149
+Cgd gdi 0 1.20315e-09
+Fgd d1 g1 Vgd 1
+Rleak D S {4.04043e+07*exp(-7538.75*(1/298.15-1/(TJ+273.15)))}
+Bhi S dh I=30.0583*(sinh(max(min(V(S,dh)/(0.0258649*1.00273*(TJ+273.15)/300.15),10),-10))+11013.2*(V(S,dh)/(0.0258649*1.00273*(TJ+273.15)/300.15)-max(min(V(S,dh)/(0.0258649*1.00273*(TJ+273.15)/300.15),10),-10)))
+Dbj S D SIJA72ADP_bdj
+.model SIJA72ADP_bdj D(IS=1e-30 CJO=4.45716e-10 VJ=1 M=0)
+Db dh dbs SIJA72ADP_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 7.05102e-09
+Vcq qc 0 0
+Brr S D I=1.24116*I(Vcq)
+.model SIJA72ADP_bd D(IS={6.16104e-12*exp(((TJ+273.15)/298.15-1)*1.07232/(1.00273*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.99183)} N={1.00273*(TJ+273.15)/300.15} RS={0.00133524*(1+-2.46975e-05*(TJ-25))} TT=0)
+Dbv S D SIJA72ADP_bdv
+.model SIJA72ADP_bdv D(IS=1e-30 N=10 RS=0.00133524 BV=40.2619 IBV=0.00025 NBV=1)
+.ends SIJA72ADP
+
+* SQ4401EY: P-channel MOSFET, Vishay
+* Fitted to 19 table values and 8 curves of its datasheet (curves: median 5 %, worst 12 % RMS)
+.subckt SQ4401EY D G S params: TJ=25
+Rrg G g1 2.185
+Rd D d1 {0.00812909*(1+0.00375031*(TJ-25)+3.1056e-06*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-2.13926+0*abs(V(s1,d1)))/(0.000172347*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-2.13926+0*abs(V(s1,d1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch s1 d1 I=47.0864*pow((TJ+273.15)/298.15,-1.62802)*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 3.12351e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(s1,g1)-2.13926)/(0.0513851),200)))+max((V(s1,g1)-2.13926)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.00822274
+Cgi gii 0 1.21614e-09
+Fgi s1 g1 Vgi 1
+Bgd gdq 0 V=0.628206*(min(V(g1,d1),0)+3.92036*(pow(1+max(V(g1,d1),0)/1.80884,0.461396)-1))-0.371794*(0.0811333)*(ln(1+exp(min((-(V(g1,d1)+-0.970761))/(0.0811333),200)))+max((-(V(g1,d1)+-0.970761))/(0.0811333)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00467137
+Cgd gdi 0 2.1407e-09
+Fgd g1 d1 Vgd 1
+Rleak D S {4.0404e+07*exp(-4655.83*(1/298.15-1/(TJ+273.15)))}
+Db D S SQ4401EY_bd
+.model SQ4401EY_bd D(IS=8.1014e-14 N=0.993337 CJO=1.32562e-09 VJ=0.210752 M=0.590295 TT=0)
+Dbv D S SQ4401EY_bdv
+.model SQ4401EY_bdv D(IS=1e-30 N=10 BV={40.2619*(1+0.00139316*(TJ-25))} IBV=0.00025 NBV=1)
+.ends SQ4401EY
+
+* SQ4410EY: N-channel MOSFET, Vishay
+* Fitted to 19 table values and 11 curves of its datasheet (curves: median 4 %, worst 14 % RMS)
+.subckt SQ4410EY D G S params: TJ=25
+Rrg G g1 1.25
+Rd D d1 0.00553507
+Rs s1 S 0.00145927
+Bcho cho 0 V=(0.000517487*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.62747+0.00290968*(TJ-25)+0.00218156*abs(V(d1,s1)))/(0.000517487*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.62747+0.00290968*(TJ-25)+0.00218156*abs(V(d1,s1)))/(0.000517487*(TJ+273.15))-200,0))
+Bch d1 s1 I=69.2194*pow((TJ+273.15)/298.15,-1.23656)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),7.62151),-0.131208))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),7.62151),-0.131208)/(1+0.00129336*max(V(cho),0))
+Cgs g1 s1 1.58854e-09
+Bgi giq 0 V=(0.154289)*(ln(1+exp(min((V(g1,s1)-2.62747)/(0.154289),200)))+max((V(g1,s1)-2.62747)/(0.154289)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.0891754*(min(V(d1,g1),0)+52.6316*(pow(1+max(V(d1,g1),0)/50,0.95)-1))-0.910825*(1.81325)*(ln(1+exp(min((-(V(d1,g1)+2.26429))/(1.81325),200)))+max((-(V(d1,g1)+2.26429))/(1.81325)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00475323
+Cgd gdi 0 2.10383e-09
+Fgd d1 g1 Vgd 1
+Rleak D S {3.03031e+07*exp(-4655.83*(1/298.15-1/(TJ+273.15)))}
+Db S D SQ4410EY_bd
+.model SQ4410EY_bd D(IS=1.55312e-12 N=0.993337 CJO=1.36136e-09 VJ=0.924292 M=0.478071 TT=0)
+Dbv S D SQ4410EY_bdv
+.model SQ4410EY_bdv D(IS=1e-30 N=10 BV={30.2619*(1+0.00186662*(TJ-25))} IBV=0.00025 NBV=1)
+.ends SQ4410EY
+
+* SQ4425EY: P-channel MOSFET, Vishay
+* Fitted to 19 table values and 14 curves of its datasheet (curves: median 7 %, worst 24 % RMS)
+.subckt SQ4425EY D G S params: TJ=25
+Rrg G g1 2.04
+Rd D d1 0.00709273
+Vs s1 S 0
+Bcho cho 0 V=(0.000583771*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-2.74496+0.00174371*(TJ-25)+0.00635002*abs(V(s1,d1)))/(0.000583771*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-2.74496+0.00174371*(TJ-25)+0.00635002*abs(V(s1,d1)))/(0.000583771*(TJ+273.15))-200,0))
+Bch s1 d1 I=77.8473*pow((TJ+273.15)/298.15,-0.33965)*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(1.95893*(sqrt(1+1.02096*max(V(cho),0))-1)+1e-09),1e9),1.36688),-0.731593))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(1.95893*(sqrt(1+1.02096*max(V(cho),0))-1)+1e-09),1e9),1.36688),-0.731593)/(1+abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(1.95893*(sqrt(1+1.02096*max(V(cho),0))-1)+1e-09),1e9),1.36688),-0.731593)/1.95893)
+Cgs g1 s1 2.38849e-09
+Bgi giq 0 V=(0.174051)*(ln(1+exp(min((V(s1,g1)-2.74496)/(0.174051),200)))+max((V(s1,g1)-2.74496)/(0.174051)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi s1 g1 Vgi 1
+Bgd gdq 0 V=0.103461*(min(V(g1,d1),0)+1.79203*(pow(1+max(V(g1,d1),0)/1.70242,0.95)-1))-0.896539*(2.35754)*(ln(1+exp(min((-(V(g1,d1)+1.93689))/(2.35754),200)))+max((-(V(g1,d1)+1.93689))/(2.35754)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00215371
+Cgd gdi 0 4.64315e-09
+Fgd g1 d1 Vgd 1
+Rleak D S {3.03033e+07*exp(-4641.72*(1/298.15-1/(TJ+273.15)))}
+Bhi D dh I=12.0209*(sinh(max(min(V(D,dh)/(0.0258649*1.08605*(TJ+273.15)/300.15),10),-10))+11013.2*(V(D,dh)/(0.0258649*1.08605*(TJ+273.15)/300.15)-max(min(V(D,dh)/(0.0258649*1.08605*(TJ+273.15)/300.15),10),-10)))
+Db dh S SQ4425EY_bd
+.model SQ4425EY_bd D(IS={8.60762e-12*exp(((TJ+273.15)/298.15-1)*1.14808/(1.08605*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.76231)} N={1.08605*(TJ+273.15)/300.15} RS={0.002422*(1+0.0029319*(TJ-25))} CJO=1.58417e-09 VJ=0.728138 M=0.749585 TT=0)
+Dbv D S SQ4425EY_bdv
+.model SQ4425EY_bdv D(IS=1e-30 N=10 RS=0.002422 BV={30.2619*(1+0.00205923*(TJ-25))} IBV=0.00025 NBV=1)
+.ends SQ4425EY
+
+* SQ4431EY: P-channel MOSFET, Vishay
+* Fitted to 19 table values and 8 curves of its datasheet (curves: median 6 %, worst 18 % RMS)
+.subckt SQ4431EY D G S params: TJ=25
+Rrg G g1 3.36
+Rd D d1 0.0169878
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-2.12568+0*abs(V(s1,d1)))/(0.000172347*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-2.12568+0*abs(V(s1,d1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch s1 d1 I=19.8419*pow((TJ+273.15)/298.15,-2.26987)*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 8.63969e-10
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(s1,g1)-2.12568)/(0.0513851),200)))+max((V(s1,g1)-2.12568)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0119134
+Cgi gii 0 8.39388e-10
+Fgi s1 g1 Vgi 1
+Bgd gdq 0 V=0.697713*(min(V(g1,d1),0)+9.107*(pow(1+max(V(g1,d1),0)/3.82111,0.41958)-1))-0.302287*(2.73815)*(ln(1+exp(min((-(V(g1,d1)+-2))/(2.73815),200)))+max((-(V(g1,d1)+-2))/(2.73815)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.016611
+Cgd gdi 0 6.0201e-10
+Fgd g1 d1 Vgd 1
+Rleak D S {3.03064e+07*exp(-4615.82*(1/298.15-1/(TJ+273.15)))}
+Bhi D dh I=104.181*(sinh(max(min(V(D,dh)/(0.0258649*1.28346*(TJ+273.15)/300.15),10),-10))+11013.2*(V(D,dh)/(0.0258649*1.28346*(TJ+273.15)/300.15)-max(min(V(D,dh)/(0.0258649*1.28346*(TJ+273.15)/300.15),10),-10)))
+Db dh S SQ4431EY_bd
+.model SQ4431EY_bd D(IS={1.10715e-10*exp(((TJ+273.15)/298.15-1)*1.17385/(1.28346*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.33743)} N={1.28346*(TJ+273.15)/300.15} RS={0.00471828*(1+0.0028644*(TJ-25))} CJO=8.49798e-11 VJ=20 M=0.230497 TT=0)
+Dbv D S SQ4431EY_bdv
+.model SQ4431EY_bdv D(IS=1e-30 N=10 RS=0.00471828 BV={30.2619*(1+0.00209562*(TJ-25))} IBV=0.00025 NBV=1)
+.ends SQ4431EY
+
+* SQ4435EY: P-channel MOSFET, Vishay
+* Fitted to 20 table values and 7 curves of its datasheet (curves: median 7 %, worst 15 % RMS)
+.subckt SQ4435EY D G S params: TJ=25
+Rrg G g1 4.5
+Rd D d1 0.0087936
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-2.12832+0*abs(V(s1,d1)))/(0.000172347*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-2.12832+0*abs(V(s1,d1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch s1 d1 I=30.269*pow((TJ+273.15)/298.15,-1.39931)*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 1.55683e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(s1,g1)-2.12832)/(0.0513851),200)))+max((V(s1,g1)-2.12832)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0120917
+Cgi gii 0 8.27011e-10
+Fgi s1 g1 Vgi 1
+Bgd gdq 0 V=1*(min(V(g1,d1),0)+9.99183*(pow(1+max(V(g1,d1),0)/2.65312,0.265529)-1))-9.17474e-10*(0.2)*(ln(1+exp(min((-(V(g1,d1)+0.5))/(0.2),200)))+max((-(V(g1,d1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00917474
+Cgd gdi 0 1.08995e-09
+Fgd g1 d1 Vgd 1
+Rleak D S {3.03036e+07*exp(-4638.47*(1/298.15-1/(TJ+273.15)))}
+Db D S SQ4435EY_bd
+.model SQ4435EY_bd D(IS={1.92892e-11*exp(((TJ+273.15)/298.15-1)*1.15411/(1.15305*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.60179)} N={1.15305*(TJ+273.15)/300.15} RS={0.00560729*(1+0.00263066*(TJ-25))} CJO=8.58363e-10 VJ=0.05 M=0.342728 TT=0)
+Dbv D S SQ4435EY_bdv
+.model SQ4435EY_bdv D(IS=1e-30 N=10 RS=0.00560729 BV={30.2619*(1+0.00162387*(TJ-25))} IBV=0.00025 NBV=1)
+.ends SQ4435EY
+
+* SQ4917EY: P-channel MOSFET, Vishay
+* Fitted to 19 table values and 8 curves of its datasheet (curves: median 5 %, worst 15 % RMS)
+.subckt SQ4917EY D G S params: TJ=25
+Rrg G g1 2.5
+Rd D d1 0.0335179
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-2.11914+0*abs(V(s1,d1)))/(0.000172347*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-2.11914+0*abs(V(s1,d1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch s1 d1 I=22.4508*pow((TJ+273.15)/298.15,-3.66339)*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 1.40839e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(s1,g1)-2.11914)/(0.0513851),200)))+max((V(s1,g1)-2.11914)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0133668
+Cgi gii 0 7.48121e-10
+Fgi s1 g1 Vgi 1
+Bgd gdq 0 V=0.658968*(min(V(g1,d1),0)+0.474606*(pow(1+max(V(g1,d1),0)/0.246647,0.519688)-1))-0.341032*(0.2)*(ln(1+exp(min((-(V(g1,d1)+0.5))/(0.2),200)))+max((-(V(g1,d1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00579174
+Cgd gdi 0 1.7266e-09
+Fgd g1 d1 Vgd 1
+Rleak D S {6.06074e+07*exp(-4639.43*(1/298.15-1/(TJ+273.15)))}
+Bhi D dh I=6.26405*(sinh(max(min(V(D,dh)/(0.0258649*1.16315*(TJ+273.15)/300.15),10),-10))+11013.2*(V(D,dh)/(0.0258649*1.16315*(TJ+273.15)/300.15)-max(min(V(D,dh)/(0.0258649*1.16315*(TJ+273.15)/300.15),10),-10)))
+Db dh S SQ4917EY_bd
+.model SQ4917EY_bd D(IS={2.16831e-11*exp(((TJ+273.15)/298.15-1)*1.14438/(1.16315*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.5792)} N={1.16315*(TJ+273.15)/300.15} RS={0.00791093*(1+0.00300353*(TJ-25))} CJO=6.19184e-09 VJ=0.0500948 M=0.5213 TT=0)
+Dbv D S SQ4917EY_bdv
+.model SQ4917EY_bdv D(IS=1e-30 N=10 RS=0.00791093 BV={60.2619*(1+0.00188437*(TJ-25))} IBV=0.00025 NBV=1)
+.ends SQ4917EY
+
+* SQ4920EY: N-channel MOSFET, Vishay
+* Fitted to 19 table values and 14 curves of its datasheet (curves: median 11 %, worst 31 % RMS)
+.subckt SQ4920EY D G S params: TJ=25
+Rrg G g1 5
+Rd D d1 0.0110265
+Vs s1 S 0
+Bcho cho 0 V=(0.000561432*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.79148+0.00289396*(TJ-25)+0.00558746*abs(V(d1,s1)))/(0.000561432*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.79148+0.00289396*(TJ-25)+0.00558746*abs(V(d1,s1)))/(0.000561432*(TJ+273.15))-200,0))
+Bch d1 s1 I=194.347*pow((TJ+273.15)/298.15,-1.83965)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),1),-1))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),1),-1)/(1+0.271638*max(V(cho),0))
+Cgs g1 s1 1.13657e-09
+Bgi giq 0 V=(0.167391)*(ln(1+exp(min((V(g1,s1)-2.79148)/(0.167391),200)))+max((V(g1,s1)-2.79148)/(0.167391)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0287999
+Cgi gii 0 3.47223e-10
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.42842*(min(V(d1,g1),0)+0.68036*(pow(1+max(V(d1,g1),0)/0.532577,0.782787)-1))-0.57158*(0.462382)*(ln(1+exp(min((-(V(d1,g1)+-1.11109))/(0.462382),200)))+max((-(V(d1,g1)+-1.11109))/(0.462382)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0242064
+Cgd gdi 0 4.13114e-10
+Fgd d1 g1 Vgd 1
+Rleak D S {3.03053e+07*exp(-4607.89*(1/298.15-1/(TJ+273.15)))}
+Db S D SQ4920EY_bd
+.model SQ4920EY_bd D(IS={7.48917e-11*exp(((TJ+273.15)/298.15-1)*1.13855/(1.17885*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.54486)} N={1.17885*(TJ+273.15)/300.15} RS={0.00663014*(1+0.0026837*(TJ-25))} CJO=1.13518e-09 VJ=0.05 M=0.366341 TT=0)
+Dbv S D SQ4920EY_bdv
+.model SQ4920EY_bdv D(IS=1e-30 N=10 RS=0.00663014 BV=30.2619 IBV=0.00025 NBV=1)
+.ends SQ4920EY
+
+* SQ4937EY: P-channel MOSFET, Vishay
+* Fitted to 19 table values and 11 curves of its datasheet (curves: median 8 %, worst 22 % RMS)
+.subckt SQ4937EY D G S params: TJ=25
+Rrg G g1 7
+Rd D d1 0.0293104
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-2.08046+1e-07*abs(V(s1,d1)))/(0.000172347*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-2.08046+1e-07*abs(V(s1,d1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch s1 d1 I=4.91423*pow((TJ+273.15)/298.15,-0.737957)*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(27.7651*(sqrt(1+0.0720329*max(V(cho),0))-1)+1e-09),1e9),1.29196),-0.774018))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(27.7651*(sqrt(1+0.0720329*max(V(cho),0))-1)+1e-09),1e9),1.29196),-0.774018)/(1+abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(27.7651*(sqrt(1+0.0720329*max(V(cho),0))-1)+1e-09),1e9),1.29196),-0.774018)/27.7651)
+Cgs g1 s1 3.40083e-10
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(s1,g1)-2.08046)/(0.0513851),200)))+max((V(s1,g1)-2.08046)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0721267
+Cgi gii 0 1.38645e-10
+Fgi s1 g1 Vgi 1
+Bgd gdq 0 V=0.819106*(min(V(g1,d1),0)+2.02685*(pow(1+max(V(g1,d1),0)/1.02173,0.504101)-1))-0.180894*(0.186691)*(ln(1+exp(min((-(V(g1,d1)+-0.830227))/(0.186691),200)))+max((-(V(g1,d1)+-0.830227))/(0.186691)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0294835
+Cgd gdi 0 3.39173e-10
+Fgd g1 d1 Vgd 1
+Rleak D S {3.03035e+07*exp(-4648.53*(1/298.15-1/(TJ+273.15)))}
+Db D S SQ4937EY_bd
+.model SQ4937EY_bd D(IS={1.52156e-11*exp(((TJ+273.15)/298.15-1)*1.15207/(1.22355*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.45187)} N={1.22355*(TJ+273.15)/300.15} RS={0.0108481*(1+0.00302911*(TJ-25))} CJO=2.60893e-10 VJ=0.05 M=0.359261 TT=0)
+Dbv D S SQ4937EY_bdv
+.model SQ4937EY_bdv D(IS=1e-30 N=10 RS=0.0108481 BV={30.2619*(1+0.00182347*(TJ-25))} IBV=0.00025 NBV=1)
+.ends SQ4937EY
+
+* SQ4949EY: P-channel MOSFET, Vishay
+* Fitted to 19 table values and 15 curves of its datasheet (curves: median 4 %, worst 10 % RMS)
+.subckt SQ4949EY D G S params: TJ=25
+Rrg G g1 8
+Rd D d1 0.0146642
+Rs s1 S 0.00662249
+Bcho cho 0 V=(0.000654817*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-2.72549+0.00166295*(TJ-25)+0.00385884*abs(V(s1,d1)))/(0.000654817*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-2.72549+0.00166295*(TJ-25)+0.00385884*abs(V(s1,d1)))/(0.000654817*(TJ+273.15))-200,0))
+Bch s1 d1 I=21.3251*pow((TJ+273.15)/298.15,-0.470798)*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(3.14205*(sqrt(1+0.636527*max(V(cho),0))-1)+1e-09),1e9),1.25111),-0.799291))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(3.14205*(sqrt(1+0.636527*max(V(cho),0))-1)+1e-09),1e9),1.25111),-0.799291)/(1+abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(3.14205*(sqrt(1+0.636527*max(V(cho),0))-1)+1e-09),1e9),1.25111),-0.799291)/3.14205)
+Cgs g1 s1 7.23656e-10
+Bgi giq 0 V=(0.195234)*(ln(1+exp(min((V(s1,g1)-2.72549)/(0.195234),200)))+max((V(s1,g1)-2.72549)/(0.195234)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0502051
+Cgi gii 0 1.99183e-10
+Fgi s1 g1 Vgi 1
+Bgd gdq 0 V=0.284868*(min(V(g1,d1),0)+246.679*(pow(1+max(V(g1,d1),0)/22.382,0.0907332)-1))-0.715132*(1.09557)*(ln(1+exp(min((-(V(g1,d1)+-0.289283))/(1.09557),200)))+max((-(V(g1,d1)+-0.289283))/(1.09557)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0124418
+Cgd gdi 0 8.03741e-10
+Fgd g1 d1 Vgd 1
+Rleak D S {3.03034e+07*exp(-4647.58*(1/298.15-1/(TJ+273.15)))}
+Db D S SQ4949EY_bd
+.model SQ4949EY_bd D(IS={9.6661e-12*exp(((TJ+273.15)/298.15-1)*1.14876/(1.15492*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.59758)} N={1.15492*(TJ+273.15)/300.15} RS={0.0100139*(1+0.00344582*(TJ-25))} CJO=9.27644e-10 VJ=0.05 M=0.463747 TT=0)
+Dbv D S SQ4949EY_bdv
+.model SQ4949EY_bdv D(IS=1e-30 N=10 RS=0.0100139 BV={30.2619*(1+0.00180546*(TJ-25))} IBV=0.00025 NBV=1)
+.ends SQ4949EY
+
+* SQ9407EY: P-channel MOSFET, Vishay
+* Fitted to 20 table values and 9 curves of its datasheet (curves: median 8 %, worst 27 % RMS)
+.subckt SQ9407EY D G S params: TJ=25
+Rrg G g1 7.1
+Rd D d1 0.0571407
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-2.10721+0*abs(V(s1,d1)))/(0.000172347*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-2.10721+0*abs(V(s1,d1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch s1 d1 I=13.3665*pow((TJ+273.15)/298.15,-4)*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 8.98235e-10
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(s1,g1)-2.10721)/(0.0513851),200)))+max((V(s1,g1)-2.10721)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0107984
+Cgi gii 0 9.2606e-10
+Fgi s1 g1 Vgi 1
+Bgd gdq 0 V=0.667165*(min(V(g1,d1),0)+15.6179*(pow(1+max(V(g1,d1),0)/2.76882,0.177285)-1))-0.332835*(0.0820549)*(ln(1+exp(min((-(V(g1,d1)+-0.933798))/(0.0820549),200)))+max((-(V(g1,d1)+-0.933798))/(0.0820549)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0144184
+Cgd gdi 0 6.9356e-10
+Fgd g1 d1 Vgd 1
+Rleak D S {6.06064e+07*exp(-4650.98*(1/298.15-1/(TJ+273.15)))}
+Bhi D dh I=2.38305*(sinh(max(min(V(D,dh)/(0.0258649*1.12833*(TJ+273.15)/300.15),10),-10))+11013.2*(V(D,dh)/(0.0258649*1.12833*(TJ+273.15)/300.15)-max(min(V(D,dh)/(0.0258649*1.12833*(TJ+273.15)/300.15),10),-10)))
+Db dh S SQ9407EY_bd
+.model SQ9407EY_bd D(IS={5.85011e-12*exp(((TJ+273.15)/298.15-1)*1.11856/(1.12833*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.65879)} N={1.12833*(TJ+273.15)/300.15} RS={0.00878383*(1+0.00201513*(TJ-25))} CJO=4.08456e-11 VJ=20 M=0.05 TT=0)
+Dbv D S SQ9407EY_bdv
+.model SQ9407EY_bdv D(IS=1e-30 N=10 RS=0.00878383 BV={60.2619*(1+0.00163953*(TJ-25))} IBV=0.00025 NBV=1)
+.ends SQ9407EY
+
+* SQJ422EP: N-channel MOSFET, Vishay
+* Fitted to 20 table values and 10 curves of its datasheet (curves: median 7 %, worst 22 % RMS)
+.subckt SQJ422EP D G S params: TJ=25
+Rrg G g1 0.63
+Rd D d1 0.00144489
+Vs s1 S 0
+Bcho cho 0 V=(0.000575194*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.94049+0.00182268*(TJ-25)+0.00521596*abs(V(d1,s1)))/(0.000575194*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.94049+0.00182268*(TJ-25)+0.00521596*abs(V(d1,s1)))/(0.000575194*(TJ+273.15))-200,0))
+Bch d1 s1 I=873.215*pow((TJ+273.15)/298.15,-0.627152)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(1.81738*(sqrt(1+1.10049*max(V(cho),0))-1)+1e-09),1e9),1),-1))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(1.81738*(sqrt(1+1.10049*max(V(cho),0))-1)+1e-09),1e9),1),-1)/(1+1.03308*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(1.81738*(sqrt(1+1.10049*max(V(cho),0))-1)+1e-09),1e9),1),-1)/1.81738)
+Cgs g1 s1 4.03324e-09
+Bgi giq 0 V=(0.171494)*(ln(1+exp(min((V(g1,s1)-2.94049)/(0.171494),200)))+max((V(g1,s1)-2.94049)/(0.171494)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.0888548*(min(V(d1,g1),0)+6.06694*(pow(1+max(V(d1,g1),0)/5.52989,0.911479)-1))-0.911145*(0.05)*(ln(1+exp(min((-(V(d1,g1)+0.143151))/(0.05),200)))+max((-(V(d1,g1)+0.143151))/(0.05)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00426178
+Cgd gdi 0 2.34644e-09
+Fgd d1 g1 Vgd 1
+Rleak D S {4.04042e+07*exp(-4646.93*(1/298.15-1/(TJ+273.15)))}
+Bhi S dh I=57.0697*(sinh(max(min(V(S,dh)/(0.0258649*1.00249*(TJ+273.15)/300.15),10),-10))+11013.2*(V(S,dh)/(0.0258649*1.00249*(TJ+273.15)/300.15)-max(min(V(S,dh)/(0.0258649*1.00249*(TJ+273.15)/300.15),10),-10)))
+Db dh D SQJ422EP_bd
+.model SQJ422EP_bd D(IS={4.3371e-12*exp(((TJ+273.15)/298.15-1)*1.07552/(1.00249*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.99254)} N={1.00249*(TJ+273.15)/300.15} RS={0.000677194*(1+0.0029388*(TJ-25))} CJO=2.37989e-10 VJ=1 M=0 TT=0)
+Dbv S D SQJ422EP_bdv
+.model SQJ422EP_bdv D(IS=1e-30 N=10 RS=0.000677194 BV={40.2619*(1+0.00198009*(TJ-25))} IBV=0.00025 NBV=1)
+.ends SQJ422EP
+
+* SQJ469EP: P-channel MOSFET, Vishay
+* Fitted to 20 table values and 13 curves of its datasheet (curves: median 4 %, worst 31 % RMS)
+.subckt SQJ469EP D G S params: TJ=25
+Rrg G g1 3.2
+Rd D d1 0.018816
+Vs s1 S 0
+Bcho cho 0 V=(0.000487592*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-2.56815+0.00297694*(TJ-25)+0*abs(V(s1,d1)))/(0.000487592*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-2.56815+0.00297694*(TJ-25)+0*abs(V(s1,d1)))/(0.000487592*(TJ+273.15))-200,0))
+Bch s1 d1 I=60.0191*pow((TJ+273.15)/298.15,-1.59684)*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 3.9616e-09
+Bgi giq 0 V=(0.145376)*(ln(1+exp(min((V(s1,g1)-2.56815)/(0.145376),200)))+max((V(s1,g1)-2.56815)/(0.145376)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi s1 g1 Vgi 1
+Bgd gdq 0 V=0.103843*(min(V(g1,d1),0)+2.63317*(pow(1+max(V(g1,d1),0)/1.65362,0.627995)-1))-0.896157*(2.37854)*(ln(1+exp(min((-(V(g1,d1)+3.41345))/(2.37854),200)))+max((-(V(g1,d1)+3.41345))/(2.37854)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00146487
+Cgd gdi 0 6.82656e-09
+Fgd g1 d1 Vgd 1
+Rleak D S {8.08115e+07*exp(-4627.79*(1/298.15-1/(TJ+273.15)))}
+Bhi D dh I=108.802*(sinh(max(min(V(D,dh)/(0.0258649*1.1344*(TJ+273.15)/300.15),10),-10))+11013.2*(V(D,dh)/(0.0258649*1.1344*(TJ+273.15)/300.15)-max(min(V(D,dh)/(0.0258649*1.1344*(TJ+273.15)/300.15),10),-10)))
+Db dh S SQJ469EP_bd
+.model SQJ469EP_bd D(IS={4.2404e-11*exp(((TJ+273.15)/298.15-1)*1.09775/(1.1344*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.64458)} N={1.1344*(TJ+273.15)/300.15} RS={0.00481345*(1+0.00014533*(TJ-25))} CJO=1.33703e-08 VJ=0.05 M=0.883963 TT=0)
+Dbv D S SQJ469EP_bdv
+.model SQJ469EP_bdv D(IS=1e-30 N=10 RS=0.00481345 BV={80.2619*(1+0.00150223*(TJ-25))} IBV=0.00025 NBV=1)
+.ends SQJ469EP
+
+* SQJ840EP: N-channel MOSFET, Vishay
+* Fitted to 20 table values and 8 curves of its datasheet (curves: median 4 %, worst 7 % RMS)
+.subckt SQJ840EP D G S params: TJ=25
+Rrg G g1 0.95
+Rd D d1 0.0053238
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-1.84489+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-1.84489+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=60.4308*pow((TJ+273.15)/298.15,-3.62584)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 1.27667e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-1.84489)/(0.0513851),200)))+max((V(g1,s1)-1.84489)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=1*(min(V(d1,g1),0)+0.323909*(pow(1+max(V(d1,g1),0)/0.220051,0.679361)-1))-1.22708e-09*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0122708
+Cgd gdi 0 8.14946e-10
+Fgd d1 g1 Vgd 1
+Rleak D S {3.03033e+07*exp(-4642.55*(1/298.15-1/(TJ+273.15)))}
+Bhi S dh I=5.33151*(sinh(max(min(V(S,dh)/(0.0258649*1.02822*(TJ+273.15)/300.15),10),-10))+11013.2*(V(S,dh)/(0.0258649*1.02822*(TJ+273.15)/300.15)-max(min(V(S,dh)/(0.0258649*1.02822*(TJ+273.15)/300.15),10),-10)))
+Db dh D SQJ840EP_bd
+.model SQJ840EP_bd D(IS={7.18308e-12*exp(((TJ+273.15)/298.15-1)*1.09346/(1.02822*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.91766)} N={1.02822*(TJ+273.15)/300.15} RS={0.00225499*(1+-0.00074868*(TJ-25))} CJO=1.71872e-09 VJ=0.306857 M=0.396066 TT=0)
+Dbv S D SQJ840EP_bdv
+.model SQJ840EP_bdv D(IS=1e-30 N=10 RS=0.00225499 BV=30.2619 IBV=0.00025 NBV=1)
+.ends SQJ840EP
+
+* SQJ844AEP: N-channel MOSFET, Vishay
+* Fitted to 20 table values and 11 curves of its datasheet (curves: median 4 %, worst 18 % RMS)
+.subckt SQJ844AEP D G S params: TJ=25
+Rrg G g1 3.05
+Rd D d1 {0.00948258*(1+0.00155745*(TJ-25)+-1e-05*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.12747+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.12747+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=30.8221*pow((TJ+273.15)/298.15,-3.23152)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 8.52671e-10
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-2.12747)/(0.0513851),200)))+max((V(g1,s1)-2.12747)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0632042
+Cgi gii 0 1.58217e-10
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.769744*(min(V(d1,g1),0)+0.384525*(pow(1+max(V(d1,g1),0)/0.246289,0.640502)-1))-0.230256*(0.05)*(ln(1+exp(min((-(V(d1,g1)+-0.164704))/(0.05),200)))+max((-(V(d1,g1)+-0.164704))/(0.05)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.018745
+Cgd gdi 0 5.33476e-10
+Fgd d1 g1 Vgd 1
+Rleak D S {3.03037e+07*exp(-4639.23*(1/298.15-1/(TJ+273.15)))}
+Db S D SQJ844AEP_bd
+.model SQJ844AEP_bd D(IS={2.09014e-11*exp(((TJ+273.15)/298.15-1)*1.13043/(1.14461*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.62098)} N={1.14461*(TJ+273.15)/300.15} RS={0.00576811*(1+0.000392888*(TJ-25))} CJO=7.63003e-10 VJ=0.25621 M=0.344458 TT=0)
+Dbv S D SQJ844AEP_bdv
+.model SQJ844AEP_bdv D(IS=1e-30 N=10 RS=0.00576811 BV={30.2619*(1+0.00136547*(TJ-25))} IBV=0.00025 NBV=1)
+.ends SQJ844AEP
+
+* SQJ910AEP: N-channel MOSFET, Vishay
+* Fitted to 20 table values and 9 curves of its datasheet (curves: median 6 %, worst 10 % RMS)
+.subckt SQJ910AEP D G S params: TJ=25
+Rrg G g1 1.38
+Rd D d1 0.00515555
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.18024+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.18024+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=217.448*pow((TJ+273.15)/298.15,1)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 1.44928e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-2.18024)/(0.0513851),200)))+max((V(g1,s1)-2.18024)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0348509
+Cgi gii 0 2.86937e-10
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.687479*(min(V(d1,g1),0)+2.00773*(pow(1+max(V(d1,g1),0)/1.1079,0.551819)-1))-0.312521*(0.667703)*(ln(1+exp(min((-(V(d1,g1)+-2))/(0.667703),200)))+max((-(V(d1,g1)+-2))/(0.667703)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0164059
+Cgd gdi 0 6.09537e-10
+Fgd d1 g1 Vgd 1
+Rleak D S {3.03031e+07*exp(-4649.78*(1/298.15-1/(TJ+273.15)))}
+Bhi S dh I=25.0969*(sinh(max(min(V(S,dh)/(0.0258649*1.00701*(TJ+273.15)/300.15),10),-10))+11013.2*(V(S,dh)/(0.0258649*1.00701*(TJ+273.15)/300.15)-max(min(V(S,dh)/(0.0258649*1.00701*(TJ+273.15)/300.15),10),-10)))
+Db dh D SQJ910AEP_bd
+.model SQJ910AEP_bd D(IS={2.44123e-12*exp(((TJ+273.15)/298.15-1)*1.10143/(1.00701*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.97912)} N={1.00701*(TJ+273.15)/300.15} RS={0.00226569*(1+0.00349043*(TJ-25))} CJO=1.40756e-09 VJ=0.10378 M=0.405378 TT=0)
+Dbv S D SQJ910AEP_bdv
+.model SQJ910AEP_bdv D(IS=1e-30 N=10 RS=0.00226569 BV={30.2619*(1+0.00174572*(TJ-25))} IBV=0.00025 NBV=1)
+.ends SQJ910AEP
+
+* SQJ951EP: P-channel MOSFET, Vishay
+* Fitted to 20 table values and 9 curves of its datasheet (curves: median 8 %, worst 25 % RMS)
+.subckt SQJ951EP D G S params: TJ=25
+Rrg G g1 6.31
+Rd D d1 0.0077979
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-2.21921+0.05*abs(V(s1,d1)))/(0.000172347*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-2.21921+0.05*abs(V(s1,d1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch s1 d1 I=20.6719*pow((TJ+273.15)/298.15,-2.7389)*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),1.40412),-0.712189))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),1.40412),-0.712189)
+Cgs g1 s1 1.43967e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(s1,g1)-2.21921)/(0.0513851),200)))+max((V(s1,g1)-2.21921)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0184097
+Cgi gii 0 5.43191e-10
+Fgi s1 g1 Vgi 1
+Bgd gdq 0 V=0.217703*(min(V(g1,d1),0)+28.0289*(pow(1+max(V(g1,d1),0)/26.6274,0.95)-1))-0.782297*(1.23742)*(ln(1+exp(min((-(V(g1,d1)+-2))/(1.23742),200)))+max((-(V(g1,d1)+-2))/(1.23742)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0086795
+Cgd gdi 0 1.15214e-09
+Fgd g1 d1 Vgd 1
+Rleak D S {3.03031e+07*exp(-4650.13*(1/298.15-1/(TJ+273.15)))}
+Bhi D dh I=9.21556*(sinh(max(min(V(D,dh)/(0.0258649*1.09041*(TJ+273.15)/300.15),10),-10))+11013.2*(V(D,dh)/(0.0258649*1.09041*(TJ+273.15)/300.15)-max(min(V(D,dh)/(0.0258649*1.09041*(TJ+273.15)/300.15),10),-10)))
+Db dh S SQJ951EP_bd
+.model SQJ951EP_bd D(IS={3.55827e-12*exp(((TJ+273.15)/298.15-1)*1.14671/(1.09041*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.75126)} N={1.09041*(TJ+273.15)/300.15} RS={0.00173622*(1+0.00275432*(TJ-25))} CJO=7.13021e-10 VJ=0.122552 M=0.49034 TT=0)
+Dbv D S SQJ951EP_bdv
+.model SQJ951EP_bdv D(IS=1e-30 N=10 RS=0.00173622 BV=30.2619 IBV=0.00025 NBV=1)
+.ends SQJ951EP
+
+* SQJ963EP: P-channel MOSFET, Vishay
+* Fitted to 20 table values and 12 curves of its datasheet (curves: median 5 %, worst 12 % RMS)
+.subckt SQJ963EP D G S params: TJ=25
+Rrg G g1 6.9
+Rd D d1 0.0448568
+Vs s1 S 0
+Bcho cho 0 V=(0.000682008*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-2.78606+0.00196203*(TJ-25)+1e-07*abs(V(s1,d1)))/(0.000682008*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-2.78606+0.00196203*(TJ-25)+1e-07*abs(V(s1,d1)))/(0.000682008*(TJ+273.15))-200,0))
+Bch s1 d1 I=28.2221*pow((TJ+273.15)/298.15,-0.76395)*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(9.61569*(sqrt(1+0.207993*max(V(cho),0))-1)+1e-09),1e9),1),-1))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(9.61569*(sqrt(1+0.207993*max(V(cho),0))-1)+1e-09),1e9),1),-1)/(1+0.481218*max(V(cho),0))/(1+abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(9.61569*(sqrt(1+0.207993*max(V(cho),0))-1)+1e-09),1e9),1),-1)/9.61569)
+Cgs g1 s1 9.04297e-10
+Bgi giq 0 V=(0.203341)*(ln(1+exp(min((V(s1,g1)-2.78606)/(0.203341),200)))+max((V(s1,g1)-2.78606)/(0.203341)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0137854
+Cgi gii 0 7.25405e-10
+Fgi s1 g1 Vgi 1
+Bgd gdq 0 V=0.827449*(min(V(g1,d1),0)+0.131086*(pow(1+max(V(g1,d1),0)/0.0751947,0.57363)-1))-0.172551*(0.134948)*(ln(1+exp(min((-(V(g1,d1)+-1.0451))/(0.134948),200)))+max((-(V(g1,d1)+-1.0451))/(0.134948)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0107463
+Cgd gdi 0 9.30556e-10
+Fgd g1 d1 Vgd 1
+Rleak D S {6.06071e+07*exp(-4646.83*(1/298.15-1/(TJ+273.15)))}
+Bhi D dh I=3.36333*(sinh(max(min(V(D,dh)/(0.0258649*1.18221*(TJ+273.15)/300.15),10),-10))+11013.2*(V(D,dh)/(0.0258649*1.18221*(TJ+273.15)/300.15)-max(min(V(D,dh)/(0.0258649*1.18221*(TJ+273.15)/300.15),10),-10)))
+Db dh S SQJ963EP_bd
+.model SQJ963EP_bd D(IS={1.63259e-11*exp(((TJ+273.15)/298.15-1)*1.12539/(1.18221*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.53763)} N={1.18221*(TJ+273.15)/300.15} RS={0.00875265*(1+0.00214114*(TJ-25))} CJO=2.09549e-10 VJ=0.830014 M=0.458707 TT=0)
+Dbv D S SQJ963EP_bdv
+.model SQJ963EP_bdv D(IS=1e-30 N=10 RS=0.00875265 BV={60.2619*(1+0.00163906*(TJ-25))} IBV=0.00025 NBV=1)
+.ends SQJ963EP
+
+* SQS405EN: P-channel MOSFET, Vishay
+* Fitted to 20 table values and 12 curves of its datasheet (curves: median 6 %, worst 28 % RMS)
+.subckt SQS405EN D G S params: TJ=25
+Rrg G g1 2.37
+Rd D d1 {0.0113285*(1+0.00037102*(TJ-25)+-3.44626e-06*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-0.763366+1e-07*abs(V(s1,d1)))/(0.000172347*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-0.763366+1e-07*abs(V(s1,d1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch s1 d1 I=113.607*pow((TJ+273.15)/298.15,-2.17058)*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(0.771983*(sqrt(1+2.59073*max(V(cho),0))-1)+1e-09),1e9),1.28312),-0.779348))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(0.771983*(sqrt(1+2.59073*max(V(cho),0))-1)+1e-09),1e9),1.28312),-0.779348)/(1+abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(0.771983*(sqrt(1+2.59073*max(V(cho),0))-1)+1e-09),1e9),1.28312),-0.779348)/0.771983)
+Cgs g1 s1 1.5522e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(s1,g1)-0.763366)/(0.0513851),200)))+max((V(s1,g1)-0.763366)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.00708561
+Cgi gii 0 1.41131e-09
+Fgi s1 g1 Vgi 1
+Bgd gdq 0 V=1*(min(V(g1,d1),0)+1.9654*(pow(1+max(V(g1,d1),0)/0.741104,0.377076)-1))-3.82044e-10*(0.2)*(ln(1+exp(min((-(V(g1,d1)+0.5))/(0.2),200)))+max((-(V(g1,d1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00382044
+Cgd gdi 0 2.6175e-09
+Fgd g1 d1 Vgd 1
+Rleak D S {1.23681e+07*exp(-3798.69*(1/298.15-1/(TJ+273.15)))}
+Bhi D dh I=0.509869*(sinh(max(min(V(D,dh)/(0.0258649*1*(TJ+273.15)/300.15),10),-10))+11013.2*(V(D,dh)/(0.0258649*1*(TJ+273.15)/300.15)-max(min(V(D,dh)/(0.0258649*1*(TJ+273.15)/300.15),10),-10)))
+Db dh S SQS405EN_bd
+.model SQS405EN_bd D(IS={1.97632e-08*exp(((TJ+273.15)/298.15-1)*0.646697/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3)} N={1*(TJ+273.15)/300.15} RS={0.0191723*(1+-0.004*(TJ-25))} CJO=4.24744e-10 VJ=0.05 M=0.181042 TT=0)
+Dbv D S SQS405EN_bdv
+.model SQS405EN_bdv D(IS=1e-30 N=10 RS=0.0191723 BV={12.2619*(1+0.0020932*(TJ-25))} IBV=0.00025 NBV=1)
+.ends SQS405EN
+
+* SQS482EN: N-channel MOSFET, Vishay
+* Fitted to 20 table values and 10 curves of its datasheet (curves: median 5 %, worst 20 % RMS)
+.subckt SQS482EN D G S params: TJ=25
+Rrg G g1 10
+Rd D d1 0.00598675
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.17355+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.17355+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=178.534*pow((TJ+273.15)/298.15,-4)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 1.51112e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-2.17355)/(0.0513851),200)))+max((V(g1,s1)-2.17355)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0636333
+Cgi gii 0 1.57151e-10
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.538232*(min(V(d1,g1),0)+0.701547*(pow(1+max(V(d1,g1),0)/0.476559,0.679298)-1))-0.461768*(0.438438)*(ln(1+exp(min((-(V(d1,g1)+-0.962346))/(0.438438),200)))+max((-(V(d1,g1)+-0.962346))/(0.438438)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0139707
+Cgd gdi 0 7.15784e-10
+Fgd d1 g1 Vgd 1
+Rleak D S {3.03031e+07*exp(-4649.99*(1/298.15-1/(TJ+273.15)))}
+Db S D SQS482EN_bd
+.model SQS482EN_bd D(IS={1.97888e-12*exp(((TJ+273.15)/298.15-1)*1.12453/(1.01124*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.96667)} N={1.01124*(TJ+273.15)/300.15} RS={0.00337316*(1+0.00436388*(TJ-25))} CJO=1.01824e-09 VJ=0.0531731 M=0.289205 TT=0)
+Dbv S D SQS482EN_bdv
+.model SQS482EN_bdv D(IS=1e-30 N=10 RS=0.00337316 BV={30.2619*(1+0.0019494*(TJ-25))} IBV=0.00025 NBV=1)
+.ends SQS482EN
+
+* SUD40N10-25: N-channel MOSFET, Vishay
+* Fitted to 20 table values and 10 curves of its datasheet (curves: median 4 %, worst 33 % RMS)
+.subckt SUD40N10-25 D G S params: TJ=25
+Rrg G g1 2.25
+Rd D d1 {0.0124554*(1+0.0113989*(TJ-25)+2.86197e-05*(TJ-25)*(TJ-25))}
+Rs s1 S 0.00709297
+Bcho cho 0 V=(0.00068352*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-3.15308+0.0044714*(TJ-25)+0.00317492*abs(V(d1,s1)))/(0.00068352*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-3.15308+0.0044714*(TJ-25)+0.00317492*abs(V(d1,s1)))/(0.00068352*(TJ+273.15))-200,0))
+Bch d1 s1 I=303.991*pow((TJ+273.15)/298.15,-2.56108)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2.05781),-0.485954))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2.05781),-0.485954)
+Cgs g1 s1 2.56997e-09
+Bgi giq 0 V=(0.203791)*(ln(1+exp(min((V(g1,s1)-3.15308)/(0.203791),200)))+max((V(g1,s1)-3.15308)/(0.203791)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0519365
+Cgi gii 0 1.92543e-10
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.121826*V(d1,g1)-0.878174*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0100052
+Cgd gdi 0 9.99478e-10
+Fgd d1 g1 Vgd 1
+Rleak D S {1.01012e+08*exp(-4642.23*(1/298.15-1/(TJ+273.15)))}
+Db S D SUD40N10_25_bd
+.model SUD40N10_25_bd D(IS={1.66848e-11*exp(((TJ+273.15)/298.15-1)*1.00191/(1.04904*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.85974)} N={1.04904*(TJ+273.15)/300.15} RS={0.00576777*(1+0.00138827*(TJ-25))} CJO=1.68238e-10 VJ=1 M=0 TT=7.5135e-08)
+Dbv S D SUD40N10_25_bdv
+.model SUD40N10_25_bdv D(IS=1e-30 N=10 RS=0.00576777 BV=100.262 IBV=0.00025 NBV=1)
+.ends SUD40N10-25
+
+* SUM85N03-06P: N-channel MOSFET, Vishay
+* Fitted to 19 table values and 8 curves of its datasheet (curves: median 3 %, worst 16 % RMS)
+.subckt SUM85N03-06P D G S params: TJ=25
+Rrg G g1 1.9
+Rd D d1 0.00221241
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-3.15968+0.0156428*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-3.15968+0.0156428*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=245.716*pow((TJ+273.15)/298.15,-0.579483)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(5.0487*(sqrt(1+0.396142*max(V(cho),0))-1)+1e-09),1e9),3.15356),-0.317102))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(5.0487*(sqrt(1+0.396142*max(V(cho),0))-1)+1e-09),1e9),3.15356),-0.317102)/(1+0.409979*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(5.0487*(sqrt(1+0.396142*max(V(cho),0))-1)+1e-09),1e9),3.15356),-0.317102)/5.0487)
+Cgs g1 s1 2.63038e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-3.15968)/(0.0513851),200)))+max((V(g1,s1)-3.15968)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.079949*(min(V(d1,g1),0)+0.618129*(pow(1+max(V(d1,g1),0)/0.587223,0.95)-1))-0.920051*(3)*(ln(1+exp(min((-(V(d1,g1)+6.73455))/(3),200)))+max((-(V(d1,g1)+6.73455))/(3)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00258491
+Cgd gdi 0 3.86861e-09
+Fgd d1 g1 Vgd 1
+Rleak D S {3.0303e+07*exp(-4655.59*(1/298.15-1/(TJ+273.15)))}
+Db S D SUM85N03_06P_bd
+.model SUM85N03_06P_bd D(IS=1.55925e-19 N=0.993337 CJO=2.13826e-09 VJ=0.352673 M=0.451913 TT=3.5e-08)
+Dbv S D SUM85N03_06P_bdv
+.model SUM85N03_06P_bdv D(IS=1e-30 N=10 BV=30.2619 IBV=0.00025 NBV=1)
+.ends SUM85N03-06P
+
+* Si1013: P-channel MOSFET, Vishay
+* Fitted to 19 table values and 9 curves of its datasheet (curves: median 4 %, worst 10 % RMS)
+.subckt Si1013 D G S params: TJ=25
+Rrg G g1 12
+Rd D d1 0.346239
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-0.808609+1e-07*abs(V(s1,d1)))/(0.000172347*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-0.808609+1e-07*abs(V(s1,d1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch s1 d1 I=1.43513*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(47.4767*(sqrt(1+0.042126*max(V(cho),0))-1)+1e-09),1e9),1.7326),-0.577166))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(47.4767*(sqrt(1+0.042126*max(V(cho),0))-1)+1e-09),1e9),1.7326),-0.577166)/(1+0.127369*max(V(cho),0))/(1+abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(47.4767*(sqrt(1+0.042126*max(V(cho),0))-1)+1e-09),1e9),1.7326),-0.577166)/47.4767)
+Cgs g1 s1 3.48699e-11
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(s1,g1)-0.808609)/(0.0513851),200)))+max((V(s1,g1)-0.808609)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi s1 g1 Vgi 1
+Bgd gdq 0 V=0.415263*(min(V(g1,d1),0)+0.0407325*(pow(1+max(V(g1,d1),0)/0.0232853,0.571665)-1))-0.584737*(0.2)*(ln(1+exp(min((-(V(g1,d1)+0.5))/(0.2),200)))+max((-(V(g1,d1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0309144
+Cgd gdi 0 3.23474e-10
+Fgd g1 d1 Vgd 1
+Rleak D S {2.0202e+07*exp(-4114.03*(1/298.15-1/(TJ+273.15)))}
+Dbj D S Si1013_bdj
+.model Si1013_bdj D(IS=1e-30 CJO=2.90288e-11 VJ=0.05 M=0.333623)
+Db D dbs Si1013_bd
+Vbs dbs S 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 3.32379e-09
+Vcq qc 0 0
+Brr D S I=9.85713*I(Vcq)
+.model Si1013_bd D(IS=8.98045e-15 N=0.993337 TT=0)
+Dbv D S Si1013_bdv
+.model Si1013_bdv D(IS=1e-30 N=10 BV=20.2619 IBV=0.00025 NBV=1)
+.ends Si1013
+
+* Si2316DS: N-channel MOSFET, Vishay
+* Fitted to 15 table values and 9 curves of its datasheet (curves: median 5 %, worst 37 % RMS)
+.subckt Si2316DS D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 {0.000984076*(1+-0.004*(TJ-25)+0.0001*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-1.83259+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-1.83259+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=9.82848*pow((TJ+273.15)/298.15,-1.24702)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)/(1+0.27406*max(V(cho),0))
+Cgs g1 s1 1.63569e-10
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-1.83259)/(0.0513851),200)))+max((V(g1,s1)-1.83259)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.275772
+Cgi gii 0 3.62618e-11
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.792905*(min(V(d1,g1),0)+5.75386*(pow(1+max(V(d1,g1),0)/3.5866,0.623338)-1))-0.207095*(0.365647)*(ln(1+exp(min((-(V(d1,g1)+-1.88246))/(0.365647),200)))+max((-(V(d1,g1)+-1.88246))/(0.365647)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0774371
+Cgd gdi 0 1.29137e-10
+Fgd d1 g1 Vgd 1
+Rleak D S {6.26796e+07*exp(-9820.96*(1/298.15-1/(TJ+273.15)))}
+Db S D Si2316DS_bd
+.model Si2316DS_bd D(IS={1.63754e-08*exp(((TJ+273.15)/298.15-1)*1.27424/(1.71731*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.74691)} N={1.71731*(TJ+273.15)/300.15} RS={0.00938291*(1+0.00518953*(TJ-25))} CJO=2.20126e-10 VJ=0.0730516 M=0.346083 TT=0)
+Dbv S D Si2316DS_bdv
+.model Si2316DS_bdv D(IS=1e-30 N=10 RS=0.00938291 BV=30.2799 IBV=0.00025 NBV=1)
+.ends Si2316DS
+
+* Si2318CDS: N-channel MOSFET, Vishay
+* Fitted to 19 table values and 14 curves of its datasheet (curves: median 5 %, worst 24 % RMS)
+.subckt Si2318CDS D G S params: TJ=25
+Rrg G g1 3.3
+Rd D d1 0.0186934
+Vs s1 S 0
+Bcho cho 0 V=(0.000496804*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.23149+0.00286794*(TJ-25)+0.0019354*abs(V(d1,s1)))/(0.000496804*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.23149+0.00286794*(TJ-25)+0.0019354*abs(V(d1,s1)))/(0.000496804*(TJ+273.15))-200,0))
+Bch d1 s1 I=72.4943*pow((TJ+273.15)/298.15,-1.61419)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),1),-1))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),1),-1)/(1+1.06082*max(V(cho),0))
+Cgs g1 s1 3.33398e-10
+Bgi giq 0 V=(0.148122)*(ln(1+exp(min((V(g1,s1)-2.23149)/(0.148122),200)))+max((V(g1,s1)-2.23149)/(0.148122)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.068863
+Cgi gii 0 1.45216e-10
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=1*(min(V(d1,g1),0)+1.0915*(pow(1+max(V(d1,g1),0)/0.798952,0.731976)-1))-1.40005e-08*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.140005
+Cgd gdi 0 7.14261e-11
+Fgd d1 g1 Vgd 1
+Rleak D S {4.04048e+07*exp(-5255.11*(1/298.15-1/(TJ+273.15)))}
+Bhi S dh I=3.30492*(sinh(max(min(V(S,dh)/(0.0258649*1.12577*(TJ+273.15)/300.15),10),-10))+11013.2*(V(S,dh)/(0.0258649*1.12577*(TJ+273.15)/300.15)-max(min(V(S,dh)/(0.0258649*1.12577*(TJ+273.15)/300.15),10),-10)))
+Dbj S D Si2318CDS_bdj
+.model Si2318CDS_bdj D(IS=1e-30 CJO=2.6745e-10 VJ=0.331304 M=0.530789)
+Db dh dbs Si2318CDS_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 3.13854e-09
+Vcq qc 0 0
+Brr S D I=2.98851*I(Vcq)
+.model Si2318CDS_bd D(IS={1.86889e-11*exp(((TJ+273.15)/298.15-1)*0.997011/(1.12577*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.66484)} N={1.12577*(TJ+273.15)/300.15} RS={0.0197083*(1+-0.00369018*(TJ-25))} TT=0)
+Dbv S D Si2318CDS_bdv
+.model Si2318CDS_bdv D(IS=1e-30 N=10 RS=0.0197083 BV=40.2619 IBV=0.00025 NBV=1)
+.ends Si2318CDS
+
+* Si3440DV: N-channel MOSFET, Vishay
+* Fitted to 14 table values and 13 curves of its datasheet (curves: median 4 %, worst 19 % RMS)
+.subckt Si3440DV D G S params: TJ=25
+Rrg G g1 9
+Rd D d1 {0.242862*(1+0.00900773*(TJ-25)+2.94702e-05*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.00095528*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-3.89275+0.00380488*(TJ-25)+0*abs(V(d1,s1)))/(0.00095528*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-3.89275+0.00380488*(TJ-25)+0*abs(V(d1,s1)))/(0.00095528*(TJ+273.15))-200,0))
+Bch d1 s1 I=16.392*pow((TJ+273.15)/298.15,-0.674895)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)/(1+0.893256*max(V(cho),0))
+Cgs g1 s1 2.32629e-10
+Bgi giq 0 V=(0.284817)*(ln(1+exp(min((V(g1,s1)-3.89275)/(0.284817),200)))+max((V(g1,s1)-3.89275)/(0.284817)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.161827
+Cgi gii 0 6.17945e-11
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.314853*(min(V(d1,g1),0)+3.75988*(pow(1+max(V(d1,g1),0)/2.58921,0.688642)-1))-0.685147*(0.0838669)*(ln(1+exp(min((-(V(d1,g1)+-2))/(0.0838669),200)))+max((-(V(d1,g1)+-2))/(0.0838669)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0831849
+Cgd gdi 0 1.20214e-10
+Fgd d1 g1 Vgd 1
+Rleak D S {1.51515e+08*exp(-2878.23*(1/298.15-1/(TJ+273.15)))}
+Db S D Si3440DV_bd
+.model Si3440DV_bd D(IS={1.45442e-13*exp(((TJ+273.15)/298.15-1)*1.22996/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3)} N={1*(TJ+273.15)/300.15} RS={0.0136671*(1+0.00519802*(TJ-25))} CJO=4.79397e-10 VJ=0.05 M=0.526042 TT=7.54257e-08)
+Dbv S D Si3440DV_bdv
+.model Si3440DV_bdv D(IS=1e-30 N=10 RS=0.0136671 BV=150.262 IBV=0.00025 NBV=1)
+.ends Si3440DV
+
+* Si3460DV: N-channel MOSFET, Vishay
+* Fitted to 15 table values and 11 curves of its datasheet (curves: median 15 %, worst 33 % RMS)
+.subckt Si3460DV D G S params: TJ=25
+Rrg G g1 1.7
+Rd D d1 {0.0191671*(1+0.0051825*(TJ-25)+4.89905e-06*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-0.562969+1e-07*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-0.562969+1e-07*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=69.3357*pow((TJ+273.15)/298.15,0.883791)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(14.8184*(sqrt(1+0.134967*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(14.8184*(sqrt(1+0.134967*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333)/(1+0.0134022*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(14.8184*(sqrt(1+0.134967*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333)/14.8184)
+Cgs g1 s1 1.53113e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-0.562969)/(0.0513851),200)))+max((V(g1,s1)-0.562969)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.011431
+Cgi gii 0 8.74813e-10
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=2.18348e-05*(min(V(d1,g1),0)+52.6316*(pow(1+max(V(d1,g1),0)/50,0.95)-1))-0.999978*(0.05)*(ln(1+exp(min((-(V(d1,g1)+10))/(0.05),200)))+max((-(V(d1,g1)+10))/(0.05)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 9.99978e-07
+Cgd gdi 0 1.00002e-05
+Fgd d1 g1 Vgd 1
+Rleak D S {1.60004e+07*exp(-3658.88*(1/298.15-1/(TJ+273.15)))}
+Db S D Si3460DV_bd
+.model Si3460DV_bd D(IS=6.20227e-15 N=0.993337 CJO=4.46005e-10 VJ=1.86313 M=2 TT=7.54257e-08)
+Dbv S D Si3460DV_bdv
+.model Si3460DV_bdv D(IS=1e-30 N=10 BV=20 IBV=0.00025 NBV=1)
+.ends Si3460DV
+
+* Si4228DY: N-channel MOSFET, Vishay
+* Fitted to 20 table values and 9 curves of its datasheet (curves: median 6 %, worst 23 % RMS)
+.subckt Si4228DY D G S params: TJ=25
+Rrg G g1 2.5
+Rd D d1 0.0154506
+Vs s1 S 0
+Bcho cho 0 V=(0.000513484*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-1.74894+0.000345312*(TJ-25)+0.0237704*abs(V(d1,s1)))/(0.000513484*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-1.74894+0.000345312*(TJ-25)+0.0237704*abs(V(d1,s1)))/(0.000513484*(TJ+273.15))-200,0))
+Bch d1 s1 I=436.825*pow((TJ+273.15)/298.15,0.17598)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),1),-1))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),1),-1)
+Cgs g1 s1 8.01301e-10
+Bgi giq 0 V=(0.153095)*(ln(1+exp(min((V(g1,s1)-1.74894)/(0.153095),200)))+max((V(g1,s1)-1.74894)/(0.153095)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0128281
+Cgi gii 0 7.79542e-10
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=1*(min(V(d1,g1),0)+-41.2331*(pow(1+max(V(d1,g1),0)/41.2331,-1)-1))-7.74332e-09*(0.05)*(ln(1+exp(min((-(V(d1,g1)+10))/(0.05),200)))+max((-(V(d1,g1)+10))/(0.05)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0774332
+Cgd gdi 0 1.29144e-10
+Fgd d1 g1 Vgd 1
+Dbj S D Si4228DY_bdj
+.model Si4228DY_bdj D(IS=1e-30 CJO=6.99532e-11 VJ=1 M=0)
+Db S dbs Si4228DY_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 3.85387e-09
+Vcq qc 0 0
+Brr S D I=2.01596*I(Vcq)
+.model Si4228DY_bd D(IS=9.50546e-14 N=0.993337 TT=0)
+Dbv S D Si4228DY_bdv
+.model Si4228DY_bdv D(IS=1e-30 N=10 BV=25.2619 IBV=0.00025 NBV=1)
+.ends Si4228DY
+
+* Si4401DY: P-channel MOSFET, Vishay
+* Fitted to 14 table values and 10 curves of its datasheet (curves: median 4 %, worst 14 % RMS)
+.subckt Si4401DY D G S params: TJ=25
+Rrg G g1 3.8
+Rd D d1 0.0112874
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-2.66268+0.00567714*abs(V(s1,d1)))/(0.000172347*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-2.66268+0.00567714*abs(V(s1,d1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch s1 d1 I=82.0936*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(0.957111*(sqrt(1+2.08962*max(V(cho),0))-1)+1e-09),1e9),6.4972),-0.153912))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(0.957111*(sqrt(1+2.08962*max(V(cho),0))-1)+1e-09),1e9),6.4972),-0.153912)/(1+abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(0.957111*(sqrt(1+2.08962*max(V(cho),0))-1)+1e-09),1e9),6.4972),-0.153912)/0.957111)
+Cgs g1 s1 4.06875e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(s1,g1)-2.66268)/(0.0513851),200)))+max((V(s1,g1)-2.66268)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi s1 g1 Vgi 1
+Bgd gdq 0 V=0.448081*(min(V(g1,d1),0)+1.4494*(pow(1+max(V(g1,d1),0)/0.831375,0.573601)-1))-0.551919*(0.05)*(ln(1+exp(min((-(V(g1,d1)+3.46795))/(0.05),200)))+max((-(V(g1,d1)+3.46795))/(0.05)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00352521
+Cgd gdi 0 2.83671e-09
+Fgd g1 d1 Vgd 1
+Rleak D S {3.20191e+07*exp(-5216.53*(1/298.15-1/(TJ+273.15)))}
+Db D S Si4401DY_bd
+.model Si4401DY_bd D(IS={5.97341e-10*exp(((TJ+273.15)/298.15-1)*1.16058/(1.27351*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.3557)} N={1.27351*(TJ+273.15)/300.15} RS={0.00501123*(1+0.00214301*(TJ-25))} CJO=3.9078e-09 VJ=0.0579801 M=0.429973 TT=8.02945e-08)
+Dbv D S Si4401DY_bdv
+.model Si4401DY_bdv D(IS=1e-30 N=10 RS=0.00501123 BV=40 IBV=0.00025 NBV=1)
+.ends Si4401DY
+
+* Si4403DY: P-channel MOSFET, Vishay
+* Fitted to 10 table values and 1 curves of its datasheet (curves: median 1 %, worst 1 % RMS)
+.subckt Si4403DY D G S params: TJ=25
+Vrg G g1 0
+Vd D d1 0
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-0.895524+0.00663705*abs(V(s1,d1)))/(0.000172347*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-0.895524+0.00663705*abs(V(s1,d1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch s1 d1 I=53.0124*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),1.84034),-0.543378))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),1.84034),-0.543378)
+Cgs g1 s1 3.62036e-09
+Bgd gdq 0 V=0.134558*V(g1,d1)-0.865442*(0.2)*(ln(1+exp(min((-(V(g1,d1)+0.5))/(0.2),200)))+max((-(V(g1,d1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00474147
+Cgd gdi 0 2.10905e-09
+Fgd g1 d1 Vgd 1
+Rleak D S {1.60003e+07*exp(-5235.1*(1/298.15-1/(TJ+273.15)))}
+Db D S Si4403DY_bd
+.model Si4403DY_bd D(IS=1.9756e-11 N=0.993337 CJO=1e-18 TT=1.09227e-07)
+Dbv D S Si4403DY_bdv
+.model Si4403DY_bdv D(IS=1e-30 N=10 BV=20 IBV=0.00025 NBV=1)
+.ends Si4403DY
+
+* Si4408DY: N-channel MOSFET, Vishay
+* Fitted to 14 table values and 11 curves of its datasheet (curves: median 4 %, worst 16 % RMS)
+.subckt Si4408DY D G S params: TJ=25
+Rrg G g1 1.4
+Rd D d1 {0.00162814*(1+0.00986746*(TJ-25)+4.81849e-06*(TJ-25)*(TJ-25))}
+Rs s1 S 3.59373e-06
+Bcho cho 0 V=(0.00098025*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.74017+0.00101059*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.00098025*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.74017+0.00101059*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.00098025*(TJ+273.15))-200,0))
+Bch d1 s1 I=250.406*pow((TJ+273.15)/298.15,0.0565743)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(2.02715*(sqrt(1+0.986605*max(V(cho),0))-1)+1e-09),1e9),1.38989),-0.719483))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(2.02715*(sqrt(1+0.986605*max(V(cho),0))-1)+1e-09),1e9),1.38989),-0.719483)/(1+0.320867*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(2.02715*(sqrt(1+0.986605*max(V(cho),0))-1)+1e-09),1e9),1.38989),-0.719483)/2.02715)
+Cgs g1 s1 2.4201e-09
+Bgi giq 0 V=(0.292262)*(ln(1+exp(min((V(g1,s1)-2.74017)/(0.292262),200)))+max((V(g1,s1)-2.74017)/(0.292262)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.348262*(min(V(d1,g1),0)+0.812488*(pow(1+max(V(d1,g1),0)/0.574744,0.707388)-1))-0.651738*(0.245367)*(ln(1+exp(min((-(V(d1,g1)+3.86578))/(0.245367),200)))+max((-(V(d1,g1)+3.86578))/(0.245367)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00379573
+Cgd gdi 0 2.63454e-09
+Fgd d1 g1 Vgd 1
+Rleak D S {1.73313e+07*exp(-5072.37*(1/298.15-1/(TJ+273.15)))}
+Db S D Si4408DY_bd
+.model Si4408DY_bd D(IS=6.09211e-13 N=0.993337 CJO=3.22529e-09 VJ=0.155405 M=0.341972 TT=9.16552e-08)
+Dbv S D Si4408DY_bdv
+.model Si4408DY_bdv D(IS=1e-30 N=10 BV=20 IBV=0.00025 NBV=1)
+.ends Si4408DY
+
+* Si4412DY: N-channel MOSFET, Vishay
+* Fitted to 13 table values and 10 curves of its datasheet (curves: median 3 %, worst 33 % RMS)
+.subckt Si4412DY D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 0.0179335
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.50892+0.0496804*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.50892+0.0496804*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=44.2952*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(1.06398*(sqrt(1+1.87973*max(V(cho),0))-1)+1e-09),1e9),4.58299),-0.218198))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(1.06398*(sqrt(1+1.87973*max(V(cho),0))-1)+1e-09),1e9),4.58299),-0.218198)/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(1.06398*(sqrt(1+1.87973*max(V(cho),0))-1)+1e-09),1e9),4.58299),-0.218198)/1.06398)
+Cgs g1 s1 1.44532e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-2.50892)/(0.0513851),200)))+max((V(g1,s1)-2.50892)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.419427*(min(V(d1,g1),0)+1.10427*(pow(1+max(V(d1,g1),0)/0.746209,0.675751)-1))-0.580573*(0.05)*(ln(1+exp(min((-(V(d1,g1)+2.67829))/(0.05),200)))+max((-(V(d1,g1)+2.67829))/(0.05)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0227802
+Cgd gdi 0 4.38978e-10
+Fgd d1 g1 Vgd 1
+Rleak D S {1.51553e+07*exp(-8266.07*(1/298.15-1/(TJ+273.15)))}
+Db S D Si4412DY_bd
+.model Si4412DY_bd D(IS={5.00498e-10*exp(((TJ+273.15)/298.15-1)*1.16173/(1.29384*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.31869)} N={1.29384*(TJ+273.15)/300.15} RS={0.00767524*(1+0.0025272*(TJ-25))} CJO=1.78206e-09 VJ=0.151997 M=0.377433 TT=8.26163e-08)
+Dbv S D Si4412DY_bdv
+.model Si4412DY_bdv D(IS=1e-30 N=10 RS=0.00767524 BV=30.244 IBV=0.00025 NBV=1)
+.ends Si4412DY
+
+* Si4425BDY: P-channel MOSFET, Vishay
+* Fitted to 13 table values and 12 curves of its datasheet (curves: median 4 %, worst 14 % RMS)
+.subckt Si4425BDY D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 {0.0020289*(1+0.0115*(TJ-25)+-1e-05*(TJ-25)*(TJ-25))}
+Rs s1 S 0.00681487
+Bcho cho 0 V=(0.000939728*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-3.13377+0.00496521*(TJ-25)+0.0218347*abs(V(s1,d1)))/(0.000939728*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-3.13377+0.00496521*(TJ-25)+0.0218347*abs(V(s1,d1)))/(0.000939728*(TJ+273.15))-200,0))
+Bch s1 d1 I=128.019*pow((TJ+273.15)/298.15,-3.90785)*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(5.08221*(sqrt(1+0.39353*max(V(cho),0))-1)+1e-09),1e9),2.74787),-0.363918))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(5.08221*(sqrt(1+0.39353*max(V(cho),0))-1)+1e-09),1e9),2.74787),-0.363918)/(1+abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(5.08221*(sqrt(1+0.39353*max(V(cho),0))-1)+1e-09),1e9),2.74787),-0.363918)/5.08221)
+Cgs g1 s1 2.77669e-09
+Bgi giq 0 V=(0.28018)*(ln(1+exp(min((V(s1,g1)-3.13377)/(0.28018),200)))+max((V(s1,g1)-3.13377)/(0.28018)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0123313
+Cgi gii 0 8.10942e-10
+Fgi s1 g1 Vgi 1
+Bgd gdq 0 V=0.710268*(min(V(g1,d1),0)+3.86509*(pow(1+max(V(g1,d1),0)/2.08236,0.538761)-1))-0.289732*(0.260681)*(ln(1+exp(min((-(V(g1,d1)+-1.14985))/(0.260681),200)))+max((-(V(g1,d1)+-1.14985))/(0.260681)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00520164
+Cgd gdi 0 1.92247e-09
+Fgd g1 d1 Vgd 1
+Rleak D S {3.38571e+07*exp(-4785.81*(1/298.15-1/(TJ+273.15)))}
+Db D S Si4425BDY_bd
+.model Si4425BDY_bd D(IS=7.5013e-14 N=0.993337 CJO=1.52084e-09 VJ=0.106718 M=0.484826 TT=6.33514e-08)
+Dbv D S Si4425BDY_bdv
+.model Si4425BDY_bdv D(IS=1e-30 N=10 BV=30.2619 IBV=0.00025 NBV=1)
+.ends Si4425BDY
+
+* Si4426DY: N-channel MOSFET, Vishay
+* Fitted to 13 table values and 3 curves of its datasheet (curves: median 14 %, worst 19 % RMS)
+.subckt Si4426DY D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 {0.0130748*(1+-0.000245703*(TJ-25)+-1e-05*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-1.14446+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-1.14446+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=58.2477*pow((TJ+273.15)/298.15,-2.97702)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 3.15337e-09
+Bgd gdq 0 V=0.0118556*(min(V(d1,g1),0)+52.6316*(pow(1+max(V(d1,g1),0)/50,0.95)-1))-0.988144*(0.147631)*(ln(1+exp(min((-(V(d1,g1)+4.56552))/(0.147631),200)))+max((-(V(d1,g1)+4.56552))/(0.147631)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.000283656
+Cgd gdi 0 3.5254e-08
+Fgd d1 g1 Vgd 1
+Rleak D S {2.0202e+07*exp(-5275.05*(1/298.15-1/(TJ+273.15)))}
+Db S D Si4426DY_bd
+.model Si4426DY_bd D(IS=6.30109e-14 N=0.993337 CJO=1e-18 TT=6.68147e-08)
+Dbv S D Si4426DY_bdv
+.model Si4426DY_bdv D(IS=1e-30 N=10 BV=20.2619 IBV=0.00025 NBV=1)
+.ends Si4426DY
+
+* Si4433DY: P-channel MOSFET, Vishay
+* Fitted to 9 table values and 12 curves of its datasheet (curves: median 4 %, worst 16 % RMS)
+.subckt Si4433DY D G S params: TJ=25
+Rrg G g1 6
+Rd D d1 0.0564751
+Vs s1 S 0
+Bcho cho 0 V=(0.000633029*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-1.12016+0.00149257*(TJ-25)+0.00659782*abs(V(s1,d1)))/(0.000633029*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-1.12016+0.00149257*(TJ-25)+0.00659782*abs(V(s1,d1)))/(0.000633029*(TJ+273.15))-200,0))
+Bch s1 d1 I=17.0477*pow((TJ+273.15)/298.15,-1.44393)*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(4.19341*(sqrt(1+0.476939*max(V(cho),0))-1)+1e-09),1e9),1.10998),-0.900918))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(4.19341*(sqrt(1+0.476939*max(V(cho),0))-1)+1e-09),1e9),1.10998),-0.900918)/(1+0.329937*max(V(cho),0))/(1+abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(4.19341*(sqrt(1+0.476939*max(V(cho),0))-1)+1e-09),1e9),1.10998),-0.900918)/4.19341)
+Cgs g1 s1 5.80212e-10
+Bgi giq 0 V=(0.188738)*(ln(1+exp(min((V(s1,g1)-1.12016)/(0.188738),200)))+max((V(s1,g1)-1.12016)/(0.188738)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0512306
+Cgi gii 0 1.95196e-10
+Fgi s1 g1 Vgi 1
+Bgd gdq 0 V=0.455932*(min(V(g1,d1),0)+0.510942*(pow(1+max(V(g1,d1),0)/0.363382,0.7112)-1))-0.544068*(0.365254)*(ln(1+exp(min((-(V(g1,d1)+-0.385713))/(0.365254),200)))+max((-(V(g1,d1)+-0.385713))/(0.365254)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0378667
+Cgd gdi 0 2.64084e-10
+Fgd g1 d1 Vgd 1
+Db D S Si4433DY_bd
+.model Si4433DY_bd D(IS=2.67392e-14 N=0.993337 CJO=1.78289e-10 VJ=0.278747 M=0.343044 TT=3.64505e-08)
+Dbv D S Si4433DY_bdv
+.model Si4433DY_bdv D(IS=1e-30 N=10 BV=20 IBV=0.00025 NBV=1)
+.ends Si4433DY
+
+* Si4442DY: N-channel MOSFET, Vishay
+* Fitted to 15 table values and 7 curves of its datasheet (curves: median 17 %, worst 38 % RMS)
+.subckt Si4442DY D G S params: TJ=25
+Rrg G g1 1.5
+Rd D d1 {0.00241186*(1+0.00814126*(TJ-25)+1.22624e-05*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-0.958447+-0.00229311*(TJ-25)+0.00256167*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-0.958447+-0.00229311*(TJ-25)+0.00256167*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=241.85*pow((TJ+273.15)/298.15,-0.107282)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),3.63284),-0.275267))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),3.63284),-0.275267)/(1+0.155256*max(V(cho),0))
+Cgs g1 s1 4.78721e-09
+Bgd gdq 0 V=0.194091*(min(V(d1,g1),0)+52.6316*(pow(1+max(V(d1,g1),0)/50,0.95)-1))-0.805909*(0.05)*(ln(1+exp(min((-(V(d1,g1)+4.26792))/(0.05),200)))+max((-(V(d1,g1)+4.26792))/(0.05)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00279615
+Cgd gdi 0 3.57635e-09
+Fgd d1 g1 Vgd 1
+Rleak D S {3.0303e+07*exp(-5275.05*(1/298.15-1/(TJ+273.15)))}
+Db S D Si4442DY_bd
+.model Si4442DY_bd D(IS=6.09192e-13 N=0.993337 CJO=1e-18 TT=7.92369e-08)
+Dbv S D Si4442DY_bdv
+.model Si4442DY_bdv D(IS=1e-30 N=10 BV=30.2619 IBV=0.00025 NBV=1)
+.ends Si4442DY
+
+* Si4450DY: N-channel MOSFET, Vishay
+* Fitted to 14 table values and 11 curves of its datasheet (curves: median 6 %, worst 16 % RMS)
+.subckt Si4450DY D G S params: TJ=25
+Rrg G g1 3.4
+Rd D d1 {0.0178398*(1+0.00701147*(TJ-25)+8.16137e-06*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-3.98212+0.00430576*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-3.98212+0.00430576*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=76.6185*pow((TJ+273.15)/298.15,1)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.556714*(sqrt(1+3.59251*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(0.556714*(sqrt(1+3.59251*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333)/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.556714*(sqrt(1+3.59251*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333)/0.556714)
+Cgs g1 s1 1.61967e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-3.98212)/(0.0513851),200)))+max((V(g1,s1)-3.98212)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.138183
+Cgi gii 0 7.23678e-11
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=1*(min(V(d1,g1),0)+0.320941*(pow(1+max(V(d1,g1),0)/0.1582,0.492925)-1))-9.62541e-10*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00962541
+Cgd gdi 0 1.03892e-09
+Fgd d1 g1 Vgd 1
+Rleak D S {6.06102e+07*exp(-9800.7*(1/298.15-1/(TJ+273.15)))}
+Db S D Si4450DY_bd
+.model Si4450DY_bd D(IS={6.82538e-11*exp(((TJ+273.15)/298.15-1)*1.21505/(1.18476*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.53216)} N={1.18476*(TJ+273.15)/300.15} RS={0.00315262*(1+0.00647995*(TJ-25))} CJO=4.88164e-09 VJ=0.05 M=0.494593 TT=8.31327e-08)
+Dbv S D Si4450DY_bdv
+.model Si4450DY_bdv D(IS=1e-30 N=10 RS=0.00315262 BV=60.2619 IBV=0.00025 NBV=1)
+.ends Si4450DY
+
+* Si4451DY: P-channel MOSFET, Vishay
+* Fitted to 15 table values and 12 curves of its datasheet (curves: median 3 %, worst 8 % RMS)
+.subckt Si4451DY D G S params: TJ=25
+Rrg G g1 3
+Rd D d1 {0.00367088*(1+0.00245808*(TJ-25)+-2.71799e-08*(TJ-25)*(TJ-25))}
+Rs s1 S 0.000341707
+Bcho cho 0 V=(0.000299014*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-0.921782+0.001092*(TJ-25)+1e-07*abs(V(s1,d1)))/(0.000299014*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-0.921782+0.001092*(TJ-25)+1e-07*abs(V(s1,d1)))/(0.000299014*(TJ+273.15))-200,0))
+Bch s1 d1 I=256.057*pow((TJ+273.15)/298.15,-0.578153)*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(1.21168*(sqrt(1+1.6506*max(V(cho),0))-1)+1e-09),1e9),1.97474),-0.506396))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(1.21168*(sqrt(1+1.6506*max(V(cho),0))-1)+1e-09),1e9),1.97474),-0.506396)/(1+0.333525*max(V(cho),0))/(1+abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(1.21168*(sqrt(1+1.6506*max(V(cho),0))-1)+1e-09),1e9),1.97474),-0.506396)/1.21168)
+Cgs g1 s1 4.24992e-09
+Bgi giq 0 V=(0.0891509)*(ln(1+exp(min((V(s1,g1)-0.921782)/(0.0891509),200)))+max((V(s1,g1)-0.921782)/(0.0891509)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi s1 g1 Vgi 1
+Bgd gdq 0 V=0.452815*(min(V(g1,d1),0)+0.898778*(pow(1+max(V(g1,d1),0)/0.567959,0.631923)-1))-0.547185*(1.02403)*(ln(1+exp(min((-(V(g1,d1)+1.19882))/(1.02403),200)))+max((-(V(g1,d1)+1.19882))/(1.02403)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.000862463
+Cgd gdi 0 1.15947e-08
+Fgd g1 d1 Vgd 1
+Rleak D S {1.2318e+07*exp(-3374.02*(1/298.15-1/(TJ+273.15)))}
+Bhi D dh I=5.42255*(sinh(max(min(V(D,dh)/(0.0258649*1.16249*(TJ+273.15)/300.15),10),-10))+11013.2*(V(D,dh)/(0.0258649*1.16249*(TJ+273.15)/300.15)-max(min(V(D,dh)/(0.0258649*1.16249*(TJ+273.15)/300.15),10),-10)))
+Db dh S Si4451DY_bd
+.model Si4451DY_bd D(IS={1.475e-08*exp(((TJ+273.15)/298.15-1)*0.776866/(1.16249*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.58066)} N={1.16249*(TJ+273.15)/300.15} RS={0.0070132*(1+-0.004*(TJ-25))} CJO=4.39723e-10 VJ=20 M=1.29104 TT=7.60018e-07)
+Dbv D S Si4451DY_bdv
+.model Si4451DY_bdv D(IS=1e-30 N=10 RS=0.0070132 BV=12.2619 IBV=0.00025 NBV=1)
+.ends Si4451DY
+
+* Si4465DY: P-channel MOSFET, Vishay
+* Fitted to 11 table values and 5 curves of its datasheet (curves: median 6 %, worst 21 % RMS)
+.subckt Si4465DY D G S params: TJ=25
+Rrg G g1 3.3
+Rd D d1 {0.00189286*(1+0.00496395*(TJ-25)+1.01462e-05*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-1.03032+0*abs(V(s1,d1)))/(0.000172347*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-1.03032+0*abs(V(s1,d1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch s1 d1 I=245.321*pow((TJ+273.15)/298.15,-0.5807)*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)/(1+1.00144*max(V(cho),0))
+Cgs g1 s1 7.72197e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(s1,g1)-1.03032)/(0.0513851),200)))+max((V(s1,g1)-1.03032)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.00173428
+Cgi gii 0 5.76608e-09
+Fgi s1 g1 Vgi 1
+Bgd gdq 0 V=0.853046*(min(V(g1,d1),0)+0.749105*(pow(1+max(V(g1,d1),0)/0.460938,0.615319)-1))-0.146954*(0.2)*(ln(1+exp(min((-(V(g1,d1)+0.5))/(0.2),200)))+max((-(V(g1,d1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00264682
+Cgd gdi 0 3.77811e-09
+Fgd g1 d1 Vgd 1
+Db D S Si4465DY_bd
+.model Si4465DY_bd D(IS=3.08863e-12 N=0.993337 CJO=4.67873e-09 VJ=0.291478 M=0.474113 TT=2.07897e-07)
+Dbv D S Si4465DY_bdv
+.model Si4465DY_bdv D(IS=1e-30 N=10 BV=8 IBV=0.00025 NBV=1)
+.ends Si4465DY
+
+* Si4466DY: N-channel MOSFET, Vishay
+* Fitted to 14 table values and 14 curves of its datasheet (curves: median 3 %, worst 31 % RMS)
+.subckt Si4466DY D G S params: TJ=25
+Rrg G g1 1.9
+Rd D d1 {0.00322082*(1+0.00464751*(TJ-25)+4.23454e-06*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.000382382*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-1.51705+0.00175135*(TJ-25)+0.00259931*abs(V(d1,s1)))/(0.000382382*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-1.51705+0.00175135*(TJ-25)+0.00259931*abs(V(d1,s1)))/(0.000382382*(TJ+273.15))-200,0))
+Bch d1 s1 I=324.163*pow((TJ+273.15)/298.15,-1.06543)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(2.35704*(sqrt(1+0.848523*max(V(cho),0))-1)+1e-09),1e9),3.4848),-0.28696))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(2.35704*(sqrt(1+0.848523*max(V(cho),0))-1)+1e-09),1e9),3.4848),-0.28696)/(1+0.394522*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(2.35704*(sqrt(1+0.848523*max(V(cho),0))-1)+1e-09),1e9),3.4848),-0.28696)/2.35704)
+Cgs g1 s1 2.42588e-09
+Bgi giq 0 V=(0.114007)*(ln(1+exp(min((V(g1,s1)-1.51705)/(0.114007),200)))+max((V(g1,s1)-1.51705)/(0.114007)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.00332397
+Cgi gii 0 3.00845e-09
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.444023*(min(V(d1,g1),0)+0.142934*(pow(1+max(V(d1,g1),0)/0.135787,0.95)-1))-0.555977*(0.330119)*(ln(1+exp(min((-(V(d1,g1)+-0.647959))/(0.330119),200)))+max((-(V(d1,g1)+-0.647959))/(0.330119)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00426355
+Cgd gdi 0 2.34546e-09
+Fgd d1 g1 Vgd 1
+Rleak D S {2.03368e+07*exp(-5180.52*(1/298.15-1/(TJ+273.15)))}
+Db S D Si4466DY_bd
+.model Si4466DY_bd D(IS={6.54698e-09*exp(((TJ+273.15)/298.15-1)*1.16266/(1.34826*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.22509)} N={1.34826*(TJ+273.15)/300.15} RS={0.00337014*(1+0.00203107*(TJ-25))} CJO=1.43864e-09 VJ=7.26382 M=1.9018 TT=9.5345e-08)
+Dbv S D Si4466DY_bdv
+.model Si4466DY_bdv D(IS=1e-30 N=10 RS=0.00337014 BV=20.2619 IBV=0.00025 NBV=1)
+.ends Si4466DY
+
+* Si4484EY: N-channel MOSFET, Vishay
+* Fitted to 14 table values and 11 curves of its datasheet (curves: median 5 %, worst 35 % RMS)
+.subckt Si4484EY D G S params: TJ=25
+Rrg G g1 1.25
+Rd D d1 {0.0231779*(1+0.00732621*(TJ-25)+1.81276e-05*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.000851455*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.25141+0.00389646*(TJ-25)+0.0112402*abs(V(d1,s1)))/(0.000851455*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.25141+0.00389646*(TJ-25)+0.0112402*abs(V(d1,s1)))/(0.000851455*(TJ+273.15))-200,0))
+Bch d1 s1 I=120.591*pow((TJ+273.15)/298.15,-0.930514)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(3.85017*(sqrt(1+0.519458*max(V(cho),0))-1)+1e-09),1e9),3.82153),-0.261675))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(3.85017*(sqrt(1+0.519458*max(V(cho),0))-1)+1e-09),1e9),3.82153),-0.261675)/(1+0.416813*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(3.85017*(sqrt(1+0.519458*max(V(cho),0))-1)+1e-09),1e9),3.82153),-0.261675)/3.85017)
+Cgs g1 s1 1.77397e-09
+Bgd gdq 0 V=0.435881*(min(V(d1,g1),0)+-45.1178*(pow(1+max(V(d1,g1),0)/33.8854,-0.751042)-1))-0.564119*(0.05)*(ln(1+exp(min((-(V(d1,g1)+-2))/(0.05),200)))+max((-(V(d1,g1)+-2))/(0.05)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0334023
+Cgd gdi 0 2.9938e-10
+Fgd d1 g1 Vgd 1
+Rleak D S {8.03208e+07*exp(-5209.13*(1/298.15-1/(TJ+273.15)))}
+Db S D Si4484EY_bd
+.model Si4484EY_bd D(IS={3.98092e-09*exp(((TJ+273.15)/298.15-1)*1.23989/(1.47325*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.03632)} N={1.47325*(TJ+273.15)/300.15} RS={0.00189809*(1+0.00929765*(TJ-25))} CJO=1e-18 TT=7.66228e-08)
+Dbv S D Si4484EY_bdv
+.model Si4484EY_bdv D(IS=1e-30 N=10 RS=0.00189809 BV=100 IBV=0.00025 NBV=1)
+.ends Si4484EY
+
+* Si4486EY: N-channel MOSFET, Vishay
+* Fitted to 14 table values and 9 curves of its datasheet (curves: median 2 %, worst 6 % RMS)
+.subckt Si4486EY D G S params: TJ=25
+Rrg G g1 1.27
+Rd D d1 {0.0171498*(1+0.00803433*(TJ-25)+1.94901e-05*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.00070505*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.33433+0.00384827*(TJ-25)+0.0068191*abs(V(d1,s1)))/(0.00070505*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.33433+0.00384827*(TJ-25)+0.0068191*abs(V(d1,s1)))/(0.00070505*(TJ+273.15))-200,0))
+Bch d1 s1 I=266.307*pow((TJ+273.15)/298.15,-0.844179)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(1.69746*(sqrt(1+1.17823*max(V(cho),0))-1)+1e-09),1e9),1.59873),-0.625498))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(1.69746*(sqrt(1+1.17823*max(V(cho),0))-1)+1e-09),1e9),1.59873),-0.625498)/(1+0.853025*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(1.69746*(sqrt(1+1.17823*max(V(cho),0))-1)+1e-09),1e9),1.59873),-0.625498)/1.69746)
+Cgs g1 s1 2.28013e-09
+Bgd gdq 0 V=0.100697*(min(V(d1,g1),0)+-57.5172*(pow(1+max(V(d1,g1),0)/25.1831,-0.437836)-1))-0.899303*(0.0530231)*(ln(1+exp(min((-(V(d1,g1)+-2))/(0.0530231),200)))+max((-(V(d1,g1)+-2))/(0.0530231)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0105909
+Cgd gdi 0 9.44211e-10
+Fgd d1 g1 Vgd 1
+Rleak D S {8e+07*exp(-5331.53*(1/298.15-1/(TJ+273.15)))}
+Db S D Si4486EY_bd
+.model Si4486EY_bd D(IS=9.30161e-14 N=0.993337 CJO=1e-18 TT=7.66228e-08)
+Dbv S D Si4486EY_bdv
+.model Si4486EY_bdv D(IS=1e-30 N=10 BV=100 IBV=0.00025 NBV=1)
+.ends Si4486EY
+
+* Si4488DY: N-channel MOSFET, Vishay
+* Fitted to 13 table values and 8 curves of its datasheet (curves: median 3 %, worst 8 % RMS)
+.subckt Si4488DY D G S params: TJ=25
+Rrg G g1 0.85
+Rd D d1 {0.029092*(1+0.0115*(TJ-25)+2.17786e-05*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.56409+0.0053447*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.56409+0.0053447*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=48.9778*pow((TJ+273.15)/298.15,1)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(36.1903*(sqrt(1+0.0552634*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(36.1903*(sqrt(1+0.0552634*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333)/(1+0.383679*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(36.1903*(sqrt(1+0.0552634*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333)/36.1903)
+Cgs g1 s1 1.78373e-09
+Bgd gdq 0 V=0.0584551*(min(V(d1,g1),0)+-181.446*(pow(1+max(V(d1,g1),0)/46.9428,-0.258714)-1))-0.941545*(3)*(ln(1+exp(min((-(V(d1,g1)+-2))/(3),200)))+max((-(V(d1,g1)+-2))/(3)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0115435
+Cgd gdi 0 8.66289e-10
+Fgd d1 g1 Vgd 1
+Rleak D S {1.20267e+08*exp(-5217.94*(1/298.15-1/(TJ+273.15)))}
+Db S D Si4488DY_bd
+.model Si4488DY_bd D(IS={2.21904e-09*exp(((TJ+273.15)/298.15-1)*1.17983/(1.37402*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.18338)} N={1.37402*(TJ+273.15)/300.15} RS={0.00264567*(1+0.00367485*(TJ-25))} CJO=1e-18 TT=5.78715e-08)
+Dbv S D Si4488DY_bdv
+.model Si4488DY_bdv D(IS=1e-30 N=10 RS=0.00264567 BV=150 IBV=0.00025 NBV=1)
+.ends Si4488DY
+
+* Si4490DY: N-channel MOSFET, Vishay
+* Fitted to 14 table values and 13 curves of its datasheet (curves: median 7 %, worst 23 % RMS)
+.subckt Si4490DY D G S params: TJ=25
+Rrg G g1 0.85
+Rd D d1 {0.0523344*(1+0.00913296*(TJ-25)+1.78726e-05*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.000846519*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.27864+0.00414314*(TJ-25)+0*abs(V(d1,s1)))/(0.000846519*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.27864+0.00414314*(TJ-25)+0*abs(V(d1,s1)))/(0.000846519*(TJ+273.15))-200,0))
+Bch d1 s1 I=67.4622*pow((TJ+273.15)/298.15,-0.327903)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)/(1+0.696772*max(V(cho),0))
+Cgs g1 s1 1.55865e-09
+Bgi giq 0 V=(0.25239)*(ln(1+exp(min((V(g1,s1)-4.27864)/(0.25239),200)))+max((V(g1,s1)-4.27864)/(0.25239)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0490173
+Cgi gii 0 2.0401e-10
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.148007*(min(V(d1,g1),0)+46.31*(pow(1+max(V(d1,g1),0)/19.7506,0.426486)-1))-0.851993*(1.03434)*(ln(1+exp(min((-(V(d1,g1)+-1.52488))/(1.03434),200)))+max((-(V(d1,g1)+-1.52488))/(1.03434)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0110722
+Cgd gdi 0 9.0316e-10
+Fgd d1 g1 Vgd 1
+Rleak D S {1.60166e+08*exp(-5232.22*(1/298.15-1/(TJ+273.15)))}
+Db S D Si4490DY_bd
+.model Si4490DY_bd D(IS={1.0387e-09*exp(((TJ+273.15)/298.15-1)*1.17922/(1.32621*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.26208)} N={1.32621*(TJ+273.15)/300.15} RS={0.00278866*(1+0.00367317*(TJ-25))} CJO=2.35561e-09 VJ=0.05 M=0.494571 TT=1.36983e-07)
+Dbv S D Si4490DY_bdv
+.model Si4490DY_bdv D(IS=1e-30 N=10 RS=0.00278866 BV=200 IBV=0.00025 NBV=1)
+.ends Si4490DY
+
+* Si4630DY: N-channel MOSFET, Vishay
+* Fitted to 19 table values and 11 curves of its datasheet (curves: median 8 %, worst 24 % RMS)
+.subckt Si4630DY D G S params: TJ=25
+Rrg G g1 1.5
+Rd D d1 {0.001627*(1+0.00764591*(TJ-25)+2.37465e-06*(TJ-25)*(TJ-25))}
+Rs s1 S 0.000427976
+Bcho cho 0 V=(0.000650539*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.51337+0.000852795*(TJ-25)+0*abs(V(d1,s1)))/(0.000650539*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.51337+0.000852795*(TJ-25)+0*abs(V(d1,s1)))/(0.000650539*(TJ+273.15))-200,0))
+Bch d1 s1 I=924.107*pow((TJ+273.15)/298.15,1)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 5.7099e-09
+Bgi giq 0 V=(0.193958)*(ln(1+exp(min((V(g1,s1)-2.51337)/(0.193958),200)))+max((V(g1,s1)-2.51337)/(0.193958)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.00381399
+Cgi gii 0 2.62192e-09
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=1*(min(V(d1,g1),0)+0.289824*(pow(1+max(V(d1,g1),0)/0.207336,0.715386)-1))-5.57723e-10*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00557723
+Cgd gdi 0 1.793e-09
+Fgd d1 g1 Vgd 1
+Rleak D S {2.52596e+07*exp(-7536.57*(1/298.15-1/(TJ+273.15)))}
+Dbj S D Si4630DY_bdj
+.model Si4630DY_bdj D(IS=1e-30 CJO=4.7655e-09 VJ=0.129388 M=0.487087)
+Db S dbs Si4630DY_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 1.40866e-08
+Vcq qc 0 0
+Brr S D I=1.47731*I(Vcq)
+.model Si4630DY_bd D(IS={1.79686e-10*exp(((TJ+273.15)/298.15-1)*1.15794/(1.16078*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.58447)} N={1.16078*(TJ+273.15)/300.15} RS={0.000957513*(1+0.00198215*(TJ-25))} TT=0)
+Dbv S D Si4630DY_bdv
+.model Si4630DY_bdv D(IS=1e-30 N=10 RS=0.000957513 BV=25.2619 IBV=0.00025 NBV=1)
+.ends Si4630DY
+
+* Si4838DY: N-channel MOSFET, Vishay
+* Fitted to 14 table values and 11 curves of its datasheet (curves: median 9 %, worst 20 % RMS)
+.subckt Si4838DY D G S params: TJ=25
+Rrg G g1 1.7
+Vd D d1 0
+Vs s1 S 0
+Bcho cho 0 V=(0.000573892*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-1.5331+0.00142115*(TJ-25)+0*abs(V(d1,s1)))/(0.000573892*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-1.5331+0.00142115*(TJ-25)+0*abs(V(d1,s1)))/(0.000573892*(TJ+273.15))-200,0))
+Bch d1 s1 I=943.453*pow((TJ+273.15)/298.15,-1.12113)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)/(1+1.87431*max(V(cho),0))
+Cgs g1 s1 3.11271e-09
+Bgi giq 0 V=(0.171106)*(ln(1+exp(min((V(g1,s1)-1.5331)/(0.171106),200)))+max((V(g1,s1)-1.5331)/(0.171106)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.137948*(min(V(d1,g1),0)+0.36446*(pow(1+max(V(d1,g1),0)/0.325248,0.89241)-1))-0.862052*(1.25661)*(ln(1+exp(min((-(V(d1,g1)+1.75305))/(1.25661),200)))+max((-(V(d1,g1)+1.75305))/(1.25661)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00142437
+Cgd gdi 0 7.02066e-09
+Fgd d1 g1 Vgd 1
+Rleak D S {1.24325e+07*exp(-4420.21*(1/298.15-1/(TJ+273.15)))}
+Db S D Si4838DY_bd
+.model Si4838DY_bd D(IS=6.08911e-13 N=0.993337 CJO=4.1146e-09 VJ=0.139997 M=0.322507 TT=7.92369e-08)
+Dbv S D Si4838DY_bdv
+.model Si4838DY_bdv D(IS=1e-30 N=10 BV=12 IBV=0.00025 NBV=1)
+.ends Si4838DY
+
+* Si4848DY: N-channel MOSFET, Vishay
+* Fitted to 14 table values and 11 curves of its datasheet (curves: median 3 %, worst 17 % RMS)
+.subckt Si4848DY D G S params: TJ=25
+Rrg G g1 0.85
+Rd D d1 {0.0586487*(1+0.00937115*(TJ-25)+3.14984e-05*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.51989+0.0041849*(TJ-25)+0.0145697*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.51989+0.0041849*(TJ-25)+0.0145697*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=73.9684*pow((TJ+273.15)/298.15,-0.759278)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(2.77106*(sqrt(1+0.721746*max(V(cho),0))-1)+1e-09),1e9),1.8582),-0.538155))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(2.77106*(sqrt(1+0.721746*max(V(cho),0))-1)+1e-09),1e9),1.8582),-0.538155)/(1+0.52284*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(2.77106*(sqrt(1+0.721746*max(V(cho),0))-1)+1e-09),1e9),1.8582),-0.538155)/2.77106)
+Cgs g1 s1 8.52249e-10
+Bgd gdq 0 V=0.173936*(min(V(d1,g1),0)+-15.7245*(pow(1+max(V(d1,g1),0)/15.7245,-1)-1))-0.826064*(3)*(ln(1+exp(min((-(V(d1,g1)+-2))/(3),200)))+max((-(V(d1,g1)+-2))/(3)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0169241
+Cgd gdi 0 5.90873e-10
+Fgd d1 g1 Vgd 1
+Rleak D S {1.3214e+08*exp(-4564*(1/298.15-1/(TJ+273.15)))}
+Db S D Si4848DY_bd
+.model Si4848DY_bd D(IS={3.71935e-08*exp(((TJ+273.15)/298.15-1)*1.20615/(1.59923*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.87591)} N={1.59923*(TJ+273.15)/300.15} RS={0.00444349*(1+0.00327984*(TJ-25))} CJO=1e-18 TT=7.29271e-08)
+Dbv S D Si4848DY_bdv
+.model Si4848DY_bdv D(IS=1e-30 N=10 RS=0.00444349 BV=150 IBV=0.00025 NBV=1)
+.ends Si4848DY
+
+* Si4850EY: N-channel MOSFET, Vishay
+* Fitted to 16 table values and 13 curves of its datasheet (curves: median 4 %, worst 12 % RMS)
+.subckt Si4850EY D G S params: TJ=25
+Rrg G g1 1.4
+Rd D d1 {0.0120039*(1+0.00743085*(TJ-25)+1.82534e-05*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.000664504*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-3.28007+0.00294876*(TJ-25)+0.0106824*abs(V(d1,s1)))/(0.000664504*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-3.28007+0.00294876*(TJ-25)+0.0106824*abs(V(d1,s1)))/(0.000664504*(TJ+273.15))-200,0))
+Bch d1 s1 I=106.61*pow((TJ+273.15)/298.15,-0.897234)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(2.55424*(sqrt(1+0.783012*max(V(cho),0))-1)+1e-09),1e9),2.44881),-0.408361))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(2.55424*(sqrt(1+0.783012*max(V(cho),0))-1)+1e-09),1e9),2.44881),-0.408361)/(1+0.4818*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(2.55424*(sqrt(1+0.783012*max(V(cho),0))-1)+1e-09),1e9),2.44881),-0.408361)/2.55424)
+Cgs g1 s1 9.28733e-10
+Bgi giq 0 V=(0.198122)*(ln(1+exp(min((V(g1,s1)-3.28007)/(0.198122),200)))+max((V(g1,s1)-3.28007)/(0.198122)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.26303
+Cgi gii 0 3.80185e-11
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=1*(min(V(d1,g1),0)+0.657133*(pow(1+max(V(d1,g1),0)/0.379192,0.57704)-1))-2.06808e-09*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0206808
+Cgd gdi 0 4.83539e-10
+Fgd d1 g1 Vgd 1
+Rleak D S {6.06315e+07*exp(-9800.44*(1/298.15-1/(TJ+273.15)))}
+Db S D Si4850EY_bd
+.model Si4850EY_bd D(IS={4.1008e-10*exp(((TJ+273.15)/298.15-1)*1.11133/(1.26227*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.37667)} N={1.26227*(TJ+273.15)/300.15} RS={0.0481755*(1+0.000451252*(TJ-25))} CJO=1.71745e-09 VJ=0.05 M=0.485548 TT=1.08597e-07)
+Dbv S D Si4850EY_bdv
+.model Si4850EY_bdv D(IS=1e-30 N=10 RS=0.0481755 BV=60.2619 IBV=0.00025 NBV=1)
+.ends Si4850EY
+
+* Si4862DY: N-channel MOSFET, Vishay
+* Fitted to 14 table values and 11 curves of its datasheet (curves: median 3 %, worst 16 % RMS)
+.subckt Si4862DY D G S params: TJ=25
+Rrg G g1 1.3
+Rd D d1 {0.0013658*(1+0.00461076*(TJ-25)+6.46059e-06*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.000487299*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-1.78798+0.00150269*(TJ-25)+0.00455772*abs(V(d1,s1)))/(0.000487299*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-1.78798+0.00150269*(TJ-25)+0.00455772*abs(V(d1,s1)))/(0.000487299*(TJ+273.15))-200,0))
+Bch d1 s1 I=655.121*pow((TJ+273.15)/298.15,-0.773922)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(29.2498*(sqrt(1+0.0683765*max(V(cho),0))-1)+1e-09),1e9),1.27287),-0.785628))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(29.2498*(sqrt(1+0.0683765*max(V(cho),0))-1)+1e-09),1e9),1.27287),-0.785628)/(1+0.496023*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(29.2498*(sqrt(1+0.0683765*max(V(cho),0))-1)+1e-09),1e9),1.27287),-0.785628)/29.2498)
+Cgs g1 s1 5.08707e-09
+Bgi giq 0 V=(0.145288)*(ln(1+exp(min((V(g1,s1)-1.78798)/(0.145288),200)))+max((V(g1,s1)-1.78798)/(0.145288)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.3677*(min(V(d1,g1),0)+0.979039*(pow(1+max(V(d1,g1),0)/0.569161,0.581347)-1))-0.6323*(0.05)*(ln(1+exp(min((-(V(d1,g1)+1.90376))/(0.05),200)))+max((-(V(d1,g1)+1.90376))/(0.05)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00172642
+Cgd gdi 0 5.79233e-09
+Fgd d1 g1 Vgd 1
+Rleak D S {1.2804e+07*exp(-5246.24*(1/298.15-1/(TJ+273.15)))}
+Db S D Si4862DY_bd
+.model Si4862DY_bd D(IS=6.09213e-13 N=0.993337 CJO=4.50198e-09 VJ=0.109669 M=0.292801 TT=1.66621e-07)
+Dbv S D Si4862DY_bdv
+.model Si4862DY_bdv D(IS=1e-30 N=10 BV=16 IBV=0.00025 NBV=1)
+.ends Si4862DY
+
+* Si4864DY: N-channel MOSFET, Vishay
+* Fitted to 14 table values and 13 curves of its datasheet (curves: median 10 %, worst 28 % RMS)
+.subckt Si4864DY D G S params: TJ=25
+Rrg G g1 1.5
+Vd D d1 0
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-1.49906+0.00174489*(TJ-25)+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-1.49906+0.00174489*(TJ-25)+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=542.395*pow((TJ+273.15)/298.15,-1.17799)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)/(1+1.12589*max(V(cho),0))
+Cgs g1 s1 4.22614e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-1.49906)/(0.0513851),200)))+max((V(g1,s1)-1.49906)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.00735751
+Cgi gii 0 1.35916e-09
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.467582*(min(V(d1,g1),0)+2.14987*(pow(1+max(V(d1,g1),0)/1.2412,0.577335)-1))-0.532418*(0.05)*(ln(1+exp(min((-(V(d1,g1)+-0.417426))/(0.05),200)))+max((-(V(d1,g1)+-0.417426))/(0.05)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00303013
+Cgd gdi 0 3.30019e-09
+Fgd d1 g1 Vgd 1
+Rleak D S {2.02347e+07*exp(-5256.35*(1/298.15-1/(TJ+273.15)))}
+Db S D Si4864DY_bd
+.model Si4864DY_bd D(IS={1.60032e-09*exp(((TJ+273.15)/298.15-1)*1.01585/(1.24727*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.40525)} N={1.24727*(TJ+273.15)/300.15} RS={0.00145978*(1+0.000805661*(TJ-25))} CJO=1.59641e-09 VJ=0.758702 M=0.334619 TT=9.68625e-08)
+Dbv S D Si4864DY_bdv
+.model Si4864DY_bdv D(IS=1e-30 N=10 RS=0.00145978 BV=20.2619 IBV=0.00025 NBV=1)
+.ends Si4864DY
+
+* Si4866DY: N-channel MOSFET, Vishay
+* Fitted to 14 table values and 13 curves of its datasheet (curves: median 8 %, worst 39 % RMS)
+.subckt Si4866DY D G S params: TJ=25
+Rrg G g1 2.3
+Rd D d1 0.00270244
+Rs s1 S 0.000648782
+Bcho cho 0 V=(0.000581878*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-1.45689+-4.05979e-05*(TJ-25)+0.00351714*abs(V(d1,s1)))/(0.000581878*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-1.45689+-4.05979e-05*(TJ-25)+0.00351714*abs(V(d1,s1)))/(0.000581878*(TJ+273.15))-200,0))
+Bch d1 s1 I=319.759*pow((TJ+273.15)/298.15,1)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.829938*(sqrt(1+2.40982*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(0.829938*(sqrt(1+2.40982*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333)/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.829938*(sqrt(1+2.40982*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333)/0.829938)
+Cgs g1 s1 2.21391e-09
+Bgi giq 0 V=(0.173487)*(ln(1+exp(min((V(g1,s1)-1.45689)/(0.173487),200)))+max((V(g1,s1)-1.45689)/(0.173487)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.330266*(min(V(d1,g1),0)+5.84239*(pow(1+max(V(d1,g1),0)/2.1743,0.37216)-1))-0.669734*(0.05)*(ln(1+exp(min((-(V(d1,g1)+1.63061))/(0.05),200)))+max((-(V(d1,g1)+1.63061))/(0.05)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00410963
+Cgd gdi 0 2.43331e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 1.71449e+07
+Db S D Si4866DY_bd
+.model Si4866DY_bd D(IS={7.94339e-08*exp(((TJ+273.15)/298.15-1)*1.04499/(1.54833*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.93758)} N={1.54833*(TJ+273.15)/300.15} RS={0.00307726*(1+-0.00259291*(TJ-25))} CJO=2.72491e-09 VJ=0.232866 M=0.320799 TT=1.09351e-07)
+Dbv S D Si4866DY_bdv
+.model Si4866DY_bdv D(IS=1e-30 N=10 RS=0.00307726 BV=12 IBV=0.00025 NBV=1)
+.ends Si4866DY
+
+* Si4882DY: N-channel MOSFET, Vishay
+* Fitted to 9 table values and 7 curves of its datasheet (curves: median 6 %, worst 18 % RMS)
+.subckt Si4882DY D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 0.00292846
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.74492+0.00890637*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.74492+0.00890637*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=59.2514*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(2.27447*(sqrt(1+0.879325*max(V(cho),0))-1)+1e-09),1e9),3.94428),-0.253532))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(2.27447*(sqrt(1+0.879325*max(V(cho),0))-1)+1e-09),1e9),3.94428),-0.253532)/(1+0.164842*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(2.27447*(sqrt(1+0.879325*max(V(cho),0))-1)+1e-09),1e9),3.94428),-0.253532)/2.27447)
+Cgs g1 s1 9.77635e-10
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-2.74492)/(0.0513851),200)))+max((V(g1,s1)-2.74492)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.987883*(min(V(d1,g1),0)+0.531019*(pow(1+max(V(d1,g1),0)/0.345252,0.650169)-1))-0.0121173*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0126452
+Cgd gdi 0 7.90813e-10
+Fgd d1 g1 Vgd 1
+Db S D Si4882DY_bd
+.model Si4882DY_bd D(IS=3.38279e-12 N=0.993337 CJO=1.77885e-09 VJ=0.179358 M=0.428622 TT=6.36726e-08)
+Dbv S D Si4882DY_bdv
+.model Si4882DY_bdv D(IS=1e-30 N=10 BV=30 IBV=0.00025 NBV=1)
+.ends Si4882DY
+
+* Si4890DY: N-channel MOSFET, Vishay
+* Fitted to 13 table values and 10 curves of its datasheet (curves: median 3 %, worst 8 % RMS)
+.subckt Si4890DY D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 {0.00290232*(1+0.0115*(TJ-25)+2.56006e-05*(TJ-25)*(TJ-25))}
+Rs s1 S 0.00422907
+Bcho cho 0 V=(0.00089548*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-1.97811+0.0034399*(TJ-25)+0.00110825*abs(V(d1,s1)))/(0.00089548*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-1.97811+0.0034399*(TJ-25)+0.00110825*abs(V(d1,s1)))/(0.00089548*(TJ+273.15))-200,0))
+Bch d1 s1 I=48.0638*pow((TJ+273.15)/298.15,-0.872225)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(2.0587*(sqrt(1+0.971488*max(V(cho),0))-1)+1e-09),1e9),1),-1))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(2.0587*(sqrt(1+0.971488*max(V(cho),0))-1)+1e-09),1e9),1),-1)/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(2.0587*(sqrt(1+0.971488*max(V(cho),0))-1)+1e-09),1e9),1),-1)/2.0587)
+Cgs g1 s1 8.62177e-10
+Bgi giq 0 V=(0.266987)*(ln(1+exp(min((V(g1,s1)-1.97811)/(0.266987),200)))+max((V(g1,s1)-1.97811)/(0.266987)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0446871
+Cgi gii 0 2.23778e-10
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.715601*(min(V(d1,g1),0)+2.0576*(pow(1+max(V(d1,g1),0)/1.17565,0.571368)-1))-0.284399*(0.05)*(ln(1+exp(min((-(V(d1,g1)+5.23419))/(0.05),200)))+max((-(V(d1,g1)+5.23419))/(0.05)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00921691
+Cgd gdi 0 1.08496e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 1.02854e+08
+Db S D Si4890DY_bd
+.model Si4890DY_bd D(IS=2.292e-12 N=0.993337 CJO=1.19197e-09 VJ=0.0887111 M=0.430064 TT=5.21472e-08)
+Dbv S D Si4890DY_bdv
+.model Si4890DY_bdv D(IS=1e-30 N=10 BV=30 IBV=0.00025 NBV=1)
+.ends Si4890DY
+
+* Si4896DY: N-channel MOSFET, Vishay
+* Fitted to 14 table values and 11 curves of its datasheet (curves: median 3 %, worst 8 % RMS)
+.subckt Si4896DY D G S params: TJ=25
+Rrg G g1 0.85
+Rd D d1 {0.00827639*(1+0.00953336*(TJ-25)+1.81403e-05*(TJ-25)*(TJ-25))}
+Rs s1 S 0.00304053
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.31797+0.00511158*(TJ-25)+0.0106329*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.31797+0.00511158*(TJ-25)+0.0106329*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=118.593*pow((TJ+273.15)/298.15,-1.03886)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(1.08076*(sqrt(1+1.85054*max(V(cho),0))-1)+1e-09),1e9),3.51532),-0.284469))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(1.08076*(sqrt(1+1.85054*max(V(cho),0))-1)+1e-09),1e9),3.51532),-0.284469)/(1+0.0790161*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(1.08076*(sqrt(1+1.85054*max(V(cho),0))-1)+1e-09),1e9),3.51532),-0.284469)/1.08076)
+Cgs g1 s1 1.58187e-09
+Bgd gdq 0 V=0.208264*(min(V(d1,g1),0)+5.53344*(pow(1+max(V(d1,g1),0)/3.93797,0.711667)-1))-0.791736*(0.449554)*(ln(1+exp(min((-(V(d1,g1)+1.19661))/(0.449554),200)))+max((-(V(d1,g1)+1.19661))/(0.449554)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00791882
+Cgd gdi 0 1.26281e-09
+Fgd d1 g1 Vgd 1
+Rleak D S {6.40235e+07*exp(-5243.6*(1/298.15-1/(TJ+273.15)))}
+Bhi S dh I=14.8303*(sinh(max(min(V(S,dh)/(0.0258649*1.15487*(TJ+273.15)/300.15),10),-10))+11013.2*(V(S,dh)/(0.0258649*1.15487*(TJ+273.15)/300.15)-max(min(V(S,dh)/(0.0258649*1.15487*(TJ+273.15)/300.15),10),-10)))
+Db dh D Si4896DY_bd
+.model Si4896DY_bd D(IS={4.83729e-11*exp(((TJ+273.15)/298.15-1)*1.17809/(1.15487*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.59769)} N={1.15487*(TJ+273.15)/300.15} RS={0.00183165*(1+0.00311163*(TJ-25))} CJO=1e-18 TT=6.88392e-08)
+Dbv S D Si4896DY_bdv
+.model Si4896DY_bdv D(IS=1e-30 N=10 RS=0.00183165 BV=80 IBV=0.00025 NBV=1)
+.ends Si4896DY
+
+* Si4940DY: N-channel MOSFET, Vishay
+* Fitted to 14 table values and 12 curves of its datasheet (curves: median 4 %, worst 14 % RMS)
+.subckt Si4940DY D G S params: TJ=25
+Rrg G g1 1
+Rd D d1 {0.0182071*(1+0.00690179*(TJ-25)+1.23417e-05*(TJ-25)*(TJ-25))}
+Rs s1 S 0.000649027
+Bcho cho 0 V=(0.000749838*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-3.01265+0.00273594*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.000749838*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-3.01265+0.00273594*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.000749838*(TJ+273.15))-200,0))
+Bch d1 s1 I=34.9464*pow((TJ+273.15)/298.15,-0.892769)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(1.82524*(sqrt(1+1.09575*max(V(cho),0))-1)+1e-09),1e9),2.92025),-0.342436))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(1.82524*(sqrt(1+1.09575*max(V(cho),0))-1)+1e-09),1e9),2.92025),-0.342436)/(1+0.231718*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(1.82524*(sqrt(1+1.09575*max(V(cho),0))-1)+1e-09),1e9),2.92025),-0.342436)/1.82524)
+Cgs g1 s1 3.94288e-10
+Bgi giq 0 V=(0.223564)*(ln(1+exp(min((V(g1,s1)-3.01265)/(0.223564),200)))+max((V(g1,s1)-3.01265)/(0.223564)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.113861
+Cgi gii 0 8.78266e-11
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.857812*(min(V(d1,g1),0)+0.716511*(pow(1+max(V(d1,g1),0)/0.426988,0.595928)-1))-0.142188*(0.05)*(ln(1+exp(min((-(V(d1,g1)+-0.276034))/(0.05),200)))+max((-(V(d1,g1)+-0.276034))/(0.05)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0356681
+Cgd gdi 0 2.80363e-10
+Fgd d1 g1 Vgd 1
+Rleak D S {3.20001e+07*exp(-5248.78*(1/298.15-1/(TJ+273.15)))}
+Db S D Si4940DY_bd
+.model Si4940DY_bd D(IS=5.40093e-14 N=0.993337 CJO=3.94433e-10 VJ=0.320815 M=0.471452 TT=5.91249e-08)
+Dbv S D Si4940DY_bdv
+.model Si4940DY_bdv D(IS=1e-30 N=10 BV=40 IBV=0.00025 NBV=1)
+.ends Si4940DY
+
+* Si5410DU: N-channel MOSFET, Vishay
+* Fitted to 20 table values and 12 curves of its datasheet (curves: median 4 %, worst 8 % RMS)
+.subckt Si5410DU D G S params: TJ=25
+Rrg G g1 3.5
+Rd D d1 {0.00500585*(1+0.0109047*(TJ-25)+2.41417e-05*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.000552576*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.90771+0.00229923*(TJ-25)+0*abs(V(d1,s1)))/(0.000552576*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.90771+0.00229923*(TJ-25)+0*abs(V(d1,s1)))/(0.000552576*(TJ+273.15))-200,0))
+Bch d1 s1 I=259.958*pow((TJ+273.15)/298.15,-0.626659)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)/(1+2.43888*max(V(cho),0))
+Cgs g1 s1 1.27538e-09
+Bgi giq 0 V=(0.164751)*(ln(1+exp(min((V(g1,s1)-2.90771)/(0.164751),200)))+max((V(g1,s1)-2.90771)/(0.164751)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0538812
+Cgi gii 0 1.85593e-10
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.366688*(min(V(d1,g1),0)+-28.6669*(pow(1+max(V(d1,g1),0)/28.5839,-0.997107)-1))-0.633312*(1.49471)*(ln(1+exp(min((-(V(d1,g1)+2.95674))/(1.49471),200)))+max((-(V(d1,g1)+2.95674))/(1.49471)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0181682
+Cgd gdi 0 5.50413e-10
+Fgd d1 g1 Vgd 1
+Rleak D S {4.04041e+07*exp(-7538.85*(1/298.15-1/(TJ+273.15)))}
+Dbj S D Si5410DU_bdj
+.model Si5410DU_bdj D(IS=1e-30 CJO=8.49988e-11 VJ=20 M=0.097821)
+Db S dbs Si5410DU_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 4.12161e-09
+Vcq qc 0 0
+Brr S D I=4.23558*I(Vcq)
+.model Si5410DU_bd D(IS=2.37041e-13 N=0.993337 TT=0)
+Dbv S D Si5410DU_bdv
+.model Si5410DU_bdv D(IS=1e-30 N=10 BV=40.2619 IBV=0.00025 NBV=1)
+.ends Si5410DU
+
+* Si7102DN: N-channel MOSFET, Vishay
+* Fitted to 20 table values and 11 curves of its datasheet (curves: median 3 %, worst 9 % RMS)
+.subckt Si7102DN D G S params: TJ=25
+Rrg G g1 1.4
+Rd D d1 {0.00157105*(1+0.00901438*(TJ-25)+3.37271e-06*(TJ-25)*(TJ-25))}
+Rs s1 S 0.000851402
+Bcho cho 0 V=(0.000305297*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-0.934877+0.000913541*(TJ-25)+0*abs(V(d1,s1)))/(0.000305297*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-0.934877+0.000913541*(TJ-25)+0*abs(V(d1,s1)))/(0.000305297*(TJ+273.15))-200,0))
+Bch d1 s1 I=631.499*pow((TJ+273.15)/298.15,0.646286)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)/(1+0.153821*max(V(cho),0))
+Cgs g1 s1 2.85306e-09
+Bgi giq 0 V=(0.0910243)*(ln(1+exp(min((V(g1,s1)-0.934877)/(0.0910243),200)))+max((V(g1,s1)-0.934877)/(0.0910243)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.00428243
+Cgi gii 0 2.33512e-09
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.693474*(min(V(d1,g1),0)+0.840922*(pow(1+max(V(d1,g1),0)/0.518283,0.616328)-1))-0.306526*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.003131
+Cgd gdi 0 3.19386e-09
+Fgd d1 g1 Vgd 1
+Rleak D S {1.21912e+07*exp(-7525.49*(1/298.15-1/(TJ+273.15)))}
+Bhi S dh I=6.222*(sinh(max(min(V(S,dh)/(0.0258649*1.09243*(TJ+273.15)/300.15),10),-10))+11013.2*(V(S,dh)/(0.0258649*1.09243*(TJ+273.15)/300.15)-max(min(V(S,dh)/(0.0258649*1.09243*(TJ+273.15)/300.15),10),-10)))
+Dbj S D Si7102DN_bdj
+.model Si7102DN_bdj D(IS=1e-30 CJO=1.75634e-09 VJ=0.568191 M=0.555256)
+Db dh dbs Si7102DN_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 1.78512e-08
+Vcq qc 0 0
+Brr S D I=1.26422*I(Vcq)
+.model Si7102DN_bd D(IS={2.5438e-09*exp(((TJ+273.15)/298.15-1)*0.846973/(1.09243*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.74618)} N={1.09243*(TJ+273.15)/300.15} RS={0.00236715*(1+-0.00372178*(TJ-25))} TT=0)
+Dbv S D Si7102DN_bdv
+.model Si7102DN_bdv D(IS=1e-30 N=10 RS=0.00236715 BV=12.2619 IBV=0.00025 NBV=1)
+.ends Si7102DN
+
+* Si7106DN: N-channel MOSFET, Vishay
+* Fitted to 15 table values and 8 curves of its datasheet (curves: median 7 %, worst 32 % RMS)
+.subckt Si7106DN D G S params: TJ=25
+Rrg G g1 1.4
+Rd D d1 {0.00377873*(1+0.00115559*(TJ-25)+-1e-05*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-1.23063+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-1.23063+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=207.919*pow((TJ+273.15)/298.15,-3.24389)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 3.12866e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-1.23063)/(0.0513851),200)))+max((V(g1,s1)-1.23063)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=4.09519e-05*(min(V(d1,g1),0)+2.57859*(pow(1+max(V(d1,g1),0)/1.56184,0.605698)-1))-0.999959*(0.05)*(ln(1+exp(min((-(V(d1,g1)+10))/(0.05),200)))+max((-(V(d1,g1)+10))/(0.05)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 9.99959e-07
+Cgd gdi 0 1.00004e-05
+Fgd d1 g1 Vgd 1
+Rleak D S {2.0202e+07*exp(-5275.05*(1/298.15-1/(TJ+273.15)))}
+Db S D Si7106DN_bd
+.model Si7106DN_bd D(IS=9.60166e-14 N=0.993337 CJO=2.59978e-09 VJ=0.05 M=0.43346 TT=3.68515e-08)
+Dbv S D Si7106DN_bdv
+.model Si7106DN_bdv D(IS=1e-30 N=10 BV=20.2619 IBV=0.00025 NBV=1)
+.ends Si7106DN
+
+* Si7113DN: P-channel MOSFET, Vishay
+* Fitted to 20 table values and 12 curves of its datasheet (curves: median 6 %, worst 18 % RMS)
+.subckt Si7113DN D G S params: TJ=25
+Rrg G g1 5.3
+Rd D d1 0.112437
+Vs s1 S 0
+Bcho cho 0 V=(0.000783031*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-3.15864+-5.63399e-05*(TJ-25)+0.0062*abs(V(s1,d1)))/(0.000783031*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-3.15864+-5.63399e-05*(TJ-25)+0.0062*abs(V(s1,d1)))/(0.000783031*(TJ+273.15))-200,0))
+Bch s1 d1 I=267.067*pow((TJ+273.15)/298.15,1)*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),1),-1))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),1),-1)
+Cgs g1 s1 1.47216e-09
+Bgi giq 0 V=(0.233461)*(ln(1+exp(min((V(s1,g1)-3.15864)/(0.233461),200)))+max((V(s1,g1)-3.15864)/(0.233461)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.00857526
+Cgi gii 0 1.16615e-09
+Fgi s1 g1 Vgi 1
+Bgd gdq 0 V=0.489739*(min(V(g1,d1),0)+2.13979*(pow(1+max(V(g1,d1),0)/1.15553,0.540019)-1))-0.510261*(0.133989)*(ln(1+exp(min((-(V(g1,d1)+-1.27913))/(0.133989),200)))+max((-(V(g1,d1)+-1.27913))/(0.133989)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0143456
+Cgd gdi 0 6.97078e-10
+Fgd g1 d1 Vgd 1
+Rleak D S {1.13413e+08*exp(-7429.63*(1/298.15-1/(TJ+273.15)))}
+Dbj D S Si7113DN_bdj
+.model Si7113DN_bdj D(IS=1e-30 CJO=6.01379e-10 VJ=0.05 M=0.490243)
+Db D dbs Si7113DN_bd
+Vbs dbs S 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 2.16332e-09
+Vcq qc 0 0
+Brr D S I=25.4807*I(Vcq)
+.model Si7113DN_bd D(IS={1.05658e-07*exp(((TJ+273.15)/298.15-1)*1.19195/(1.7723*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.69271)} N={1.7723*(TJ+273.15)/300.15} RS={0.00377515*(1+0.00551184*(TJ-25))} TT=0)
+Dbv D S Si7113DN_bdv
+.model Si7113DN_bdv D(IS=1e-30 N=10 RS=0.00377515 BV=100.262 IBV=0.00025 NBV=1)
+.ends Si7113DN
+
+* Si7137DP: P-channel MOSFET, Vishay
+* Fitted to 21 table values and 13 curves of its datasheet (curves: median 5 %, worst 20 % RMS)
+.subckt Si7137DP D G S params: TJ=25
+Rrg G g1 1.8
+Rd D d1 {0.00138426*(1+0.00327222*(TJ-25)+2.01003e-06*(TJ-25)*(TJ-25))}
+Rs s1 S 2.34853e-06
+Bcho cho 0 V=(0.00027832*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-1.3309+0.00156244*(TJ-25)+1e-07*abs(V(s1,d1)))/(0.00027832*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-1.3309+0.00156244*(TJ-25)+1e-07*abs(V(s1,d1)))/(0.00027832*(TJ+273.15))-200,0))
+Bch s1 d1 I=535.861*pow((TJ+273.15)/298.15,-0.417534)*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(0.477698*(sqrt(1+4.18674*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(0.477698*(sqrt(1+4.18674*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333)/(1+abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(0.477698*(sqrt(1+4.18674*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333)/0.477698)
+Cgs g1 s1 1.7565e-08
+Bgi giq 0 V=(0.0829811)*(ln(1+exp(min((V(s1,g1)-1.3309)/(0.0829811),200)))+max((V(s1,g1)-1.3309)/(0.0829811)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi s1 g1 Vgi 1
+Bgd gdq 0 V=0.385408*(min(V(g1,d1),0)+13.3776*(pow(1+max(V(g1,d1),0)/2.95206,0.220673)-1))-0.614592*(0.270264)*(ln(1+exp(min((-(V(g1,d1)+1.79448))/(0.270264),200)))+max((-(V(g1,d1)+1.79448))/(0.270264)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.000510344
+Cgd gdi 0 1.95946e-08
+Fgd g1 d1 Vgd 1
+Rleak D S {2.02037e+07*exp(-5273.68*(1/298.15-1/(TJ+273.15)))}
+Bhi D dh I=68.9726*(sinh(max(min(V(D,dh)/(0.0258649*1*(TJ+273.15)/300.15),10),-10))+11013.2*(V(D,dh)/(0.0258649*1*(TJ+273.15)/300.15)-max(min(V(D,dh)/(0.0258649*1*(TJ+273.15)/300.15),10),-10)))
+Dbj D S Si7137DP_bdj
+.model Si7137DP_bdj D(IS=1e-30 CJO=1e-15 VJ=1 M=0)
+Db dh dbs Si7137DP_bd
+Vbs dbs S 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 3.47127e-08
+Vcq qc 0 0
+Brr D S I=0.757339*I(Vcq)
+.model Si7137DP_bd D(IS={8.17553e-11*exp(((TJ+273.15)/298.15-1)*0.880678/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3)} N={1*(TJ+273.15)/300.15} RS={0.00161079*(1+-0.004*(TJ-25))} TT=0)
+Dbv D S Si7137DP_bdv
+.model Si7137DP_bdv D(IS=1e-30 N=10 RS=0.00161079 BV=20.2619 IBV=0.00025 NBV=1)
+.ends Si7137DP
+
+* Si7143DP: P-channel MOSFET, Vishay
+* Fitted to 20 table values and 14 curves of its datasheet (curves: median 4 %, worst 9 % RMS)
+.subckt Si7143DP D G S params: TJ=25
+Rrg G g1 1.5
+Rd D d1 0.0026901
+Vs s1 S 0
+Bcho cho 0 V=(0.000679969*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-2.90849+0.000860463*(TJ-25)+0.0100346*abs(V(s1,d1)))/(0.000679969*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-2.90849+0.000860463*(TJ-25)+0.0100346*abs(V(s1,d1)))/(0.000679969*(TJ+273.15))-200,0))
+Bch s1 d1 I=75.3828*pow((TJ+273.15)/298.15,1)*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(10.306*(sqrt(1+0.194062*max(V(cho),0))-1)+1e-09),1e9),2.37529),-0.421))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(10.306*(sqrt(1+0.194062*max(V(cho),0))-1)+1e-09),1e9),2.37529),-0.421)/(1+0.277218*max(V(cho),0))/(1+abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(10.306*(sqrt(1+0.194062*max(V(cho),0))-1)+1e-09),1e9),2.37529),-0.421)/10.306)
+Cgs g1 s1 1.92001e-09
+Bgi giq 0 V=(0.202733)*(ln(1+exp(min((V(s1,g1)-2.90849)/(0.202733),200)))+max((V(s1,g1)-2.90849)/(0.202733)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi s1 g1 Vgi 1
+Bgd gdq 0 V=0.387844*(min(V(g1,d1),0)+1.00682*(pow(1+max(V(g1,d1),0)/0.694429,0.689723)-1))-0.612156*(0.925529)*(ln(1+exp(min((-(V(g1,d1)+-0.0424842))/(0.925529),200)))+max((-(V(g1,d1)+-0.0424842))/(0.925529)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00458325
+Cgd gdi 0 2.18186e-09
+Fgd g1 d1 Vgd 1
+Rleak D S {3.03034e+07*exp(-7538.8*(1/298.15-1/(TJ+273.15)))}
+Bhi D dh I=5.7899*(sinh(max(min(V(D,dh)/(0.0258649*1*(TJ+273.15)/300.15),10),-10))+11013.2*(V(D,dh)/(0.0258649*1*(TJ+273.15)/300.15)-max(min(V(D,dh)/(0.0258649*1*(TJ+273.15)/300.15),10),-10)))
+Dbj D S Si7143DP_bdj
+.model Si7143DP_bdj D(IS=1e-30 CJO=1.16636e-09 VJ=0.05 M=0.510668)
+Db dh dbs Si7143DP_bd
+Vbs dbs S 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 6.45073e-09
+Vcq qc 0 0
+Brr D S I=2.95467*I(Vcq)
+.model Si7143DP_bd D(IS={1.609e-12*exp(((TJ+273.15)/298.15-1)*1.09049/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3)} N={1*(TJ+273.15)/300.15} RS={0.00058528*(1+0.00284653*(TJ-25))} TT=0)
+Dbv D S Si7143DP_bdv
+.model Si7143DP_bdv D(IS=1e-30 N=10 RS=0.00058528 BV=30.2619 IBV=0.00025 NBV=1)
+.ends Si7143DP
+
+* Si7164DP: N-channel MOSFET, Vishay
+* Fitted to 18 table values and 15 curves of its datasheet (curves: median 3 %, worst 11 % RMS)
+.subckt Si7164DP D G S params: TJ=25
+Rrg G g1 1.2
+Rd D d1 {0.0037492*(1+0.00861073*(TJ-25)+1.22929e-05*(TJ-25)*(TJ-25))}
+Rs s1 S 0.000248779
+Bcho cho 0 V=(0.000946667*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.49933+0.00250815*(TJ-25)+0.00508308*abs(V(d1,s1)))/(0.000946667*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.49933+0.00250815*(TJ-25)+0.00508308*abs(V(d1,s1)))/(0.000946667*(TJ+273.15))-200,0))
+Bch d1 s1 I=191.241*pow((TJ+273.15)/298.15,0.733764)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.560618*(sqrt(1+3.56749*max(V(cho),0))-1)+1e-09),1e9),1),-1))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(0.560618*(sqrt(1+3.56749*max(V(cho),0))-1)+1e-09),1e9),1),-1)/(1+0.00663058*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.560618*(sqrt(1+3.56749*max(V(cho),0))-1)+1e-09),1e9),1),-1)/0.560618)
+Cgs g1 s1 2.80993e-09
+Bgi giq 0 V=(0.282249)*(ln(1+exp(min((V(g1,s1)-4.49933)/(0.282249),200)))+max((V(g1,s1)-4.49933)/(0.282249)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0125387
+Cgi gii 0 7.97531e-10
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.643391*(min(V(d1,g1),0)+2.86863*(pow(1+max(V(d1,g1),0)/1.5188,0.529451)-1))-0.356609*(0.395982)*(ln(1+exp(min((-(V(d1,g1)+-1.7523))/(0.395982),200)))+max((-(V(d1,g1)+-1.7523))/(0.395982)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0103163
+Cgd gdi 0 9.69342e-10
+Fgd d1 g1 Vgd 1
+Rleak D S {6.06075e+07*exp(-7538.58*(1/298.15-1/(TJ+273.15)))}
+Bhi S dh I=41.7945*(sinh(max(min(V(S,dh)/(0.0258649*1.1081*(TJ+273.15)/300.15),10),-10))+11013.2*(V(S,dh)/(0.0258649*1.1081*(TJ+273.15)/300.15)-max(min(V(S,dh)/(0.0258649*1.1081*(TJ+273.15)/300.15),10),-10)))
+Dbj S D Si7164DP_bdj
+.model Si7164DP_bdj D(IS=1e-30 CJO=3.17259e-09 VJ=0.414587 M=0.569007)
+Db dh dbs Si7164DP_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 5.46927e-09
+Vcq qc 0 0
+Brr S D I=5.78867*I(Vcq)
+.model Si7164DP_bd D(IS={2.26402e-11*exp(((TJ+273.15)/298.15-1)*1.11127/(1.1081*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.70732)} N={1.1081*(TJ+273.15)/300.15} RS={0.000552922*(1+0.000146706*(TJ-25))} TT=0)
+Dbv S D Si7164DP_bdv
+.model Si7164DP_bdv D(IS=1e-30 N=10 RS=0.000552922 BV=60.2619 IBV=0.00025 NBV=1)
+.ends Si7164DP
+
+* Si7218DN: N-channel MOSFET, Vishay
+* Fitted to 20 table values and 16 curves of its datasheet (curves: median 4 %, worst 12 % RMS)
+.subckt Si7218DN D G S params: TJ=25
+Rrg G g1 2.3
+Rd D d1 {0.0075156*(1+0.00750668*(TJ-25)+2.34399e-05*(TJ-25)*(TJ-25))}
+Rs s1 S 0.00155167
+Bcho cho 0 V=(0.000581886*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.76468+0.00193222*(TJ-25)+0.00559648*abs(V(d1,s1)))/(0.000581886*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.76468+0.00193222*(TJ-25)+0.00559648*abs(V(d1,s1)))/(0.000581886*(TJ+273.15))-200,0))
+Bch d1 s1 I=84.5116*pow((TJ+273.15)/298.15,-0.614881)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(2.74051*(sqrt(1+0.729792*max(V(cho),0))-1)+1e-09),1e9),1.60831),-0.62177))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(2.74051*(sqrt(1+0.729792*max(V(cho),0))-1)+1e-09),1e9),1.60831),-0.62177)/(1+0.804673*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(2.74051*(sqrt(1+0.729792*max(V(cho),0))-1)+1e-09),1e9),1.60831),-0.62177)/2.74051)
+Cgs g1 s1 6.42925e-10
+Bgi giq 0 V=(0.173489)*(ln(1+exp(min((V(g1,s1)-2.76468)/(0.173489),200)))+max((V(g1,s1)-2.76468)/(0.173489)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.30388
+Cgi gii 0 3.29077e-11
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.316757*(min(V(d1,g1),0)+0.0713561*(pow(1+max(V(d1,g1),0)/0.0517048,0.724602)-1))-0.683243*(0.05)*(ln(1+exp(min((-(V(d1,g1)+10))/(0.05),200)))+max((-(V(d1,g1)+10))/(0.05)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.013351
+Cgd gdi 0 7.49007e-10
+Fgd d1 g1 Vgd 1
+Rleak D S {3.0303e+07*exp(-7538.85*(1/298.15-1/(TJ+273.15)))}
+Dbj S D Si7218DN_bdj
+.model Si7218DN_bdj D(IS=1e-30 CJO=5.04961e-10 VJ=0.189653 M=0.485106)
+Db S dbs Si7218DN_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 5.4226e-09
+Vcq qc 0 0
+Brr S D I=2.78869*I(Vcq)
+.model Si7218DN_bd D(IS=1.95034e-13 N=0.993337 TT=0)
+Dbv S D Si7218DN_bdv
+.model Si7218DN_bdv D(IS=1e-30 N=10 BV=30.2619 IBV=0.00025 NBV=1)
+.ends Si7218DN
+
+* Si7234DP: N-channel MOSFET, Vishay
+* Fitted to 20 table values and 10 curves of its datasheet (curves: median 15 %, worst 43 % RMS)
+.subckt Si7234DP D G S params: TJ=25
+Rrg G g1 2.5
+Vd D d1 0
+Rs s1 S 0.000849023
+Bcho cho 0 V=(0.000345768*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-1.43096+0.0011113*(TJ-25)+0*abs(V(d1,s1)))/(0.000345768*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-1.43096+0.0011113*(TJ-25)+0*abs(V(d1,s1)))/(0.000345768*(TJ+273.15))-200,0))
+Bch d1 s1 I=526.218*pow((TJ+273.15)/298.15,0.187273)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)/(1+0.685751*max(V(cho),0))
+Cgs g1 s1 3.83908e-09
+Bgi giq 0 V=(0.103091)*(ln(1+exp(min((V(g1,s1)-1.43096)/(0.103091),200)))+max((V(g1,s1)-1.43096)/(0.103091)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.23523*(min(V(d1,g1),0)+24.1603*(pow(1+max(V(d1,g1),0)/12.8444,0.531635)-1))-0.76477*(0.755558)*(ln(1+exp(min((-(V(d1,g1)+1.11524))/(0.755558),200)))+max((-(V(d1,g1)+1.11524))/(0.755558)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00250735
+Cgd gdi 0 3.98827e-09
+Fgd d1 g1 Vgd 1
+Dbj S D Si7234DP_bdj
+.model Si7234DP_bdj D(IS=1e-30 CJO=2.44789e-09 VJ=0.965946 M=0.632661)
+Db S dbs Si7234DP_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 1.36212e-08
+Vcq qc 0 0
+Brr S D I=1.07648*I(Vcq)
+.model Si7234DP_bd D(IS={1.89488e-06*exp(((TJ+273.15)/298.15-1)*1.13426/(1.94154*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.54516)} N={1.94154*(TJ+273.15)/300.15} RS={0.000820181*(1+0.000536654*(TJ-25))} TT=0)
+Dbv S D Si7234DP_bdv
+.model Si7234DP_bdv D(IS=1e-30 N=10 RS=0.000820181 BV=12.2619 IBV=0.00025 NBV=1)
+.ends Si7234DP
+
+* Si7336ADP: N-channel MOSFET, Vishay
+* Fitted to 18 table values and 12 curves of its datasheet (curves: median 4 %, worst 14 % RMS)
+.subckt Si7336ADP D G S params: TJ=25
+Rrg G g1 1.3
+Rd D d1 0.00103414
+Vs s1 S 0
+Bcho cho 0 V=(0.000546537*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-3.08514+0.00289681*(TJ-25)+0.0040675*abs(V(d1,s1)))/(0.000546537*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-3.08514+0.00289681*(TJ-25)+0.0040675*abs(V(d1,s1)))/(0.000546537*(TJ+273.15))-200,0))
+Bch d1 s1 I=892.46*pow((TJ+273.15)/298.15,-0.858136)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(1.13764*(sqrt(1+1.75803*max(V(cho),0))-1)+1e-09),1e9),1.21083),-0.82588))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(1.13764*(sqrt(1+1.75803*max(V(cho),0))-1)+1e-09),1e9),1.21083),-0.82588)/(1+1.03073*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(1.13764*(sqrt(1+1.75803*max(V(cho),0))-1)+1e-09),1e9),1.21083),-0.82588)/1.13764)
+Cgs g1 s1 5.07314e-09
+Bgi giq 0 V=(0.16295)*(ln(1+exp(min((V(g1,s1)-3.08514)/(0.16295),200)))+max((V(g1,s1)-3.08514)/(0.16295)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0341925
+Cgi gii 0 2.92462e-10
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.561905*(min(V(d1,g1),0)+1.48498*(pow(1+max(V(d1,g1),0)/1.24906,0.841133)-1))-0.438095*(0.05)*(ln(1+exp(min((-(V(d1,g1)+-0.726558))/(0.05),200)))+max((-(V(d1,g1)+-0.726558))/(0.05)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00896028
+Cgd gdi 0 1.11604e-09
+Fgd d1 g1 Vgd 1
+Rleak D S {3.03031e+07*exp(-5274.93*(1/298.15-1/(TJ+273.15)))}
+Bhi S dh I=17.1605*(sinh(max(min(V(S,dh)/(0.0258649*1*(TJ+273.15)/300.15),10),-10))+11013.2*(V(S,dh)/(0.0258649*1*(TJ+273.15)/300.15)-max(min(V(S,dh)/(0.0258649*1*(TJ+273.15)/300.15),10),-10)))
+Db dh D Si7336ADP_bd
+.model Si7336ADP_bd D(IS={2.31209e-12*exp(((TJ+273.15)/298.15-1)*1.16109/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3)} N={1*(TJ+273.15)/300.15} RS={0.000924905*(1+0.00111528*(TJ-25))} CJO=3.11062e-09 VJ=0.525612 M=0.573904 TT=6.76744e-08)
+Dbv S D Si7336ADP_bdv
+.model Si7336ADP_bdv D(IS=1e-30 N=10 RS=0.000924905 BV=30.2619 IBV=0.00025 NBV=1)
+.ends Si7336ADP
+
+* Si7370DP: N-channel MOSFET, Vishay
+* Fitted to 15 table values and 14 curves of its datasheet (curves: median 6 %, worst 23 % RMS)
+.subckt Si7370DP D G S params: TJ=25
+Rrg G g1 0.85
+Rd D d1 {0.00359863*(1+0.00833427*(TJ-25)+1.97491e-05*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.000631267*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-3.99324+0.00364183*(TJ-25)+0*abs(V(d1,s1)))/(0.000631267*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-3.99324+0.00364183*(TJ-25)+0*abs(V(d1,s1)))/(0.000631267*(TJ+273.15))-200,0))
+Bch d1 s1 I=241.785*pow((TJ+273.15)/298.15,-1.06077)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)/(1+1.13217*max(V(cho),0))
+Cgs g1 s1 2.46509e-09
+Bgi giq 0 V=(0.188212)*(ln(1+exp(min((V(g1,s1)-3.99324)/(0.188212),200)))+max((V(g1,s1)-3.99324)/(0.188212)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0472407
+Cgi gii 0 2.11682e-10
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.253623*(min(V(d1,g1),0)+6.72982*(pow(1+max(V(d1,g1),0)/4.49029,0.667223)-1))-0.746377*(0.107752)*(ln(1+exp(min((-(V(d1,g1)+-1.1545))/(0.107752),200)))+max((-(V(d1,g1)+-1.1545))/(0.107752)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00797275
+Cgd gdi 0 1.25427e-09
+Fgd d1 g1 Vgd 1
+Rleak D S {6.06093e+07*exp(-5272.65*(1/298.15-1/(TJ+273.15)))}
+Db S D Si7370DP_bd
+.model Si7370DP_bd D(IS={5.28124e-11*exp(((TJ+273.15)/298.15-1)*1.3239/(1.15915*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.58809)} N={1.15915*(TJ+273.15)/300.15} RS={0.00221167*(1+0.00725505*(TJ-25))} CJO=8.23773e-10 VJ=6.35625 M=0.765473 TT=5.61247e-08)
+Dbv S D Si7370DP_bdv
+.model Si7370DP_bdv D(IS=1e-30 N=10 RS=0.00221167 BV=60.2619 IBV=0.00025 NBV=1)
+.ends Si7370DP
+
+* Si7386DP: N-channel MOSFET, Vishay
+* Fitted to 15 table values and 10 curves of its datasheet (curves: median 7 %, worst 39 % RMS)
+.subckt Si7386DP D G S params: TJ=25
+Rrg G g1 1.7
+Rd D d1 {0.00404768*(1+0.00836076*(TJ-25)+4.76592e-06*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.000532471*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.85848+-0.00416452*(TJ-25)+0.05*abs(V(d1,s1)))/(0.000532471*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.85848+-0.00416452*(TJ-25)+0.05*abs(V(d1,s1)))/(0.000532471*(TJ+273.15))-200,0))
+Bch d1 s1 I=277.869*pow((TJ+273.15)/298.15,1)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.615489*(sqrt(1+3.24945*max(V(cho),0))-1)+1e-09),1e9),2.45313),-0.407642))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(0.615489*(sqrt(1+3.24945*max(V(cho),0))-1)+1e-09),1e9),2.45313),-0.407642)/(1+0.317608*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.615489*(sqrt(1+3.24945*max(V(cho),0))-1)+1e-09),1e9),2.45313),-0.407642)/0.615489)
+Cgs g1 s1 2.04267e-09
+Bgd gdq 0 V=0.356246*(min(V(d1,g1),0)+-0.001*(pow(1+max(V(d1,g1),0)/0.001,-1)-1))-0.643754*(0.0501458)*(ln(1+exp(min((-(V(d1,g1)+0.332163))/(0.0501458),200)))+max((-(V(d1,g1)+0.332163))/(0.0501458)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0185273
+Cgd gdi 0 5.39744e-10
+Fgd d1 g1 Vgd 1
+Rleak D S {3.48557e+07*exp(-6459.74*(1/298.15-1/(TJ+273.15)))}
+Db S D Si7386DP_bd
+.model Si7386DP_bd D(IS={3.34674e-12*exp(((TJ+273.15)/298.15-1)*1.14191/(1.0639*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.81981)} N={1.0639*(TJ+273.15)/300.15} RS={0.00533437*(1+0.00100691*(TJ-25))} CJO=1e-18 TT=3.0242e-08)
+Dbv S D Si7386DP_bdv
+.model Si7386DP_bdv D(IS=1e-30 N=10 RS=0.00533437 BV=30.2619 IBV=0.00025 NBV=1)
+.ends Si7386DP
+
+* Si7461DP: P-channel MOSFET, Vishay
+* Fitted to 15 table values and 11 curves of its datasheet (curves: median 5 %, worst 42 % RMS)
+.subckt Si7461DP D G S params: TJ=25
+Rrg G g1 3
+Rd D d1 {0.00610498*(1+0.0109699*(TJ-25)+1.21222e-05*(TJ-25)*(TJ-25))}
+Rs s1 S 0.000367225
+Bcho cho 0 V=(0.000660842*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-2.66317+0.00114919*(TJ-25)+0.00484233*abs(V(s1,d1)))/(0.000660842*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-2.66317+0.00114919*(TJ-25)+0.00484233*abs(V(s1,d1)))/(0.000660842*(TJ+273.15))-200,0))
+Bch s1 d1 I=166.194*pow((TJ+273.15)/298.15,0.242715)*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(1.02118*(sqrt(1+1.95852*max(V(cho),0))-1)+1e-09),1e9),1),-1))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(1.02118*(sqrt(1+1.95852*max(V(cho),0))-1)+1e-09),1e9),1),-1)/(1+0.615069*max(V(cho),0))/(1+abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(1.02118*(sqrt(1+1.95852*max(V(cho),0))-1)+1e-09),1e9),1),-1)/1.02118)
+Cgs g1 s1 5.65622e-09
+Bgd gdq 0 V=0.168547*V(g1,d1)-0.831453*(0.2)*(ln(1+exp(min((-(V(g1,d1)+0.5))/(0.2),200)))+max((-(V(g1,d1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00225825
+Cgd gdi 0 4.42822e-09
+Fgd g1 d1 Vgd 1
+Db D S Si7461DP_bd
+.model Si7461DP_bd D(IS={2.14565e-06*exp(((TJ+273.15)/298.15-1)*1.24936/(2.07056*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.44888)} N={2.07056*(TJ+273.15)/300.15} RS={0.00302775*(1+0.00427277*(TJ-25))} CJO=1e-18 TT=5.6475e-08)
+Dbv D S Si7461DP_bdv
+.model Si7461DP_bdv D(IS=1e-30 N=10 RS=0.00302775 BV=60.2619 IBV=0.00025 NBV=1)
+.ends Si7461DP
+
+* Si7465DP: P-channel MOSFET, Vishay
+* Fitted to 15 table values and 15 curves of its datasheet (curves: median 4 %, worst 28 % RMS)
+.subckt Si7465DP D G S params: TJ=25
+Rrg G g1 7
+Rd D d1 {0.0411589*(1+0.00746913*(TJ-25)+8.05664e-06*(TJ-25)*(TJ-25))}
+Rs s1 S 0.00561062
+Bcho cho 0 V=(0.000538841*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-2.60783+0.00247685*(TJ-25)+0.00690866*abs(V(s1,d1)))/(0.000538841*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-2.60783+0.00247685*(TJ-25)+0.00690866*abs(V(s1,d1)))/(0.000538841*(TJ+273.15))-200,0))
+Bch s1 d1 I=33.5279*pow((TJ+273.15)/298.15,-1.57181)*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),1),-1))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),1),-1)
+Cgs g1 s1 1.36528e-09
+Bgi giq 0 V=(0.160656)*(ln(1+exp(min((V(s1,g1)-2.60783)/(0.160656),200)))+max((V(s1,g1)-2.60783)/(0.160656)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi s1 g1 Vgi 1
+Bgd gdq 0 V=0.488795*(min(V(g1,d1),0)+3.4707*(pow(1+max(V(g1,d1),0)/1.69259,0.487681)-1))-0.511205*(0.168294)*(ln(1+exp(min((-(V(g1,d1)+-0.991236))/(0.168294),200)))+max((-(V(g1,d1)+-0.991236))/(0.168294)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0125359
+Cgd gdi 0 7.97709e-10
+Fgd g1 d1 Vgd 1
+Rleak D S {6.21365e+07*exp(-5029.39*(1/298.15-1/(TJ+273.15)))}
+Db D S Si7465DP_bd
+.model Si7465DP_bd D(IS={2.43836e-08*exp(((TJ+273.15)/298.15-1)*1.15123/(1.62735*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.84349)} N={1.62735*(TJ+273.15)/300.15} RS={0.00813489*(1+0.00189456*(TJ-25))} CJO=1.74137e-10 VJ=1.14389 M=0.466977 TT=4.83717e-08)
+Dbv D S Si7465DP_bdv
+.model Si7465DP_bdv D(IS=1e-30 N=10 RS=0.00813489 BV=60.2619 IBV=0.00025 NBV=1)
+.ends Si7465DP
+
+* Si7469DP: P-channel MOSFET, Vishay
+* Fitted to 20 table values and 14 curves of its datasheet (curves: median 6 %, worst 13 % RMS)
+.subckt Si7469DP D G S params: TJ=25
+Rrg G g1 4
+Rd D d1 0.020323
+Vs s1 S 0
+Bcho cho 0 V=(0.000631687*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-2.85644+0.00183328*(TJ-25)+0.0114966*abs(V(s1,d1)))/(0.000631687*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-2.85644+0.00183328*(TJ-25)+0.0114966*abs(V(s1,d1)))/(0.000631687*(TJ+273.15))-200,0))
+Bch s1 d1 I=172.789*pow((TJ+273.15)/298.15,-0.141418)*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),1.10156),-0.907806))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),1.10156),-0.907806)
+Cgs g1 s1 4.95201e-09
+Bgi giq 0 V=(0.188337)*(ln(1+exp(min((V(s1,g1)-2.85644)/(0.188337),200)))+max((V(s1,g1)-2.85644)/(0.188337)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.00477701
+Cgi gii 0 2.09336e-09
+Fgi s1 g1 Vgi 1
+Bgd gdq 0 V=0.36008*(min(V(g1,d1),0)+3.8617*(pow(1+max(V(g1,d1),0)/2.13872,0.553829)-1))-0.63992*(0.219031)*(ln(1+exp(min((-(V(g1,d1)+-1.53082))/(0.219031),200)))+max((-(V(g1,d1)+-1.53082))/(0.219031)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00406053
+Cgd gdi 0 2.46273e-09
+Fgd g1 d1 Vgd 1
+Rleak D S {1.83288e+08*exp(-7237.14*(1/298.15-1/(TJ+273.15)))}
+Dbj D S Si7469DP_bdj
+.model Si7469DP_bdj D(IS=1e-30 CJO=1.20486e-10 VJ=0.05 M=0.05)
+Db D dbs Si7469DP_bd
+Vbs dbs S 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 8.36809e-09
+Vcq qc 0 0
+Brr D S I=5.2078*I(Vcq)
+.model Si7469DP_bd D(IS={5.49944e-07*exp(((TJ+273.15)/298.15-1)*1.14368/(1.83269*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.63694)} N={1.83269*(TJ+273.15)/300.15} RS={0.00232658*(1+0.00341183*(TJ-25))} TT=0)
+Dbv D S Si7469DP_bdv
+.model Si7469DP_bdv D(IS=1e-30 N=10 RS=0.00232658 BV=80.2619 IBV=0.00025 NBV=1)
+.ends Si7469DP
+
+* Si7489DP: P-channel MOSFET, Vishay
+* Fitted to 20 table values and 11 curves of its datasheet (curves: median 3 %, worst 18 % RMS)
+.subckt Si7489DP D G S params: TJ=25
+Rrg G g1 4
+Rd D d1 {0.0324526*(1+0.00718004*(TJ-25)+1.13901e-05*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.000590718*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-2.71664+0.00325076*(TJ-25)+0.00887279*abs(V(s1,d1)))/(0.000590718*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-2.71664+0.00325076*(TJ-25)+0.00887279*abs(V(s1,d1)))/(0.000590718*(TJ+273.15))-200,0))
+Bch s1 d1 I=115.997*pow((TJ+273.15)/298.15,-2.05304)*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),1.11026),-0.900691))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),1.11026),-0.900691)
+Cgs g1 s1 4.7028e-09
+Bgi giq 0 V=(0.176123)*(ln(1+exp(min((V(s1,g1)-2.71664)/(0.176123),200)))+max((V(s1,g1)-2.71664)/(0.176123)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.00250441
+Cgi gii 0 3.99295e-09
+Fgi s1 g1 Vgi 1
+Bgd gdq 0 V=1*(min(V(g1,d1),0)+-139.918*(pow(1+max(V(g1,d1),0)/10.3383,-0.0738878)-1))-8.57776e-10*(0.0533549)*(ln(1+exp(min((-(V(g1,d1)+-2))/(0.0533549),200)))+max((-(V(g1,d1)+-2))/(0.0533549)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00857776
+Cgd gdi 0 1.16581e-09
+Fgd g1 d1 Vgd 1
+Dbj D S Si7489DP_bdj
+.model Si7489DP_bdj D(IS=1e-30 CJO=5.47379e-11 VJ=1 M=0)
+Db D dbs Si7489DP_bd
+Vbs dbs S 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 5.62042e-09
+Vcq qc 0 0
+Brr D S I=10.8164*I(Vcq)
+.model Si7489DP_bd D(IS={1.54337e-06*exp(((TJ+273.15)/298.15-1)*1.18915/(1.98912*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5082)} N={1.98912*(TJ+273.15)/300.15} RS={0.00244294*(1+0.00393387*(TJ-25))} TT=0)
+Dbv D S Si7489DP_bdv
+.model Si7489DP_bdv D(IS=1e-30 N=10 RS=0.00244294 BV=100.262 IBV=0.00025 NBV=1)
+.ends Si7489DP
+
+* Si7634BDP: N-channel MOSFET, Vishay
+* Fitted to 20 table values and 16 curves of its datasheet (curves: median 3 %, worst 12 % RMS)
+.subckt Si7634BDP D G S params: TJ=25
+Rrg G g1 0.8
+Rd D d1 {0.00346806*(1+0.00616807*(TJ-25)+6.88761e-06*(TJ-25)*(TJ-25))}
+Rs s1 S 0.0006335
+Bcho cho 0 V=(0.000604739*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.79823+0.00166495*(TJ-25)+0.00303865*abs(V(d1,s1)))/(0.000604739*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.79823+0.00166495*(TJ-25)+0.00303865*abs(V(d1,s1)))/(0.000604739*(TJ+273.15))-200,0))
+Bch d1 s1 I=347.926*pow((TJ+273.15)/298.15,1)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2.61186),-0.382869))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2.61186),-0.382869)
+Cgs g1 s1 2.76978e-09
+Bgi giq 0 V=(0.180303)*(ln(1+exp(min((V(g1,s1)-2.79823)/(0.180303),200)))+max((V(g1,s1)-2.79823)/(0.180303)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.222695*(min(V(d1,g1),0)+0.516338*(pow(1+max(V(d1,g1),0)/0.405179,0.784716)-1))-0.777305*(1.47911)*(ln(1+exp(min((-(V(d1,g1)+1.19224))/(1.47911),200)))+max((-(V(d1,g1)+1.19224))/(1.47911)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00615028
+Cgd gdi 0 1.62594e-09
+Fgd d1 g1 Vgd 1
+Rleak D S {3.03035e+07*exp(-7538.63*(1/298.15-1/(TJ+273.15)))}
+Bhi S dh I=30.8727*(sinh(max(min(V(S,dh)/(0.0258649*1.10505*(TJ+273.15)/300.15),10),-10))+11013.2*(V(S,dh)/(0.0258649*1.10505*(TJ+273.15)/300.15)-max(min(V(S,dh)/(0.0258649*1.10505*(TJ+273.15)/300.15),10),-10)))
+Dbj S D Si7634BDP_bdj
+.model Si7634BDP_bdj D(IS=1e-30 CJO=2.01015e-09 VJ=0.224699 M=0.490281)
+Db dh dbs Si7634BDP_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 3.73228e-09
+Vcq qc 0 0
+Brr S D I=6.22403*I(Vcq)
+.model Si7634BDP_bd D(IS={1.4155e-11*exp(((TJ+273.15)/298.15-1)*1.17577/(1.10505*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.71481)} N={1.10505*(TJ+273.15)/300.15} RS={0.000855634*(1+0.00296859*(TJ-25))} TT=0)
+Dbv S D Si7634BDP_bdv
+.model Si7634BDP_bdv D(IS=1e-30 N=10 RS=0.000855634 BV=30.2619 IBV=0.00025 NBV=1)
+.ends Si7634BDP
+
+* Si7686DP: N-channel MOSFET, Vishay
+* Fitted to 20 table values and 12 curves of its datasheet (curves: median 6 %, worst 29 % RMS)
+.subckt Si7686DP D G S params: TJ=25
+Rrg G g1 0.8
+Rd D d1 0.00465364
+Vs s1 S 0
+Bcho cho 0 V=(0.00051419*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.79616+0.00316061*(TJ-25)+0*abs(V(d1,s1)))/(0.00051419*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.79616+0.00316061*(TJ-25)+0*abs(V(d1,s1)))/(0.00051419*(TJ+273.15))-200,0))
+Bch d1 s1 I=151.288*pow((TJ+273.15)/298.15,-1.82543)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)/(1+0.340592*max(V(cho),0))
+Cgs g1 s1 1.12885e-09
+Bgi giq 0 V=(0.153306)*(ln(1+exp(min((V(g1,s1)-2.79616)/(0.153306),200)))+max((V(g1,s1)-2.79616)/(0.153306)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=1*(min(V(d1,g1),0)+0.435597*(pow(1+max(V(d1,g1),0)/0.292586,0.67169)-1))-2.78388e-09*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0278388
+Cgd gdi 0 3.59211e-10
+Fgd d1 g1 Vgd 1
+Rleak D S {3.0303e+07*exp(-7538.85*(1/298.15-1/(TJ+273.15)))}
+Dbj S D Si7686DP_bdj
+.model Si7686DP_bdj D(IS=1e-30 CJO=1.13983e-09 VJ=0.05 M=0.377975)
+Db S dbs Si7686DP_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 7.13188e-09
+Vcq qc 0 0
+Brr S D I=1.95463*I(Vcq)
+.model Si7686DP_bd D(IS=7.80135e-14 N=0.993337 TT=0)
+Dbv S D Si7686DP_bdv
+.model Si7686DP_bdv D(IS=1e-30 N=10 BV=30.2619 IBV=0.00025 NBV=1)
+.ends Si7686DP
+
+* Si7802DN: N-channel MOSFET, Vishay
+* Fitted to 15 table values and 15 curves of its datasheet (curves: median 5 %, worst 29 % RMS)
+.subckt Si7802DN D G S params: TJ=25
+Rrg G g1 1.6
+Rd D d1 {0.344944*(1+0.00836056*(TJ-25)+2.03806e-05*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.000829136*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.12975+0.00337272*(TJ-25)+0.00370226*abs(V(d1,s1)))/(0.000829136*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.12975+0.00337272*(TJ-25)+0.00370226*abs(V(d1,s1)))/(0.000829136*(TJ+273.15))-200,0))
+Bch d1 s1 I=130.668*pow((TJ+273.15)/298.15,-0.459171)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(1.48415*(sqrt(1+1.34757*max(V(cho),0))-1)+1e-09),1e9),1),-1))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(1.48415*(sqrt(1+1.34757*max(V(cho),0))-1)+1e-09),1e9),1),-1)/(1+2.22148*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(1.48415*(sqrt(1+1.34757*max(V(cho),0))-1)+1e-09),1e9),1),-1)/1.48415)
+Cgs g1 s1 6.93257e-10
+Bgi giq 0 V=(0.247207)*(ln(1+exp(min((V(g1,s1)-4.12975)/(0.247207),200)))+max((V(g1,s1)-4.12975)/(0.247207)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0393555
+Cgi gii 0 2.54094e-10
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.173784*(min(V(d1,g1),0)+121.861*(pow(1+max(V(d1,g1),0)/42.7636,0.350923)-1))-0.826216*(0.0767589)*(ln(1+exp(min((-(V(d1,g1)+-1.28711))/(0.0767589),200)))+max((-(V(d1,g1)+-1.28711))/(0.0767589)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0439496
+Cgd gdi 0 2.27533e-10
+Fgd d1 g1 Vgd 1
+Rleak D S {2.52531e+08*exp(-5274.71*(1/298.15-1/(TJ+273.15)))}
+Db S D Si7802DN_bd
+.model Si7802DN_bd D(IS={1.10175e-12*exp(((TJ+273.15)/298.15-1)*1.02292/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3)} N={1*(TJ+273.15)/300.15} RS={0.0212618*(1+0.00210165*(TJ-25))} CJO=5.61664e-10 VJ=0.179427 M=0.594906 TT=1.125e-07)
+Dbv S D Si7802DN_bdv
+.model Si7802DN_bdv D(IS=1e-30 N=10 RS=0.0212618 BV=250.262 IBV=0.00025 NBV=1)
+.ends Si7802DN
+
+* Si7810DN: N-channel MOSFET, Vishay
+* Fitted to 14 table values and 12 curves of its datasheet (curves: median 3 %, worst 19 % RMS)
+.subckt Si7810DN D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 0.0359305
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.45188+0.014405*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.45188+0.014405*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=32.5912*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(2.42772*(sqrt(1+0.823817*max(V(cho),0))-1)+1e-09),1e9),1.55273),-0.644028))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(2.42772*(sqrt(1+0.823817*max(V(cho),0))-1)+1e-09),1e9),1.55273),-0.644028)/(1+0.315604*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(2.42772*(sqrt(1+0.823817*max(V(cho),0))-1)+1e-09),1e9),1.55273),-0.644028)/2.42772)
+Cgs g1 s1 6.3162e-10
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-4.45188)/(0.0513851),200)))+max((V(g1,s1)-4.45188)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.223368*(min(V(d1,g1),0)+0.520469*(pow(1+max(V(d1,g1),0)/0.348469,0.669529)-1))-0.776632*(0.05)*(ln(1+exp(min((-(V(d1,g1)+-0.183296))/(0.05),200)))+max((-(V(d1,g1)+-0.183296))/(0.05)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0183862
+Cgd gdi 0 5.43885e-10
+Fgd d1 g1 Vgd 1
+Rleak D S {1.0101e+08*exp(-5275.02*(1/298.15-1/(TJ+273.15)))}
+Db S D Si7810DN_bd
+.model Si7810DN_bd D(IS={6.26552e-13*exp(((TJ+273.15)/298.15-1)*1.10672/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3)} N={1*(TJ+273.15)/300.15} RS={0.0111628*(1+0.00235331*(TJ-25))} CJO=3.62206e-10 VJ=0.05 M=0.490309 TT=6.46431e-08)
+Dbv S D Si7810DN_bdv
+.model Si7810DN_bdv D(IS=1e-30 N=10 RS=0.0111628 BV=100.262 IBV=0.00025 NBV=1)
+.ends Si7810DN
+
+* Si7850DP: N-channel MOSFET, Vishay
+* Fitted to 15 table values and 14 curves of its datasheet (curves: median 3 %, worst 16 % RMS)
+.subckt Si7850DP D G S params: TJ=25
+Rrg G g1 1.4
+Rd D d1 0.00488187
+Rs s1 S 0.0115469
+Bcho cho 0 V=(0.000791941*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-3.17376+0.0033082*(TJ-25)+0.00241594*abs(V(d1,s1)))/(0.000791941*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-3.17376+0.0033082*(TJ-25)+0.00241594*abs(V(d1,s1)))/(0.000791941*(TJ+273.15))-200,0))
+Bch d1 s1 I=102.297*pow((TJ+273.15)/298.15,-1.84799)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(5.60695*(sqrt(1+0.3567*max(V(cho),0))-1)+1e-09),1e9),1.26222),-0.792257))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(5.60695*(sqrt(1+0.3567*max(V(cho),0))-1)+1e-09),1e9),1.26222),-0.792257)/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(5.60695*(sqrt(1+0.3567*max(V(cho),0))-1)+1e-09),1e9),1.26222),-0.792257)/5.60695)
+Cgs g1 s1 8.66859e-10
+Bgi giq 0 V=(0.236117)*(ln(1+exp(min((V(g1,s1)-3.17376)/(0.236117),200)))+max((V(g1,s1)-3.17376)/(0.236117)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.458581
+Cgi gii 0 2.18064e-11
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.618524*(min(V(d1,g1),0)+1.28191*(pow(1+max(V(d1,g1),0)/0.758889,0.591998)-1))-0.381476*(0.188078)*(ln(1+exp(min((-(V(d1,g1)+-0.785037))/(0.188078),200)))+max((-(V(d1,g1)+-0.785037))/(0.188078)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0179396
+Cgd gdi 0 5.57426e-10
+Fgd d1 g1 Vgd 1
+Rleak D S {6.06095e+07*exp(-9800.93*(1/298.15-1/(TJ+273.15)))}
+Db S D Si7850DP_bd
+.model Si7850DP_bd D(IS={3.53221e-11*exp(((TJ+273.15)/298.15-1)*0.914003/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3)} N={1*(TJ+273.15)/300.15} RS={0.0523294*(1+0.000106014*(TJ-25))} CJO=9.45393e-10 VJ=0.251294 M=0.528891 TT=6.97563e-08)
+Dbv S D Si7850DP_bdv
+.model Si7850DP_bdv D(IS=1e-30 N=10 RS=0.0523294 BV=60.2619 IBV=0.00025 NBV=1)
+.ends Si7850DP
+
+* Si7852DP: N-channel MOSFET, Vishay
+* Fitted to 15 table values and 12 curves of its datasheet (curves: median 3 %, worst 9 % RMS)
+.subckt Si7852DP D G S params: TJ=25
+Rrg G g1 0.6
+Rd D d1 {0.00962236*(1+0.00828861*(TJ-25)+1.45078e-05*(TJ-25)*(TJ-25))}
+Rs s1 S 0.00181418
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.31417+0.0051512*(TJ-25)+0.0108747*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.31417+0.0051512*(TJ-25)+0.0108747*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=118.233*pow((TJ+273.15)/298.15,-0.996674)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.915407*(sqrt(1+2.18482*max(V(cho),0))-1)+1e-09),1e9),3.46558),-0.288552))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(0.915407*(sqrt(1+2.18482*max(V(cho),0))-1)+1e-09),1e9),3.46558),-0.288552)/(1+0.0640266*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.915407*(sqrt(1+2.18482*max(V(cho),0))-1)+1e-09),1e9),3.46558),-0.288552)/0.915407)
+Cgs g1 s1 1.66613e-09
+Bgd gdq 0 V=0.201637*(min(V(d1,g1),0)+2.70943*(pow(1+max(V(d1,g1),0)/1.53911,0.568054)-1))-0.798363*(0.0511716)*(ln(1+exp(min((-(V(d1,g1)+-2))/(0.0511716),200)))+max((-(V(d1,g1)+-2))/(0.0511716)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00849501
+Cgd gdi 0 1.17716e-09
+Fgd d1 g1 Vgd 1
+Rleak D S {8.09028e+07*exp(-5262.01*(1/298.15-1/(TJ+273.15)))}
+Bhi S dh I=16.7401*(sinh(max(min(V(S,dh)/(0.0258649*1.1527*(TJ+273.15)/300.15),10),-10))+11013.2*(V(S,dh)/(0.0258649*1.1527*(TJ+273.15)/300.15)-max(min(V(S,dh)/(0.0258649*1.1527*(TJ+273.15)/300.15),10),-10)))
+Db dh D Si7852DP_bd
+.model Si7852DP_bd D(IS={4.56684e-11*exp(((TJ+273.15)/298.15-1)*1.18034/(1.1527*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.60258)} N={1.1527*(TJ+273.15)/300.15} RS={0.00171381*(1+0.0033186*(TJ-25))} CJO=1e-18 TT=6.88392e-08)
+Dbv S D Si7852DP_bdv
+.model Si7852DP_bdv D(IS=1e-30 N=10 RS=0.00171381 BV=80.2619 IBV=0.00025 NBV=1)
+.ends Si7852DP
+
+* Si7866DP: N-channel MOSFET, Vishay
+* Fitted to 10 table values and 8 curves of its datasheet (curves: median 7 %, worst 15 % RMS)
+.subckt Si7866DP D G S params: TJ=25
+Rrg G g1 1.2
+Rd D d1 {5.62048e-05*(1+-0.004*(TJ-25)+0.0001*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-1.59311+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-1.59311+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=179.151*pow((TJ+273.15)/298.15,-1.81546)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)/(1+0.114448*max(V(cho),0))
+Cgs g1 s1 5.50737e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-1.59311)/(0.0513851),200)))+max((V(g1,s1)-1.59311)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.858196*(min(V(d1,g1),0)+180.716*(pow(1+max(V(d1,g1),0)/16.4883,0.0912387)-1))-0.141804*(0.239994)*(ln(1+exp(min((-(V(d1,g1)+-1.90653))/(0.239994),200)))+max((-(V(d1,g1)+-1.90653))/(0.239994)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00704296
+Cgd gdi 0 1.41986e-09
+Fgd d1 g1 Vgd 1
+Db S D Si7866DP_bd
+.model Si7866DP_bd D(IS=1.44155e-11 N=0.993337 CJO=6.03788e-09 VJ=0.0795495 M=0.391162 TT=1.19064e-07)
+Dbv S D Si7866DP_bdv
+.model Si7866DP_bdv D(IS=1e-30 N=10 BV=20 IBV=0.00025 NBV=1)
+.ends Si7866DP
+
+* Si7868DP: N-channel MOSFET, Vishay
+* Fitted to 15 table values and 12 curves of its datasheet (curves: median 5 %, worst 41 % RMS)
+.subckt Si7868DP D G S params: TJ=25
+Rrg G g1 1.2
+Rd D d1 {0.000896638*(1+0.0115*(TJ-25)+1.5346e-05*(TJ-25)*(TJ-25))}
+Rs s1 S 0.000264057
+Bcho cho 0 V=(0.000574381*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-1.75471+0.00199848*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.000574381*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-1.75471+0.00199848*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.000574381*(TJ+273.15))-200,0))
+Bch d1 s1 I=657.908*pow((TJ+273.15)/298.15,-0.0162281)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.525481*(sqrt(1+3.80604*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(0.525481*(sqrt(1+3.80604*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333)/(1+0.2803*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.525481*(sqrt(1+3.80604*max(V(cho),0))-1)+1e-09),1e9),12),-0.0833333)/0.525481)
+Cgs g1 s1 4.29272e-09
+Bgi giq 0 V=(0.171252)*(ln(1+exp(min((V(g1,s1)-1.75471)/(0.171252),200)))+max((V(g1,s1)-1.75471)/(0.171252)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.00234124
+Cgi gii 0 4.27125e-09
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=1*(min(V(d1,g1),0)+0.633001*(pow(1+max(V(d1,g1),0)/0.450316,0.711399)-1))-5.52333e-10*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00552333
+Cgd gdi 0 1.8105e-09
+Fgd d1 g1 Vgd 1
+Rleak D S {2.04551e+07*exp(-5195.29*(1/298.15-1/(TJ+273.15)))}
+Db S D Si7868DP_bd
+.model Si7868DP_bd D(IS=1.00926e-10 N=0.993337 CJO=4.47835e-09 VJ=0.197127 M=0.391153 TT=1.19064e-07)
+Dbv S D Si7868DP_bdv
+.model Si7868DP_bdv D(IS=1e-30 N=10 BV=20.2619 IBV=0.00025 NBV=1)
+.ends Si7868DP
+
+* Si7942DP: N-channel MOSFET, Vishay
+* Fitted to 15 table values and 9 curves of its datasheet (curves: median 3 %, worst 5 % RMS)
+.subckt Si7942DP D G S params: TJ=25
+Rrg G g1 2.2
+Rd D d1 {0.0172164*(1+0.0113931*(TJ-25)+3.56232e-05*(TJ-25)*(TJ-25))}
+Rs s1 S 1.73299e-06
+Bcho cho 0 V=(0.000943765*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-3.91254+0.00401166*(TJ-25)+0*abs(V(d1,s1)))/(0.000943765*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-3.91254+0.00401166*(TJ-25)+0*abs(V(d1,s1)))/(0.000943765*(TJ+273.15))-200,0))
+Bch d1 s1 I=54.5212*pow((TJ+273.15)/298.15,-0.722108)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)/(1+1.12498*max(V(cho),0))
+Cgs g1 s1 7.85593e-10
+Bgd gdq 0 V=0.242382*(min(V(d1,g1),0)+71.8289*(pow(1+max(V(d1,g1),0)/28.9275,0.402728)-1))-0.757618*(0.0668855)*(ln(1+exp(min((-(V(d1,g1)+-2))/(0.0668855),200)))+max((-(V(d1,g1)+-2))/(0.0668855)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0246863
+Cgd gdi 0 4.05083e-10
+Fgd d1 g1 Vgd 1
+Rleak D S {1.01642e+08*exp(-5219.56*(1/298.15-1/(TJ+273.15)))}
+Db S D Si7942DP_bd
+.model Si7942DP_bd D(IS={6.15215e-09*exp(((TJ+273.15)/298.15-1)*1.11306/(1.45243*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.06551)} N={1.45243*(TJ+273.15)/300.15} RS={0.00891426*(1+0.00250833*(TJ-25))} CJO=1e-18 TT=7.92369e-08)
+Dbv S D Si7942DP_bdv
+.model Si7942DP_bdv D(IS=1e-30 N=10 RS=0.00891426 BV=100.262 IBV=0.00025 NBV=1)
+.ends Si7942DP
+
+* Si9434BDY: P-channel MOSFET, Vishay
+* Fitted to 14 table values and 6 curves of its datasheet (curves: median 3 %, worst 12 % RMS)
+.subckt Si9434BDY D G S params: TJ=25
+Rrg G g1 7
+Vd D d1 0
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-0.573669+0*abs(V(s1,d1)))/(0.000172347*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-0.573669+0*abs(V(s1,d1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch s1 d1 I=25.6415*pow((TJ+273.15)/298.15,-0.97525)*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)/(1+0.568172*max(V(cho),0))
+Cgs g1 s1 8.66289e-10
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(s1,g1)-0.573669)/(0.0513851),200)))+max((V(s1,g1)-0.573669)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0503874
+Cgi gii 0 1.98462e-10
+Fgi s1 g1 Vgi 1
+Bgd gdq 0 V=0.635058*(min(V(g1,d1),0)+3.61798*(pow(1+max(V(g1,d1),0)/1.38814,0.383678)-1))-0.364942*(0.16576)*(ln(1+exp(min((-(V(g1,d1)+-0.696963))/(0.16576),200)))+max((-(V(g1,d1)+-0.696963))/(0.16576)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0102627
+Cgd gdi 0 9.74402e-10
+Fgd g1 d1 Vgd 1
+Rleak D S {2.02022e+07*exp(-3677.4*(1/298.15-1/(TJ+273.15)))}
+Db D S Si9434BDY_bd
+.model Si9434BDY_bd D(IS=5.14857e-14 N=0.993337 CJO=4.81231e-11 VJ=20 M=0.05 TT=6.36726e-08)
+Dbv D S Si9434BDY_bdv
+.model Si9434BDY_bdv D(IS=1e-30 N=10 BV=20.2619 IBV=0.00025 NBV=1)
+.ends Si9434BDY
+
+* SiR158DP: N-channel MOSFET, Vishay
+* Fitted to 20 table values and 14 curves of its datasheet (curves: median 4 %, worst 14 % RMS)
+.subckt SiR158DP D G S params: TJ=25
+Rrg G g1 0.7
+Rd D d1 {0.000659826*(1+0.0115*(TJ-25)+8.25775e-06*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.000541*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.53513+0.00194471*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.000541*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.53513+0.00194471*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.000541*(TJ+273.15))-200,0))
+Bch d1 s1 I=1049.4*pow((TJ+273.15)/298.15,0.462182)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.583997*(sqrt(1+3.42467*max(V(cho),0))-1)+1e-09),1e9),1.22807),-0.814287))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(0.583997*(sqrt(1+3.42467*max(V(cho),0))-1)+1e-09),1e9),1.22807),-0.814287)/(1+0.677559*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.583997*(sqrt(1+3.42467*max(V(cho),0))-1)+1e-09),1e9),1.22807),-0.814287)/0.583997)
+Cgs g1 s1 3.91201e-09
+Bgi giq 0 V=(0.161299)*(ln(1+exp(min((V(g1,s1)-2.53513)/(0.161299),200)))+max((V(g1,s1)-2.53513)/(0.161299)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.385701*(min(V(d1,g1),0)+0.951879*(pow(1+max(V(d1,g1),0)/0.587248,0.616935)-1))-0.614299*(0.05)*(ln(1+exp(min((-(V(d1,g1)+2.66127))/(0.05),200)))+max((-(V(d1,g1)+2.66127))/(0.05)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00222673
+Cgd gdi 0 4.4909e-09
+Fgd d1 g1 Vgd 1
+Rleak D S {3.03041e+07*exp(-7538.43*(1/298.15-1/(TJ+273.15)))}
+Bhi S dh I=32.4977*(sinh(max(min(V(S,dh)/(0.0258649*1.07178*(TJ+273.15)/300.15),10),-10))+11013.2*(V(S,dh)/(0.0258649*1.07178*(TJ+273.15)/300.15)-max(min(V(S,dh)/(0.0258649*1.07178*(TJ+273.15)/300.15),10),-10)))
+Dbj S D SiR158DP_bdj
+.model SiR158DP_bdj D(IS=1e-30 CJO=2.608e-09 VJ=0.363308 M=0.486809)
+Db dh dbs SiR158DP_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 7.60767e-09
+Vcq qc 0 0
+Brr S D I=1.9446*I(Vcq)
+.model SiR158DP_bd D(IS={3.44248e-11*exp(((TJ+273.15)/298.15-1)*1.07918/(1.07178*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.79909)} N={1.07178*(TJ+273.15)/300.15} RS={0.000346777*(1+-0.00373564*(TJ-25))} TT=0)
+Dbv S D SiR158DP_bdv
+.model SiR158DP_bdv D(IS=1e-30 N=10 RS=0.000346777 BV=30.2619 IBV=0.00025 NBV=1)
+.ends SiR158DP
+
+* SiR166DP: N-channel MOSFET, Vishay
+* Fitted to 20 table values and 11 curves of its datasheet (curves: median 6 %, worst 14 % RMS)
+.subckt SiR166DP D G S params: TJ=25
+Rrg G g1 1.5
+Rd D d1 {0.000203703*(1+0.0115*(TJ-25)+0.0001*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.000578892*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.27856+0.00237805*(TJ-25)+0*abs(V(d1,s1)))/(0.000578892*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.27856+0.00237805*(TJ-25)+0*abs(V(d1,s1)))/(0.000578892*(TJ+273.15))-200,0))
+Bch d1 s1 I=523.111*pow((TJ+273.15)/298.15,-1.16848)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)/(1+1.12542*max(V(cho),0))
+Cgs g1 s1 2.60725e-09
+Bgi giq 0 V=(0.172597)*(ln(1+exp(min((V(g1,s1)-2.27856)/(0.172597),200)))+max((V(g1,s1)-2.27856)/(0.172597)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.491345*(min(V(d1,g1),0)+1.60668*(pow(1+max(V(d1,g1),0)/0.890984,0.554549)-1))-0.508655*(0.05)*(ln(1+exp(min((-(V(d1,g1)+3.27917))/(0.05),200)))+max((-(V(d1,g1)+3.27917))/(0.05)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00455294
+Cgd gdi 0 2.19638e-09
+Fgd d1 g1 Vgd 1
+Rleak D S {3.03039e+07*exp(-7538.72*(1/298.15-1/(TJ+273.15)))}
+Dbj S D SiR166DP_bdj
+.model SiR166DP_bdj D(IS=1e-30 CJO=2.32088e-09 VJ=0.349548 M=0.510897)
+Db S dbs SiR166DP_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 7.50448e-09
+Vcq qc 0 0
+Brr S D I=1.72581*I(Vcq)
+.model SiR166DP_bd D(IS=2.02581e-12 N=0.993337 TT=0)
+Dbv S D SiR166DP_bdv
+.model SiR166DP_bdv D(IS=1e-30 N=10 BV=30.2619 IBV=0.00025 NBV=1)
+.ends SiR166DP
+
+* SiR402DP: N-channel MOSFET, Vishay
+* Fitted to 20 table values and 16 curves of its datasheet (curves: median 4 %, worst 12 % RMS)
+.subckt SiR402DP D G S params: TJ=25
+Rrg G g1 1.2
+Rd D d1 {0.0028623*(1+0.00724558*(TJ-25)+9.83321e-06*(TJ-25)*(TJ-25))}
+Rs s1 S 0.00105135
+Bcho cho 0 V=(0.000585146*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.72262+0.00169781*(TJ-25)+0.010664*abs(V(d1,s1)))/(0.000585146*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.72262+0.00169781*(TJ-25)+0.010664*abs(V(d1,s1)))/(0.000585146*(TJ+273.15))-200,0))
+Bch d1 s1 I=271.356*pow((TJ+273.15)/298.15,0.218595)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),1.33862),-0.747039))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),1.33862),-0.747039)/(1+0.0907067*max(V(cho),0))
+Cgs g1 s1 1.59912e-09
+Bgi giq 0 V=(0.174461)*(ln(1+exp(min((V(g1,s1)-2.72262)/(0.174461),200)))+max((V(g1,s1)-2.72262)/(0.174461)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.397047*(min(V(d1,g1),0)+1.04755*(pow(1+max(V(d1,g1),0)/0.609652,0.581979)-1))-0.602953*(0.229623)*(ln(1+exp(min((-(V(d1,g1)+5.5792))/(0.229623),200)))+max((-(V(d1,g1)+5.5792))/(0.229623)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00730185
+Cgd gdi 0 1.36952e-09
+Fgd d1 g1 Vgd 1
+Rleak D S {3.0486e+07*exp(-5215.01*(1/298.15-1/(TJ+273.15)))}
+Dbj S D SiR402DP_bdj
+.model SiR402DP_bdj D(IS=1e-30 CJO=9.66764e-10 VJ=0.58224 M=0.46557)
+Db S dbs SiR402DP_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 6.28079e-09
+Vcq qc 0 0
+Brr S D I=2.10782*I(Vcq)
+.model SiR402DP_bd D(IS={5.93628e-09*exp(((TJ+273.15)/298.15-1)*1.13233/(1.43464*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.09112)} N={1.43464*(TJ+273.15)/300.15} RS={0.000959178*(1+0.00281236*(TJ-25))} TT=0)
+Dbv S D SiR402DP_bdv
+.model SiR402DP_bdv D(IS=1e-30 N=10 RS=0.000959178 BV=30.2619 IBV=0.00025 NBV=1)
+.ends SiR402DP
+
+* SiR416DP: N-channel MOSFET, Vishay
+* Fitted to 20 table values and 13 curves of its datasheet (curves: median 4 %, worst 10 % RMS)
+.subckt SiR416DP D G S params: TJ=25
+Rrg G g1 1.1
+Rd D d1 {0.00238721*(1+0.00775111*(TJ-25)+1.30509e-05*(TJ-25)*(TJ-25))}
+Rs s1 S 9.73959e-05
+Bcho cho 0 V=(0.000598337*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.21685+0.00114461*(TJ-25)+0*abs(V(d1,s1)))/(0.000598337*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.21685+0.00114461*(TJ-25)+0*abs(V(d1,s1)))/(0.000598337*(TJ+273.15))-200,0))
+Bch d1 s1 I=740.115*pow((TJ+273.15)/298.15,1)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)/(1+0.331728*max(V(cho),0))
+Cgs g1 s1 3.13617e-09
+Bgi giq 0 V=(0.178394)*(ln(1+exp(min((V(g1,s1)-2.21685)/(0.178394),200)))+max((V(g1,s1)-2.21685)/(0.178394)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0333166
+Cgi gii 0 3.00151e-10
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.21507*(min(V(d1,g1),0)+1.61398*(pow(1+max(V(d1,g1),0)/1.1122,0.689107)-1))-0.78493*(2.33144)*(ln(1+exp(min((-(V(d1,g1)+1.83752))/(2.33144),200)))+max((-(V(d1,g1)+1.83752))/(2.33144)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00437556
+Cgd gdi 0 2.28542e-09
+Fgd d1 g1 Vgd 1
+Rleak D S {4.04125e+07*exp(-7538.1*(1/298.15-1/(TJ+273.15)))}
+Dbj S D SiR416DP_bdj
+.model SiR416DP_bdj D(IS=1e-30 CJO=2.73756e-09 VJ=0.600161 M=0.631748)
+Db S dbs SiR416DP_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 7.83613e-09
+Vcq qc 0 0
+Brr S D I=2.09439*I(Vcq)
+.model SiR416DP_bd D(IS={1.79298e-11*exp(((TJ+273.15)/298.15-1)*1.07476/(1.04512*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.87049)} N={1.04512*(TJ+273.15)/300.15} RS={0.00159634*(1+0.000934054*(TJ-25))} TT=0)
+Dbv S D SiR416DP_bdv
+.model SiR416DP_bdv D(IS=1e-30 N=10 RS=0.00159634 BV=40.2978 IBV=0.001 NBV=1)
+.ends SiR416DP
+
+* SiR466DP: N-channel MOSFET, Vishay
+* Fitted to 20 table values and 15 curves of its datasheet (curves: median 4 %, worst 11 % RMS)
+.subckt SiR466DP D G S params: TJ=25
+Rrg G g1 0.8
+Vd D d1 0
+Vs s1 S 0
+Bcho cho 0 V=(0.000586488*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.3486+0.002235*(TJ-25)+0.00340093*abs(V(d1,s1)))/(0.000586488*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.3486+0.002235*(TJ-25)+0.00340093*abs(V(d1,s1)))/(0.000586488*(TJ+273.15))-200,0))
+Bch d1 s1 I=268.133*pow((TJ+273.15)/298.15,-1.26299)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),1.20802),-0.827801))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),1.20802),-0.827801)/(1+0.644151*max(V(cho),0))
+Cgs g1 s1 2.50762e-09
+Bgi giq 0 V=(0.174862)*(ln(1+exp(min((V(g1,s1)-2.3486)/(0.174862),200)))+max((V(g1,s1)-2.3486)/(0.174862)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.392125*(min(V(d1,g1),0)+1.80428*(pow(1+max(V(d1,g1),0)/1.1537,0.639425)-1))-0.607875*(1.60437)*(ln(1+exp(min((-(V(d1,g1)+0.283064))/(1.60437),200)))+max((-(V(d1,g1)+0.283064))/(1.60437)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00739783
+Cgd gdi 0 1.35175e-09
+Fgd d1 g1 Vgd 1
+Rleak D S {3.03048e+07*exp(-7538.43*(1/298.15-1/(TJ+273.15)))}
+Dbj S D SiR466DP_bdj
+.model SiR466DP_bdj D(IS=1e-30 CJO=1.93635e-09 VJ=0.572594 M=0.53055)
+Db S dbs SiR466DP_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 7.15833e-09
+Vcq qc 0 0
+Brr S D I=2.0432*I(Vcq)
+.model SiR466DP_bd D(IS={2.82197e-11*exp(((TJ+273.15)/298.15-1)*1.09635/(1.1105*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.70147)} N={1.1105*(TJ+273.15)/300.15} RS={0.00318733*(1+-0.004*(TJ-25))} TT=0)
+Dbv S D SiR466DP_bdv
+.model SiR466DP_bdv D(IS=1e-30 N=10 RS=0.00318733 BV=30.2619 IBV=0.00025 NBV=1)
+.ends SiR466DP
+
+* SiR470DP: N-channel MOSFET, Vishay
+* Fitted to 20 table values and 14 curves of its datasheet (curves: median 9 %, worst 24 % RMS)
+.subckt SiR470DP D G S params: TJ=25
+Rrg G g1 1
+Rd D d1 0.00192162
+Vs s1 S 0
+Bcho cho 0 V=(0.000594897*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.98619+0.00126437*(TJ-25)+0.0118553*abs(V(d1,s1)))/(0.000594897*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.98619+0.00126437*(TJ-25)+0.0118553*abs(V(d1,s1)))/(0.000594897*(TJ+273.15))-200,0))
+Bch d1 s1 I=3160.96*pow((TJ+273.15)/298.15,1)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),1),-1))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),1),-1)
+Cgs g1 s1 5.0028e-09
+Bgi giq 0 V=(0.177369)*(ln(1+exp(min((V(g1,s1)-2.98619)/(0.177369),200)))+max((V(g1,s1)-2.98619)/(0.177369)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.00242257
+Cgi gii 0 4.12785e-09
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.781665*(min(V(d1,g1),0)+2.17337*(pow(1+max(V(d1,g1),0)/1.2703,0.584483)-1))-0.218335*(0.05)*(ln(1+exp(min((-(V(d1,g1)+-1.87473))/(0.05),200)))+max((-(V(d1,g1)+-1.87473))/(0.05)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00744235
+Cgd gdi 0 1.34366e-09
+Fgd d1 g1 Vgd 1
+Rleak D S {4.04068e+07*exp(-7538.2*(1/298.15-1/(TJ+273.15)))}
+Bhi S dh I=56.7638*(sinh(max(min(V(S,dh)/(0.0258649*1.09724*(TJ+273.15)/300.15),10),-10))+11013.2*(V(S,dh)/(0.0258649*1.09724*(TJ+273.15)/300.15)-max(min(V(S,dh)/(0.0258649*1.09724*(TJ+273.15)/300.15),10),-10)))
+Dbj S D SiR470DP_bdj
+.model SiR470DP_bdj D(IS=1e-30 CJO=4.53556e-09 VJ=0.644454 M=0.703344)
+Db dh dbs SiR470DP_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 6.58049e-09
+Vcq qc 0 0
+Brr S D I=4.14619*I(Vcq)
+.model SiR470DP_bd D(IS={4.21197e-11*exp(((TJ+273.15)/298.15-1)*1.1117/(1.09724*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.73413)} N={1.09724*(TJ+273.15)/300.15} RS={0.000427492*(1+-0.000204822*(TJ-25))} TT=0)
+Dbv S D SiR470DP_bdv
+.model SiR470DP_bdv D(IS=1e-30 N=10 RS=0.000427492 BV=40.2619 IBV=0.00025 NBV=1)
+.ends SiR470DP
+
+* SiR800DP: N-channel MOSFET, Vishay
+* Fitted to 21 table values and 9 curves of its datasheet (curves: median 6 %, worst 9 % RMS)
+.subckt SiR800DP D G S params: TJ=25
+Rrg G g1 1.2
+Vd D d1 0
+Rs s1 S 0.00154638
+Bcho cho 0 V=(0.000462389*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-1.43602+0.000966461*(TJ-25)+0*abs(V(d1,s1)))/(0.000462389*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-1.43602+0.000966461*(TJ-25)+0*abs(V(d1,s1)))/(0.000462389*(TJ+273.15))-200,0))
+Bch d1 s1 I=933.146*pow((TJ+273.15)/298.15,0.0297366)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)/(1+0.196306*max(V(cho),0))
+Cgs g1 s1 4.32489e-09
+Bgi giq 0 V=(0.137861)*(ln(1+exp(min((V(g1,s1)-1.43602)/(0.137861),200)))+max((V(g1,s1)-1.43602)/(0.137861)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.00263811
+Cgi gii 0 3.79059e-09
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.760513*V(d1,g1)-0.239487*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0150919
+Cgd gdi 0 6.62607e-10
+Fgd d1 g1 Vgd 1
+Rleak D S {2.03749e+07*exp(-7531.07*(1/298.15-1/(TJ+273.15)))}
+Bhi S dh I=10.2195*(sinh(max(min(V(S,dh)/(0.0258649*1.05808*(TJ+273.15)/300.15),10),-10))+11013.2*(V(S,dh)/(0.0258649*1.05808*(TJ+273.15)/300.15)-max(min(V(S,dh)/(0.0258649*1.05808*(TJ+273.15)/300.15),10),-10)))
+Dbj S D SiR800DP_bdj
+.model SiR800DP_bdj D(IS=1e-30 CJO=5.46079e-10 VJ=1 M=0)
+Db dh dbs SiR800DP_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 1.01724e-08
+Vcq qc 0 0
+Brr S D I=1.07585*I(Vcq)
+.model SiR800DP_bd D(IS={4.51154e-10*exp(((TJ+273.15)/298.15-1)*0.926016/(1.05808*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.83534)} N={1.05808*(TJ+273.15)/300.15} RS={0.000823727*(1+-0.004*(TJ-25))} TT=0)
+Dbv S D SiR800DP_bdv
+.model SiR800DP_bdv D(IS=1e-30 N=10 RS=0.000823727 BV=20.2619 IBV=0.00025 NBV=1)
+.ends SiR800DP
+
+* SiR802DP: N-channel MOSFET, Vishay
+* Fitted to 21 table values and 9 curves of its datasheet (curves: median 5 %, worst 8 % RMS)
+.subckt SiR802DP D G S params: TJ=25
+Rrg G g1 0.75
+Rd D d1 0.0028604
+Vs s1 S 0
+Bcho cho 0 V=(0.000429401*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-1.59689+0.00117816*(TJ-25)+0.0105063*abs(V(d1,s1)))/(0.000429401*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-1.59689+0.00117816*(TJ-25)+0.0105063*abs(V(d1,s1)))/(0.000429401*(TJ+273.15))-200,0))
+Bch d1 s1 I=459.964*pow((TJ+273.15)/298.15,-0.0482985)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(6.2179*(sqrt(1+0.321652*max(V(cho),0))-1)+1e-09),1e9),1.92252),-0.520151))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(6.2179*(sqrt(1+0.321652*max(V(cho),0))-1)+1e-09),1e9),1.92252),-0.520151)/(1+0.452535*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(6.2179*(sqrt(1+0.321652*max(V(cho),0))-1)+1e-09),1e9),1.92252),-0.520151)/6.2179)
+Cgs g1 s1 1.55248e-09
+Bgi giq 0 V=(0.128026)*(ln(1+exp(min((V(g1,s1)-1.59689)/(0.128026),200)))+max((V(g1,s1)-1.59689)/(0.128026)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.00706485
+Cgi gii 0 1.41546e-09
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.804484*V(d1,g1)-0.195516*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0383832
+Cgd gdi 0 2.60531e-10
+Fgd d1 g1 Vgd 1
+Rleak D S {2.02326e+07*exp(-7536.49*(1/298.15-1/(TJ+273.15)))}
+Bhi S dh I=5.23702*(sinh(max(min(V(S,dh)/(0.0258649*1.01433*(TJ+273.15)/300.15),10),-10))+11013.2*(V(S,dh)/(0.0258649*1.01433*(TJ+273.15)/300.15)-max(min(V(S,dh)/(0.0258649*1.01433*(TJ+273.15)/300.15),10),-10)))
+Dbj S D SiR802DP_bdj
+.model SiR802DP_bdj D(IS=1e-30 CJO=2.50407e-10 VJ=1 M=0)
+Db dh dbs SiR802DP_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 6.03315e-09
+Vcq qc 0 0
+Brr S D I=1.64058*I(Vcq)
+.model SiR802DP_bd D(IS={2.42965e-11*exp(((TJ+273.15)/298.15-1)*1.00511/(1.01433*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.95761)} N={1.01433*(TJ+273.15)/300.15} RS={0.00126218*(1+-0.002782*(TJ-25))} TT=0)
+Dbv S D SiR802DP_bdv
+.model SiR802DP_bdv D(IS=1e-30 N=10 RS=0.00126218 BV=20.2619 IBV=0.00025 NBV=1)
+.ends SiR802DP
+
+* SiR818DP: N-channel MOSFET, Vishay
+* Fitted to 20 table values and 8 curves of its datasheet (curves: median 2 %, worst 8 % RMS)
+.subckt SiR818DP D G S params: TJ=25
+Rrg G g1 0.45
+Rd D d1 0.00184641
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-1.89223+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-1.89223+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=368.35*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 3.34324e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-1.89223)/(0.0513851),200)))+max((V(g1,s1)-1.89223)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.01347
+Cgi gii 0 7.42388e-10
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=1*(min(V(d1,g1),0)+1.12655*(pow(1+max(V(d1,g1),0)/0.562717,0.499506)-1))-6.54282e-10*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00654282
+Cgd gdi 0 1.52839e-09
+Fgd d1 g1 Vgd 1
+Rleak D S {3.03034e+07*exp(-7538.65*(1/298.15-1/(TJ+273.15)))}
+Bhi S dh I=17.7579*(sinh(max(min(V(S,dh)/(0.0258649*1.03014*(TJ+273.15)/300.15),10),-10))+11013.2*(V(S,dh)/(0.0258649*1.03014*(TJ+273.15)/300.15)-max(min(V(S,dh)/(0.0258649*1.03014*(TJ+273.15)/300.15),10),-10)))
+Dbj S D SiR818DP_bdj
+.model SiR818DP_bdj D(IS=1e-30 CJO=2.26085e-09 VJ=0.712425 M=0.543871)
+Db dh dbs SiR818DP_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 7.60767e-09
+Vcq qc 0 0
+Brr S D I=1.9446*I(Vcq)
+.model SiR818DP_bd D(IS={1.36137e-11*exp(((TJ+273.15)/298.15-1)*1.08354/(1.03014*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.91223)} N={1.03014*(TJ+273.15)/300.15} RS={0.00112895*(1+0.00200324*(TJ-25))} TT=0)
+Dbv S D SiR818DP_bdv
+.model SiR818DP_bdv D(IS=1e-30 N=10 RS=0.00112895 BV=30.2619 IBV=0.00025 NBV=1)
+.ends SiR818DP
+
+* SiR820DP: N-channel MOSFET, Vishay
+* Fitted to 20 table values and 10 curves of its datasheet (curves: median 4 %, worst 34 % RMS)
+.subckt SiR820DP D G S params: TJ=25
+Rrg G g1 0.65
+Rd D d1 0.00346785
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.59632+0.05*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.59632+0.05*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=416.109*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.372803*(sqrt(1+5.36476*max(V(cho),0))-1)+1e-09),1e9),1.08233),-0.923934))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(0.372803*(sqrt(1+5.36476*max(V(cho),0))-1)+1e-09),1e9),1.08233),-0.923934)/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.372803*(sqrt(1+5.36476*max(V(cho),0))-1)+1e-09),1e9),1.08233),-0.923934)/0.372803)
+Cgs g1 s1 2.37589e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-2.59632)/(0.0513851),200)))+max((V(g1,s1)-2.59632)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.00444245
+Cgi gii 0 2.25101e-09
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.466066*(min(V(d1,g1),0)+17.335*(pow(1+max(V(d1,g1),0)/8.71102,0.502511)-1))-0.533934*(0.05)*(ln(1+exp(min((-(V(d1,g1)+10))/(0.05),200)))+max((-(V(d1,g1)+10))/(0.05)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0116778
+Cgd gdi 0 8.56325e-10
+Fgd d1 g1 Vgd 1
+Rleak D S {3.03033e+07*exp(-7538.73*(1/298.15-1/(TJ+273.15)))}
+Bhi S dh I=27.7292*(sinh(max(min(V(S,dh)/(0.0258649*1.03826*(TJ+273.15)/300.15),10),-10))+11013.2*(V(S,dh)/(0.0258649*1.03826*(TJ+273.15)/300.15)-max(min(V(S,dh)/(0.0258649*1.03826*(TJ+273.15)/300.15),10),-10)))
+Dbj S D SiR820DP_bdj
+.model SiR820DP_bdj D(IS=1e-30 CJO=1.28845e-09 VJ=1.26729 M=0.975243)
+Db dh dbs SiR820DP_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 4.91161e-09
+Vcq qc 0 0
+Brr S D I=1.17508*I(Vcq)
+.model SiR820DP_bd D(IS={8.06177e-12*exp(((TJ+273.15)/298.15-1)*1.09693/(1.03826*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.88945)} N={1.03826*(TJ+273.15)/300.15} RS={0.00169533*(1+0.000226535*(TJ-25))} TT=0)
+Dbv S D SiR820DP_bdv
+.model SiR820DP_bdv D(IS=1e-30 N=10 RS=0.00169533 BV=30.2619 IBV=0.00025 NBV=1)
+.ends SiR820DP
+
+* SiR862DP: N-channel MOSFET, Vishay
+* Fitted to 20 table values and 13 curves of its datasheet (curves: median 3 %, worst 23 % RMS)
+.subckt SiR862DP D G S params: TJ=25
+Rrg G g1 1.1
+Rd D d1 {0.000831909*(1+0.0115*(TJ-25)+1.47087e-05*(TJ-25)*(TJ-25))}
+Rs s1 S 0.00125089
+Bcho cho 0 V=(0.000659493*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.37497+0.000958048*(TJ-25)+0*abs(V(d1,s1)))/(0.000659493*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.37497+0.000958048*(TJ-25)+0*abs(V(d1,s1)))/(0.000659493*(TJ+273.15))-200,0))
+Bch d1 s1 I=645.035*pow((TJ+273.15)/298.15,0.940697)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 3.4343e-09
+Bgi giq 0 V=(0.196628)*(ln(1+exp(min((V(g1,s1)-2.37497)/(0.196628),200)))+max((V(g1,s1)-2.37497)/(0.196628)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.00550851
+Cgi gii 0 1.81537e-09
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.883389*(min(V(d1,g1),0)+1.95255*(pow(1+max(V(d1,g1),0)/1.34736,0.690051)-1))-0.116611*(0.241959)*(ln(1+exp(min((-(V(d1,g1)+-2))/(0.241959),200)))+max((-(V(d1,g1)+-2))/(0.241959)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0133139
+Cgd gdi 0 7.51096e-10
+Fgd d1 g1 Vgd 1
+Rleak D S {2.52629e+07*exp(-7538*(1/298.15-1/(TJ+273.15)))}
+Bhi S dh I=26.5473*(sinh(max(min(V(S,dh)/(0.0258649*1.00999*(TJ+273.15)/300.15),10),-10))+11013.2*(V(S,dh)/(0.0258649*1.00999*(TJ+273.15)/300.15)-max(min(V(S,dh)/(0.0258649*1.00999*(TJ+273.15)/300.15),10),-10)))
+Dbj S D SiR862DP_bdj
+.model SiR862DP_bdj D(IS=1e-30 CJO=2.82175e-09 VJ=0.513232 M=0.54194)
+Db dh dbs SiR862DP_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 9.20666e-09
+Vcq qc 0 0
+Brr S D I=1.49887*I(Vcq)
+.model SiR862DP_bd D(IS={5.84176e-12*exp(((TJ+273.15)/298.15-1)*1.12492/(1.00999*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.97033)} N={1.00999*(TJ+273.15)/300.15} RS={0.000484265*(1+0.000760469*(TJ-25))} TT=0)
+Dbv S D SiR862DP_bdv
+.model SiR862DP_bdv D(IS=1e-30 N=10 RS=0.000484265 BV=25.2619 IBV=0.00025 NBV=1)
+.ends SiR862DP
+
+* SiR870ADP: N-channel MOSFET, Vishay
+* Fitted to 22 table values and 13 curves of its datasheet (curves: median 4 %, worst 13 % RMS)
+.subckt SiR870ADP D G S params: TJ=25
+Rrg G g1 1
+Rd D d1 0.000896446
+Rs s1 S 0.00348657
+Bcho cho 0 V=(0.000657897*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-3.14984+0.00170043*(TJ-25)+0*abs(V(d1,s1)))/(0.000657897*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-3.14984+0.00170043*(TJ-25)+0*abs(V(d1,s1)))/(0.000657897*(TJ+273.15))-200,0))
+Bch d1 s1 I=322.451*pow((TJ+273.15)/298.15,0.449348)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)/(1+0.216885*max(V(cho),0))
+Cgs g1 s1 2.78644e-09
+Bgi giq 0 V=(0.196152)*(ln(1+exp(min((V(g1,s1)-3.14984)/(0.196152),200)))+max((V(g1,s1)-3.14984)/(0.196152)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.048726
+Cgi gii 0 2.05229e-10
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.379083*(min(V(d1,g1),0)+15.9267*(pow(1+max(V(d1,g1),0)/2.60003,0.163249)-1))-0.620917*(0.122202)*(ln(1+exp(min((-(V(d1,g1)+3.78772))/(0.122202),200)))+max((-(V(d1,g1)+3.78772))/(0.122202)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00461988
+Cgd gdi 0 2.16456e-09
+Fgd d1 g1 Vgd 1
+Rleak D S {1.0101e+08*exp(-7538.82*(1/298.15-1/(TJ+273.15)))}
+Dbj S D SiR870ADP_bdj
+.model SiR870ADP_bdj D(IS=1e-30 CJO=3.04997e-09 VJ=5.28302 M=0.654852)
+Db S dbs SiR870ADP_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 1.42214e-08
+Vcq qc 0 0
+Brr S D I=1.92632*I(Vcq)
+.model SiR870ADP_bd D(IS={1.55019e-12*exp(((TJ+273.15)/298.15-1)*1.11498/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3)} N={1*(TJ+273.15)/300.15} RS={1e-07*(1+-0.004*(TJ-25))} TT=0)
+Dbv S D SiR870ADP_bdv
+.model SiR870ADP_bdv D(IS=1e-30 N=10 RS=1e-07 BV=100.262 IBV=0.00025 NBV=1)
+.ends SiR870ADP

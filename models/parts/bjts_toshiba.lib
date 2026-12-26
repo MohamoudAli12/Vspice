@@ -1,0 +1,1620 @@
+* Vspice's built-in models of real parts: Toshiba bipolar transistors.
+* Each is fitted by Vspice to the values and curves of the manufacturer's datasheet.
+* Runs on ngspice, Xyce and VACASK. TJ = junction temperature in °C (default 25): X1 d g s NAME TJ=100.
+* Leave the simulator's temperature at 27 °C.
+*SRC=2SA1201;2SA1201;BJTs PNP;Si;  120V  0.800A   PNP BJT, Toshiba
+*SRC=2SA1213;2SA1213;BJTs PNP;Si;  50V  2A   PNP BJT, Toshiba
+*SRC=2SA1241;2SA1241;BJTs PNP;Si;  50V  2A   PNP BJT, Toshiba
+*SRC=2SA1943;2SA1943;BJTs PNP;Si;  230V  15A   PNP BJT, Toshiba
+*SRC=2SA1943N;2SA1943N;BJTs PNP;Si;  230V  15A   PNP BJT, Toshiba
+*SRC=2SA2056;2SA2056;BJTs PNP;Si;  50V   PNP BJT, Toshiba
+*SRC=2SA2069;2SA2069;BJTs PNP;Si;  20V   PNP BJT, Toshiba
+*SRC=2SA2070;2SA2070;BJTs PNP;Si;  50V   PNP BJT, Toshiba
+*SRC=2SA2097;2SA2097;BJTs PNP;Si;  50V   PNP BJT, Toshiba
+*SRC=2SA2142;2SA2142;BJTs PNP;Si;  600V   PNP BJT, Toshiba
+*SRC=2SA2206;2SA2206;BJTs PNP;Si;  80V  2A   PNP BJT, Toshiba
+*SRC=2SC2873;2SC2873;BJTs NPN;Si;  50V  2A   NPN BJT, Toshiba
+*SRC=2SC2881;2SC2881;BJTs NPN;Si;  120V  0.800A   NPN BJT, Toshiba
+*SRC=2SC3303;2SC3303;BJTs NPN;Si;  80V   NPN BJT, Toshiba
+*SRC=2SC5198;2SC5198;BJTs NPN;Si;  140V  10A   NPN BJT, Toshiba
+*SRC=2SC5200;2SC5200;BJTs NPN;Si;  230V  15A   NPN BJT, Toshiba
+*SRC=2SC5200N;2SC5200N;BJTs NPN;Si;  230V  15A   NPN BJT, Toshiba
+*SRC=2SC5354;2SC5354;BJTs NPN;Si;  800V   NPN BJT, Toshiba
+*SRC=2SC5548A;2SC5548A;BJTs NPN;Si;  400V   NPN BJT, Toshiba
+*SRC=2SC5692;2SC5692;BJTs NPN;Si;  50V   NPN BJT, Toshiba
+*SRC=2SC5703;2SC5703;BJTs NPN;Si;  50V   NPN BJT, Toshiba
+*SRC=2SC5712;2SC5712;BJTs NPN;Si;  50V   NPN BJT, Toshiba
+*SRC=2SC5784;2SC5784;BJTs NPN;Si;  20V   NPN BJT, Toshiba
+*SRC=2SC5819;2SC5819;BJTs NPN;Si;  20V   NPN BJT, Toshiba
+*SRC=2SC5886A;2SC5886A;BJTs NPN;Si;  50V   NPN BJT, Toshiba
+*SRC=2SC5976;2SC5976;BJTs NPN;Si;  30V   NPN BJT, Toshiba
+*SRC=2SC6033;2SC6033;BJTs NPN;Si;  50V   NPN BJT, Toshiba
+*SRC=2SC6061;2SC6061;BJTs NPN;Si;  120V  1A   NPN BJT, Toshiba
+*SRC=2SC6076;2SC6076;BJTs NPN;Si;  80V  3A   NPN BJT, Toshiba
+*SRC=2SC6124;2SC6124;BJTs NPN;Si;  80V  2A   NPN BJT, Toshiba
+*SRC=2SC6126;2SC6126;BJTs NPN;Si;  50V   NPN BJT, Toshiba
+*SRC=2SC6127;2SC6127;BJTs NPN;Si;  800V  0.050A   NPN BJT, Toshiba
+*SRC=2SC6142;2SC6142;BJTs NPN;Si;  375V   NPN BJT, Toshiba
+*SRC=TMBT3904;TMBT3904;BJTs NPN;Si;  50V  0.200A   NPN BJT, Toshiba
+*SRC=TMBT3906;TMBT3906;BJTs PNP;Si;  50V  0.200A   PNP BJT, Toshiba
+*SRC=TTA003;TTA003;BJTs PNP;Si;  80V  3A   PNP BJT, Toshiba
+*SRC=TTA004B;TTA004B;BJTs PNP;Si;  160V  1.5A   PNP BJT, Toshiba
+*SRC=TTA005;TTA005;BJTs PNP;Si;  50V  5A   PNP BJT, Toshiba
+*SRC=TTA006B;TTA006B;BJTs PNP;Si;  230V  1A   PNP BJT, Toshiba
+*SRC=TTA007;TTA007;BJTs PNP;Si;  50V   PNP BJT, Toshiba
+*SRC=TTA008B;TTA008B;BJTs PNP;Si;  80V  2A   PNP BJT, Toshiba
+*SRC=TTB002;TTB002;BJTs PNP;Si;  60V  3A   PNP BJT, Toshiba
+*SRC=TTB1020B;TTB1020B;BJTs PNP;Si;  100V  7A   PNP BJT, Toshiba
+*SRC=TTC0001;TTC0001;BJTs NPN;Si;  160V  18A   NPN BJT, Toshiba
+*SRC=TTC004B;TTC004B;BJTs NPN;Si;  160V  1.5A   NPN BJT, Toshiba
+*SRC=TTC005;TTC005;BJTs NPN;Si;  285V  1A   NPN BJT, Toshiba
+*SRC=TTC007;TTC007;BJTs NPN;Si;  50V   NPN BJT, Toshiba
+*SRC=TTC008;TTC008;BJTs NPN;Si;  285V  1.5A   NPN BJT, Toshiba
+*SRC=TTC011B;TTC011B;BJTs NPN;Si;  230V  1A   NPN BJT, Toshiba
+*SRC=TTC014;TTC014;BJTs NPN;Si;  800V  1A   NPN BJT, Toshiba
+*SRC=TTC015B;TTC015B;BJTs NPN;Si;  80V  2A   NPN BJT, Toshiba
+*SRC=TTC4116FU;TTC4116FU;BJTs NPN;Si;  50V  0.150A   NPN BJT, Toshiba
+*SRC=TTC5200;TTC5200;BJTs NPN;Si;  230V  15A   NPN BJT, Toshiba
+*SRC=TTC5460B;TTC5460B;BJTs NPN;Si;  800V  0.050A   NPN BJT, Toshiba
+*SRC=TTD1409B;TTD1409B;BJTs NPN;Si;  400V  6A   NPN BJT, Toshiba
+*SRC=TTD1415B;TTD1415B;BJTs NPN;Si;  100V  7A   NPN BJT, Toshiba
+*SRC=TTD1509B;TTD1509B;BJTs NPN;Si;  80V  2A   NPN BJT, Toshiba
+
+* 2SA1201: PNP BJT, Toshiba
+* Fitted to 8 table values and 10 curves of its datasheet (curves: median 20 %, worst 43 % RMS)
+.subckt 2SA1201 C B E params: TJ=25
+Rrb B bi 8.91155
+Rrc C ci 1.97668
+Vre ei E 0
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SA1201_f
+.model 2SA1201_f D(IS={1.35252e-10*exp(((TJ+273.15)/298.15-1)*1.16172/(1.31197*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.28664)} N={1.31197*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SA1201_r
+.model 2SA1201_r D(IS={1.35252e-10*exp(((TJ+273.15)/298.15-1)*1.16172/(1.31197*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.28664)} N={1.31197*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bq q 0 V=max(1-V(jr)/19.1122,0.05)
+Bct ei ci I=(I(Vsf)-I(Vsr))*V(q)
+Bbe ei bi I=I(Vsf)*0.00812392-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*0.001
+Rcb ci bi 1.2e+09
+Dbve ei bi 2SA1201_bev
+.model 2SA1201_bev D(IS=1e-30 N=1 BV=5 IBV=0.001 NBV=1)
+Dbc ci bi 2SA1201_bc
+.model 2SA1201_bc D(IS=1e-30 CJO=3e-11 VJ=1 M=0)
+Dbvc ci bi 2SA1201_bcv
+.model 2SA1201_bcv D(IS=1e-30 N=1 BV=120 IBV=8.12392e-05 NBV=1)
+Dbqf ei bi 2SA1201_qf
+.model 2SA1201_qf D(IS={1.35252e-13*exp(((TJ+273.15)/298.15-1)*1.16172/(1.31197*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.28664)} N={1.31197*(TJ+273.15)/300.15} CJO=1e-18 TT=1.51265e-06)
+.ends 2SA1201
+
+* 2SA1213: PNP BJT, Toshiba
+* Fitted to 9 table values and 6 curves of its datasheet (curves: median 20 %, worst 44 % RMS)
+.subckt 2SA1213 C B E params: TJ=25
+Rrb B bi 3.39218
+Rrc C ci {0.103245*(1+0.00117364*(TJ-25))}
+Vre ei E 0
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SA1213_f
+.model 2SA1213_f D(IS={2.58917e-09*exp(((TJ+273.15)/298.15-1)*0.699132/(1.15824*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.59015)} N={1.15824*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SA1213_r
+.model 2SA1213_r D(IS={2.58917e-09*exp(((TJ+273.15)/298.15-1)*0.699132/(1.15824*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.59015)} N={1.15824*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*29.8077,0.5))
+Bct ei ci I=(I(Vsf)-I(Vsr))*V(q)
+Bbe ei bi I=I(Vsf)*0.0013865-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*0.0165063
+Rcb ci bi 5e+08
+Dbc ci bi 2SA1213_bc
+.model 2SA1213_bc D(IS=1e-30 CJO=4e-11 VJ=1 M=0)
+Dbvc ci bi 2SA1213_bcv
+.model 2SA1213_bcv D(IS=1e-30 N=1 BV=50 IBV=1.3865e-05 NBV=1)
+Dbqf ei bi 2SA1213_qf
+.model 2SA1213_qf D(IS={2.58917e-12*exp(((TJ+273.15)/298.15-1)*0.699132/(1.15824*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.59015)} N={1.15824*(TJ+273.15)/300.15} CJO=1e-18 TT=1.5593e-07)
+.ends 2SA1213
+
+* 2SA1241: PNP BJT, Toshiba
+* Fitted to 11 table values and 6 curves of its datasheet (curves: median 9 %, worst 23 % RMS)
+.subckt 2SA1241 C B E params: TJ=25
+Rrb B bi 1e-05
+Vrc C ci 0
+Rre ei E 0.0362037
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SA1241_f
+.model 2SA1241_f D(IS={9.545e-08*exp(((TJ+273.15)/298.15-1)*1.14337/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SA1241_r
+.model 2SA1241_r D(IS={9.545e-08*exp(((TJ+273.15)/298.15-1)*1.14337/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*4.70212,0.5))
+Bct ei ci I=(I(Vsf)-I(Vsr))*V(q)
+Bbe ei bi I=I(Vsf)*0.0040834-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*100
+Rcb ci bi 5e+07
+Dbc ci bi 2SA1241_bc
+.model 2SA1241_bc D(IS=1e-30 CJO=4e-11 VJ=1 M=0)
+Dbvc ci bi 2SA1241_bcv
+.model 2SA1241_bcv D(IS=1e-30 N=1 BV=50 IBV=4.0834e-05 NBV=1)
+Dbqf ei bi 2SA1241_qf
+.model 2SA1241_qf D(IS={9.545e-11*exp(((TJ+273.15)/298.15-1)*1.14337/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} CJO=1e-18 TT=7.28315e-07)
+.ends 2SA1241
+
+* 2SA1943: PNP BJT, Toshiba
+* Fitted to 8 table values and 1 curves of its datasheet (curves: median 38 %, worst 38 % RMS)
+.subckt 2SA1943 C B E params: TJ=25
+Vrb B bi 0
+Rrc C ci {0.182749*(1+-0.004*(TJ-25))}
+Vre ei E 0
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SA1943_f
+.model 2SA1943_f D(IS=8.74699e-17 N=0.993337 TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SA1943_r
+.model 2SA1943_r D(IS=8.74699e-17 N=0.993337 TT=0)
+Vsr sr 0 0
+Bct ei ci I=(I(Vsf)-I(Vsr))
+Bbe ei bi I=I(Vsf)*0.0166565-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*0.0713153
+Rcb ci bi 4.6e+07
+Dbc ci bi 2SA1943_bc
+.model 2SA1943_bc D(IS=1e-30 CJO=3.6e-10 VJ=1 M=0)
+Dbvc ci bi 2SA1943_bcv
+.model 2SA1943_bcv D(IS=1e-30 N=1 BV=230 IBV=0.000832825 NBV=1)
+Dbqf ei bi 2SA1943_qf
+.model 2SA1943_qf D(IS=8.74699e-20 N=0.993337 CJO=1e-18 TT=5.23013e-06)
+.ends 2SA1943
+
+* 2SA1943N: PNP BJT, Toshiba
+* Fitted to 9 table values and 3 curves of its datasheet (curves: median 14 %, worst 20 % RMS)
+.subckt 2SA1943N C B E params: TJ=25
+Rrb B bi 0.623652
+Vrc C ci 0
+Vre ei E 0
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SA1943N_f
+.model 2SA1943N_f D(IS={1.52496e-06*exp(((TJ+273.15)/298.15-1)*1.01416/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SA1943N_r
+.model 2SA1943N_r D(IS={1.52496e-06*exp(((TJ+273.15)/298.15-1)*1.01416/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*2.47234,0.5))
+Bct ei ci I=(I(Vsf)-I(Vsr))*V(q)
+Bbe ei bi I=I(Vsf)*0.00442066-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*100
+Rcb ci bi 4.6e+07
+Dbc ci bi 2SA1943N_bc
+.model 2SA1943N_bc D(IS=1e-30 CJO=3.6e-10 VJ=1 M=0)
+Dbvc ci bi 2SA1943N_bcv
+.model 2SA1943N_bcv D(IS=1e-30 N=1 BV=230 IBV=0.000221033 NBV=1)
+Dbqf ei bi 2SA1943N_qf
+.model 2SA1943N_qf D(IS={1.52496e-09*exp(((TJ+273.15)/298.15-1)*1.01416/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} CJO=1e-18 TT=2.3612e-06)
+.ends 2SA1943N
+
+* 2SA2056: PNP BJT, Toshiba
+* Fitted to 7 table values and 8 curves of its datasheet (curves: median 4 %, worst 11 % RMS)
+.subckt 2SA2056 C B E params: TJ=25
+Rrb B bi 3.18892
+Rrc C ci {0.0106987*(1+-0.004*(TJ-25))}
+Rre ei E 0.00769485
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SA2056_f
+.model 2SA2056_f D(IS={8.00062e-12*exp(((TJ+273.15)/298.15-1)*1.18988/(1.13442*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.64452)} N={1.13442*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SA2056_r
+.model 2SA2056_r D(IS={8.00062e-12*exp(((TJ+273.15)/298.15-1)*1.18988/(1.13442*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.64452)} N={1.13442*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*9.89359,0.5))
+Bct ei ci I=(I(Vsf)-I(Vsr))*V(q)
+Bbe ei bi I=I(Vsf)*0.00164321
+Bbc ci bi I=I(Vsr)*0.0127908
+Rcb ci bi 5e+08
+Dbc ci bi 2SA2056_bc
+.model 2SA2056_bc D(IS=1e-30 CJO=2e-11 VJ=1 M=0)
+Dbvc ci bi 2SA2056_bcv
+.model 2SA2056_bcv D(IS=1e-30 N=1 BV=50 IBV=1.64321e-05 NBV=1)
+.ends 2SA2056
+
+* 2SA2069: PNP BJT, Toshiba
+* Fitted to 7 table values and 11 curves of its datasheet (curves: median 7 %, worst 12 % RMS)
+.subckt 2SA2069 C B E params: TJ=25
+Rrb B bi 1.68127
+Rrc C ci {0.083396*(1+0.00380443*(TJ-25))}
+Rre ei E 0.0627885
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SA2069_f
+.model 2SA2069_f D(IS={3.12739e-10*exp(((TJ+273.15)/298.15-1)*1.18841/(1.43502*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.09057)} N={1.43502*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SA2069_r
+.model 2SA2069_r D(IS={3.12739e-10*exp(((TJ+273.15)/298.15-1)*1.18841/(1.43502*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.09057)} N={1.43502*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*2.21753*pow(((TJ+273.15)/298.15),0.597695),0.736439))
+Bct ei ci I=(I(Vsf)-I(Vsr))*V(q)
+Bbe ei bi I=I(Vsf)*0.00314468*pow(((TJ+273.15)/298.15),-1.77444)
+Bbc ci bi I=I(Vsr)*0.00822281*pow(((TJ+273.15)/298.15),-1.77444)
+Rcb ci bi 2e+08
+Dbc ci bi 2SA2069_bc
+.model 2SA2069_bc D(IS=1e-30 CJO=1.2e-11 VJ=1 M=0)
+Dbvc ci bi 2SA2069_bcv
+.model 2SA2069_bcv D(IS=1e-30 N=1 BV=20 IBV=3.14468e-05 NBV=1)
+.ends 2SA2069
+
+* 2SA2070: PNP BJT, Toshiba
+* Fitted to 8 table values and 10 curves of its datasheet (curves: median 10 %, worst 21 % RMS)
+.subckt 2SA2070 C B E params: TJ=25
+Rrb B bi 5.4227
+Vrc C ci 0
+Rre ei E 0.168561
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SA2070_f
+.model 2SA2070_f D(IS={2.05105e-14*exp(((TJ+273.15)/298.15-1)*1.12085/(0.95*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.15789)} N={0.95*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SA2070_r
+.model 2SA2070_r D(IS={2.05105e-14*exp(((TJ+273.15)/298.15-1)*1.12085/(0.95*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.15789)} N={0.95*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SA2070_l
+.model 2SA2070_l D(IS={5.42718e-24*exp(((TJ+273.15)/298.15-1)*1.12085/(4*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,0.75)} N={4*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*0.0165201*pow(((TJ+273.15)/298.15),-8),0.3))
+Bct ei ci I=(I(Vsf)-I(Vsr))*V(q)
+Bbe ei bi I=(I(Vsf)*0.00279551+I(Vsl))*pow(((TJ+273.15)/298.15),-1.67567)
+Bbc ci bi I=I(Vsr)*12.5224*pow(((TJ+273.15)/298.15),-1.67567)
+Rcb ci bi 5e+08
+Dbc ci bi 2SA2070_bc
+.model 2SA2070_bc D(IS=1e-30 CJO=8e-12 VJ=1 M=0)
+Dbvc ci bi 2SA2070_bcv
+.model 2SA2070_bcv D(IS=1e-30 N=1 BV=50 IBV=2.79551e-05 NBV=1)
+.ends 2SA2070
+
+* 2SA2097: PNP BJT, Toshiba
+* Fitted to 6 table values and 9 curves of its datasheet (curves: median 12 %, worst 36 % RMS)
+.subckt 2SA2097 C B E params: TJ=25
+Rrb B bi 1e-05
+Rrc C ci {0.0022304*(1+0.0115*(TJ-25))}
+Rre ei E 0.0730256
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SA2097_f
+.model 2SA2097_f D(IS={1.21906e-12*exp(((TJ+273.15)/298.15-1)*1.07312/(0.985734*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.04342)} N={0.985734*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SA2097_r
+.model 2SA2097_r D(IS={1.21906e-12*exp(((TJ+273.15)/298.15-1)*1.07312/(0.985734*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.04342)} N={0.985734*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*6.66685,0.5))
+Bct ei ci I=(I(Vsf)-I(Vsr))*V(q)
+Bbe ei bi I=I(Vsf)*0.00155843
+Bbc ci bi I=I(Vsr)*0.0227079
+Rcb ci bi 5e+08
+Dbvc ci bi 2SA2097_bcv
+.model 2SA2097_bcv D(IS=1e-30 N=1 BV=50 IBV=1.55843e-05 NBV=1)
+.ends 2SA2097
+
+* 2SA2142: PNP BJT, Toshiba
+* Fitted to 8 table values and 22 curves of its datasheet (curves: median 14 %, worst 31 % RMS)
+.subckt 2SA2142 C B E params: TJ=25
+Rrb B bi 0.0302916
+Rrc C ci {0.687514*(1+-0.004*(TJ-25))}
+Rre ei E 0.107847
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SA2142_f
+.model 2SA2142_f D(IS={1.60096e-11*exp(((TJ+273.15)/298.15-1)*1.14753/(1.05031*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.8563)} N={1.05031*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SA2142_r
+.model 2SA2142_r D(IS={1.60096e-11*exp(((TJ+273.15)/298.15-1)*1.14753/(1.05031*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.8563)} N={1.05031*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SA2142_l
+.model 2SA2142_l D(IS={3.97277e-12*exp(((TJ+273.15)/298.15-1)*1.14753/(1.34396*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.23222)} N={1.34396*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=max(1-V(jr)/19.6479,0.05)*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*83.917*pow(((TJ+273.15)/298.15),1.14377)*pow(((0.1)*(ln(1+exp(min((0.7-V(jr))/(0.1),200)))+max((0.7-V(jr))/(0.1)-200,0)))/0.7,-0.20956),0.770282))
+Bct ei ci I=(I(Vsf)-I(Vsr))*V(q)
+Bbe ei bi I=(I(Vsf)*1e-05+I(Vsl))*pow(((TJ+273.15)/298.15),-1.86888)-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*1.77699*pow(((TJ+273.15)/298.15),-1.86888)
+Dbc ci bi 2SA2142_bc
+.model 2SA2142_bc D(IS=1e-30 CJO=2.4e-11 VJ=1 M=0)
+Dbvc ci bi 2SA2142_bcv
+.model 2SA2142_bcv D(IS=1e-30 N=1 BV=600 IBV=1e-07 NBV=1)
+Dbqf ei bi 2SA2142_qf
+.model 2SA2142_qf D(IS={1.60096e-14*exp(((TJ+273.15)/298.15-1)*1.14753/(1.05031*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.8563)} N={1.05031*(TJ+273.15)/300.15} CJO=1e-18 TT=8.58047e-07)
+.ends 2SA2142
+
+* 2SA2206: PNP BJT, Toshiba
+* Fitted to 10 table values and 11 curves of its datasheet (curves: median 4 %, worst 13 % RMS)
+.subckt 2SA2206 C B E params: TJ=25
+Rrb B bi 1.50217
+Rrc C ci {0.0259899*(1+-0.004*(TJ-25))}
+Rre ei E 0.0464921
+Ejf jf 0 ei bi 1
+Dbf jf sf 2SA2206_f
+.model 2SA2206_f D(IS={8.20429e-14*exp(((TJ+273.15)/298.15-1)*1.16867/(0.96113*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.12133)} N={0.96113*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr 2SA2206_r
+.model 2SA2206_r D(IS={8.20429e-14*exp(((TJ+273.15)/298.15-1)*1.16867/(0.96113*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.12133)} N={0.96113*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SA2206_l
+.model 2SA2206_l D(IS={9.28109e-11*exp(((TJ+273.15)/298.15-1)*1.16867/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*19.871,0.5))
+Bct ei ci I=(I(Vsf)-I(Vsr))*V(q)
+Bbe ei bi I=(I(Vsf)*0.00178503+I(Vsl))-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*0.0492336
+Rcb ci bi 8e+08
+Dbc ci bi 2SA2206_bc
+.model 2SA2206_bc D(IS=1e-30 CJO=7.33427e-11 VJ=0.773872 M=0.408996)
+Dbvc ci bi 2SA2206_bcv
+.model 2SA2206_bcv D(IS=1e-30 N=1 BV=80 IBV=1.78503e-05 NBV=1)
+Dbqf ei bi 2SA2206_qf
+.model 2SA2206_qf D(IS={8.20429e-17*exp(((TJ+273.15)/298.15-1)*1.16867/(0.96113*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.12133)} N={0.96113*(TJ+273.15)/300.15} CJO=1e-18 TT=2.65373e-07)
+.ends 2SA2206
+
+* 2SC2873: NPN BJT, Toshiba
+* Fitted to 8 table values and 9 curves of its datasheet (curves: median 7 %, worst 15 % RMS)
+.subckt 2SC2873 C B E params: TJ=25
+Rrb B bi 2.11598
+Rrc C ci {0.0801017*(1+0.00314412*(TJ-25))}
+Vre ei E 0
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SC2873_f
+.model 2SC2873_f D(IS={1.18197e-08*exp(((TJ+273.15)/298.15-1)*1.16983/(1.65569*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.81194)} N={1.65569*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SC2873_r
+.model 2SC2873_r D(IS={1.18197e-08*exp(((TJ+273.15)/298.15-1)*1.16983/(1.65569*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.81194)} N={1.65569*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SC2873_l
+.model 2SC2873_l D(IS={1.84322e-07*exp(((TJ+273.15)/298.15-1)*1.16983/(4*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,0.75)} N={4*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*0.452875*pow(((TJ+273.15)/298.15),1.47161),0.85))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=(I(Vsf)*0.00653479+I(Vsl))*pow(((TJ+273.15)/298.15),-1.35615)-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*0.0290457*pow(((TJ+273.15)/298.15),-1.35615)
+Rcb ci bi 5e+08
+Dbc bi ci 2SC2873_bc
+.model 2SC2873_bc D(IS=1e-30 CJO=3e-11 VJ=1 M=0)
+Dbvc bi ci 2SC2873_bcv
+.model 2SC2873_bcv D(IS=1e-30 N=1 BV=50 IBV=6.53479e-05 NBV=1)
+Dbqf bi ei 2SC2873_qf
+.model 2SC2873_qf D(IS={1.18197e-11*exp(((TJ+273.15)/298.15-1)*1.16983/(1.65569*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.81194)} N={1.65569*(TJ+273.15)/300.15} CJO=1e-18 TT=1.0848e-06)
+.ends 2SC2873
+
+* 2SC2881: NPN BJT, Toshiba
+* Fitted to 8 table values and 16 curves of its datasheet (curves: median 14 %, worst 28 % RMS)
+.subckt 2SC2881 C B E params: TJ=25
+Rrb B bi 0.240455
+Rrc C ci {0.0244903*(1+0.0115*(TJ-25))}
+Vre ei E 0
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SC2881_f
+.model 2SC2881_f D(IS={2.99292e-11*exp(((TJ+273.15)/298.15-1)*1.14292/(1.2205*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.458)} N={1.2205*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SC2881_r
+.model 2SC2881_r D(IS={2.99292e-11*exp(((TJ+273.15)/298.15-1)*1.14292/(1.2205*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.458)} N={1.2205*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SC2881_l
+.model 2SC2881_l D(IS={9.89497e-12*exp(((TJ+273.15)/298.15-1)*1.14292/(1.47389*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.03543)} N={1.47389*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=max(1-V(jr)/11.5712,0.05)*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*11.5289*pow(((TJ+273.15)/298.15),0.96131)*pow(((0.1)*(ln(1+exp(min((0.7-V(jr))/(0.1),200)))+max((0.7-V(jr))/(0.1)-200,0)))/0.7,-0.0423243),0.711679))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=(I(Vsf)*1e-05+I(Vsl))*pow(((TJ+273.15)/298.15),-1.72947)-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*0.369446*pow(((TJ+273.15)/298.15),-1.72947)
+Rcb ci bi 1.2e+09
+Dbve bi ei 2SC2881_bev
+.model 2SC2881_bev D(IS=1e-30 N=1 BV=5 IBV=0.001 NBV=1)
+Dbc bi ci 2SC2881_bc
+.model 2SC2881_bc D(IS=1e-30 CJO=3e-11 VJ=1 M=0)
+Dbvc bi ci 2SC2881_bcv
+.model 2SC2881_bcv D(IS=1e-30 N=1 BV=120 IBV=1e-07 NBV=1)
+Dbqf bi ei 2SC2881_qf
+.model 2SC2881_qf D(IS={2.99292e-14*exp(((TJ+273.15)/298.15-1)*1.14292/(1.2205*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.458)} N={1.2205*(TJ+273.15)/300.15} CJO=1e-18 TT=1.05147e-06)
+.ends 2SC2881
+
+* 2SC3303: NPN BJT, Toshiba
+* Fitted to 8 table values and 9 curves of its datasheet (curves: median 13 %, worst 27 % RMS)
+.subckt 2SC3303 C B E params: TJ=25
+Rrb B bi 0.202839
+Rrc C ci {0.0449167*(1+0.0115*(TJ-25))}
+Vre ei E 0
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SC3303_f
+.model 2SC3303_f D(IS={4.25608e-07*exp(((TJ+273.15)/298.15-1)*1.20152/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SC3303_r
+.model 2SC3303_r D(IS={4.25608e-07*exp(((TJ+273.15)/298.15-1)*1.20152/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*0.323065*pow(((TJ+273.15)/298.15),-0.0757119),0.817603))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=I(Vsf)*0.00763458*pow(((TJ+273.15)/298.15),-1.30902)-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*0.0264465*pow(((TJ+273.15)/298.15),-1.30902)
+Rcb ci bi 1e+08
+Dbc bi ci 2SC3303_bc
+.model 2SC3303_bc D(IS=1e-30 CJO=8e-11 VJ=1 M=0)
+Dbvc bi ci 2SC3303_bcv
+.model 2SC3303_bcv D(IS=1e-30 N=1 BV=80 IBV=7.63458e-05 NBV=1)
+Dbqf bi ei 2SC3303_qf
+.model 2SC3303_qf D(IS={4.25608e-10*exp(((TJ+273.15)/298.15-1)*1.20152/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} CJO=1e-18 TT=1.00582e-06)
+.ends 2SC3303
+
+* 2SC5198: NPN BJT, Toshiba
+* Fitted to 8 table values and 8 curves of its datasheet (curves: median 7 %, worst 15 % RMS)
+.subckt 2SC5198 C B E params: TJ=25
+Rrb B bi 2.77411
+Rrc C ci {0.0368398*(1+0.00166644*(TJ-25))}
+Vre ei E 0
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SC5198_f
+.model 2SC5198_f D(IS={2.61115e-13*exp(((TJ+273.15)/298.15-1)*1.14835/(0.95*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.15789)} N={0.95*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SC5198_r
+.model 2SC5198_r D(IS={2.61115e-13*exp(((TJ+273.15)/298.15-1)*1.14835/(0.95*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.15789)} N={0.95*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bq q 0 V=max(1-V(jr)/4.24478,0.05)*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*0.238201*pow(((0.1)*(ln(1+exp(min((0.7-V(jr))/(0.1),200)))+max((0.7-V(jr))/(0.1)-200,0)))/0.7,-0.122972),0.5))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=I(Vsf)*0.0211123-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*0.0446894
+Rcb ci bi 2.8e+07
+Dbc bi ci 2SC5198_bc
+.model 2SC5198_bc D(IS=1e-30 CJO=1.7e-10 VJ=1 M=0)
+Dbvc bi ci 2SC5198_bcv
+.model 2SC5198_bcv D(IS=1e-30 N=1 BV=140 IBV=0.00105561 NBV=1)
+Dbqf bi ei 2SC5198_qf
+.model 2SC5198_qf D(IS={2.61115e-16*exp(((TJ+273.15)/298.15-1)*1.14835/(0.95*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.15789)} N={0.95*(TJ+273.15)/300.15} CJO=1e-18 TT=1.00766e-05)
+.ends 2SC5198
+
+* 2SC5200: NPN BJT, Toshiba
+* Fitted to 8 table values and 3 curves of its datasheet (curves: median 16 %, worst 28 % RMS)
+.subckt 2SC5200 C B E params: TJ=25
+Rrb B bi 1.41047
+Vrc C ci 0
+Vre ei E 0
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SC5200_f
+.model 2SC5200_f D(IS={1.10896e-06*exp(((TJ+273.15)/298.15-1)*0.918492/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SC5200_r
+.model 2SC5200_r D(IS={1.10896e-06*exp(((TJ+273.15)/298.15-1)*0.918492/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*0.349903,0.5))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=I(Vsf)*0.0103474-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*100
+Rcb ci bi 4.6e+07
+Dbc bi ci 2SC5200_bc
+.model 2SC5200_bc D(IS=1e-30 CJO=2e-10 VJ=1 M=0)
+Dbvc bi ci 2SC5200_bcv
+.model 2SC5200_bcv D(IS=1e-30 N=1 BV=230 IBV=0.000517371 NBV=1)
+Dbqf bi ei 2SC5200_qf
+.model 2SC5200_qf D(IS={1.10896e-09*exp(((TJ+273.15)/298.15-1)*0.918492/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} CJO=1e-18 TT=4.50584e-06)
+.ends 2SC5200
+
+* 2SC5200N: NPN BJT, Toshiba
+* Fitted to 9 table values and 7 curves of its datasheet (curves: median 7 %, worst 10 % RMS)
+.subckt 2SC5200N C B E params: TJ=25
+Rrb B bi 1.30565
+Rrc C ci {0.042601*(1+-0.004*(TJ-25))}
+Vre ei E 0
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SC5200N_f
+.model 2SC5200N_f D(IS={8.93649e-09*exp(((TJ+273.15)/298.15-1)*1.08834/(1.44078*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.0822)} N={1.44078*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SC5200N_r
+.model 2SC5200N_r D(IS={8.93649e-09*exp(((TJ+273.15)/298.15-1)*1.08834/(1.44078*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.0822)} N={1.44078*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SC5200N_l
+.model 2SC5200N_l D(IS={6.32743e-10*exp(((TJ+273.15)/298.15-1)*1.08834/(1.61727*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.85498)} N={1.61727*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*0.186282*pow(((TJ+273.15)/298.15),2.34645),0.800117))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=(I(Vsf)*1e-05+I(Vsl))*pow(((TJ+273.15)/298.15),-3.2431)-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*0.0699947*pow(((TJ+273.15)/298.15),-3.2431)
+Rcb ci bi 4.6e+07
+Dbc bi ci 2SC5200N_bc
+.model 2SC5200N_bc D(IS=1e-30 CJO=2e-10 VJ=1 M=0)
+Dbvc bi ci 2SC5200N_bcv
+.model 2SC5200N_bcv D(IS=1e-30 N=1 BV=230 IBV=5e-07 NBV=1)
+Dbqf bi ei 2SC5200N_qf
+.model 2SC5200N_qf D(IS={8.93649e-12*exp(((TJ+273.15)/298.15-1)*1.08834/(1.44078*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.0822)} N={1.44078*(TJ+273.15)/300.15} CJO=1e-18 TT=4.54971e-06)
+.ends 2SC5200N
+
+* 2SC5354: NPN BJT, Toshiba
+* Fitted to 7 table values and 16 curves of its datasheet (curves: median 5 %, worst 20 % RMS)
+.subckt 2SC5354 C B E params: TJ=25
+Rrb B bi 0.225789
+Rrc C ci {0.00487869*(1+-0.004*(TJ-25))}
+Rre ei E 0.0111203
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SC5354_f
+.model 2SC5354_f D(IS={4.24908e-13*exp(((TJ+273.15)/298.15-1)*1.16322/(0.989567*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.03163)} N={0.989567*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SC5354_r
+.model 2SC5354_r D(IS={4.24908e-13*exp(((TJ+273.15)/298.15-1)*1.16322/(0.989567*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.03163)} N={0.989567*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SC5354_l
+.model 2SC5354_l D(IS={2.24219e-13*exp(((TJ+273.15)/298.15-1)*1.16322/(1.10846*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.70646)} N={1.10846*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=max(1-V(jr)/22.0408,0.05)*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*2.40046*pow(((TJ+273.15)/298.15),1.66502),0.655304))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=(I(Vsf)*0.000190491+I(Vsl))*pow(((TJ+273.15)/298.15),-1.55412)
+Bbc bi ci I=I(Vsr)*3.16901*pow(((TJ+273.15)/298.15),-1.55412)-0.001*I(Vsr)
+Bav ci bi I=(I(Vsf)-I(Vsr))*V(q)*pow(min(max(-V(jr),0)/900,0.98),54.2869)/(1-pow(min(max(-V(jr),0)/900,0.98),54.2869))
+Dbvc bi ci 2SC5354_bcv
+.model 2SC5354_bcv D(IS=1e-30 N=1 BV=900 IBV=0.001 NBV=1)
+Dbqr bi ci 2SC5354_qr
+.model 2SC5354_qr D(IS={4.24908e-16*exp(((TJ+273.15)/298.15-1)*1.16322/(0.989567*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.03163)} N={0.989567*(TJ+273.15)/300.15} CJO=1e-18 TT=0.1)
+.ends 2SC5354
+
+* 2SC5548A: NPN BJT, Toshiba
+* Fitted to 8 table values and 20 curves of its datasheet (curves: median 5 %, worst 12 % RMS)
+.subckt 2SC5548A C B E params: TJ=25
+Rrb B bi 0.289426
+Rrc C ci {0.0506502*(1+0.0115*(TJ-25))}
+Rre ei E 0.0746151
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SC5548A_f
+.model 2SC5548A_f D(IS={1.52248e-12*exp(((TJ+273.15)/298.15-1)*1.15353/(1.08429*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.76678)} N={1.08429*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SC5548A_r
+.model 2SC5548A_r D(IS={1.52248e-12*exp(((TJ+273.15)/298.15-1)*1.15353/(1.08429*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.76678)} N={1.08429*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SC5548A_l
+.model 2SC5548A_l D(IS={4.96363e-13*exp(((TJ+273.15)/298.15-1)*1.15353/(1.24086*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.41768)} N={1.24086*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=max(1-V(jr)/60.389,0.05)*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*11.8179*pow(((TJ+273.15)/298.15),1.89281)*pow(((0.1)*(ln(1+exp(min((0.7-V(jr))/(0.1),200)))+max((0.7-V(jr))/(0.1)-200,0)))/0.7,-0.179197),0.629225))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=(I(Vsf)*1e-05+I(Vsl))*pow(((TJ+273.15)/298.15),-1.77867)
+Bbc bi ci I=I(Vsr)*1.00175*pow(((TJ+273.15)/298.15),-1.77867)
+Rcb ci bi 2.4e+07
+Bav ci bi I=(I(Vsf)-I(Vsr))*V(q)*pow(min(max(-V(jr),0)/600,0.98),15.9354)/(1-pow(min(max(-V(jr),0)/600,0.98),15.9354))
+Dbvc bi ci 2SC5548A_bcv
+.model 2SC5548A_bcv D(IS=1e-30 N=1 BV=600 IBV=0.001 NBV=1)
+.ends 2SC5548A
+
+* 2SC5692: NPN BJT, Toshiba
+* Fitted to 7 table values and 11 curves of its datasheet (curves: median 11 %, worst 20 % RMS)
+.subckt 2SC5692 C B E params: TJ=25
+Rrb B bi 0.609474
+Rrc C ci {0.0447415*(1+-0.004*(TJ-25))}
+Rre ei E 0.0281423
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SC5692_f
+.model 2SC5692_f D(IS={1.14244e-08*exp(((TJ+273.15)/298.15-1)*1.16716/(1.57415*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.90579)} N={1.57415*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SC5692_r
+.model 2SC5692_r D(IS={1.14244e-08*exp(((TJ+273.15)/298.15-1)*1.16716/(1.57415*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.90579)} N={1.57415*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SC5692_l
+.model 2SC5692_l D(IS={1.10966e-11*exp(((TJ+273.15)/298.15-1)*1.16716/(1.66449*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.80236)} N={1.66449*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*0.245128*pow(((TJ+273.15)/298.15),6.49429),0.85))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=(I(Vsf)*0.000962379+I(Vsl))*pow(((TJ+273.15)/298.15),-1.52162)
+Bbc bi ci I=I(Vsr)*0.00597815*pow(((TJ+273.15)/298.15),-1.52162)
+Rcb ci bi 1e+09
+Dbc bi ci 2SC5692_bc
+.model 2SC5692_bc D(IS=1e-30 CJO=1.3e-11 VJ=1 M=0)
+Dbvc bi ci 2SC5692_bcv
+.model 2SC5692_bcv D(IS=1e-30 N=1 BV=50 IBV=9.62379e-06 NBV=1)
+.ends 2SC5692
+
+* 2SC5703: NPN BJT, Toshiba
+* Fitted to 7 table values and 9 curves of its datasheet (curves: median 10 %, worst 19 % RMS)
+.subckt 2SC5703 C B E params: TJ=25
+Rrb B bi 2.08156
+Rrc C ci {0.0250973*(1+0.00257794*(TJ-25))}
+Vre ei E 0
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SC5703_f
+.model 2SC5703_f D(IS={3.31298e-13*exp(((TJ+273.15)/298.15-1)*1.17335/(0.95*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.15789)} N={0.95*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SC5703_r
+.model 2SC5703_r D(IS={3.31298e-13*exp(((TJ+273.15)/298.15-1)*1.17335/(0.95*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.15789)} N={0.95*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*6.39532,0.5))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=I(Vsf)*0.000798409
+Bbc bi ci I=I(Vsr)*0.0124226
+Rcb ci bi 1e+09
+Dbc bi ci 2SC5703_bc
+.model 2SC5703_bc D(IS=1e-30 CJO=2.6e-11 VJ=1 M=0)
+Dbvc bi ci 2SC5703_bcv
+.model 2SC5703_bcv D(IS=1e-30 N=1 BV=50 IBV=7.98409e-06 NBV=1)
+.ends 2SC5703
+
+* 2SC5712: NPN BJT, Toshiba
+* Fitted to 7 table values and 9 curves of its datasheet (curves: median 7 %, worst 16 % RMS)
+.subckt 2SC5712 C B E params: TJ=25
+Rrb B bi 7.16702
+Vrc C ci 0
+Rre ei E 0.00646213
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SC5712_f
+.model 2SC5712_f D(IS={8.23522e-14*exp(((TJ+273.15)/298.15-1)*1.16016/(0.95*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.15789)} N={0.95*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SC5712_r
+.model 2SC5712_r D(IS={8.23522e-14*exp(((TJ+273.15)/298.15-1)*1.16016/(0.95*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.15789)} N={0.95*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SC5712_l
+.model 2SC5712_l D(IS={1.07354e-15*exp(((TJ+273.15)/298.15-1)*1.16016/(1.1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.72727)} N={1.1*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*1.14287*pow(((TJ+273.15)/298.15),0.482817),0.826229))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=(I(Vsf)*0.000869887+I(Vsl))*pow(((TJ+273.15)/298.15),-0.19632)
+Bbc bi ci I=I(Vsr)*2.37028*pow(((TJ+273.15)/298.15),-0.19632)
+Rcb ci bi 1e+09
+Dbc bi ci 2SC5712_bc
+.model 2SC5712_bc D(IS=1e-30 CJO=1.3e-11 VJ=1 M=0)
+Dbvc bi ci 2SC5712_bcv
+.model 2SC5712_bcv D(IS=1e-30 N=1 BV=50 IBV=8.69887e-06 NBV=1)
+.ends 2SC5712
+
+* 2SC5784: NPN BJT, Toshiba
+* Fitted to 7 table values and 9 curves of its datasheet (curves: median 10 %, worst 12 % RMS)
+.subckt 2SC5784 C B E params: TJ=25
+Rrb B bi 6.48154
+Rrc C ci {0.111512*(1+0.00467605*(TJ-25))}
+Vre ei E 0
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SC5784_f
+.model 2SC5784_f D(IS={6.74691e-09*exp(((TJ+273.15)/298.15-1)*1.16827/(1.63536*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.83446)} N={1.63536*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SC5784_r
+.model 2SC5784_r D(IS={6.74691e-09*exp(((TJ+273.15)/298.15-1)*1.16827/(1.63536*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.83446)} N={1.63536*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*2.13457*pow(((TJ+273.15)/298.15),0.435988),0.702104))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=I(Vsf)*0.00151711*pow(((TJ+273.15)/298.15),-1.5946)
+Bbc bi ci I=I(Vsr)*0.00442561*pow(((TJ+273.15)/298.15),-1.5946)
+Rcb ci bi 4e+08
+Dbc bi ci 2SC5784_bc
+.model 2SC5784_bc D(IS=1e-30 CJO=1.8e-11 VJ=1 M=0)
+Dbvc bi ci 2SC5784_bcv
+.model 2SC5784_bcv D(IS=1e-30 N=1 BV=20 IBV=1.51711e-05 NBV=1)
+.ends 2SC5784
+
+* 2SC5819: NPN BJT, Toshiba
+* Fitted to 7 table values and 9 curves of its datasheet (curves: median 10 %, worst 12 % RMS)
+.subckt 2SC5819 C B E params: TJ=25
+Rrb B bi 6.48154
+Rrc C ci {0.111512*(1+0.00467605*(TJ-25))}
+Vre ei E 0
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SC5819_f
+.model 2SC5819_f D(IS={6.74691e-09*exp(((TJ+273.15)/298.15-1)*1.16827/(1.63536*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.83446)} N={1.63536*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SC5819_r
+.model 2SC5819_r D(IS={6.74691e-09*exp(((TJ+273.15)/298.15-1)*1.16827/(1.63536*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.83446)} N={1.63536*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*2.13457*pow(((TJ+273.15)/298.15),0.435988),0.702104))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=I(Vsf)*0.00151711*pow(((TJ+273.15)/298.15),-1.5946)
+Bbc bi ci I=I(Vsr)*0.00442561*pow(((TJ+273.15)/298.15),-1.5946)
+Rcb ci bi 4e+08
+Dbc bi ci 2SC5819_bc
+.model 2SC5819_bc D(IS=1e-30 CJO=1.8e-11 VJ=1 M=0)
+Dbvc bi ci 2SC5819_bcv
+.model 2SC5819_bcv D(IS=1e-30 N=1 BV=20 IBV=1.51711e-05 NBV=1)
+.ends 2SC5819
+
+* 2SC5886A: NPN BJT, Toshiba
+* Fitted to 7 table values and 22 curves of its datasheet (curves: median 7 %, worst 18 % RMS)
+.subckt 2SC5886A C B E params: TJ=25
+Rrb B bi 1.95231
+Rrc C ci {0.0204841*(1+0.0108925*(TJ-25))}
+Rre ei E 0.0308597
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SC5886A_f
+.model 2SC5886A_f D(IS={2.09808e-12*exp(((TJ+273.15)/298.15-1)*1.14928/(1.04255*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.87755)} N={1.04255*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SC5886A_r
+.model 2SC5886A_r D(IS={2.09808e-12*exp(((TJ+273.15)/298.15-1)*1.14928/(1.04255*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.87755)} N={1.04255*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SC5886A_l
+.model 2SC5886A_l D(IS={1.29626e-14*exp(((TJ+273.15)/298.15-1)*1.14928/(1.10845*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.70649)} N={1.10845*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=max(1-V(jr)/32.6497,0.05)*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*1.33046*pow(((TJ+273.15)/298.15),1.04044)*pow(((0.1)*(ln(1+exp(min((0.7-V(jr))/(0.1),200)))+max((0.7-V(jr))/(0.1)-200,0)))/0.7,-0.21606),0.733691))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=(I(Vsf)*1e-05+I(Vsl))*pow(((TJ+273.15)/298.15),-1.52059)
+Bbc bi ci I=I(Vsr)*0.0182463*pow(((TJ+273.15)/298.15),-1.52059)
+Rcb ci bi 1.2e+09
+Dbvc bi ci 2SC5886A_bcv
+.model 2SC5886A_bcv D(IS=1e-30 N=1 BV=50 IBV=1e-07 NBV=1)
+.ends 2SC5886A
+
+* 2SC5976: NPN BJT, Toshiba
+* Fitted to 7 table values and 3 curves of its datasheet (curves: median 3 %, worst 4 % RMS)
+.subckt 2SC5976 C B E params: TJ=25
+Vrb B bi 0
+Vrc C ci 0
+Vre ei E 0
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SC5976_f
+.model 2SC5976_f D(IS=3.31347e-19 N=0.993337 TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SC5976_r
+.model 2SC5976_r D(IS=3.31347e-19 N=0.993337 TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SC5976_l
+.model 2SC5976_l D(IS=9.57762e-14 N=1.83045 TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*0.55343*pow(((TJ+273.15)/298.15),2.12103),0.763596))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=(I(Vsf)*0.00153685+I(Vsl))*pow(((TJ+273.15)/298.15),-1.71674)
+Bbc bi ci I=I(Vsr)*5.33215*pow(((TJ+273.15)/298.15),-1.71674)
+Rcb ci bi 5e+08
+Dbc bi ci 2SC5976_bc
+.model 2SC5976_bc D(IS=1e-30 CJO=1.8e-11 VJ=1 M=0)
+Dbvc bi ci 2SC5976_bcv
+.model 2SC5976_bcv D(IS=1e-30 N=1 BV=30 IBV=1.53685e-05 NBV=1)
+.ends 2SC5976
+
+* 2SC6033: NPN BJT, Toshiba
+* Fitted to 7 table values and 14 curves of its datasheet (curves: median 8 %, worst 22 % RMS)
+.subckt 2SC6033 C B E params: TJ=25
+Rrb B bi 0.544021
+Rrc C ci 0.0890396
+Vre ei E 0
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SC6033_f
+.model 2SC6033_f D(IS={1.57543e-11*exp(((TJ+273.15)/298.15-1)*1.18147/(1.15997*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.58626)} N={1.15997*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SC6033_r
+.model 2SC6033_r D(IS={1.57543e-11*exp(((TJ+273.15)/298.15-1)*1.18147/(1.15997*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.58626)} N={1.15997*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SC6033_l
+.model 2SC6033_l D(IS={3.07731e-13*exp(((TJ+273.15)/298.15-1)*1.18147/(1.27069*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.36093)} N={1.27069*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=max(1-V(jr)/13.2911,0.05)*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*2.03402*pow(((TJ+273.15)/298.15),1.55097)*pow(((0.1)*(ln(1+exp(min((0.7-V(jr))/(0.1),200)))+max((0.7-V(jr))/(0.1)-200,0)))/0.7,-0.10689),0.77841))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=(I(Vsf)*0.000243532+I(Vsl))*pow(((TJ+273.15)/298.15),-1.90024)
+Bbc bi ci I=I(Vsr)*0.0726511*pow(((TJ+273.15)/298.15),-1.90024)
+Rcb ci bi 1e+09
+Dbc bi ci 2SC6033_bc
+.model 2SC6033_bc D(IS=1e-30 CJO=1.8e-11 VJ=1 M=0)
+Dbvc bi ci 2SC6033_bcv
+.model 2SC6033_bcv D(IS=1e-30 N=1 BV=50 IBV=2.43532e-06 NBV=1)
+.ends 2SC6033
+
+* 2SC6061: NPN BJT, Toshiba
+* Fitted to 8 table values and 3 curves of its datasheet (curves: median 4 %, worst 5 % RMS)
+.subckt 2SC6061 C B E params: TJ=25
+Vrb B bi 0
+Vrc C ci 0
+Vre ei E 0
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SC6061_f
+.model 2SC6061_f D(IS=9.6383e-20 N=0.993337 TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SC6061_r
+.model 2SC6061_r D(IS=9.6383e-20 N=0.993337 TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SC6061_l
+.model 2SC6061_l D(IS=1.00014e-20 N=1.09267 TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*1.58898*pow(((TJ+273.15)/298.15),3.75214),0.791043))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=(I(Vsf)*0.00548033+I(Vsl))*pow(((TJ+273.15)/298.15),-4.16181)
+Bbc bi ci I=I(Vsr)*4.37995*pow(((TJ+273.15)/298.15),-4.16181)
+Rcb ci bi 1.8e+09
+Bav ci bi I=(I(Vsf)-I(Vsr))*V(q)*pow(min(max(-V(jr),0)/180.357,0.98),11.4924)/(1-pow(min(max(-V(jr),0)/180.357,0.98),11.4924))
+Dbvc bi ci 2SC6061_bcv
+.model 2SC6061_bcv D(IS=1e-30 N=1 BV=180.357 IBV=0.001 NBV=1)
+.ends 2SC6061
+
+* 2SC6076: NPN BJT, Toshiba
+* Fitted to 10 table values and 20 curves of its datasheet (curves: median 8 %, worst 20 % RMS)
+.subckt 2SC6076 C B E params: TJ=25
+Rrb B bi 0.808066
+Rrc C ci {0.0257776*(1+0.0069884*(TJ-25))}
+Rre ei E 0.0824152
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SC6076_f
+.model 2SC6076_f D(IS={4.02826e-13*exp(((TJ+273.15)/298.15-1)*1.05712/(1.01472*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.95647)} N={1.01472*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SC6076_r
+.model 2SC6076_r D(IS={4.02826e-13*exp(((TJ+273.15)/298.15-1)*1.05712/(1.01472*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.95647)} N={1.01472*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SC6076_l
+.model 2SC6076_l D(IS={4.31932e-11*exp(((TJ+273.15)/298.15-1)*1.05712/(1.8667*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.60711)} N={1.8667*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=max(1-V(jr)/7.92222,0.05)*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*3.66586,0.737063))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=(I(Vsf)*0.00192391+I(Vsl))
+Bbc bi ci I=I(Vsr)*0.0650559
+Rcb ci bi 1.6e+08
+Dbc bi ci 2SC6076_bc
+.model 2SC6076_bc D(IS=1e-30 CJO=1.4e-11 VJ=1 M=0)
+Dbvc bi ci 2SC6076_bcv
+.model 2SC6076_bcv D(IS=1e-30 N=1 BV=80 IBV=1.92391e-05 NBV=1)
+.ends 2SC6076
+
+* 2SC6124: NPN BJT, Toshiba
+* Fitted to 10 table values and 11 curves of its datasheet (curves: median 8 %, worst 18 % RMS)
+.subckt 2SC6124 C B E params: TJ=25
+Rrb B bi 2.29782
+Rrc C ci {0.061872*(1+0.00280809*(TJ-25))}
+Rre ei E 0.076165
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SC6124_f
+.model 2SC6124_f D(IS={4.24887e-14*exp(((TJ+273.15)/298.15-1)*1.14412/(0.95*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.15789)} N={0.95*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SC6124_r
+.model 2SC6124_r D(IS={4.24887e-14*exp(((TJ+273.15)/298.15-1)*1.14412/(0.95*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.15789)} N={0.95*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SC6124_l
+.model 2SC6124_l D(IS={7.56637e-11*exp(((TJ+273.15)/298.15-1)*1.14412/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*18.0946,0.5))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=(I(Vsf)*0.00192889+I(Vsl))-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*0.135707
+Rcb ci bi 1.6e+08
+Dbc bi ci 2SC6124_bc
+.model 2SC6124_bc D(IS=1e-30 CJO=4.32875e-11 VJ=0.751429 M=0.426051)
+Dbvc bi ci 2SC6124_bcv
+.model 2SC6124_bcv D(IS=1e-30 N=1 BV=80 IBV=1.92889e-05 NBV=1)
+Dbqf bi ei 2SC6124_qf
+.model 2SC6124_qf D(IS={4.24887e-17*exp(((TJ+273.15)/298.15-1)*1.14412/(0.95*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.15789)} N={0.95*(TJ+273.15)/300.15} CJO=1e-18 TT=1.90925e-07)
+.ends 2SC6124
+
+* 2SC6126: NPN BJT, Toshiba
+* Fitted to 8 table values and 12 curves of its datasheet (curves: median 6 %, worst 22 % RMS)
+.subckt 2SC6126 C B E params: TJ=25
+Rrb B bi 0.659489
+Rrc C ci {0.0477748*(1+0.00400853*(TJ-25))}
+Rre ei E 0.021462
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SC6126_f
+.model 2SC6126_f D(IS={2.94433e-13*exp(((TJ+273.15)/298.15-1)*1.1684/(0.996733*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.00983)} N={0.996733*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SC6126_r
+.model 2SC6126_r D(IS={2.94433e-13*exp(((TJ+273.15)/298.15-1)*1.1684/(0.996733*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.00983)} N={0.996733*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SC6126_l
+.model 2SC6126_l D(IS={1.93997e-14*exp(((TJ+273.15)/298.15-1)*1.1684/(1.1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.72727)} N={1.1*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*1.20522*pow(((TJ+273.15)/298.15),1.97166),0.740756))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=(I(Vsf)*1e-05+I(Vsl))*pow(((TJ+273.15)/298.15),-2.66731)
+Bbc bi ci I=I(Vsr)*0.061692*pow(((TJ+273.15)/298.15),-2.66731)
+Rcb ci bi 1.2e+09
+Dbc bi ci 2SC6126_bc
+.model 2SC6126_bc D(IS=1e-30 CJO=1.05e-11 VJ=1 M=0)
+Dbvc bi ci 2SC6126_bcv
+.model 2SC6126_bcv D(IS=1e-30 N=1 BV=50 IBV=1e-07 NBV=1)
+.ends 2SC6126
+
+* 2SC6127: NPN BJT, Toshiba
+* Fitted to 6 table values and 13 curves of its datasheet (curves: median 4 %, worst 14 % RMS)
+.subckt 2SC6127 C B E params: TJ=25
+Rrb B bi 2.70886
+Rrc C ci 44.0499
+Vre ei E 0
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SC6127_f
+.model 2SC6127_f D(IS={8.05403e-14*exp(((TJ+273.15)/298.15-1)*1.20124/(1.09206*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.74709)} N={1.09206*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SC6127_r
+.model 2SC6127_r D(IS={8.05403e-14*exp(((TJ+273.15)/298.15-1)*1.20124/(1.09206*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.74709)} N={1.09206*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SC6127_l
+.model 2SC6127_l D(IS={1.93625e-12*exp(((TJ+273.15)/298.15-1)*1.20124/(1.57099*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.90963)} N={1.57099*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=max(1-V(jr)/132.511,0.05)*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*149.994*pow(((TJ+273.15)/298.15),2.98088)*pow(((0.1)*(ln(1+exp(min((0.7-V(jr))/(0.1),200)))+max((0.7-V(jr))/(0.1)-200,0)))/0.7,-0.284483),0.555112))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=(I(Vsf)*0.0224628+I(Vsl))*pow(((TJ+273.15)/298.15),-1.45917)-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*1.77375*pow(((TJ+273.15)/298.15),-1.45917)
+Dbc bi ci 2SC6127_bc
+.model 2SC6127_bc D(IS=1e-30 CJO=3.29257e-12 VJ=8.02165 M=0.232216)
+Dbvc bi ci 2SC6127_bcv
+.model 2SC6127_bcv D(IS=1e-30 N=1 BV=800 IBV=2.24628e-05 NBV=1)
+Dbqf bi ei 2SC6127_qf
+.model 2SC6127_qf D(IS={8.05403e-17*exp(((TJ+273.15)/298.15-1)*1.20124/(1.09206*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.74709)} N={1.09206*(TJ+273.15)/300.15} CJO=1e-18 TT=1.00482e-05)
+.ends 2SC6127
+
+* 2SC6142: NPN BJT, Toshiba
+* Fitted to 9 table values and 13 curves of its datasheet (curves: median 11 %, worst 25 % RMS)
+.subckt 2SC6142 C B E params: TJ=25
+Rrb B bi 0.643665
+Rrc C ci {0.272409*(1+0.00564263*(TJ-25))}
+Rre ei E 0.0980608
+Ejf jf 0 bi ei 1
+Dbf jf sf 2SC6142_f
+.model 2SC6142_f D(IS={5.5176e-13*exp(((TJ+273.15)/298.15-1)*1.11903/(1.02828*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.9175)} N={1.02828*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr 2SC6142_r
+.model 2SC6142_r D(IS={5.5176e-13*exp(((TJ+273.15)/298.15-1)*1.11903/(1.02828*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.9175)} N={1.02828*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl 2SC6142_l
+.model 2SC6142_l D(IS={2.12595e-14*exp(((TJ+273.15)/298.15-1)*1.11903/(1.10007*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.72711)} N={1.10007*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*3.10119*pow(((TJ+273.15)/298.15),2.58583),0.773261))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=(I(Vsf)*0.000426801+I(Vsl))*pow(((TJ+273.15)/298.15),-2.39135)
+Bbc bi ci I=I(Vsr)*0.530211*pow(((TJ+273.15)/298.15),-2.39135)
+Rcb ci bi 1.6e+07
+Bav ci bi I=(I(Vsf)-I(Vsr))*V(q)*pow(min(max(-V(jr),0)/800.197,0.98),6.65497)/(1-pow(min(max(-V(jr),0)/800.197,0.98),6.65497))
+Dbvc bi ci 2SC6142_bcv
+.model 2SC6142_bcv D(IS=1e-30 N=1 BV=800.197 IBV=0.001 NBV=1)
+.ends 2SC6142
+
+* TMBT3904: NPN BJT, Toshiba
+* Fitted to 13 table values and 1 curves of its datasheet (curves: median 10 %, worst 10 % RMS)
+.subckt TMBT3904 C B E params: TJ=25
+Rrb B bi 52.0618
+Rrc C ci 1.91026
+Vre ei E 0
+Ejf jf 0 bi ei 1
+Dbf jf sf TMBT3904_f
+.model TMBT3904_f D(IS=4.21699e-13 N=0.957992 TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr TMBT3904_r
+.model TMBT3904_r D(IS=4.21699e-13 N=0.957992 TT=0)
+Vsr sr 0 0
+Dbl jf sl TMBT3904_l
+.model TMBT3904_l D(IS=6.37074e-14 N=1.12678 TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*61.2589,0.684961))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=(I(Vsf)*3.18297e-05+I(Vsl))-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*100
+Rcb ci bi 6e+08
+Dbc bi ci TMBT3904_bc
+.model TMBT3904_bc D(IS=1e-30 CJO=1.7e-12 VJ=1 M=0)
+Dbvc bi ci TMBT3904_bcv
+.model TMBT3904_bcv D(IS=1e-30 N=1 BV=50 IBV=3.18297e-08 NBV=1)
+Dbqf bi ei TMBT3904_qf
+.model TMBT3904_qf D(IS=4.21699e-16 N=0.957992 CJO=1e-18 TT=1.86364e-06)
+.ends TMBT3904
+
+* TMBT3906: PNP BJT, Toshiba
+* Fitted to 12 table values and 4 curves of its datasheet (curves: median 2 %, worst 3 % RMS)
+.subckt TMBT3906 C B E params: TJ=25
+Rrb B bi 4.24752
+Rrc C ci 3.55524
+Vre ei E 0
+Ejf jf 0 ei bi 1
+Dbf jf sf TMBT3906_f
+.model TMBT3906_f D(IS=1.63988e-09 N=1.80444 TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr TMBT3906_r
+.model TMBT3906_r D(IS=1.63988e-09 N=1.80444 TT=0)
+Vsr sr 0 0
+Dbl jf sl TMBT3906_l
+.model TMBT3906_l D(IS=4.96809e-11 N=2.04564 TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*8.25769*pow(((TJ+273.15)/298.15),0.59482),0.85))
+Bct ei ci I=(I(Vsf)-I(Vsr))*V(q)
+Bbe ei bi I=(I(Vsf)*0.000742223+I(Vsl))*pow(((TJ+273.15)/298.15),-1.48108)-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*8.06831*pow(((TJ+273.15)/298.15),-1.48108)
+Dbc ci bi TMBT3906_bc
+.model TMBT3906_bc D(IS=1e-30 CJO=4e-12 VJ=1 M=0)
+Dbvc ci bi TMBT3906_bcv
+.model TMBT3906_bcv D(IS=1e-30 N=1 BV=50 IBV=7.42223e-07 NBV=1)
+Dbqf ei bi TMBT3906_qf
+.model TMBT3906_qf D(IS=1.63988e-12 N=1.80444 CJO=1e-18 TT=1.77535e-06)
+.ends TMBT3906
+
+* TTA003: PNP BJT, Toshiba
+* Fitted to 10 table values and 6 curves of its datasheet (curves: median 6 %, worst 12 % RMS)
+.subckt TTA003 C B E params: TJ=25
+Rrb B bi 4.01687
+Rrc C ci {0.0770218*(1+0.00173893*(TJ-25))}
+Vre ei E 0
+Ejf jf 0 ei bi 1
+Dbf jf sf TTA003_f
+.model TTA003_f D(IS={8.56577e-15*exp(((TJ+273.15)/298.15-1)*1.31168/(0.95*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.15789)} N={0.95*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr TTA003_r
+.model TTA003_r D(IS={8.56577e-15*exp(((TJ+273.15)/298.15-1)*1.31168/(0.95*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.15789)} N={0.95*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl TTA003_l
+.model TTA003_l D(IS={3.53549e-11*exp(((TJ+273.15)/298.15-1)*1.31168/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*18.1554,0.5))
+Bct ei ci I=(I(Vsf)-I(Vsr))*V(q)
+Bbe ei bi I=(I(Vsf)*0.00192275+I(Vsl))-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*0.0469682
+Rcb ci bi 8e+08
+Dbc ci bi TTA003_bc
+.model TTA003_bc D(IS=1e-30 CJO=2.5e-11 VJ=1 M=0)
+Dbvc ci bi TTA003_bcv
+.model TTA003_bcv D(IS=1e-30 N=1 BV=80 IBV=1.92275e-05 NBV=1)
+Dbqf ei bi TTA003_qf
+.model TTA003_qf D(IS={8.56577e-18*exp(((TJ+273.15)/298.15-1)*1.31168/(0.95*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.15789)} N={0.95*(TJ+273.15)/300.15} CJO=1e-18 TT=2.86623e-07)
+.ends TTA003
+
+* TTA004B: PNP BJT, Toshiba
+* Fitted to 8 table values and 2 curves of its datasheet (curves: median 14 %, worst 15 % RMS)
+.subckt TTA004B C B E params: TJ=25
+Vrb B bi 0
+Vrc C ci 0
+Vre ei E 0
+Ejf jf 0 ei bi 1
+Dbf jf sf TTA004B_f
+.model TTA004B_f D(IS={3.57247e-09*exp(((TJ+273.15)/298.15-1)*1.38144/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr TTA004B_r
+.model TTA004B_r D(IS={3.57247e-09*exp(((TJ+273.15)/298.15-1)*1.38144/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bct ei ci I=(I(Vsf)-I(Vsr))
+Bbe ei bi I=I(Vsf)*0.00654846-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*100
+Rcb ci bi 1.6e+09
+Dbc ci bi TTA004B_bc
+.model TTA004B_bc D(IS=1e-30 CJO=1.7e-11 VJ=1 M=0)
+Dbvc ci bi TTA004B_bcv
+.model TTA004B_bcv D(IS=1e-30 N=1 BV=160 IBV=6.54846e-05 NBV=1)
+Dbqf ei bi TTA004B_qf
+.model TTA004B_qf D(IS={3.57247e-12*exp(((TJ+273.15)/298.15-1)*1.38144/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} CJO=1e-18 TT=1.58281e-06)
+.ends TTA004B
+
+* TTA005: PNP BJT, Toshiba
+* Fitted to 7 table values and 1 curves of its datasheet (curves: median 0 %, worst 0 % RMS)
+.subckt TTA005 C B E params: TJ=25
+Vrb B bi 0
+Vrc C ci 0
+Vre ei E 0
+Ejf jf 0 ei bi 1
+Dbf jf sf TTA005_f
+.model TTA005_f D(IS=1.80116e-18 N=0.993337 TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr TTA005_r
+.model TTA005_r D(IS=1.80116e-18 N=0.993337 TT=0)
+Vsr sr 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*8.03787,0.5))
+Bct ei ci I=(I(Vsf)-I(Vsr))*V(q)
+Bbe ei bi I=I(Vsf)*0.00139122
+Bbc ci bi I=I(Vsr)*100
+Rcb ci bi 5e+08
+Dbvc ci bi TTA005_bcv
+.model TTA005_bcv D(IS=1e-30 N=1 BV=50 IBV=1.39122e-05 NBV=1)
+.ends TTA005
+
+* TTA006B: PNP BJT, Toshiba
+* Fitted to 7 table values and 7 curves of its datasheet (curves: median 10 %, worst 15 % RMS)
+.subckt TTA006B C B E params: TJ=25
+Rrb B bi 1.80117
+Rrc C ci 0.287957
+Vre ei E 0
+Ejf jf 0 ei bi 1
+Dbf jf sf TTA006B_f
+.model TTA006B_f D(IS={6.84045e-12*exp(((TJ+273.15)/298.15-1)*1.24201/(1.13147*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.65142)} N={1.13147*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr TTA006B_r
+.model TTA006B_r D(IS={6.84045e-12*exp(((TJ+273.15)/298.15-1)*1.24201/(1.13147*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.65142)} N={1.13147*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl TTA006B_l
+.model TTA006B_l D(IS={2.02677e-13*exp(((TJ+273.15)/298.15-1)*1.24201/(1.21318*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.47284)} N={1.21318*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*2.18025*pow(((TJ+273.15)/298.15),1.24003),0.85))
+Bct ei ci I=(I(Vsf)-I(Vsr))*V(q)
+Bbe ei bi I=(I(Vsf)*0.00116865+I(Vsl))*pow(((TJ+273.15)/298.15),-1.89031)-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*0.294135*pow(((TJ+273.15)/298.15),-1.89031)
+Rcb ci bi 1.15e+09
+Dbc ci bi TTA006B_bc
+.model TTA006B_bc D(IS=1e-30 CJO=3e-11 VJ=1 M=0)
+Dbvc ci bi TTA006B_bcv
+.model TTA006B_bcv D(IS=1e-30 N=1 BV=230 IBV=1.16865e-05 NBV=1)
+Dbqf ei bi TTA006B_qf
+.model TTA006B_qf D(IS={6.84045e-15*exp(((TJ+273.15)/298.15-1)*1.24201/(1.13147*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.65142)} N={1.13147*(TJ+273.15)/300.15} CJO=1e-18 TT=1.86597e-06)
+.ends TTA006B
+
+* TTA007: PNP BJT, Toshiba
+* Fitted to 7 table values and 13 curves of its datasheet (curves: median 9 %, worst 15 % RMS)
+.subckt TTA007 C B E params: TJ=25
+Rrb B bi 8.80051
+Rrc C ci {0.389483*(1+0.00317296*(TJ-25))}
+Rre ei E 0.0423651
+Ejf jf 0 ei bi 1
+Dbf jf sf TTA007_f
+.model TTA007_f D(IS={8.71518e-13*exp(((TJ+273.15)/298.15-1)*1.17593/(1.102*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.72232)} N={1.102*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr TTA007_r
+.model TTA007_r D(IS={8.71518e-13*exp(((TJ+273.15)/298.15-1)*1.17593/(1.102*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.72232)} N={1.102*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl TTA007_l
+.model TTA007_l D(IS={3.3891e-15*exp(((TJ+273.15)/298.15-1)*1.17593/(1.13523*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.64264)} N={1.13523*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*2.86041*pow(((TJ+273.15)/298.15),0.673366),0.85))
+Bct ei ci I=(I(Vsf)-I(Vsr))*V(q)
+Bbe ei bi I=(I(Vsf)*0.000756807+I(Vsl))*pow(((TJ+273.15)/298.15),-1.5809)
+Bbc ci bi I=I(Vsr)*0.0448374*pow(((TJ+273.15)/298.15),-1.5809)
+Rcb ci bi 5e+08
+Dbc ci bi TTA007_bc
+.model TTA007_bc D(IS=1e-30 CJO=8e-12 VJ=1 M=0)
+Dbvc ci bi TTA007_bcv
+.model TTA007_bcv D(IS=1e-30 N=1 BV=50 IBV=7.56807e-06 NBV=1)
+.ends TTA007
+
+* TTA008B: PNP BJT, Toshiba
+* Fitted to 11 table values and 10 curves of its datasheet (curves: median 12 %, worst 26 % RMS)
+.subckt TTA008B C B E params: TJ=25
+Rrb B bi 1.29962
+Rrc C ci 0.347471
+Rre ei E 0.0423444
+Ejf jf 0 ei bi 1
+Dbf jf sf TTA008B_f
+.model TTA008B_f D(IS={2.83838e-14*exp(((TJ+273.15)/298.15-1)*1.13122/(0.95*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.15789)} N={0.95*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr TTA008B_r
+.model TTA008B_r D(IS={2.83838e-14*exp(((TJ+273.15)/298.15-1)*1.13122/(0.95*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.15789)} N={0.95*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*0.932499*pow(((TJ+273.15)/298.15),1.85213),0.775087))
+Bct ei ci I=(I(Vsf)-I(Vsr))*V(q)
+Bbe ei bi I=I(Vsf)*0.0101098*pow(((TJ+273.15)/298.15),-4.103)-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*3.9614*pow(((TJ+273.15)/298.15),-4.103)
+Rcb ci bi 8e+08
+Dbc ci bi TTA008B_bc
+.model TTA008B_bc D(IS=1e-30 CJO=7.88095e-11 VJ=0.581078 M=0.395535)
+Dbvc ci bi TTA008B_bcv
+.model TTA008B_bcv D(IS=1e-30 N=1 BV=80 IBV=0.000101098 NBV=1)
+Dbqf ei bi TTA008B_qf
+.model TTA008B_qf D(IS={2.83838e-17*exp(((TJ+273.15)/298.15-1)*1.13122/(0.95*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.15789)} N={0.95*(TJ+273.15)/300.15} CJO=1e-18 TT=1.08711e-06)
+.ends TTA008B
+
+* TTB002: PNP BJT, Toshiba
+* Fitted to 10 table values and 10 curves of its datasheet (curves: median 4 %, worst 16 % RMS)
+.subckt TTB002 C B E params: TJ=25
+Rrb B bi 1.73205
+Rrc C ci {0.144707*(1+0.00424811*(TJ-25))}
+Vre ei E 0
+Ejf jf 0 ei bi 1
+Dbf jf sf TTB002_f
+.model TTB002_f D(IS={6.01357e-07*exp(((TJ+273.15)/298.15-1)*1.1855/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr TTB002_r
+.model TTB002_r D(IS={6.01357e-07*exp(((TJ+273.15)/298.15-1)*1.1855/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*2.73674*pow(((TJ+273.15)/298.15),0.690315),0.57852))
+Bct ei ci I=(I(Vsf)-I(Vsr))*V(q)
+Bbe ei bi I=I(Vsf)*0.00467691*pow(((TJ+273.15)/298.15),-1.91949)-0.001*I(Vsf)
+Bbc ci bi I=I(Vsr)*0.0254499*pow(((TJ+273.15)/298.15),-1.91949)
+Rcb ci bi 6e+08
+Dbc ci bi TTB002_bc
+.model TTB002_bc D(IS=1e-30 CJO=9e-11 VJ=1 M=0)
+Dbvc ci bi TTB002_bcv
+.model TTB002_bcv D(IS=1e-30 N=1 BV=60 IBV=4.67691e-05 NBV=1)
+Dbqf ei bi TTB002_qf
+.model TTB002_qf D(IS={6.01357e-10*exp(((TJ+273.15)/298.15-1)*1.1855/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} CJO=1e-18 TT=9.20564e-06)
+.ends TTB002
+
+* TTB1020B: PNP BJT, Toshiba
+* Fitted to 6 table values of its datasheet
+.subckt TTB1020B C B E params: TJ=25
+Vrb B bi 0
+Rrc C ci 0.161482
+Vre ei E 0
+Ejf jf 0 ei bi 1
+Dbf jf sf TTB1020B_f
+.model TTB1020B_f D(IS=1.06285e-25 N=0.993337 TT=0)
+Vsf sf 0 0
+Ejr jr 0 ci bi 1
+Dbr jr sr TTB1020B_r
+.model TTB1020B_r D(IS=1.06285e-25 N=0.993337 TT=0)
+Vsr sr 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*6.13509,0.5))
+Bct ei ci I=(I(Vsf)-I(Vsr))*V(q)
+Bbe ei bi I=I(Vsf)*2.05204e-05
+Bbc ci bi I=I(Vsr)*100
+Dbvc ci bi TTB1020B_bcv
+.model TTB1020B_bcv D(IS=1e-30 N=1 BV=100 IBV=1.02602e-06 NBV=1)
+.ends TTB1020B
+
+* TTC0001: NPN BJT, Toshiba
+* Fitted to 8 table values and 3 curves of its datasheet (curves: median 7 %, worst 12 % RMS)
+.subckt TTC0001 C B E params: TJ=25
+Rrb B bi 1e-05
+Vrc C ci 0
+Vre ei E 0
+Ejf jf 0 bi ei 1
+Dbf jf sf TTC0001_f
+.model TTC0001_f D(IS={2.64259e-07*exp(((TJ+273.15)/298.15-1)*1.11117/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr TTC0001_r
+.model TTC0001_r D(IS={2.64259e-07*exp(((TJ+273.15)/298.15-1)*1.11117/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*2.7147,0.5))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=I(Vsf)*0.00375991-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*100
+Rcb ci bi 1.6e+08
+Dbc bi ci TTC0001_bc
+.model TTC0001_bc D(IS=1e-30 CJO=2.1e-10 VJ=1 M=0)
+Dbvc bi ci TTC0001_bcv
+.model TTC0001_bcv D(IS=1e-30 N=1 BV=160 IBV=0.000187995 NBV=1)
+Dbqf bi ei TTC0001_qf
+.model TTC0001_qf D(IS={2.64259e-10*exp(((TJ+273.15)/298.15-1)*1.11117/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} CJO=1e-18 TT=2.24408e-06)
+.ends TTC0001
+
+* TTC004B: NPN BJT, Toshiba
+* Fitted to 8 table values and 10 curves of its datasheet (curves: median 12 %, worst 21 % RMS)
+.subckt TTC004B C B E params: TJ=25
+Rrb B bi 1.69475
+Rrc C ci {0.125249*(1+-0.00355227*(TJ-25))}
+Vre ei E 0
+Ejf jf 0 bi ei 1
+Dbf jf sf TTC004B_f
+.model TTC004B_f D(IS={8.63119e-11*exp(((TJ+273.15)/298.15-1)*1.17575/(1.34217*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.23519)} N={1.34217*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr TTC004B_r
+.model TTC004B_r D(IS={8.63119e-11*exp(((TJ+273.15)/298.15-1)*1.17575/(1.34217*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.23519)} N={1.34217*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl TTC004B_l
+.model TTC004B_l D(IS={3.23813e-11*exp(((TJ+273.15)/298.15-1)*1.17575/(1.71248*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.75185)} N={1.71248*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*4.3946,0.772188))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=(I(Vsf)*1e-05+I(Vsl))-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*0.0341502
+Rcb ci bi 1.6e+09
+Dbc bi ci TTC004B_bc
+.model TTC004B_bc D(IS=1e-30 CJO=1.2e-11 VJ=1 M=0)
+Dbvc bi ci TTC004B_bcv
+.model TTC004B_bcv D(IS=1e-30 N=1 BV=160 IBV=1e-07 NBV=1)
+Dbqf bi ei TTC004B_qf
+.model TTC004B_qf D(IS={8.63119e-14*exp(((TJ+273.15)/298.15-1)*1.17575/(1.34217*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.23519)} N={1.34217*(TJ+273.15)/300.15} CJO=1e-18 TT=1.12462e-06)
+.ends TTC004B
+
+* TTC005: NPN BJT, Toshiba
+* Fitted to 9 table values and 21 curves of its datasheet (curves: median 8 %, worst 17 % RMS)
+.subckt TTC005 C B E params: TJ=25
+Rrb B bi 1.40065
+Rrc C ci {0.0899181*(1+0.0115*(TJ-25))}
+Vre ei E 0
+Ejf jf 0 bi ei 1
+Dbf jf sf TTC005_f
+.model TTC005_f D(IS={8.74815e-15*exp(((TJ+273.15)/298.15-1)*1.14005/(0.95*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.15789)} N={0.95*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr TTC005_r
+.model TTC005_r D(IS={8.74815e-15*exp(((TJ+273.15)/298.15-1)*1.14005/(0.95*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.15789)} N={0.95*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl TTC005_l
+.model TTC005_l D(IS={1.14923e-14*exp(((TJ+273.15)/298.15-1)*1.14005/(1.2673*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.36724)} N={1.2673*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=max(1-V(jr)/37.2308,0.05)*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*22.7426*pow(((0.1)*(ln(1+exp(min((0.7-V(jr))/(0.1),200)))+max((0.7-V(jr))/(0.1)-200,0)))/0.7,-0.14338),0.640724))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=(I(Vsf)*0.00457727+I(Vsl))
+Bbc bi ci I=I(Vsr)*0.192958
+Rcb ci bi 6e+09
+Bav ci bi I=(I(Vsf)-I(Vsr))*V(q)*pow(min(max(-V(jr),0)/600.357,0.98),9.58226)/(1-pow(min(max(-V(jr),0)/600.357,0.98),9.58226))
+Dbvc bi ci TTC005_bcv
+.model TTC005_bcv D(IS=1e-30 N=1 BV=600.357 IBV=0.001 NBV=1)
+.ends TTC005
+
+* TTC007: NPN BJT, Toshiba
+* Fitted to 7 table values and 7 curves of its datasheet (curves: median 12 %, worst 24 % RMS)
+.subckt TTC007 C B E params: TJ=25
+Rrb B bi 12.6722
+Rrc C ci {0.0728847*(1+0.00428058*(TJ-25))}
+Vre ei E 0
+Ejf jf 0 bi ei 1
+Dbf jf sf TTC007_f
+.model TTC007_f D(IS={6.08934e-14*exp(((TJ+273.15)/298.15-1)*1.17525/(0.95*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.15789)} N={0.95*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr TTC007_r
+.model TTC007_r D(IS={6.08934e-14*exp(((TJ+273.15)/298.15-1)*1.17525/(0.95*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.15789)} N={0.95*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*35.7147,0.5))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=I(Vsf)*0.00076562
+Bbc bi ci I=I(Vsr)*0.00326424
+Rcb ci bi 1e+09
+Dbc bi ci TTC007_bc
+.model TTC007_bc D(IS=1e-30 CJO=5e-12 VJ=1 M=0)
+Dbvc bi ci TTC007_bcv
+.model TTC007_bcv D(IS=1e-30 N=1 BV=50 IBV=7.6562e-06 NBV=1)
+.ends TTC007
+
+* TTC008: NPN BJT, Toshiba
+* Fitted to 7 table values and 11 curves of its datasheet (curves: median 13 %, worst 33 % RMS)
+.subckt TTC008 C B E params: TJ=25
+Rrb B bi 0.160875
+Rrc C ci {0.356686*(1+0.00661055*(TJ-25))}
+Rre ei E 0.163696
+Ejf jf 0 bi ei 1
+Dbf jf sf TTC008_f
+.model TTC008_f D(IS={5.71485e-14*exp(((TJ+273.15)/298.15-1)*1.07386/(0.95*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.15789)} N={0.95*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr TTC008_r
+.model TTC008_r D(IS={5.71485e-14*exp(((TJ+273.15)/298.15-1)*1.07386/(0.95*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.15789)} N={0.95*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*1.33862*pow(((TJ+273.15)/298.15),6.29879),0.653009))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=I(Vsf)*0.00877782*pow(((TJ+273.15)/298.15),-2.03853)
+Bbc bi ci I=I(Vsr)*0.517208*pow(((TJ+273.15)/298.15),-2.03853)
+Rcb ci bi 6e+07
+Bav ci bi I=(I(Vsf)-I(Vsr))*V(q)*pow(min(max(-V(jr),0)/600.238,0.98),6.41871)/(1-pow(min(max(-V(jr),0)/600.238,0.98),6.41871))
+Dbvc bi ci TTC008_bcv
+.model TTC008_bcv D(IS=1e-30 N=1 BV=600.238 IBV=0.001 NBV=1)
+.ends TTC008
+
+* TTC011B: NPN BJT, Toshiba
+* Fitted to 7 table values and 7 curves of its datasheet (curves: median 14 %, worst 22 % RMS)
+.subckt TTC011B C B E params: TJ=25
+Rrb B bi 18.282
+Rrc C ci {0.369623*(1+0.00166858*(TJ-25))}
+Vre ei E 0
+Ejf jf 0 bi ei 1
+Dbf jf sf TTC011B_f
+.model TTC011B_f D(IS={5.87891e-11*exp(((TJ+273.15)/298.15-1)*1.15983/(1.19185*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.5171)} N={1.19185*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr TTC011B_r
+.model TTC011B_r D(IS={5.87891e-11*exp(((TJ+273.15)/298.15-1)*1.15983/(1.19185*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.5171)} N={1.19185*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bct ci ei I=(I(Vsf)-I(Vsr))
+Bbe bi ei I=I(Vsf)*0.00476194-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*0.452092
+Rcb ci bi 1.15e+09
+Dbc bi ci TTC011B_bc
+.model TTC011B_bc D(IS=1e-30 CJO=2e-11 VJ=1 M=0)
+Dbvc bi ci TTC011B_bcv
+.model TTC011B_bcv D(IS=1e-30 N=1 BV=230 IBV=4.76194e-05 NBV=1)
+Dbqf bi ei TTC011B_qf
+.model TTC011B_qf D(IS={5.87891e-14*exp(((TJ+273.15)/298.15-1)*1.15983/(1.19185*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.5171)} N={1.19185*(TJ+273.15)/300.15} CJO=1e-18 TT=1.56508e-06)
+.ends TTC011B
+
+* TTC014: NPN BJT, Toshiba
+* Fitted to 10 table values and 6 curves of its datasheet (curves: median 13 %, worst 29 % RMS)
+.subckt TTC014 C B E params: TJ=25
+Rrb B bi 0.415554
+Rrc C ci {0.338921*(1+0.0031115*(TJ-25))}
+Vre ei E 0
+Ejf jf 0 bi ei 1
+Dbf jf sf TTC014_f
+.model TTC014_f D(IS={1.08023e-12*exp(((TJ+273.15)/298.15-1)*2/(1.34197*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.23552)} N={1.34197*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr TTC014_r
+.model TTC014_r D(IS={1.08023e-12*exp(((TJ+273.15)/298.15-1)*2/(1.34197*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.23552)} N={1.34197*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl TTC014_l
+.model TTC014_l D(IS={4.46188e-12*exp(((TJ+273.15)/298.15-1)*2/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*18.5116,0.5))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=(I(Vsf)*0.00366735+I(Vsl))
+Bbc bi ci I=I(Vsr)*1.30277
+Rcb ci bi 9e+09
+Bav ci bi I=(I(Vsf)-I(Vsr))*V(q)*pow(min(max(-V(jr),0)/900.357,0.98),42.8815)/(1-pow(min(max(-V(jr),0)/900.357,0.98),42.8815))
+Dbc bi ci TTC014_bc
+.model TTC014_bc D(IS=1e-30 CJO=2.6e-11 VJ=1 M=0)
+Dbvc bi ci TTC014_bcv
+.model TTC014_bcv D(IS=1e-30 N=1 BV=900.357 IBV=0.001 NBV=1)
+.ends TTC014
+
+* TTC015B: NPN BJT, Toshiba
+* Fitted to 11 table values and 4 curves of its datasheet (curves: median 7 %, worst 14 % RMS)
+.subckt TTC015B C B E params: TJ=25
+Vrb B bi 0
+Rrc C ci {0.10929*(1+0.00367548*(TJ-25))}
+Vre ei E 0
+Ejf jf 0 bi ei 1
+Dbf jf sf TTC015B_f
+.model TTC015B_f D(IS=3.84355e-25 N=0.993337 TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr TTC015B_r
+.model TTC015B_r D(IS=3.84355e-25 N=0.993337 TT=0)
+Vsr sr 0 0
+Dbl jf sl TTC015B_l
+.model TTC015B_l D(IS=1.27287e-16 N=1.98667 TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*19.2319,0.5))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=(I(Vsf)*0.001815+I(Vsl))-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*0.102563
+Rcb ci bi 1.6e+09
+Dbc bi ci TTC015B_bc
+.model TTC015B_bc D(IS=1e-30 CJO=4.25042e-11 VJ=0.923757 M=0.45179)
+Dbvc bi ci TTC015B_bcv
+.model TTC015B_bcv D(IS=1e-30 N=1 BV=80 IBV=1.815e-05 NBV=1)
+Dbqf bi ei TTC015B_qf
+.model TTC015B_qf D(IS=3.84355e-28 N=0.993337 CJO=1e-18 TT=1.81495e-07)
+.ends TTC015B
+
+* TTC4116FU: NPN BJT, Toshiba
+* Base-emitter voltage: 0.7 V at the current of the table's hFE is assumed (a silicon junction's typical value)
+* Fitted to 6 table values and 10 curves of its datasheet (curves: median 6 %, worst 8 % RMS)
+.subckt TTC4116FU C B E params: TJ=25
+Vrb B bi 0
+Vrc C ci 0
+Vre ei E 0
+Ejf jf 0 bi ei 1
+Dbf jf sf TTC4116FU_f
+.model TTC4116FU_f D(IS=2.95937e-15 N=0.993337 TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr TTC4116FU_r
+.model TTC4116FU_r D(IS=2.95937e-15 N=0.993337 TT=0)
+Vsr sr 0 0
+Dbl jf sl TTC4116FU_l
+.model TTC4116FU_l D(IS=2.33695e-15 N=1.20273 TT=0)
+Vsl sl 0 0
+Bq q 0 V=max(1-V(jr)/715.715,0.05)*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*24.2809*pow(((TJ+273.15)/298.15),0.939472)*pow(((0.1)*(ln(1+exp(min((0.7-V(jr))/(0.1),200)))+max((0.7-V(jr))/(0.1)-200,0)))/0.7,-0.320884),0.767759))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=(I(Vsf)*0.00144455+I(Vsl))*pow(((TJ+273.15)/298.15),-1.68275)-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*0.001*pow(((TJ+273.15)/298.15),-1.68275)
+Rcb ci bi 6e+08
+Dbc bi ci TTC4116FU_bc
+.model TTC4116FU_bc D(IS=1e-30 CJO=2e-12 VJ=1 M=0)
+Dbvc bi ci TTC4116FU_bcv
+.model TTC4116FU_bcv D(IS=1e-30 N=1 BV=50 IBV=1.44455e-06 NBV=1)
+Dbqf bi ei TTC4116FU_qf
+.model TTC4116FU_qf D(IS=2.95937e-18 N=0.993337 CJO=1e-18 TT=1.94768e-06)
+.ends TTC4116FU
+
+* TTC5200: NPN BJT, Toshiba
+* Fitted to 8 table values and 10 curves of its datasheet (curves: median 17 %, worst 27 % RMS)
+.subckt TTC5200 C B E params: TJ=25
+Rrb B bi 0.154425
+Rrc C ci {0.011329*(1+0.0115*(TJ-25))}
+Rre ei E 0.0146106
+Ejf jf 0 bi ei 1
+Dbf jf sf TTC5200_f
+.model TTC5200_f D(IS={3.48764e-10*exp(((TJ+273.15)/298.15-1)*1.15835/(1.25706*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.38653)} N={1.25706*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr TTC5200_r
+.model TTC5200_r D(IS={3.48764e-10*exp(((TJ+273.15)/298.15-1)*1.15835/(1.25706*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.38653)} N={1.25706*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl TTC5200_l
+.model TTC5200_l D(IS={6.29653e-14*exp(((TJ+273.15)/298.15-1)*1.15835/(1.37086*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.18841)} N={1.37086*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*0.162079*pow(((TJ+273.15)/298.15),3.41795),0.774154))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=(I(Vsf)*0.00929048+I(Vsl))*pow(((TJ+273.15)/298.15),-2.62903)-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*0.0813516*pow(((TJ+273.15)/298.15),-2.62903)
+Rcb ci bi 4.6e+07
+Dbc bi ci TTC5200_bc
+.model TTC5200_bc D(IS=1e-30 CJO=1.45e-10 VJ=1 M=0)
+Dbvc bi ci TTC5200_bcv
+.model TTC5200_bcv D(IS=1e-30 N=1 BV=230 IBV=0.000464524 NBV=1)
+Dbqf bi ei TTC5200_qf
+.model TTC5200_qf D(IS={3.48764e-13*exp(((TJ+273.15)/298.15-1)*1.15835/(1.25706*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.38653)} N={1.25706*(TJ+273.15)/300.15} CJO=1e-18 TT=4.66939e-06)
+.ends TTC5200
+
+* TTC5460B: NPN BJT, Toshiba
+* Fitted to 7 table values and 13 curves of its datasheet (curves: median 13 %, worst 19 % RMS)
+.subckt TTC5460B C B E params: TJ=25
+Rrb B bi 4.19546
+Rrc C ci {0.328126*(1+0.0115*(TJ-25))}
+Vre ei E 0
+Ejf jf 0 bi ei 1
+Dbf jf sf TTC5460B_f
+.model TTC5460B_f D(IS={1.5192e-15*exp(((TJ+273.15)/298.15-1)*1.17229/(0.95*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.15789)} N={0.95*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr TTC5460B_r
+.model TTC5460B_r D(IS={1.5192e-15*exp(((TJ+273.15)/298.15-1)*1.17229/(0.95*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.15789)} N={0.95*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Dbl jf sl TTC5460B_l
+.model TTC5460B_l D(IS={2.89256e-14*exp(((TJ+273.15)/298.15-1)*1.17229/(1.22878*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.44145)} N={1.22878*(TJ+273.15)/300.15} TT=0)
+Vsl sl 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*29.7653*pow(((TJ+273.15)/298.15),2.38904),0.85))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=(I(Vsf)*0.0190238+I(Vsl))*pow(((TJ+273.15)/298.15),-3.22769)-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*37.9266*pow(((TJ+273.15)/298.15),-3.22769)
+Rcb ci bi 6.4e+08
+Dbc bi ci TTC5460B_bc
+.model TTC5460B_bc D(IS=1e-30 CJO=1.35277e-11 VJ=0.05 M=0.238902)
+Dbvc bi ci TTC5460B_bcv
+.model TTC5460B_bcv D(IS=1e-30 N=1 BV=800 IBV=1.90238e-05 NBV=1)
+Dbqf bi ei TTC5460B_qf
+.model TTC5460B_qf D(IS={1.5192e-18*exp(((TJ+273.15)/298.15-1)*1.17229/(0.95*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.15789)} N={0.95*(TJ+273.15)/300.15} CJO=1e-18 TT=2.67721e-05)
+.ends TTC5460B
+
+* TTD1409B: NPN BJT, Toshiba
+* Fitted to 6 table values and 7 curves of its datasheet (curves: median 6 %, worst 32 % RMS)
+.subckt TTD1409B C B E params: TJ=25
+Rrb B bi 9.27036
+Rrc C ci {0.333117*(1+-0.00224302*(TJ-25))}
+Vre ei E 0
+Ejf jf 0 bi ei 1
+Dbf jf sf TTD1409B_f
+.model TTD1409B_f D(IS={3.25099e-14*exp(((TJ+273.15)/298.15-1)*2/(1.51616*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.97869)} N={1.51616*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr TTD1409B_r
+.model TTD1409B_r D(IS={3.25099e-14*exp(((TJ+273.15)/298.15-1)*2/(1.51616*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.97869)} N={1.51616*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*473.173,0.5))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=I(Vsf)*1e-05
+Bbc bi ci I=I(Vsr)*100
+Dbc bi ci TTD1409B_bc
+.model TTD1409B_bc D(IS=1e-30 CJO=3.5e-11 VJ=1 M=0)
+Dbvc bi ci TTD1409B_bcv
+.model TTD1409B_bcv D(IS=1e-30 N=1 BV=400 IBV=1e-07 NBV=1)
+.ends TTD1409B
+
+* TTD1415B: NPN BJT, Toshiba
+* Fitted to 7 table values and 3 curves of its datasheet (curves: median 7 %, worst 9 % RMS)
+.subckt TTD1415B C B E params: TJ=25
+Rrb B bi 13.3329
+Vrc C ci 0
+Vre ei E 0
+Ejf jf 0 bi ei 1
+Dbf jf sf TTD1415B_f
+.model TTD1415B_f D(IS={2.92241e-11*exp(((TJ+273.15)/298.15-1)*2/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr TTD1415B_r
+.model TTD1415B_r D(IS={2.92241e-11*exp(((TJ+273.15)/298.15-1)*2/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bq q 0 V=1*2/(1+pow(1+max(I(Vsf)+I(Vsr),0)*14.8597,0.5))
+Bct ci ei I=(I(Vsf)-I(Vsr))*V(q)
+Bbe bi ei I=I(Vsf)*1e-05
+Bbc bi ci I=I(Vsr)*100
+Dbvc bi ci TTD1415B_bcv
+.model TTD1415B_bcv D(IS=1e-30 N=1 BV=100 IBV=5e-07 NBV=1)
+.ends TTD1415B
+
+* TTD1509B: NPN BJT, Toshiba
+* Fitted to 8 table values and 5 curves of its datasheet (curves: median 8 %, worst 22 % RMS)
+.subckt TTD1509B C B E params: TJ=25
+Rrb B bi 346.635
+Rrc C ci {0.21159*(1+-0.004*(TJ-25))}
+Vre ei E 0
+Ejf jf 0 bi ei 1
+Dbf jf sf TTD1509B_f
+.model TTD1509B_f D(IS={7.59173e-12*exp(((TJ+273.15)/298.15-1)*2/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} TT=0)
+Vsf sf 0 0
+Ejr jr 0 bi ci 1
+Dbr jr sr TTD1509B_r
+.model TTD1509B_r D(IS={7.59173e-12*exp(((TJ+273.15)/298.15-1)*2/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} TT=0)
+Vsr sr 0 0
+Bct ci ei I=(I(Vsf)-I(Vsr))
+Bbe bi ei I=I(Vsf)*0.000500094-0.001*I(Vsf)
+Bbc bi ci I=I(Vsr)*100
+Rcb ci bi 8e+08
+Dbc bi ci TTD1509B_bc
+.model TTD1509B_bc D(IS=1e-30 CJO=2e-11 VJ=1 M=0)
+Dbvc bi ci TTD1509B_bcv
+.model TTD1509B_bcv D(IS=1e-30 N=1 BV=80 IBV=5.00094e-06 NBV=1)
+Dbqf bi ei TTD1509B_qf
+.model TTD1509B_qf D(IS={7.59173e-15*exp(((TJ+273.15)/298.15-1)*2/(2*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5)} N={2*(TJ+273.15)/300.15} CJO=1e-18 TT=1.58526e-06)
+.ends TTD1509B

@@ -1,0 +1,410 @@
+* Vspice's built-in models of real parts: JFETs.
+* Each is fitted by Vspice to the values and curves of the manufacturer's datasheet.
+* Runs on ngspice, Xyce and VACASK. TJ = junction temperature in °C (default 25): X1 d g s NAME TJ=100.
+* Leave the simulator's temperature at 27 °C.
+*SRC=SST310;SST310;JFETs N;Si;  25V   N-channel JFET
+*SRC=SST401;SST401;JFETs N;Si;  50V   N-channel JFET
+*SRC=SST402;SST402;JFETs N;Si;  50V   N-channel JFET
+*SRC=SST403;SST403;JFETs N;Si;  50V   N-channel JFET
+*SRC=SST404;SST404;JFETs N;Si;  50V   N-channel JFET
+*SRC=SST405;SST405;JFETs N;Si;  50V   N-channel JFET
+*SRC=SST406;SST406;JFETs N;Si;  50V   N-channel JFET
+*SRC=SST440;SST440;JFETs N;Si;  25V   N-channel JFET
+*SRC=SST441;SST441;JFETs N;Si;  25V   N-channel JFET
+*SRC=SST5301;SST5301;JFETs N;Si;  30V   N-channel JFET
+*SRC=SSTJ210;SSTJ210;JFETs N;Si;  25V   N-channel JFET
+*SRC=SSTJ211;SSTJ211;JFETs N;Si;  25V   N-channel JFET
+*SRC=SSTJ212;SSTJ212;JFETs N;Si;  25V   N-channel JFET
+*SRC=U308;U308;JFETs N;Si;  25V   N-channel JFET
+*SRC=U309;U309;JFETs N;Si;  25V   N-channel JFET
+*SRC=U310;U310;JFETs N;Si;  25V   N-channel JFET
+*SRC=U401;U401;JFETs N;Si;  50V   N-channel JFET
+*SRC=U402;U402;JFETs N;Si;  50V   N-channel JFET
+*SRC=U403;U403;JFETs N;Si;  50V   N-channel JFET
+*SRC=U404;U404;JFETs N;Si;  50V   N-channel JFET
+*SRC=U405;U405;JFETs N;Si;  50V   N-channel JFET
+*SRC=U406;U406;JFETs N;Si;  50V   N-channel JFET
+*SRC=U440;U440;JFETs N;Si;  25V   N-channel JFET
+*SRC=U441;U441;JFETs N;Si;  25V   N-channel JFET
+
+* SST310: N-channel JFET
+* Fitted to 10 table values of its datasheet
+.subckt SST310 D G S params: TJ=25
+Rd D d1 13.1776
+Vs s1 S 0
+Bjcho jcho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(G,s1)+max(-V(d1,s1),0)--4.00275+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(G,s1)+max(-V(d1,s1),0)--4.00275+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bjch d1 s1 I=0.0115424*(max(V(jcho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(4.00439*(sqrt(1+0.499452*max(V(jcho),0))-1)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(4.00439*(sqrt(1+0.499452*max(V(jcho),0))-1)+1e-09),1e9),2),-0.5)/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(4.00439*(sqrt(1+0.499452*max(V(jcho),0))-1)+1e-09),1e9),2),-0.5)/4.00439)
+Dbs G s1 SST310_gs
+.model SST310_gs D(IS=1.15672e-18 N=0.993337 CJO=2.1e-12 VJ=1 M=0 TT=0)
+Dbvs G s1 SST310_gsv
+.model SST310_gsv D(IS=1e-30 N=10 BV=25 IBV=5e-07 NBV=1)
+Rleaks G s1 3e+10
+Dbd G d1 SST310_gd
+.model SST310_gd D(IS=1.15672e-18 N=0.993337 CJO=1.9e-12 VJ=1 M=0 TT=0)
+Dbvd G d1 SST310_gdv
+.model SST310_gdv D(IS=1e-30 N=10 BV=25 IBV=5e-07 NBV=1)
+Rleakd G d1 3e+10
+.ends SST310
+
+* SST401: N-channel JFET
+* Fitted to 10 table values of its datasheet
+.subckt SST401 D G S params: TJ=25
+Vd D d1 0
+Vs s1 S 0
+Bjcho jcho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(G,s1)+max(-V(d1,s1),0)--1.53855+0.00730088*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(G,s1)+max(-V(d1,s1),0)--1.53855+0.00730088*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bjch d1 s1 I=0.00336315*(max(V(jcho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(jcho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(jcho),0)+1e-09),1e9),2),-0.5)
+Dbvs G s1 SST401_gsv
+.model SST401_gsv D(IS=1e-30 N=10 BV=60 IBV=5e-10 NBV=1)
+Rleaks G s1 6e+11
+Dbvd G d1 SST401_gdv
+.model SST401_gdv D(IS=1e-30 N=10 BV=60 IBV=5e-10 NBV=1)
+Rleakd G d1 6e+11
+.ends SST401
+
+* SST402: N-channel JFET
+* Fitted to 10 table values of its datasheet
+.subckt SST402 D G S params: TJ=25
+Vd D d1 0
+Vs s1 S 0
+Bjcho jcho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(G,s1)+max(-V(d1,s1),0)--1.53855+0.00730088*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(G,s1)+max(-V(d1,s1),0)--1.53855+0.00730088*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bjch d1 s1 I=0.00336315*(max(V(jcho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(jcho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(jcho),0)+1e-09),1e9),2),-0.5)
+Dbvs G s1 SST402_gsv
+.model SST402_gsv D(IS=1e-30 N=10 BV=60 IBV=5e-10 NBV=1)
+Rleaks G s1 6e+11
+Dbvd G d1 SST402_gdv
+.model SST402_gdv D(IS=1e-30 N=10 BV=60 IBV=5e-10 NBV=1)
+Rleakd G d1 6e+11
+.ends SST402
+
+* SST403: N-channel JFET
+* Fitted to 10 table values of its datasheet
+.subckt SST403 D G S params: TJ=25
+Vd D d1 0
+Vs s1 S 0
+Bjcho jcho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(G,s1)+max(-V(d1,s1),0)--1.53855+0.00730088*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(G,s1)+max(-V(d1,s1),0)--1.53855+0.00730088*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bjch d1 s1 I=0.00336315*(max(V(jcho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(jcho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(jcho),0)+1e-09),1e9),2),-0.5)
+Dbvs G s1 SST403_gsv
+.model SST403_gsv D(IS=1e-30 N=10 BV=60 IBV=5e-10 NBV=1)
+Rleaks G s1 6e+11
+Dbvd G d1 SST403_gdv
+.model SST403_gdv D(IS=1e-30 N=10 BV=60 IBV=5e-10 NBV=1)
+Rleakd G d1 6e+11
+.ends SST403
+
+* SST404: N-channel JFET
+* Fitted to 10 table values of its datasheet
+.subckt SST404 D G S params: TJ=25
+Vd D d1 0
+Vs s1 S 0
+Bjcho jcho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(G,s1)+max(-V(d1,s1),0)--1.53855+0.00730088*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(G,s1)+max(-V(d1,s1),0)--1.53855+0.00730088*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bjch d1 s1 I=0.00336315*(max(V(jcho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(jcho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(jcho),0)+1e-09),1e9),2),-0.5)
+Dbvs G s1 SST404_gsv
+.model SST404_gsv D(IS=1e-30 N=10 BV=60 IBV=5e-10 NBV=1)
+Rleaks G s1 6e+11
+Dbvd G d1 SST404_gdv
+.model SST404_gdv D(IS=1e-30 N=10 BV=60 IBV=5e-10 NBV=1)
+Rleakd G d1 6e+11
+.ends SST404
+
+* SST405: N-channel JFET
+* Fitted to 10 table values of its datasheet
+.subckt SST405 D G S params: TJ=25
+Vd D d1 0
+Vs s1 S 0
+Bjcho jcho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(G,s1)+max(-V(d1,s1),0)--1.53855+0.00730088*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(G,s1)+max(-V(d1,s1),0)--1.53855+0.00730088*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bjch d1 s1 I=0.00336315*(max(V(jcho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(jcho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(jcho),0)+1e-09),1e9),2),-0.5)
+Dbvs G s1 SST405_gsv
+.model SST405_gsv D(IS=1e-30 N=10 BV=60 IBV=5e-10 NBV=1)
+Rleaks G s1 6e+11
+Dbvd G d1 SST405_gdv
+.model SST405_gdv D(IS=1e-30 N=10 BV=60 IBV=5e-10 NBV=1)
+Rleakd G d1 6e+11
+.ends SST405
+
+* SST406: N-channel JFET
+* Fitted to 10 table values of its datasheet
+.subckt SST406 D G S params: TJ=25
+Vd D d1 0
+Vs s1 S 0
+Bjcho jcho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(G,s1)+max(-V(d1,s1),0)--1.53855+0.00730088*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(G,s1)+max(-V(d1,s1),0)--1.53855+0.00730088*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bjch d1 s1 I=0.00336315*(max(V(jcho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(jcho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(jcho),0)+1e-09),1e9),2),-0.5)
+Dbvs G s1 SST406_gsv
+.model SST406_gsv D(IS=1e-30 N=10 BV=60 IBV=5e-10 NBV=1)
+Rleaks G s1 6e+11
+Dbvd G d1 SST406_gdv
+.model SST406_gdv D(IS=1e-30 N=10 BV=60 IBV=5e-10 NBV=1)
+Rleakd G d1 6e+11
+.ends SST406
+
+* SST440: N-channel JFET
+* Fitted to 7 table values of its datasheet
+.subckt SST440 D G S params: TJ=25
+Vd D d1 0
+Vs s1 S 0
+Bjcho jcho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(G,s1)+max(-V(d1,s1),0)--3.28955+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(G,s1)+max(-V(d1,s1),0)--3.28955+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bjch d1 s1 I=0.00277933*(max(V(jcho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(jcho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(jcho),0)+1e-09),1e9),2),-0.5)
+Dbvs G s1 SST440_gsv
+.model SST440_gsv D(IS=1e-30 N=10 BV=25 IBV=5e-07 NBV=1)
+Dbvd G d1 SST440_gdv
+.model SST440_gdv D(IS=1e-30 N=10 BV=25 IBV=5e-07 NBV=1)
+.ends SST440
+
+* SST441: N-channel JFET
+* Fitted to 7 table values of its datasheet
+.subckt SST441 D G S params: TJ=25
+Vd D d1 0
+Vs s1 S 0
+Bjcho jcho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(G,s1)+max(-V(d1,s1),0)--3.28955+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(G,s1)+max(-V(d1,s1),0)--3.28955+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bjch d1 s1 I=0.00277933*(max(V(jcho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(jcho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(jcho),0)+1e-09),1e9),2),-0.5)
+Dbvs G s1 SST441_gsv
+.model SST441_gsv D(IS=1e-30 N=10 BV=25 IBV=5e-07 NBV=1)
+Dbvd G d1 SST441_gdv
+.model SST441_gdv D(IS=1e-30 N=10 BV=25 IBV=5e-07 NBV=1)
+.ends SST441
+
+* SST5301: N-channel JFET
+* Fitted to 6 table values of its datasheet
+.subckt SST5301 D G S params: TJ=25
+Vd D d1 0
+Vs s1 S 0
+Bjcho jcho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(G,s1)+max(-V(d1,s1),0)--1.73348+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(G,s1)+max(-V(d1,s1),0)--1.73348+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bjch d1 s1 I=0.000170313*(max(V(jcho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(jcho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(jcho),0)+1e-09),1e9),2),-0.5)
+Dbs G s1 SST5301_gs
+.model SST5301_gs D(IS=1e-30 CJO=1.5e-12 VJ=1 M=0)
+Dbvs G s1 SST5301_gsv
+.model SST5301_gsv D(IS=1e-30 N=10 BV=30 IBV=5e-07 NBV=1)
+Dbd G d1 SST5301_gd
+.model SST5301_gd D(IS=1e-30 CJO=1.5e-12 VJ=1 M=0)
+Dbvd G d1 SST5301_gdv
+.model SST5301_gdv D(IS=1e-30 N=10 BV=30 IBV=5e-07 NBV=1)
+.ends SST5301
+
+* SSTJ210: N-channel JFET
+* Fitted to 8 table values of its datasheet
+.subckt SSTJ210 D G S params: TJ=25
+Vd D d1 0
+Vs s1 S 0
+Bjcho jcho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(G,s1)+max(-V(d1,s1),0)--1.63936+0.0177474*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(G,s1)+max(-V(d1,s1),0)--1.63936+0.0177474*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bjch d1 s1 I=0.00443224*(max(V(jcho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(jcho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(jcho),0)+1e-09),1e9),2),-0.5)
+Dbs G s1 SSTJ210_gs
+.model SSTJ210_gs D(IS=1e-30 CJO=3e-12 VJ=1 M=0)
+Dbvs G s1 SSTJ210_gsv
+.model SSTJ210_gsv D(IS=1e-30 N=10 BV=25 IBV=5e-07 NBV=1)
+Rleaks G s1 3e+11
+Dbd G d1 SSTJ210_gd
+.model SSTJ210_gd D(IS=1e-30 CJO=1e-12 VJ=1 M=0)
+Dbvd G d1 SSTJ210_gdv
+.model SSTJ210_gdv D(IS=1e-30 N=10 BV=25 IBV=5e-07 NBV=1)
+Rleakd G d1 3e+11
+.ends SSTJ210
+
+* SSTJ211: N-channel JFET
+* Fitted to 8 table values of its datasheet
+.subckt SSTJ211 D G S params: TJ=25
+Vd D d1 0
+Vs s1 S 0
+Bjcho jcho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(G,s1)+max(-V(d1,s1),0)--2.83925+0.0226914*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(G,s1)+max(-V(d1,s1),0)--2.83925+0.0226914*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bjch d1 s1 I=0.00275231*(max(V(jcho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(jcho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(jcho),0)+1e-09),1e9),2),-0.5)
+Dbs G s1 SSTJ211_gs
+.model SSTJ211_gs D(IS=1e-30 CJO=3e-12 VJ=1 M=0)
+Dbvs G s1 SSTJ211_gsv
+.model SSTJ211_gsv D(IS=1e-30 N=10 BV=25 IBV=5e-07 NBV=1)
+Rleaks G s1 3e+11
+Dbd G d1 SSTJ211_gd
+.model SSTJ211_gd D(IS=1e-30 CJO=1e-12 VJ=1 M=0)
+Dbvd G d1 SSTJ211_gdv
+.model SSTJ211_gdv D(IS=1e-30 N=10 BV=25 IBV=5e-07 NBV=1)
+Rleakd G d1 3e+11
+.ends SSTJ211
+
+* SSTJ212: N-channel JFET
+* Fitted to 8 table values of its datasheet
+.subckt SSTJ212 D G S params: TJ=25
+Vd D d1 0
+Vs s1 S 0
+Bjcho jcho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(G,s1)+max(-V(d1,s1),0)--4.85077+0.0180322*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(G,s1)+max(-V(d1,s1),0)--4.85077+0.0180322*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bjch d1 s1 I=0.00198299*(max(V(jcho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(jcho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(jcho),0)+1e-09),1e9),2),-0.5)
+Dbs G s1 SSTJ212_gs
+.model SSTJ212_gs D(IS=1e-30 CJO=3e-12 VJ=1 M=0)
+Dbvs G s1 SSTJ212_gsv
+.model SSTJ212_gsv D(IS=1e-30 N=10 BV=25 IBV=5e-07 NBV=1)
+Rleaks G s1 3e+11
+Dbd G d1 SSTJ212_gd
+.model SSTJ212_gd D(IS=1e-30 CJO=1e-12 VJ=1 M=0)
+Dbvd G d1 SSTJ212_gdv
+.model SSTJ212_gdv D(IS=1e-30 N=10 BV=25 IBV=5e-07 NBV=1)
+Rleakd G d1 3e+11
+.ends SSTJ212
+
+* U308: N-channel JFET
+* Fitted to 10 table values of its datasheet
+.subckt U308 D G S params: TJ=25
+Rd D d1 9.42132
+Vs s1 S 0
+Bjcho jcho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(G,s1)+max(-V(d1,s1),0)--3.5034+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(G,s1)+max(-V(d1,s1),0)--3.5034+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bjch d1 s1 I=0.0112539*(max(V(jcho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(5.36258*(sqrt(1+0.372955*max(V(jcho),0))-1)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(5.36258*(sqrt(1+0.372955*max(V(jcho),0))-1)+1e-09),1e9),2),-0.5)/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(5.36258*(sqrt(1+0.372955*max(V(jcho),0))-1)+1e-09),1e9),2),-0.5)/5.36258)
+Dbs G s1 U308_gs
+.model U308_gs D(IS=1.15672e-18 N=0.993337 CJO=2.1e-12 VJ=1 M=0 TT=0)
+Dbvs G s1 U308_gsv
+.model U308_gsv D(IS=1e-30 N=10 BV=25 IBV=5e-07 NBV=1)
+Rleaks G s1 3e+10
+Dbd G d1 U308_gd
+.model U308_gd D(IS=1.15672e-18 N=0.993337 CJO=1.9e-12 VJ=1 M=0 TT=0)
+Dbvd G d1 U308_gdv
+.model U308_gdv D(IS=1e-30 N=10 BV=25 IBV=5e-07 NBV=1)
+Rleakd G d1 3e+10
+.ends U308
+
+* U309: N-channel JFET
+* Fitted to 10 table values of its datasheet
+.subckt U309 D G S params: TJ=25
+Vd D d1 0
+Vs s1 S 0
+Bjcho jcho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(G,s1)+max(-V(d1,s1),0)--2.24983+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(G,s1)+max(-V(d1,s1),0)--2.24983+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bjch d1 s1 I=0.0129245*(max(V(jcho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(3.6355*(sqrt(1+0.55013*max(V(jcho),0))-1)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(3.6355*(sqrt(1+0.55013*max(V(jcho),0))-1)+1e-09),1e9),2),-0.5)/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(3.6355*(sqrt(1+0.55013*max(V(jcho),0))-1)+1e-09),1e9),2),-0.5)/3.6355)
+Dbs G s1 U309_gs
+.model U309_gs D(IS=1.15672e-18 N=0.993337 CJO=2.1e-12 VJ=1 M=0 TT=0)
+Dbvs G s1 U309_gsv
+.model U309_gsv D(IS=1e-30 N=10 BV=25 IBV=5e-07 NBV=1)
+Rleaks G s1 3e+10
+Dbd G d1 U309_gd
+.model U309_gd D(IS=1.15672e-18 N=0.993337 CJO=1.9e-12 VJ=1 M=0 TT=0)
+Dbvd G d1 U309_gdv
+.model U309_gdv D(IS=1e-30 N=10 BV=25 IBV=5e-07 NBV=1)
+Rleakd G d1 3e+10
+.ends U309
+
+* U310: N-channel JFET
+* Fitted to 10 table values of its datasheet
+.subckt U310 D G S params: TJ=25
+Rd D d1 10.7953
+Vs s1 S 0
+Bjcho jcho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(G,s1)+max(-V(d1,s1),0)--4.25702+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(G,s1)+max(-V(d1,s1),0)--4.25702+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bjch d1 s1 I=0.00978281*(max(V(jcho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(4.72257*(sqrt(1+0.423498*max(V(jcho),0))-1)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(4.72257*(sqrt(1+0.423498*max(V(jcho),0))-1)+1e-09),1e9),2),-0.5)/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(4.72257*(sqrt(1+0.423498*max(V(jcho),0))-1)+1e-09),1e9),2),-0.5)/4.72257)
+Dbs G s1 U310_gs
+.model U310_gs D(IS=1.15672e-18 N=0.993337 CJO=2.1e-12 VJ=1 M=0 TT=0)
+Dbvs G s1 U310_gsv
+.model U310_gsv D(IS=1e-30 N=10 BV=25 IBV=5e-07 NBV=1)
+Rleaks G s1 3e+10
+Dbd G d1 U310_gd
+.model U310_gd D(IS=1.15672e-18 N=0.993337 CJO=1.9e-12 VJ=1 M=0 TT=0)
+Dbvd G d1 U310_gdv
+.model U310_gdv D(IS=1e-30 N=10 BV=25 IBV=5e-07 NBV=1)
+Rleakd G d1 3e+10
+.ends U310
+
+* U401: N-channel JFET
+* Fitted to 10 table values of its datasheet
+.subckt U401 D G S params: TJ=25
+Vd D d1 0
+Vs s1 S 0
+Bjcho jcho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(G,s1)+max(-V(d1,s1),0)--1.53855+0.00730088*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(G,s1)+max(-V(d1,s1),0)--1.53855+0.00730088*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bjch d1 s1 I=0.00336315*(max(V(jcho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(jcho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(jcho),0)+1e-09),1e9),2),-0.5)
+Dbvs G s1 U401_gsv
+.model U401_gsv D(IS=1e-30 N=10 BV=60 IBV=5e-10 NBV=1)
+Rleaks G s1 6e+11
+Dbvd G d1 U401_gdv
+.model U401_gdv D(IS=1e-30 N=10 BV=60 IBV=5e-10 NBV=1)
+Rleakd G d1 6e+11
+.ends U401
+
+* U402: N-channel JFET
+* Fitted to 10 table values of its datasheet
+.subckt U402 D G S params: TJ=25
+Vd D d1 0
+Vs s1 S 0
+Bjcho jcho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(G,s1)+max(-V(d1,s1),0)--1.53855+0.00730088*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(G,s1)+max(-V(d1,s1),0)--1.53855+0.00730088*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bjch d1 s1 I=0.00336315*(max(V(jcho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(jcho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(jcho),0)+1e-09),1e9),2),-0.5)
+Dbvs G s1 U402_gsv
+.model U402_gsv D(IS=1e-30 N=10 BV=60 IBV=5e-10 NBV=1)
+Rleaks G s1 6e+11
+Dbvd G d1 U402_gdv
+.model U402_gdv D(IS=1e-30 N=10 BV=60 IBV=5e-10 NBV=1)
+Rleakd G d1 6e+11
+.ends U402
+
+* U403: N-channel JFET
+* Fitted to 10 table values of its datasheet
+.subckt U403 D G S params: TJ=25
+Vd D d1 0
+Vs s1 S 0
+Bjcho jcho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(G,s1)+max(-V(d1,s1),0)--1.53855+0.00730088*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(G,s1)+max(-V(d1,s1),0)--1.53855+0.00730088*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bjch d1 s1 I=0.00336315*(max(V(jcho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(jcho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(jcho),0)+1e-09),1e9),2),-0.5)
+Dbvs G s1 U403_gsv
+.model U403_gsv D(IS=1e-30 N=10 BV=60 IBV=5e-10 NBV=1)
+Rleaks G s1 6e+11
+Dbvd G d1 U403_gdv
+.model U403_gdv D(IS=1e-30 N=10 BV=60 IBV=5e-10 NBV=1)
+Rleakd G d1 6e+11
+.ends U403
+
+* U404: N-channel JFET
+* Fitted to 10 table values of its datasheet
+.subckt U404 D G S params: TJ=25
+Vd D d1 0
+Vs s1 S 0
+Bjcho jcho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(G,s1)+max(-V(d1,s1),0)--1.53855+0.00730088*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(G,s1)+max(-V(d1,s1),0)--1.53855+0.00730088*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bjch d1 s1 I=0.00336315*(max(V(jcho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(jcho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(jcho),0)+1e-09),1e9),2),-0.5)
+Dbvs G s1 U404_gsv
+.model U404_gsv D(IS=1e-30 N=10 BV=60 IBV=5e-10 NBV=1)
+Rleaks G s1 6e+11
+Dbvd G d1 U404_gdv
+.model U404_gdv D(IS=1e-30 N=10 BV=60 IBV=5e-10 NBV=1)
+Rleakd G d1 6e+11
+.ends U404
+
+* U405: N-channel JFET
+* Fitted to 10 table values of its datasheet
+.subckt U405 D G S params: TJ=25
+Vd D d1 0
+Vs s1 S 0
+Bjcho jcho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(G,s1)+max(-V(d1,s1),0)--1.53855+0.00730088*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(G,s1)+max(-V(d1,s1),0)--1.53855+0.00730088*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bjch d1 s1 I=0.00336315*(max(V(jcho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(jcho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(jcho),0)+1e-09),1e9),2),-0.5)
+Dbvs G s1 U405_gsv
+.model U405_gsv D(IS=1e-30 N=10 BV=60 IBV=5e-10 NBV=1)
+Rleaks G s1 6e+11
+Dbvd G d1 U405_gdv
+.model U405_gdv D(IS=1e-30 N=10 BV=60 IBV=5e-10 NBV=1)
+Rleakd G d1 6e+11
+.ends U405
+
+* U406: N-channel JFET
+* Fitted to 10 table values of its datasheet
+.subckt U406 D G S params: TJ=25
+Vd D d1 0
+Vs s1 S 0
+Bjcho jcho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(G,s1)+max(-V(d1,s1),0)--1.53855+0.00730088*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(G,s1)+max(-V(d1,s1),0)--1.53855+0.00730088*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bjch d1 s1 I=0.00336315*(max(V(jcho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(jcho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(jcho),0)+1e-09),1e9),2),-0.5)
+Dbvs G s1 U406_gsv
+.model U406_gsv D(IS=1e-30 N=10 BV=60 IBV=5e-10 NBV=1)
+Rleaks G s1 6e+11
+Dbvd G d1 U406_gdv
+.model U406_gdv D(IS=1e-30 N=10 BV=60 IBV=5e-10 NBV=1)
+Rleakd G d1 6e+11
+.ends U406
+
+* U440: N-channel JFET
+* Fitted to 7 table values of its datasheet
+.subckt U440 D G S params: TJ=25
+Vd D d1 0
+Vs s1 S 0
+Bjcho jcho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(G,s1)+max(-V(d1,s1),0)--3.28955+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(G,s1)+max(-V(d1,s1),0)--3.28955+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bjch d1 s1 I=0.00277933*(max(V(jcho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(jcho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(jcho),0)+1e-09),1e9),2),-0.5)
+Dbvs G s1 U440_gsv
+.model U440_gsv D(IS=1e-30 N=10 BV=25 IBV=5e-07 NBV=1)
+Dbvd G d1 U440_gdv
+.model U440_gdv D(IS=1e-30 N=10 BV=25 IBV=5e-07 NBV=1)
+.ends U440
+
+* U441: N-channel JFET
+* Fitted to 7 table values of its datasheet
+.subckt U441 D G S params: TJ=25
+Vd D d1 0
+Vs s1 S 0
+Bjcho jcho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(G,s1)+max(-V(d1,s1),0)--3.28955+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(G,s1)+max(-V(d1,s1),0)--3.28955+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bjch d1 s1 I=0.00277933*(max(V(jcho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(jcho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(jcho),0)+1e-09),1e9),2),-0.5)
+Dbvs G s1 U441_gsv
+.model U441_gsv D(IS=1e-30 N=10 BV=25 IBV=5e-07 NBV=1)
+Dbvd G d1 U441_gdv
+.model U441_gdv D(IS=1e-30 N=10 BV=25 IBV=5e-07 NBV=1)
+.ends U441

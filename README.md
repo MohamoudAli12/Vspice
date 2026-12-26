@@ -157,7 +157,9 @@ Each item links to the place it is described.
   with units, cursors, FFT, Bode plots, [tabs](docs/vspice_RG.md#45-the-waveform-window),
   a [window of its own](docs/vspice_RG.md#45-the-waveform-window),
   and [results files](docs/vspice_RG.md#46-results-files) from other tools.
-- **Models:** [vendor libraries](docs/vspice_RG.md#61-importing-models) with symbols made
+- **Models:** about 1,900 real MOSFETs, diodes, transistors and JFETs
+  [built in](docs/vspice_RG.md#6-models), fitted to their datasheets,
+  [vendor libraries](docs/vspice_RG.md#61-importing-models) with symbols made
   for them, [PSpice and LTspice models](docs/vspice_RG.md#62-pspice-and-ltspice-compatibility)
   on every simulator, and
   [MOSFET, diode, BJT and JFET models fitted to a datasheet](docs/vspice_RG.md#64-models-from-datasheets).

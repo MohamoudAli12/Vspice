@@ -1,0 +1,1613 @@
+* Vspice's built-in models of real parts: onsemi MOSFETs.
+* Each is fitted by Vspice to the values and curves of the manufacturer's datasheet.
+* Runs on ngspice, Xyce and VACASK. TJ = junction temperature in °C (default 25): X1 d g s NAME TJ=100.
+* Leave the simulator's temperature at 27 °C.
+*SRC=FDB045AN08A0;FDB045AN08A0;MOSFETs N;Enh;  75V  0.0045ohms   N-channel MOSFET, onsemi
+*SRC=FDB33N25;FDB33N25;MOSFETs N;Enh;  250V  0.094ohms   N-channel MOSFET, onsemi
+*SRC=FDC2512;FDC2512;MOSFETs N;Enh;  150V  0.425ohms   N-channel MOSFET, onsemi
+*SRC=FDC5614P;FDC5614P;MOSFETs P;Enh;  60V  0.105ohms   P-channel MOSFET, onsemi
+*SRC=FDC637AN;FDC637AN;MOSFETs N;Enh;  20V  0.024ohms   N-channel MOSFET, onsemi
+*SRC=FDC638P;FDC638P;MOSFETs P;Enh;  20V  0.048ohms   P-channel MOSFET, onsemi
+*SRC=FDD4141;FDD4141;MOSFETs P;Enh;  40V  0.0123ohms   P-channel MOSFET, onsemi
+*SRC=FDH210N08;FDH210N08;MOSFETs N;Enh;  75V  0.0055ohms   N-channel MOSFET, onsemi
+*SRC=FDMC3612;FDMC3612;MOSFETs N;Enh;  100V  0.11ohms   N-channel MOSFET, onsemi
+*SRC=FDMC8462;FDMC8462;MOSFETs N;Enh;  40V  0.0058ohms   N-channel MOSFET, onsemi
+*SRC=FDMS3615SQ1;FDMS3615SQ1;MOSFETs N;Enh;  25V  0.0058ohms   N-channel MOSFET, onsemi
+*SRC=FDMS3615SQ2;FDMS3615SQ2;MOSFETs N;Enh;  25V  0.0034ohms   N-channel MOSFET, onsemi
+*SRC=FDMS3622SQ1;FDMS3622SQ1;MOSFETs N;Enh;  25V  0.005ohms   N-channel MOSFET, onsemi
+*SRC=FDMS3622SQ2;FDMS3622SQ2;MOSFETs N;Enh;  25V  0.0014ohms   N-channel MOSFET, onsemi
+*SRC=FDMS8027S;FDMS8027S;MOSFETs N;Enh;  30V  0.005ohms   N-channel MOSFET, onsemi
+*SRC=FDMS86500DC;FDMS86500DC;MOSFETs N;Enh;  60V  0.0023ohms   N-channel MOSFET, onsemi
+*SRC=FDPC8014SQ1;FDPC8014SQ1;MOSFETs N;Enh;  25V  0.0038ohms   N-channel MOSFET, onsemi
+*SRC=FDS2734;FDS2734;MOSFETs N;Enh;  250V  0.117ohms   N-channel MOSFET, onsemi
+*SRC=FDS3580;FDS3580;MOSFETs N;Enh;  80V  0.029ohms   N-channel MOSFET, onsemi
+*SRC=FDS4465;FDS4465;MOSFETs P;Enh;  20V  13.5A  0.0085ohms   P-channel MOSFET, onsemi
+*SRC=FDS4685;FDS4685;MOSFETs P;Enh;  40V  0.027ohms   P-channel MOSFET, onsemi
+*SRC=FDS5670;FDS5670;MOSFETs N;Enh;  60V  10A  0.014ohms   N-channel MOSFET, onsemi
+*SRC=FDS5680;FDS5680;MOSFETs N;Enh;  60V  0.02ohms   N-channel MOSFET, onsemi
+*SRC=FDS5690;FDS5690;MOSFETs N;Enh;  60V  7A  0.028ohms   N-channel MOSFET, onsemi
+*SRC=FDS6294;FDS6294;MOSFETs N;Enh;  30V  13A  0.0113ohms   N-channel MOSFET, onsemi
+*SRC=FDS6375;FDS6375;MOSFETs P;Enh;  20V  0.024ohms   P-channel MOSFET, onsemi
+*SRC=FDS6570A;FDS6570A;MOSFETs N;Enh;  20V  15A  0.0075ohms   N-channel MOSFET, onsemi
+*SRC=FDS6574A;FDS6574A;MOSFETs N;Enh;  20V  16A  0.006ohms   N-channel MOSFET, onsemi
+*SRC=FDS6575;FDS6575;MOSFETs P;Enh;  20V  0.013ohms   P-channel MOSFET, onsemi
+*SRC=FDS6576;FDS6576;MOSFETs P;Enh;  20V  0.014ohms   P-channel MOSFET, onsemi
+*SRC=FDS6612A;FDS6612A;MOSFETs N;Enh;  30V  8.4A  0.022ohms   N-channel MOSFET, onsemi
+*SRC=FDS6630A;FDS6630A;MOSFETs N;Enh;  30V  6.5A  0.038ohms   N-channel MOSFET, onsemi
+*SRC=FDS6670A;FDS6670A;MOSFETs N;Enh;  30V  13A  0.008ohms   N-channel MOSFET, onsemi
+*SRC=FDS6675;FDS6675;MOSFETs P;Enh;  30V  11A  0.014ohms   P-channel MOSFET, onsemi
+*SRC=FDS6680A;FDS6680A;MOSFETs N;Enh;  30V  12.5A  0.0095ohms   N-channel MOSFET, onsemi
+*SRC=FDS6685;FDS6685;MOSFETs P;Enh;  30V  0.02ohms   P-channel MOSFET, onsemi
+*SRC=FDS6690A;FDS6690A;MOSFETs N;Enh;  30V  11A  0.0125ohms   N-channel MOSFET, onsemi
+*SRC=FDS6699S;FDS6699S;MOSFETs N;Enh;  30V  0.0036ohms   N-channel MOSFET, onsemi
+*SRC=FDS6875;FDS6875;MOSFETs P;Enh;  20V  6A   P-channel MOSFET, onsemi
+*SRC=FDS6890A;FDS6890A;MOSFETs N;Enh;  20V  7.5A  0.018ohms   N-channel MOSFET, onsemi
+*SRC=FDS6911;FDS6911;MOSFETs N;Enh;  20V  7.5A  0.013ohms   N-channel MOSFET, onsemi
+*SRC=FDS6912;FDS6912;MOSFETs N;Enh;  30V  6A  0.028ohms   N-channel MOSFET, onsemi
+*SRC=FDS6912A;FDS6912A;MOSFETs N;Enh;  30V  6A  0.028ohms   N-channel MOSFET, onsemi
+*SRC=FDS6930A;FDS6930A;MOSFETs N;Enh;  30V  5.5A  0.04ohms   N-channel MOSFET, onsemi
+*SRC=FDS6961A;FDS6961A;MOSFETs N;Enh;  30V  3.5A  0.09ohms   N-channel MOSFET, onsemi
+*SRC=FDS6975;FDS6975;MOSFETs P;Enh;  30V  6A  0.032ohms   P-channel MOSFET, onsemi
+*SRC=FDS9933A;FDS9933A;MOSFETs P;Enh;  20V  3.8A  0.075ohms   P-channel MOSFET, onsemi
+*SRC=FQB11P06;FQB11P06;MOSFETs P;Enh;  60V  0.175ohms   P-channel MOSFET, onsemi
+*SRC=FQB55N10;FQB55N10;MOSFETs N;Enh;  100V  0.026ohms   N-channel MOSFET, onsemi
+*SRC=NDC7002N;NDC7002N;MOSFETs N;Enh;  50V  2ohms   N-channel MOSFET, onsemi
+*SRC=NTB52N10;NTB52N10;MOSFETs N;Enh;  100V   N-channel MOSFET, onsemi
+*SRC=NTMD4N03R2;NTMD4N03R2;MOSFETs N;Enh;  30V   N-channel MOSFET, onsemi
+*SRC=NTMFS5832NL;NTMFS5832NL;MOSFETs N;Enh;  40V  0.0042ohms   N-channel MOSFET, onsemi
+*SRC=NTMFS5C646NL;NTMFS5C646NL;MOSFETs N;Enh;  60V  0.0047ohms   N-channel MOSFET, onsemi
+
+* FDB045AN08A0: N-channel MOSFET, onsemi
+* Fitted to 19 table values and 6 curves of its datasheet (curves: median 2 %, worst 18 % RMS)
+.subckt FDB045AN08A0 D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 {0.00271261*(1+0.0102659*(TJ-25)+7.65326e-06*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-3.16572+0.00905449*(TJ-25)+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-3.16572+0.00905449*(TJ-25)+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=124.631*pow((TJ+273.15)/298.15,1)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 5.18438e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-3.16572)/(0.0513851),200)))+max((V(g1,s1)-3.16572)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.450469*(min(V(d1,g1),0)+6.20324*(pow(1+max(V(d1,g1),0)/2.20688,0.355762)-1))-0.549531*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00373125
+Cgd gdi 0 2.68006e-09
+Fgd d1 g1 Vgd 1
+Rleak D S {6e+07*exp(-5572.8*(1/298.15-1/(TJ+273.15)))}
+Dbj S D FDB045AN08A0_bdj
+.model FDB045AN08A0_bdj D(IS=1e-30 CJO=4.44229e-09 VJ=0.755524 M=0.5001)
+Db S dbs FDB045AN08A0_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 1.77854e-08
+Vcq qc 0 0
+Brr S D I=1.10102*I(Vcq)
+.model FDB045AN08A0_bd D(IS=5.93894e-20 N=0.993337 TT=0)
+Dbv S D FDB045AN08A0_bdv
+.model FDB045AN08A0_bdv D(IS=1e-30 N=10 BV={75*(1+0.000935442*(TJ-25))} IBV=0.00025 NBV=1)
+.ends FDB045AN08A0
+
+* FDB33N25: N-channel MOSFET, onsemi
+* Fitted to 17 table values and 5 curves of its datasheet (curves: median 5 %, worst 21 % RMS)
+.subckt FDB33N25 D G S params: TJ=25
+Vrg G g1 0
+Vd D d1 0
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.08673+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.08673+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=2.76034*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 1.32968e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-4.08673)/(0.0513851),200)))+max((V(g1,s1)-4.08673)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.472699*(min(V(d1,g1),0)+-7.01067*(pow(1+max(V(d1,g1),0)/1.46007,-0.208264)-1))-0.527301*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00364459
+Cgd gdi 0 2.74379e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 2.54201e+08
+Dbj S D FDB33N25_bdj
+.model FDB33N25_bdj D(IS=1e-30 CJO=1.54594e-09 VJ=8.0762 M=1.18546)
+Db S dbs FDB33N25_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 3.59566e-08
+Vcq qc 0 0
+Brr S D I=4.68061*I(Vcq)
+.model FDB33N25_bd D(IS={6.52643e-09*exp(((TJ+273.15)/298.15-1)*1.11326/(1.36444*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.1987)} N={1.36444*(TJ+273.15)/300.15} RS={0.00528542*(1+0.00232079*(TJ-25))} TT=0)
+Dbv S D FDB33N25_bdv
+.model FDB33N25_bdv D(IS=1e-30 N=10 RS=0.00528542 BV=250.262 IBV=0.00025 NBV=1)
+.ends FDB33N25
+
+* FDC2512: N-channel MOSFET, onsemi
+* Fitted to 19 table values and 10 curves of its datasheet (curves: median 6 %, worst 11 % RMS)
+.subckt FDC2512 D G S params: TJ=25
+Rrg G g1 1.4
+Rd D d1 {0.233294*(1+0.0113754*(TJ-25)+4.28657e-06*(TJ-25)*(TJ-25))}
+Rs s1 S 0.00326456
+Bcho cho 0 V=(0.000622934*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-3.2808+0.00277817*(TJ-25)+0*abs(V(d1,s1)))/(0.000622934*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-3.2808+0.00277817*(TJ-25)+0*abs(V(d1,s1)))/(0.000622934*(TJ+273.15))-200,0))
+Bch d1 s1 I=22.7188*pow((TJ+273.15)/298.15,-0.965998)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)/(1+1.72453*max(V(cho),0))
+Cgs g1 s1 3.52375e-10
+Bgi giq 0 V=(0.185728)*(ln(1+exp(min((V(g1,s1)-3.2808)/(0.185728),200)))+max((V(g1,s1)-3.2808)/(0.185728)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.017879*V(d1,g1)-0.982121*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0194354
+Cgd gdi 0 5.14526e-10
+Fgd d1 g1 Vgd 1
+Rleak D S 1.2e+08
+Dbj S D FDC2512_bdj
+.model FDC2512_bdj D(IS=1e-30 CJO=1.28008e-11 VJ=1 M=0)
+Db S dbs FDC2512_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 1.55196e-08
+Vcq qc 0 0
+Brr S D I=6.09192*I(Vcq)
+.model FDC2512_bd D(IS={2.11035e-12*exp(((TJ+273.15)/298.15-1)*0.976235/(1.11181*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,8.74526)} N={1.11181*(TJ+273.15)/300.15} RS={0.0131015*(1+0.00215599*(TJ-25))} TT=0)
+Dbv S D FDC2512_bdv
+.model FDC2512_bdv D(IS=1e-30 N=10 RS=0.0131015 BV=150 IBV=0.00025 NBV=1)
+.ends FDC2512
+
+* FDC5614P: P-channel MOSFET, onsemi
+* Fitted to 15 table values and 7 curves of its datasheet (curves: median 9 %, worst 36 % RMS)
+.subckt FDC5614P D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 {0.0900184*(1+0.00567678*(TJ-25)+-1.11309e-06*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-1.70578+0*abs(V(s1,d1)))/(0.000172347*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-1.70578+0*abs(V(s1,d1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch s1 d1 I=13.7265*pow((TJ+273.15)/298.15,-2.84568)*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 7.68796e-10
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(s1,g1)-1.70578)/(0.0513851),200)))+max((V(s1,g1)-1.70578)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0234716
+Cgi gii 0 4.26047e-10
+Fgi s1 g1 Vgi 1
+Bgd gdq 0 V=1*(min(V(g1,d1),0)+89.2186*(pow(1+max(V(g1,d1),0)/5.21831,0.058489)-1))-4.17593e-09*(0.2)*(ln(1+exp(min((-(V(g1,d1)+0.5))/(0.2),200)))+max((-(V(g1,d1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0417593
+Cgd gdi 0 2.39467e-10
+Fgd g1 d1 Vgd 1
+Rleak D S 4.80151e+07
+Db D S FDC5614P_bd
+.model FDC5614P_bd D(IS={3.1438e-10*exp(((TJ+273.15)/298.15-1)*0.677313/(1.36107*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,14.6944)} N={1.36107*(TJ+273.15)/300.15} RS={0.0135563*(1+0.00126731*(TJ-25))} CJO=2.31907e-10 VJ=0.05 M=0.238676 TT=0)
+Dbv D S FDC5614P_bdv
+.model FDC5614P_bdv D(IS=1e-30 N=10 RS=0.0135563 BV=60 IBV=0.00025 NBV=1)
+.ends FDC5614P
+
+* FDC637AN: N-channel MOSFET, onsemi
+* Fitted to 16 table values and 7 curves of its datasheet (curves: median 10 %, worst 16 % RMS)
+.subckt FDC637AN D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 {0.00702084*(1+-0.00251154*(TJ-25)+-1e-05*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-0.940806+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-0.940806+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=27.1348*pow((TJ+273.15)/298.15,-2.55764)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 8.57989e-10
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-0.940806)/(0.0513851),200)))+max((V(g1,s1)-0.940806)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=1*(min(V(d1,g1),0)+0.0151826*(pow(1+max(V(d1,g1),0)/0.0104337,0.687215)-1))-8.05933e-10*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00805933
+Cgd gdi 0 1.2408e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 1.60309e+07
+Bhi S dh I=1.15545*(sinh(max(min(V(S,dh)/(0.0258649*1.24559*(TJ+273.15)/300.15),10),-10))+11013.2*(V(S,dh)/(0.0258649*1.24559*(TJ+273.15)/300.15)-max(min(V(S,dh)/(0.0258649*1.24559*(TJ+273.15)/300.15),10),-10)))
+Db dh D FDC637AN_bd
+.model FDC637AN_bd D(IS={1.92788e-09*exp(((TJ+273.15)/298.15-1)*0.465508/(1.24559*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,16.0566)} N={1.24559*(TJ+273.15)/300.15} RS={0.0109409*(1+-0.004*(TJ-25))} CJO=4.26643e-10 VJ=1.30985 M=0.501253 TT=0)
+Dbv S D FDC637AN_bdv
+.model FDC637AN_bdv D(IS=1e-30 N=10 RS=0.0109409 BV=20 IBV=0.00025 NBV=1)
+.ends FDC637AN
+
+* FDC638P: P-channel MOSFET, onsemi
+* Fitted to 16 table values and 10 curves of its datasheet (curves: median 4 %, worst 12 % RMS)
+.subckt FDC638P D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 {0.024178*(1+0.00373113*(TJ-25)+5.38708e-06*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-0.928226+0*abs(V(s1,d1)))/(0.000172347*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-0.928226+0*abs(V(s1,d1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch s1 d1 I=30.1671*pow((TJ+273.15)/298.15,-0.752064)*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)/(1+0.174182*max(V(cho),0))
+Cgs g1 s1 1.08344e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(s1,g1)-0.928226)/(0.0513851),200)))+max((V(s1,g1)-0.928226)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0147756
+Cgi gii 0 6.7679e-10
+Fgi s1 g1 Vgi 1
+Bgd gdq 0 V=0.00030774*(min(V(g1,d1),0)+0.679701*(pow(1+max(V(g1,d1),0)/0.478765,0.704376)-1))-0.999692*(0.213498)*(ln(1+exp(min((-(V(g1,d1)+6.40399))/(0.213498),200)))+max((-(V(g1,d1)+6.40399))/(0.213498)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 1.18438e-05
+Cgd gdi 0 8.44323e-07
+Fgd g1 d1 Vgd 1
+Rleak D S 1.60056e+07
+Db D S FDC638P_bd
+.model FDC638P_bd D(IS={3.52563e-10*exp(((TJ+273.15)/298.15-1)*0.587381/(1.17246*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,10.5964)} N={1.17246*(TJ+273.15)/300.15} RS={0.0509654*(1+-0.004*(TJ-25))} CJO=1.89272e-10 VJ=8.52908 M=0.953841 TT=0)
+Dbv D S FDC638P_bdv
+.model FDC638P_bdv D(IS=1e-30 N=10 RS=0.0509654 BV=20 IBV=0.00025 NBV=1)
+.ends FDC638P
+
+* FDD4141: P-channel MOSFET, onsemi
+* Fitted to 19 table values and 5 curves of its datasheet (curves: median 5 %, worst 32 % RMS)
+.subckt FDD4141 D G S params: TJ=25
+Rrg G g1 4.6
+Rd D d1 {0.00795516*(1+0.00413163*(TJ-25)+9.36687e-07*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-1.94597+0*abs(V(s1,d1)))/(0.000172347*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-1.94597+0*abs(V(s1,d1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch s1 d1 I=59.4895*pow((TJ+273.15)/298.15,-2.21409)*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 2.00347e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(s1,g1)-1.94597)/(0.0513851),200)))+max((V(s1,g1)-1.94597)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0198252
+Cgi gii 0 5.0441e-10
+Fgi s1 g1 Vgi 1
+Bgd gdq 0 V=1*(min(V(g1,d1),0)+-33.5439*(pow(1+max(V(g1,d1),0)/33.4785,-0.998051)-1))-1.83455e-09*(3)*(ln(1+exp(min((-(V(g1,d1)+-1.88485))/(3),200)))+max((-(V(g1,d1)+-1.88485))/(3)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0183455
+Cgd gdi 0 5.45093e-10
+Fgd g1 d1 Vgd 1
+Rleak D S 3.2e+07
+Dbj D S FDD4141_bdj
+.model FDD4141_bdj D(IS=1e-30 CJO=1.03305e-09 VJ=0.05 M=0.326282)
+Db D dbs FDD4141_bd
+Vbs dbs S 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 6.12904e-09
+Vcq qc 0 0
+Brr D S I=2.85897*I(Vcq)
+.model FDD4141_bd D(IS=3.81066e-13 N=0.993337 TT=0)
+Dbv D S FDD4141_bdv
+.model FDD4141_bdv D(IS=1e-30 N=10 BV=40 IBV=0.00025 NBV=1)
+.ends FDD4141
+
+* FDH210N08: N-channel MOSFET, onsemi
+* Fitted to 15 table values and 2 curves of its datasheet (curves: median 3 %, worst 6 % RMS)
+.subckt FDH210N08 D G S params: TJ=25
+Vrg G g1 0
+Vd D d1 0
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-3.14087+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-3.14087+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=35.7721*pow((TJ+273.15)/298.15,-1.69685)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 8.71068e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-3.14087)/(0.0513851),200)))+max((V(g1,s1)-3.14087)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0200299
+Cgi gii 0 4.99253e-10
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.0140039*V(d1,g1)-0.985996*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.000521943
+Cgd gdi 0 1.91592e-08
+Fgd d1 g1 Vgd 1
+Rleak D S {3.78788e+06*exp(-2784.57*(1/298.15-1/(TJ+273.15)))}
+Db S D FDH210N08_bd
+.model FDH210N08_bd D(IS=2.70398e-22 N=0.993337 CJO=1.8657e-09 VJ=1 M=0 TT=0)
+Dbv S D FDH210N08_bdv
+.model FDH210N08_bdv D(IS=1e-30 N=10 BV={75.1844*(1+0.000848716*(TJ-25))} IBV=0.00025 NBV=1)
+.ends FDH210N08
+
+* FDMC3612: N-channel MOSFET, onsemi
+* Fitted to 20 table values and 15 curves of its datasheet (curves: median 2 %, worst 5 % RMS)
+.subckt FDMC3612 D G S params: TJ=25
+Rrg G g1 1.3
+Rd D d1 {0.0796586*(1+0.00796564*(TJ-25)+2.12663e-05*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.000639574*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-3.31294+0.00301836*(TJ-25)+0.00615421*abs(V(d1,s1)))/(0.000639574*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-3.31294+0.00301836*(TJ-25)+0.00615421*abs(V(d1,s1)))/(0.000639574*(TJ+273.15))-200,0))
+Bch d1 s1 I=60.4677*pow((TJ+273.15)/298.15,-1.14094)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(3.01983*(sqrt(1+0.662288*max(V(cho),0))-1)+1e-09),1e9),1.46481),-0.682681))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(3.01983*(sqrt(1+0.662288*max(V(cho),0))-1)+1e-09),1e9),1.46481),-0.682681)/(1+0.621203*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(3.01983*(sqrt(1+0.662288*max(V(cho),0))-1)+1e-09),1e9),1.46481),-0.682681)/3.01983)
+Cgs g1 s1 6.43351e-10
+Bgi giq 0 V=(0.190689)*(ln(1+exp(min((V(g1,s1)-3.31294)/(0.190689),200)))+max((V(g1,s1)-3.31294)/(0.190689)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0542547
+Cgi gii 0 1.84316e-10
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.320193*(min(V(d1,g1),0)+1.04884*(pow(1+max(V(d1,g1),0)/0.594579,0.56689)-1))-0.679807*(0.312596)*(ln(1+exp(min((-(V(d1,g1)+-0.0413753))/(0.312596),200)))+max((-(V(d1,g1)+-0.0413753))/(0.312596)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0203184
+Cgd gdi 0 4.92165e-10
+Fgd d1 g1 Vgd 1
+Rleak D S 8e+07
+Dbj S D FDMC3612_bdj
+.model FDMC3612_bdj D(IS=1e-30 CJO=1.82977e-10 VJ=0.570015 M=0.52986)
+Db S dbs FDMC3612_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 6.78492e-09
+Vcq qc 0 0
+Brr S D I=3.89073*I(Vcq)
+.model FDMC3612_bd D(IS=4.39977e-15 N=0.993337 TT=0)
+Dbv S D FDMC3612_bdv
+.model FDMC3612_bdv D(IS=1e-30 N=10 BV=100 IBV=0.00025 NBV=1)
+.ends FDMC3612
+
+* FDMC8462: N-channel MOSFET, onsemi
+* Fitted to 21 table values and 16 curves of its datasheet (curves: median 4 %, worst 22 % RMS)
+.subckt FDMC8462 D G S params: TJ=25
+Rrg G g1 2.7
+Rd D d1 {0.00412157*(1+0.00462193*(TJ-25)+8.63004e-06*(TJ-25)*(TJ-25))}
+Rs s1 S 2.82495e-05
+Bcho cho 0 V=(0.000528594*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.77686+0.00298146*(TJ-25)+0.0150915*abs(V(d1,s1)))/(0.000528594*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.77686+0.00298146*(TJ-25)+0.0150915*abs(V(d1,s1)))/(0.000528594*(TJ+273.15))-200,0))
+Bch d1 s1 I=268.558*pow((TJ+273.15)/298.15,-1.3516)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.950982*(sqrt(1+2.10309*max(V(cho),0))-1)+1e-09),1e9),1.90543),-0.524815))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(0.950982*(sqrt(1+2.10309*max(V(cho),0))-1)+1e-09),1e9),1.90543),-0.524815)/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.950982*(sqrt(1+2.10309*max(V(cho),0))-1)+1e-09),1e9),1.90543),-0.524815)/0.950982)
+Cgs g1 s1 1.95696e-09
+Bgi giq 0 V=(0.1576)*(ln(1+exp(min((V(g1,s1)-2.77686)/(0.1576),200)))+max((V(g1,s1)-2.77686)/(0.1576)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.058205
+Cgi gii 0 1.71806e-10
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.408607*(min(V(d1,g1),0)+19.6001*(pow(1+max(V(d1,g1),0)/4.81142,0.245479)-1))-0.591393*(0.05)*(ln(1+exp(min((-(V(d1,g1)+0.0259487))/(0.05),200)))+max((-(V(d1,g1)+0.0259487))/(0.05)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0148108
+Cgd gdi 0 6.75183e-10
+Fgd d1 g1 Vgd 1
+Rleak D S 3.20001e+07
+Bhi S dh I=13.0923*(sinh(max(min(V(S,dh)/(0.0258649*1*(TJ+273.15)/300.15),10),-10))+11013.2*(V(S,dh)/(0.0258649*1*(TJ+273.15)/300.15)-max(min(V(S,dh)/(0.0258649*1*(TJ+273.15)/300.15),10),-10)))
+Dbj S D FDMC8462_bdj
+.model FDMC8462_bdj D(IS=1e-30 CJO=1.60628e-09 VJ=4.99016 M=0.769419)
+Db dh dbs FDMC8462_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 1.28028e-08
+Vcq qc 0 0
+Brr S D I=0.856661*I(Vcq)
+.model FDMC8462_bd D(IS={2.19113e-12*exp(((TJ+273.15)/298.15-1)*1.14436/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.74317)} N={1*(TJ+273.15)/300.15} RS={0.00181823*(1+0.000761948*(TJ-25))} TT=0)
+Dbv S D FDMC8462_bdv
+.model FDMC8462_bdv D(IS=1e-30 N=10 RS=0.00181823 BV=40 IBV=0.00025 NBV=1)
+.ends FDMC8462
+
+* FDMS3615SQ1: N-channel MOSFET, onsemi
+* Fitted to 17 table values of its datasheet
+.subckt FDMS3615SQ1 D G S params: TJ=25
+Rrg G g1 0.9
+Rd D d1 0.00380751
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-1.86557+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-1.86557+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=123.815*pow((TJ+273.15)/298.15,-3.56568)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 1.12678e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-1.86557)/(0.0513851),200)))+max((V(g1,s1)-1.86557)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.0910277*V(d1,g1)-0.908972*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0112082
+Cgd gdi 0 8.92201e-10
+Fgd d1 g1 Vgd 1
+Rleak D S 2e+07
+Dbj S D FDMS3615SQ1_bdj
+.model FDMS3615SQ1_bdj D(IS=1e-30 CJO=2.60785e-10 VJ=1 M=0)
+Db S dbs FDMS3615SQ1_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 6.89202e-09
+Vcq qc 0 0
+Brr S D I=0.877851*I(Vcq)
+.model FDMS3615SQ1_bd D(IS=4.80083e-13 N=0.993337 TT=0)
+Dbv S D FDMS3615SQ1_bdv
+.model FDMS3615SQ1_bdv D(IS=1e-30 N=10 BV=25 IBV=0.00025 NBV=1)
+.ends FDMS3615SQ1
+
+* FDMS3615SQ2: N-channel MOSFET, onsemi
+* Fitted to 17 table values of its datasheet
+.subckt FDMS3615SQ2 D G S params: TJ=25
+Rrg G g1 1
+Rd D d1 0.00190025
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-1.94351+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-1.94351+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=220.766*pow((TJ+273.15)/298.15,-3.38636)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 1.85978e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-1.94351)/(0.0513851),200)))+max((V(g1,s1)-1.94351)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.0900003*V(d1,g1)-0.91*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00738004
+Cgd gdi 0 1.35501e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 40000
+Dbj S D FDMS3615SQ2_bdj
+.model FDMS3615SQ2_bdj D(IS=1e-30 CJO=4.52049e-10 VJ=1 M=0)
+Db S dbs FDMS3615SQ2_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 1.01003e-08
+Vcq qc 0 0
+Brr S D I=0.504191*I(Vcq)
+.model FDMS3615SQ2_bd D(IS=5.40093e-13 N=0.993337 TT=0)
+Dbv S D FDMS3615SQ2_bdv
+.model FDMS3615SQ2_bdv D(IS=1e-30 N=10 BV=25 IBV=0.001 NBV=1)
+.ends FDMS3615SQ2
+
+* FDMS3622SQ1: N-channel MOSFET, onsemi
+* Fitted to 18 table values of its datasheet
+.subckt FDMS3622SQ1 D G S params: TJ=25
+Rrg G g1 0.4
+Rd D d1 0.00341825
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-1.38363+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-1.38363+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=249.771*pow((TJ+273.15)/298.15,-4)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 1.33657e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-1.38363)/(0.0513851),200)))+max((V(g1,s1)-1.38363)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.0395109*V(d1,g1)-0.960489*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00610671
+Cgd gdi 0 1.63754e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 2e+07
+Dbj S D FDMS3622SQ1_bdj
+.model FDMS3622SQ1_bdj D(IS=1e-30 CJO=3.83299e-10 VJ=1 M=0)
+Db S dbs FDMS3622SQ1_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 8.24898e-09
+Vcq qc 0 0
+Brr S D I=0.909271*I(Vcq)
+.model FDMS3622SQ1_bd D(IS=5.25091e-13 N=0.993337 TT=0)
+Dbv S D FDMS3622SQ1_bdv
+.model FDMS3622SQ1_bdv D(IS=1e-30 N=10 BV=25 IBV=0.00025 NBV=1)
+.ends FDMS3622SQ1
+
+* FDMS3622SQ2: N-channel MOSFET, onsemi
+* Fitted to 18 table values of its datasheet
+.subckt FDMS3622SQ2 D G S params: TJ=25
+Rrg G g1 0.8
+Rd D d1 0.00100664
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-1.5832+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-1.5832+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=981.019*pow((TJ+273.15)/298.15,-4)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 4.66295e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-1.5832)/(0.0513851),200)))+max((V(g1,s1)-1.5832)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.0349326*V(d1,g1)-0.965067*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00182975
+Cgd gdi 0 5.46523e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 40000
+Dbj S D FDMS3622SQ2_bdj
+.model FDMS3622SQ2_bdj D(IS=1e-30 CJO=1.21409e-09 VJ=1 M=0)
+Db S dbs FDMS3622SQ2_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 1.44761e-08
+Vcq qc 0 0
+Brr S D I=0.541193*I(Vcq)
+.model FDMS3622SQ2_bd D(IS=1.02018e-12 N=0.993337 TT=0)
+Dbv S D FDMS3622SQ2_bdv
+.model FDMS3622SQ2_bdv D(IS=1e-30 N=10 BV=25 IBV=0.001 NBV=1)
+.ends FDMS3622SQ2
+
+* FDMS8027S: N-channel MOSFET, onsemi
+* Fitted to 20 table values and 7 curves of its datasheet (curves: median 4 %, worst 11 % RMS)
+.subckt FDMS8027S D G S params: TJ=25
+Rrg G g1 0.5
+Rd D d1 {0.00358858*(1+0.00224386*(TJ-25)+-2.55714e-06*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.000349448*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-1.86729+0.0032204*(TJ-25)+0*abs(V(d1,s1)))/(0.000349448*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-1.86729+0.0032204*(TJ-25)+0*abs(V(d1,s1)))/(0.000349448*(TJ+273.15))-200,0))
+Bch d1 s1 I=218.971*pow((TJ+273.15)/298.15,-2.49708)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 1.31847e-09
+Bgi giq 0 V=(0.104188)*(ln(1+exp(min((V(g1,s1)-1.86729)/(0.104188),200)))+max((V(g1,s1)-1.86729)/(0.104188)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.553487*(min(V(d1,g1),0)+-11.3163*(pow(1+max(V(d1,g1),0)/11.3163,-1)-1))-0.446513*(0.05)*(ln(1+exp(min((-(V(d1,g1)+-0.128459))/(0.05),200)))+max((-(V(d1,g1)+-0.128459))/(0.05)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0145797
+Cgd gdi 0 6.85884e-10
+Fgd d1 g1 Vgd 1
+Rleak D S 48000
+Dbj S D FDMS8027S_bdj
+.model FDMS8027S_bdj D(IS=1e-30 CJO=1.16164e-09 VJ=9.86115 M=0.955066)
+Db S dbs FDMS8027S_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 9.29948e-09
+Vcq qc 0 0
+Brr S D I=0.601687*I(Vcq)
+.model FDMS8027S_bd D(IS=5.40093e-13 N=0.993337 TT=0)
+Dbv S D FDMS8027S_bdv
+.model FDMS8027S_bdv D(IS=1e-30 N=10 BV=30 IBV=0.001 NBV=1)
+.ends FDMS8027S
+
+* FDMS86500DC: N-channel MOSFET, onsemi
+* Fitted to 21 table values and 15 curves of its datasheet (curves: median 5 %, worst 11 % RMS)
+.subckt FDMS86500DC D G S params: TJ=25
+Rrg G g1 1
+Rd D d1 {0.000774764*(1+0.00827224*(TJ-25)+3.42408e-05*(TJ-25)*(TJ-25))}
+Rs s1 S 1.0485e-06
+Bcho cho 0 V=(0.00100232*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-5.55864+0.00397801*(TJ-25)+0.05*abs(V(d1,s1)))/(0.00100232*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-5.55864+0.00397801*(TJ-25)+0.05*abs(V(d1,s1)))/(0.00100232*(TJ+273.15))-200,0))
+Bch d1 s1 I=407.727*pow((TJ+273.15)/298.15,-0.682382)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(1.67883*(sqrt(1+1.19131*max(V(cho),0))-1)+1e-09),1e9),1.73041),-0.577897))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(1.67883*(sqrt(1+1.19131*max(V(cho),0))-1)+1e-09),1e9),1.73041),-0.577897)/(1+0.222893*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(1.67883*(sqrt(1+1.19131*max(V(cho),0))-1)+1e-09),1e9),1.73041),-0.577897)/1.67883)
+Cgs g1 s1 6.25415e-09
+Bgi giq 0 V=(0.298841)*(ln(1+exp(min((V(g1,s1)-5.55864)/(0.298841),200)))+max((V(g1,s1)-5.55864)/(0.298841)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.045905*(min(V(d1,g1),0)+5.22748*(pow(1+max(V(d1,g1),0)/3.51089,0.671623)-1))-0.954095*(0.0517644)*(ln(1+exp(min((-(V(d1,g1)+3.85691))/(0.0517644),200)))+max((-(V(d1,g1)+3.85691))/(0.0517644)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00455575
+Cgd gdi 0 2.19503e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 4.8584e+07
+Bhi S dh I=39.6882*(sinh(max(min(V(S,dh)/(0.0258649*1.04111*(TJ+273.15)/300.15),10),-10))+11013.2*(V(S,dh)/(0.0258649*1.04111*(TJ+273.15)/300.15)-max(min(V(S,dh)/(0.0258649*1.04111*(TJ+273.15)/300.15),10),-10)))
+Dbj S D FDMS86500DC_bdj
+.model FDMS86500DC_bdj D(IS=1e-30 CJO=1.557e-09 VJ=1 M=0)
+Db dh dbs FDMS86500DC_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 2.34829e-08
+Vcq qc 0 0
+Brr S D I=0.633729*I(Vcq)
+.model FDMS86500DC_bd D(IS={1.04012e-11*exp(((TJ+273.15)/298.15-1)*1.13154/(1.04111*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.98463)} N={1.04111*(TJ+273.15)/300.15} RS={0.000264361*(1+0.00218762*(TJ-25))} TT=0)
+Dbv S D FDMS86500DC_bdv
+.model FDMS86500DC_bdv D(IS=1e-30 N=10 RS=0.000264361 BV=60 IBV=0.00025 NBV=1)
+.ends FDMS86500DC
+
+* FDPC8014SQ1: N-channel MOSFET, onsemi
+* Fitted to 18 table values of its datasheet
+.subckt FDPC8014SQ1 D G S params: TJ=25
+Rrg G g1 0.4
+Rd D d1 0.00292557
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-1.51033+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-1.51033+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=687.846*pow((TJ+273.15)/298.15,-4)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 1.46257e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-1.51033)/(0.0513851),200)))+max((V(g1,s1)-1.51033)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.0448854*V(d1,g1)-0.955115*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00800234
+Cgd gdi 0 1.24964e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 2e+07
+Dbj S D FDPC8014SQ1_bdj
+.model FDPC8014SQ1_bdj D(IS=1e-30 CJO=4.3891e-10 VJ=1 M=0)
+Db S dbs FDPC8014SQ1_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 9.22967e-09
+Vcq qc 0 0
+Brr S D I=0.829698*I(Vcq)
+.model FDPC8014SQ1_bd D(IS=6.00104e-13 N=0.993337 TT=0)
+Dbv S D FDPC8014SQ1_bdv
+.model FDPC8014SQ1_bdv D(IS=1e-30 N=10 BV=25 IBV=0.00025 NBV=1)
+.ends FDPC8014SQ1
+
+* FDS2734: N-channel MOSFET, onsemi
+* Fitted to 20 table values and 8 curves of its datasheet (curves: median 11 %, worst 29 % RMS)
+.subckt FDS2734 D G S params: TJ=25
+Rrg G g1 0.7
+Rd D d1 {0.0694487*(1+0.0110491*(TJ-25)+3.71968e-05*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-3.17931+1e-07*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-3.17931+1e-07*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=186.483*pow((TJ+273.15)/298.15,-0.538581)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(9.82844*(sqrt(1+0.203491*max(V(cho),0))-1)+1e-09),1e9),1),-1))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(9.82844*(sqrt(1+0.203491*max(V(cho),0))-1)+1e-09),1e9),1),-1)/(1+5*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(9.82844*(sqrt(1+0.203491*max(V(cho),0))-1)+1e-09),1e9),1),-1)/9.82844)
+Cgs g1 s1 2.18244e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-3.17931)/(0.0513851),200)))+max((V(g1,s1)-3.17931)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=1*(min(V(d1,g1),0)+0.359188*(pow(1+max(V(d1,g1),0)/0.178751,0.497653)-1))-1.59233e-09*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0159233
+Cgd gdi 0 6.28011e-10
+Fgd d1 g1 Vgd 1
+Rleak D S {2e+08*exp(-7509.34*(1/298.15-1/(TJ+273.15)))}
+Dbj S D FDS2734_bdj
+.model FDS2734_bdj D(IS=1e-30 CJO=1.22783e-09 VJ=0.32266 M=0.5299)
+Db S dbs FDS2734_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 1.14876e-08
+Vcq qc 0 0
+Brr S D I=8.29395*I(Vcq)
+.model FDS2734_bd D(IS=9.30096e-13 N=0.993337 TT=0)
+Dbv S D FDS2734_bdv
+.model FDS2734_bdv D(IS=1e-30 N=10 BV=250 IBV=0.00025 NBV=1)
+.ends FDS2734
+
+* FDS3580: N-channel MOSFET, onsemi
+* Fitted to 16 table values and 1 curves of its datasheet (curves: median 1 %, worst 1 % RMS)
+.subckt FDS3580 D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 {0.0189083*(1+0.00777312*(TJ-25)+3.53181e-06*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.64314+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.64314+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=53.699*pow((TJ+273.15)/298.15,-0.608911)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 1.74649e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-2.64314)/(0.0513851),200)))+max((V(g1,s1)-2.64314)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.0606099*V(d1,g1)-0.93939*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00663833
+Cgd gdi 0 1.5064e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 6.4e+07
+Db S D FDS3580_bd
+.model FDS3580_bd D(IS=6.51067e-13 N=0.993337 CJO=8.86971e-11 VJ=1 M=0 TT=0)
+Dbv S D FDS3580_bdv
+.model FDS3580_bdv D(IS=1e-30 N=10 BV=80 IBV=0.00025 NBV=1)
+.ends FDS3580
+
+* FDS4465: P-channel MOSFET, onsemi
+* Fitted to 18 table values and 5 curves of its datasheet (curves: median 5 %, worst 8 % RMS)
+.subckt FDS4465 D G S params: TJ=25
+Rrg G g1 3
+Rd D d1 0.00565675
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-0.784339+1e-07*abs(V(s1,d1)))/(0.000172347*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-0.784339+1e-07*abs(V(s1,d1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch s1 d1 I=253.632*pow((TJ+273.15)/298.15,-3.85931)*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(1.76844*(sqrt(1+1.13094*max(V(cho),0))-1)+1e-09),1e9),2.14749),-0.465659))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(1.76844*(sqrt(1+1.13094*max(V(cho),0))-1)+1e-09),1e9),2.14749),-0.465659)/(1+abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(1.76844*(sqrt(1+1.13094*max(V(cho),0))-1)+1e-09),1e9),2.14749),-0.465659)/1.76844)
+Cgs g1 s1 1.22e-08
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(s1,g1)-0.784339)/(0.0513851),200)))+max((V(s1,g1)-0.784339)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0026906
+Cgi gii 0 3.71664e-09
+Fgi s1 g1 Vgi 1
+Bgd gdq 0 V=0.179745*V(g1,d1)-0.820255*(0.2)*(ln(1+exp(min((-(V(g1,d1)+0.5))/(0.2),200)))+max((-(V(g1,d1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00214832
+Cgd gdi 0 4.6548e-09
+Fgd g1 d1 Vgd 1
+Rleak D S 1.60024e+07
+Db D S FDS4465_bd
+.model FDS4465_bd D(IS=1.51379e-10 N=0.993337 CJO=6.60324e-10 VJ=1 M=0 TT=0)
+Dbv D S FDS4465_bdv
+.model FDS4465_bdv D(IS=1e-30 N=10 BV=20 IBV=0.00025 NBV=1)
+.ends FDS4465
+
+* FDS4685: P-channel MOSFET, onsemi
+* Fitted to 18 table values and 11 curves of its datasheet (curves: median 9 %, worst 27 % RMS)
+.subckt FDS4685 D G S params: TJ=25
+Rrg G g1 4
+Rd D d1 0.012405
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-1.73522+1e-07*abs(V(s1,d1)))/(0.000172347*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-1.73522+1e-07*abs(V(s1,d1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch s1 d1 I=35.3326*pow((TJ+273.15)/298.15,-2.29524)*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),1.42108),-0.703691))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),1.42108),-0.703691)/(1+0.206273*max(V(cho),0))
+Cgs g1 s1 1.77702e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(s1,g1)-1.73522)/(0.0513851),200)))+max((V(s1,g1)-1.73522)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0127549
+Cgi gii 0 7.84011e-10
+Fgi s1 g1 Vgi 1
+Bgd gdq 0 V=1*(min(V(g1,d1),0)+2.05491*(pow(1+max(V(g1,d1),0)/0.919412,0.447422)-1))-1.31719e-09*(0.2)*(ln(1+exp(min((-(V(g1,d1)+0.5))/(0.2),200)))+max((-(V(g1,d1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0131719
+Cgd gdi 0 7.59195e-10
+Fgd g1 d1 Vgd 1
+Rleak D S 3.20001e+07
+Db D S FDS4685_bd
+.model FDS4685_bd D(IS=3.08863e-12 N=0.993337 CJO=6.38966e-10 VJ=0.0500439 M=0.278221 TT=1.73778e-08)
+Dbv D S FDS4685_bdv
+.model FDS4685_bdv D(IS=1e-30 N=10 BV=40 IBV=0.00025 NBV=1)
+.ends FDS4685
+
+* FDS5670: N-channel MOSFET, onsemi
+* Fitted to 16 table values and 3 curves of its datasheet (curves: median 2 %, worst 16 % RMS)
+.subckt FDS5670 D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 0.00988737
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.54528+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.54528+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=58.1055*pow((TJ+273.15)/298.15,-4)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 2.68193e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-2.54528)/(0.0513851),200)))+max((V(g1,s1)-2.54528)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=1*(min(V(d1,g1),0)+0.3242*(pow(1+max(V(d1,g1),0)/0.158754,0.489681)-1))-5.40977e-10*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00540977
+Cgd gdi 0 1.84851e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 4.80001e+07
+Db S D FDS5670_bd
+.model FDS5670_bd D(IS=1.41806e-12 N=0.993337 CJO=8.37004e-10 VJ=11.0488 M=0.591291 TT=0)
+Dbv S D FDS5670_bdv
+.model FDS5670_bdv D(IS=1e-30 N=10 BV=60 IBV=0.00025 NBV=1)
+.ends FDS5670
+
+* FDS5680: N-channel MOSFET, onsemi
+* Fitted to 15 table values and 15 curves of its datasheet (curves: median 8 %, worst 28 % RMS)
+.subckt FDS5680 D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 {0.0159514*(1+0.00418184*(TJ-25)+8.40028e-06*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.78961+0.05*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.78961+0.05*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=104.531*pow((TJ+273.15)/298.15,-1.6552)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.283077*(sqrt(1+7.06521*max(V(cho),0))-1)+1e-09),1e9),8.94611),-0.11178))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(0.283077*(sqrt(1+7.06521*max(V(cho),0))-1)+1e-09),1e9),8.94611),-0.11178)/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(0.283077*(sqrt(1+7.06521*max(V(cho),0))-1)+1e-09),1e9),8.94611),-0.11178)/0.283077)
+Cgs g1 s1 2.25878e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-2.78961)/(0.0513851),200)))+max((V(g1,s1)-2.78961)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=1*(min(V(d1,g1),0)+0.583428*(pow(1+max(V(d1,g1),0)/0.324839,0.556776)-1))-1.81006e-09*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0181006
+Cgd gdi 0 5.52469e-10
+Fgd d1 g1 Vgd 1
+Rleak D S 4.97821e+07
+Bhi S dh I=9.6839*(sinh(max(min(V(S,dh)/(0.0258649*1*(TJ+273.15)/300.15),10),-10))+11013.2*(V(S,dh)/(0.0258649*1*(TJ+273.15)/300.15)-max(min(V(S,dh)/(0.0258649*1*(TJ+273.15)/300.15),10),-10)))
+Db dh D FDS5680_bd
+.model FDS5680_bd D(IS={9.75807e-13*exp(((TJ+273.15)/298.15-1)*1.11609/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.7815)} N={1*(TJ+273.15)/300.15} RS={0.00419949*(1+0.00192487*(TJ-25))} CJO=1.40019e-09 VJ=0.0782254 M=0.379917 TT=0)
+Dbv S D FDS5680_bdv
+.model FDS5680_bdv D(IS=1e-30 N=10 RS=0.00419949 BV=60 IBV=0.00025 NBV=1)
+.ends FDS5680
+
+* FDS5690: N-channel MOSFET, onsemi
+* Fitted to 16 table values and 3 curves of its datasheet (curves: median 5 %, worst 24 % RMS)
+.subckt FDS5690 D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 0.0175399
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.62611+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.62611+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=29.2994*pow((TJ+273.15)/298.15,-4)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 1.0681e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-2.62611)/(0.0513851),200)))+max((V(g1,s1)-2.62611)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=1*(min(V(d1,g1),0)+1.39698*(pow(1+max(V(d1,g1),0)/0.538362,0.385376)-1))-1.15716e-09*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0115716
+Cgd gdi 0 8.64185e-10
+Fgd d1 g1 Vgd 1
+Rleak D S 4.8e+07
+Db S D FDS5690_bd
+.model FDS5690_bd D(IS=4.41155e-13 N=0.993337 CJO=4.33904e-10 VJ=0.0762861 M=0.29054 TT=0)
+Dbv S D FDS5690_bdv
+.model FDS5690_bdv D(IS=1e-30 N=10 BV=60 IBV=0.00025 NBV=1)
+.ends FDS5690
+
+* FDS6294: N-channel MOSFET, onsemi
+* Fitted to 17 table values and 8 curves of its datasheet (curves: median 19 %, worst 33 % RMS)
+.subckt FDS6294 D G S params: TJ=25
+Rrg G g1 0.9
+Rd D d1 0.00733045
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.06128+0.05*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.06128+0.05*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=135.906*pow((TJ+273.15)/298.15,-4)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(2.83725*(sqrt(1+0.704907*max(V(cho),0))-1)+1e-09),1e9),1.02137),-0.979073))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(2.83725*(sqrt(1+0.704907*max(V(cho),0))-1)+1e-09),1e9),1.02137),-0.979073)/(1+0.120172*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(2.83725*(sqrt(1+0.704907*max(V(cho),0))-1)+1e-09),1e9),1.02137),-0.979073)/2.83725)
+Cgs g1 s1 1.40613e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-2.06128)/(0.0513851),200)))+max((V(g1,s1)-2.06128)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0660045
+Cgi gii 0 1.51505e-10
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=1*(min(V(d1,g1),0)+-383.603*(pow(1+max(V(d1,g1),0)/50,-0.130343)-1))-7.32327e-09*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0732327
+Cgd gdi 0 1.36551e-10
+Fgd d1 g1 Vgd 1
+Rleak D S 2.4e+07
+Db S D FDS6294_bd
+.model FDS6294_bd D(IS=6.51067e-13 N=0.993337 CJO=8.11534e-10 VJ=0.900717 M=0.452642 TT=0)
+Dbv S D FDS6294_bdv
+.model FDS6294_bdv D(IS=1e-30 N=10 BV=30 IBV=0.00025 NBV=1)
+.ends FDS6294
+
+* FDS6375: P-channel MOSFET, onsemi
+* Fitted to 16 table values and 7 curves of its datasheet (curves: median 4 %, worst 35 % RMS)
+.subckt FDS6375 D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 0.0103768
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-0.852185+1e-07*abs(V(s1,d1)))/(0.000172347*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-0.852185+1e-07*abs(V(s1,d1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch s1 d1 I=74.1523*pow((TJ+273.15)/298.15,-2.45809)*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),1.27413),-0.784849))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),1.27413),-0.784849)
+Cgs g1 s1 2.562e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(s1,g1)-0.852185)/(0.0513851),200)))+max((V(s1,g1)-0.852185)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.00554441
+Cgi gii 0 1.80362e-09
+Fgi s1 g1 Vgi 1
+Bgd gdq 0 V=1*(min(V(g1,d1),0)+-13.5019*(pow(1+max(V(g1,d1),0)/4.20213,-0.311225)-1))-8.77339e-10*(0.2)*(ln(1+exp(min((-(V(g1,d1)+0.5))/(0.2),200)))+max((-(V(g1,d1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00877339
+Cgd gdi 0 1.13981e-09
+Fgd g1 d1 Vgd 1
+Rleak D S 1.6e+07
+Db D S FDS6375_bd
+.model FDS6375_bd D(IS=3.08827e-12 N=0.993337 CJO=4.56072e-10 VJ=0.05 M=0.114868 TT=0)
+Dbv D S FDS6375_bdv
+.model FDS6375_bdv D(IS=1e-30 N=10 BV=20 IBV=0.00025 NBV=1)
+.ends FDS6375
+
+* FDS6570A: N-channel MOSFET, onsemi
+* Fitted to 16 table values and 5 curves of its datasheet (curves: median 9 %, worst 18 % RMS)
+.subckt FDS6570A D G S params: TJ=25
+Vrg G g1 0
+Vd D d1 0
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-1.03881+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-1.03881+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=42.8064*pow((TJ+273.15)/298.15,-0.715233)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 3.87569e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-1.03881)/(0.0513851),200)))+max((V(g1,s1)-1.03881)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.785664*(min(V(d1,g1),0)+0.180862*(pow(1+max(V(d1,g1),0)/0.0881144,0.48719)-1))-0.214336*(0.05)*(ln(1+exp(min((-(V(d1,g1)+-0.119637))/(0.05),200)))+max((-(V(d1,g1)+-0.119637))/(0.05)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0021931
+Cgd gdi 0 4.55976e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 1.60003e+07
+Db S D FDS6570A_bd
+.model FDS6570A_bd D(IS=2.16243e-11 N=0.993337 CJO=1.02201e-09 VJ=1.38424 M=0.307701 TT=0)
+Dbv S D FDS6570A_bdv
+.model FDS6570A_bdv D(IS=1e-30 N=10 BV=20 IBV=0.00025 NBV=1)
+.ends FDS6570A
+
+* FDS6574A: N-channel MOSFET, onsemi
+* Fitted to 17 table values and 17 curves of its datasheet (curves: median 3 %, worst 13 % RMS)
+.subckt FDS6574A D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 {0.00218862*(1+0.00421175*(TJ-25)+-3.61714e-06*(TJ-25)*(TJ-25))}
+Rs s1 S 0.000443002
+Bcho cho 0 V=(0.000294229*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-1.02833+0.00123168*(TJ-25)+0.00539114*abs(V(d1,s1)))/(0.000294229*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-1.02833+0.00123168*(TJ-25)+0.00539114*abs(V(d1,s1)))/(0.000294229*(TJ+273.15))-200,0))
+Bch d1 s1 I=1061.56*pow((TJ+273.15)/298.15,-1.07503)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(1.74916*(sqrt(1+1.14341*max(V(cho),0))-1)+1e-09),1e9),7.21024),-0.138692))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(1.74916*(sqrt(1+1.14341*max(V(cho),0))-1)+1e-09),1e9),7.21024),-0.138692)/(1+1.12967*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(1.74916*(sqrt(1+1.14341*max(V(cho),0))-1)+1e-09),1e9),7.21024),-0.138692)/1.74916)
+Cgs g1 s1 6.87467e-09
+Bgi giq 0 V=(0.0877243)*(ln(1+exp(min((V(g1,s1)-1.02833)/(0.0877243),200)))+max((V(g1,s1)-1.02833)/(0.0877243)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.190844
+Cgi gii 0 5.23988e-11
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.481887*(min(V(d1,g1),0)+0.242199*(pow(1+max(V(d1,g1),0)/0.152113,0.62805)-1))-0.518113*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00130358
+Cgd gdi 0 7.67121e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 1.60511e+07
+Bhi S dh I=5.69494*(sinh(max(min(V(S,dh)/(0.0258649*1*(TJ+273.15)/300.15),10),-10))+11013.2*(V(S,dh)/(0.0258649*1*(TJ+273.15)/300.15)-max(min(V(S,dh)/(0.0258649*1*(TJ+273.15)/300.15),10),-10)))
+Db dh D FDS6574A_bd
+.model FDS6574A_bd D(IS={1.2617e-09*exp(((TJ+273.15)/298.15-1)*0.787823/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.74419)} N={1*(TJ+273.15)/300.15} RS={0.0035644*(1+-0.000893397*(TJ-25))} CJO=5.48998e-09 VJ=0.050032 M=0.400498 TT=0)
+Dbv S D FDS6574A_bdv
+.model FDS6574A_bdv D(IS=1e-30 N=10 RS=0.0035644 BV=20 IBV=0.00025 NBV=1)
+.ends FDS6574A
+
+* FDS6575: P-channel MOSFET, onsemi
+* Fitted to 14 table values and 9 curves of its datasheet (curves: median 8 %, worst 16 % RMS)
+.subckt FDS6575 D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 0.00695924
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-0.806009+1e-07*abs(V(s1,d1)))/(0.000172347*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-0.806009+1e-07*abs(V(s1,d1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch s1 d1 I=158.262*pow((TJ+273.15)/298.15,-2.95419)*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),3.9083),-0.255866))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),3.9083),-0.255866)
+Cgs g1 s1 4.52333e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(s1,g1)-0.806009)/(0.0513851),200)))+max((V(s1,g1)-0.806009)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0345371
+Cgi gii 0 2.89544e-10
+Fgi s1 g1 Vgi 1
+Bgd gdq 0 V=1*(min(V(g1,d1),0)+0.103729*(pow(1+max(V(g1,d1),0)/0.0545125,0.525526)-1))-1.86369e-10*(0.2)*(ln(1+exp(min((-(V(g1,d1)+0.5))/(0.2),200)))+max((-(V(g1,d1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00186369
+Cgd gdi 0 5.3657e-09
+Fgd g1 d1 Vgd 1
+Rleak D S 1.6e+07
+Db D S FDS6575_bd
+.model FDS6575_bd D(IS=1e-30 CJO=9.03091e-10 VJ=1.02068 M=0.309376)
+Dbv D S FDS6575_bdv
+.model FDS6575_bdv D(IS=1e-30 N=10 BV=20 IBV=0.00025 NBV=1)
+.ends FDS6575
+
+* FDS6576: P-channel MOSFET, onsemi
+* Fitted to 16 table values and 1 curves of its datasheet (curves: median 0 %, worst 0 % RMS)
+.subckt FDS6576 D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 {0.00569206*(1+0.00620618*(TJ-25)+5.40924e-07*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-0.993691+0*abs(V(s1,d1)))/(0.000172347*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-0.993691+0*abs(V(s1,d1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch s1 d1 I=115.514*pow((TJ+273.15)/298.15,1)*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 3.69774e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(s1,g1)-0.993691)/(0.0513851),200)))+max((V(s1,g1)-0.993691)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi s1 g1 Vgi 1
+Bgd gdq 0 V=0.0773656*V(g1,d1)-0.922634*(0.2)*(ln(1+exp(min((-(V(g1,d1)+0.5))/(0.2),200)))+max((-(V(g1,d1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00133051
+Cgd gdi 0 7.51594e-09
+Fgd g1 d1 Vgd 1
+Rleak D S 1.60002e+07
+Db D S FDS6576_bd
+.model FDS6576_bd D(IS=1.46523e-11 N=0.993337 CJO=3.73525e-10 VJ=1 M=0 TT=0)
+Dbv D S FDS6576_bdv
+.model FDS6576_bdv D(IS=1e-30 N=10 BV=20 IBV=0.00025 NBV=1)
+.ends FDS6576
+
+* FDS6612A: N-channel MOSFET, onsemi
+* Fitted to 19 table values and 3 curves of its datasheet (curves: median 5 %, worst 23 % RMS)
+.subckt FDS6612A D G S params: TJ=25
+Rrg G g1 2.5
+Rd D d1 0.0166987
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.04261+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.04261+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=52.6238*pow((TJ+273.15)/298.15,-4)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 5.2572e-10
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-2.04261)/(0.0513851),200)))+max((V(g1,s1)-2.04261)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.104917
+Cgi gii 0 9.53136e-11
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=1*(min(V(d1,g1),0)+1.84352*(pow(1+max(V(d1,g1),0)/0.845178,0.45846)-1))-3.68405e-09*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0368405
+Cgd gdi 0 2.71441e-10
+Fgd d1 g1 Vgd 1
+Rleak D S {2.4e+07*exp(-7509.34*(1/298.15-1/(TJ+273.15)))}
+Db S D FDS6612A_bd
+.model FDS6612A_bd D(IS=2.02545e-13 N=0.993337 CJO=2.3092e-10 VJ=0.350749 M=0.26675 TT=1.34259e-08)
+Dbv S D FDS6612A_bdv
+.model FDS6612A_bdv D(IS=1e-30 N=10 BV=30 IBV=0.00025 NBV=1)
+.ends FDS6612A
+
+* FDS6630A: N-channel MOSFET, onsemi
+* Fitted to 16 table values and 20 curves of its datasheet (curves: median 7 %, worst 27 % RMS)
+.subckt FDS6630A D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 {0.0148578*(1+0.0115*(TJ-25)+4.70555e-06*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.000412077*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.12017+-0.000582698*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.000412077*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.12017+-0.000582698*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.000412077*(TJ+273.15))-200,0))
+Bch d1 s1 I=31.9538*pow((TJ+273.15)/298.15,0.816208)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(2.94933*(sqrt(1+0.67812*max(V(cho),0))-1)+1e-09),1e9),1.59391),-0.627386))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(2.94933*(sqrt(1+0.67812*max(V(cho),0))-1)+1e-09),1e9),1.59391),-0.627386)/(1+0.299814*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(2.94933*(sqrt(1+0.67812*max(V(cho),0))-1)+1e-09),1e9),1.59391),-0.627386)/2.94933)
+Cgs g1 s1 4.478e-10
+Bgi giq 0 V=(0.122861)*(ln(1+exp(min((V(g1,s1)-2.12017)/(0.122861),200)))+max((V(g1,s1)-2.12017)/(0.122861)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0278823
+Cgi gii 0 3.58651e-10
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.537303*(min(V(d1,g1),0)+3.83268*(pow(1+max(V(d1,g1),0)/1.82099,0.475123)-1))-0.462697*(0.05)*(ln(1+exp(min((-(V(d1,g1)+-0.0628462))/(0.05),200)))+max((-(V(d1,g1)+-0.0628462))/(0.05)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0374431
+Cgd gdi 0 2.67072e-10
+Fgd d1 g1 Vgd 1
+Rleak D S 2.40004e+07
+Bhi S dh I=3466.54*(sinh(max(min(V(S,dh)/(0.0258649*1.17217*(TJ+273.15)/300.15),10),-10))+11013.2*(V(S,dh)/(0.0258649*1.17217*(TJ+273.15)/300.15)-max(min(V(S,dh)/(0.0258649*1.17217*(TJ+273.15)/300.15),10),-10)))
+Db dh D FDS6630A_bd
+.model FDS6630A_bd D(IS={1.5041e-11*exp(((TJ+273.15)/298.15-1)*1.04275/(1.17217*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.86718)} N={1.17217*(TJ+273.15)/300.15} RS={0.0132533*(1+0.000652375*(TJ-25))} CJO=2.93317e-10 VJ=0.0762072 M=0.270559 TT=0)
+Dbv S D FDS6630A_bdv
+.model FDS6630A_bdv D(IS=1e-30 N=10 RS=0.0132533 BV=30 IBV=0.00025 NBV=1)
+.ends FDS6630A
+
+* FDS6670A: N-channel MOSFET, onsemi
+* Fitted to 19 table values and 3 curves of its datasheet (curves: median 5 %, worst 15 % RMS)
+.subckt FDS6670A D G S params: TJ=25
+Rrg G g1 1.7
+Rd D d1 0.00492292
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-1.96487+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-1.96487+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=131.536*pow((TJ+273.15)/298.15,-4)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 2.1066e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-1.96487)/(0.0513851),200)))+max((V(g1,s1)-1.96487)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.115192
+Cgi gii 0 8.68113e-11
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=1*(min(V(d1,g1),0)+0.34171*(pow(1+max(V(d1,g1),0)/0.198381,0.580553)-1))-8.06885e-10*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00806885
+Cgd gdi 0 1.23933e-09
+Fgd d1 g1 Vgd 1
+Rleak D S {2.40001e+07*exp(-7509.35*(1/298.15-1/(TJ+273.15)))}
+Db S D FDS6670A_bd
+.model FDS6670A_bd D(IS=3.08863e-12 N=0.993337 CJO=9.91382e-10 VJ=0.837387 M=0.370782 TT=2.05072e-08)
+Dbv S D FDS6670A_bdv
+.model FDS6670A_bdv D(IS=1e-30 N=10 BV=30 IBV=0.00025 NBV=1)
+.ends FDS6670A
+
+* FDS6675: P-channel MOSFET, onsemi
+* Fitted to 17 table values and 10 curves of its datasheet (curves: median 8 %, worst 31 % RMS)
+.subckt FDS6675 D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 0.00349221
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-1.8528+1e-07*abs(V(s1,d1)))/(0.000172347*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-1.8528+1e-07*abs(V(s1,d1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch s1 d1 I=68.3567*pow((TJ+273.15)/298.15,-1.75036)*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),1.02687),-0.973835))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),1.02687),-0.973835)/(1+0.374775*max(V(cho),0))
+Cgs g1 s1 2.74813e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(s1,g1)-1.8528)/(0.0513851),200)))+max((V(s1,g1)-1.8528)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0113791
+Cgi gii 0 8.78808e-10
+Fgi s1 g1 Vgi 1
+Bgd gdq 0 V=0.854939*(min(V(g1,d1),0)+64.1625*(pow(1+max(V(g1,d1),0)/6.54216,0.101962)-1))-0.145061*(0.10325)*(ln(1+exp(min((-(V(g1,d1)+-0.782284))/(0.10325),200)))+max((-(V(g1,d1)+-0.782284))/(0.10325)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00809418
+Cgd gdi 0 1.23546e-09
+Fgd g1 d1 Vgd 1
+Rleak D S {2.4e+07*exp(-7509.34*(1/298.15-1/(TJ+273.15)))}
+Db D S FDS6675_bd
+.model FDS6675_bd D(IS=1.41806e-12 N=0.993337 CJO=2.21248e-09 VJ=0.144614 M=0.316602 TT=0)
+Dbv D S FDS6675_bdv
+.model FDS6675_bdv D(IS=1e-30 N=10 BV=30 IBV=0.00025 NBV=1)
+.ends FDS6675
+
+* FDS6680A: N-channel MOSFET, onsemi
+* Fitted to 20 table values and 3 curves of its datasheet (curves: median 7 %, worst 22 % RMS)
+.subckt FDS6680A D G S params: TJ=25
+Rrg G g1 1.3
+Rd D d1 0.007217
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.16851+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.16851+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=141.496*pow((TJ+273.15)/298.15,-4)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 1.55188e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-2.16851)/(0.0513851),200)))+max((V(g1,s1)-2.16851)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0436548
+Cgi gii 0 2.2907e-10
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=1*(min(V(d1,g1),0)+1.22901*(pow(1+max(V(d1,g1),0)/0.594936,0.484078)-1))-1.15319e-09*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0115319
+Cgd gdi 0 8.67156e-10
+Fgd d1 g1 Vgd 1
+Rleak D S {2.4e+07*exp(-7509.34*(1/298.15-1/(TJ+273.15)))}
+Dbj S D FDS6680A_bdj
+.model FDS6680A_bdj D(IS=1e-30 CJO=6.01381e-10 VJ=0.487621 M=0.292237)
+Db S dbs FDS6680A_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 8.29606e-09
+Vcq qc 0 0
+Brr S D I=1.49811*I(Vcq)
+.model FDS6680A_bd D(IS=9.60862e-13 N=0.993337 TT=0)
+Dbv S D FDS6680A_bdv
+.model FDS6680A_bdv D(IS=1e-30 N=10 BV=30 IBV=0.00025 NBV=1)
+.ends FDS6680A
+
+* FDS6685: P-channel MOSFET, onsemi
+* Fitted to 16 table values and 10 curves of its datasheet (curves: median 13 %, worst 36 % RMS)
+.subckt FDS6685 D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 0.0114375
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-1.84708+0.00616396*abs(V(s1,d1)))/(0.000172347*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-1.84708+0.00616396*abs(V(s1,d1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch s1 d1 I=36.8967*pow((TJ+273.15)/298.15,-2.76686)*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(9.75045*(sqrt(1+0.205119*max(V(cho),0))-1)+1e-09),1e9),1),-1))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(9.75045*(sqrt(1+0.205119*max(V(cho),0))-1)+1e-09),1e9),1),-1)/(1+abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(9.75045*(sqrt(1+0.205119*max(V(cho),0))-1)+1e-09),1e9),1),-1)/9.75045)
+Cgs g1 s1 1.44518e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(s1,g1)-1.84708)/(0.0513851),200)))+max((V(s1,g1)-1.84708)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0105568
+Cgi gii 0 9.47258e-10
+Fgi s1 g1 Vgi 1
+Bgd gdq 0 V=1*(min(V(g1,d1),0)+14.5879*(pow(1+max(V(g1,d1),0)/4.24411,0.290933)-1))-1.68894e-09*(0.2)*(ln(1+exp(min((-(V(g1,d1)+0.5))/(0.2),200)))+max((-(V(g1,d1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0168894
+Cgd gdi 0 5.92088e-10
+Fgd g1 d1 Vgd 1
+Rleak D S 2.40009e+07
+Db D S FDS6685_bd
+.model FDS6685_bd D(IS=3.55692e-11 N=0.993337 RS=0.0435646 CJO=1.1433e-09 VJ=0.05 M=0.301371 TT=0)
+Dbv D S FDS6685_bdv
+.model FDS6685_bdv D(IS=1e-30 N=10 RS=0.0435646 BV=30 IBV=0.00025 NBV=1)
+.ends FDS6685
+
+* FDS6690A: N-channel MOSFET, onsemi
+* Fitted to 19 table values and 3 curves of its datasheet (curves: median 4 %, worst 12 % RMS)
+.subckt FDS6690A D G S params: TJ=25
+Rrg G g1 2.4
+Rd D d1 0.00866051
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.05874+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.05874+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=100.169*pow((TJ+273.15)/298.15,-4)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 1.12678e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-2.05874)/(0.0513851),200)))+max((V(g1,s1)-2.05874)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0680164
+Cgi gii 0 1.47023e-10
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=1*(min(V(d1,g1),0)+0.189894*(pow(1+max(V(d1,g1),0)/0.117471,0.618611)-1))-1.36073e-09*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0136073
+Cgd gdi 0 7.34902e-10
+Fgd d1 g1 Vgd 1
+Rleak D S {2.4e+07*exp(-7509.34*(1/298.15-1/(TJ+273.15)))}
+Db S D FDS6690A_bd
+.model FDS6690A_bd D(IS=6.51067e-13 N=0.993337 CJO=5.31748e-10 VJ=1.00618 M=0.402563 TT=2.33148e-08)
+Dbv S D FDS6690A_bdv
+.model FDS6690A_bdv D(IS=1e-30 N=10 BV=30 IBV=0.00025 NBV=1)
+.ends FDS6690A
+
+* FDS6699S: N-channel MOSFET, onsemi
+* Fitted to 20 table values and 12 curves of its datasheet (curves: median 3 %, worst 7 % RMS)
+.subckt FDS6699S D G S params: TJ=25
+Rrg G g1 1.8
+Rd D d1 {0.00157636*(1+0.00488164*(TJ-25)+7.48532e-06*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.000533033*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.12567+0.00179177*(TJ-25)+0.0155094*abs(V(d1,s1)))/(0.000533033*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.12567+0.00179177*(TJ-25)+0.0155094*abs(V(d1,s1)))/(0.000533033*(TJ+273.15))-200,0))
+Bch d1 s1 I=565.254*pow((TJ+273.15)/298.15,-0.74158)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(2.95868*(sqrt(1+0.675977*max(V(cho),0))-1)+1e-09),1e9),3.56964),-0.280141))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(2.95868*(sqrt(1+0.675977*max(V(cho),0))-1)+1e-09),1e9),3.56964),-0.280141)/(1+0.681466*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(2.95868*(sqrt(1+0.675977*max(V(cho),0))-1)+1e-09),1e9),3.56964),-0.280141)/2.95868)
+Cgs g1 s1 3.27351e-09
+Bgi giq 0 V=(0.158924)*(ln(1+exp(min((V(g1,s1)-2.12567)/(0.158924),200)))+max((V(g1,s1)-2.12567)/(0.158924)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.00134016
+Cgi gii 0 7.46182e-09
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=1*(min(V(d1,g1),0)+0.131546*(pow(1+max(V(d1,g1),0)/0.0957466,0.727857)-1))-7.42627e-10*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00742627
+Cgd gdi 0 1.34657e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 48277.9
+Dbj S D FDS6699S_bdj
+.model FDS6699S_bdj D(IS=1e-30 CJO=4.68092e-09 VJ=0.17566 M=0.413767)
+Db S dbs FDS6699S_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 1.33364e-08
+Vcq qc 0 0
+Brr S D I=0.532855*I(Vcq)
+.model FDS6699S_bd D(IS=2.87612e-06 N=0.993337 TT=0)
+Dbv S D FDS6699S_bdv
+.model FDS6699S_bdv D(IS=1e-30 N=10 BV=30 IBV=0.001 NBV=1)
+.ends FDS6699S
+
+* FDS6875: P-channel MOSFET, onsemi
+* Fitted to 14 table values and 7 curves of its datasheet (curves: median 7 %, worst 28 % RMS)
+.subckt FDS6875 D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 0.0337438
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-0.943604+1e-07*abs(V(s1,d1)))/(0.000172347*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-0.943604+1e-07*abs(V(s1,d1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch s1 d1 I=53.6935*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(3.31923*(sqrt(1+0.60255*max(V(cho),0))-1)+1e-09),1e9),1),-1))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(3.31923*(sqrt(1+0.60255*max(V(cho),0))-1)+1e-09),1e9),1),-1)/(1+abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(3.31923*(sqrt(1+0.60255*max(V(cho),0))-1)+1e-09),1e9),1),-1)/3.31923)
+Cgs g1 s1 2.09667e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(s1,g1)-0.943604)/(0.0513851),200)))+max((V(s1,g1)-0.943604)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0169132
+Cgi gii 0 5.91256e-10
+Fgi s1 g1 Vgi 1
+Bgd gdq 0 V=1*(min(V(g1,d1),0)+0.749324*(pow(1+max(V(g1,d1),0)/0.317308,0.423458)-1))-6.62638e-10*(0.2)*(ln(1+exp(min((-(V(g1,d1)+0.5))/(0.2),200)))+max((-(V(g1,d1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00662638
+Cgd gdi 0 1.50912e-09
+Fgd g1 d1 Vgd 1
+Rleak D S {1.6e+07*exp(-7509.34*(1/298.15-1/(TJ+273.15)))}
+Db D S FDS6875_bd
+.model FDS6875_bd D(IS=1.912e-12 N=0.993337 CJO=5.96056e-10 VJ=0.32699 M=0.201433 TT=0)
+Dbv D S FDS6875_bdv
+.model FDS6875_bdv D(IS=1e-30 N=10 BV=20 IBV=0.00025 NBV=1)
+.ends FDS6875
+
+* FDS6890A: N-channel MOSFET, onsemi
+* Fitted to 16 table values and 3 curves of its datasheet (curves: median 6 %, worst 21 % RMS)
+.subckt FDS6890A D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 0.00933342
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-0.954941+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-0.954941+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=84.2503*pow((TJ+273.15)/298.15,-4)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 1.85158e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-0.954941)/(0.0513851),200)))+max((V(g1,s1)-0.954941)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0141873
+Cgi gii 0 7.04855e-10
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.354979*(min(V(d1,g1),0)+0.457758*(pow(1+max(V(d1,g1),0)/0.32756,0.715574)-1))-0.645021*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0049643
+Cgd gdi 0 2.01438e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 1.60002e+07
+Db S D FDS6890A_bd
+.model FDS6890A_bd D(IS=1.33864e-11 N=0.993337 CJO=1.62185e-09 VJ=0.186447 M=0.442205 TT=0)
+Dbv S D FDS6890A_bdv
+.model FDS6890A_bdv D(IS=1e-30 N=10 BV=20 IBV=0.00025 NBV=1)
+.ends FDS6890A
+
+* FDS6911: N-channel MOSFET, onsemi
+* Fitted to 20 table values and 9 curves of its datasheet (curves: median 10 %, worst 24 % RMS)
+.subckt FDS6911 D G S params: TJ=25
+Rrg G g1 2.4
+Rd D d1 {0.00891294*(1+0.00146532*(TJ-25)+-1e-05*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.05636+0.05*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.05636+0.05*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=120.385*pow((TJ+273.15)/298.15,-4)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(2.36196*(sqrt(1+0.846753*max(V(cho),0))-1)+1e-09),1e9),1),-1))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(2.36196*(sqrt(1+0.846753*max(V(cho),0))-1)+1e-09),1e9),1),-1)/(1+0.0682011*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(2.36196*(sqrt(1+0.846753*max(V(cho),0))-1)+1e-09),1e9),1),-1)/2.36196)
+Cgs g1 s1 1.31207e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-2.05636)/(0.0513851),200)))+max((V(g1,s1)-2.05636)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=1*(min(V(d1,g1),0)+233.825*(pow(1+max(V(d1,g1),0)/50,0.213835)-1))-8.17468e-09*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0817468
+Cgd gdi 0 1.22329e-10
+Fgd d1 g1 Vgd 1
+Rleak D S {2.0202e+07*exp(-7538.85*(1/298.15-1/(TJ+273.15)))}
+Db S D FDS6911_bd
+.model FDS6911_bd D(IS=6.75675e-21 N=0.993337 CJO=7.60947e-10 VJ=1.12401 M=0.501448 TT=1.61825e-08)
+Dbv S D FDS6911_bdv
+.model FDS6911_bdv D(IS=1e-30 N=10 BV=20.2619 IBV=0.00025 NBV=1)
+.ends FDS6911
+
+* FDS6912: N-channel MOSFET, onsemi
+* Fitted to 17 table values and 10 curves of its datasheet (curves: median 9 %, worst 46 % RMS)
+.subckt FDS6912 D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 {0.0135665*(1+0.00992553*(TJ-25)+-6.94179e-06*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.00069071*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.95402+0.000347511*(TJ-25)+0.0485031*abs(V(d1,s1)))/(0.00069071*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.95402+0.000347511*(TJ-25)+0.0485031*abs(V(d1,s1)))/(0.00069071*(TJ+273.15))-200,0))
+Bch d1 s1 I=51.8131*pow((TJ+273.15)/298.15,0.942096)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(4.79092*(sqrt(1+0.417457*max(V(cho),0))-1)+1e-09),1e9),2.44451),-0.409079))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(4.79092*(sqrt(1+0.417457*max(V(cho),0))-1)+1e-09),1e9),2.44451),-0.409079)/(1+0.393272*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(4.79092*(sqrt(1+0.417457*max(V(cho),0))-1)+1e-09),1e9),2.44451),-0.409079)/4.79092)
+Cgs g1 s1 8.59488e-10
+Bgi giq 0 V=(0.205935)*(ln(1+exp(min((V(g1,s1)-2.95402)/(0.205935),200)))+max((V(g1,s1)-2.95402)/(0.205935)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.089349
+Cgi gii 0 1.11921e-10
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.136472*V(d1,g1)-0.863528*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.01806
+Cgd gdi 0 5.53709e-10
+Fgd d1 g1 Vgd 1
+Rleak D S {2.47675e+07*exp(-7539.23*(1/298.15-1/(TJ+273.15)))}
+Db S D FDS6912_bd
+.model FDS6912_bd D(IS=2.73096e-13 N=0.993337 CJO=9.44344e-11 VJ=1 M=0 TT=0)
+Dbv S D FDS6912_bdv
+.model FDS6912_bdv D(IS=1e-30 N=10 BV=30 IBV=0.00025 NBV=1)
+.ends FDS6912
+
+* FDS6912A: N-channel MOSFET, onsemi
+* Fitted to 20 table values and 17 curves of its datasheet (curves: median 3 %, worst 11 % RMS)
+.subckt FDS6912A D G S params: TJ=25
+Rrg G g1 2.1
+Rd D d1 {0.0129158*(1+0.00392666*(TJ-25)+5.87787e-06*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.000553814*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.63616+0.00202019*(TJ-25)+0.0174183*abs(V(d1,s1)))/(0.000553814*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.63616+0.00202019*(TJ-25)+0.0174183*abs(V(d1,s1)))/(0.000553814*(TJ+273.15))-200,0))
+Bch d1 s1 I=93.3963*pow((TJ+273.15)/298.15,-0.895921)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(4.00776*(sqrt(1+0.499032*max(V(cho),0))-1)+1e-09),1e9),2.12911),-0.46968))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(4.00776*(sqrt(1+0.499032*max(V(cho),0))-1)+1e-09),1e9),2.12911),-0.46968)/(1+0.446932*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(4.00776*(sqrt(1+0.499032*max(V(cho),0))-1)+1e-09),1e9),2.12911),-0.46968)/4.00776)
+Cgs g1 s1 5.19546e-10
+Bgi giq 0 V=(0.16512)*(ln(1+exp(min((V(g1,s1)-2.63616)/(0.16512),200)))+max((V(g1,s1)-2.63616)/(0.16512)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0510351
+Cgi gii 0 1.95944e-10
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.550772*(min(V(d1,g1),0)+0.952937*(pow(1+max(V(d1,g1),0)/0.687968,0.721944)-1))-0.449228*(0.05)*(ln(1+exp(min((-(V(d1,g1)+-0.792349))/(0.05),200)))+max((-(V(d1,g1)+-0.792349))/(0.05)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0356365
+Cgd gdi 0 2.80612e-10
+Fgd d1 g1 Vgd 1
+Rleak D S {2.40001e+07*exp(-7509.31*(1/298.15-1/(TJ+273.15)))}
+Bhi S dh I=6.12912*(sinh(max(min(V(S,dh)/(0.0258649*1.00799*(TJ+273.15)/300.15),10),-10))+11013.2*(V(S,dh)/(0.0258649*1.00799*(TJ+273.15)/300.15)-max(min(V(S,dh)/(0.0258649*1.00799*(TJ+273.15)/300.15),10),-10)))
+Dbj S D FDS6912A_bdj
+.model FDS6912A_bdj D(IS=1e-30 CJO=3.24975e-10 VJ=0.636814 M=0.437826)
+Db dh dbs FDS6912A_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 5.49333e-09
+Vcq qc 0 0
+Brr S D I=1.78041*I(Vcq)
+.model FDS6912A_bd D(IS={5.86677e-13*exp(((TJ+273.15)/298.15-1)*1.24045/(1.00799*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-2.0931)} N={1.00799*(TJ+273.15)/300.15} RS={0.00991618*(1+0.00073431*(TJ-25))} TT=0)
+Dbv S D FDS6912A_bdv
+.model FDS6912A_bdv D(IS=1e-30 N=10 RS=0.00991618 BV=30 IBV=0.00025 NBV=1)
+.ends FDS6912A
+
+* FDS6930A: N-channel MOSFET, onsemi
+* Fitted to 17 table values and 13 curves of its datasheet (curves: median 8 %, worst 37 % RMS)
+.subckt FDS6930A D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 {0.026324*(1+0.0037401*(TJ-25)+2.45766e-06*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-1.62065+1e-07*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-1.62065+1e-07*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=20.554*pow((TJ+273.15)/298.15,-1.87788)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(2.36041*(sqrt(1+0.84731*max(V(cho),0))-1)+1e-09),1e9),1.4416),-0.693675))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(2.36041*(sqrt(1+0.84731*max(V(cho),0))-1)+1e-09),1e9),1.4416),-0.693675)/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(2.36041*(sqrt(1+0.84731*max(V(cho),0))-1)+1e-09),1e9),1.4416),-0.693675)/2.36041)
+Cgs g1 s1 4.58393e-10
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-1.62065)/(0.0513851),200)))+max((V(g1,s1)-1.62065)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0354771
+Cgi gii 0 2.81872e-10
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.74248*(min(V(d1,g1),0)+-14.9836*(pow(1+max(V(d1,g1),0)/14.9836,-1)-1))-0.25752*(3)*(ln(1+exp(min((-(V(d1,g1)+-2))/(3),200)))+max((-(V(d1,g1)+-2))/(3)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0419678
+Cgd gdi 0 2.38278e-10
+Fgd d1 g1 Vgd 1
+Rleak D S {2.40003e+07*exp(-7509.23*(1/298.15-1/(TJ+273.15)))}
+Db S D FDS6930A_bd
+.model FDS6930A_bd D(IS={1.07929e-11*exp(((TJ+273.15)/298.15-1)*0.968257/(1.15526*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,7.33692)} N={1.15526*(TJ+273.15)/300.15} RS={0.0171292*(1+0.00160127*(TJ-25))} CJO=7.00242e-11 VJ=1 M=0 TT=0)
+Dbv S D FDS6930A_bdv
+.model FDS6930A_bdv D(IS=1e-30 N=10 RS=0.0171292 BV=30 IBV=0.00025 NBV=1)
+.ends FDS6930A
+
+* FDS6961A: N-channel MOSFET, onsemi
+* Fitted to 17 table values and 10 curves of its datasheet (curves: median 7 %, worst 36 % RMS)
+.subckt FDS6961A D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 0.0591599
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-1.89971+1e-07*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-1.89971+1e-07*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=8.20982*pow((TJ+273.15)/298.15,-3.95485)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(2.82458*(sqrt(1+0.708069*max(V(cho),0))-1)+1e-09),1e9),1.74727),-0.57232))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(2.82458*(sqrt(1+0.708069*max(V(cho),0))-1)+1e-09),1e9),1.74727),-0.57232)/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(2.82458*(sqrt(1+0.708069*max(V(cho),0))-1)+1e-09),1e9),1.74727),-0.57232)/2.82458)
+Cgs g1 s1 2.08738e-10
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-1.89971)/(0.0513851),200)))+max((V(g1,s1)-1.89971)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.180771
+Cgi gii 0 5.53185e-11
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.507314*(min(V(d1,g1),0)+-88.2428*(pow(1+max(V(d1,g1),0)/9.93336,-0.112568)-1))-0.492686*(0.090836)*(ln(1+exp(min((-(V(d1,g1)+-0.0987447))/(0.090836),200)))+max((-(V(d1,g1)+-0.0987447))/(0.090836)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0907299
+Cgd gdi 0 1.10217e-10
+Fgd d1 g1 Vgd 1
+Rleak D S {2.4e+07*exp(-7509.34*(1/298.15-1/(TJ+273.15)))}
+Db S D FDS6961A_bd
+.model FDS6961A_bd D(IS=5.94819e-13 N=0.993337 CJO=1.28183e-10 VJ=0.0557489 M=0.260287 TT=0)
+Dbv S D FDS6961A_bdv
+.model FDS6961A_bdv D(IS=1e-30 N=10 BV=30 IBV=0.00025 NBV=1)
+.ends FDS6961A
+
+* FDS6975: P-channel MOSFET, onsemi
+* Fitted to 17 table values and 11 curves of its datasheet (curves: median 6 %, worst 22 % RMS)
+.subckt FDS6975 D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 0.0121795
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-1.82852+1e-07*abs(V(s1,d1)))/(0.000172347*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-1.82852+1e-07*abs(V(s1,d1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch s1 d1 I=28.0975*pow((TJ+273.15)/298.15,-1.68522)*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),1.57364),-0.635468))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),1.57364),-0.635468)/(1+0.230973*max(V(cho),0))
+Cgs g1 s1 1.32774e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(s1,g1)-1.82852)/(0.0513851),200)))+max((V(s1,g1)-1.82852)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi s1 g1 Vgi 1
+Bgd gdq 0 V=0.6069*(min(V(g1,d1),0)+4.69279*(pow(1+max(V(g1,d1),0)/1.83916,0.391912)-1))-0.3931*(0.05)*(ln(1+exp(min((-(V(g1,d1)+-0.0408294))/(0.05),200)))+max((-(V(g1,d1)+-0.0408294))/(0.05)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00924867
+Cgd gdi 0 1.08124e-09
+Fgd g1 d1 Vgd 1
+Rleak D S {2.4e+07*exp(-7509.34*(1/298.15-1/(TJ+273.15)))}
+Db D S FDS6975_bd
+.model FDS6975_bd D(IS=5.94819e-13 N=0.993337 CJO=8.41281e-10 VJ=0.226466 M=0.308702 TT=0)
+Dbv D S FDS6975_bdv
+.model FDS6975_bdv D(IS=1e-30 N=10 BV=30 IBV=0.00025 NBV=1)
+.ends FDS6975
+
+* FDS9933A: P-channel MOSFET, onsemi
+* Fitted to 16 table values and 12 curves of its datasheet (curves: median 4 %, worst 33 % RMS)
+.subckt FDS9933A D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 {0.032862*(1+-0.000666985*(TJ-25)+-1e-05*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-0.90977+1e-07*abs(V(s1,d1)))/(0.000172347*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-0.90977+1e-07*abs(V(s1,d1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch s1 d1 I=14.478*pow((TJ+273.15)/298.15,-2.68808)*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),4.24426),-0.235612))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),4.24426),-0.235612)/(1+0.0866747*max(V(cho),0))
+Cgs g1 s1 5.24784e-10
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(s1,g1)-0.90977)/(0.0513851),200)))+max((V(s1,g1)-0.90977)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0325439
+Cgi gii 0 3.07278e-10
+Fgi s1 g1 Vgi 1
+Bgd gdq 0 V=0.646999*(min(V(g1,d1),0)+-14.387*(pow(1+max(V(g1,d1),0)/6.06902,-0.421842)-1))-0.353001*(0.05)*(ln(1+exp(min((-(V(g1,d1)+-0.112538))/(0.05),200)))+max((-(V(g1,d1)+-0.112538))/(0.05)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0200323
+Cgd gdi 0 4.99193e-10
+Fgd g1 d1 Vgd 1
+Rleak D S 1.6e+07
+Db D S FDS9933A_bd
+.model FDS9933A_bd D(IS=2.73088e-13 N=0.993337 CJO=2.64563e-10 VJ=0.05 M=0.19532 TT=0)
+Dbv D S FDS9933A_bdv
+.model FDS9933A_bdv D(IS=1e-30 N=10 BV=20 IBV=0.00025 NBV=1)
+.ends FDS9933A
+
+* FQB11P06: P-channel MOSFET, onsemi
+* Fitted to 17 table values of its datasheet
+.subckt FQB11P06 D G S params: TJ=25
+Vrg G g1 0
+Vd D d1 0
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(s1,g1)+max(-V(s1,d1),0)-3.039+0*abs(V(s1,d1)))/(0.000172347*(TJ+273.15)),200)))+max((V(s1,g1)+max(-V(s1,d1),0)-3.039+0*abs(V(s1,d1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch s1 d1 I=1.13744*(max(V(cho),0)-0.5*abs(V(s1,d1))*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(s1,d1)*pow(1+pow(min(abs(V(s1,d1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 2.81871e-10
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(s1,g1)-3.039)/(0.0513851),200)))+max((V(s1,g1)-3.039)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi s1 g1 Vgi 1
+Bgd gdq 0 V=0.0360354*V(g1,d1)-0.963965*(0.2)*(ln(1+exp(min((-(V(g1,d1)+0.5))/(0.2),200)))+max((-(V(g1,d1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00766673
+Cgd gdi 0 1.30434e-09
+Fgd g1 d1 Vgd 1
+Rleak D S {6.06061e+07*exp(-2559.36*(1/298.15-1/(TJ+273.15)))}
+Dbj D S FQB11P06_bdj
+.model FQB11P06_bdj D(IS=1e-30 CJO=1.47998e-10 VJ=1 M=0)
+Db D dbs FQB11P06_bd
+Vbs dbs S 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 1.13742e-08
+Vcq qc 0 0
+Brr D S I=6.11698*I(Vcq)
+.model FQB11P06_bd D(IS=1e-30 N=0.993337 TT=0)
+Dbv D S FQB11P06_bdv
+.model FQB11P06_bdv D(IS=1e-30 N=10 BV=60.2619 IBV=0.00025 NBV=1)
+.ends FQB11P06
+
+* FQB55N10: N-channel MOSFET, onsemi
+* Fitted to 17 table values of its datasheet
+.subckt FQB55N10 D G S params: TJ=25
+Vrg G g1 0
+Vd D d1 0
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-3.09781+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-3.09781+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=7.74497*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 1.81931e-09
+Bgi giq 0 V=(0.0513851)*(ln(1+exp(min((V(g1,s1)-3.09781)/(0.0513851),200)))+max((V(g1,s1)-3.09781)/(0.0513851)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.0185149*V(d1,g1)-0.981485*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00135804
+Cgd gdi 0 7.36356e-09
+Fgd d1 g1 Vgd 1
+Rleak D S {1.0101e+08*exp(-2559.36*(1/298.15-1/(TJ+273.15)))}
+Dbj S D FQB55N10_bdj
+.model FQB55N10_bdj D(IS=1e-30 CJO=5.03664e-10 VJ=1 M=0)
+Db S dbs FQB55N10_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 1.34195e-08
+Vcq qc 0 0
+Brr S D I=5.57758*I(Vcq)
+.model FQB55N10_bd D(IS=2.4272e-24 N=0.993337 TT=0)
+Dbv S D FQB55N10_bdv
+.model FQB55N10_bdv D(IS=1e-30 N=10 BV=100.262 IBV=0.00025 NBV=1)
+.ends FQB55N10
+
+* NDC7002N: N-channel MOSFET, onsemi
+* Fitted to 18 table values and 20 curves of its datasheet (curves: median 8 %, worst 36 % RMS)
+.subckt NDC7002N D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 {0.595413*(1+0.0115*(TJ-25)+3.38e-06*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.000638898*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.25851+0.00183617*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.000638898*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.25851+0.00183617*(TJ-25)+1e-07*abs(V(d1,s1)))/(0.000638898*(TJ+273.15))-200,0))
+Bch d1 s1 I=0.770739*pow((TJ+273.15)/298.15,0.00210982)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(1.88976*(sqrt(1+1.05833*max(V(cho),0))-1)+1e-09),1e9),3.65873),-0.273319))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(1.88976*(sqrt(1+1.05833*max(V(cho),0))-1)+1e-09),1e9),3.65873),-0.273319)/(1+0.149117*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(1.88976*(sqrt(1+1.05833*max(V(cho),0))-1)+1e-09),1e9),3.65873),-0.273319)/1.88976)
+Cgs g1 s1 1.97956e-11
+Bgi giq 0 V=(0.190487)*(ln(1+exp(min((V(g1,s1)-2.25851)/(0.190487),200)))+max((V(g1,s1)-2.25851)/(0.190487)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.215647
+Cgi gii 0 4.63721e-11
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=1*(min(V(d1,g1),0)+-30.4186*(pow(1+max(V(d1,g1),0)/10.9567,-0.360198)-1))-3.93864e-08*(0.05)*(ln(1+exp(min((-(V(d1,g1)+10))/(0.05),200)))+max((-(V(d1,g1)+10))/(0.05)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.393864
+Cgd gdi 0 2.53895e-11
+Fgd d1 g1 Vgd 1
+Rleak D S {4.00007e+07*exp(-7376.95*(1/298.15-1/(TJ+273.15)))}
+Db S D NDC7002N_bd
+.model NDC7002N_bd D(IS={1.71901e-11*exp(((TJ+273.15)/298.15-1)*1.30206/(1.2961*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-2.8149)} N={1.2961*(TJ+273.15)/300.15} RS={0.0255774*(1+0.0115*(TJ-25))} CJO=2.76352e-11 VJ=0.407773 M=0.299759 TT=0)
+Dbv S D NDC7002N_bdv
+.model NDC7002N_bdv D(IS=1e-30 N=10 RS=0.0255774 BV={50*(1+0.000967996*(TJ-25))} IBV=0.00025 NBV=1)
+.ends NDC7002N
+
+* NTB52N10: N-channel MOSFET, onsemi
+* Fitted to 5 table values and 9 curves of its datasheet (curves: median 4 %, worst 6 % RMS)
+.subckt NTB52N10 D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 0.0136852
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.00181+0.00766117*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.00181+0.00766117*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=89.4587*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(19.6522*(sqrt(1+0.10177*max(V(cho),0))-1)+1e-09),1e9),6.81153),-0.14681))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(19.6522*(sqrt(1+0.10177*max(V(cho),0))-1)+1e-09),1e9),6.81153),-0.14681)/(1+0.607689*max(V(cho),0))/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(19.6522*(sqrt(1+0.10177*max(V(cho),0))-1)+1e-09),1e9),6.81153),-0.14681)/19.6522)
+Db S D NTB52N10_bd
+.model NTB52N10_bd D(IS=1.50745e-06 N=1.84564 RS=0.00242948 TT=0)
+Dbv S D NTB52N10_bdv
+.model NTB52N10_bdv D(IS=1e-30 N=10 RS=0.00242948 BV=100 IBV=0.00025 NBV=1)
+.ends NTB52N10
+
+* NTMD4N03R2: N-channel MOSFET, onsemi
+* Fitted to 2 table values and 12 curves of its datasheet (curves: median 3 %, worst 14 % RMS)
+.subckt NTMD4N03R2 D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 {0.0417288*(1+0.00291289*(TJ-25)+1.1747e-05*(TJ-25)*(TJ-25))}
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.57905+0.05*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.57905+0.05*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=25.7745*pow((TJ+273.15)/298.15,-0.299205)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),12),-0.0833333))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),12),-0.0833333)
+Db S D NTMD4N03R2_bd
+.model NTMD4N03R2_bd D(IS=1.13387e-10 N=1.27973 RS=0.0205286 TT=0)
+Dbv S D NTMD4N03R2_bdv
+.model NTMD4N03R2_bdv D(IS=1e-30 N=10 RS=0.0205286 BV=30 IBV=0.00025 NBV=1)
+.ends NTMD4N03R2
+
+* NTMFS5832NL: N-channel MOSFET, onsemi
+* Fitted to 20 table values and 9 curves of its datasheet (curves: median 9 %, worst 19 % RMS)
+.subckt NTMFS5832NL D G S params: TJ=25
+Rrg G g1 1.2
+Vd D d1 0
+Vs s1 S 0
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.59724+0.0038168*(TJ-25)+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.59724+0.0038168*(TJ-25)+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=168.74*pow((TJ+273.15)/298.15,-1.9619)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)/(1+0.375642*max(V(cho),0))
+Cgs g1 s1 2.36191e-09
+Bgi giq 0 V=(0.308311)*(ln(1+exp(min((V(g1,s1)-2.59724)/(0.308311),200)))+max((V(g1,s1)-2.59724)/(0.308311)-200,0))
+Vgi giq giir 0
+Rgi giir gii 10000
+Cgi gii 0 1e-18
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=1*(min(V(d1,g1),0)+0.170542*(pow(1+max(V(d1,g1),0)/0.108135,0.634068)-1))-5.4507e-10*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0054507
+Cgd gdi 0 1.83463e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 7.70746e+07
+Dbj S D NTMFS5832NL_bdj
+.model NTMFS5832NL_bdj D(IS=1e-30 CJO=3.48037e-10 VJ=4.04272 M=0.583109)
+Db S dbs NTMFS5832NL_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 6.75433e-09
+Vcq qc 0 0
+Brr S D I=2.36992*I(Vcq)
+.model NTMFS5832NL_bd D(IS={8.46582e-08*exp(((TJ+273.15)/298.15-1)*1.12131/(1.58562*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.892)} N={1.58562*(TJ+273.15)/300.15} RS=0.000481128 TT=0)
+Dbv S D NTMFS5832NL_bdv
+.model NTMFS5832NL_bdv D(IS=1e-30 N=10 RS=0.000481128 BV=40.2619 IBV=0.00025 NBV=1)
+.ends NTMFS5832NL
+
+* NTMFS5C646NL: N-channel MOSFET, onsemi
+* Fitted to 20 table values and 17 curves of its datasheet (curves: median 5 %, worst 26 % RMS)
+.subckt NTMFS5C646NL D G S params: TJ=25
+Vrg G g1 0
+Rd D d1 {0.00121323*(1+0.0115*(TJ-25)+2.70494e-05*(TJ-25)*(TJ-25))}
+Rs s1 S 0.00220612
+Bcho cho 0 V=(0.000683069*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.37535+0.00334974*(TJ-25)+0.0114602*abs(V(d1,s1)))/(0.000683069*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.37535+0.00334974*(TJ-25)+0.0114602*abs(V(d1,s1)))/(0.000683069*(TJ+273.15))-200,0))
+Bch d1 s1 I=349.254*pow((TJ+273.15)/298.15,-3.12192)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(2.30832*(sqrt(1+0.866432*max(V(cho),0))-1)+1e-09),1e9),1),-1))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(2.30832*(sqrt(1+0.866432*max(V(cho),0))-1)+1e-09),1e9),1),-1)/(1+abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(2.30832*(sqrt(1+0.866432*max(V(cho),0))-1)+1e-09),1e9),1),-1)/2.30832)
+Cgs g1 s1 2.20745e-09
+Bgi giq 0 V=(0.203657)*(ln(1+exp(min((V(g1,s1)-2.37535)/(0.203657),200)))+max((V(g1,s1)-2.37535)/(0.203657)-200,0))
+Vgi giq giir 0
+Rgi giir gii 0.0404699
+Cgi gii 0 2.47097e-10
+Fgi g1 s1 Vgi 1
+Bgd gdq 0 V=0.745564*(min(V(d1,g1),0)+-5.28538*(pow(1+max(V(d1,g1),0)/4.13767,-0.782852)-1))-0.254436*(0.2)*(ln(1+exp(min((-(V(d1,g1)+0.5))/(0.2),200)))+max((-(V(d1,g1)+0.5))/(0.2)-200,0))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.0132482
+Cgd gdi 0 7.54817e-10
+Fgd d1 g1 Vgd 1
+Rleak D S {6.35514e+06*exp(2219.62*(1/298.15-1/(TJ+273.15)))}
+Dbj S D NTMFS5C646NL_bdj
+.model NTMFS5C646NL_bdj D(IS=1e-30 CJO=2.27213e-09 VJ=20 M=1.1731)
+Db S dbs NTMFS5C646NL_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 1.37654e-08
+Vcq qc 0 0
+Brr S D I=1.09227*I(Vcq)
+.model NTMFS5C646NL_bd D(IS={6.66632e-14*exp(((TJ+273.15)/298.15-1)*1.08939/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3)} N={1*(TJ+273.15)/300.15} TT=0)
+Dbv S D NTMFS5C646NL_bdv
+.model NTMFS5C646NL_bdv D(IS=1e-30 N=10 BV=60.2024 IBV=0.00025 NBV=1)
+.ends NTMFS5C646NL

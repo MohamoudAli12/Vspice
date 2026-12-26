@@ -1,0 +1,731 @@
+* Vspice's built-in models of real parts: Wolfspeed MOSFETs.
+* Each is fitted by Vspice to the values and curves of the manufacturer's datasheet.
+* Runs on ngspice, Xyce and VACASK. TJ = junction temperature in °C (default 25): X1 d g s NAME TJ=100.
+* Leave the simulator's temperature at 27 °C.
+*SRC=C3M0016120D;C3M0016120D;MOSFETs N;Enh;  1200V  0.0223ohms   N-channel MOSFET, Wolfspeed
+*SRC=C3M0016120K;C3M0016120K;MOSFETs N;Enh;  1200V  0.022ohms   N-channel MOSFET, Wolfspeed
+*SRC=C3M0021120D;C3M0021120D;MOSFETs N;Enh;  1200V  0.0288ohms   N-channel MOSFET, Wolfspeed
+*SRC=C3M0021120K;C3M0021120K;MOSFETs N;Enh;  1200V  0.0288ohms   N-channel MOSFET, Wolfspeed
+*SRC=C3M0025065D;C3M0025065D;MOSFETs N;Enh;  650V  0.033ohms   N-channel MOSFET, Wolfspeed
+*SRC=C3M0025065J1;C3M0025065J1;MOSFETs N;Enh;  650V  0.03ohms   N-channel MOSFET, Wolfspeed
+*SRC=C3M0025065K;C3M0025065K;MOSFETs N;Enh;  650V  0.033ohms   N-channel MOSFET, Wolfspeed
+*SRC=C3M0025065L;C3M0025065L;MOSFETs N;Enh;  650V  0.033ohms   N-channel MOSFET, Wolfspeed
+*SRC=C3M0032120D;C3M0032120D;MOSFETs N;Enh;  1200V  0.043ohms   N-channel MOSFET, Wolfspeed
+*SRC=C3M0032120J1;C3M0032120J1;MOSFETs N;Enh;  1200V  0.043ohms   N-channel MOSFET, Wolfspeed
+*SRC=C3M0032120K;C3M0032120K;MOSFETs N;Enh;  1200V  0.043ohms   N-channel MOSFET, Wolfspeed
+*SRC=C3M0040120D;C3M0040120D;MOSFETs N;Enh;  1200V  0.0535ohms   N-channel MOSFET, Wolfspeed
+*SRC=C3M0040120J1;C3M0040120J1;MOSFETs N;Enh;  1200V  0.0535ohms   N-channel MOSFET, Wolfspeed
+*SRC=C3M0040120K;C3M0040120K;MOSFETs N;Enh;  1200V  0.0535ohms   N-channel MOSFET, Wolfspeed
+*SRC=C3M0045065D;C3M0045065D;MOSFETs N;Enh;  650V  0.06ohms   N-channel MOSFET, Wolfspeed
+*SRC=C3M0045065J1;C3M0045065J1;MOSFETs N;Enh;  650V  0.054ohms   N-channel MOSFET, Wolfspeed
+*SRC=C3M0045065K;C3M0045065K;MOSFETs N;Enh;  650V  0.06ohms   N-channel MOSFET, Wolfspeed
+*SRC=C3M0045065L;C3M0045065L;MOSFETs N;Enh;  650V  0.06ohms   N-channel MOSFET, Wolfspeed
+*SRC=C3M0060065D;C3M0060065D;MOSFETs N;Enh;  650V  0.079ohms   N-channel MOSFET, Wolfspeed
+*SRC=C3M0060065J;C3M0060065J;MOSFETs N;Enh;  650V  0.079ohms   N-channel MOSFET, Wolfspeed
+*SRC=C3M0060065K;C3M0060065K;MOSFETs N;Enh;  650V  0.079ohms   N-channel MOSFET, Wolfspeed
+*SRC=C3M0075120D;C3M0075120D;MOSFETs N;Enh;  1200V  0.09ohms   N-channel MOSFET, Wolfspeed
+*SRC=C3M0075120J;C3M0075120J;MOSFETs N;Enh;  1200V  0.09ohms   N-channel MOSFET, Wolfspeed
+*SRC=C3M0075120K;C3M0075120K;MOSFETs N;Enh;  1200V  0.09ohms   N-channel MOSFET, Wolfspeed
+*SRC=C3M0160120D;C3M0160120D;MOSFETs N;Enh;  1200V  0.208ohms   N-channel MOSFET, Wolfspeed
+*SRC=C3M0160120J;C3M0160120J;MOSFETs N;Enh;  1200V  0.208ohms   N-channel MOSFET, Wolfspeed
+*SRC=E3M0016120K;E3M0016120K;MOSFETs N;Enh;  1200V  0.022ohms   N-channel MOSFET, Wolfspeed
+*SRC=E3M0021120K;E3M0021120K;MOSFETs N;Enh;  1200V  0.0288ohms   N-channel MOSFET, Wolfspeed
+*SRC=E3M0032120K;E3M0032120K;MOSFETs N;Enh;  1200V  0.043ohms   N-channel MOSFET, Wolfspeed
+*SRC=E3M0040120K;E3M0040120K;MOSFETs N;Enh;  1200V  0.053ohms   N-channel MOSFET, Wolfspeed
+*SRC=E3M0045065K;E3M0045065K;MOSFETs N;Enh;  650V  0.06ohms   N-channel MOSFET, Wolfspeed
+*SRC=E3M0060065K;E3M0060065K;MOSFETs N;Enh;  650V  0.079ohms   N-channel MOSFET, Wolfspeed
+*SRC=E3M0075120D;E3M0075120D;MOSFETs N;Enh;  1200V  0.0975ohms   N-channel MOSFET, Wolfspeed
+*SRC=E3M0075120K;E3M0075120K;MOSFETs N;Enh;  1200V  0.0975ohms   N-channel MOSFET, Wolfspeed
+*SRC=E3M0160120D;E3M0160120D;MOSFETs N;Enh;  1200V  0.208ohms   N-channel MOSFET, Wolfspeed
+*SRC=E3M0160120K;E3M0160120K;MOSFETs N;Enh;  1200V  0.208ohms   N-channel MOSFET, Wolfspeed
+
+* C3M0016120D: N-channel MOSFET, Wolfspeed
+* Fitted to the output characteristics at 25 °C, not to VGS(th) at its small test current (a SiC channel turns on gradually)
+* Fitted to 12 table values and 1 curves of its datasheet (curves: median 0 %, worst 0 % RMS)
+.subckt C3M0016120D D G S params: TJ=25
+Rrg G g1 2.6
+Rd D d1 0.00249499
+Rs s1 S 0.00801539
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-5.34939+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-5.34939+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=72.13*pow((TJ+273.15)/298.15,-2.79303)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)/(1+0.276064*max(V(cho),0))
+Cgs g1 s1 6.0105e-09
+Cgd g1 d1 7.44967e-11
+Rleak D S 1.21212e+09
+Db S D C3M0016120D_bd
+.model C3M0016120D_bd D(IS=1e-30 CJO=1.55503e-10 VJ=1 M=0)
+Dbv S D C3M0016120D_bdv
+.model C3M0016120D_bdv D(IS=1e-30 N=10 BV=1200.24 IBV=0.0001 NBV=1)
+.ends C3M0016120D
+
+* C3M0016120K: N-channel MOSFET, Wolfspeed
+* Fitted to the output characteristics at 25 °C, not to VGS(th) at its small test current (a SiC channel turns on gradually)
+* Fitted to 12 table values and 1 curves of its datasheet (curves: median 0 %, worst 0 % RMS)
+.subckt C3M0016120K D G S params: TJ=25
+Rrg G g1 2.6
+Vd D d1 0
+Rs s1 S 0.00949355
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.79917+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.79917+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=29.1422*pow((TJ+273.15)/298.15,-2.52457)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)/(1+0.0781996*max(V(cho),0))
+Cgs g1 s1 6.84153e-09
+Cgd g1 d1 8.04746e-11
+Rleak D S 1.21212e+09
+Db S D C3M0016120K_bd
+.model C3M0016120K_bd D(IS=1e-30 CJO=1.50525e-10 VJ=1 M=0)
+Dbv S D C3M0016120K_bdv
+.model C3M0016120K_bdv D(IS=1e-30 N=10 BV=1200.24 IBV=0.0001 NBV=1)
+.ends C3M0016120K
+
+* C3M0021120D: N-channel MOSFET, Wolfspeed
+* Fitted to the output characteristics at 25 °C, not to VGS(th) at its small test current (a SiC channel turns on gradually)
+* Fitted to 12 table values and 3 curves of its datasheet (curves: median 16 %, worst 32 % RMS)
+.subckt C3M0021120D D G S params: TJ=25
+Rrg G g1 3.3
+Rd D d1 3.1761e-06
+Rs s1 S 0.0048803
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.92528+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.92528+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=18.8528*pow((TJ+273.15)/298.15,-1.63059)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)/(1+0.188744*max(V(cho),0))
+Cgs g1 s1 4.81492e-09
+Bgd gdq 0 V=1*(min(V(d1,g1),0)+0.775689*(pow(1+max(V(d1,g1),0)/0.109238,0.140828)-1))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00128916
+Cgd gdi 0 7.757e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 1.21212e+09
+Db S D C3M0021120D_bd
+.model C3M0021120D_bd D(IS=1e-30 CJO=9.19752e-09 VJ=0.05 M=0.399437)
+Dbv S D C3M0021120D_bdv
+.model C3M0021120D_bdv D(IS=1e-30 N=10 BV=1200.24 IBV=0.0001 NBV=1)
+.ends C3M0021120D
+
+* C3M0021120K: N-channel MOSFET, Wolfspeed
+* Fitted to the output characteristics at 25 °C, not to VGS(th) at its small test current (a SiC channel turns on gradually)
+* Fitted to 12 table values and 3 curves of its datasheet (curves: median 17 %, worst 34 % RMS)
+.subckt C3M0021120K D G S params: TJ=25
+Rrg G g1 3.3
+Rd D d1 3.29405e-06
+Rs s1 S 0.00489251
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.95398+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.95398+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=19.1536*pow((TJ+273.15)/298.15,-1.63108)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)/(1+0.192816*max(V(cho),0))
+Cgs g1 s1 4.81518e-09
+Bgd gdq 0 V=1*(min(V(d1,g1),0)+1.47497*(pow(1+max(V(d1,g1),0)/0.158584,0.107517)-1))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00145512
+Cgd gdi 0 6.87227e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 1.21212e+09
+Db S D C3M0021120K_bd
+.model C3M0021120K_bd D(IS=1e-30 CJO=9.09289e-09 VJ=0.05 M=0.398181)
+Dbv S D C3M0021120K_bdv
+.model C3M0021120K_bdv D(IS=1e-30 N=10 BV=1200.24 IBV=0.0001 NBV=1)
+.ends C3M0021120K
+
+* C3M0025065D: N-channel MOSFET, Wolfspeed
+* Fitted to the output characteristics at 25 °C, not to VGS(th) at its small test current (a SiC channel turns on gradually)
+* Fitted to 12 table values and 1 curves of its datasheet (curves: median 1 %, worst 1 % RMS)
+.subckt C3M0025065D D G S params: TJ=25
+Rrg G g1 1.3
+Rd D d1 0.00806115
+Vs s1 S 0
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.37926+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.37926+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=5.72029*pow((TJ+273.15)/298.15,-0.913564)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 2.8878e-09
+Cgd g1 d1 9.21961e-11
+Rleak D S 6.56566e+08
+Db S D C3M0025065D_bd
+.model C3M0025065D_bd D(IS=1e-30 CJO=8.58039e-11 VJ=1 M=0)
+Dbv S D C3M0025065D_bdv
+.model C3M0025065D_bdv D(IS=1e-30 N=10 BV=650.238 IBV=0.0001 NBV=1)
+.ends C3M0025065D
+
+* C3M0025065J1: N-channel MOSFET, Wolfspeed
+* Fitted to the output characteristics at 25 °C, not to VGS(th) at its small test current (a SiC channel turns on gradually)
+* Fitted to 12 table values and 1 curves of its datasheet (curves: median 0 %, worst 0 % RMS)
+.subckt C3M0025065J1 D G S params: TJ=25
+Rrg G g1 1.3
+Rd D d1 0.0087494
+Vs s1 S 0
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-5.79344+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-5.79344+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=7.40812*pow((TJ+273.15)/298.15,-0.735926)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)/(1+0.00801063*max(V(cho),0))
+Cgs g1 s1 2.90291e-09
+Cgd g1 d1 7.70916e-11
+Rleak D S 6.56566e+08
+Db S D C3M0025065J1_bd
+.model C3M0025065J1_bd D(IS=1e-30 CJO=1.00908e-10 VJ=1 M=0)
+Dbv S D C3M0025065J1_bdv
+.model C3M0025065J1_bdv D(IS=1e-30 N=10 BV=650.262 IBV=0.00025 NBV=1)
+.ends C3M0025065J1
+
+* C3M0025065K: N-channel MOSFET, Wolfspeed
+* Fitted to the output characteristics at 25 °C, not to VGS(th) at its small test current (a SiC channel turns on gradually)
+* Fitted to 12 table values and 1 curves of its datasheet (curves: median 1 %, worst 1 % RMS)
+.subckt C3M0025065K D G S params: TJ=25
+Rrg G g1 1.3
+Rd D d1 0.00806115
+Vs s1 S 0
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.37926+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.37926+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=5.72029*pow((TJ+273.15)/298.15,-0.913564)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 2.8979e-09
+Cgd g1 d1 8.20988e-11
+Rleak D S 6.56566e+08
+Db S D C3M0025065K_bd
+.model C3M0025065K_bd D(IS=1e-30 CJO=9.59012e-11 VJ=1 M=0)
+Dbv S D C3M0025065K_bdv
+.model C3M0025065K_bdv D(IS=1e-30 N=10 BV=650.262 IBV=0.00025 NBV=1)
+.ends C3M0025065K
+
+* C3M0025065L: N-channel MOSFET, Wolfspeed
+* Fitted to the output characteristics at 25 °C, not to VGS(th) at its small test current (a SiC channel turns on gradually)
+* Fitted to 11 table values and 1 curves of its datasheet (curves: median 3 %, worst 3 % RMS)
+.subckt C3M0025065L D G S params: TJ=25
+Rrg G g1 1.3
+Rd D d1 0.0115738
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-5.86739+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-5.86739+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=390.737*pow((TJ+273.15)/298.15,-1.10789)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)/(1+4.99972*max(V(cho),0))
+Cgs g1 s1 2.89034e-09
+Cgd g1 d1 7.96594e-11
+Rleak D S 6.56566e+08
+Db S D C3M0025065L_bd
+.model C3M0025065L_bd D(IS=1e-30 CJO=1.06341e-10 VJ=1 M=0)
+Dbv S D C3M0025065L_bdv
+.model C3M0025065L_bdv D(IS=1e-30 N=10 BV=650.238 IBV=0.0001 NBV=1)
+.ends C3M0025065L
+
+* C3M0032120D: N-channel MOSFET, Wolfspeed
+* Fitted to the output characteristics at 25 °C, not to VGS(th) at its small test current (a SiC channel turns on gradually)
+* Fitted to 12 table values and 3 curves of its datasheet (curves: median 10 %, worst 27 % RMS)
+.subckt C3M0032120D D G S params: TJ=25
+Rrg G g1 1.7
+Rd D d1 0.014586
+Vs s1 S 0
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.76426+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.76426+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=5.82167*pow((TJ+273.15)/298.15,-2.06287)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 3.35467e-09
+Bgd gdq 0 V=1*(min(V(d1,g1),0)+0.763244*(pow(1+max(V(d1,g1),0)/0.108185,0.141743)-1))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00169838
+Cgd gdi 0 5.88795e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 1.21212e+09
+Db S D C3M0032120D_bd
+.model C3M0032120D_bd D(IS=1e-30 CJO=9.57418e-09 VJ=0.0506446 M=0.437619)
+Dbv S D C3M0032120D_bdv
+.model C3M0032120D_bdv D(IS=1e-30 N=10 BV=1200.24 IBV=0.0001 NBV=1)
+.ends C3M0032120D
+
+* C3M0032120J1: N-channel MOSFET, Wolfspeed
+* Fitted to the output characteristics at 25 °C, not to VGS(th) at its small test current (a SiC channel turns on gradually)
+* Fitted to 12 table values and 3 curves of its datasheet (curves: median 13 %, worst 28 % RMS)
+.subckt C3M0032120J1 D G S params: TJ=25
+Rrg G g1 1.6
+Rd D d1 0.0116822
+Rs s1 S 0.00537279
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.51754+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.51754+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=7.62004*pow((TJ+273.15)/298.15,-2.49582)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)/(1+0.0127879*max(V(cho),0))
+Cgs g1 s1 3.4219e-09
+Bgd gdq 0 V=1*(min(V(d1,g1),0)+2.17809*(pow(1+max(V(d1,g1),0)/0.232635,0.106807)-1))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00274308
+Cgd gdi 0 3.64554e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 1.21212e+09
+Db S D C3M0032120J1_bd
+.model C3M0032120J1_bd D(IS=1e-30 CJO=8.72358e-09 VJ=0.0502286 M=0.424606)
+Dbv S D C3M0032120J1_bdv
+.model C3M0032120J1_bdv D(IS=1e-30 N=10 BV=1200.24 IBV=0.0001 NBV=1)
+.ends C3M0032120J1
+
+* C3M0032120K: N-channel MOSFET, Wolfspeed
+* Fitted to 15 table values of its datasheet
+.subckt C3M0032120K D G S params: TJ=25
+Rrg G g1 1.7
+Vd D d1 0
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-2.41555+0.00348983*(TJ-25)+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-2.41555+0.00348983*(TJ-25)+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=2.62905*pow((TJ+273.15)/298.15,-1.42285)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 3.51526e-09
+Cgd g1 d1 1.74784e-11
+Rleak D S 1.21212e+09
+Db S D C3M0032120K_bd
+.model C3M0032120K_bd D(IS=1e-30 CJO=1.11522e-10 VJ=1 M=0)
+Dbv S D C3M0032120K_bdv
+.model C3M0032120K_bdv D(IS=1e-30 N=10 BV=1200.24 IBV=0.0001 NBV=1)
+.ends C3M0032120K
+
+* C3M0040120D: N-channel MOSFET, Wolfspeed
+* Fitted to the output characteristics at 25 °C, not to VGS(th) at its small test current (a SiC channel turns on gradually)
+* Fitted to 12 table values and 1 curves of its datasheet (curves: median 0 %, worst 0 % RMS)
+.subckt C3M0040120D D G S params: TJ=25
+Rrg G g1 3.5
+Rd D d1 0.00895769
+Rs s1 S 0.0174831
+Bcho cho 0 V=(0.000913497*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-5.42485+0*abs(V(d1,s1)))/(0.000913497*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-5.42485+0*abs(V(d1,s1)))/(0.000913497*(TJ+273.15))-200,0))
+Bch d1 s1 I=12.3223*pow((TJ+273.15)/298.15,-2.59097)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)/(1+0.0514895*max(V(cho),0))
+Cgs g1 s1 2.86404e-09
+Cgd g1 d1 3.59562e-11
+Rleak D S 1.21212e+09
+Db S D C3M0040120D_bd
+.model C3M0040120D_bd D(IS=1e-30 CJO=6.70438e-11 VJ=1 M=0)
+Dbv S D C3M0040120D_bdv
+.model C3M0040120D_bdv D(IS=1e-30 N=10 BV=1200.24 IBV=0.0001 NBV=1)
+.ends C3M0040120D
+
+* C3M0040120J1: N-channel MOSFET, Wolfspeed
+* Fitted to the output characteristics at 25 °C, not to VGS(th) at its small test current (a SiC channel turns on gradually)
+* Fitted to 12 table values and 2 curves of its datasheet (curves: median 7 %, worst 13 % RMS)
+.subckt C3M0040120J1 D G S params: TJ=25
+Rrg G g1 3.5
+Rd D d1 0.00772245
+Rs s1 S 1.95122e-06
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-6.1841+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-6.1841+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=12.9772*pow((TJ+273.15)/298.15,-1.23105)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)/(1+0.277171*max(V(cho),0))
+Cgs g1 s1 2.86673e-09
+Cgd g1 d1 3.32399e-11
+Rleak D S 1.21212e+09
+Db S D C3M0040120J1_bd
+.model C3M0040120J1_bd D(IS=1e-30 CJO=1.40241e-08 VJ=0.0503961 M=0.536964)
+Dbv S D C3M0040120J1_bdv
+.model C3M0040120J1_bdv D(IS=1e-30 N=10 BV=1200.24 IBV=0.0001 NBV=1)
+.ends C3M0040120J1
+
+* C3M0040120K: N-channel MOSFET, Wolfspeed
+* Fitted to the output characteristics at 25 °C, not to VGS(th) at its small test current (a SiC channel turns on gradually)
+* Fitted to 11 table values and 1 curves of its datasheet (curves: median 0 %, worst 0 % RMS)
+.subckt C3M0040120K D G S params: TJ=25
+Rrg G g1 3.5
+Rd D d1 0.00895769
+Rs s1 S 0.0174831
+Bcho cho 0 V=(0.000913497*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-5.42485+0*abs(V(d1,s1)))/(0.000913497*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-5.42485+0*abs(V(d1,s1)))/(0.000913497*(TJ+273.15))-200,0))
+Bch d1 s1 I=12.3223*pow((TJ+273.15)/298.15,-2.59097)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)/(1+0.0514895*max(V(cho),0))
+Cgs g1 s1 2.8653e-09
+Cgd g1 d1 3.47008e-11
+Rleak D S 1.21212e+09
+Db S D C3M0040120K_bd
+.model C3M0040120K_bd D(IS=1e-30 CJO=6.82992e-11 VJ=1 M=0)
+Dbv S D C3M0040120K_bdv
+.model C3M0040120K_bdv D(IS=1e-30 N=10 BV=1200.24 IBV=0.0001 NBV=1)
+.ends C3M0040120K
+
+* C3M0045065D: N-channel MOSFET, Wolfspeed
+* Fitted to the output characteristics at 25 °C, not to VGS(th) at its small test current (a SiC channel turns on gradually)
+* Fitted to 12 table values and 3 curves of its datasheet (curves: median 12 %, worst 29 % RMS)
+.subckt C3M0045065D D G S params: TJ=25
+Rrg G g1 3
+Rd D d1 0.00812248
+Rs s1 S 0.00717748
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-5.51985+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-5.51985+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=10.3847*pow((TJ+273.15)/298.15,-0.962739)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)/(1+0.192446*max(V(cho),0))
+Cgs g1 s1 1.61793e-09
+Bgd gdq 0 V=1*(min(V(d1,g1),0)+0.298118*(pow(1+max(V(d1,g1),0)/0.0752372,0.252374)-1))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00394153
+Cgd gdi 0 2.53709e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 6.56566e+08
+Db S D C3M0045065D_bd
+.model C3M0045065D_bd D(IS=1e-30 CJO=2.84668e-09 VJ=0.0502487 M=0.359447)
+Dbv S D C3M0045065D_bdv
+.model C3M0045065D_bdv D(IS=1e-30 N=10 BV=650.262 IBV=0.00025 NBV=1)
+.ends C3M0045065D
+
+* C3M0045065J1: N-channel MOSFET, Wolfspeed
+* Fitted to the output characteristics at 25 °C, not to VGS(th) at its small test current (a SiC channel turns on gradually)
+* Fitted to 12 table values and 1 curves of its datasheet (curves: median 0 %, worst 0 % RMS)
+.subckt C3M0045065J1 D G S params: TJ=25
+Rrg G g1 3
+Rd D d1 0.00630001
+Rs s1 S 4.59424e-06
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-6.19036+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-6.19036+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=7.70312*pow((TJ+273.15)/298.15,-0.566349)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)/(1+0.172223*max(V(cho),0))
+Cgs g1 s1 1.5813e-09
+Cgd g1 d1 3.97001e-11
+Rleak D S 6.56566e+08
+Db S D C3M0045065J1_bd
+.model C3M0045065J1_bd D(IS=1e-30 CJO=6.12999e-11 VJ=1 M=0)
+Dbv S D C3M0045065J1_bdv
+.model C3M0045065J1_bdv D(IS=1e-30 N=10 BV=650.238 IBV=0.0001 NBV=1)
+.ends C3M0045065J1
+
+* C3M0045065K: N-channel MOSFET, Wolfspeed
+* Fitted to the output characteristics at 25 °C, not to VGS(th) at its small test current (a SiC channel turns on gradually)
+* Fitted to 12 table values and 1 curves of its datasheet (curves: median 2 %, worst 2 % RMS)
+.subckt C3M0045065K D G S params: TJ=25
+Rrg G g1 3
+Rd D d1 0.0155225
+Vs s1 S 0
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.79562+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.79562+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=3.41588*pow((TJ+273.15)/298.15,-1.02486)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 1.5762e-09
+Cgd g1 d1 4.48033e-11
+Rleak D S 6.56566e+08
+Db S D C3M0045065K_bd
+.model C3M0045065K_bd D(IS=1e-30 CJO=5.61967e-11 VJ=1 M=0)
+Dbv S D C3M0045065K_bdv
+.model C3M0045065K_bdv D(IS=1e-30 N=10 BV=650.262 IBV=0.00025 NBV=1)
+.ends C3M0045065K
+
+* C3M0045065L: N-channel MOSFET, Wolfspeed
+* Fitted to the output characteristics at 25 °C, not to VGS(th) at its small test current (a SiC channel turns on gradually)
+* Fitted to 11 table values and 3 curves of its datasheet (curves: median 5 %, worst 31 % RMS)
+.subckt C3M0045065L D G S params: TJ=25
+Rrg G g1 3
+Rd D d1 0.0155999
+Vs s1 S 0
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.80833+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.80833+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=3.429*pow((TJ+273.15)/298.15,-1.02709)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)
+Cgs g1 s1 1.61709e-09
+Bgd gdq 0 V=1*(min(V(d1,g1),0)+0.559758*(pow(1+max(V(d1,g1),0)/0.124811,0.222973)-1))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00483297
+Cgd gdi 0 2.06912e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 6.56566e+08
+Db S D C3M0045065L_bd
+.model C3M0045065L_bd D(IS=1e-30 CJO=4.36812e-09 VJ=0.0500138 M=0.423792)
+Dbv S D C3M0045065L_bdv
+.model C3M0045065L_bdv D(IS=1e-30 N=10 BV=650.238 IBV=0.0001 NBV=1)
+.ends C3M0045065L
+
+* C3M0060065D: N-channel MOSFET, Wolfspeed
+* Fitted to the output characteristics at 25 °C, not to VGS(th) at its small test current (a SiC channel turns on gradually)
+* Fitted to 12 table values and 3 curves of its datasheet (curves: median 15 %, worst 20 % RMS)
+.subckt C3M0060065D D G S params: TJ=25
+Rrg G g1 3
+Rd D d1 0.0305851
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-6.41857+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-6.41857+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=65.3134*pow((TJ+273.15)/298.15,-1.22965)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)/(1+1.75931*max(V(cho),0))
+Cgs g1 s1 1.01608e-09
+Bgd gdq 0 V=1*(min(V(d1,g1),0)+0.761353*(pow(1+max(V(d1,g1),0)/0.215268,0.282745)-1))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00862937
+Cgd gdi 0 1.15883e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 6.56566e+08
+Db S D C3M0060065D_bd
+.model C3M0060065D_bd D(IS=1e-30 CJO=1.30261e-09 VJ=0.05 M=0.303032)
+Dbv S D C3M0060065D_bdv
+.model C3M0060065D_bdv D(IS=1e-30 N=10 BV=650.262 IBV=0.00025 NBV=1)
+.ends C3M0060065D
+
+* C3M0060065J: N-channel MOSFET, Wolfspeed
+* Fitted to the output characteristics at 25 °C, not to VGS(th) at its small test current (a SiC channel turns on gradually)
+* Fitted to 12 table values and 3 curves of its datasheet (curves: median 15 %, worst 20 % RMS)
+.subckt C3M0060065J D G S params: TJ=25
+Rrg G g1 3
+Rd D d1 0.0305851
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-6.41857+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-6.41857+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=65.3134*pow((TJ+273.15)/298.15,-1.22965)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)/(1+1.75931*max(V(cho),0))
+Cgs g1 s1 1.01608e-09
+Bgd gdq 0 V=1*(min(V(d1,g1),0)+0.761353*(pow(1+max(V(d1,g1),0)/0.215268,0.282745)-1))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00862937
+Cgd gdi 0 1.15883e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 6.56566e+08
+Db S D C3M0060065J_bd
+.model C3M0060065J_bd D(IS=1e-30 CJO=1.30261e-09 VJ=0.05 M=0.303032)
+Dbv S D C3M0060065J_bdv
+.model C3M0060065J_bdv D(IS=1e-30 N=10 BV=650.238 IBV=0.0001 NBV=1)
+.ends C3M0060065J
+
+* C3M0060065K: N-channel MOSFET, Wolfspeed
+* Fitted to the output characteristics at 25 °C, not to VGS(th) at its small test current (a SiC channel turns on gradually)
+* Fitted to 12 table values and 3 curves of its datasheet (curves: median 15 %, worst 20 % RMS)
+.subckt C3M0060065K D G S params: TJ=25
+Rrg G g1 3
+Rd D d1 0.0305851
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-6.41857+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-6.41857+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=65.3134*pow((TJ+273.15)/298.15,-1.22965)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)/(1+1.75931*max(V(cho),0))
+Cgs g1 s1 1.01607e-09
+Bgd gdq 0 V=1*(min(V(d1,g1),0)+0.470092*(pow(1+max(V(d1,g1),0)/0.133737,0.28449)-1))
+Vgd gdq gdir 0
+Rgd gdir gdi 0.00620663
+Cgd gdi 0 1.61118e-09
+Fgd d1 g1 Vgd 1
+Rleak D S 6.56566e+08
+Db S D C3M0060065K_bd
+.model C3M0060065K_bd D(IS=1e-30 CJO=1.2906e-09 VJ=0.0500681 M=0.302093)
+Dbv S D C3M0060065K_bdv
+.model C3M0060065K_bdv D(IS=1e-30 N=10 BV=650.238 IBV=0.0001 NBV=1)
+.ends C3M0060065K
+
+* C3M0075120D: N-channel MOSFET, Wolfspeed
+* Fitted to the output characteristics at 25 °C, not to VGS(th) at its small test current (a SiC channel turns on gradually)
+* Fitted to 12 table values and 1 curves of its datasheet (curves: median 2 %, worst 2 % RMS)
+.subckt C3M0075120D D G S params: TJ=25
+Rrg G g1 9
+Rd D d1 0.00248381
+Rs s1 S 0.045412
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-5.17794+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-5.17794+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=4.34535*pow((TJ+273.15)/298.15,-2.61279)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)/(1+0.00182725*max(V(cho),0))
+Cgs g1 s1 1.36512e-09
+Cgd g1 d1 2.48776e-11
+Rleak D S 1.21212e+09
+Db S D C3M0075120D_bd
+.model C3M0075120D_bd D(IS=1e-30 CJO=3.31224e-11 VJ=1 M=0)
+Dbv S D C3M0075120D_bdv
+.model C3M0075120D_bdv D(IS=1e-30 N=10 BV=1200.24 IBV=0.0001 NBV=1)
+.ends C3M0075120D
+
+* C3M0075120J: N-channel MOSFET, Wolfspeed
+* Fitted to the output characteristics at 25 °C, not to VGS(th) at its small test current (a SiC channel turns on gradually)
+* Fitted to 12 table values and 2 curves of its datasheet (curves: median 7 %, worst 15 % RMS)
+.subckt C3M0075120J D G S params: TJ=25
+Rrg G g1 9
+Rd D d1 0.0154936
+Vs s1 S 0
+Bcho cho 0 V=(0.000172347*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-6.5741+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-6.5741+0*abs(V(d1,s1)))/(0.000172347*(TJ+273.15))-200,0))
+Bch d1 s1 I=16.3381*pow((TJ+273.15)/298.15,-0.885043)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)/(1+0.776666*max(V(cho),0))
+Cgs g1 s1 1.37525e-09
+Cgd g1 d1 1.47201e-11
+Rleak D S 1.21212e+09
+Db S D C3M0075120J_bd
+.model C3M0075120J_bd D(IS=1e-30 CJO=4.96405e-09 VJ=0.05 M=0.479738)
+Dbv S D C3M0075120J_bdv
+.model C3M0075120J_bdv D(IS=1e-30 N=10 BV=1200.26 IBV=0.00025 NBV=1)
+.ends C3M0075120J
+
+* C3M0075120K: N-channel MOSFET, Wolfspeed
+* Fitted to the output characteristics at 25 °C, not to VGS(th) at its small test current (a SiC channel turns on gradually)
+* Fitted to 11 table values and 1 curves of its datasheet (curves: median 2 %, worst 2 % RMS)
+.subckt C3M0075120K D G S params: TJ=25
+Rrg G g1 9
+Rd D d1 0.00360356
+Rs s1 S 0.0428744
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-5.15262+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-5.15262+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=4.14603*pow((TJ+273.15)/298.15,-1.70078)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)/(1+0.00306412*max(V(cho),0))
+Cgs g1 s1 1.36764e-09
+Cgd g1 d1 2.2361e-11
+Rleak D S 1.21212e+09
+Db S D C3M0075120K_bd
+.model C3M0075120K_bd D(IS=1e-30 CJO=3.5639e-11 VJ=1 M=0)
+Dbv S D C3M0075120K_bdv
+.model C3M0075120K_bdv D(IS=1e-30 N=10 BV=1200.24 IBV=0.0001 NBV=1)
+.ends C3M0075120K
+
+* C3M0160120D: N-channel MOSFET, Wolfspeed
+* Fitted to the output characteristics at 25 °C, not to VGS(th) at its small test current (a SiC channel turns on gradually)
+* Fitted to 11 table values and 1 curves of its datasheet (curves: median 2 %, worst 2 % RMS)
+.subckt C3M0160120D D G S params: TJ=25
+Rrg G g1 8
+Rd D d1 0.0781876
+Vs s1 S 0
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-5.00752+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-5.00752+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=2.14623*pow((TJ+273.15)/298.15,-2.07055)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)/(1+0.0690239*max(V(cho),0))
+Cgs g1 s1 6.17054e-10
+Cgd g1 d1 1.4946e-11
+Rleak D S 1.21212e+09
+Db S D C3M0160120D_bd
+.model C3M0160120D_bd D(IS=1e-30 CJO=2.4054e-11 VJ=1 M=0)
+Dbv S D C3M0160120D_bdv
+.model C3M0160120D_bdv D(IS=1e-30 N=10 BV=1200.24 IBV=0.0001 NBV=1)
+.ends C3M0160120D
+
+* C3M0160120J: N-channel MOSFET, Wolfspeed
+* Fitted to the output characteristics at 25 °C, not to VGS(th) at its small test current (a SiC channel turns on gradually)
+* Fitted to 17 table values and 1 curves of its datasheet (curves: median 2 %, worst 2 % RMS)
+.subckt C3M0160120J D G S params: TJ=25
+Rrg G g1 8
+Rd D d1 0.0813283
+Vs s1 S 0
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.98889+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.98889+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=2.07247*pow((TJ+273.15)/298.15,-2.13245)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)/(1+0.0573852*max(V(cho),0))
+Cgs g1 s1 6.25845e-10
+Cgd g1 d1 6.15506e-12
+Rleak D S 1.21212e+09
+Dbj S D C3M0160120J_bdj
+.model C3M0160120J_bdj D(IS=1e-30 CJO=3.28449e-11 VJ=1 M=0)
+Db S dbs C3M0160120J_bd
+Vbs dbs D 0
+Bpq 0 qm I=I(Vbs)
+Rq qm 0 1
+Cq qm qc 1.15272e-09
+Vcq qc 0 0
+Brr S D I=8.15486*I(Vcq)
+.model C3M0160120J_bd D(IS={1e-30*exp(((TJ+273.15)/298.15-1)*0.1/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3)} N={1*(TJ+273.15)/300.15} TT=0)
+Dbv S D C3M0160120J_bdv
+.model C3M0160120J_bdv D(IS=1e-30 N=10 BV=1200.26 IBV=0.00025 NBV=1)
+.ends C3M0160120J
+
+* E3M0016120K: N-channel MOSFET, Wolfspeed
+* Fitted to the output characteristics at 25 °C, not to VGS(th) at its small test current (a SiC channel turns on gradually)
+* Fitted to 11 table values and 1 curves of its datasheet (curves: median 0 %, worst 0 % RMS)
+.subckt E3M0016120K D G S params: TJ=25
+Rrg G g1 2.6
+Vd D d1 0
+Rs s1 S 0.00951527
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.80143+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.80143+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=29.0994*pow((TJ+273.15)/298.15,-2.52924)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)/(1+0.0772361*max(V(cho),0))
+Cgs g1 s1 6.84153e-09
+Cgd g1 d1 8.04743e-11
+Rleak D S 1.21212e+09
+Db S D E3M0016120K_bd
+.model E3M0016120K_bd D(IS=1e-30 CJO=1.50526e-10 VJ=1 M=0)
+Dbv S D E3M0016120K_bdv
+.model E3M0016120K_bdv D(IS=1e-30 N=10 BV=1200.24 IBV=0.0001 NBV=1)
+.ends E3M0016120K
+
+* E3M0021120K: N-channel MOSFET, Wolfspeed
+* Fitted to the output characteristics at 25 °C, not to VGS(th) at its small test current (a SiC channel turns on gradually)
+* Fitted to 11 table values and 1 curves of its datasheet (curves: median 2 %, worst 2 % RMS)
+.subckt E3M0021120K D G S params: TJ=25
+Rrg G g1 2.9
+Rd D d1 0.0100508
+Vs s1 S 0
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.81475+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.81475+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=9.32587*pow((TJ+273.15)/298.15,-1.86283)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)/(1+0.000315747*max(V(cho),0))
+Cgs g1 s1 5.03448e-09
+Cgd g1 d1 6.55193e-11
+Rleak D S 1.21212e+09
+Db S D E3M0021120K_bd
+.model E3M0021120K_bd D(IS=1e-30 CJO=1.08481e-10 VJ=1 M=0)
+Dbv S D E3M0021120K_bdv
+.model E3M0021120K_bdv D(IS=1e-30 N=10 BV=1200.24 IBV=0.0001 NBV=1)
+.ends E3M0021120K
+
+* E3M0032120K: N-channel MOSFET, Wolfspeed
+* Fitted to the output characteristics at 25 °C, not to VGS(th) at its small test current (a SiC channel turns on gradually)
+* Fitted to 11 table values and 1 curves of its datasheet (curves: median 2 %, worst 2 % RMS)
+.subckt E3M0032120K D G S params: TJ=25
+Rrg G g1 1.9
+Rd D d1 0.0120304
+Vs s1 S 0
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.87789+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.87789+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=5.17181*pow((TJ+273.15)/298.15,-1.74167)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)/(1+0.000248054*max(V(cho),0))
+Cgs g1 s1 3.42181e-09
+Cgd g1 d1 3.81938e-11
+Rleak D S 1.21212e+09
+Db S D E3M0032120K_bd
+.model E3M0032120K_bd D(IS=1e-30 CJO=8.78062e-11 VJ=1 M=0)
+Dbv S D E3M0032120K_bdv
+.model E3M0032120K_bdv D(IS=1e-30 N=10 BV=1200.24 IBV=0.0001 NBV=1)
+.ends E3M0032120K
+
+* E3M0040120K: N-channel MOSFET, Wolfspeed
+* Fitted to the output characteristics at 25 °C, not to VGS(th) at its small test current (a SiC channel turns on gradually)
+* Fitted to 11 table values and 1 curves of its datasheet (curves: median 0 %, worst 0 % RMS)
+.subckt E3M0040120K D G S params: TJ=25
+Rrg G g1 2.2
+Rd D d1 0.0134054
+Rs s1 S 0.0104435
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.85448+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.85448+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=9.77841*pow((TJ+273.15)/298.15,-2.58078)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)/(1+0.0424223*max(V(cho),0))
+Cgs g1 s1 2.69131e-09
+Cgd g1 d1 3.46947e-11
+Rleak D S 1.21212e+09
+Db S D E3M0040120K_bd
+.model E3M0040120K_bd D(IS=1e-30 CJO=6.53053e-11 VJ=1 M=0)
+Dbv S D E3M0040120K_bdv
+.model E3M0040120K_bdv D(IS=1e-30 N=10 BV=1200.24 IBV=0.0001 NBV=1)
+.ends E3M0040120K
+
+* E3M0045065K: N-channel MOSFET, Wolfspeed
+* Fitted to the output characteristics at 25 °C, not to VGS(th) at its small test current (a SiC channel turns on gradually)
+* Fitted to 11 table values and 1 curves of its datasheet (curves: median 0 %, worst 0 % RMS)
+.subckt E3M0045065K D G S params: TJ=25
+Rrg G g1 3
+Rd D d1 0.0173901
+Rs s1 S 0.00436279
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.64142+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.64142+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=4.71194*pow((TJ+273.15)/298.15,-1.36416)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)/(1+0.0100171*max(V(cho),0))
+Cgs g1 s1 1.54563e-09
+Cgd g1 d1 4.73728e-11
+Rleak D S 6.56566e+08
+Db S D E3M0045065K_bd
+.model E3M0045065K_bd D(IS=1e-30 CJO=5.16272e-11 VJ=1 M=0)
+Dbv S D E3M0045065K_bdv
+.model E3M0045065K_bdv D(IS=1e-30 N=10 BV=650.238 IBV=0.0001 NBV=1)
+.ends E3M0045065K
+
+* E3M0060065K: N-channel MOSFET, Wolfspeed
+* Fitted to the output characteristics at 25 °C, not to VGS(th) at its small test current (a SiC channel turns on gradually)
+* Fitted to 10 table values and 1 curves of its datasheet (curves: median 2 %, worst 2 % RMS)
+.subckt E3M0060065K D G S params: TJ=25
+Rrg G g1 4
+Rd D d1 0.0227498
+Rs s1 S 2.60872e-06
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.99915+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.99915+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=3.39615*pow((TJ+273.15)/298.15,-1.13692)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)/(1+0.0232554*max(V(cho),0))
+Cgs g1 s1 1.13007e-09
+Cgd g1 d1 3.99271e-11
+Rleak D S 6.56566e+08
+Db S D E3M0060065K_bd
+.model E3M0060065K_bd D(IS=1e-30 CJO=3.20729e-11 VJ=1 M=0)
+Dbv S D E3M0060065K_bdv
+.model E3M0060065K_bdv D(IS=1e-30 N=10 BV=650.238 IBV=0.0001 NBV=1)
+.ends E3M0060065K
+
+* E3M0075120D: N-channel MOSFET, Wolfspeed
+* Fitted to the output characteristics at 25 °C, not to VGS(th) at its small test current (a SiC channel turns on gradually)
+* Fitted to 11 table values and 1 curves of its datasheet (curves: median 1 %, worst 1 % RMS)
+.subckt E3M0075120D D G S params: TJ=25
+Rrg G g1 9
+Vd D d1 0
+Rs s1 S 0.0231253
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.9194+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.9194+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=4.39589*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)/(1+0.112707*max(V(cho),0))
+Cgs g1 s1 1.45775e-09
+Cgd g1 d1 2.22536e-11
+Rleak D S 1.21212e+09
+Db S D E3M0075120D_bd
+.model E3M0075120D_bd D(IS=1e-30 CJO=3.57464e-11 VJ=1 M=0)
+Dbv S D E3M0075120D_bdv
+.model E3M0075120D_bdv D(IS=1e-30 N=10 BV=1200.24 IBV=0.0001 NBV=1)
+.ends E3M0075120D
+
+* E3M0075120K: N-channel MOSFET, Wolfspeed
+* Fitted to the output characteristics at 25 °C, not to VGS(th) at its small test current (a SiC channel turns on gradually)
+* Fitted to 11 table values and 1 curves of its datasheet (curves: median 1 %, worst 1 % RMS)
+.subckt E3M0075120K D G S params: TJ=25
+Rrg G g1 9
+Rd D d1 9.24906e-06
+Rs s1 S 0.0224725
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-4.96209+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-4.96209+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=4.52785*pow((TJ+273.15)/298.15,-1.68599)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)/(1+0.121418*max(V(cho),0))
+Cgs g1 s1 1.45773e-09
+Cgd g1 d1 2.22715e-11
+Rleak D S 1.21212e+09
+Db S D E3M0075120K_bd
+.model E3M0075120K_bd D(IS=1e-30 CJO=3.57285e-11 VJ=1 M=0)
+Dbv S D E3M0075120K_bdv
+.model E3M0075120K_bdv D(IS=1e-30 N=10 BV=1200.24 IBV=0.0001 NBV=1)
+.ends E3M0075120K
+
+* E3M0160120D: N-channel MOSFET, Wolfspeed
+* Fitted to the output characteristics at 25 °C, not to VGS(th) at its small test current (a SiC channel turns on gradually)
+* Fitted to 10 table values and 1 curves of its datasheet (curves: median 3 %, worst 3 % RMS)
+.subckt E3M0160120D D G S params: TJ=25
+Rrg G g1 6.5
+Rd D d1 0.074149
+Vs s1 S 0
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-5.04365+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-5.04365+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=1.23395*pow((TJ+273.15)/298.15,-2.0116)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)/(1+0.000259419*max(V(cho),0))
+Cgs g1 s1 7.13818e-10
+Cgd g1 d1 1.61824e-11
+Rleak D S 1.21212e+09
+Db S D E3M0160120D_bd
+.model E3M0160120D_bd D(IS=1e-30 CJO=1.48176e-11 VJ=1 M=0)
+Dbv S D E3M0160120D_bdv
+.model E3M0160120D_bdv D(IS=1e-30 N=10 BV=1200.24 IBV=0.0001 NBV=1)
+.ends E3M0160120D
+
+* E3M0160120K: N-channel MOSFET, Wolfspeed
+* Fitted to the output characteristics at 25 °C, not to VGS(th) at its small test current (a SiC channel turns on gradually)
+* Fitted to 11 table values and 1 curves of its datasheet (curves: median 3 %, worst 3 % RMS)
+.subckt E3M0160120K D G S params: TJ=25
+Rrg G g1 6.5
+Rd D d1 0.073384
+Vs s1 S 0
+Bcho cho 0 V=(0.00103408*(TJ+273.15))*(ln(1+exp(min((V(g1,s1)+max(-V(d1,s1),0)-5.02351+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15)),200)))+max((V(g1,s1)+max(-V(d1,s1),0)-5.02351+0*abs(V(d1,s1)))/(0.00103408*(TJ+273.15))-200,0))
+Bch d1 s1 I=1.22062*pow((TJ+273.15)/298.15,-1.9989)*(max(V(cho),0)-0.5*abs(V(d1,s1))*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5))*V(d1,s1)*pow(1+pow(min(abs(V(d1,s1))/(max(V(cho),0)+1e-09),1e9),2),-0.5)/(1+0.000244157*max(V(cho),0))
+Cgs g1 s1 7.15076e-10
+Cgd g1 d1 1.49244e-11
+Rleak D S 1.21212e+09
+Db S D E3M0160120K_bd
+.model E3M0160120K_bd D(IS=1e-30 CJO=1.60756e-11 VJ=1 M=0)
+Dbv S D E3M0160120K_bdv
+.model E3M0160120K_bdv D(IS=1e-30 N=10 BV=1200.24 IBV=0.0001 NBV=1)
+.ends E3M0160120K

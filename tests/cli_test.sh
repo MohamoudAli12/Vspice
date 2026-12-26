@@ -66,7 +66,7 @@ check() { # name, command…, then the text the output must contain (last argume
 check "version"              "$bin" --version "vspice"
 check "config check"         "$bin" --check-config "no problems"
 check "ngspice netlist"      "$bin" --netlist "$work/rc_lowpass.edn" "R1 out N001 1k"
-check "ngspice model card"   "$bin" --netlist "$work/rc_lowpass.edn" ".model 1N4148 D"
+check "ngspice model card"   "$bin" --netlist "$work/rc_lowpass.edn" ".subckt 1N4148 A K"
 check "xyce netlist"         "$bin" --netlist "$work/rc_lowpass.edn" --sim xyce ".tran"
 # the netlist shown and exported is the one that runs: its .print line, for the device currents
 check "xyce netlist .print"  "$bin" --netlist "$work/rc_lowpass.edn" --sim xyce ".print tran format=raw V(*) I(*)"
@@ -2070,7 +2070,7 @@ printf '%s\n' '{:vspice-schematic 1 :components [{:symbol "npn" :ref "Q1" :value
 "$bin" --set "$work/q3904.edn" Q2.lib=my3904.lib >/dev/null 2>&1
 check "picked library's model" "$bin" --netlist "$work/q3904.edn" ".model my3904__2N3904 NPN(IS=1e-14 BF=123)"
 check "its part uses it" "$bin" --netlist "$work/q3904.edn" "Q2 N002 N004 N006 my3904__2N3904"
-check "the built-in beside it" "$bin" --netlist "$work/q3904.edn" ".model 2N3904 NPN(IS=1e-14 VAF=100"
+check "the built-in beside it" "$bin" --netlist "$work/q3904.edn" ".subckt 2N3904 C B E"
 # VACASK: SPICE element lines in a directive, a resistor model (TC1/TC2) and a PSpice VSWITCH
 # (VON < VOFF: on at low voltages) in a subcircuit, PSpice-only parameters left out
 cat >"$work/vsub.lib" <<'EOF'
@@ -2259,7 +2259,7 @@ check "datasheet: --open a missing file" env VSPICE_OPEN_WITH="$openwith" "$bin"
 	"datasheet not found: $(native "$work/dsp/docs/gone.pdf")"
 "$bin" --model-info 1N4148 --forget >/dev/null
 # a part's SPICE model (Show SPICE model): as the netlist takes it, then what it uses, in turn
-check "spice model: built-in"  "$bin" --spice-model "$root/examples/rc_lowpass.edn" D1 ".model 1N4148 D(IS=2.52n"
+check "spice model: built-in"  "$bin" --spice-model "$root/examples/rc_lowpass.edn" D1 ".subckt 1N4148 A K"
 check "spice model: symbol's"  "$bin" --spice-model "$root/examples/opamp_inverting.edn" U1 \
 	"defined by the symbol opamp"
 printf '%s\n' \
@@ -2327,7 +2327,9 @@ if command -v ngspice >/dev/null 2>&1; then
 	check "ngspice transient"  "$bin" --text --run "$work/rc_lowpass.edn" "Transient Analysis"
 	# a raw file's values are read only when the free memory has room for them (warned of past half of it);
 	# .options interp: tstop/tstep+1 points from every ngspice version (its own steps differ between them)
-	sed 's/:text *".tran 20u"/:text ".tran 20n 20u\\n.options interp"/' "$work/rc_lowpass.edn" >"$work/rc_interp.edn"
+	# (a plain diode model: a subcircuit's own currents are more vectors)
+	sed 's/:text *".tran 20u"/:text ".tran 20n 20u\\n.options interp\\n.model DP D(IS=1n)"/; s/"1N4148"/"DP"/' \
+		"$work/rc_lowpass.edn" >"$work/rc_interp.edn"
 	check "memory: refused"    env VSPICE_FREE_MEMORY=1 "$bin" --text --run "$work/rc_interp.edn" \
 		"warning: Not loaded: time, v(n001), v(out), i(v1) and 3 more of rc_interp.raw need 56.1 kB of memory, and 1 \
 B is free"
@@ -2442,8 +2444,8 @@ of the 100 kB that was free."
 	check "uopamp3 crossover"  "$bin" --text --run "$work/uop3.edn" "measure g = 0.01 dB at 8.66 MHz"
 	check "uopamp3 phase margin" "$bin" --text --run "$work/uop3.edn" "measure ph = -120 ° at 8.66 MHz"
 	check "uopamp2 dc gain"    "$bin" --text --run "$work/uop2ac.edn" "measure g = 117 dB at 10 Hz"
-	check "meas negative dB"   "$bin" --text --run "$work/rc_meas.edn" "measure g = -3.028 dB"
-	check "meas negative phase" "$bin" --text --run "$work/rc_meas.edn" "measure ph = -45.11 °"
+	check "meas negative dB"   "$bin" --text --run "$work/rc_meas.edn" "measure g = -3.015 dB"
+	check "meas negative phase" "$bin" --text --run "$work/rc_meas.edn" "measure ph = -45.02 °"
 	check "ngspice switch"     "$bin" --text --run "$work/switch.edn" "i(@s1[i])"
 	# PSpice models (VSWITCH, TEMP): ngspice runs in its PSpice compatibility mode. 1 V through
 	# the switch (1 ohm on) into 1k: v(b) = 999 mV, from an .include'd file and from an imported model

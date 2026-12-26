@@ -149,7 +149,7 @@ netlists :: proc(t: ^testing.T) {
 	nl := C.netlist_build(&s, ng, "rc")
 	testing.expect_value(t, len(nl.errors), 0)
 	testing.expect(t, strings.contains(nl.text, "R1 out N001 1k"), nl.text)
-	testing.expect(t, strings.contains(nl.text, ".model 1N4148 D"), nl.text)
+	testing.expect(t, strings.contains(nl.text, ".subckt 1N4148 A K"), nl.text)
 	testing.expect(t, strings.contains(nl.text, ".tran 20n 20u"), nl.text) // one-argument .tran gets a step
 	vc := C.simulator_def("vacask")
 	testing.expect(t, vc != nil)
@@ -518,8 +518,33 @@ library_blocks_stay_in_their_file :: proc(t: ^testing.T) {
 	)
 }
 
-// A library's model of a name Vspice's models have too (Diodes' subcircuit BSS84 beside the
-// built-in PMOS BSS84) never takes the name: a part has the library's when it names that
+// The built-in models of real parts (models/parts) are subcircuits: found by name, their kind and
+// ratings known, and a SPICE line that uses one as a device ("D9 a 0 1N4148") calls it, without
+// the node it has no pin for (a MOSFET's bulk). A model of the schematic's own keeps the line.
+@(test)
+builtin_parts :: proc(t: ^testing.T) {
+	setup()
+	C.models_load()
+	m := C.lib_find("2n7002")
+	testing.expect(t, m != nil && m.origin == .Builtin && m.subckt && len(m.ports) == 3, "2N7002: built in, 3 pins")
+	s: C.Schematic
+	defer C.sch_free(&s)
+	append(&s.texts, C.Text{directive = true, text = strings.clone(
+		"D9 a 0 1N4148\nD7 a 0 1N4148 3\nM9 a g 0 0 2N7002 M=2\nD8 a 0 DX\n.model DX D(IS=1n)\n" +
+		".subckt own a k\nD1 a k 1N4148\n.ends\n" +
+		"X1 a 0 own\n.op",
+	)})
+	nl := C.netlist_build(&s, C.simulator_def("ngspice"), "parts")
+	for l in ([]string{
+		"\nXD9 a 0 1N4148\n", "\nXD7 a 0 1N4148 M=3\n", "\nXM9 a g 0 2N7002 M=2\n", "\nD8 a 0 DX\n",
+		"\nXD1 a k 1N4148\n", "\n.subckt 1N4148 A K", "\n.subckt 2N7002 D G S",
+	}) {
+		testing.expectf(t, strings.contains(nl.text, l), "no %q in\n%s", l, nl.text)
+	}
+}
+
+// A library's model of a name Vspice's models have too (Diodes' subcircuit IRF9540 beside the
+// built-in PMOS IRF9540) never takes the name: a part has the library's when it names that
 // library (Comp.lib, picked in the model table), and both run in one netlist. A P-channel
 // part's pin currents (ngspice gives them out of the pin, Vspice into it) are turned round
 // by the model the part runs: the PMOS, not the subcircuit, whose currents need no turning.
@@ -530,16 +555,16 @@ library_models_picked :: proc(t: ^testing.T) {
 	dir := C.user_models_dir()
 	os.make_directory_all(dir)
 	file := C.path_join(dir, LIB)
-	_ = os.write_entire_file(file, transmute([]u8)string(".SUBCKT BSS84 D G S\nR1 D S 1\n.ENDS\n"))
+	_ = os.write_entire_file(file, transmute([]u8)string(".SUBCKT IRF9540 D G S\nR1 D S 1\n.ENDS\n"))
 	C.models_load()
 	defer C.models_load()
 	defer os.remove(file)
-	b := C.lib_find("bss84")
+	b := C.lib_find("irf9540")
 	testing.expect(t, b != nil && b.origin == .Builtin, "the name finds the built-in model")
-	l := C.lib_find_in("BSS84", LIB)
-	testing.expect(t, l != nil && l.subckt, "the library's BSS84 is there too")
-	edn := `{:vspice-schematic 1 :components [{:symbol "pmos" :ref "M1" :value "BSS84" :at [0 0]}
-		{:symbol "pmos" :ref "M2" :value "BSS84" :lib "unit_Diodes_MOSFETs.lib" :at [200 0]}]}`
+	l := C.lib_find_in("IRF9540", LIB)
+	testing.expect(t, l != nil && l.subckt, "the library's IRF9540 is there too")
+	edn := `{:vspice-schematic 1 :components [{:symbol "pmos" :ref "M1" :value "IRF9540" :at [0 0]}
+		{:symbol "pmos" :ref "M2" :value "IRF9540" :lib "unit_Diodes_MOSFETs.lib" :at [200 0]}]}`
 	s, _ := C.sch_from_edn(edn)
 	defer C.sch_free(&s)
 	testing.expect(t, C.p_channel_part(&s, nil, "M1"), "M1: the built-in PMOS, a P-channel part")
@@ -547,19 +572,21 @@ library_models_picked :: proc(t: ^testing.T) {
 	ng := C.simulator_def("ngspice")
 	nl := C.netlist_build(&s, ng, "pick")
 	low := strings.to_lower(nl.text, context.temp_allocator)
-	testing.expectf(t, strings.contains(low, "\n.model bss84 pmos"), "the built-in model, by its name:\n%s", nl.text)
 	testing.expectf(
-		t, strings.contains(low, "\n.subckt unit_diodes_mosfets__bss84 d g s"),
+		t, strings.contains(low, "\n.model irf9540 vdmos(pchan"), "the built-in model, by its name:\n%s", nl.text,
+	)
+	testing.expectf(
+		t, strings.contains(low, "\n.subckt unit_diodes_mosfets__irf9540 d g s"),
 		"the library's, named after the file:\n%s", nl.text,
 	)
-	testing.expectf(t, strings.contains(low, " unit_diodes_mosfets__bss84\n"), "M2 calls it:\n%s", nl.text)
+	testing.expectf(t, strings.contains(low, " unit_diodes_mosfets__irf9540\n"), "M2 calls it:\n%s", nl.text)
 
 	// saved: a copy for each, the library's for the parts that name it
 	C.sch_embed(&s, "")
 	pinned, builtin := false, false
 	for e in s.embedded {
-		if e.name == "bss84" && e.from == LIB do pinned = e.pinned
-		if e.name == "bss84" && e.from == C.FROM_BUILTIN do builtin = !e.pinned
+		if e.name == "irf9540" && e.from == LIB do pinned = e.pinned
+		if e.name == "irf9540" && e.from == C.FROM_BUILTIN do builtin = !e.pinned
 	}
 	testing.expectf(t, pinned && builtin, "the copies: %v", s.embedded)
 	s2, _ := C.sch_from_edn(C.sch_to_edn(&s))
@@ -573,7 +600,7 @@ library_models_picked :: proc(t: ^testing.T) {
 	testing.expectf(
 		t,
 		strings.contains(
-			strings.to_lower(nl2.text, context.temp_allocator), "\n.subckt unit_diodes_mosfets__bss84 d g s",
+			strings.to_lower(nl2.text, context.temp_allocator), "\n.subckt unit_diodes_mosfets__irf9540 d g s",
 		),
 		"the copy runs:\n%s", nl2.text,
 	)
@@ -582,7 +609,7 @@ library_models_picked :: proc(t: ^testing.T) {
 	nl3 := C.netlist_build(&s2, ng, "pick")
 	found := false
 	for e in nl3.errors {
-		if strings.contains(e, "M2: model BSS84 of unit_Diodes_MOSFETs.lib not found") do found = true
+		if strings.contains(e, "M2: model IRF9540 of unit_Diodes_MOSFETs.lib not found") do found = true
 	}
 	testing.expectf(t, found, "M2's model missing: %v", nl3.errors)
 	// a value of another name typed: no longer the library's
@@ -592,10 +619,10 @@ library_models_picked :: proc(t: ^testing.T) {
 	// a schematic saved before parts named their library keeps the copy it ran with
 	s3: C.Schematic
 	defer C.embedded_free(&s3)
-	append(&s3.comps, C.Comp{ref = strings.clone("M3"), value = strings.clone("BSS84")})
+	append(&s3.comps, C.Comp{ref = strings.clone("M3"), value = strings.clone("IRF9540")})
 	append(&s3.embedded, C.Embedded_Model{
-		name = strings.clone("bss84"), from = strings.clone(LIB),
-		text = strings.clone(".SUBCKT BSS84 D G S\nR1 D S 1\n.ENDS"),
+		name = strings.clone("irf9540"), from = strings.clone(LIB),
+		text = strings.clone(".SUBCKT IRF9540 D G S\nR1 D S 1\n.ENDS"),
 	})
 	testing.expect(t, !C.p_channel_part(&s3, nil, "M3"), "its saved subcircuit")
 }

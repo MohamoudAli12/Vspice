@@ -16,6 +16,7 @@
 
 package vspice
 
+import "core:hash"
 import "core:os"
 import "core:strconv"
 import "core:strings"
@@ -80,9 +81,35 @@ model_index_read :: proc() -> map[string]Index_File {
 	return out
 }
 
+// The name in the index of a file in the program itself (PARTS_BUILTIN) starts so.
+PARTS_BUILTIN_DIR :: "built-in/"
+
+// The text of a file in the program itself, by its name in the index.
+@(private = "file")
+builtin_parts_text :: proc(path: string) -> (text: string, ok: bool) {
+	for f in PARTS_BUILTIN do if path == tcat(PARTS_BUILTIN_DIR, f.name) do return string(f.data), true
+	return "", false
+}
+
+// A library file's text, or that of a file in the program itself (origin .Builtin).
+@(private = "file")
+lib_file_text :: proc(path: string, origin: Lib_Origin) -> (text: string, ok: bool) {
+	if origin == .Builtin do return builtin_parts_text(path)
+	return read_text(path, context.temp_allocator)
+}
+
+// What tells whether a library file is still the one in the index: its size and time; a file
+// in the program itself has a hash of its text for the time.
+@(private = "file")
+lib_file_stamp :: proc(path: string, origin: Lib_Origin) -> (size, mtime: i64) {
+	if origin != .Builtin do return file_size_time(path)
+	text, _ := builtin_parts_text(path)
+	return i64(len(text)), i64(hash.fnv64a(transmute([]u8)text) >> 1)
+}
+
 // A library file into model_lib: from the index when it is unchanged there, else read.
-model_lib_add :: proc(path: string, idx: map[string]Index_File) -> Index_File {
-	size, mtime := file_size_time(path)
+model_lib_add :: proc(path: string, idx: map[string]Index_File, origin := Lib_Origin.Library) -> Index_File {
+	size, mtime := lib_file_stamp(path, origin)
 	f := Index_File{path = path, size = size, mtime = mtime}
 	n := len(model_lib)
 	defer lib_names_add(n)
@@ -98,7 +125,7 @@ model_lib_add :: proc(path: string, idx: map[string]Index_File) -> Index_File {
 				subckt     = x.subckt,
 				inner      = x.inner,
 				stub       = true,
-				origin     = .Library,
+				origin     = origin,
 				file       = strings.clone(path),
 			}
 			e.ports = make([]string, len(x.ports))
@@ -114,7 +141,7 @@ model_lib_add :: proc(path: string, idx: map[string]Index_File) -> Index_File {
 		f.from_index = true
 		return f
 	}
-	if text, ok := read_text(path, context.temp_allocator); ok do parse_lib(text, .Library, path)
+	if text, ok := lib_file_text(path, origin); ok do parse_lib(text, origin, path)
 	return f
 }
 
@@ -141,7 +168,7 @@ model_index_write :: proc(files: []Index_File) {
 	strings.write_byte(&b, '\n')
 	// each file's entries, in their order
 	of := make(map[string][dynamic]^Lib_Entry, len(files), context.temp_allocator)
-	for &e in model_lib do if e.origin == .Library {
+	for &e in model_lib do if e.origin == .Library || (e.origin == .Builtin && len(e.file) > 0) {
 		if e.file not_in of do of[e.file] = make([dynamic]^Lib_Entry, context.temp_allocator)
 		append(&of[e.file], &e)
 	}
@@ -170,7 +197,7 @@ model_index_write :: proc(files: []Index_File) {
 // entries of that file: what one part uses is mostly beside it).
 entry_load :: proc(e: ^Lib_Entry) {
 	if e == nil || !e.stub do return
-	file := strings.clone(e.file, context.temp_allocator)
+	file, origin := strings.clone(e.file, context.temp_allocator), e.origin
 	// the file's entries no stubs before it is read: reading it looks up names (subckt_device)
 	loading := make([dynamic]int, context.temp_allocator)
 	for &x, i in model_lib do if x.stub && x.file == file {
@@ -178,9 +205,9 @@ entry_load :: proc(e: ^Lib_Entry) {
 		append(&loading, i)
 	}
 	parsed := make([dynamic]Lib_Entry, context.temp_allocator)
-	if text, ok := read_text(file, context.temp_allocator); ok {
+	if text, ok := lib_file_text(file, origin); ok {
 		context.allocator = context.temp_allocator
-		parse_lib_into(&parsed, text, .Library, file)
+		parse_lib_into(&parsed, text, origin, file)
 	}
 	by := make(map[string]int, len(parsed), context.temp_allocator)
 	for &p, i in parsed {

@@ -1,0 +1,130 @@
+* Vspice's built-in models of real parts: onsemi diodes.
+* Each is fitted by Vspice to the values and curves of the manufacturer's datasheet.
+* Runs on ngspice, Xyce and VACASK. TJ = junction temperature in °C (default 25): X1 d g s NAME TJ=100.
+* Leave the simulator's temperature at 27 °C.
+*SRC=MBR0520L;MBR0520L;Diodes;Schottky;  20V  0.500A   Schottky diode, onsemi
+*SRC=MBR0530L;MBR0530L;Diodes;Schottky;  30V  0.500A   Schottky diode, onsemi
+*SRC=MBR0540;MBR0540;Diodes;Schottky;  40V  0.500A   Schottky diode, onsemi
+*SRC=MBR20100CT;MBR20100CT;Diodes;Schottky;  100V  10A   Schottky diode, onsemi
+*SRC=MBR735;MBR735;Diodes;Schottky;     Schottky diode, onsemi
+*SRC=MBRB2545CT;MBRB2545CT;Diodes;Schottky;  45V  15A   Schottky diode, onsemi
+*SRC=MBRS1100;MBRS1100;Diodes;Schottky;     Schottky diode, onsemi
+*SRC=MBRS130L;MBRS130L;Diodes;Schottky;  30V   Schottky diode, onsemi
+*SRC=MBRS140;MBRS140;Diodes;Schottky;  40V   Schottky diode, onsemi
+*SRC=MBRS340;MBRS340;Diodes;Schottky;  40V   Schottky diode, onsemi
+*SRC=MBRS360;MBRS360;Diodes;Schottky;  60V   Schottky diode, onsemi
+*SRC=MURS120;MURS120;Diodes;Switching;  600V   Silicon diode, onsemi
+*SRC=MURS320;MURS320;Diodes;Switching;  600V   Silicon diode, onsemi
+*SRC=NSR20F30NXT5G;NSR20F30NXT5G;Diodes;Schottky;  30V  2A   Schottky diode, onsemi
+
+* MBR0520L: Schottky diode, onsemi
+* Fitted to 8 table values and 1 curves of its datasheet (curves: median 5 %, worst 5 % RMS)
+.subckt MBR0520L A K params: TJ=25
+Db A K MBR0520L_d
+.model MBR0520L_d D(IS={0.000429682*exp(((TJ+273.15)/298.15-1)*0.532585/(2.12959*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.40872)} N={2.12959*(TJ+273.15)/300.15} CJO=1.80042e-10 VJ=0.522882 M=0.601245 TT=0)
+Blk K A I=(3.80382e-06*exp(5685.44*(1/298.15-1/(TJ+273.15)))*pow(1+max(V(K,A),0),1.29439)-0.000429682*exp(((TJ+273.15)/298.15-1)*0.532585/(2.12959*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.40872))*(1-exp(-max(V(K,A),0)/(0.000183514*(TJ+273.15))))
+.ends MBR0520L
+
+* MBR0530L: Schottky diode, onsemi
+* Fitted to 7 table values and 1 curves of its datasheet (curves: median 12 %, worst 12 % RMS)
+.subckt MBR0530L A K params: TJ=25
+Db A K MBR0530L_d
+.model MBR0530L_d D(IS={5.02779e-06*exp(((TJ+273.15)/298.15-1)*0.407579/(1.4617*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.05241)} N={1.4617*(TJ+273.15)/300.15} CJO=1.03839e-10 VJ=0.999899 M=0.676624 TT=0)
+Blk K A I=(7.82149e-09*exp(5413.89*(1/298.15-1/(TJ+273.15)))*pow(1+max(V(K,A),0),2.83007)-5.02779e-06*exp(((TJ+273.15)/298.15-1)*0.407579/(1.4617*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.05241))*(1-exp(-max(V(K,A),0)/(0.000125959*(TJ+273.15))))
+.ends MBR0530L
+
+* MBR0540: Schottky diode, onsemi
+* Fitted to 8 table values and 1 curves of its datasheet (curves: median 10 %, worst 10 % RMS)
+.subckt MBR0540 A K params: TJ=25
+Db A K MBR0540_d
+.model MBR0540_d D(IS={0.0320639*exp(((TJ+273.15)/298.15-1)*0.655138/(6.99349*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,0.42897)} N={6.99349*(TJ+273.15)/300.15} CJO=1.69388e-10 VJ=0.905091 M=0.658075 TT=0)
+Blk K A I=(2.17542e-07*exp(9410.45*(1/298.15-1/(TJ+273.15)))*pow(1+max(V(K,A),0),1.22943)-0.0320639*exp(((TJ+273.15)/298.15-1)*0.655138/(6.99349*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,0.42897))*(1-exp(-max(V(K,A),0)/(0.000602652*(TJ+273.15))))
+.ends MBR0540
+
+* MBR20100CT: Schottky diode, onsemi
+* Fitted to 6 table values and 4 curves of its datasheet (curves: median 28 %, worst 56 % RMS)
+.subckt MBR20100CT A K params: TJ=25
+Db A K MBR20100CT_d
+.model MBR20100CT_d D(IS={0.0077948*exp(((TJ+273.15)/298.15-1)*1.101/(4.64894*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,0.645309)} N={4.64894*(TJ+273.15)/300.15} TT=0)
+Blk K A I=((1.77632e-07*exp(9146.73*(1/298.15-1/(TJ+273.15)))+1e-18*exp(0*(TJ-25)))*exp(0.0146074*max(V(K,A),0))-0.0077948*exp(((TJ+273.15)/298.15-1)*1.101/(4.64894*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,0.645309))*(1-exp(-max(V(K,A),0)/(0.000400614*(TJ+273.15))))
+.ends MBR20100CT
+
+* MBR735: Schottky diode, onsemi
+* Fitted to 5 table values and 1 curves of its datasheet (curves: median 3 %, worst 3 % RMS)
+.subckt MBR735 A K params: TJ=25
+Db A K MBR735_d
+.model MBR735_d D(IS={4.80516e-11*exp(((TJ+273.15)/298.15-1)*0.995529/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3)} N={1*(TJ+273.15)/300.15} CJO=1.45875e-09 VJ=0.161725 M=0.444272 TT=0)
+Blk K A I=(3e-05*exp(6895.94*(1/298.15-1/(TJ+273.15)))-4.80516e-11*exp(((TJ+273.15)/298.15-1)*0.995529/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3))*(1-exp(-max(V(K,A),0)/(8.61733e-05*(TJ+273.15))))
+.ends MBR735
+
+* MBRB2545CT: Schottky diode, onsemi
+* Fitted to 6 table values of its datasheet
+.subckt MBRB2545CT A K params: TJ=25
+Db A K MBRB2545CT_d
+.model MBRB2545CT_d D(IS={0.478486*exp(((TJ+273.15)/298.15-1)*0.959085/(6.94005*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,0.432273)} N={6.94005*(TJ+273.15)/300.15} TT=0)
+Blk K A I=(2.55238e-05*exp(6962.74*(1/298.15-1/(TJ+273.15)))-0.478486*exp(((TJ+273.15)/298.15-1)*0.959085/(6.94005*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,0.432273))*(1-exp(-max(V(K,A),0)/(0.000598047*(TJ+273.15))))
+.ends MBRB2545CT
+
+* MBRS1100: Schottky diode, onsemi
+* Fitted to 3 table values and 1 curves of its datasheet (curves: median 3 %, worst 3 % RMS)
+.subckt MBRS1100 A K params: TJ=25
+Db A K MBRS1100_d
+.model MBRS1100_d D(IS=2.10074e-13 N=0.993337 CJO=2.7897e-10 VJ=0.483508 M=0.474416 TT=0)
+Blk K A I=(0.0005*exp(3415.64*(1/298.15-1/(TJ+273.15)))-2.10074e-13)*(1-exp(-max(V(K,A),0)/(8.61733e-05*298.15)))
+.ends MBRS1100
+
+* MBRS130L: Schottky diode, onsemi
+* Fitted to 4 table values and 1 curves of its datasheet (curves: median 2 %, worst 2 % RMS)
+.subckt MBRS130L A K params: TJ=25
+Db A K MBRS130L_d
+.model MBRS130L_d D(IS=0.00427591 N=2.79751 CJO=4.01557e-10 VJ=0.05 M=0.375367 TT=0)
+Blk K A I=(0.001*exp(3415.64*(1/298.15-1/(TJ+273.15)))-0.00427591)*(1-exp(-max(V(K,A),0)/(0.000242687*298.15)))
+.ends MBRS130L
+
+* MBRS140: Schottky diode, onsemi
+* Fitted to 3 table values and 15 curves of its datasheet (curves: median 16 %, worst 28 % RMS)
+.subckt MBRS140 A K params: TJ=25
+Db A K MBRS140_d
+.model MBRS140_d D(IS={3.45053e-06*exp(((TJ+273.15)/298.15-1)*0.673386/(1.00179*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,0.110162)} N={1.00179*(TJ+273.15)/300.15} RS={0.144944*(1+0.00664098*(TJ-25))} CJO=3.80015e-10 VJ=0.05 M=0.429568 TT=0)
+Blk K A I=((1.24456e-06*exp(8877.2*(1/298.15-1/(TJ+273.15)))+1.40064e-05*exp(0*(TJ-25)))*pow(1+max(V(K,A),0),0.393137)*exp(0.0337324*max(V(K,A),0))-3.45053e-06*exp(((TJ+273.15)/298.15-1)*0.673386/(1.00179*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,0.110162))*(1-exp(-max(V(K,A),0)/(8.63272e-05*(TJ+273.15))))
+.ends MBRS140
+
+* MBRS340: Schottky diode, onsemi
+* Fitted to 3 table values and 14 curves of its datasheet (curves: median 16 %, worst 25 % RMS)
+.subckt MBRS340 A K params: TJ=25
+Db A K MBRS340_d
+.model MBRS340_d D(IS={1.57451e-06*exp(((TJ+273.15)/298.15-1)*0.667756/(1.03554*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.0993)} N={1.03554*(TJ+273.15)/300.15} RS={0.017851*(1+0.00562699*(TJ-25))} CJO=6.89631e-10 VJ=0.212706 M=0.401414 TT=0)
+Blk K A I=((2.93871e-06*exp(7954.85*(1/298.15-1/(TJ+273.15)))+1.44169e-18*exp(0*(TJ-25)))*exp(0.0599436*max(V(K,A),0))-1.57451e-06*exp(((TJ+273.15)/298.15-1)*0.667756/(1.03554*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.0993))*(1-exp(-max(V(K,A),0)/(8.92363e-05*(TJ+273.15))))
+.ends MBRS340
+
+* MBRS360: Schottky diode, onsemi
+* Fitted to 3 table values and 10 curves of its datasheet (curves: median 6 %, worst 11 % RMS)
+.subckt MBRS360 A K params: TJ=25
+Bhi A dh I=1.24621*(sinh(max(min(V(A,dh)/(0.0258649*1.05211*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.05211*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.05211*(TJ+273.15)/300.15),10),-10)))
+Db dh K MBRS360_d
+.model MBRS360_d D(IS={5.38204e-07*exp(((TJ+273.15)/298.15-1)*0.651768/(1.05211*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.80506)} N={1.05211*(TJ+273.15)/300.15} RS={0.0209156*(1+0.00654384*(TJ-25))} CJO=7.08503e-10 VJ=0.05 M=0.3816 TT=0)
+Blk K A I=((3.76609e-06*exp(8319.8*(1/298.15-1/(TJ+273.15)))+3.69288e-09*exp(0.1*(TJ-25)))*pow(1+max(V(K,A),0),0.203441)*exp(0.0219266*max(V(K,A),0))-5.38204e-07*exp(((TJ+273.15)/298.15-1)*0.651768/(1.05211*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.80506))*(1-exp(-max(V(K,A),0)/(9.06642e-05*(TJ+273.15))))
+.ends MBRS360
+
+* MURS120: Silicon diode, onsemi
+* Fitted to 5 table values and 1 curves of its datasheet (curves: median 15 %, worst 15 % RMS)
+.subckt MURS120 A K params: TJ=25
+Db A K MURS120_d
+.model MURS120_d D(IS={1.6197e-15*exp(((TJ+273.15)/298.15-1)*1.1772/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3)} N={1*(TJ+273.15)/300.15} CJO=2.0776e-10 VJ=0.05 M=0.51361 TT=6.16576e-08)
+Blk K A I=(2e-06*exp(3248.8*(1/298.15-1/(TJ+273.15)))-1.6197e-15*exp(((TJ+273.15)/298.15-1)*1.1772/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3))*(1-exp(-max(V(K,A),0)/(8.61733e-05*(TJ+273.15))))
+.ends MURS120
+
+* MURS320: Silicon diode, onsemi
+* Fitted to 6 table values and 1 curves of its datasheet (curves: median 10 %, worst 10 % RMS)
+.subckt MURS320 A K params: TJ=25
+Db A K MURS320_d
+.model MURS320_d D(IS={1.20772e-07*exp(((TJ+273.15)/298.15-1)*1.17745/(2.0002*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.49985)} N={2.0002*(TJ+273.15)/300.15} CJO=3.93548e-10 VJ=0.05 M=0.398085 TT=6.16576e-08)
+Blk K A I=(5e-06*exp(3432.82*(1/298.15-1/(TJ+273.15)))-1.20772e-07*exp(((TJ+273.15)/298.15-1)*1.17745/(2.0002*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.49985))*(1-exp(-max(V(K,A),0)/(0.000172363*(TJ+273.15))))
+.ends MURS320
+
+* NSR20F30NXT5G: Schottky diode, onsemi
+* Fitted to 1 table values and 6 curves of its datasheet (curves: median 14 %, worst 30 % RMS)
+.subckt NSR20F30NXT5G A K params: TJ=25
+Db A K NSR20F30NXT5G_d
+.model NSR20F30NXT5G_d D(IS={1.05546e-06*exp(((TJ+273.15)/298.15-1)*0.533812/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,6.78139)} N={1*(TJ+273.15)/300.15} RS={0.0295411*(1+0.0049791*(TJ-25))} CJO=3.76999e-10 VJ=0.45655 M=0.485749 TT=0)
+.ends NSR20F30NXT5G

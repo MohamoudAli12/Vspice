@@ -830,6 +830,21 @@ line and over MCP they are the part's attributes: `T1.isat=0.5`.
 
 ## 6 Models
 
+Vspice has models of about 1,900 real parts built in: MOSFETs, silicon, Schottky and Zener
+diodes, bipolar transistors and JFETs from Toshiba, ROHM, Vishay, Alpha & Omega, onsemi,
+Wolfspeed and others. Pick one with *Choose model…* in a part's editor, or type its name as the
+part's value (`2N7002`, `BAT54`, `C3M0032120D`).
+
+- Each is fitted to its datasheet's values and curves, as the models of §6.4 are, and runs on
+  ngspice, Xyce and VACASK. The first lines of a model say how many it was fitted to and how
+  close it is.
+- They are at a junction temperature of 25 °C. For another, give the part the parameter `TJ`, in
+  °C: `X1 d g s 2N7002 TJ=100`.
+- They are subcircuits. A netlist line of your own that uses one as a plain device
+  (`Q1 c b e 2N3904`, `M1 d g s b 2N7002`) works too: Vspice writes it as a subcircuit call.
+- A name typed by hand gets the built-in model before one you imported. For yours, pick it in
+  *Choose model…*, which lists both.
+
 ### 6.1 Importing models
 
 *File › Import › SPICE model…* (or *Multiple SPICE models…*, or

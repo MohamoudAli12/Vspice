@@ -1,0 +1,975 @@
+* Vspice's built-in models of real parts: ROHM diodes.
+* Each is fitted by Vspice to the values and curves of the manufacturer's datasheet.
+* Runs on ngspice, Xyce and VACASK. TJ = junction temperature in °C (default 25): X1 d g s NAME TJ=100.
+* Leave the simulator's temperature at 27 °C.
+*SRC=PDZV18B;PDZV18B;Diodes;Zener;  18V   Zener diode, ROHM
+*SRC=PDZV20B;PDZV20B;Diodes;Zener;  20V   Zener diode, ROHM
+*SRC=PDZV22B;PDZV22B;Diodes;Zener;  22V   Zener diode, ROHM
+*SRC=PDZV24B;PDZV24B;Diodes;Zener;  24V   Zener diode, ROHM
+*SRC=PDZV27B;PDZV27B;Diodes;Zener;  27V   Zener diode, ROHM
+*SRC=PDZV30B;PDZV30B;Diodes;Zener;  30V   Zener diode, ROHM
+*SRC=PDZV33B;PDZV33B;Diodes;Zener;  33V   Zener diode, ROHM
+*SRC=PDZV36B;PDZV36B;Diodes;Zener;  36V   Zener diode, ROHM
+*SRC=PDZV6.2B;PDZV6.2B;Diodes;Zener;  6.2V   Zener diode, ROHM
+*SRC=PDZV6.8B;PDZV6.8B;Diodes;Zener;  6.8V   Zener diode, ROHM
+*SRC=PDZV7.5B;PDZV7.5B;Diodes;Zener;  7.5V   Zener diode, ROHM
+*SRC=PDZV8.2B;PDZV8.2B;Diodes;Zener;  8.2V   Zener diode, ROHM
+*SRC=PDZV9.1B;PDZV9.1B;Diodes;Zener;  9.1V   Zener diode, ROHM
+*SRC=RB050LAM-30;RB050LAM-30;Diodes;Schottky;  30V  3A   Schottky diode, ROHM
+*SRC=RB050LAM-40;RB050LAM-40;Diodes;Schottky;  40V  3A   Schottky diode, ROHM
+*SRC=RB050LAM-60;RB050LAM-60;Diodes;Schottky;  60V  3A   Schottky diode, ROHM
+*SRC=RB051LAM-40;RB051LAM-40;Diodes;Schottky;  20V  3A   Schottky diode, ROHM
+*SRC=RB051MM-2Y;RB051MM-2Y;Diodes;Schottky;  20V  3A   Schottky diode, ROHM
+*SRC=RB055LAM-30;RB055LAM-30;Diodes;Schottky;  30V  3A   Schottky diode, ROHM
+*SRC=RB055LAM-40;RB055LAM-40;Diodes;Schottky;  40V  3A   Schottky diode, ROHM
+*SRC=RB055LAM-60;RB055LAM-60;Diodes;Schottky;  60V  3A   Schottky diode, ROHM
+*SRC=RB056LAM-40;RB056LAM-40;Diodes;Schottky;  40V  3A   Schottky diode, ROHM
+*SRC=RB058LAM-30;RB058LAM-30;Diodes;Schottky;  30V  3A   Schottky diode, ROHM
+*SRC=RB058LAM-40;RB058LAM-40;Diodes;Schottky;  40V  3A   Schottky diode, ROHM
+*SRC=RB058LAM-60;RB058LAM-60;Diodes;Schottky;  60V  3A   Schottky diode, ROHM
+*SRC=RB058LAM100;RB058LAM100;Diodes;Schottky;  100V  3A   Schottky diode, ROHM
+*SRC=RB058LAM150;RB058LAM150;Diodes;Schottky;  150V  3A   Schottky diode, ROHM
+*SRC=RB060LAM-40;RB060LAM-40;Diodes;Schottky;  40V  2A   Schottky diode, ROHM
+*SRC=RB060MM-30;RB060MM-30;Diodes;Schottky;  30V  2A   Schottky diode, ROHM
+*SRC=RB060MM-40;RB060MM-40;Diodes;Schottky;  40V  2A   Schottky diode, ROHM
+*SRC=RB060MM-60;RB060MM-60;Diodes;Schottky;  60V  2A   Schottky diode, ROHM
+*SRC=RB061QS-20;RB061QS-20;Diodes;Schottky;  20V  2A   Schottky diode, ROHM
+*SRC=RB068LAM-30;RB068LAM-30;Diodes;Schottky;  30V  2A   Schottky diode, ROHM
+*SRC=RB068LAM-40;RB068LAM-40;Diodes;Schottky;  40V  2A   Schottky diode, ROHM
+*SRC=RB068LAM-60;RB068LAM-60;Diodes;Schottky;  60V  2A   Schottky diode, ROHM
+*SRC=RB068LAM100;RB068LAM100;Diodes;Schottky;  100V  2A   Schottky diode, ROHM
+*SRC=RB068LAM150;RB068LAM150;Diodes;Schottky;  150V  2A   Schottky diode, ROHM
+*SRC=RB068MM-30;RB068MM-30;Diodes;Schottky;  30V  2A   Schottky diode, ROHM
+*SRC=RB068MM100;RB068MM100;Diodes;Schottky;  100V  2A   Schottky diode, ROHM
+*SRC=RB070MM-30;RB070MM-30;Diodes;Schottky;  30V  1.5A   Schottky diode, ROHM
+*SRC=RB075BGE40S;RB075BGE40S;Diodes;Schottky;  40V  5A   Schottky diode, ROHM
+*SRC=RB078BGE30S;RB078BGE30S;Diodes;Schottky;  30V  5A   Schottky diode, ROHM
+*SRC=RB080LAM-30;RB080LAM-30;Diodes;Schottky;  30V  5A   Schottky diode, ROHM
+*SRC=RB081LAM-20;RB081LAM-20;Diodes;Schottky;  20V  5A   Schottky diode, ROHM
+*SRC=RB085BGE-30;RB085BGE-30;Diodes;Schottky;  30V  10A   Schottky diode, ROHM
+*SRC=RB085BGE-40;RB085BGE-40;Diodes;Schottky;  40V  10A   Schottky diode, ROHM
+*SRC=RB088BGE150;RB088BGE150;Diodes;Schottky;  150V  10A   Schottky diode, ROHM
+*SRC=RB088LAM-30;RB088LAM-30;Diodes;Schottky;  30V  5A   Schottky diode, ROHM
+*SRC=RB088LAM-40;RB088LAM-40;Diodes;Schottky;  40V  5A   Schottky diode, ROHM
+*SRC=RB088LAM-60;RB088LAM-60;Diodes;Schottky;  60V  5A   Schottky diode, ROHM
+*SRC=RB088LAM100;RB088LAM100;Diodes;Schottky;  100V  5A   Schottky diode, ROHM
+*SRC=RB088LAM150;RB088LAM150;Diodes;Schottky;  150V  5A   Schottky diode, ROHM
+*SRC=RB088NS-30;RB088NS-30;Diodes;Schottky;  30V  10A   Schottky diode, ROHM
+*SRC=RB088NS-40;RB088NS-40;Diodes;Schottky;  40V  10A   Schottky diode, ROHM
+*SRC=RB088NS-60;RB088NS-60;Diodes;Schottky;  60V  10A   Schottky diode, ROHM
+*SRC=RB088NS100;RB088NS100;Diodes;Schottky;  100V  10A   Schottky diode, ROHM
+*SRC=RB088NS150;RB088NS150;Diodes;Schottky;  150V  10A   Schottky diode, ROHM
+*SRC=RB095BGE-30;RB095BGE-30;Diodes;Schottky;  30V  6A   Schottky diode, ROHM
+*SRC=RB095BGE-40;RB095BGE-40;Diodes;Schottky;  40V  6A   Schottky diode, ROHM
+*SRC=RB095BGE-60;RB095BGE-60;Diodes;Schottky;  60V  6A   Schottky diode, ROHM
+*SRC=RB095BGE-90;RB095BGE-90;Diodes;Schottky;  90V  6A   Schottky diode, ROHM
+*SRC=RB098BGE-30;RB098BGE-30;Diodes;Schottky;  30V  6A   Schottky diode, ROHM
+*SRC=RB098BGE-40;RB098BGE-40;Diodes;Schottky;  40V  6A   Schottky diode, ROHM
+*SRC=RB098BGE-60;RB098BGE-60;Diodes;Schottky;  60V  6A   Schottky diode, ROHM
+*SRC=RB160LAM-40;RB160LAM-40;Diodes;Schottky;  40V  1A   Schottky diode, ROHM
+*SRC=RB160LAM-90;RB160LAM-90;Diodes;Schottky;  90V  1A   Schottky diode, ROHM
+*SRC=RB160MM-30;RB160MM-30;Diodes;Schottky;  30V  1A   Schottky diode, ROHM
+*SRC=RB160MM-40;RB160MM-40;Diodes;Schottky;  40V  1A   Schottky diode, ROHM
+*SRC=RB160MM-50;RB160MM-50;Diodes;Schottky;  40V  1A   Schottky diode, ROHM
+*SRC=RB160MM-60;RB160MM-60;Diodes;Schottky;  60V  1A   Schottky diode, ROHM
+*SRC=RB160MM-90;RB160MM-90;Diodes;Schottky;  90V  1A   Schottky diode, ROHM
+*SRC=RB161MM-20;RB161MM-20;Diodes;Schottky;  20V  1A   Schottky diode, ROHM
+*SRC=RB161QS-40;RB161QS-40;Diodes;Schottky;  40V   Schottky diode, ROHM
+*SRC=RB162LAM-40;RB162LAM-40;Diodes;Schottky;  40V  1A   Schottky diode, ROHM
+*SRC=RB162LAM-60;RB162LAM-60;Diodes;Schottky;  60V  1A   Schottky diode, ROHM
+*SRC=RB162MM-30;RB162MM-30;Diodes;Schottky;  30V  1A   Schottky diode, ROHM
+*SRC=RB162MM-40;RB162MM-40;Diodes;Schottky;  40V  1A   Schottky diode, ROHM
+*SRC=RB162MM-60;RB162MM-60;Diodes;Schottky;  60V  1A   Schottky diode, ROHM
+*SRC=RB168LAM-30;RB168LAM-30;Diodes;Schottky;  30V  1A   Schottky diode, ROHM
+*SRC=RB168LAM-40;RB168LAM-40;Diodes;Schottky;  40V  1A   Schottky diode, ROHM
+*SRC=RB168LAM-60;RB168LAM-60;Diodes;Schottky;  60V  1A   Schottky diode, ROHM
+*SRC=RB168LAM100;RB168LAM100;Diodes;Schottky;  100V  1A   Schottky diode, ROHM
+*SRC=RB168LAM150;RB168LAM150;Diodes;Schottky;  150V  1A   Schottky diode, ROHM
+*SRC=RB168MM-30;RB168MM-30;Diodes;Schottky;  30V  1A   Schottky diode, ROHM
+*SRC=RB168MM-40;RB168MM-40;Diodes;Schottky;  40V  1A   Schottky diode, ROHM
+*SRC=RB168MM-60;RB168MM-60;Diodes;Schottky;  60V  1A   Schottky diode, ROHM
+*SRC=RB168MM100;RB168MM100;Diodes;Schottky;  100V  1A   Schottky diode, ROHM
+*SRC=RB168MM150;RB168MM150;Diodes;Schottky;  150V  1A   Schottky diode, ROHM
+*SRC=RB218NS-30;RB218NS-30;Diodes;Schottky;  30V  20A   Schottky diode, ROHM
+*SRC=RB218NS-40;RB218NS-40;Diodes;Schottky;  40V  20A   Schottky diode, ROHM
+*SRC=RB218NS-60;RB218NS-60;Diodes;Schottky;  60V  20A   Schottky diode, ROHM
+*SRC=RB218NS100;RB218NS100;Diodes;Schottky;  100V  20A   Schottky diode, ROHM
+*SRC=RB218NS150;RB218NS150;Diodes;Schottky;  150V  20A   Schottky diode, ROHM
+*SRC=RB225NS-40;RB225NS-40;Diodes;Schottky;  40V  30A   Schottky diode, ROHM
+*SRC=RB228NS-30;RB228NS-30;Diodes;Schottky;  30V  30A   Schottky diode, ROHM
+*SRC=RB228NS-40;RB228NS-40;Diodes;Schottky;  40V  30A   Schottky diode, ROHM
+*SRC=RB228NS-60;RB228NS-60;Diodes;Schottky;  60V  30A   Schottky diode, ROHM
+*SRC=RB228NS100;RB228NS100;Diodes;Schottky;  100V  30A   Schottky diode, ROHM
+*SRC=RB228NS150;RB228NS150;Diodes;Schottky;  150V  30A   Schottky diode, ROHM
+*SRC=RB238NS-30;RB238NS-30;Diodes;Schottky;  30V  40A   Schottky diode, ROHM
+
+* PDZV18B: Zener diode, ROHM
+* Fitted to 2 table values and 8 curves of its datasheet (curves: median 7 %, worst 32 % RMS)
+.subckt PDZV18B A K params: TJ=25
+Bhi A dh I=0.545117*(sinh(max(min(V(A,dh)/(0.0258649*1.01258*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.01258*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.01258*(TJ+273.15)/300.15),10),-10)))
+Db dh K PDZV18B_d
+.model PDZV18B_d D(IS={1.66825e-15*exp(((TJ+273.15)/298.15-1)*1.19332/(1.01258*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-0.208739)} N={1.01258*(TJ+273.15)/300.15} RS={0.163088*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K PDZV18B_dv
+.model PDZV18B_dv D(IS=1e-30 N=10 RS=0.163088 BV=19.15 IBV=0.02 NBV=1)
+Blk K A I=((1.11488e-15*exp(8488.55*(1/298.15-1/(TJ+273.15)))+2.54491e-13*exp(0.0481314*(TJ-25)))*pow(1+max(V(K,A),0),0.623428)*exp(0.0520398*max(V(K,A),0))-1.66825e-15*exp(((TJ+273.15)/298.15-1)*1.19332/(1.01258*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-0.208739))*(1-exp(-max(V(K,A),0)/(8.72571e-05*(TJ+273.15))))
+.ends PDZV18B
+
+* PDZV20B: Zener diode, ROHM
+* Fitted to 2 table values and 8 curves of its datasheet (curves: median 3 %, worst 6 % RMS)
+.subckt PDZV20B A K params: TJ=25
+Bhi A dh I=0.187906*(sinh(max(min(V(A,dh)/(0.0258649*1.01142*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.01142*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.01142*(TJ+273.15)/300.15),10),-10)))
+Db dh K PDZV20B_d
+.model PDZV20B_d D(IS={1.53885e-15*exp(((TJ+273.15)/298.15-1)*1.04793/(1.01142*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,6.5493)} N={1.01142*(TJ+273.15)/300.15} RS={0.160829*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K PDZV20B_dv
+.model PDZV20B_dv D(IS=1e-30 N=10 RS=0.160829 BV=21.2 IBV=0.02 NBV=1)
+Blk K A I=((1.96785e-15*exp(7935.52*(1/298.15-1/(TJ+273.15)))+6.93553e-13*exp(0.0453332*(TJ-25)))*pow(1+max(V(K,A),0),0.120116)*exp(0.0866044*max(V(K,A),0))-1.53885e-15*exp(((TJ+273.15)/298.15-1)*1.04793/(1.01142*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,6.5493))*(1-exp(-max(V(K,A),0)/(8.71577e-05*(TJ+273.15))))
+.ends PDZV20B
+
+* PDZV22B: Zener diode, ROHM
+* Fitted to 2 table values and 8 curves of its datasheet (curves: median 6 %, worst 17 % RMS)
+.subckt PDZV22B A K params: TJ=25
+Bhi A dh I=0.318656*(sinh(max(min(V(A,dh)/(0.0258649*1.01644*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.01644*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.01644*(TJ+273.15)/300.15),10),-10)))
+Db dh K PDZV22B_d
+.model PDZV22B_d D(IS={1.95745e-15*exp(((TJ+273.15)/298.15-1)*1.11701/(1.01644*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.51769)} N={1.01644*(TJ+273.15)/300.15} RS={0.174019*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K PDZV22B_dv
+.model PDZV22B_dv D(IS=1e-30 N=10 RS=0.174019 BV=23.25 IBV=0.01 NBV=1)
+Blk K A I=((4.19849e-14*exp(4571.17*(1/298.15-1/(TJ+273.15)))+5.43192e-13*exp(0.0392231*(TJ-25)))*pow(1+max(V(K,A),0),0.41249)*exp(0.0444728*max(V(K,A),0))-1.95745e-15*exp(((TJ+273.15)/298.15-1)*1.11701/(1.01644*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.51769))*(1-exp(-max(V(K,A),0)/(8.75904e-05*(TJ+273.15))))
+.ends PDZV22B
+
+* PDZV24B: Zener diode, ROHM
+* Fitted to 2 table values and 8 curves of its datasheet (curves: median 4 %, worst 10 % RMS)
+.subckt PDZV24B A K params: TJ=25
+Bhi A dh I=0.241773*(sinh(max(min(V(A,dh)/(0.0258649*1.01576*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.01576*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.01576*(TJ+273.15)/300.15),10),-10)))
+Db dh K PDZV24B_d
+.model PDZV24B_d D(IS={1.87221e-15*exp(((TJ+273.15)/298.15-1)*1.05335/(1.01576*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,6.10288)} N={1.01576*(TJ+273.15)/300.15} RS={0.11932*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K PDZV24B_dv
+.model PDZV24B_dv D(IS=1e-30 N=10 RS=0.11932 BV=25.8 IBV=0.01 NBV=1)
+Blk K A I=((2.32804e-15*exp(8758.42*(1/298.15-1/(TJ+273.15)))+7.3732e-13*exp(0.0483058*(TJ-25)))*pow(1+max(V(K,A),0),0.145609)*exp(0.0540756*max(V(K,A),0))-1.87221e-15*exp(((TJ+273.15)/298.15-1)*1.05335/(1.01576*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,6.10288))*(1-exp(-max(V(K,A),0)/(8.75311e-05*(TJ+273.15))))
+.ends PDZV24B
+
+* PDZV27B: Zener diode, ROHM
+* Fitted to 2 table values and 9 curves of its datasheet (curves: median 3 %, worst 22 % RMS)
+.subckt PDZV27B A K params: TJ=25
+Bhi A dh I=0.324971*(sinh(max(min(V(A,dh)/(0.0258649*1.02391*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.02391*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.02391*(TJ+273.15)/300.15),10),-10)))
+Db dh K PDZV27B_d
+.model PDZV27B_d D(IS={2.48215e-15*exp(((TJ+273.15)/298.15-1)*1.0204/(1.02391*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,6.90032)} N={1.02391*(TJ+273.15)/300.15} RS={0.134519*(1+-0.004*(TJ-25))} CJO=1.5496e-10 VJ=0.554288 M=0.332737 TT=0)
+Dbv A K PDZV27B_dv
+.model PDZV27B_dv D(IS=1e-30 N=10 RS=0.134519 BV=28.9 IBV=0.01 NBV=1)
+Blk K A I=((5.14829e-15*exp(8055.51*(1/298.15-1/(TJ+273.15)))+8.74973e-13*exp(0.0355329*(TJ-25)))*pow(1+max(V(K,A),0),0.174576)*exp(0.0910767*max(V(K,A),0))-2.48215e-15*exp(((TJ+273.15)/298.15-1)*1.0204/(1.02391*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,6.90032))*(1-exp(-max(V(K,A),0)/(8.82339e-05*(TJ+273.15))))
+.ends PDZV27B
+
+* PDZV30B: Zener diode, ROHM
+* Fitted to 2 table values and 8 curves of its datasheet (curves: median 3 %, worst 11 % RMS)
+.subckt PDZV30B A K params: TJ=25
+Bhi A dh I=0.187257*(sinh(max(min(V(A,dh)/(0.0258649*1.01164*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.01164*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.01164*(TJ+273.15)/300.15),10),-10)))
+Db dh K PDZV30B_d
+.model PDZV30B_d D(IS={1.76337e-15*exp(((TJ+273.15)/298.15-1)*1.02814/(1.01164*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,6.58537)} N={1.01164*(TJ+273.15)/300.15} RS={0.110385*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K PDZV30B_dv
+.model PDZV30B_dv D(IS=1e-30 N=10 RS=0.110385 BV=32 IBV=0.01 NBV=1)
+Blk K A I=((5.1568e-16*exp(8452.23*(1/298.15-1/(TJ+273.15)))+6.04027e-13*exp(0.044518*(TJ-25)))*pow(1+max(V(K,A),0),0.108707)*exp(0.0507912*max(V(K,A),0))-1.76337e-15*exp(((TJ+273.15)/298.15-1)*1.02814/(1.01164*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,6.58537))*(1-exp(-max(V(K,A),0)/(8.71763e-05*(TJ+273.15))))
+.ends PDZV30B
+
+* PDZV33B: Zener diode, ROHM
+* Fitted to 2 table values and 8 curves of its datasheet (curves: median 4 %, worst 6 % RMS)
+.subckt PDZV33B A K params: TJ=25
+Bhi A dh I=0.145456*(sinh(max(min(V(A,dh)/(0.0258649*1.013*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.013*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.013*(TJ+273.15)/300.15),10),-10)))
+Db dh K PDZV33B_d
+.model PDZV33B_d D(IS={1.91864e-15*exp(((TJ+273.15)/298.15-1)*1.06218/(1.013*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,5.97871)} N={1.013*(TJ+273.15)/300.15} RS={0.13025*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K PDZV33B_dv
+.model PDZV33B_dv D(IS=1e-30 N=10 RS=0.13025 BV=35 IBV=0.01 NBV=1)
+Blk K A I=((1e-18*exp(15241.8*(1/298.15-1/(TJ+273.15)))+4.49928e-13*exp(0.0514713*(TJ-25)))*pow(1+max(V(K,A),0),0.1988)*exp(0.0338365*max(V(K,A),0))-1.91864e-15*exp(((TJ+273.15)/298.15-1)*1.06218/(1.013*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,5.97871))*(1-exp(-max(V(K,A),0)/(8.72934e-05*(TJ+273.15))))
+.ends PDZV33B
+
+* PDZV36B: Zener diode, ROHM
+* Fitted to 2 table values and 9 curves of its datasheet (curves: median 2 %, worst 4 % RMS)
+.subckt PDZV36B A K params: TJ=25
+Bhi A dh I=0.14791*(sinh(max(min(V(A,dh)/(0.0258649*1.01323*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.01323*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.01323*(TJ+273.15)/300.15),10),-10)))
+Db dh K PDZV36B_d
+.model PDZV36B_d D(IS={2.02042e-15*exp(((TJ+273.15)/298.15-1)*1.08994/(1.01323*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.76724)} N={1.01323*(TJ+273.15)/300.15} RS={0.0815486*(1+-0.004*(TJ-25))} CJO=1.27021e-10 VJ=0.498608 M=0.339178 TT=0)
+Dbv A K PDZV36B_dv
+.model PDZV36B_dv D(IS=1e-30 N=10 RS=0.0815486 BV=38 IBV=0.01 NBV=1)
+Blk K A I=((1.07407e-17*exp(9806.21*(1/298.15-1/(TJ+273.15)))+1.90322e-13*exp(0.049042*(TJ-25)))*pow(1+max(V(K,A),0),0.537757)*exp(0.018472*max(V(K,A),0))-2.02042e-15*exp(((TJ+273.15)/298.15-1)*1.08994/(1.01323*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.76724))*(1-exp(-max(V(K,A),0)/(8.73136e-05*(TJ+273.15))))
+.ends PDZV36B
+
+* PDZV6.2B: Zener diode, ROHM
+* Fitted to 2 table values and 4 curves of its datasheet (curves: median 3 %, worst 4 % RMS)
+.subckt PDZV6.2B A K params: TJ=25
+Bhi A dh I=0.402333*(sinh(max(min(V(A,dh)/(0.0258649*1.01877*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.01877*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.01877*(TJ+273.15)/300.15),10),-10)))
+Db dh K PDZV6_2B_d
+.model PDZV6_2B_d D(IS={4.72048e-15*exp(((TJ+273.15)/298.15-1)*1.04712/(1.01877*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,5.05342)} N={1.01877*(TJ+273.15)/300.15} RS={0.206128*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K PDZV6_2B_dv
+.model PDZV6_2B_dv D(IS=1e-30 N=10 RS=0.206128 BV=6.6 IBV=0.04 NBV=1)
+Blk K A I=(2e-05-4.72048e-15*exp(((TJ+273.15)/298.15-1)*1.04712/(1.01877*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,5.05342))*(1-exp(-max(V(K,A),0)/(8.77909e-05*(TJ+273.15))))
+.ends PDZV6.2B
+
+* PDZV6.8B: Zener diode, ROHM
+* Fitted to 2 table values and 4 curves of its datasheet (curves: median 5 %, worst 6 % RMS)
+.subckt PDZV6.8B A K params: TJ=25
+Bhi A dh I=0.427115*(sinh(max(min(V(A,dh)/(0.0258649*1.01817*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.01817*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.01817*(TJ+273.15)/300.15),10),-10)))
+Db dh K PDZV6_8B_d
+.model PDZV6_8B_d D(IS={3.70851e-15*exp(((TJ+273.15)/298.15-1)*1.03633/(1.01817*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,5.66747)} N={1.01817*(TJ+273.15)/300.15} RS={0.166089*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K PDZV6_8B_dv
+.model PDZV6_8B_dv D(IS=1e-30 N=10 RS=0.166089 BV=7.25 IBV=0.04 NBV=1)
+Blk K A I=(2e-05-3.70851e-15*exp(((TJ+273.15)/298.15-1)*1.03633/(1.01817*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,5.66747))*(1-exp(-max(V(K,A),0)/(8.7739e-05*(TJ+273.15))))
+.ends PDZV6.8B
+
+* PDZV7.5B: Zener diode, ROHM
+* Fitted to 2 table values and 8 curves of its datasheet (curves: median 8 %, worst 38 % RMS)
+.subckt PDZV7.5B A K params: TJ=25
+Bhi A dh I=0.154839*(sinh(max(min(V(A,dh)/(0.0258649*1.01202*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.01202*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.01202*(TJ+273.15)/300.15),10),-10)))
+Db dh K PDZV7_5B_d
+.model PDZV7_5B_d D(IS={1.76998e-15*exp(((TJ+273.15)/298.15-1)*1.08289/(1.01202*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,5.12425)} N={1.01202*(TJ+273.15)/300.15} RS={0.169961*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K PDZV7_5B_dv
+.model PDZV7_5B_dv D(IS=1e-30 N=10 RS=0.169961 BV=7.95 IBV=0.04 NBV=1)
+Blk K A I=((6.34424e-14*exp(6419.2*(1/298.15-1/(TJ+273.15)))+1.25172e-12*exp(0.0317219*(TJ-25)))*pow(1+max(V(K,A),0),2.68876)*exp(0.1*max(V(K,A),0))-1.76998e-15*exp(((TJ+273.15)/298.15-1)*1.08289/(1.01202*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,5.12425))*(1-exp(-max(V(K,A),0)/(8.72088e-05*(TJ+273.15))))
+.ends PDZV7.5B
+
+* PDZV8.2B: Zener diode, ROHM
+* Fitted to 2 table values and 4 curves of its datasheet (curves: median 2 %, worst 3 % RMS)
+.subckt PDZV8.2B A K params: TJ=25
+Bhi A dh I=0.295496*(sinh(max(min(V(A,dh)/(0.0258649*1.01432*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.01432*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.01432*(TJ+273.15)/300.15),10),-10)))
+Db dh K PDZV8_2B_d
+.model PDZV8_2B_d D(IS={1.85263e-15*exp(((TJ+273.15)/298.15-1)*1.09678/(1.01432*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.45867)} N={1.01432*(TJ+273.15)/300.15} RS={0.147573*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K PDZV8_2B_dv
+.model PDZV8_2B_dv D(IS=1e-30 N=10 RS=0.147573 BV=8.75 IBV=0.04 NBV=1)
+Blk K A I=(2e-05-1.85263e-15*exp(((TJ+273.15)/298.15-1)*1.09678/(1.01432*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.45867))*(1-exp(-max(V(K,A),0)/(8.74077e-05*(TJ+273.15))))
+.ends PDZV8.2B
+
+* PDZV9.1B: Zener diode, ROHM
+* Fitted to 2 table values and 8 curves of its datasheet (curves: median 10 %, worst 38 % RMS)
+.subckt PDZV9.1B A K params: TJ=25
+Bhi A dh I=0.202014*(sinh(max(min(V(A,dh)/(0.0258649*1.01071*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.01071*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.01071*(TJ+273.15)/300.15),10),-10)))
+Db dh K PDZV9_1B_d
+.model PDZV9_1B_d D(IS={1.55811e-15*exp(((TJ+273.15)/298.15-1)*0.999451/(1.01071*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,7.36989)} N={1.01071*(TJ+273.15)/300.15} RS={0.235339*(1+-0.004*(TJ-25))} TT=0)
+Dbv A K PDZV9_1B_dv
+.model PDZV9_1B_dv D(IS=1e-30 N=10 RS=0.235339 BV=9.65 IBV=0.04 NBV=1)
+Blk K A I=((1.77283e-14*exp(6619.48*(1/298.15-1/(TJ+273.15)))+2.47196e-13*exp(0.0318317*(TJ-25)))*pow(1+max(V(K,A),0),1.854)*exp(0.1*max(V(K,A),0))-1.55811e-15*exp(((TJ+273.15)/298.15-1)*0.999451/(1.01071*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,7.36989))*(1-exp(-max(V(K,A),0)/(8.70961e-05*(TJ+273.15))))
+.ends PDZV9.1B
+
+* RB050LAM-30: Schottky diode, ROHM
+* Fitted to 2 table values and 1 curves of its datasheet (curves: median 1 %, worst 1 % RMS)
+.subckt RB050LAM-30 A K params: TJ=25
+Db A K RB050LAM_30_d
+.model RB050LAM_30_d D(IS=7.4224e-08 N=0.993337 CJO=1.81759e-09 VJ=0.199522 M=0.527061 TT=0)
+Blk K A I=(0.00015-7.4224e-08)*(1-exp(-max(V(K,A),0)/(8.61733e-05*298.15)))
+.ends RB050LAM-30
+
+* RB050LAM-40: Schottky diode, ROHM
+* Fitted to 3 table values and 11 curves of its datasheet (curves: median 10 %, worst 23 % RMS)
+.subckt RB050LAM-40 A K params: TJ=25
+Bhi A dh I=0.690182*(sinh(max(min(V(A,dh)/(0.0258649*1.00339*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.00339*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.00339*(TJ+273.15)/300.15),10),-10)))
+Db dh K RB050LAM_40_d
+.model RB050LAM_40_d D(IS={1.48898e-06*exp(((TJ+273.15)/298.15-1)*0.466455/(1.00339*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,8.45216)} N={1.00339*(TJ+273.15)/300.15} RS={0.0111323*(1+0.00101091*(TJ-25))} CJO=1.71454e-09 VJ=0.05 M=0.48676 TT=0)
+Blk K A I=((3.18329e-06*exp(5966.91*(1/298.15-1/(TJ+273.15)))+8.38115e-07*exp(0.0696654*(TJ-25)))*pow(1+max(V(K,A),0),0.266063)*exp(0.028602*max(V(K,A),0))-1.48898e-06*exp(((TJ+273.15)/298.15-1)*0.466455/(1.00339*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,8.45216))*(1-exp(-max(V(K,A),0)/(8.64652e-05*(TJ+273.15))))
+.ends RB050LAM-40
+
+* RB050LAM-60: Schottky diode, ROHM
+* Fitted to 3 table values and 1 curves of its datasheet (curves: median 1 %, worst 1 % RMS)
+.subckt RB050LAM-60 A K params: TJ=25
+Db A K RB050LAM_60_d
+.model RB050LAM_60_d D(IS=0.0105684 N=3.83066 CJO=1.4965e-09 VJ=0.05 M=0.484121 TT=0)
+Blk K A I=(0.0001-0.0105684)*(1-exp(-max(V(K,A),0)/(0.000332315*298.15)))
+.ends RB050LAM-60
+
+* RB051LAM-40: Schottky diode, ROHM
+* Fitted to 3 table values and 9 curves of its datasheet (curves: median 7 %, worst 22 % RMS)
+.subckt RB051LAM-40 A K params: TJ=25
+Bhi A dh I=5.2132*(sinh(max(min(V(A,dh)/(0.0258649*1.04576*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.04576*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.04576*(TJ+273.15)/300.15),10),-10)))
+Db dh K RB051LAM_40_d
+.model RB051LAM_40_d D(IS={1.50177e-05*exp(((TJ+273.15)/298.15-1)*0.435433/(1.04576*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,7.53413)} N={1.04576*(TJ+273.15)/300.15} RS={0.012829*(1+0.00475013*(TJ-25))} CJO=1.76618e-09 VJ=0.05 M=0.471707 TT=0)
+Blk K A I=((2.86624e-06*exp(7772.27*(1/298.15-1/(TJ+273.15)))+1.33741e-05*exp(0.0586044*(TJ-25)))*pow(1+max(V(K,A),0),0.207489)*exp(0.0494724*max(V(K,A),0))-1.50177e-05*exp(((TJ+273.15)/298.15-1)*0.435433/(1.04576*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,7.53413))*(1-exp(-max(V(K,A),0)/(9.0117e-05*(TJ+273.15))))
+.ends RB051LAM-40
+
+* RB051MM-2Y: Schottky diode, ROHM
+* Fitted to 4 table values and 9 curves of its datasheet (curves: median 6 %, worst 11 % RMS)
+.subckt RB051MM-2Y A K params: TJ=25
+Bhi A dh I=13.966*(sinh(max(min(V(A,dh)/(0.0258649*1.06893*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.06893*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.06893*(TJ+273.15)/300.15),10),-10)))
+Db dh K RB051MM_2Y_d
+.model RB051MM_2Y_d D(IS={2.68193e-05*exp(((TJ+273.15)/298.15-1)*0.555394/(1.06893*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.2322)} N={1.06893*(TJ+273.15)/300.15} RS={0.0258006*(1+0.00193208*(TJ-25))} CJO=8.0062e-10 VJ=0.0666114 M=0.451356 TT=0)
+Blk K A I=((1.3967e-05*exp(7196.07*(1/298.15-1/(TJ+273.15)))+1.04203e-05*exp(0.0482329*(TJ-25)))*pow(1+max(V(K,A),0),0.398176)*exp(0.0318935*max(V(K,A),0))-2.68193e-05*exp(((TJ+273.15)/298.15-1)*0.555394/(1.06893*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.2322))*(1-exp(-max(V(K,A),0)/(9.21129e-05*(TJ+273.15))))
+.ends RB051MM-2Y
+
+* RB055LAM-30: Schottky diode, ROHM
+* Fitted to 2 table values and 11 curves of its datasheet (curves: median 8 %, worst 26 % RMS)
+.subckt RB055LAM-30 A K params: TJ=25
+Db A K RB055LAM_30_d
+.model RB055LAM_30_d D(IS={6.69242e-07*exp(((TJ+273.15)/298.15-1)*0.852494/(1.03328*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-3.10424)} N={1.03328*(TJ+273.15)/300.15} RS={0.0250727*(1+0.00620223*(TJ-25))} CJO=6.94872e-10 VJ=0.145787 M=0.494766 TT=0)
+Blk K A I=((7.02454e-07*exp(8281.86*(1/298.15-1/(TJ+273.15)))+9.18751e-08*exp(0.0395282*(TJ-25)))*pow(1+max(V(K,A),0),0.216634)*exp(0.0494139*max(V(K,A),0))-6.69242e-07*exp(((TJ+273.15)/298.15-1)*0.852494/(1.03328*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-3.10424))*(1-exp(-max(V(K,A),0)/(8.90413e-05*(TJ+273.15))))
+.ends RB055LAM-30
+
+* RB055LAM-40: Schottky diode, ROHM
+* Fitted to 3 table values and 11 curves of its datasheet (curves: median 9 %, worst 26 % RMS)
+.subckt RB055LAM-40 A K params: TJ=25
+Bhi A dh I=0.534772*(sinh(max(min(V(A,dh)/(0.0258649*1.02176*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.02176*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.02176*(TJ+273.15)/300.15),10),-10)))
+Db dh K RB055LAM_40_d
+.model RB055LAM_40_d D(IS={6.50219e-07*exp(((TJ+273.15)/298.15-1)*0.699391/(1.02176*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5015)} N={1.02176*(TJ+273.15)/300.15} RS={0.0249426*(1+0.00387302*(TJ-25))} CJO=5.82433e-10 VJ=0.146305 M=0.501053 TT=0)
+Blk K A I=((6.27557e-07*exp(8378.43*(1/298.15-1/(TJ+273.15)))+1.57371e-07*exp(0.0477492*(TJ-25)))*pow(1+max(V(K,A),0),0.196116)*exp(0.0373079*max(V(K,A),0))-6.50219e-07*exp(((TJ+273.15)/298.15-1)*0.699391/(1.02176*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.5015))*(1-exp(-max(V(K,A),0)/(8.80488e-05*(TJ+273.15))))
+.ends RB055LAM-40
+
+* RB055LAM-60: Schottky diode, ROHM
+* Fitted to 2 table values and 6 curves of its datasheet (curves: median 14 %, worst 23 % RMS)
+.subckt RB055LAM-60 A K params: TJ=25
+Db A K RB055LAM_60_d
+.model RB055LAM_60_d D(IS=9.61033e-12 N=0.993337 CJO=6.91182e-10 VJ=0.05 M=0.473498 TT=0)
+Blk K A I=((2.03965e-07*exp(9116.09*(1/298.15-1/(TJ+273.15)))+4.76769e-07*exp(0.0629579*(TJ-25)))*pow(1+max(V(K,A),0),0.125961)*exp(0.0299418*max(V(K,A),0))-9.61033e-12)*(1-exp(-max(V(K,A),0)/(8.61733e-05*298.15)))
+.ends RB055LAM-60
+
+* RB056LAM-40: Schottky diode, ROHM
+* Fitted to 3 table values and 11 curves of its datasheet (curves: median 11 %, worst 26 % RMS)
+.subckt RB056LAM-40 A K params: TJ=25
+Bhi A dh I=0.409021*(sinh(max(min(V(A,dh)/(0.0258649*1.03487*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.03487*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.03487*(TJ+273.15)/300.15),10),-10)))
+Db dh K RB056LAM_40_d
+.model RB056LAM_40_d D(IS={6.44098e-07*exp(((TJ+273.15)/298.15-1)*0.754506/(1.03487*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-0.356906)} N={1.03487*(TJ+273.15)/300.15} RS={0.0223103*(1+0.00214587*(TJ-25))} CJO=6.96084e-10 VJ=0.0626302 M=0.48707 TT=0)
+Blk K A I=((6.65507e-07*exp(8160.39*(1/298.15-1/(TJ+273.15)))+1.02177e-08*exp(0*(TJ-25)))*pow(1+max(V(K,A),0),0.182687)*exp(0.0394966*max(V(K,A),0))-6.44098e-07*exp(((TJ+273.15)/298.15-1)*0.754506/(1.03487*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-0.356906))*(1-exp(-max(V(K,A),0)/(8.91778e-05*(TJ+273.15))))
+.ends RB056LAM-40
+
+* RB058LAM-30: Schottky diode, ROHM
+* Fitted to 2 table values and 6 curves of its datasheet (curves: median 9 %, worst 10 % RMS)
+.subckt RB058LAM-30 A K params: TJ=25
+Db A K RB058LAM_30_d
+.model RB058LAM_30_d D(IS={3.97581e-08*exp(((TJ+273.15)/298.15-1)*0.868258/(1.14234*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,0.0937185)} N={1.14234*(TJ+273.15)/300.15} RS={0.0117369*(1+0.000802349*(TJ-25))} CJO=7.95666e-10 VJ=0.280455 M=0.472326 TT=0)
+Blk K A I=(2.5e-06-3.97581e-08*exp(((TJ+273.15)/298.15-1)*0.868258/(1.14234*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,0.0937185))*(1-exp(-max(V(K,A),0)/(9.84394e-05*(TJ+273.15))))
+.ends RB058LAM-30
+
+* RB058LAM-40: Schottky diode, ROHM
+* Fitted to 2 table values and 6 curves of its datasheet (curves: median 17 %, worst 20 % RMS)
+.subckt RB058LAM-40 A K params: TJ=25
+Db A K RB058LAM_40_d
+.model RB058LAM_40_d D(IS={3.12768e-07*exp(((TJ+273.15)/298.15-1)*0.67716/(1.34823*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.69717)} N={1.34823*(TJ+273.15)/300.15} RS={0.0123751*(1+-0.000376339*(TJ-25))} CJO=1.02599e-09 VJ=0.169352 M=0.485902 TT=0)
+Blk K A I=(2.5e-06-3.12768e-07*exp(((TJ+273.15)/298.15-1)*0.67716/(1.34823*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.69717))*(1-exp(-max(V(K,A),0)/(0.000116181*(TJ+273.15))))
+.ends RB058LAM-40
+
+* RB058LAM-60: Schottky diode, ROHM
+* Fitted to 2 table values and 11 curves of its datasheet (curves: median 11 %, worst 26 % RMS)
+.subckt RB058LAM-60 A K params: TJ=25
+Bhi A dh I=1.14396*(sinh(max(min(V(A,dh)/(0.0258649*1.15406*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.15406*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.15406*(TJ+273.15)/300.15),10),-10)))
+Db dh K RB058LAM_60_d
+.model RB058LAM_60_d D(IS={4.03107e-08*exp(((TJ+273.15)/298.15-1)*0.815365/(1.15406*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.90975)} N={1.15406*(TJ+273.15)/300.15} RS={0.00805255*(1+-0.00212585*(TJ-25))} CJO=1.00743e-09 VJ=0.180345 M=0.482565 TT=0)
+Blk K A I=((8.11805e-09*exp(9909.05*(1/298.15-1/(TJ+273.15)))+5.12505e-09*exp(0.0737555*(TJ-25)))*pow(1+max(V(K,A),0),0.194759)*exp(0.0228741*max(V(K,A),0))-4.03107e-08*exp(((TJ+273.15)/298.15-1)*0.815365/(1.15406*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.90975))*(1-exp(-max(V(K,A),0)/(9.94488e-05*(TJ+273.15))))
+.ends RB058LAM-60
+
+* RB058LAM100: Schottky diode, ROHM
+* Fitted to 2 table values and 11 curves of its datasheet (curves: median 8 %, worst 33 % RMS)
+.subckt RB058LAM100 A K params: TJ=25
+Bhi A dh I=0.265031*(sinh(max(min(V(A,dh)/(0.0258649*1.22525*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.22525*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.22525*(TJ+273.15)/300.15),10),-10)))
+Db dh K RB058LAM100_d
+.model RB058LAM100_d D(IS={4.49486e-08*exp(((TJ+273.15)/298.15-1)*0.684804/(1.22525*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,7.72031)} N={1.22525*(TJ+273.15)/300.15} RS={0.00895343*(1+-0.00244619*(TJ-25))} CJO=5.23103e-10 VJ=0.260101 M=0.49567 TT=0)
+Blk K A I=((5.44021e-09*exp(9820.34*(1/298.15-1/(TJ+273.15)))+5.97645e-09*exp(0.0723705*(TJ-25)))*pow(1+max(V(K,A),0),0.227901)*exp(0.00710629*max(V(K,A),0))-4.49486e-08*exp(((TJ+273.15)/298.15-1)*0.684804/(1.22525*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,7.72031))*(1-exp(-max(V(K,A),0)/(0.000105584*(TJ+273.15))))
+.ends RB058LAM100
+
+* RB058LAM150: Schottky diode, ROHM
+* Fitted to 2 table values and 6 curves of its datasheet (curves: median 18 %, worst 50 % RMS)
+.subckt RB058LAM150 A K params: TJ=25
+Bhi A dh I=108.376*(sinh(max(min(V(A,dh)/(0.0258649*2.19136*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*2.19136*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*2.19136*(TJ+273.15)/300.15),10),-10)))
+Db dh K RB058LAM150_d
+.model RB058LAM150_d D(IS={1.7369e-05*exp(((TJ+273.15)/298.15-1)*0.678725/(2.19136*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.61805)} N={2.19136*(TJ+273.15)/300.15} RS={0.0108468*(1+-0.004*(TJ-25))} CJO=3.98455e-10 VJ=0.245602 M=0.480867 TT=0)
+Blk K A I=(3e-06-1.7369e-05*exp(((TJ+273.15)/298.15-1)*0.678725/(2.19136*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.61805))*(1-exp(-max(V(K,A),0)/(0.000188837*(TJ+273.15))))
+.ends RB058LAM150
+
+* RB060LAM-40: Schottky diode, ROHM
+* Fitted to 3 table values and 11 curves of its datasheet (curves: median 8 %, worst 21 % RMS)
+.subckt RB060LAM-40 A K params: TJ=25
+Bhi A dh I=0.677805*(sinh(max(min(V(A,dh)/(0.0258649*1.01097*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.01097*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.01097*(TJ+273.15)/300.15),10),-10)))
+Db dh K RB060LAM_40_d
+.model RB060LAM_40_d D(IS={1.62707e-06*exp(((TJ+273.15)/298.15-1)*0.481529/(1.01097*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,7.891)} N={1.01097*(TJ+273.15)/300.15} RS={0.0103946*(1+0.000806637*(TJ-25))} CJO=1.71454e-09 VJ=0.05 M=0.48676 TT=0)
+Blk K A I=((8.68123e-07*exp(8136.4*(1/298.15-1/(TJ+273.15)))+1.88648e-06*exp(0.0603325*(TJ-25)))*pow(1+max(V(K,A),0),0.161293)*exp(0.0396251*max(V(K,A),0))-1.62707e-06*exp(((TJ+273.15)/298.15-1)*0.481529/(1.01097*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,7.891))*(1-exp(-max(V(K,A),0)/(8.71183e-05*(TJ+273.15))))
+.ends RB060LAM-40
+
+* RB060MM-30: Schottky diode, ROHM
+* Fitted to 3 table values and 6 curves of its datasheet (curves: median 4 %, worst 10 % RMS)
+.subckt RB060MM-30 A K params: TJ=25
+Bhi A dh I=2.70959*(sinh(max(min(V(A,dh)/(0.0258649*1.04088*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.04088*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.04088*(TJ+273.15)/300.15),10),-10)))
+Db dh K RB060MM_30_d
+.model RB060MM_30_d D(IS={7.84764e-07*exp(((TJ+273.15)/298.15-1)*0.856379/(1.04088*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-3.16619)} N={1.04088*(TJ+273.15)/300.15} RS={0.014089*(1+0.00836335*(TJ-25))} CJO=6.94872e-10 VJ=0.145787 M=0.494766 TT=0)
+Blk K A I=(1e-05-7.84764e-07*exp(((TJ+273.15)/298.15-1)*0.856379/(1.04088*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-3.16619))*(1-exp(-max(V(K,A),0)/(8.96965e-05*(TJ+273.15))))
+.ends RB060MM-30
+
+* RB060MM-40: Schottky diode, ROHM
+* Fitted to 2 table values and 6 curves of its datasheet (curves: median 7 %, worst 16 % RMS)
+.subckt RB060MM-40 A K params: TJ=25
+Db A K RB060MM_40_d
+.model RB060MM_40_d D(IS={1.49666e-06*exp(((TJ+273.15)/298.15-1)*0.686305/(1.11905*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.16322)} N={1.11905*(TJ+273.15)/300.15} RS={0.0361428*(1+0.00549144*(TJ-25))} CJO=8.73765e-10 VJ=0.0549233 M=0.485889 TT=0)
+Blk K A I=(0.0005-1.49666e-06*exp(((TJ+273.15)/298.15-1)*0.686305/(1.11905*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.16322))*(1-exp(-max(V(K,A),0)/(9.64323e-05*(TJ+273.15))))
+.ends RB060MM-40
+
+* RB060MM-60: Schottky diode, ROHM
+* Fitted to 3 table values and 1 curves of its datasheet (curves: median 2 %, worst 2 % RMS)
+.subckt RB060MM-60 A K params: TJ=25
+Db A K RB060MM_60_d
+.model RB060MM_60_d D(IS=0.0196535 N=5.09108 CJO=6.91182e-10 VJ=0.05 M=0.473498 TT=0)
+Blk K A I=(5.00003e-05-0.0196535)*(1-exp(-max(V(K,A),0)/(0.000441658*298.15)))
+.ends RB060MM-60
+
+* RB061QS-20: Schottky diode, ROHM
+* Fitted to 3 table values and 9 curves of its datasheet (curves: median 4 %, worst 13 % RMS)
+.subckt RB061QS-20 A K params: TJ=25
+Db A K RB061QS_20_d
+.model RB061QS_20_d D(IS={1.40702e-05*exp(((TJ+273.15)/298.15-1)*0.604347/(1.06107*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.19431)} N={1.06107*(TJ+273.15)/300.15} RS={0.0603963*(1+0.00415152*(TJ-25))} CJO=2.15197e-10 VJ=0.05 M=0.303394 TT=0)
+Blk K A I=((8.90774e-07*exp(7975.3*(1/298.15-1/(TJ+273.15)))+4.63821e-06*exp(0.0614804*(TJ-25)))*pow(1+max(V(K,A),0),0.596148)*exp(0.1*max(V(K,A),0))-1.40702e-05*exp(((TJ+273.15)/298.15-1)*0.604347/(1.06107*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.19431))*(1-exp(-max(V(K,A),0)/(9.14361e-05*(TJ+273.15))))
+.ends RB061QS-20
+
+* RB068LAM-30: Schottky diode, ROHM
+* Fitted to 2 table values and 11 curves of its datasheet (curves: median 8 %, worst 31 % RMS)
+.subckt RB068LAM-30 A K params: TJ=25
+Bhi A dh I=1.18991*(sinh(max(min(V(A,dh)/(0.0258649*1.04642*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.04642*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.04642*(TJ+273.15)/300.15),10),-10)))
+Db dh K RB068LAM_30_d
+.model RB068LAM_30_d D(IS={1.38132e-09*exp(((TJ+273.15)/298.15-1)*0.815597/(1.04642*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.00511)} N={1.04642*(TJ+273.15)/300.15} RS={0.0123581*(1+-0.000747427*(TJ-25))} CJO=4.6343e-10 VJ=0.281337 M=0.475557 TT=0)
+Blk K A I=((1.35211e-09*exp(9830.34*(1/298.15-1/(TJ+273.15)))+9.48308e-10*exp(0.0760213*(TJ-25)))*pow(1+max(V(K,A),0),0.141072)*exp(0.0521775*max(V(K,A),0))-1.38132e-09*exp(((TJ+273.15)/298.15-1)*0.815597/(1.04642*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.00511))*(1-exp(-max(V(K,A),0)/(9.01738e-05*(TJ+273.15))))
+.ends RB068LAM-30
+
+* RB068LAM-40: Schottky diode, ROHM
+* Fitted to 2 table values and 6 curves of its datasheet (curves: median 12 %, worst 18 % RMS)
+.subckt RB068LAM-40 A K params: TJ=25
+Db A K RB068LAM_40_d
+.model RB068LAM_40_d D(IS=4.34122e-12 N=0.993337 CJO=4.80021e-10 VJ=0.160342 M=0.471567 TT=0)
+Blk K A I=((6.59076e-09*exp(9466.89*(1/298.15-1/(TJ+273.15)))+6.4143e-10*exp(0.0422804*(TJ-25)))*pow(1+max(V(K,A),0),0.167544)*exp(0.0319367*max(V(K,A),0))-4.34122e-12)*(1-exp(-max(V(K,A),0)/(8.61733e-05*298.15)))
+.ends RB068LAM-40
+
+* RB068LAM-60: Schottky diode, ROHM
+* Fitted to 2 table values and 6 curves of its datasheet (curves: median 10 %, worst 19 % RMS)
+.subckt RB068LAM-60 A K params: TJ=25
+Bhi A dh I=0.582071*(sinh(max(min(V(A,dh)/(0.0258649*1.1535*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.1535*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.1535*(TJ+273.15)/300.15),10),-10)))
+Db dh K RB068LAM_60_d
+.model RB068LAM_60_d D(IS={2.79759e-08*exp(((TJ+273.15)/298.15-1)*0.646997/(1.1535*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,7.50106)} N={1.1535*(TJ+273.15)/300.15} RS={0.0114473*(1+-0.00213721*(TJ-25))} CJO=6.49542e-10 VJ=0.136154 M=0.476982 TT=0)
+Blk K A I=(2e-06-2.79759e-08*exp(((TJ+273.15)/298.15-1)*0.646997/(1.1535*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,7.50106))*(1-exp(-max(V(K,A),0)/(9.94012e-05*(TJ+273.15))))
+.ends RB068LAM-60
+
+* RB068LAM100: Schottky diode, ROHM
+* Fitted to 2 table values and 11 curves of its datasheet (curves: median 19 %, worst 37 % RMS)
+.subckt RB068LAM100 A K params: TJ=25
+Db A K RB068LAM100_d
+.model RB068LAM100_d D(IS={1.80879e-06*exp(((TJ+273.15)/298.15-1)*1.08781/(1.80402*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-2.09806)} N={1.80402*(TJ+273.15)/300.15} RS={0.0150418*(1+-0.00305794*(TJ-25))} CJO=4.13189e-10 VJ=0.241308 M=0.496893 TT=0)
+Blk K A I=((2.02328e-09*exp(9719.45*(1/298.15-1/(TJ+273.15)))+2.48176e-09*exp(0.0781768*(TJ-25)))*pow(1+max(V(K,A),0),0.259915)*exp(0.00760877*max(V(K,A),0))-1.80879e-06*exp(((TJ+273.15)/298.15-1)*1.08781/(1.80402*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-2.09806))*(1-exp(-max(V(K,A),0)/(0.000155459*(TJ+273.15))))
+.ends RB068LAM100
+
+* RB068LAM150: Schottky diode, ROHM
+* Fitted to 2 table values and 6 curves of its datasheet (curves: median 15 %, worst 42 % RMS)
+.subckt RB068LAM150 A K params: TJ=25
+Bhi A dh I=0.110634*(sinh(max(min(V(A,dh)/(0.0258649*1.25401*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.25401*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.25401*(TJ+273.15)/300.15),10),-10)))
+Db dh K RB068LAM150_d
+.model RB068LAM150_d D(IS={2.74509e-08*exp(((TJ+273.15)/298.15-1)*0.912115/(1.25401*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.70213)} N={1.25401*(TJ+273.15)/300.15} RS={0.00887049*(1+-0.004*(TJ-25))} CJO=3.71912e-10 VJ=0.145658 M=0.465486 TT=0)
+Blk K A I=(3e-06-2.74509e-08*exp(((TJ+273.15)/298.15-1)*0.912115/(1.25401*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.70213))*(1-exp(-max(V(K,A),0)/(0.000108062*(TJ+273.15))))
+.ends RB068LAM150
+
+* RB068MM-30: Schottky diode, ROHM
+* Fitted to 2 table values and 11 curves of its datasheet (curves: median 7 %, worst 33 % RMS)
+.subckt RB068MM-30 A K params: TJ=25
+Bhi A dh I=1.21035*(sinh(max(min(V(A,dh)/(0.0258649*1.05591*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.05591*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.05591*(TJ+273.15)/300.15),10),-10)))
+Db dh K RB068MM_30_d
+.model RB068MM_30_d D(IS={2.24532e-09*exp(((TJ+273.15)/298.15-1)*1.08936/(1.05591*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-6.00797)} N={1.05591*(TJ+273.15)/300.15} RS={0.0126877*(1+-0.00090912*(TJ-25))} CJO=4.6343e-10 VJ=0.281337 M=0.475557 TT=0)
+Blk K A I=((9.99676e-10*exp(9749.91*(1/298.15-1/(TJ+273.15)))+1.58106e-09*exp(0.0737821*(TJ-25)))*pow(1+max(V(K,A),0),0.143778)*exp(0.0578019*max(V(K,A),0))-2.24532e-09*exp(((TJ+273.15)/298.15-1)*1.08936/(1.05591*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-6.00797))*(1-exp(-max(V(K,A),0)/(9.09909e-05*(TJ+273.15))))
+.ends RB068MM-30
+
+* RB068MM100: Schottky diode, ROHM
+* Fitted to 2 table values and 11 curves of its datasheet (curves: median 9 %, worst 43 % RMS)
+.subckt RB068MM100 A K params: TJ=25
+Bhi A dh I=72.1249*(sinh(max(min(V(A,dh)/(0.0258649*2.06327*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*2.06327*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*2.06327*(TJ+273.15)/300.15),10),-10)))
+Db dh K RB068MM100_d
+.model RB068MM100_d D(IS={3.83125e-06*exp(((TJ+273.15)/298.15-1)*0.694254/(2.06327*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.72395)} N={2.06327*(TJ+273.15)/300.15} RS={0.0208589*(1+-0.00276121*(TJ-25))} CJO=2.09535e-10 VJ=0.201255 M=0.485045 TT=0)
+Blk K A I=((2.37137e-09*exp(9736.32*(1/298.15-1/(TJ+273.15)))+1.88467e-09*exp(0.0722201*(TJ-25)))*pow(1+max(V(K,A),0),0.164019)*exp(0.00872863*max(V(K,A),0))-3.83125e-06*exp(((TJ+273.15)/298.15-1)*0.694254/(2.06327*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.72395))*(1-exp(-max(V(K,A),0)/(0.000177799*(TJ+273.15))))
+.ends RB068MM100
+
+* RB070MM-30: Schottky diode, ROHM
+* Fitted to 3 table values and 6 curves of its datasheet (curves: median 5 %, worst 9 % RMS)
+.subckt RB070MM-30 A K params: TJ=25
+Db A K RB070MM_30_d
+.model RB070MM_30_d D(IS={4.90839e-07*exp(((TJ+273.15)/298.15-1)*0.836206/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-3.15609)} N={1*(TJ+273.15)/300.15} RS={0.0365196*(1+0.00510006*(TJ-25))} CJO=5.84452e-10 VJ=0.147956 M=0.500194 TT=0)
+Blk K A I=(9e-06-4.90839e-07*exp(((TJ+273.15)/298.15-1)*0.836206/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-3.15609))*(1-exp(-max(V(K,A),0)/(8.61733e-05*(TJ+273.15))))
+.ends RB070MM-30
+
+* RB075BGE40S: Schottky diode, ROHM
+* Fitted to 4 table values and 11 curves of its datasheet (curves: median 11 %, worst 20 % RMS)
+.subckt RB075BGE40S A K params: TJ=25
+Db A K RB075BGE40S_d
+.model RB075BGE40S_d D(IS={1.17812e-07*exp(((TJ+273.15)/298.15-1)*0.73727/(1.2368*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.2277)} N={1.2368*(TJ+273.15)/300.15} RS={0.0173685*(1+0.000537236*(TJ-25))} CJO=9.55137e-10 VJ=0.195063 M=0.462048 TT=0)
+Blk K A I=((9.68924e-09*exp(9601.71*(1/298.15-1/(TJ+273.15)))+7.79278e-09*exp(0.0715334*(TJ-25)))*pow(1+max(V(K,A),0),0.21393)*exp(0.0280032*max(V(K,A),0))-1.17812e-07*exp(((TJ+273.15)/298.15-1)*0.73727/(1.2368*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.2277))*(1-exp(-max(V(K,A),0)/(0.000106579*(TJ+273.15))))
+.ends RB075BGE40S
+
+* RB078BGE30S: Schottky diode, ROHM
+* Fitted to 3 table values and 1 curves of its datasheet (curves: median 1 %, worst 1 % RMS)
+.subckt RB078BGE30S A K params: TJ=25
+Db A K RB078BGE30S_d
+.model RB078BGE30S_d D(IS=3.37634e-12 N=0.993337 CJO=1.18487e-09 VJ=0.179739 M=0.459539 TT=0)
+Blk K A I=(5e-06-3.37634e-12)*(1-exp(-max(V(K,A),0)/(8.61733e-05*298.15)))
+.ends RB078BGE30S
+
+* RB080LAM-30: Schottky diode, ROHM
+* Fitted to 2 table values and 11 curves of its datasheet (curves: median 8 %, worst 27 % RMS)
+.subckt RB080LAM-30 A K params: TJ=25
+Db A K RB080LAM_30_d
+.model RB080LAM_30_d D(IS={2.14058e-06*exp(((TJ+273.15)/298.15-1)*0.713188/(1.0331*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.26945)} N={1.0331*(TJ+273.15)/300.15} RS={0.0100217*(1+0.00510817*(TJ-25))} CJO=1.81759e-09 VJ=0.199522 M=0.527061 TT=0)
+Blk K A I=((2.01848e-06*exp(8274.21*(1/298.15-1/(TJ+273.15)))+5.60178e-07*exp(0.0460714*(TJ-25)))*pow(1+max(V(K,A),0),0.202345)*exp(0.0570375*max(V(K,A),0))-2.14058e-06*exp(((TJ+273.15)/298.15-1)*0.713188/(1.0331*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.26945))*(1-exp(-max(V(K,A),0)/(8.90259e-05*(TJ+273.15))))
+.ends RB080LAM-30
+
+* RB081LAM-20: Schottky diode, ROHM
+* Fitted to 2 table values and 9 curves of its datasheet (curves: median 4 %, worst 12 % RMS)
+.subckt RB081LAM-20 A K params: TJ=25
+Db A K RB081LAM_20_d
+.model RB081LAM_20_d D(IS={6.67186e-05*exp(((TJ+273.15)/298.15-1)*0.836334/(1.0619*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-6.57747)} N={1.0619*(TJ+273.15)/300.15} RS={0.0140057*(1+0.00552566*(TJ-25))} CJO=1.40602e-09 VJ=0.0967379 M=0.484403 TT=0)
+Blk K A I=((1.4563e-06*exp(4748.2*(1/298.15-1/(TJ+273.15)))+5.37162e-05*exp(0.0684513*(TJ-25)))*pow(1+max(V(K,A),0),0.279301)*exp(0.0428506*max(V(K,A),0))-6.67186e-05*exp(((TJ+273.15)/298.15-1)*0.836334/(1.0619*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-6.57747))*(1-exp(-max(V(K,A),0)/(9.15072e-05*(TJ+273.15))))
+.ends RB081LAM-20
+
+* RB085BGE-30: Schottky diode, ROHM
+* Fitted to 3 table values and 6 curves of its datasheet (curves: median 2 %, worst 8 % RMS)
+.subckt RB085BGE-30 A K params: TJ=25
+Db A K RB085BGE_30_d
+.model RB085BGE_30_d D(IS={2.87566e-06*exp(((TJ+273.15)/298.15-1)*0.638148/(1.03537*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.21781)} N={1.03537*(TJ+273.15)/300.15} RS={0.00994038*(1+0.00387177*(TJ-25))} CJO=2.20668e-09 VJ=0.26255 M=0.528433 TT=0)
+Blk K A I=(0.0003-2.87566e-06*exp(((TJ+273.15)/298.15-1)*0.638148/(1.03537*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.21781))*(1-exp(-max(V(K,A),0)/(8.92214e-05*(TJ+273.15))))
+.ends RB085BGE-30
+
+* RB085BGE-40: Schottky diode, ROHM
+* Fitted to 3 table values and 1 curves of its datasheet (curves: median 1 %, worst 1 % RMS)
+.subckt RB085BGE-40 A K params: TJ=25
+Db A K RB085BGE_40_d
+.model RB085BGE_40_d D(IS=2.52373e-09 N=0.993337 CJO=1.34839e-09 VJ=0.18935 M=0.507461 TT=0)
+Blk K A I=(0.0002-2.52373e-09)*(1-exp(-max(V(K,A),0)/(8.61733e-05*298.15)))
+.ends RB085BGE-40
+
+* RB088BGE150: Schottky diode, ROHM
+* Fitted to 3 table values and 6 curves of its datasheet (curves: median 31 %, worst 44 % RMS)
+.subckt RB088BGE150 A K params: TJ=25
+Db A K RB088BGE150_d
+.model RB088BGE150_d D(IS={1.54714e-05*exp(((TJ+273.15)/298.15-1)*0.44965/(2.20858*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,9.05558)} N={2.20858*(TJ+273.15)/300.15} RS={0.00923185*(1+-0.00336009*(TJ-25))} CJO=6.1676e-10 VJ=0.241484 M=0.479917 TT=0)
+Blk K A I=(1.5e-05-1.54714e-05*exp(((TJ+273.15)/298.15-1)*0.44965/(2.20858*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,9.05558))*(1-exp(-max(V(K,A),0)/(0.000190321*(TJ+273.15))))
+.ends RB088BGE150
+
+* RB088LAM-30: Schottky diode, ROHM
+* Fitted to 2 table values and 2 curves of its datasheet (curves: median 15 %, worst 30 % RMS)
+.subckt RB088LAM-30 A K params: TJ=25
+Db A K RB088LAM_30_d
+.model RB088LAM_30_d D(IS={0.00134336*exp(((TJ+273.15)/298.15-1)*0.843464/(2.72717*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.10004)} N={2.72717*(TJ+273.15)/300.15} RS={0.00616161*(1+0.00192563*(TJ-25))} CJO=8.2297e-10 VJ=0.26724 M=0.474968 TT=0)
+Blk K A I=(2.50002e-06-0.00134336*exp(((TJ+273.15)/298.15-1)*0.843464/(2.72717*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.10004))*(1-exp(-max(V(K,A),0)/(0.000235009*(TJ+273.15))))
+.ends RB088LAM-30
+
+* RB088LAM-40: Schottky diode, ROHM
+* Fitted to 2 table values and 6 curves of its datasheet (curves: median 13 %, worst 16 % RMS)
+.subckt RB088LAM-40 A K params: TJ=25
+Db A K RB088LAM_40_d
+.model RB088LAM_40_d D(IS={1.76588e-07*exp(((TJ+273.15)/298.15-1)*0.774997/(1.22539*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.39685)} N={1.22539*(TJ+273.15)/300.15} RS={0.012954*(1+0.000536467*(TJ-25))} CJO=1.3477e-09 VJ=0.139421 M=0.487837 TT=0)
+Blk K A I=(3.6e-06-1.76588e-07*exp(((TJ+273.15)/298.15-1)*0.774997/(1.22539*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.39685))*(1-exp(-max(V(K,A),0)/(0.000105596*(TJ+273.15))))
+.ends RB088LAM-40
+
+* RB088LAM-60: Schottky diode, ROHM
+* Fitted to 2 table values and 11 curves of its datasheet (curves: median 15 %, worst 25 % RMS)
+.subckt RB088LAM-60 A K params: TJ=25
+Db A K RB088LAM_60_d
+.model RB088LAM_60_d D(IS={5.36804e-07*exp(((TJ+273.15)/298.15-1)*0.783251/(1.42147*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.07127)} N={1.42147*(TJ+273.15)/300.15} RS={0.0110567*(1+-0.000637498*(TJ-25))} CJO=1.04444e-09 VJ=0.184598 M=0.49248 TT=0)
+Blk K A I=((7.99856e-09*exp(9895.98*(1/298.15-1/(TJ+273.15)))+5.00821e-09*exp(0.0737241*(TJ-25)))*pow(1+max(V(K,A),0),0.185068)*exp(0.0231829*max(V(K,A),0))-5.36804e-07*exp(((TJ+273.15)/298.15-1)*0.783251/(1.42147*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.07127))*(1-exp(-max(V(K,A),0)/(0.000122492*(TJ+273.15))))
+.ends RB088LAM-60
+
+* RB088LAM100: Schottky diode, ROHM
+* Fitted to 2 table values and 11 curves of its datasheet (curves: median 8 %, worst 32 % RMS)
+.subckt RB088LAM100 A K params: TJ=25
+Bhi A dh I=0.280907*(sinh(max(min(V(A,dh)/(0.0258649*1.25207*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.25207*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.25207*(TJ+273.15)/300.15),10),-10)))
+Db dh K RB088LAM100_d
+.model RB088LAM100_d D(IS={6.39747e-08*exp(((TJ+273.15)/298.15-1)*0.708084/(1.25207*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,7.04508)} N={1.25207*(TJ+273.15)/300.15} RS={0.00849455*(1+-0.00236938*(TJ-25))} CJO=5.86146e-10 VJ=0.209523 M=0.497111 TT=0)
+Blk K A I=((5.49839e-09*exp(9839.4*(1/298.15-1/(TJ+273.15)))+5.80763e-09*exp(0.0725981*(TJ-25)))*pow(1+max(V(K,A),0),0.233268)*exp(0.00704699*max(V(K,A),0))-6.39747e-08*exp(((TJ+273.15)/298.15-1)*0.708084/(1.25207*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,7.04508))*(1-exp(-max(V(K,A),0)/(0.000107895*(TJ+273.15))))
+.ends RB088LAM100
+
+* RB088LAM150: Schottky diode, ROHM
+* Fitted to 2 table values and 6 curves of its datasheet (curves: median 24 %, worst 53 % RMS)
+.subckt RB088LAM150 A K params: TJ=25
+Db A K RB088LAM150_d
+.model RB088LAM150_d D(IS={7.05005e-06*exp(((TJ+273.15)/298.15-1)*0.576026/(1.99277*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,6.44015)} N={1.99277*(TJ+273.15)/300.15} RS={0.0150766*(1+-0.00367769*(TJ-25))} CJO=4.32164e-10 VJ=0.212755 M=0.483454 TT=0)
+Blk K A I=(3e-06-7.05005e-06*exp(((TJ+273.15)/298.15-1)*0.576026/(1.99277*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,6.44015))*(1-exp(-max(V(K,A),0)/(0.000171723*(TJ+273.15))))
+.ends RB088LAM150
+
+* RB088NS-30: Schottky diode, ROHM
+* Fitted to 3 table values and 6 curves of its datasheet (curves: median 3 %, worst 5 % RMS)
+.subckt RB088NS-30 A K params: TJ=25
+Db A K RB088NS_30_d
+.model RB088NS_30_d D(IS={1.90888e-08*exp(((TJ+273.15)/298.15-1)*0.815888/(1.05694*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.80746)} N={1.05694*(TJ+273.15)/300.15} RS={0.0166561*(1+0.00313126*(TJ-25))} CJO=1.05623e-09 VJ=0.173453 M=0.460308 TT=0)
+Blk K A I=(3e-06-1.90888e-08*exp(((TJ+273.15)/298.15-1)*0.815888/(1.05694*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,1.80746))*(1-exp(-max(V(K,A),0)/(9.10802e-05*(TJ+273.15))))
+.ends RB088NS-30
+
+* RB088NS-40: Schottky diode, ROHM
+* Fitted to 3 table values and 11 curves of its datasheet (curves: median 11 %, worst 32 % RMS)
+.subckt RB088NS-40 A K params: TJ=25
+Db A K RB088NS_40_d
+.model RB088NS_40_d D(IS={7.4732e-08*exp(((TJ+273.15)/298.15-1)*0.748762/(1.17925*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.40399)} N={1.17925*(TJ+273.15)/300.15} RS={0.0215753*(1+0.00143441*(TJ-25))} CJO=8.62027e-10 VJ=0.193068 M=0.469648 TT=0)
+Blk K A I=((1.07245e-08*exp(9612.32*(1/298.15-1/(TJ+273.15)))+4.70077e-09*exp(0.064825*(TJ-25)))*pow(1+max(V(K,A),0),0.169302)*exp(0.0378194*max(V(K,A),0))-7.4732e-08*exp(((TJ+273.15)/298.15-1)*0.748762/(1.17925*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.40399))*(1-exp(-max(V(K,A),0)/(0.00010162*(TJ+273.15))))
+.ends RB088NS-40
+
+* RB088NS-60: Schottky diode, ROHM
+* Fitted to 3 table values and 6 curves of its datasheet (curves: median 15 %, worst 17 % RMS)
+.subckt RB088NS-60 A K params: TJ=25
+Db A K RB088NS_60_d
+.model RB088NS_60_d D(IS={2.09781e-07*exp(((TJ+273.15)/298.15-1)*0.755544/(1.30976*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.13289)} N={1.30976*(TJ+273.15)/300.15} RS={0.0236036*(1+-1.83216e-05*(TJ-25))} CJO=8.5297e-10 VJ=0.0994842 M=0.451835 TT=0)
+Blk K A I=(3e-06-2.09781e-07*exp(((TJ+273.15)/298.15-1)*0.755544/(1.30976*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.13289))*(1-exp(-max(V(K,A),0)/(0.000112867*(TJ+273.15))))
+.ends RB088NS-60
+
+* RB088NS100: Schottky diode, ROHM
+* Fitted to 4 table values and 11 curves of its datasheet (curves: median 15 %, worst 36 % RMS)
+.subckt RB088NS100 A K params: TJ=25
+Db A K RB088NS100_d
+.model RB088NS100_d D(IS={3.45159e-06*exp(((TJ+273.15)/298.15-1)*0.721606/(1.68519*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.63232)} N={1.68519*(TJ+273.15)/300.15} RS={0.0145796*(1+-0.00247446*(TJ-25))} CJO=8.52102e-10 VJ=0.249687 M=0.491701 TT=0)
+Blk K A I=((1.38522e-08*exp(9798.36*(1/298.15-1/(TJ+273.15)))+1.94312e-09*exp(0.0519595*(TJ-25)))*pow(1+max(V(K,A),0),0.212661)*exp(0.0102847*max(V(K,A),0))-3.45159e-06*exp(((TJ+273.15)/298.15-1)*0.721606/(1.68519*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.63232))*(1-exp(-max(V(K,A),0)/(0.000145219*(TJ+273.15))))
+.ends RB088NS100
+
+* RB088NS150: Schottky diode, ROHM
+* Fitted to 4 table values and 11 curves of its datasheet (curves: median 24 %, worst 40 % RMS)
+.subckt RB088NS150 A K params: TJ=25
+Db A K RB088NS150_d
+.model RB088NS150_d D(IS={1.89083e-05*exp(((TJ+273.15)/298.15-1)*0.443162/(2.23835*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,8.93517)} N={2.23835*(TJ+273.15)/300.15} RS={0.00919987*(1+-0.00365205*(TJ-25))} CJO=6.1676e-10 VJ=0.241484 M=0.479917 TT=0)
+Blk K A I=((6.36291e-09*exp(9961.57*(1/298.15-1/(TJ+273.15)))+1.76055e-09*exp(0.0614622*(TJ-25)))*pow(1+max(V(K,A),0),0.0951644)*exp(0.013228*max(V(K,A),0))-1.89083e-05*exp(((TJ+273.15)/298.15-1)*0.443162/(2.23835*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,8.93517))*(1-exp(-max(V(K,A),0)/(0.000192886*(TJ+273.15))))
+.ends RB088NS150
+
+* RB095BGE-30: Schottky diode, ROHM
+* Fitted to 3 table values and 6 curves of its datasheet (curves: median 3 %, worst 7 % RMS)
+.subckt RB095BGE-30 A K params: TJ=25
+Db A K RB095BGE_30_d
+.model RB095BGE_30_d D(IS={2.91976e-06*exp(((TJ+273.15)/298.15-1)*0.633839/(1.03676*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.35626)} N={1.03676*(TJ+273.15)/300.15} RS={0.00991625*(1+0.00386078*(TJ-25))} CJO=2.18961e-09 VJ=0.261582 M=0.525916 TT=0)
+Blk K A I=(0.0002-2.91976e-06*exp(((TJ+273.15)/298.15-1)*0.633839/(1.03676*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.35626))*(1-exp(-max(V(K,A),0)/(8.93413e-05*(TJ+273.15))))
+.ends RB095BGE-30
+
+* RB095BGE-40: Schottky diode, ROHM
+* Fitted to 3 table values and 11 curves of its datasheet (curves: median 10 %, worst 28 % RMS)
+.subckt RB095BGE-40 A K params: TJ=25
+Bhi A dh I=0.972755*(sinh(max(min(V(A,dh)/(0.0258649*1.03474*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.03474*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.03474*(TJ+273.15)/300.15),10),-10)))
+Db dh K RB095BGE_40_d
+.model RB095BGE_40_d D(IS={1.56722e-06*exp(((TJ+273.15)/298.15-1)*0.903489/(1.03474*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-5.58285)} N={1.03474*(TJ+273.15)/300.15} RS={0.0129982*(1+0.00295957*(TJ-25))} CJO=1.20558e-09 VJ=0.0962132 M=0.47848 TT=0)
+Blk K A I=((9.15029e-07*exp(8550.29*(1/298.15-1/(TJ+273.15)))+5.75592e-07*exp(0.0589535*(TJ-25)))*pow(1+max(V(K,A),0),0.178505)*exp(0.0340238*max(V(K,A),0))-1.56722e-06*exp(((TJ+273.15)/298.15-1)*0.903489/(1.03474*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-5.58285))*(1-exp(-max(V(K,A),0)/(8.91669e-05*(TJ+273.15))))
+.ends RB095BGE-40
+
+* RB095BGE-60: Schottky diode, ROHM
+* Fitted to 3 table values and 11 curves of its datasheet (curves: median 15 %, worst 29 % RMS)
+.subckt RB095BGE-60 A K params: TJ=25
+Bhi A dh I=0.965333*(sinh(max(min(V(A,dh)/(0.0258649*1.30165*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.30165*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.30165*(TJ+273.15)/300.15),10),-10)))
+Db dh K RB095BGE_60_d
+.model RB095BGE_60_d D(IS={1.23395e-05*exp(((TJ+273.15)/298.15-1)*0.438007/(1.30165*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,7.721)} N={1.30165*(TJ+273.15)/300.15} RS={0.0120128*(1+0.00239568*(TJ-25))} CJO=1.12535e-09 VJ=0.0677725 M=0.464675 TT=0)
+Blk K A I=((8.65441e-07*exp(8479.93*(1/298.15-1/(TJ+273.15)))+6.1737e-07*exp(0.0594462*(TJ-25)))*pow(1+max(V(K,A),0),0.129143)*exp(0.0288519*max(V(K,A),0))-1.23395e-05*exp(((TJ+273.15)/298.15-1)*0.438007/(1.30165*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,7.721))*(1-exp(-max(V(K,A),0)/(0.000112168*(TJ+273.15))))
+.ends RB095BGE-60
+
+* RB095BGE-90: Schottky diode, ROHM
+* Fitted to 3 table values and 6 curves of its datasheet (curves: median 18 %, worst 91 % RMS)
+.subckt RB095BGE-90 A K params: TJ=25
+Db A K RB095BGE_90_d
+.model RB095BGE_90_d D(IS=6.30221e-13 N=0.993337 CJO=6.9631e-10 VJ=0.0672312 M=0.458043 TT=0)
+Blk K A I=((7.96543e-07*exp(8823.36*(1/298.15-1/(TJ+273.15)))+1.65411e-07*exp(0.0448672*(TJ-25)))*pow(1+max(V(K,A),0),0.0790886)*exp(0.0187725*max(V(K,A),0))-6.30221e-13)*(1-exp(-max(V(K,A),0)/(8.61733e-05*298.15)))
+.ends RB095BGE-90
+
+* RB098BGE-30: Schottky diode, ROHM
+* Fitted to 3 table values and 11 curves of its datasheet (curves: median 8 %, worst 27 % RMS)
+.subckt RB098BGE-30 A K params: TJ=25
+Db A K RB098BGE_30_d
+.model RB098BGE_30_d D(IS={2.21263e-08*exp(((TJ+273.15)/298.15-1)*0.703063/(1.1367*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.98717)} N={1.1367*(TJ+273.15)/300.15} RS={0.0207925*(1+0.00119295*(TJ-25))} CJO=6.42062e-10 VJ=0.168432 M=0.452558 TT=0)
+Blk K A I=((4.20375e-09*exp(9576.68*(1/298.15-1/(TJ+273.15)))+4.48824e-09*exp(0.0709121*(TJ-25)))*pow(1+max(V(K,A),0),0.105274)*exp(0.0548595*max(V(K,A),0))-2.21263e-08*exp(((TJ+273.15)/298.15-1)*0.703063/(1.1367*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.98717))*(1-exp(-max(V(K,A),0)/(9.79529e-05*(TJ+273.15))))
+.ends RB098BGE-30
+
+* RB098BGE-40: Schottky diode, ROHM
+* Fitted to 3 table values and 11 curves of its datasheet (curves: median 16 %, worst 28 % RMS)
+.subckt RB098BGE-40 A K params: TJ=25
+Db A K RB098BGE_40_d
+.model RB098BGE_40_d D(IS={1.5523e-07*exp(((TJ+273.15)/298.15-1)*0.736253/(1.3127*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.70364)} N={1.3127*(TJ+273.15)/300.15} RS={0.0245776*(1+0.000357355*(TJ-25))} CJO=5.32314e-10 VJ=0.188585 M=0.464264 TT=0)
+Blk K A I=((6.24197e-09*exp(9687.4*(1/298.15-1/(TJ+273.15)))+2.63763e-09*exp(0.0632475*(TJ-25)))*pow(1+max(V(K,A),0),0.140957)*exp(0.0393077*max(V(K,A),0))-1.5523e-07*exp(((TJ+273.15)/298.15-1)*0.736253/(1.3127*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.70364))*(1-exp(-max(V(K,A),0)/(0.00011312*(TJ+273.15))))
+.ends RB098BGE-40
+
+* RB098BGE-60: Schottky diode, ROHM
+* Fitted to 3 table values and 2 curves of its datasheet (curves: median 16 %, worst 30 % RMS)
+.subckt RB098BGE-60 A K params: TJ=25
+Db A K RB098BGE_60_d
+.model RB098BGE_60_d D(IS={0.0284839*exp(((TJ+273.15)/298.15-1)*3.00131/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3)} N={1*(TJ+273.15)/300.15} RS={0.0364967*(1+0.011467*(TJ-25))} CJO=4.45345e-10 VJ=0.158413 M=0.459004 TT=0)
+Blk K A I=(1.5e-06-0.0284839*exp(((TJ+273.15)/298.15-1)*3.00131/(1*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3))*(1-exp(-max(V(K,A),0)/(8.61733e-05*(TJ+273.15))))
+.ends RB098BGE-60
+
+* RB160LAM-40: Schottky diode, ROHM
+* Fitted to 3 table values and 11 curves of its datasheet (curves: median 11 %, worst 27 % RMS)
+.subckt RB160LAM-40 A K params: TJ=25
+Bhi A dh I=0.42096*(sinh(max(min(V(A,dh)/(0.0258649*1.03863*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.03863*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.03863*(TJ+273.15)/300.15),10),-10)))
+Db dh K RB160LAM_40_d
+.model RB160LAM_40_d D(IS={6.63988e-07*exp(((TJ+273.15)/298.15-1)*0.747005/(1.03863*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-0.0964168)} N={1.03863*(TJ+273.15)/300.15} RS={0.0222483*(1+0.00215974*(TJ-25))} CJO=6.96084e-10 VJ=0.0626302 M=0.48707 TT=0)
+Blk K A I=((6.65042e-07*exp(8162.83*(1/298.15-1/(TJ+273.15)))+1.0273e-08*exp(3.04273e-05*(TJ-25)))*pow(1+max(V(K,A),0),0.18219)*exp(0.039354*max(V(K,A),0))-6.63988e-07*exp(((TJ+273.15)/298.15-1)*0.747005/(1.03863*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-0.0964168))*(1-exp(-max(V(K,A),0)/(8.95018e-05*(TJ+273.15))))
+.ends RB160LAM-40
+
+* RB160LAM-90: Schottky diode, ROHM
+* Fitted to 2 table values and 1 curves of its datasheet (curves: median 2 %, worst 2 % RMS)
+.subckt RB160LAM-90 A K params: TJ=25
+Db A K RB160LAM_90_d
+.model RB160LAM_90_d D(IS=4.57553e-13 N=0.993337 CJO=3.81429e-10 VJ=0.05 M=0.481436 TT=0)
+Blk K A I=(0.0001-4.57553e-13)*(1-exp(-max(V(K,A),0)/(8.61733e-05*298.15)))
+.ends RB160LAM-90
+
+* RB160MM-30: Schottky diode, ROHM
+* Fitted to 4 table values and 9 curves of its datasheet (curves: median 10 %, worst 20 % RMS)
+.subckt RB160MM-30 A K params: TJ=25
+Bhi A dh I=0.903985*(sinh(max(min(V(A,dh)/(0.0258649*1.02589*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.02589*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.02589*(TJ+273.15)/300.15),10),-10)))
+Db dh K RB160MM_30_d
+.model RB160MM_30_d D(IS={4.828e-07*exp(((TJ+273.15)/298.15-1)*0.381946/(1.02589*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,12.7867)} N={1.02589*(TJ+273.15)/300.15} RS={0.0209971*(1+0.00224248*(TJ-25))} CJO=6.30736e-10 VJ=0.0996042 M=0.478731 TT=0)
+Blk K A I=((7.18156e-07*exp(8061.53*(1/298.15-1/(TJ+273.15)))+1.32983e-07*exp(0.0402591*(TJ-25)))*pow(1+max(V(K,A),0),0.088865)*exp(0.0681991*max(V(K,A),0))-4.828e-07*exp(((TJ+273.15)/298.15-1)*0.381946/(1.02589*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,12.7867))*(1-exp(-max(V(K,A),0)/(8.84047e-05*(TJ+273.15))))
+.ends RB160MM-30
+
+* RB160MM-40: Schottky diode, ROHM
+* Fitted to 2 table values and 11 curves of its datasheet (curves: median 17 %, worst 41 % RMS)
+.subckt RB160MM-40 A K params: TJ=25
+Db A K RB160MM_40_d
+.model RB160MM_40_d D(IS={2.76288e-06*exp(((TJ+273.15)/298.15-1)*0.349217/(1.26636*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,11.9744)} N={1.26636*(TJ+273.15)/300.15} RS={0.0378219*(1+0.00365374*(TJ-25))} CJO=6.96084e-10 VJ=0.0626302 M=0.48707 TT=0)
+Blk K A I=((4.82693e-07*exp(8443.82*(1/298.15-1/(TJ+273.15)))+1.00773e-08*exp(0*(TJ-25)))*pow(1+max(V(K,A),0),0.360222)*exp(0.0196673*max(V(K,A),0))-2.76288e-06*exp(((TJ+273.15)/298.15-1)*0.349217/(1.26636*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,11.9744))*(1-exp(-max(V(K,A),0)/(0.000109127*(TJ+273.15))))
+.ends RB160MM-40
+
+* RB160MM-50: Schottky diode, ROHM
+* Fitted to 2 table values and 11 curves of its datasheet (curves: median 17 %, worst 30 % RMS)
+.subckt RB160MM-50 A K params: TJ=25
+Bhi A dh I=0.446041*(sinh(max(min(V(A,dh)/(0.0258649*1.06331*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.06331*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.06331*(TJ+273.15)/300.15),10),-10)))
+Db dh K RB160MM_50_d
+.model RB160MM_50_d D(IS={9.35533e-07*exp(((TJ+273.15)/298.15-1)*0.898451/(1.06331*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-6.02068)} N={1.06331*(TJ+273.15)/300.15} RS={0.0293677*(1+-0.000807722*(TJ-25))} CJO=5.91471e-10 VJ=0.0895722 M=0.488383 TT=0)
+Blk K A I=((4.47343e-07*exp(8612.36*(1/298.15-1/(TJ+273.15)))+2.2514e-07*exp(0.0552975*(TJ-25)))*pow(1+max(V(K,A),0),0.135285)*exp(0.0377326*max(V(K,A),0))-9.35533e-07*exp(((TJ+273.15)/298.15-1)*0.898451/(1.06331*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-6.02068))*(1-exp(-max(V(K,A),0)/(9.1629e-05*(TJ+273.15))))
+.ends RB160MM-50
+
+* RB160MM-60: Schottky diode, ROHM
+* Fitted to 2 table values and 11 curves of its datasheet (curves: median 20 %, worst 45 % RMS)
+.subckt RB160MM-60 A K params: TJ=25
+Db A K RB160MM_60_d
+.model RB160MM_60_d D(IS={1.03897e-06*exp(((TJ+273.15)/298.15-1)*0.409375/(1.18921*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,10.137)} N={1.18921*(TJ+273.15)/300.15} RS={0.0661594*(1+-0.000165212*(TJ-25))} CJO=5.84748e-10 VJ=0.05 M=0.479115 TT=0)
+Blk K A I=((2.95314e-07*exp(8256.92*(1/298.15-1/(TJ+273.15)))+3.36315e-07*exp(0.0653719*(TJ-25)))*pow(1+max(V(K,A),0),0.0528747)*exp(0.0362549*max(V(K,A),0))-1.03897e-06*exp(((TJ+273.15)/298.15-1)*0.409375/(1.18921*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,10.137))*(1-exp(-max(V(K,A),0)/(0.000102478*(TJ+273.15))))
+.ends RB160MM-60
+
+* RB160MM-90: Schottky diode, ROHM
+* Fitted to 2 table values and 11 curves of its datasheet (curves: median 15 %, worst 30 % RMS)
+.subckt RB160MM-90 A K params: TJ=25
+Bhi A dh I=0.142847*(sinh(max(min(V(A,dh)/(0.0258649*1.52976*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.52976*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.52976*(TJ+273.15)/300.15),10),-10)))
+Db dh K RB160MM_90_d
+.model RB160MM_90_d D(IS={1.1851e-05*exp(((TJ+273.15)/298.15-1)*0.169/(1.52976*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,13.074)} N={1.52976*(TJ+273.15)/300.15} RS={0.036687*(1+-0.004*(TJ-25))} CJO=3.81429e-10 VJ=0.05 M=0.481436 TT=0)
+Blk K A I=((2.81894e-07*exp(8764.2*(1/298.15-1/(TJ+273.15)))+1.8882e-07*exp(0.062583*(TJ-25)))*pow(1+max(V(K,A),0),0.147896)*exp(0.013264*max(V(K,A),0))-1.1851e-05*exp(((TJ+273.15)/298.15-1)*0.169/(1.52976*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,13.074))*(1-exp(-max(V(K,A),0)/(0.000131824*(TJ+273.15))))
+.ends RB160MM-90
+
+* RB161MM-20: Schottky diode, ROHM
+* Fitted to 3 table values and 9 curves of its datasheet (curves: median 10 %, worst 29 % RMS)
+.subckt RB161MM-20 A K params: TJ=25
+Db A K RB161MM_20_d
+.model RB161MM_20_d D(IS={7.26304e-05*exp(((TJ+273.15)/298.15-1)*0.272267/(1.15461*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,10.3462)} N={1.15461*(TJ+273.15)/300.15} RS={0.0300155*(1+0.00520196*(TJ-25))} CJO=3.3242e-10 VJ=0.554204 M=0.527353 TT=0)
+Blk K A I=((5.51379e-07*exp(9579.03*(1/298.15-1/(TJ+273.15)))+5.05123e-05*exp(0.0591147*(TJ-25)))*pow(1+max(V(K,A),0),0.328054)*exp(0.0352507*max(V(K,A),0))-7.26304e-05*exp(((TJ+273.15)/298.15-1)*0.272267/(1.15461*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,10.3462))*(1-exp(-max(V(K,A),0)/(9.94966e-05*(TJ+273.15))))
+.ends RB161MM-20
+
+* RB161QS-40: Schottky diode, ROHM
+* Fitted to 2 table values and 5 curves of its datasheet (curves: median 19 %, worst 22 % RMS)
+.subckt RB161QS-40 A K params: TJ=25
+Db A K RB161QS_40_d
+.model RB161QS_40_d D(IS=7.20937e-11 N=0.993337 TT=0)
+Blk K A I=((3.23244e-06*exp(7018.92*(1/298.15-1/(TJ+273.15)))+5.14698e-06*exp(0.0529884*(TJ-25)))*exp(0.080279*max(V(K,A),0))-7.20937e-11)*(1-exp(-max(V(K,A),0)/(8.61733e-05*298.15)))
+.ends RB161QS-40
+
+* RB162LAM-40: Schottky diode, ROHM
+* Fitted to 2 table values and 6 curves of its datasheet (curves: median 19 %, worst 41 % RMS)
+.subckt RB162LAM-40 A K params: TJ=25
+Db A K RB162LAM_40_d
+.model RB162LAM_40_d D(IS={1.43536e-06*exp(((TJ+273.15)/298.15-1)*0.746433/(1.18364*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-0.965599)} N={1.18364*(TJ+273.15)/300.15} RS={0.069442*(1+-0.000430122*(TJ-25))} CJO=3.83046e-10 VJ=0.0821502 M=0.472139 TT=0)
+Blk K A I=(0.0001-1.43536e-06*exp(((TJ+273.15)/298.15-1)*0.746433/(1.18364*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-0.965599))*(1-exp(-max(V(K,A),0)/(0.000101998*(TJ+273.15))))
+.ends RB162LAM-40
+
+* RB162LAM-60: Schottky diode, ROHM
+* Fitted to 2 table values and 11 curves of its datasheet (curves: median 15 %, worst 45 % RMS)
+.subckt RB162LAM-60 A K params: TJ=25
+Bhi A dh I=0.31479*(sinh(max(min(V(A,dh)/(0.0258649*1.36372*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.36372*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.36372*(TJ+273.15)/300.15),10),-10)))
+Db dh K RB162LAM_60_d
+.model RB162LAM_60_d D(IS={5.21364e-06*exp(((TJ+273.15)/298.15-1)*0.257665/(1.36372*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,11.5641)} N={1.36372*(TJ+273.15)/300.15} RS={0.033188*(1+0.000872143*(TJ-25))} CJO=3.92679e-10 VJ=0.05 M=0.468043 TT=0)
+Blk K A I=((2.35354e-07*exp(8328.72*(1/298.15-1/(TJ+273.15)))+2.34241e-07*exp(0.0598577*(TJ-25)))*pow(1+max(V(K,A),0),0.109499)*exp(0.031028*max(V(K,A),0))-5.21364e-06*exp(((TJ+273.15)/298.15-1)*0.257665/(1.36372*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,11.5641))*(1-exp(-max(V(K,A),0)/(0.000117517*(TJ+273.15))))
+.ends RB162LAM-60
+
+* RB162MM-30: Schottky diode, ROHM
+* Fitted to 2 table values and 11 curves of its datasheet (curves: median 10 %, worst 34 % RMS)
+.subckt RB162MM-30 A K params: TJ=25
+Db A K RB162MM_30_d
+.model RB162MM_30_d D(IS={5.74832e-07*exp(((TJ+273.15)/298.15-1)*0.508837/(1.05947*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,7.51922)} N={1.05947*(TJ+273.15)/300.15} RS={0.0472805*(1+0.00699271*(TJ-25))} CJO=3.77843e-10 VJ=0.13786 M=0.480525 TT=0)
+Blk K A I=((5.28171e-07*exp(6646.2*(1/298.15-1/(TJ+273.15)))+4.03791e-07*exp(0.0651381*(TJ-25)))*exp(0.078067*max(V(K,A),0))-5.74832e-07*exp(((TJ+273.15)/298.15-1)*0.508837/(1.05947*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,7.51922))*(1-exp(-max(V(K,A),0)/(9.12982e-05*(TJ+273.15))))
+.ends RB162MM-30
+
+* RB162MM-40: Schottky diode, ROHM
+* Fitted to 2 table values and 11 curves of its datasheet (curves: median 14 %, worst 25 % RMS)
+.subckt RB162MM-40 A K params: TJ=25
+Bhi A dh I=0.301026*(sinh(max(min(V(A,dh)/(0.0258649*1.08009*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.08009*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.08009*(TJ+273.15)/300.15),10),-10)))
+Db dh K RB162MM_40_d
+.model RB162MM_40_d D(IS={6.89824e-07*exp(((TJ+273.15)/298.15-1)*0.800184/(1.08009*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-2.05509)} N={1.08009*(TJ+273.15)/300.15} RS={0.0386083*(1+0.00341203*(TJ-25))} CJO=3.83046e-10 VJ=0.0821502 M=0.472139 TT=0)
+Blk K A I=((3.21964e-07*exp(8490.37*(1/298.15-1/(TJ+273.15)))+1.28426e-07*exp(0.0533494*(TJ-25)))*pow(1+max(V(K,A),0),0.183328)*exp(0.0371327*max(V(K,A),0))-6.89824e-07*exp(((TJ+273.15)/298.15-1)*0.800184/(1.08009*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-2.05509))*(1-exp(-max(V(K,A),0)/(9.3075e-05*(TJ+273.15))))
+.ends RB162MM-40
+
+* RB162MM-60: Schottky diode, ROHM
+* Fitted to 2 table values and 11 curves of its datasheet (curves: median 13 %, worst 27 % RMS)
+.subckt RB162MM-60 A K params: TJ=25
+Bhi A dh I=0.327378*(sinh(max(min(V(A,dh)/(0.0258649*1.40853*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.40853*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.40853*(TJ+273.15)/300.15),10),-10)))
+Db dh K RB162MM_60_d
+.model RB162MM_60_d D(IS={7.81162e-06*exp(((TJ+273.15)/298.15-1)*0.539881/(1.40853*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.96824)} N={1.40853*(TJ+273.15)/300.15} RS={0.0278135*(1+0.00015603*(TJ-25))} CJO=3.92679e-10 VJ=0.05 M=0.468043 TT=0)
+Blk K A I=((2.35891e-07*exp(8321.69*(1/298.15-1/(TJ+273.15)))+2.28656e-07*exp(0.0597216*(TJ-25)))*pow(1+max(V(K,A),0),0.11624)*exp(0.0307285*max(V(K,A),0))-7.81162e-06*exp(((TJ+273.15)/298.15-1)*0.539881/(1.40853*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.96824))*(1-exp(-max(V(K,A),0)/(0.000121378*(TJ+273.15))))
+.ends RB162MM-60
+
+* RB168LAM-30: Schottky diode, ROHM
+* Fitted to 2 table values and 10 curves of its datasheet (curves: median 6 %, worst 8 % RMS)
+.subckt RB168LAM-30 A K params: TJ=25
+Bhi A dh I=0.678169*(sinh(max(min(V(A,dh)/(0.0258649*1.06236*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.06236*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.06236*(TJ+273.15)/300.15),10),-10)))
+Db dh K RB168LAM_30_d
+.model RB168LAM_30_d D(IS={4.12861e-09*exp(((TJ+273.15)/298.15-1)*0.786903/(1.06236*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.9588)} N={1.06236*(TJ+273.15)/300.15} RS={0.022816*(1+-0.000508317*(TJ-25))} CJO=2.96333e-10 VJ=0.208923 M=0.470524 TT=0)
+Blk K A I=((3.28137e-09*exp(9359.64*(1/298.15-1/(TJ+273.15)))+1.3465e-09*exp(0.0635404*(TJ-25)))*pow(1+max(V(K,A),0),0.217638)*exp(0.0395894*max(V(K,A),0))-4.12861e-09*exp(((TJ+273.15)/298.15-1)*0.786903/(1.06236*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.9588))*(1-exp(-max(V(K,A),0)/(9.15471e-05*(TJ+273.15))))
+.ends RB168LAM-30
+
+* RB168LAM-40: Schottky diode, ROHM
+* Fitted to 2 table values and 1 curves of its datasheet (curves: median 1 %, worst 1 % RMS)
+.subckt RB168LAM-40 A K params: TJ=25
+Db A K RB168LAM_40_d
+.model RB168LAM_40_d D(IS=2.17061e-12 N=0.993337 CJO=2.91892e-10 VJ=0.118504 M=0.468612 TT=0)
+Blk K A I=(5e-07-2.17061e-12)*(1-exp(-max(V(K,A),0)/(8.61733e-05*298.15)))
+.ends RB168LAM-40
+
+* RB168LAM-60: Schottky diode, ROHM
+* Fitted to 2 table values and 11 curves of its datasheet (curves: median 14 %, worst 30 % RMS)
+.subckt RB168LAM-60 A K params: TJ=25
+Bhi A dh I=0.336661*(sinh(max(min(V(A,dh)/(0.0258649*1.17474*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.17474*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.17474*(TJ+273.15)/300.15),10),-10)))
+Db dh K RB168LAM_60_d
+.model RB168LAM_60_d D(IS={7.56809e-09*exp(((TJ+273.15)/298.15-1)*0.553565/(1.17474*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,12.533)} N={1.17474*(TJ+273.15)/300.15} RS={0.0186738*(1+-0.0025042*(TJ-25))} CJO=3.29922e-10 VJ=0.155363 M=0.474106 TT=0)
+Blk K A I=((1.35751e-09*exp(9454.11*(1/298.15-1/(TJ+273.15)))+3.10887e-09*exp(0.0686425*(TJ-25)))*pow(1+max(V(K,A),0),0.223558)*exp(0.0222947*max(V(K,A),0))-7.56809e-09*exp(((TJ+273.15)/298.15-1)*0.553565/(1.17474*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,12.533))*(1-exp(-max(V(K,A),0)/(0.000101231*(TJ+273.15))))
+.ends RB168LAM-60
+
+* RB168LAM100: Schottky diode, ROHM
+* Fitted to 2 table values and 11 curves of its datasheet (curves: median 9 %, worst 38 % RMS)
+.subckt RB168LAM100 A K params: TJ=25
+Bhi A dh I=0.113764*(sinh(max(min(V(A,dh)/(0.0258649*1.30023*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.30023*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.30023*(TJ+273.15)/300.15),10),-10)))
+Db dh K RB168LAM100_d
+.model RB168LAM100_d D(IS={3.486e-08*exp(((TJ+273.15)/298.15-1)*0.716136/(1.30023*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,6.62713)} N={1.30023*(TJ+273.15)/300.15} RS={0.016029*(1+-0.004*(TJ-25))} CJO=2.09535e-10 VJ=0.201255 M=0.485045 TT=0)
+Blk K A I=((2.05282e-09*exp(9906.57*(1/298.15-1/(TJ+273.15)))+2.17469e-09*exp(0.0713866*(TJ-25)))*pow(1+max(V(K,A),0),0.229605)*exp(0.00704843*max(V(K,A),0))-3.486e-08*exp(((TJ+273.15)/298.15-1)*0.716136/(1.30023*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,6.62713))*(1-exp(-max(V(K,A),0)/(0.000112045*(TJ+273.15))))
+.ends RB168LAM100
+
+* RB168LAM150: Schottky diode, ROHM
+* Fitted to 2 table values and 6 curves of its datasheet (curves: median 21 %, worst 51 % RMS)
+.subckt RB168LAM150 A K params: TJ=25
+Db A K RB168LAM150_d
+.model RB168LAM150_d D(IS=6.32494e-15 N=0.993337 CJO=1.33665e-10 VJ=0.220133 M=0.458755 TT=0)
+Blk K A I=((2.8555e-09*exp(9472.74*(1/298.15-1/(TJ+273.15)))+2.28563e-09*exp(0.0676631*(TJ-25)))*pow(1+max(V(K,A),0),0.164221)*exp(0.0109972*max(V(K,A),0))-6.32494e-15)*(1-exp(-max(V(K,A),0)/(8.61733e-05*298.15)))
+.ends RB168LAM150
+
+* RB168MM-30: Schottky diode, ROHM
+* Fitted to 2 table values and 1 curves of its datasheet (curves: median 1 %, worst 1 % RMS)
+.subckt RB168MM-30 A K params: TJ=25
+Db A K RB168MM_30_d
+.model RB168MM_30_d D(IS=2.17061e-12 N=0.993337 CJO=2.96333e-10 VJ=0.208923 M=0.470524 TT=0)
+Blk K A I=(6e-07-2.17061e-12)*(1-exp(-max(V(K,A),0)/(8.61733e-05*298.15)))
+.ends RB168MM-30
+
+* RB168MM-40: Schottky diode, ROHM
+* Fitted to 2 table values and 6 curves of its datasheet (curves: median 10 %, worst 16 % RMS)
+.subckt RB168MM-40 A K params: TJ=25
+Bhi A dh I=0.395765*(sinh(max(min(V(A,dh)/(0.0258649*1.14252*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.14252*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.14252*(TJ+273.15)/300.15),10),-10)))
+Db dh K RB168MM_40_d
+.model RB168MM_40_d D(IS={1.41231e-08*exp(((TJ+273.15)/298.15-1)*0.669039/(1.14252*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,7.17888)} N={1.14252*(TJ+273.15)/300.15} RS={0.0179428*(1+-0.0016013*(TJ-25))} CJO=3.96636e-10 VJ=0.172507 M=0.476231 TT=0)
+Blk K A I=(5e-08-1.41231e-08*exp(((TJ+273.15)/298.15-1)*0.669039/(1.14252*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,7.17888))*(1-exp(-max(V(K,A),0)/(9.84549e-05*(TJ+273.15))))
+.ends RB168MM-40
+
+* RB168MM-60: Schottky diode, ROHM
+* Fitted to 2 table values and 6 curves of its datasheet (curves: median 8 %, worst 20 % RMS)
+.subckt RB168MM-60 A K params: TJ=25
+Bhi A dh I=0.347637*(sinh(max(min(V(A,dh)/(0.0258649*1.19846*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.19846*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.19846*(TJ+273.15)/300.15),10),-10)))
+Db dh K RB168MM_60_d
+.model RB168MM_60_d D(IS={1.46219e-08*exp(((TJ+273.15)/298.15-1)*0.584773/(1.19846*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,9.81627)} N={1.19846*(TJ+273.15)/300.15} RS={0.0190018*(1+-0.00250409*(TJ-25))} CJO=3.15026e-10 VJ=0.162861 M=0.470453 TT=0)
+Blk K A I=(1e-07-1.46219e-08*exp(((TJ+273.15)/298.15-1)*0.584773/(1.19846*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,9.81627))*(1-exp(-max(V(K,A),0)/(0.000103275*(TJ+273.15))))
+.ends RB168MM-60
+
+* RB168MM100: Schottky diode, ROHM
+* Fitted to 2 table values and 11 curves of its datasheet (curves: median 10 %, worst 42 % RMS)
+.subckt RB168MM100 A K params: TJ=25
+Db A K RB168MM100_d
+.model RB168MM100_d D(IS={3.81529e-06*exp(((TJ+273.15)/298.15-1)*0.683619/(2.05482*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.88713)} N={2.05482*(TJ+273.15)/300.15} RS={0.0236852*(1+-0.00231812*(TJ-25))} CJO=2.09535e-10 VJ=0.201255 M=0.485045 TT=0)
+Blk K A I=((2.33907e-09*exp(9737.63*(1/298.15-1/(TJ+273.15)))+1.87682e-09*exp(0.0722811*(TJ-25)))*pow(1+max(V(K,A),0),0.167958)*exp(0.00858332*max(V(K,A),0))-3.81529e-06*exp(((TJ+273.15)/298.15-1)*0.683619/(2.05482*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,4.88713))*(1-exp(-max(V(K,A),0)/(0.000177071*(TJ+273.15))))
+.ends RB168MM100
+
+* RB168MM150: Schottky diode, ROHM
+* Fitted to 2 table values and 11 curves of its datasheet (curves: median 30 %, worst 48 % RMS)
+.subckt RB168MM150 A K params: TJ=25
+Bhi A dh I=2596.08*(sinh(max(min(V(A,dh)/(0.0258649*2.50823*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*2.50823*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*2.50823*(TJ+273.15)/300.15),10),-10)))
+Db dh K RB168MM150_d
+.model RB168MM150_d D(IS={1.23876e-05*exp(((TJ+273.15)/298.15-1)*0.471382/(2.50823*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,7.97375)} N={2.50823*(TJ+273.15)/300.15} RS={0.0176172*(1+-0.00354128*(TJ-25))} CJO=1.59098e-10 VJ=0.142505 M=0.45325 TT=0)
+Blk K A I=((5.17928e-09*exp(8771.53*(1/298.15-1/(TJ+273.15)))+3.21635e-09*exp(0.0709405*(TJ-25)))*exp(0.0169204*max(V(K,A),0))-1.23876e-05*exp(((TJ+273.15)/298.15-1)*0.471382/(2.50823*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,7.97375))*(1-exp(-max(V(K,A),0)/(0.000216142*(TJ+273.15))))
+.ends RB168MM150
+
+* RB218NS-30: Schottky diode, ROHM
+* Fitted to 4 table values and 11 curves of its datasheet (curves: median 9 %, worst 35 % RMS)
+.subckt RB218NS-30 A K params: TJ=25
+Db A K RB218NS_30_d
+.model RB218NS_30_d D(IS={2.73676e-08*exp(((TJ+273.15)/298.15-1)*0.886554/(1.07209*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,0.470014)} N={1.07209*(TJ+273.15)/300.15} RS={0.00748001*(1+0.00351438*(TJ-25))} CJO=1.90209e-09 VJ=0.248461 M=0.474494 TT=0)
+Blk K A I=((1.83429e-08*exp(9302.8*(1/298.15-1/(TJ+273.15)))+1.63068e-08*exp(0.0711177*(TJ-25)))*pow(1+max(V(K,A),0),0.191817)*exp(0.0507097*max(V(K,A),0))-2.73676e-08*exp(((TJ+273.15)/298.15-1)*0.886554/(1.07209*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,0.470014))*(1-exp(-max(V(K,A),0)/(9.23853e-05*(TJ+273.15))))
+.ends RB218NS-30
+
+* RB218NS-40: Schottky diode, ROHM
+* Fitted to 4 table values and 6 curves of its datasheet (curves: median 4 %, worst 9 % RMS)
+.subckt RB218NS-40 A K params: TJ=25
+Bhi A dh I=2.28097*(sinh(max(min(V(A,dh)/(0.0258649*1.04057*(TJ+273.15)/300.15),10),-10))+11013.2*(V(A,dh)/(0.0258649*1.04057*(TJ+273.15)/300.15)-max(min(V(A,dh)/(0.0258649*1.04057*(TJ+273.15)/300.15),10),-10)))
+Db dh K RB218NS_40_d
+.model RB218NS_40_d D(IS={2.22036e-08*exp(((TJ+273.15)/298.15-1)*0.785599/(1.04057*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.97642)} N={1.04057*(TJ+273.15)/300.15} RS={0.007627*(1+0.000676262*(TJ-25))} CJO=1.65368e-09 VJ=0.239646 M=0.487842 TT=0)
+Blk K A I=(5e-06-2.22036e-08*exp(((TJ+273.15)/298.15-1)*0.785599/(1.04057*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.97642))*(1-exp(-max(V(K,A),0)/(8.96692e-05*(TJ+273.15))))
+.ends RB218NS-40
+
+* RB218NS-60: Schottky diode, ROHM
+* Fitted to 4 table values and 11 curves of its datasheet (curves: median 14 %, worst 33 % RMS)
+.subckt RB218NS-60 A K params: TJ=25
+Db A K RB218NS_60_d
+.model RB218NS_60_d D(IS={2.85066e-07*exp(((TJ+273.15)/298.15-1)*0.785209/(1.28915*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.51108)} N={1.28915*(TJ+273.15)/300.15} RS={0.0117323*(1+-6.78566e-05*(TJ-25))} CJO=1.4754e-09 VJ=0.165798 M=0.473057 TT=0)
+Blk K A I=((1.18134e-08*exp(9841.46*(1/298.15-1/(TJ+273.15)))+7.44402e-09*exp(0.0700088*(TJ-25)))*pow(1+max(V(K,A),0),0.225262)*exp(0.0223909*max(V(K,A),0))-2.85066e-07*exp(((TJ+273.15)/298.15-1)*0.785209/(1.28915*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.51108))*(1-exp(-max(V(K,A),0)/(0.00011109*(TJ+273.15))))
+.ends RB218NS-60
+
+* RB218NS100: Schottky diode, ROHM
+* Fitted to 4 table values and 6 curves of its datasheet (curves: median 23 %, worst 42 % RMS)
+.subckt RB218NS100 A K params: TJ=25
+Db A K RB218NS100_d
+.model RB218NS100_d D(IS={5.35587e-06*exp(((TJ+273.15)/298.15-1)*0.57697/(1.71609*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,6.48206)} N={1.71609*(TJ+273.15)/300.15} RS={0.00894209*(1+-0.00178626*(TJ-25))} CJO=1.08777e-09 VJ=0.290019 M=0.499395 TT=0)
+Blk K A I=(7e-06-5.35587e-06*exp(((TJ+273.15)/298.15-1)*0.57697/(1.71609*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,6.48206))*(1-exp(-max(V(K,A),0)/(0.000147881*(TJ+273.15))))
+.ends RB218NS100
+
+* RB218NS150: Schottky diode, ROHM
+* Fitted to 4 table values and 6 curves of its datasheet (curves: median 16 %, worst 44 % RMS)
+.subckt RB218NS150 A K params: TJ=25
+Db A K RB218NS150_d
+.model RB218NS150_d D(IS={1.75357e-05*exp(((TJ+273.15)/298.15-1)*0.765314/(2.03019*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.47025)} N={2.03019*(TJ+273.15)/300.15} RS={0.00511471*(1+-0.00256988*(TJ-25))} CJO=9.6647e-10 VJ=0.291043 M=0.489831 TT=0)
+Blk K A I=(2e-05-1.75357e-05*exp(((TJ+273.15)/298.15-1)*0.765314/(2.03019*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.47025))*(1-exp(-max(V(K,A),0)/(0.000174948*(TJ+273.15))))
+.ends RB218NS150
+
+* RB225NS-40: Schottky diode, ROHM
+* Fitted to 3 table values and 11 curves of its datasheet (curves: median 15 %, worst 22 % RMS)
+.subckt RB225NS-40 A K params: TJ=25
+Db A K RB225NS_40_d
+.model RB225NS_40_d D(IS={4.41046e-06*exp(((TJ+273.15)/298.15-1)*0.786196/(1.01297*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-0.902489)} N={1.01297*(TJ+273.15)/300.15} RS={0.00920733*(1+0.00581341*(TJ-25))} CJO=3.39275e-09 VJ=0.275137 M=0.532465 TT=0)
+Blk K A I=((3.54376e-06*exp(8089.94*(1/298.15-1/(TJ+273.15)))+3.29525e-06*exp(0.0707782*(TJ-25)))*pow(1+max(V(K,A),0),0.0504078)*exp(0.0563153*max(V(K,A),0))-4.41046e-06*exp(((TJ+273.15)/298.15-1)*0.786196/(1.01297*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,-0.902489))*(1-exp(-max(V(K,A),0)/(8.72909e-05*(TJ+273.15))))
+.ends RB225NS-40
+
+* RB228NS-30: Schottky diode, ROHM
+* Fitted to 4 table values and 6 curves of its datasheet (curves: median 3 %, worst 6 % RMS)
+.subckt RB228NS-30 A K params: TJ=25
+Db A K RB228NS_30_d
+.model RB228NS_30_d D(IS={4.73553e-08*exp(((TJ+273.15)/298.15-1)*0.805508/(1.06071*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.23882)} N={1.06071*(TJ+273.15)/300.15} RS={0.0059781*(1+0.00373297*(TJ-25))} CJO=2.98578e-09 VJ=0.224809 M=0.48025 TT=0)
+Blk K A I=(1e-05-4.73553e-08*exp(((TJ+273.15)/298.15-1)*0.805508/(1.06071*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.23882))*(1-exp(-max(V(K,A),0)/(9.14051e-05*(TJ+273.15))))
+.ends RB228NS-30
+
+* RB228NS-40: Schottky diode, ROHM
+* Fitted to 4 table values and 11 curves of its datasheet (curves: median 8 %, worst 32 % RMS)
+.subckt RB228NS-40 A K params: TJ=25
+Db A K RB228NS_40_d
+.model RB228NS_40_d D(IS={1.04096e-07*exp(((TJ+273.15)/298.15-1)*0.779705/(1.10741*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.73915)} N={1.10741*(TJ+273.15)/300.15} RS={0.00857385*(1+0.00217324*(TJ-25))} CJO=2.79003e-09 VJ=0.178538 M=0.485165 TT=0)
+Blk K A I=((3.67895e-08*exp(9622.94*(1/298.15-1/(TJ+273.15)))+1.42952e-08*exp(0.0632238*(TJ-25)))*pow(1+max(V(K,A),0),0.147447)*exp(0.0384907*max(V(K,A),0))-1.04096e-07*exp(((TJ+273.15)/298.15-1)*0.779705/(1.10741*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,2.73915))*(1-exp(-max(V(K,A),0)/(9.54296e-05*(TJ+273.15))))
+.ends RB228NS-40
+
+* RB228NS-60: Schottky diode, ROHM
+* Fitted to 4 table values and 6 curves of its datasheet (curves: median 12 %, worst 14 % RMS)
+.subckt RB228NS-60 A K params: TJ=25
+Db A K RB228NS_60_d
+.model RB228NS_60_d D(IS={2.24971e-07*exp(((TJ+273.15)/298.15-1)*0.672521/(1.21448*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,5.95514)} N={1.21448*(TJ+273.15)/300.15} RS={0.00940684*(1+0.00151517*(TJ-25))} CJO=2.33701e-09 VJ=0.150123 M=0.477379 TT=0)
+Blk K A I=(1e-05-2.24971e-07*exp(((TJ+273.15)/298.15-1)*0.672521/(1.21448*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,5.95514))*(1-exp(-max(V(K,A),0)/(0.000104656*(TJ+273.15))))
+.ends RB228NS-60
+
+* RB228NS100: Schottky diode, ROHM
+* Fitted to 4 table values and 11 curves of its datasheet (curves: median 14 %, worst 36 % RMS)
+.subckt RB228NS100 A K params: TJ=25
+Db A K RB228NS100_d
+.model RB228NS100_d D(IS={3.49271e-06*exp(((TJ+273.15)/298.15-1)*0.712195/(1.6885*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.83185)} N={1.6885*(TJ+273.15)/300.15} RS={0.0144912*(1+-0.00249858*(TJ-25))} CJO=8.52102e-10 VJ=0.249687 M=0.491701 TT=0)
+Blk K A I=((1.32318e-08*exp(9849.49*(1/298.15-1/(TJ+273.15)))+1.75169e-09*exp(0.0496385*(TJ-25)))*pow(1+max(V(K,A),0),0.223342)*exp(0.00962892*max(V(K,A),0))-3.49271e-06*exp(((TJ+273.15)/298.15-1)*0.712195/(1.6885*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,3.83185))*(1-exp(-max(V(K,A),0)/(0.000145504*(TJ+273.15))))
+.ends RB228NS100
+
+* RB228NS150: Schottky diode, ROHM
+* Fitted to 4 table values and 11 curves of its datasheet (curves: median 22 %, worst 49 % RMS)
+.subckt RB228NS150 A K params: TJ=25
+Db A K RB228NS150_d
+.model RB228NS150_d D(IS={1.68636e-05*exp(((TJ+273.15)/298.15-1)*0.606659/(1.94801*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,6.06471)} N={1.94801*(TJ+273.15)/300.15} RS={0.00589614*(1+-0.00256719*(TJ-25))} CJO=1.29331e-09 VJ=0.268726 M=0.491431 TT=0)
+Blk K A I=((1.44492e-08*exp(9870.43*(1/298.15-1/(TJ+273.15)))+1.02234e-08*exp(0.0749622*(TJ-25)))*pow(1+max(V(K,A),0),0.14818)*exp(0.0121806*max(V(K,A),0))-1.68636e-05*exp(((TJ+273.15)/298.15-1)*0.606659/(1.94801*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,6.06471))*(1-exp(-max(V(K,A),0)/(0.000167866*(TJ+273.15))))
+.ends RB228NS150
+
+* RB238NS-30: Schottky diode, ROHM
+* Fitted to 4 table values and 6 curves of its datasheet (curves: median 2 %, worst 3 % RMS)
+.subckt RB238NS-30 A K params: TJ=25
+Db A K RB238NS_30_d
+.model RB238NS_30_d D(IS={4.38711e-08*exp(((TJ+273.15)/298.15-1)*0.70398/(1.04175*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,5.81216)} N={1.04175*(TJ+273.15)/300.15} RS={0.00473282*(1+0.00381419*(TJ-25))} CJO=4.08954e-09 VJ=0.192967 M=0.477855 TT=0)
+Blk K A I=(1.2e-05-4.38711e-08*exp(((TJ+273.15)/298.15-1)*0.70398/(1.04175*8.61733e-05*(TJ+273.15)))*pow((TJ+273.15)/298.15,5.81216))*(1-exp(-max(V(K,A),0)/(8.97708e-05*(TJ+273.15))))
+.ends RB238NS-30

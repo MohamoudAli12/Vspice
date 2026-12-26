@@ -569,6 +569,45 @@ needed_models :: proc(
 	return out[:], defs[:]
 }
 
+// A device's line whose model is one of Vspice's own subcircuits ("D9 a k 1N4148": its models of
+// real parts are subcircuits) as the call of it: "XD9 a k 1N4148". A node more than the
+// subcircuit has (a MOSFET's bulk, a transistor's substrate) is left out; an area or M= after the
+// model is the call's M=. Another line, or one whose model defined names, as it is.
+device_line_as_call :: proc(line: string, local: []Lib_Entry, user: string, defined: map[string]bool) -> string {
+	t := strings.trim_space(line)
+	if len(t) == 0 do return line
+	switch t[0] | 0x20 {
+	case 'd', 'q', 'j', 'm':
+	case: return line
+	}
+	f := strings.fields(replace_parens(t), context.temp_allocator)
+	keys, vals, words := card_params(f, 1)
+	for w, n in words {
+		if n < 2 || defined[lower(w)] do continue
+		e := model_lookup(w, local, user)
+		if e == nil || !e.subckt do continue
+		ours := e.origin == .Builtin || (e.origin == .Embedded && e.file == FROM_BUILTIN)
+		if !ours || (n != len(e.ports) && n != len(e.ports) + 1) do continue
+		m := ""
+		for k, i in keys do if k == "m" || k == "area" do m = vals[i]
+		if n + 1 < len(words) {
+			if _, num := parse_quantity(words[n + 1], ""); num do m = words[n + 1]
+		}
+		call := tcat("X", f[0], " ", strings.join(words[:len(e.ports)], " ", context.temp_allocator), " ", w)
+		return tcat(call, " M=", m) if len(m) > 0 else call
+	}
+	return line
+}
+
+// The lines of a card's text (a library's subcircuit) so.
+device_lines_as_calls :: proc(text: string, local: []Lib_Entry, user: string) -> string {
+	lines := split_lines(text)
+	defined := card_names(lines)
+	out := make([]string, len(lines), context.temp_allocator)
+	for l, i in lines do out[i] = device_line_as_call(l, local, user, defined)
+	return strings.join(out, "\n", context.temp_allocator)
+}
+
 // The names a card or directive uses: an X line's subcircuit (the word before PARAMS:), a
 // device's model (D, Q, J, M …: the last word that is not an area or OFF; PSpice's digital U
 // lines name two, a timing and an I/O model), an R, C or L's model (PSpice's "RD 10 1 Rmod

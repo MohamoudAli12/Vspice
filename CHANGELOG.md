@@ -57,6 +57,9 @@ are tagged by year and month, with a letter for each release in the month
   recovery, breakdown and self-heating; three example sheets
 - BJT (NPN, PNP) and JFET (N- and P-channel) models fitted to a datasheet, with self-heating; five
   example sheets
+- Models of about 1,900 real parts built in, fitted to their datasheets: MOSFETs, diodes, bipolar
+  transistors and JFETs from Toshiba, ROHM, Vishay, Alpha & Omega, onsemi, Wolfspeed and others.
+  They run on ngspice, Xyce and VACASK, and `TJ` on the part sets the junction temperature
 - RthJA in datasheet sheets: the self-heating model then ends at the ambient temperature (`TA`)
   instead of the case (`TC`)
 - *Temperature* part (*Sources*): sets the ambient or case temperature of a self-heating model in
@@ -104,6 +107,8 @@ are tagged by year and month, with a letter for each release in the month
 - Tidier menus: Place holds only what goes on the schematic, importing is all
   under File › Import, and each menu is grouped; the UI scale is set in
   View › Appearance…
+- 1N4148, 1N914, 1N4007, 1N5819, BAT54, 2N3904, 2N3906, 2N7002, BS170 and BSS84 are now such
+  datasheet models, as subcircuits; netlist lines like `Q1 c b e 2N3904` still work
 - MOSFET models from datasheets match the graphs, the capacitances and the gate charge more
   closely; what the datasheet does not give is left out of the model and listed in the report.
   Fit a sheet from an earlier version again
