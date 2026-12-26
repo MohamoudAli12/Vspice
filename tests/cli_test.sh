@@ -2859,14 +2859,23 @@ sed -e 's/:vspice-datasheet *1/:vspice-mosfet 1/' -e '/^ :device /d' -e 's/^ *:p
 	"$work/oldfet.edn"
 check "datasheet: first format" "$bin" --datasheet-model "$work/oldfet.edn" -o "$work/oldfet.lib" "model written to"
 check "datasheet: first format P" flat "$work/oldfet.edn" ":polarity :p"
-if command -v ngspice >/dev/null 2>&1; then
-	out=$("$bin" --datasheet-model "$mth" --check 2>&1); code=$?
-	if [ $code = 0 ] &&
-		grep -q "^ngspice  self-heating Tj" <<<"$out"; then pass "datasheet model on the simulators"; else
-		fail "datasheet model on the simulators"
-		sed 's/^/     /' <<<"$out" | tail -20
-	fi
-fi
+# A sheet's model on the simulators. When it fails: what ngspice's last run was given and wrote,
+# and whether the check fails again (a simulator that hangs only at times).
+datasheet_check() { # name, sheet
+	command -v ngspice >/dev/null 2>&1 || return 0
+	local out code f
+	out=$("$bin" --datasheet-model "$2" --check 2>&1); code=$?
+	if [ $code = 0 ] && grep -q "^ngspice  self-heating Tj" <<<"$out"; then pass "$1"; return; fi
+	fail "$1 (exit code $code)"
+	sed 's/^/     /' <<<"$out" | tail -20
+	find "$work/cfg" -path '*datasheet-check/ngspice/*' -type f ! -name '*.raw' | while IFS= read -r f; do
+		echo "     -- ${f##*/}"
+		grep -v '^\*' "$f" | sed 's/^/     /' | tail -80
+	done
+	"$bin" --datasheet-model "$2" --check >/dev/null 2>&1; code=$?
+	echo "     -- checked again: exit code $code"
+}
+datasheet_check "datasheet model on the simulators" "$mth"
 
 # diodes', transistors' and JFETs' datasheets: the part and its pins
 for part in 1N4007FL:AK 1N4448HWT:AK BAS16L:AK MMBT3904:CBE BC817_40:CBE BC856A:CBE MMBF4391:DGS MMBFJ175:DGS; do
@@ -2881,14 +2890,7 @@ for part in 1N4007FL:AK 1N4448HWT:AK BAS16L:AK MMBT3904:CBE BC817_40:CBE BC856A:
 		fail "datasheet $d: fitted and imported ($out)"
 	fi
 	check "datasheet $d: subckt" cat "$work/$d.lib" ".subckt $d $pins params: TJ=25"
-	if command -v ngspice >/dev/null 2>&1; then
-		out=$("$bin" --datasheet-model "$ds" --check 2>&1); code=$?
-		if [ $code = 0 ] && grep -q "^ngspice  self-heating Tj" <<<"$out"; then
-			pass "datasheet $d: on the simulators"
-		else
-			fail "datasheet $d: on the simulators ($(tail -20 <<<"$out"))"
-		fi
-	fi
+	datasheet_check "datasheet $d: on the simulators" "$ds"
 done
 check "datasheet diode: no forward data" sh -c \
 	"printf '{:vspice-datasheet 1 :device :diode :name \"X\" :values [{:kind :cj :typ 1e-12 :vr 0}]}' > \
