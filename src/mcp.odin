@@ -272,10 +272,19 @@ MCP_TOOLS := [?]Mcp_Tool {
 	}},
 	{name = "import_model", cmd = "--import-model", reload = true, lua = true, desc = "Adds model files (SPICE " +
 			".lib/.mod, Verilog-A .va, Lua .lua) to the library, with a symbol for each subcircuit, " +
-			"module or block.", params = {
+			"module or block. Says when it is not certain which entries are parts (model_parts).", params = {
 		{name = "files", type = .Strings, need = true, desc = "the files"},
 		{name = "repair", type = .Boolean, flag = "--repair", desc = "import a copy with its faults repaired"},
 		{name = "as_is", type = .Boolean, flag = "--as-is", desc = "import a file with faults as it is"},
+	}},
+	{name = "model_parts", cmd = "--model-parts", reload = true, desc = "Which entries of a library file are its " +
+			"parts. No file: the files to check, whose parts are not certain. A file alone: what it has. With " +
+			"parts (or none): saves the user's choice, which hides the rest; ask the user which are parts " +
+			"unless they named them.", params = {
+		{name = "file", desc = "the library file's name"},
+		{name = "parts", type = .Strings, desc = "the names that are parts"},
+		{name = "none", type = .Boolean, flag = "--none", desc = "nothing in it is a part"},
+		{name = "forget", type = .Boolean, flag = "--forget", desc = "forget the choice: Vspice's rules tell again"},
 	}},
 	{name = "import_asc", cmd = "--import-asc",
 			desc = "Converts an LTspice schematic (.asc) to a Vspice one.", params = {
@@ -732,6 +741,7 @@ mcp_tool_schema :: proc(t: ^Mcp_Tool) {
 @(private = "file")
 mcp_library_stamp :: proc() -> i64 {
 	s := file_mtime(user_models_dir()) * 31 + file_mtime(user_symbols_dir())
+	s = s * 31 + file_mtime(model_info_path())
 	for w in watched do s = s * 31 + file_mtime(w.path)
 	return s
 }

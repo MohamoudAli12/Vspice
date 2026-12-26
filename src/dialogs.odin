@@ -174,7 +174,7 @@ dialog_open :: proc(k: Dialog_Kind) {
 		dl.pdf = pdf_options_load()
 		set_str(&dl.pdf_path, d.pdf_path if len(d.pdf_path) > 0 else pdf_default_path(d))
 	case .None, .Axes, .Part_Edit, .Text_Edit, .Text_View, .Shortcuts, .Confirm_Close, .Message, .About, .Diagnostics,
-		.Trace_Edit, .Import_Repair, .Import_Many, .Model_Table, .Config_Update, .Confirm:
+		.Trace_Edit, .Import_Repair, .Import_Many, .Model_Table, .Config_Update, .Confirm, .Parts_Pick, .Parts_Review:
 	}
 }
 
@@ -693,6 +693,8 @@ draw_dialog :: proc() {
 	case .Pdf_Options: draw_pdf_options(d)
 	case .Import_Many: draw_import_many()
 	case .Config_Update: draw_config_update()
+	case .Parts_Pick: draw_parts_pick(d)
+	case .Parts_Review: draw_parts_review()
 	case .Part_Picker: draw_part_picker(d)
 	case .Part_Edit: draw_part_edit(d)
 	case .Label_Name: draw_label_dialog(d)

@@ -102,7 +102,7 @@ Dialog_Kind :: enum u8 {
 	Sim_Command, Axes, Simulator_Pick, Text_View, Shortcuts, Confirm_Close, Message, About, Trace_Edit, Import_Model,
 	Import_Veriloga, Import_Lua, Import_Models, Import_Many, Import_Asc, Import_Netlist, Pick_Program, Appearance,
 	Diagnostics, Import_Repair, Model_Table, Pick_Datasheet, Datasheet_Picture, Datasheet_Save_As, Pdf_Options,
-	Export_Pdf, Config_Update, Confirm,
+	Export_Pdf, Config_Update, Confirm, Parts_Pick, Parts_Review,
 }
 
 App :: struct {
@@ -594,6 +594,8 @@ run_action :: proc(name: string) {
 	case "file/import-models":
 		app.import_for = -1
 		dialog_open(.Import_Models)
+	case "file/model-parts":
+		parts_review_open()
 	case "file/import-asc":
 		dialog_open(.Import_Asc)
 	case "file/import-netlist":
@@ -897,11 +899,11 @@ recent_labels :: proc() -> []string {
 // File › Import ▸
 IMPORT_LABELS :: [?]string{
 	"SPICE model…", "Multiple SPICE models…", "Verilog-A device (.va)…", "Lua block (.lua)…", "-",
-	"LTspice schematic (.asc)…", "SPICE netlist (.cir .net …)…",
+	"LTspice schematic (.asc)…", "SPICE netlist (.cir .net …)…", "-", "Parts of model files…",
 }
 IMPORT_ACTIONS :: [?]string{
 	"file/import-model", "file/import-models", "file/import-veriloga", "file/import-lua", "", "file/import-asc",
-	"file/import-netlist",
+	"file/import-netlist", "", "file/model-parts",
 }
 
 pick_theme :: proc(name: string) {
@@ -2075,8 +2077,17 @@ library_reload :: proc() {
 	app_settings_changed()
 }
 
-// The import itself, the copy repaired or not.
+// The import, the copy repaired or not: of a file whose parts are not certain the user says first
+// which they are.
 import_model_apply :: proc(d: ^Doc, path: string, repair: bool) {
+	if f, ok := import_preview(path, repair); ok && f.state != .Clear {
+		parts_pick_import(&f, path, repair)
+		return
+	}
+	import_model_finish(d, path, repair)
+}
+
+import_model_finish :: proc(d: ^Doc, path: string, repair: bool) {
 	res, ok := import_model_file(path, repair)
 	if !ok {
 		message("Import SPICE model", res.message)
@@ -2137,6 +2148,13 @@ import_model_apply :: proc(d: ^Doc, path: string, repair: bool) {
 			status(tcat("imported ", summary, ": placing ", sym.name, more, " – click to place, Esc to stop"))
 			return
 		}
+	}
+	if len(names) == 0 {
+		message("Import SPICE model", fmt.tprintf(
+			"Imported %s.\nNothing in it is offered as a part. File › Import › Parts of model files… changes that.",
+			summary,
+		))
+		return
 	}
 	message("Import SPICE model", fmt.tprintf(
 		"Imported %s.\nModels: %s\n\nThey are now offered in the model list of the matching parts (double-click a " +

@@ -59,6 +59,11 @@ usage:
                                            a model's kind and ratings (as --list models); give
                                            fields (kind V I P R T F desc datasheet) the model file
                                            does not state, or --forget them (kept in model-info.edn)
+  vspice --model-parts [<file> [<part> … | --none | --forget]]
+                                           which entries of a library file are parts, the rest
+                                           hidden: name them (or --none), or --forget the choice;
+                                           with a file alone what it has, without one the files
+                                           to check, whose parts are not certain
   vspice --datasheet-model <name.datasheet.edn> [-o out.lib] [--import] [--check]
                                            a device's model (MOSFET, diode, BJT, JFET) fitted to its datasheet's
                                            values and curves: the report, the fit saved in the

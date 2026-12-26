@@ -1097,6 +1097,7 @@ cli_main :: proc(args: []string) -> bool {
 		case "--set-program": load_config_once(); cli_set_program(args)
 		case "--embed": load_config_once(); cli_embed(args)
 		case "--model-info": load_config_once(); cli_model_info(args)
+		case "--model-parts": load_config_once(); cli_model_parts(args)
 		case "--datasheet": load_config_once(); cli_datasheet(args)
 		case "--spice-model": load_config_once(); cli_spice_model(args)
 		case "--import-model", "--check-model": load_config_once(); cli_import_model(args)

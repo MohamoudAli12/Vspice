@@ -509,6 +509,8 @@ Model_Info :: struct {
 	desc:   string,
 	sheet:  string,
 	has:    bit_set[Row_Field],
+	file:   bool, // of a model file, not a model: which of its entries are parts (model_parts.odin)
+	choice: Parts_Choice,
 }
 
 RATING_KEY := [Rating]string {
@@ -561,6 +563,15 @@ model_info_load :: proc() -> (out: map[string]Model_Info, err: string) {
 				mi.has += {Row_Field(int(r) + 1)}
 			}
 		}
+		if mi.file = edn_has(m, "parts") || edn_has(m, "hidden"); mi.file {
+			names :: proc(m: Edn, key: string) -> []string {
+				l, _ := edn_get(m, key)
+				n := make([dynamic]string, context.temp_allocator)
+				for x in l.items do if x.kind == .String do append(&n, lower(x.s))
+				return n[:]
+			}
+			mi.choice = {names(m, "parts"), names(m, "hidden")}
+		}
 		out[lower(k.s)] = mi
 	}
 	return
@@ -590,7 +601,7 @@ model_info_put :: proc(key: string, mi: Model_Info) -> string {
 	all, lerr := model_info_load()
 	if len(lerr) > 0 do return tcat(lerr, ": correct ", model_info_path(), " first")
 	k := lower(key)
-	if card(mi.has) == 0 do delete_key(&all, k)
+	if card(mi.has) == 0 && !mi.file do delete_key(&all, k)
 	else do all[k] = mi
 	keys := make([dynamic]string, context.temp_allocator)
 	for x in all do append(&keys, x)
@@ -599,7 +610,8 @@ model_info_put :: proc(key: string, mi: Model_Info) -> string {
 	strings.write_string(
 		&b,
 		";; What you gave models in Vspice's model table: kinds, ratings and datasheets the model\n" +
-		";; files do not state (the files stay as they are). A key that is not there comes from the file.\n{",
+		";; files do not state (the files stay as they are). A key that is not there comes from the file.\n" +
+		";; Under a file's name: which of its models and subcircuits are parts, and which are hidden.\n{",
 	)
 	for x, i in keys {
 		m := all[x]
@@ -618,6 +630,17 @@ model_info_put :: proc(key: string, mi: Model_Info) -> string {
 		}
 		if .Desc in m.has {sep(&b, &first); strings.write_string(&b, ":desc "); edn_quote(&b, m.desc)}
 		if .Sheet in m.has {sep(&b, &first); strings.write_string(&b, ":datasheet "); edn_quote(&b, m.sheet)}
+		if m.file do for l in ([?]struct {key: string, names: []string}{
+			{":parts [", m.choice.parts}, {":hidden [", m.choice.hidden},
+		}) {
+			sep(&b, &first)
+			strings.write_string(&b, l.key)
+			for n, k in l.names {
+				if k > 0 do strings.write_byte(&b, ' ')
+				edn_quote(&b, n)
+			}
+			strings.write_byte(&b, ']')
+		}
 		strings.write_byte(&b, '}')
 	}
 	strings.write_string(&b, "}\n")

@@ -485,6 +485,13 @@ draw_model_table :: proc(d: ^Doc) {
 			if ui.pressed[0] {
 				mt.sel = strings.clone(mt_row_id(r.key, r.lib), mt_alloc())
 				if ui.double do picked = true
+			} else if ui.pressed[1] {
+				mt.sel = strings.clone(mt_row_id(r.key, r.lib), mt_alloc())
+				off := "" if len(r.lib) > 0 && device_kind_of_file(r.lib) == nil else "~"
+				open_menu("mt.menu", ui.mouse.x, ui.mouse.y, {
+					tcat(off, "Not a part"), tcat(off, "Parts of ", r.lib if len(off) == 0 else "its file", "…"), "-",
+					"Show hidden models…",
+				})
 			}
 		}
 		col := sel_fg() if selected else th.fg
@@ -519,9 +526,37 @@ draw_model_table :: proc(d: ^Doc) {
 		)
 	}
 
+	switch menu_result("mt.menu") {
+	case 0: if sel_row != nil {
+		if e := parts_hide(sel_row.lib, sel_row.key); len(e) > 0 {
+			status(e, true)
+		} else {
+			note := tcat(sel_row.name, " is hidden: Hidden models… brings it back")
+			library_reload()
+			status(note)
+			return
+		}
+	}
+	case 1: if sel_row != nil {
+		parts_pick_open(sel_row.lib, .Model_Table)
+		return
+	}
+	case 3:
+		parts_review_open(.Model_Table)
+		return
+	}
+
 	ed_enter := mt_editor(ed, sel_row)
 
 	// count, Cancel, Place / Use
+	if parts_hidden_any() {
+		hb := cut_left(&bot, text_w("Hidden models…") + 40)
+		if button("mt.hidden", hb, "Hidden models…", tip = "Models you said are no parts: bring them back") {
+			parts_review_open(.Model_Table)
+			return
+		}
+		cut_left(&bot, 10)
+	}
 	text_in(bot, fmt_count(len(mt.shown), len(mt.rows)), th.muted, 0, fs(0.9), 0)
 	ok := "Place" if mt.place else "Use"
 	res := buttons(&bot, ok, true, sel_row != nil)

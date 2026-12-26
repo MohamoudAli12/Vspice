@@ -38,6 +38,7 @@ Import_Result :: struct {
 	// its parts whose names Vspice's models or another library have too, "BSS84 (built-in)":
 	// both are kept, a part takes the one picked (Comp.lib)
 	clashes:  [dynamic]string,
+	state:    Parts_State, // how sure its parts are, for the caller to say
 }
 
 // The names of an import's parts (entries, of the file dst) that another library or Vspice's
@@ -151,6 +152,44 @@ import_batch_write :: proc(b: ^Import_Batch) -> string {
 	return imported_symbols_put(b.names[:], texts[:])
 }
 
+// A model file's text as its import writes it, with the building blocks of its parts under names of
+// the file's own (block_names.odin), and its entries, private as the rules and the user say.
+@(private = "file")
+import_entries :: proc(
+	text, src: string,
+) -> (entries: [dynamic]Lib_Entry, out: string, renamed: int, prefix: string) {
+	dst := import_dest(src)
+	out, renamed, prefix = blocks_renamed_as(text, strings.trim_suffix(base_name(dst), ".lib"))
+	context.allocator = context.temp_allocator
+	entries = make([dynamic]Lib_Entry)
+	parse_lib_into(&entries, out, .Library, dst)
+	for &e in entries do entry_choose(&e)
+	return
+}
+
+@(private = "file")
+entry_pointers :: proc(entries: []Lib_Entry) -> []^Lib_Entry {
+	out := make([]^Lib_Entry, len(entries), context.temp_allocator)
+	for &e, i in entries do out[i] = &e
+	return out
+}
+
+// A SPICE model file as an import would have it, nothing written: for the user to say which of its
+// entries are parts. false for a device's file and one that cannot be imported.
+import_preview :: proc(src: string, repair: bool) -> (f: Parts_File, ok: bool) {
+	text := read_text(src, context.temp_allocator) or_return
+	text = cr_only_lines(text)
+	if len(unreadable_library(text)) > 0 || device_file(src, text) do return
+	if repair do text, _ = model_repair(text, import_dest(src))
+	entries, out, _, _ := import_entries(text, src)
+	if len(entries) == 0 do return
+	f.path = import_dest(src)
+	f.entries = make([dynamic]^Lib_Entry, context.temp_allocator)
+	append(&f.entries, ..entry_pointers(entries[:]))
+	f.state = file_parts_state(f.entries[:], f.path, out)
+	return f, true
+}
+
 // Copies a SPICE model file into the models folder and makes a symbol for every
 // subcircuit in it. The symbols go into symbols/imported.edn.
 // repair: the copy gets model_repair's repairs (the file itself is not changed).
@@ -179,14 +218,8 @@ import_model_file :: proc(src: string, repair := false, batch: ^Import_Batch = n
 		}
 	}
 	// the building blocks of its parts under names of the file's own (block_names.odin)
-	renamed, prefix := 0, ""
-	text, renamed, prefix = blocks_renamed_as(text, strings.trim_suffix(base_name(import_dest(src)), ".lib"))
-	res.renamed, res.prefix = renamed, prefix
-	entries := make([dynamic]Lib_Entry, context.temp_allocator)
-	{
-		context.allocator = context.temp_allocator
-		parse_lib_into(&entries, text, .Library, import_dest(src))
-	}
+	entries: [dynamic]Lib_Entry
+	entries, text, res.renamed, res.prefix = import_entries(text, src)
 	if len(entries) == 0 {
 		res.message = tcat(base_name(src), " has no .model or .subckt")
 		return res, false
@@ -202,7 +235,8 @@ import_model_file :: proc(src: string, repair := false, batch: ^Import_Batch = n
 	}
 	res.file = dst
 	res.clashes = import_clashes(entries[:], dst)
-	if !import_symbols(&res, entries[:], text, dst, batch) do return res, false
+	res.state = file_parts_state(entry_pointers(entries[:]), dst, text)
+	if !import_symbols(&res, entries[:], dst, batch) do return res, false
 	log.infof("imported %s: %d subcircuit(s), %d model(s)", src, len(res.symbols), len(res.models))
 	return res, true
 }
@@ -211,14 +245,13 @@ import_model_file :: proc(src: string, repair := false, batch: ^Import_Batch = n
 // symbols/imported.edn or the batch; res gets their names and the file's models.
 @(private = "file")
 import_symbols :: proc(
-	res: ^Import_Result, entries: []Lib_Entry, text, dst: string, batch: ^Import_Batch,
+	res: ^Import_Result, entries: []Lib_Entry, dst: string, batch: ^Import_Batch,
 ) -> bool {
 	stem := stem_name(dst)
-	// symbols for the subcircuits, except the building blocks of other parts (subckts_not_parts:
+	// symbols for the subcircuits, except the building blocks of other parts (Lib_Entry.private:
 	// the stages of a vendor op-amp model, and the blocks a vendor's file has and its part does
 	// not use), helpers named "$…" and encrypted ones; symbols an earlier import made for those
 	// are removed
-	called := subckts_not_parts(entries, text, dst)
 	sym_texts := make([dynamic]string, context.temp_allocator)
 	helpers := make([dynamic]string, context.temp_allocator)
 	made := make([dynamic]string, context.temp_allocator)
@@ -239,7 +272,8 @@ import_symbols :: proc(
 		}
 		// no tile either for a helper named "$$arbsourceARB1" (LTspice's, its calls commented
 		// out) or an encrypted subcircuit (only PSpice reads it: Diodes' AL5814, BEHAV_* …)
-		if called[e.name] || strings.has_prefix(e.name, "$") || strings.contains(lower(e.text), "cdnenc") {
+		if entry_hidden(&e) do continue // (a symbol it has stays, not offered: symbol_hidden)
+		if e.private || strings.has_prefix(e.name, "$") || strings.contains(lower(e.text), "cdnenc") {
 			// a symbol of its name taken out only when an import of this file made it: another
 			// library's part may have the name (CSD17559Q5's part CGS, a building block elsewhere)
 			if old := symbol_find_index(name); old != nil && strings.has_suffix(old.desc, tcat("(", stem, ")")) {
@@ -361,7 +395,7 @@ import_device_text :: proc(
 		return res, false
 	}
 	res.file = dst
-	if !import_symbols(&res, entries, full, dst, batch) do return res, false
+	if !import_symbols(&res, entries, dst, batch) do return res, false
 	log.infof("imported %s: %d %s(s)", src, len(res.symbols), kind.noun)
 	return res, true
 }

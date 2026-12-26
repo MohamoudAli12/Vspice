@@ -133,6 +133,7 @@ ACTION_INFO := [?]Action_Info {
 		"right; Save writes the code and opens it in your editor)",
 		.Global, false,
 	},
+	{"file/model-parts", "Say which entries of a model file are its parts", .Global, false},
 	{"file/import-models", "Import many SPICE model files at once", .Global, false},
 	{"file/import-asc", "Import an LTspice schematic (.asc) as a schematic", .Global, false},
 	{"file/import-netlist", "Import a SPICE netlist as a schematic", .Global, false},

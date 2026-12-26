@@ -295,6 +295,26 @@ if ! grep -q "placing zener with the model 1N4742" "$work/cfg/state/vspice.log";
 	grep -i "placing\|error" "$work/cfg/state/vspice.log" | tail -5
 	exit 1
 fi
+# a file whose parts are not certain: Q_X and D_X ticked, then Import. In the model table D_X's
+# menu, Not a part; then Hidden models…, Review, D_X ticked again, Save
+printf '%s\n' '.model Q_X NPN(BF=100)' '.model D_X D(N=1)' '.SUBCKT GAIN1 A B' 'E1 B 0 A 0 2' '.ENDS' \
+	'.SUBCKT BLK A B' 'R1 A B 1k' '.ENDS' '.SUBCKT USES A B' 'X1 A B BLK' '.ENDS' >"$work/mixed.lib"
+parts_are() { # what model-info.edn has of the file, the step
+	if ! flat "$work/cfg/data/model-info.edn" 2>/dev/null | grep -qF "\"mixed.lib\" {:parts $1}"; then
+		echo "FAIL: the parts of a model file, $2: not $1"
+		cat "$work/cfg/data/model-info.edn" 2>&1 | tail -3
+		exit 1
+	fi
+}
+run partspick "import:$work/mixed.lib;click:0.265,0.3556;click:0.265,0.3844;click:0.711,0.732"
+parts_are '["q_x" "d_x"] :hidden ["uses"]' "ticked at the import"
+run partshide "choose:D1;wait:0.3;type:d_x;wait:0.3;rclick:0.2,0.254;wait:0.3;click:0.227,0.266;wait:0.3"
+parts_are '["q_x"] :hidden ["uses" "d_x"]' "Not a part"
+run partsback \
+	"choose:D1;wait:0.3;click:0.19,0.843;wait:0.3;click:0.756,0.311;wait:0.3;click:0.265,0.383;click:0.711,0.731"
+parts_are '["q_x" "d_x"] :hidden ["uses"]' "ticked again"
+shots="$shots partspick partshide partsback"
+"$bin" --model-parts mixed --forget >/dev/null
 # the model table's editor: a rating and a datasheet link typed in and saved go to model-info.edn
 run save \
 	"place/component;type:1N4742;click:0.307,0.33;click:0.3,0.254;click:0.379,0.731;type:0.2;click:0.464,0.799;\

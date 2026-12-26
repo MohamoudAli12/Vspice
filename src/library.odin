@@ -41,6 +41,7 @@ Lib_Entry :: struct {
 	// its file's own (a subcircuit another calls, a model a subcircuit uses, a chip's leftover
 	// model): only that file's cards find it (lib_blocks), and no list offers it
 	private:    bool,
+	rule_private: bool, // what the rules say of it, before the user's choice (entry_choose)
 	origin:     Lib_Origin,
 	file:       string, // the file it was read from; for an embedded copy, the file it was copied from
 	// subcircuits
@@ -130,6 +131,7 @@ models_load :: proc() {
 		for &e in list do lib_entry_free(&e)
 		clear(list)
 	}
+	parts_choices_load()
 	parse_lib(DEFAULT_MODELS_LIB, .Builtin)
 	for &k in DEVICE_FILE_KINDS do for f in k.builtin() do parse_lib(string(f.data), .Builtin, f.name)
 	idx := model_index_read()
@@ -186,6 +188,8 @@ lib_lists :: proc() -> [2]^[dynamic]Lib_Entry {return {&model_lib, &lib_blocks}}
 // An entry into the libraries (which own it from here on): a part into model_lib (the first of a
 // name is found), what is its file's own into lib_blocks.
 lib_add :: proc(e: Lib_Entry) {
+	e := e
+	entry_choose(&e)
 	k := file_key(e.file, e.name)
 	if e.private {
 		append(&lib_blocks, e)

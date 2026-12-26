@@ -796,7 +796,9 @@ check_models :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def) {
 		if err := model_polarity_error(&c, sym, nl.local); len(err) > 0 do append(&nl.errors, err)
 		if len(c.lib) > 0 {
 			// that library's model, nothing else of the name
-			if comp_entry(&c, nl.local) == nil {
+			if comp_entry(&c, nl.local) == nil && hidden_model_file(name) == c.lib {
+				append(&nl.errors, hidden_model_error(&c, name, c.lib))
+			} else if comp_entry(&c, nl.local) == nil {
 				append(&nl.errors, fmt.tprintf(
 					"%s: model %s of %s not found – the file is not in your libraries and the schematic has no copy " +
 					"of it: import it (File › Import › SPICE model…), or choose another model (Choose model…)",
@@ -817,6 +819,10 @@ check_models :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def) {
 		}
 		if reported[name] do continue
 		reported[name] = true
+		if f := hidden_model_file(name); len(f) > 0 {
+			append(&nl.errors, hidden_model_error(&c, name, f))
+			continue
+		}
 		hint := "add it with File › Import › SPICE model…, a .model / .subckt / .include directive, or " +
 			":model-libraries in settings.edn"
 		if strings.has_suffix(sym.source, "imported.edn") {

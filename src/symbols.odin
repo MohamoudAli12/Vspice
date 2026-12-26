@@ -468,8 +468,9 @@ symbols_by_category :: proc() -> []^Symbol {
 		s:   ^Symbol,
 		key: string,
 	}
-	k := make([]Keyed, len(symbols), context.temp_allocator)
-	for &s, i in symbols do k[i] = {&s, lower(s.desc)}
+	list := make([dynamic]Keyed, 0, len(symbols), context.temp_allocator)
+	for &s in symbols do if !symbol_hidden(&s) do append(&list, Keyed{&s, lower(s.desc)})
+	k := list[:]
 	slice.stable_sort_by(k, proc(a, b: Keyed) -> bool {
 		if a.s.category != b.s.category do return a.s.category < b.s.category
 		return a.key < b.key

@@ -857,7 +857,13 @@ folder and makes a symbol for each part in it. Your file is never changed.
   `:model-libraries`, then the imported ones.
 - **Which subcircuits are parts.** Only a file's parts get symbols and are listed in *Choose
   model…*, not its building blocks, leftover models or test benches. A chip with a diode or
-  transistor inside is not offered for a diode or transistor.
+  transistor inside is not offered for a diode or transistor. Vspice works this out from the
+  file. When it is not certain, importing one file asks you to tick the parts; importing several
+  lists the files to check at the end. *File › Import › Parts of model files…* shows those files
+  at any time. In *Choose model…*, right-click a model for *Not a part*, or *Show hidden models…*
+  to bring one back. A schematic that has its own copy of a hidden model still works.
+  `vspice --model-parts` does the same: `vspice --model-parts mixed.lib GAIN1` makes `GAIN1` the
+  file's only part. Your choice is kept in `model-info.edn` when the file is imported again.
 - **What a part uses inside is its own.** Several chips can go in one schematic even when their
   files use the same names inside: in the netlist, those names start with the file's
   (`LMR50410X_TRANS__D_D1`). Nothing outside a file finds them by name. This holds for imported
@@ -1178,6 +1184,8 @@ vspice --list actions|simulators
 vspice --model-info <model> [field=value …] [--forget]
                                            give a model what its file does not state
                                            (fields: kind V I P R T F desc datasheet)
+vspice --model-parts [<file> [<part> … | --none | --forget]]
+                                           which entries of a library file are parts (§6.1)
 vspice --datasheet-model <name.datasheet.edn> [-o out.lib] [--import] [--check]
 vspice --spice-model <file.edn> <REF> [--sim <id>]
                                            the SPICE model a part uses, and what that uses

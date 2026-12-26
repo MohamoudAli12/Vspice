@@ -2213,6 +2213,52 @@ check "model-info: no such rating" "$bin" --model-info plain1 R=1 "has no R rati
 check "model-info: forget"   "$bin" --model-info plain1 --forget \
 	'{:name "PLAIN1" :kind "Schottky" :symbol "schottky" :V 30 :file "Vendor_Schottky.lib"}'
 
+# which entries of a file are its parts: what the user says goes before the rules
+printf '%s\n' '.model Q_X NPN(BF=100)' '.model D_X D(N=1)' '.SUBCKT GAIN1 A B' 'E1 B 0 A 0 2' '.ENDS' \
+	'.SUBCKT BLK A B' 'R1 A B 1k' '.ENDS' '.SUBCKT USES A B' 'X1 A B BLK' '.ENDS' >"$work/mixed.lib"
+printf '%s\n' '* Part: ZZ330' '.SUBCKT D_LIM A K' 'D1 A K DX' '.MODEL DX D' '.ENDS' >"$work/zz330.lib"
+printf '%s\n' '.SUBCKT ZZ440 A K' 'R1 A K 1' '.ENDS' >"$work/zz440.lib"
+not_in() { # name, text, output: the output must not contain the text
+	if grep -qF -- "$2" <<<"$3"; then fail "$1"; sed 's/^/     /' <<<"$3"; else pass "$1"; fi
+}
+check "parts: import, to check" "$bin" --import-model "$work/mixed.lib" "to check  mixed.lib: not certain"
+out=$("$bin" --import-model "$work/zz330.lib" "$work/zz440.lib" 2>&1)
+check_text "parts: import, no part" "no part   zz330.lib: only blocks" "$out"
+not_in "parts: a clear file is not mentioned" "to check" "$out"
+check "parts: files to check" "$bin" --model-parts '{:file "mixed.lib" :parts "to check" :listed ["Q_X" "D_X" "USES"]}'
+not_in "parts: a clear file is not listed" "zz440" "$("$bin" --model-parts)"
+check "parts: a file" "$bin" --model-parts mixed \
+	'{:name "BLK" :what "subcircuit of 2 pins, used inside or left over" :part false}'
+"$bin" --new "$work/qx.edn" >/dev/null
+"$bin" --add "$work/qx.edn" npn Q1 --value D_X >/dev/null
+cp "$work/qx.edn" "$work/qx_copy.edn"
+"$bin" --set "$work/qx_copy.edn" Q1.value=Q_X >/dev/null
+check "parts: chosen" "$bin" --model-parts mixed.lib GAIN1 blk '{:name "BLK" :what "subcircuit of 2 pins, used '\
+'inside or left over" :part true}'
+out=$("$bin" --list symbols "(mixed)")
+check_text "parts: a block made a part has a symbol" '{:name "GAIN1"' "$out"
+check_text "parts: and an import's block" '{:name "mixed__BLK"' "$out"
+not_in "parts: a hidden one's symbol is not offered" '"USES"' "$out"
+not_in "parts: a hidden model is not listed" '"Q_X"' "$("$bin" --list models)"
+"$bin" --set "$work/qx.edn" Q1.value=Q_X >/dev/null
+check "parts: a hidden model, the netlist" "$bin" --netlist "$work/qx.edn" "model q_x is hidden"
+check "parts: the schematic's copy still works" "$bin" --netlist "$work/qx_copy.edn" ".model Q_X NPN"
+check "parts: no such name" "$bin" --model-parts mixed nosuch "mixed.lib has no nosuch"
+check "parts: beside a model's info" "$bin" --model-info 1N4148 I=2 ":I 2"
+"$bin" --model-info 1N4148 --forget >/dev/null
+out=$("$bin" --import-model "$work/mixed.lib")
+not_in "parts: imported again, not asked" "to check" "$out"
+check_text "parts: imported again, as chosen" "symbol   GAIN1" "$out"
+printf '%s\n' '.SUBCKT ADDED A B' 'R1 A B 1' '.ENDS' >>"$work/mixed.lib"
+check "parts: a new entry is asked about" "$bin" --import-model "$work/mixed.lib" "to check  mixed.lib"
+check "parts: none" "$bin" --model-parts mixed --none '{:file "mixed.lib" :parts "chosen"'
+not_in "parts: none, no symbols" '{:name' "$("$bin" --list symbols "(mixed)")"
+check "parts: forgotten" "$bin" --model-parts mixed --forget '{:file "mixed.lib" :parts "to check"'
+out=$("$bin" --list symbols "(mixed)")
+check_text "parts: forgotten, as by the rules" '{:name "USES"' "$out"
+not_in "parts: forgotten, no block" '{:name "mixed__BLK"' "$out"
+check "parts: --none and names" "$bin" --model-parts mixed --none Q_X "usage: vspice --model-parts"
+
 # datasheets: a part's own (a file from the schematic's folder, or a link), else its model's;
 # --open hands it to the program VSPICE_OPEN_WITH names (here one that notes what it was given)
 mkdir -p "$work/dsp/docs"
@@ -3236,6 +3282,10 @@ out=$({
 	mcp_call 12 lua_template '{"name":"tripler","inputs":"inp","outputs":"out","params":"gain=3"}'
 	mcp_call 13 lua_block "{\"name\":\"tripler\",\"code\":\"$lua_code\"}"
 	mcp_call 14 add_part "{\"file\":\"$m\",\"symbol\":\"tripler\",\"ref\":\"U1\",\"at\":\"256,0\"}"
+	mcp_call 16 model_parts '{"file":"mixed.lib","parts":["Q_X"]}'
+	mcp_call 17 list '{"what":"models","filter":"NPN"}'
+	mcp_call 18 model_parts '{"file":"mixed","forget":true}'
+	mcp_call 19 model_parts '{}'
 	printf '{"jsonrpc":"2.0","id":"p","method":"ping"}\n'
 	printf '{"jsonrpc":"2.0","id":15,"method":"no/such"}\n'
 } | "$bin" --mcp 2>&1)
@@ -3251,6 +3301,10 @@ check_text "mcp: list symbols filtered" '\"name\": \"res\"' "$out"
 check_text "mcp: lua template"          'function main(t, input, output, state, params)' "$out"
 check_text "mcp: lua block imported"    'symbol   tripler' "$out"
 check_text "mcp: lua block placed"      '\"added\": \"U1\"' "$out"
+check_text "mcp: model parts chosen"    '\"what\": \"NPN model\", \"part\": true' "$(grep '"id": 16,' <<<"$out")"
+check_text "mcp: a part listed"         '\"name\": \"Q_X\"' "$(grep '"id": 17,' <<<"$out")"
+check_text "mcp: model parts forgotten" '\"parts\": \"to check\"' "$(grep '"id": 18,' <<<"$out")"
+check_text "mcp: files to check"        '\"file\": \"mixed.lib\"' "$(grep '"id": 19,' <<<"$out")"
 check_text "mcp: ping"                  '"id": "p", "result": {}' "$out"
 check_text "mcp: unknown method"        '"code": -32601' "$out"
 if grep -qF '"isError": true' <<<"$(grep '"id": 9,' <<<"$out")"; then

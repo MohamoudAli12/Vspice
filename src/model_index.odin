@@ -185,7 +185,7 @@ model_index_write :: proc(files: []Index_File) {
 			cat := e.cat if e.stub else catalog_entry_info(e)
 			strings.write_string(&b, tcat(
 				"E\t", tsv_field(e.name), "\t", tsv_field(entry_display_name(e)), "\t", "1" if e.subckt else "0", "\t",
-				"1" if e.private else "0", "\t", tsv_field(e.model_type), "\t",
+				"1" if e.rule_private else "0", "\t", tsv_field(e.model_type), "\t",
 				tsv_field(e.dev), "\t", tsv_field(e.src), "\t",
 				tsv_field(strings.join(e.ports, " ", context.temp_allocator)), "\t", tsv_field(pins), "\t",
 				tsv_field(cat), "\n",

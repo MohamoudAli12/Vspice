@@ -60,6 +60,9 @@ are tagged by year and month, with a letter for each release in the month
 - Models of about 1,900 real parts built in, fitted to their datasheets: MOSFETs, diodes, bipolar
   transistors and JFETs from Toshiba, ROHM, Vishay, Alpha & Omega, onsemi, Wolfspeed and others.
   They run on ngspice, Xyce and VACASK, and `TJ` on the part sets the junction temperature
+- Say which entries of a model file are parts: a list to tick when importing a file Vspice is not
+  sure of, *File › Import › Parts of model files…*, *Not a part* and *Hidden models…* in *Choose
+  model…*, `vspice --model-parts`, and over MCP
 - RthJA in datasheet sheets: the self-heating model then ends at the ambient temperature (`TA`)
   instead of the case (`TC`)
 - *Temperature* part (*Sources*): sets the ambient or case temperature of a self-heating model in

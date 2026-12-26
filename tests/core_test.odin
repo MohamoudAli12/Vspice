@@ -1403,6 +1403,34 @@ X1 A B GAIN
 	)
 }
 
+// How sure the parts of a file are, by the names of what the rules list.
+@(test)
+file_parts_states :: proc(t: ^testing.T) {
+	state :: proc(text, file: string) -> C.Parts_State {
+		list := make([dynamic]C.Lib_Entry, context.temp_allocator)
+		C.parse_lib_into(&list, text, .Library, file)
+		of := make([dynamic]^C.Lib_Entry, context.temp_allocator)
+		for &e in list {
+			C.entry_choose(&e)
+			append(&of, &e)
+		}
+		return C.file_parts_state(of[:], file, text)
+	}
+	block :: ".SUBCKT D_LIM A K\nD1 A K DX\n.MODEL DX D\n.ENDS\n"
+	amp :: " A B C D E\nX1 A B D_LIM\nE1 A B C D 1\n.ENDS\n"
+	loose :: ".MODEL D_Z D\n.MODEL Q_NPN NPN\n"
+	testing.expect_value(t, state(".SUBCKT OPA858" + amp + block, "opa858.lib"), C.Parts_State.Clear)
+	testing.expect_value(t, state("* Part: OPA858\n.SUBCKT OPA858" + amp + block, "sbom1.lib"), C.Parts_State.Clear)
+	testing.expect_value(t, state(".SUBCKT CHIP" + amp + block, "zz12.lib"), C.Parts_State.To_Check)
+	testing.expect_value(t, state(loose, "devs.lib"), C.Parts_State.To_Check)
+	testing.expect_value(t, state(".MODEL D_Z D\n", "devs.lib"), C.Parts_State.Clear)
+	testing.expect_value(t, state("* Part: OPA858\n" + block, "opa858.lib"), C.Parts_State.No_Part)
+	// a collection of many parts
+	many := strings.builder_make(context.temp_allocator)
+	for i in 0 ..< 30 do fmt.sbprintf(&many, ".MODEL BZX%d D\n", i)
+	testing.expect_value(t, state(strings.to_string(many), "zeners.lib"), C.Parts_State.Clear)
+}
+
 // The models a list offers of a chip's file: the chip, not the diodes and transistors its vendor
 // left in it, used or not; all of a file of parts.
 @(test)

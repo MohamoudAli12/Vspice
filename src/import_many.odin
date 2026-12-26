@@ -35,6 +35,7 @@ Import_Many :: struct {
 	next:           int,
 	done, symbols:  int,
 	left_out:       [dynamic]string, // "file: why"
+	unsure:         [dynamic]string, // the files imported whose parts are not certain, "file: why"
 	batch:          Import_Batch,
 	report:         string,
 }
@@ -48,6 +49,8 @@ import_many_reset :: proc() {
 	clear(&m.files)
 	for f in m.left_out do delete(f)
 	clear(&m.left_out)
+	for f in m.unsure do delete(f)
+	clear(&m.unsure)
 	for x in m.batch.names do delete(x)
 	for x in m.batch.texts do delete(x)
 	clear(&m.batch.names)
@@ -83,6 +86,9 @@ import_many_step :: proc() {
 		} else {
 			m.done += 1
 			m.symbols += len(res.symbols)
+			if res.state != .Clear {
+				append(&m.unsure, fmt.aprintf("%s: %s", base_name(res.file), PARTS_STATE_NOTE[res.state]))
+			}
 		}
 	}
 	if m.next >= len(m.files) do import_many_finish()
@@ -107,7 +113,7 @@ import_many_finish :: proc() {
 		library_reload()
 	}
 	b := strings.builder_make(context.temp_allocator)
-	for l in m.left_out {
+	for list in ([?][dynamic]string{m.left_out, m.unsure}) do for l in list {
 		strings.write_string(&b, l)
 		strings.write_byte(&b, '\n')
 	}
@@ -184,14 +190,21 @@ draw_import_many :: proc() {
 			m.symbols,
 		)
 		if len(m.left_out) > 0 do summary = tcat(summary, fmt.tprintf(" Left out %d:", len(m.left_out)))
-		draw_wrapped(summary, cut_top(&b, fs() * 2.4), th.fg)
+		if len(m.unsure) > 0 {
+			summary = tcat(summary, fmt.tprintf(" Of %d it is not certain which entries are parts:", len(m.unsure)))
+		}
+		draw_wrapped(summary, cut_top(&b, fs() * 3.6), th.fg)
 		cut_top(&b, 6)
-		if len(m.left_out) > 0 {
+		review := false
+		lines := make([dynamic]string, context.temp_allocator)
+		append(&lines, ..m.left_out[:])
+		append(&lines, ..m.unsure[:])
+		if len(lines) > 0 {
 			fill_round(b, th.input, 4)
 			lr := r_inset(b, 6)
 			sc := scroll_begin("dlg.many.out", lr)
 			selectable_begin("dlg.many.sel", lr, sc, m.report)
-			h := draw_lines(m.left_out[:], lr, sc, th.warn)
+			h := draw_lines(lines[:], lr, sc, th.warn)
 			selectable_end()
 			scroll_end("dlg.many.out", lr, h)
 			if button("dlg.copy", cut_left(&bot, 100 * ui_scale), "Copy") {
@@ -200,13 +213,18 @@ draw_import_many :: proc() {
 			}
 		}
 		close := button("dlg.ok", cut_right(&bot, 110 * ui_scale), "Close", true, true)
+		if len(m.unsure) > 0 {
+			cut_right(&bot, 8)
+			review = button("dlg.many.review", cut_right(&bot, text_w("Review parts…") + 40), "Review parts…")
+		}
 		if !dl.first_frame &&
 				(key_pressed(.ENTER) || key_pressed(.KP_ENTER) || (key_pressed(.ESCAPE) && ui.popup_id == 0)) {
 			close = true
 		}
-		if close {
+		if close || review {
 			dialog_close()
 			import_many_reset()
+			if review do parts_review_open()
 		}
 	}
 }

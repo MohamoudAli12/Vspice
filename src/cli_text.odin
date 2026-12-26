@@ -125,6 +125,7 @@ cli_import_model :: proc(args: []string) {
 	}
 	for n in res.symbols do fmt.println("symbol  ", n)
 	for n in res.models do fmt.println("model   ", n)
+	if t := parts_state_text(res.state, base_name(res.file)); len(t) > 0 do fmt.println(t)
 }
 
 // Several model files imported at once: each as one alone, their symbols written once at
@@ -148,6 +149,7 @@ cli_import_many :: proc(files: []string, repair, as_is: bool) {
 		if len(res.module) > 0 {
 			fmt.printfln("imported      %s: a Lua module (blocks require it as \"%s\")", file, res.module)
 		} else do fmt.printfln("imported      %s: %d symbol(s), %d model(s)", file, len(res.symbols), len(res.models))
+		if t := parts_state_text(res.state, base_name(res.file)); len(t) > 0 do fmt.println(t)
 	}
 	if e := import_batch_write(&batch); len(e) > 0 do cli_fail(EXIT_FILE, "write", e)
 	fmt.printfln("%d file(s) imported (%d symbol(s)), %d not", done, symbols_made, failed)
@@ -269,6 +271,66 @@ cli_model_info :: proc(args: []string) {
 	}
 	em_begin()
 	em_catalog_row(catalog_find(args[1]))
+	em_print()
+}
+
+// --model-parts [<file> [<part> … | --none | --forget]]: which entries of a library file are its
+// parts. No file: the files to check, and those the user chose for.
+cli_model_parts :: proc(args: []string) {
+	USE :: "usage: vspice --model-parts [<file> [<part> … | --none | --forget]]"
+	none, forget := false, false
+	names := make([dynamic]string, context.temp_allocator)
+	for a in args[1:] {
+		switch a {
+		case "--none": none = true
+		case "--forget": forget = true
+		case:
+			if strings.has_prefix(a, "--") do cli_usage(tcat(USE, "   (unknown option ", a, ")"))
+			append(&names, a)
+		}
+	}
+	ways := int(none) + int(forget) + int(len(names) > 1)
+	if ways > 1 || (ways > 0 && len(names) == 0) do cli_usage(USE)
+	state :: proc(f: ^Parts_File) {
+		em_key("file"); em_str(base_name(f.path))
+		em_key("parts")
+		em_str("chosen" if f.state == .Clear && f.chosen else PARTS_STATE_TEXT[f.state])
+	}
+	em_begin()
+	if len(names) == 0 {
+		em_vec()
+		for &f in parts_files(check = true) {
+			em_map()
+			state(&f)
+			em_key("listed"); em_vec()
+			for e in f.entries do if !e.private do em_str(entry_display_name(e))
+			em_vec_end()
+			em_map_end()
+		}
+		em_vec_end()
+		em_print()
+		return
+	}
+	f := parts_file_find(names[0])
+	if f == nil do cli_fail(EXIT_PROBLEMS, "not-found", tcat("no file ", names[0], " in the libraries"))
+	if ways > 0 {
+		e := parts_choice_forget(f) if forget else parts_choice_set(f, names[1:])
+		if len(e) > 0 do cli_fail(EXIT_PROBLEMS, "model-parts", e)
+		models_load()
+		f = parts_file_find(names[0])
+	}
+	em_map()
+	state(f)
+	em_key("entries"); em_vec()
+	for e in f.entries {
+		em_map()
+		em_key("name"); em_str(entry_own_name(e))
+		em_key("what"); em_str(entry_what(e))
+		em_key("part"); em_bool(!e.private)
+		em_map_end()
+	}
+	em_vec_end()
+	em_map_end()
 	em_print()
 }
 
