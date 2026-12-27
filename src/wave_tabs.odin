@@ -118,7 +118,7 @@ wave_tab_close :: proc(d: ^Doc, i: int) {
 // Close tab i of the current schematic, asked first when it has traces.
 wave_request_close_tab :: proc(i: int) {
 	@(static) tab: int
-	d := doc()
+	d := doc_circuit(doc())
 	if i < 0 || i >= wave_tab_count(d) do return
 	n := wave_trace_count(&d.wave if i == d.wave_tab else &d.wave_tabs[i].view)
 	if n == 0 {
@@ -128,7 +128,7 @@ wave_request_close_tab :: proc(i: int) {
 	tab = i
 	confirm(
 		"Close the waveform tab", fmt.tprintf("Close %s and its %d trace%s?", tab_name(d, i), n, "" if n == 1 else "s"),
-		"Close", proc() {wave_tab_close(doc(), tab)},
+		"Close", proc() {wave_tab_close(doc_circuit(doc()), tab)},
 	)
 }
 

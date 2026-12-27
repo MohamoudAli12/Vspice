@@ -156,7 +156,7 @@ sym_fields_clone :: proc(s: Symbol) -> Symbol {
 	r := s
 	r.name, r.desc, r.category, r.prefix, r.key = cl(s.name), cl(s.desc), cl(s.category), cl(s.prefix), cl(s.key)
 	r.value, r.spice, r.defs, r.cur = cl(s.value), cl(s.spice), cl(s.defs), cl(s.cur)
-	r.source, r.edn, r.like = cl(s.source), "", ""
+	r.source, r.edn, r.like, r.schematic = cl(s.source), "", "", cl(s.schematic)
 	r.models = cl_list(s.models)
 	r.vacask = {
 		line = cl(s.vacask.line), defs = cl(s.vacask.defs), loads = cl_list(s.vacask.loads),
@@ -231,11 +231,14 @@ undo_redo :: proc(from, to: ^[dynamic]Symed_State) {
 // Opening, saving, closing
 
 // Opens the editor on a symbol (nil: a new one). d / ci: the part it was opened from, whose
-// value may name the subcircuit the symbol is for. A symbol already open is shown in its tab.
-symed_open :: proc(src: ^Symbol, d: ^Doc = nil, ci := -1) {
+// value may name the subcircuit the symbol is for. entry: that subcircuit when it is known (a
+// schematic's, sheet_symbol_edit; src may be a symbol the library does not have yet): the pins
+// follow its ports (pins_follow). A symbol already open is shown in its tab.
+symed_open :: proc(src: ^Symbol, d: ^Doc = nil, ci := -1, entry: ^Lib_Entry = nil) {
 	if src != nil do for t in editors do if t.kind == .Symbol && (^Symed)(t).orig == src.name {
 		editor_tab_show(t)
 		symed_opened_from(d, ci)
+		if entry != nil do pins_follow(entry)
 		return
 	}
 	symbol_ready(src) // (its pins and drawing, when only the symbol index was read)
@@ -278,7 +281,7 @@ symed_open :: proc(src: ^Symbol, d: ^Doc = nil, ci := -1) {
 	if len(symed.file) == 0 do symed.file = cl(path_join(user_symbols_dir(), "my-symbols.edn"))
 	for _ in symed.pins do append(&symed.link, Pin_Link{port = -1})
 	// the subcircuit: the part's value, else a model with the symbol's name
-	e: ^Lib_Entry
+	e := entry
 	comp: ^Comp
 	if d != nil && ci >= 0 && ci < len(d.sch.comps) {
 		symed_opened_from(d, ci)
@@ -300,6 +303,10 @@ symed_open :: proc(src: ^Symbol, d: ^Doc = nil, ci := -1) {
 			if order, err := subckt_pin_map(e, src, &tc); len(err) == 0 {
 				for k, port in order do if k < len(symed.link) do symed.link[k].port = port
 			}
+		}
+		if entry != nil && src != nil {
+			pins_follow(entry)
+			if symbol_find_index(src.name) == nil do symed.dirty = true
 		}
 		if src == nil {
 			// a new symbol for a model: a box with its pins
@@ -500,6 +507,95 @@ add_missing_pins :: proc() {
 	}
 }
 
+// The symbol of a schematic with its ports as they are now: a pin with a port's name is that port's,
+// a pin without one goes, and a port without one gets a pin on its side of the box, in a place no
+// pin was (what is wired to an old one is not joined to a new one). The rest stays as it is drawn.
+@(private = "file")
+pins_follow :: proc(e: ^Lib_Entry) {
+	symed.model = cl(entry_display_name(e))
+	symed.ports, symed.terms = cl_list(e.ports), cl_list(e.pins)
+	symed.spice_auto = true
+	for p, k in symed.pins {
+		symed.link[k].port = -1
+		for port, i in e.ports do if sheet_pin_is(p.name, port) && !port_used(i) {
+			symed.link[k].port = i
+			break
+		}
+	}
+	changed := false
+	for l in symed.link do if l.port < 0 do changed = true
+	for _, i in e.ports do if !port_used(i) do changed = true
+	if !changed do return
+	push_undo()
+	n := len(symed.pins)
+	for port, i in e.ports do if !port_used(i) {
+		name := sanitize_pin(port)
+		for !unique_pin(name) do name = tcat(name, "_")
+		add_port_pin(name, i, i < len(e.sides) && e.sides[i] == 'r')
+	}
+	for k := n - 1; k >= 0; k -= 1 do if symed.link[k].port < 0 do remove_pin(k, true)
+	symed.sel = .None
+}
+
+// A pin with its lead and name for a port, under those on that side of the symbol's box (made longer
+// for it when nothing is below); without a box, beside the drawing.
+@(private = "file")
+add_port_pin :: proc(name: string, port: int, right: bool) {
+	s := current()
+	lo, hi := s.lo, s.hi
+	box := -1
+	for g, i in symed.gfx do if g.kind == .Rect && len(g.pts) == 2 {
+		size := g.pts[1] - g.pts[0]
+		if box < 0 || abs(size.x * size.y) > abs((hi.x - lo.x) * (hi.y - lo.y)) {
+			box = i
+			lo, hi = {min(g.pts[0].x, g.pts[1].x), min(g.pts[0].y, g.pts[1].y)}, {
+				max(g.pts[0].x, g.pts[1].x), max(g.pts[0].y, g.pts[1].y),
+			}
+		}
+	}
+	x := i32(math.ceil(hi.x / 16)) * 16 + 32 if right else i32(math.floor(lo.x / 16)) * 16 - 32
+	y := i32(math.floor(lo.y / 16)) * 16 + 32
+	below := false // pins under the box: it stays as long as it is
+	for p in symed.pins {
+		if f32(p.at.y) >= hi.y && f32(p.at.x) >= lo.x && f32(p.at.x) <= hi.x do below = true
+	}
+	free :: proc(x, y: i32) -> bool {
+		for p in symed.pins do if abs(p.at.x - x) < 32 && abs(p.at.y - y) < 16 do return false
+		return true
+	}
+	for !free(x, y) do y += 16
+	if box >= 0 && !below && f32(y) + 16 > hi.y {
+		g := &symed.gfx[box]
+		g.pts[0 if g.pts[0].y > g.pts[1].y else 1].y = f32(y) + 32
+	}
+	append(&symed.pins, Pin_Def{name = cl(name), at = {x, y}})
+	append(&symed.link, Pin_Link{port = port})
+	lead := Gfx{kind = .Line, pts = make([][2]f32, 2, alloc())}
+	lead.pts[0], lead.pts[1] = {f32(x), f32(y)}, {hi.x if right else lo.x, f32(y)}
+	label := Gfx{kind = .Text, pts = make([][2]f32, 1, alloc()), text = cl(name), size = 9}
+	label.pts[0] = {hi.x - 6 - 7 * f32(len(name)) if right else lo.x + 4, f32(y) - 6}
+	append(&symed.gfx, lead, label)
+}
+
+// Pin k removed, with its name beside it; lead: with the line it ends too.
+@(private = "file")
+remove_pin :: proc(k: int, lead := false) {
+	name, at := symed.pins[k].name, [2]f32{f32(symed.pins[k].at.x), f32(symed.pins[k].at.y)}
+	ordered_remove(&symed.pins, k)
+	ordered_remove(&symed.link, k)
+	near := f32(40)
+	if lead do for g, i in symed.gfx do if g.kind == .Line && len(g.pts) == 2 && (g.pts[0] == at || g.pts[1] == at) {
+		near += vlen(g.pts[1] - g.pts[0]) + 7 * f32(len(name)) // (the name is at its other end)
+		ordered_remove(&symed.gfx, i)
+		break
+	}
+	for g, i in symed.gfx do if g.kind == .Text && vlen(g.pts[0] - at) < near {
+		if !sheet_pin_is(name, g.text) do continue // ("OUT+" at the pin outp)
+		ordered_remove(&symed.gfx, i)
+		break
+	}
+}
+
 @(private = "file")
 add_pin :: proc(at: [2]i32, name: string, port: int) {
 	append(&symed.pins, Pin_Def{name = cl(name), at = at})
@@ -622,8 +718,7 @@ save_symbol :: proc(replace: bool) -> bool {
 		return false
 	}
 	text := symbol_to_edn(&s)
-	tmpl := MY_SYMBOLS_TEMPLATE
-	head := tmpl[:strings.index(tmpl, "[]")]
+	head := my_symbols_head()
 	if strings.has_suffix(symed.file, "imported.edn") do head = imported_symbols_head()
 	file := symed.file
 	// a copy under a new name goes to my-symbols.edn (the original stays where it is)
@@ -1133,15 +1228,7 @@ delete_selected :: proc() {
 	case .Pin:
 		if symed.sel_idx >= len(symed.pins) do return
 		push_undo()
-		name := symed.pins[symed.sel_idx].name
-		at := symed.pins[symed.sel_idx].at
-		ordered_remove(&symed.pins, symed.sel_idx)
-		ordered_remove(&symed.link, symed.sel_idx)
-		// and its name label
-		for g, i in symed.gfx do if g.kind == .Text && g.text == name && vlen(g.pts[0] - {f32(at.x), f32(at.y)}) < 40 {
-			ordered_remove(&symed.gfx, i)
-			break
-		}
+		remove_pin(symed.sel_idx)
 	case:
 		return
 	}

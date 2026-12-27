@@ -54,6 +54,7 @@ Doc :: struct {
 	place_rot:   u8,
 	place_mirror: bool,
 	place_text:  string, // label name or text
+	place_port:  Port_Kind, // the label's
 	place_directive: bool,
 	paste:       Schematic,
 	paste_anchor: P,
@@ -67,6 +68,8 @@ Doc :: struct {
 	inline:      struct {ci, ti: int, field: u8, r: Rect, at: P, at_mouse: bool},
 	// simulation
 	run:         Run,
+	block:       Doc_Block, // the circuit it is shown as a block of, if it is (sheets.odin)
+	pins_kept:   string, // the difference between its ports and its symbol's pins left as it is (sheets.odin)
 	op_check:    bool, // the circuit may differ from the one simulated: op_shown looks
 	op_stale:    bool, // it does
 	sim_override: string,
@@ -108,6 +111,7 @@ Dialog_Kind :: enum u8 {
 App :: struct {
 	docs:        [dynamic]^Doc,
 	cur:         int,
+	changes:     int, // counts the schematics' edits and the runs' results (doc_changed)
 	next_id:     int,
 	show_waves:  bool,
 	layout:      Layout,
@@ -171,19 +175,23 @@ doc_free :: proc(d: ^Doc) {
 	for s in d.redo do delete(s)
 	delete(d.undo); delete(d.redo)
 	delete(d.path); delete(d.place_sym); delete(d.place_value); delete(d.place_lib); delete(d.place_text)
+	doc_block_leave(d)
+	delete(d.pins_kept)
 	delete(d.drag.base); delete(d.sim_override); delete(d.pdf_path); delete(d.file_waves)
 	wave_free(&d.wave)
 	wave_tabs_free(d)
 	free(d)
 }
 
-// Simulator of a schematic: chosen in the menu, else the schematic's own, else settings.
+// Simulator of a schematic (of a block shown in its circuit: the circuit's): chosen in the menu, else
+// the schematic's own, else settings.
 doc_sim :: proc(d: ^Doc) -> ^Simulator_Def {
-	if len(d.sim_override) > 0 {
-		if s := simulator_def(d.sim_override); s != nil do return s
+	c := doc_circuit(d)
+	if len(c.sim_override) > 0 {
+		if s := simulator_def(c.sim_override); s != nil do return s
 	}
-	if len(d.sch.simulator) > 0 {
-		if s := simulator_def(d.sch.simulator); s != nil do return s
+	if len(c.sch.simulator) > 0 {
+		if s := simulator_def(c.sch.simulator); s != nil do return s
 	}
 	if s := simulator_def(S.simulator); s != nil do return s
 	if len(S.simulators) > 0 do return &S.simulators[0]
@@ -206,7 +214,14 @@ doc_push_undo_text :: proc(d: ^Doc, text: string) {
 	}
 	for s in d.redo do delete(s)
 	clear(&d.redo)
-	d.dirty, d.op_check = true, true
+	doc_changed(d)
+}
+
+// d is not as it was saved; what the tabs show of the circuits it may be in is looked at again.
+doc_changed :: proc(d: ^Doc) {
+	d.dirty = true
+	app.changes += 1
+	for x in app.docs do x.op_check = true
 }
 
 @(private = "file")
@@ -223,7 +238,7 @@ doc_set_sch :: proc(d: ^Doc, s: Schematic) {
 	d.sch = s
 	set_str(&d.sch.waves, waves)
 	delete(waves)
-	d.dirty, d.op_check = true, true
+	doc_changed(d)
 	wave_mark_dirty(&d.wave)
 }
 
@@ -358,7 +373,7 @@ save_doc :: proc(d: ^Doc, path: string) -> bool {
 	pref_put("last-dir", dir_name(path))
 	log.infof("saved %s", path)
 	status(tcat("saved ", path))
-	if S.run_on_save do sim_run(d)
+	if S.run_on_save do sim_run(doc_circuit(d))
 	return true
 }
 
@@ -372,6 +387,7 @@ recent_add :: proc(path: string) {
 
 doc_close :: proc(i: int) {
 	d := app.docs[i]
+	for x in app.docs do if x.block.circuit == d.id do doc_block_leave(x)
 	if l := wave_link_of(d.id); l != nil do wave_link_close(l)
 	doc_unwatch(d)
 	doc_free(d)
@@ -494,6 +510,7 @@ run_results :: proc(d: ^Doc) {
 	if !d.run.results_waiting do run_checks(d)
 	op_values_build(&d.run, &d.sch, sim)
 	d.op_check = true
+	app.changes += 1
 	wave_tabs_new_run(d, d.run.live_shown)
 }
 
@@ -559,6 +576,7 @@ on_run_done :: proc(d: ^Doc) {
 	// unless the user is in the middle of a drag or a dialog
 	if S.probe_after_run && d.tool != .Probe && d.drag.kind == .None && app.dlg.kind == .None {
 		tool_set(d, .Probe)
+		if s := doc(); s != d && doc_circuit(s) == d && s.drag.kind == .None do tool_set(s, .Probe)
 	}
 }
 
@@ -567,6 +585,12 @@ on_run_done :: proc(d: ^Doc) {
 
 run_action :: proc(name: string) {
 	d := doc()
+	// the run and the waveforms: the circuit's, when a block of it is shown
+	c := doc_circuit(d)
+	if strings.has_prefix(name, "wave/") || strings.has_prefix(name, "sim/") && name != "sim/probe" do d = c
+	switch name {
+	case "view/toggle-waves", "view/netlist", "view/log": d = c
+	}
 	if d == nil do return
 	if viewer.on && !viewer_action(name) do return
 	if d.drag.kind == .Move || d.drag.kind == .Comp_Text do drag_finish(d)
@@ -620,7 +644,7 @@ run_action :: proc(name: string) {
 	case "file/save":
 		if t, ok := editor_shown(); ok do editor_def(t.kind).save()
 		else if len(d.path) == 0 do dialog_open(.Save_As)
-		else do save_doc(d, d.path)
+		else if save_doc(d, d.path) do sheet_symbol_check(d)
 	case "file/save-as":
 		dialog_open(.Save_As)
 	case "file/close":
@@ -692,6 +716,15 @@ run_action :: proc(name: string) {
 		if !(pref_bool("parts-own-window") && parts_window_open()) do dialog_open(.Part_Picker)
 	case "symbol/new":
 		symed_open(nil)
+	case "file/create-symbol":
+		sheet_symbol_edit(d)
+	case "symbol/open-schematic":
+		ci := -1
+		for c, i in d.sch.comps do if c.sel do ci = i
+		if ci < 0 do status("select a part to open its schematic", true)
+		else do sheet_open(d, ci)
+	case "view/parent-schematic":
+		sheet_open_parent(d)
 	case "model/datasheet":
 		dsed_new()
 	case "symbol/edit":
@@ -703,13 +736,13 @@ run_action :: proc(name: string) {
 	case "place/flip-corner":
 		d.wire_flip = !d.wire_flip
 	case "view/fit":
-		if app.hover_ctx == .Waves && app.show_waves do wave_fit(&d.wave)
+		if app.hover_ctx == .Waves && app.show_waves do wave_fit(&c.wave)
 		else do d.fitted = false
 	case "view/zoom-in":
-		if app.hover_ctx == .Waves do wave_zoom(&d.wave, 1 / S.w_zoom_speed)
+		if app.hover_ctx == .Waves do wave_zoom(&c.wave, 1 / S.w_zoom_speed)
 		else do sch_zoom(d, S.zoom_speed)
 	case "view/zoom-out":
-		if app.hover_ctx == .Waves do wave_zoom(&d.wave, S.w_zoom_speed)
+		if app.hover_ctx == .Waves do wave_zoom(&c.wave, S.w_zoom_speed)
 		else do sch_zoom(d, 1 / S.zoom_speed)
 	case "view/toggle-waves":
 		if waves_popped_out(d) do toggle_popout(d)
@@ -1024,6 +1057,7 @@ menu_entries :: proc(name: string) -> []Menu_Entry {
 		}})
 		act(&items, "Update models from the library", "file/update-models")
 		act(&items, "Model from datasheet…", "model/datasheet")
+		act(&items, "Create symbol…", "file/create-symbol")
 		sep(&items)
 		// (the waveforms' CSV: Waveforms › Export CSV…)
 		act(&items, "Export PDF…", "file/export-pdf"); act(&items, "Export netlist…", "file/export-netlist")
@@ -1064,49 +1098,52 @@ menu_entries :: proc(name: string) -> []Menu_Entry {
 		if S.show_op_values do act(&items, "Operating point", "view/op-values", checked = pref_bool("op-values", true))
 		act(&items, "Full screen", "view/full-screen") // (the waveforms in their own window: the Waveforms menu)
 		sep(&items)
+		act(&items, "Back from the block", "view/parent-schematic", enabled = in_circuit(d))
 		act(&items, "Netlist", "view/netlist"); act(&items, "Simulator log", "view/log")
 		sep(&items)
 		view_look(&items)
 	case "Simulate":
-		act(&items, "Run", "sim/run"); act(&items, "Stop", "sim/stop", enabled = d.run.state == .Running || raw_busy())
+		act(&items, "Run", "sim/run")
+		act(&items, "Stop", "sim/stop", enabled = doc_circuit(d).run.state == .Running || raw_busy())
 		act(&items, "Load last results", "sim/load-results")
 		act(&items, "Edit simulation command…", "sim/edit-command")
 		sep(&items)
-		act(&items, "Probe", "sim/probe", checked = d.tool == .Probe)
+		act(&items, "Probe", "sim/probe", checked = doc().tool == .Probe)
 		sep(&items)
 		cur := doc_sim(d)
 		for sim in S.simulators {
 			other(&items, tcat(
 				"✓ " if cur != nil && cur.id == sim.id else "   ", "Simulator: ", sim.name,
 			), proc(id: string) {
-				set_str(&doc().sim_override, id)
+				set_str(&doc_circuit(doc()).sim_override, id)
 				status(tcat("simulator: ", simulator_def(id).name))
 			}, sim.id)
 		}
 		act(&items, "Simulators and their programs…", "sim/simulator")
 	case "Waveforms":
 		// traces, tabs, panes, the axes, cursors, then the window and the export
-		wp := wave_menu_pane(&d.wave)
-		other(&items, "Add trace…", proc(_: string) {dialog_trace(doc(), -1, -1)})
+		c := doc_circuit(d)
+		wp := wave_menu_pane(&c.wave)
+		other(&items, "Add trace…", proc(_: string) {dialog_trace(doc_circuit(doc()), -1, -1)})
 		act(&items, "Remove all traces", "wave/clear")
 		act(&items, "Next analysis", "wave/next-plot")
 		sep(&items)
 		act(&items, "New waveform tab", "wave/new-tab"); act(&items, "Close waveform tab", "wave/close-tab")
 		act(&items, "Add plot pane", "wave/add-pane"); act(&items, "Delete plot pane", "wave/delete-pane")
-		act(&items, "Split by trace", "wave/split-pane", enabled = wave_pane_splittable(&d.wave, wp))
+		act(&items, "Split by trace", "wave/split-pane", enabled = wave_pane_splittable(&c.wave, wp))
 		sep(&items)
 		// (view/fit fits whatever the mouse is over, here the menu)
-		other(&items, action_item("Fit", "view/fit"), proc(_: string) {wave_fit(&doc().wave)})
+		other(&items, action_item("Fit", "view/fit"), proc(_: string) {wave_fit(&doc_circuit(doc()).wave)})
 		act(&items, "Previous zoom", "wave/zoom-back")
-		act(&items, "Logarithmic x axis", "wave/log-x", checked = d.wave.log_x)
-		act(&items, "Logarithmic y axis", "wave/log-y", checked = wp < len(d.wave.panes) && d.wave.panes[wp].log_y)
+		act(&items, "Logarithmic x axis", "wave/log-x", checked = c.wave.log_x)
+		act(&items, "Logarithmic y axis", "wave/log-y", checked = wp < len(c.wave.panes) && c.wave.panes[wp].log_y)
 		act(&items, "Axes…", "wave/axes")
 		sep(&items)
 		act(&items, "Cursor 1", "wave/cursor1"); act(&items, "Cursor 2", "wave/cursor2")
 		act(&items, "Marker at the mouse", "wave/marker")
 		sep(&items)
 		if viewer.linked do act(&items, "Back into the schematic's window", "wave/pop-out")
-		else if !viewer.on do act(&items, "In their own window", "wave/pop-out", checked = waves_popped_out(d))
+		else if !viewer.on do act(&items, "In their own window", "wave/pop-out", checked = waves_popped_out(c))
 		act(&items, "Export CSV…", "wave/export-csv")
 	case "Help":
 		// the same layout as zapped's and loomer's Help menus
@@ -1215,7 +1252,7 @@ draw_menubar :: proc(r: Rect) {
 		if hover(cr) do tooltip(id_of("menubar.theme"), "Theme (also in the View menu; themes.edn)")
 	}
 	// run state on the right
-	d := doc()
+	d := doc_circuit(doc())
 	if d.run.state == .Running {
 		s := fmt.tprintf("%s running  %.1f s", d.run.sim_name, d.run.elapsed)
 		text_in(rr, s, th.warn, 2, fs(0.9), 12)
@@ -1339,7 +1376,7 @@ draw_toolbar :: proc(r: Rect) {
 			case "simulator": toolbar_simulator(&b, d, h)
 			case "run":
 				cut_left(&b, 4)
-				if d.run.state == .Running {
+				if doc_circuit(d).run.state == .Running {
 					if tb(&b, "tb.stop", "Stop", ks("Stop the simulation", "sim/stop"), true, false, th.err, .Stop) {
 						run_action("sim/stop")
 					}
@@ -1367,7 +1404,7 @@ toolbar_simulator :: proc(b: ^Rect, d: ^Doc, h: f32) {
 	if len(names) == 0 || b.w <= 140 do return
 	cr := cut_left(b, 120 * ui_scale)
 	if combo("tb.sim", {cr.x, cr.y + 2, cr.w, h - 4}, names[:], &sel) {
-		set_str(&d.sim_override, S.simulators[sel].id)
+		set_str(&doc_circuit(d).sim_override, S.simulators[sel].id)
 		status(tcat("simulator: ", S.simulators[sel].name))
 	}
 	// marked when the chosen simulator's program is missing
@@ -1442,6 +1479,7 @@ draw_tabs :: proc(r: Rect, strip := true) {
 	x := r.x + CARD_GAP * ui_scale
 	for d, i in app.docs {
 		title := doc_title(d)
+		if in_circuit(d) do title = tcat(title, " (", d.block.refs, ")")
 		sel := i == app.cur && !editor_tab_shown()
 		// on the card: the schematic's colour
 		switch tab_item(
@@ -1508,7 +1546,9 @@ draw_statusbar :: proc(r: Rect) {
 	} else do idle_redraw_at(app.status_time + 8.001)
 	right := ""
 	if sim := doc_sim(d); sim != nil && !(viewer.on && !viewer.linked) do right = sim.name
-	if d.run.state == .Done do right = tcat(right, "  ·  ", d.run.message) if len(right) > 0 else d.run.message
+	if r := &doc_circuit(d).run; r.state == .Done {
+		right = tcat(right, "  ·  ", r.message) if len(right) > 0 else r.message
+	}
 	// the version in the lower-right corner, as in loomer
 	ver := tcat("vspice ", VSPICE_VERSION)
 	vw := text_w(ver, fs(0.9)) + 20
@@ -1527,8 +1567,10 @@ draw_main :: proc(rect: Rect) {
 		return
 	}
 	d := doc()
-	has_waves := waves_card_shown(d)
-	popped := waves_popped_out(d)
+	doc_block_refresh(d)
+	c := doc_circuit(d) // whose waveforms are shown
+	has_waves := waves_card_shown(c)
+	popped := waves_popped_out(c)
 	// cards on the window's colour, CARD_GAP apart: the parts on the left, the schematic and
 	// its waveforms
 	g := CARD_GAP * ui_scale
@@ -1538,7 +1580,7 @@ draw_main :: proc(rect: Rect) {
 	div, hide_btn: Rect
 	vert_layout := app.layout == .Waves_Left || app.layout == .Waves_Right
 	// collapsed waveform pane: a thin card on its side that opens it again (as loomer's panes)
-	if !has_waves && !popped && !app.show_waves && len(d.run.plots) > 0 {
+	if !has_waves && !popped && !app.show_waves && len(c.run.plots) > 0 {
 		t := fs() + 10
 		strip: Rect
 		#partial switch app.layout {
@@ -1625,10 +1667,11 @@ draw_main :: proc(rect: Rect) {
 	// its header: the badge, then the schematics' tabs (no title: the tabs name them)
 	sch_head := card_header(&sr, .Resistor, th.s_value, "", "")
 	sr = {sr.x + 1, sr.y, sr.w - 2, sr.h - 1}
+	block_bar := cut_top(&sr, fs() + 14) if c != d else Rect{}
 	wave_head: Rect
 	if has_waves {
 		card_panel(wave_card)
-		wave_head = card_header(&wr, .Wave, th.accent, "Waveforms", waves_subtitle(d))
+		wave_head = card_header(&wr, .Wave, th.accent, "Waveforms", waves_subtitle(c))
 		wr = {wr.x + 1, wr.y, wr.w - 2, wr.h - 1}
 		// the analysis choice and the buttons: a row in the header
 		rh := min(wave_head.h, S.w_font_size * ui_scale + 12)
@@ -1642,7 +1685,8 @@ draw_main :: proc(rect: Rect) {
 	}
 	draw_schematic(d, sr)
 	card_corners(sch_card)
-	id := d.id // (d itself is freed when its tab's × closes it)
+	if c != d do draw_block_bar(d, block_bar)
+	id := c.id // (it is freed when its tab's × closes it)
 	{
 		fh := min(sch_head.h, fs() + 10)
 		fr := cut_right(&sch_head, text_w("Fit") + 22 * ui_scale)
@@ -1665,10 +1709,10 @@ draw_main :: proc(rect: Rect) {
 		draw_tabs(tabs, false)
 		pop_clip()
 	}
-	// (a tab's × may have just closed d: its waveforms are not drawn)
+	// (a tab's × may have just closed it: its waveforms are not drawn)
 	if doc_index(id) < 0 do return
 	if has_waves {
-		draw_waves(d, wr, wave_head)
+		draw_waves(c, wr, wave_head)
 		card_corners(wave_card)
 		// the button that hides them, over the divider: its arrow points the way they fold
 		glyph: Icon
@@ -2169,8 +2213,8 @@ test_action :: proc(a: string) {
 	case strings.has_prefix(a, "trace:"): doc_add_trace(doc(), a[6:], false)
 	case strings.has_prefix(a, "pane:"): doc_add_trace(doc(), a[5:], true)
 	case strings.has_prefix(a, "fft:"):
-		wave_add_fft(&doc().wave, a[4:])
-		if l := wave_link_of(doc().id); l != nil do link_send(l.to, "fft", a[4:])
+		wave_add_fft(&doc_circuit(doc()).wave, a[4:])
+		if l := wave_link_of(doc_circuit(doc()).id); l != nil do link_send(l.to, "fft", a[4:])
 	case strings.has_prefix(a, "import:"): // File › Import SPICE model… of a file
 		import_model(doc(), a[7:])
 	case strings.has_prefix(a, "edit:"): // open the editor of a part by name

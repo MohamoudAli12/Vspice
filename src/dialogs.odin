@@ -69,6 +69,7 @@ Dialog_State :: struct {
 	directive:       bool,
 	label_at:        P,
 	label_place_now: bool,
+	label_port:      int, // Port_Kind
 	// picker
 	search:          string,
 	pick:            int,
@@ -85,14 +86,24 @@ Dialog_State :: struct {
 	native:          bool, // a file dialog: the system's is open (file_picker.odin), not the built-in browser
 	// a question (confirm): the OK button's label and what it does
 	ok_label:        string,
+	cancel_label:    string,
 	on_ok:           proc(),
 	on_cancel:       proc(),
 	by_click:        bool, // Enter does not press the OK button
 	first_frame:     bool,
 }
 
+// The schematic a dialog works on: the one shown, for its run and waveforms its circuit.
+@(private = "file")
+dialog_doc :: proc(k: Dialog_Kind) -> ^Doc {
+	#partial switch k {
+	case .Sim_Command, .Simulator_Pick, .Trace_Edit, .Axes, .Export_CSV, .Export_Netlist: return doc_circuit(doc())
+	}
+	return doc()
+}
+
 dialog_open :: proc(k: Dialog_Kind) {
-	d := doc()
+	d := dialog_doc(k)
 	dl := &app.dlg
 	dl.kind = k
 	dl.first_frame = true
@@ -161,6 +172,7 @@ dialog_open :: proc(k: Dialog_Kind) {
 		set_str(&dl.name, "")
 		dl.idx = -1
 		dl.label_place_now = false
+		dl.label_port = 0
 		focus_field("dlg.label")
 	case .Sim_Command:
 		sim_cmd_load(d)
@@ -186,10 +198,13 @@ message :: proc(title, text: string) {
 
 // A question: ok_label does on_ok, Cancel on_cancel (what they work on: kept by the caller).
 // by_click: Enter is no answer (an Enter too many must not write over a file).
-confirm :: proc(title, text, ok_label: string, on_ok: proc(), on_cancel: proc() = nil, by_click := false) {
+confirm :: proc(
+	title, text, ok_label: string, on_ok: proc(), on_cancel: proc() = nil, by_click := false, cancel_label := "Cancel",
+) {
 	set_str(&app.dlg.title, title)
 	set_str(&app.dlg.text, text)
 	set_str(&app.dlg.ok_label, ok_label)
+	set_str(&app.dlg.cancel_label, cancel_label)
 	app.dlg.on_ok, app.dlg.on_cancel, app.dlg.by_click = on_ok, on_cancel, by_click
 	dialog_open(.Confirm)
 }
@@ -215,7 +230,7 @@ draw_confirm :: proc() {
 	title(&b, dl.title)
 	bot := cut_bottom(&b, fs() + 16)
 	draw_wrapped(dl.text, b, th.fg)
-	switch buttons(&bot, dl.ok_label, enter = !dl.by_click) {
+	switch buttons(&bot, dl.ok_label, enter = !dl.by_click, cancel_label = dl.cancel_label) {
 	case 1:
 		dialog_close()
 		if dl.on_ok != nil do dl.on_ok()
@@ -303,6 +318,7 @@ dialog_label :: proc(d: ^Doc, fi: int) {
 	dialog_open(.Label_Name)
 	app.dlg.idx = fi
 	set_str(&app.dlg.name, d.sch.flags[fi].name)
+	app.dlg.label_port = int(d.sch.flags[fi].port)
 }
 
 dialog_text :: proc(d: ^Doc, ti: int, directive: bool) {
@@ -649,13 +665,17 @@ title :: proc(b: ^Rect, t: string) {
 }
 
 // OK / Cancel row at the bottom. Returns 1 for OK, -1 for cancel. enter false: only a click is OK.
-buttons :: proc(b: ^Rect, ok_label := "OK", cancel := true, ok_enabled := true, enter := true) -> int {
+buttons :: proc(
+	b: ^Rect, ok_label := "OK", cancel := true, ok_enabled := true, enter := true, cancel_label := "Cancel",
+) -> int {
 	r := cut_bottom(b, fs() + 16)
 	bw := max(text_w(ok_label) + 40, 96 * ui_scale)
 	res := 0
 	if button("dlg.ok", cut_right(&r, bw), ok_label, ok_enabled, enter) do res = 1
 	cut_right(&r, 8)
-	if cancel && button("dlg.cancel", cut_right(&r, 96 * ui_scale), "Cancel") do res = -1
+	if cancel {
+		if button("dlg.cancel", cut_right(&r, max(text_w(cancel_label) + 24, 96 * ui_scale)), cancel_label) do res = -1
+	}
 	if enter &&
 			(!typing() || ui.focus == id_of("dlg.name") || ui.focus == id_of("dlg.label") ||
 			ui.focus == id_of("dlg.expr") || ui.focus == id_of("dlg.search") || ui.focus == id_of("dlg.value")) {
@@ -683,7 +703,7 @@ draw_dialog :: proc() {
 	if !ui.modal do return
 	ui.in_modal = true
 	defer ui.in_modal = false
-	d := doc()
+	d := dialog_doc(dl.kind)
 	switch dl.kind {
 	case .None:
 	case .Open, .Open_Results, .Save_As, .Export_Netlist, .Export_CSV, .Export_Pdf, .Import_Model, .Import_Veriloga,
@@ -1019,7 +1039,7 @@ file_dialog_picked :: proc(d: ^Doc, kind: Dialog_Kind, path: string, asked: bool
 	set_str(&r.path, p)
 	confirm_replace(p, proc() {
 		app.dlg.close_saved = replacing.close_saved
-		file_dialog_take(doc(), replacing.kind, replacing.path)
+		file_dialog_take(dialog_doc(replacing.kind), replacing.kind, replacing.path)
 	}, proc() {
 		if replacing.native {
 			dialog_open(replacing.kind)
@@ -1080,6 +1100,7 @@ file_dialog_take :: proc(d: ^Doc, kind: Dialog_Kind, path: string) {
 			if save_doc(d, p) {
 				if app.quitting do request_quit()
 				else if closing == d.id do doc_close(app.cur)
+				else do sheet_symbol_check(d)
 			}
 		case .Export_Netlist:
 			sim := doc_sim(d)
@@ -1467,8 +1488,8 @@ draw_part_edit :: proc(d: ^Doc) {
 @(private = "file")
 draw_label_dialog :: proc(d: ^Doc) {
 	dl := &app.dlg
-	b := dialog_frame(460, 190)
-	title(&b, "Net label" if dl.idx < 0 else "Rename the net label")
+	b := dialog_frame(500, 230)
+	title(&b, "Net label" if dl.idx < 0 else "Edit the net label")
 	r := row(&b)
 	label_col(&r, "Name", 70)
 	text_field("dlg.label", r, &dl.name, "out, vcc, in …")
@@ -1476,21 +1497,31 @@ draw_label_dialog :: proc(d: ^Doc) {
 		// the field keeps the text until commit; read it live for the OK button
 		set_str(&dl.name, string(ui.edit_buf[:]))
 	}
+	r = row(&b)
+	label_col(
+		&r, "Port", 70,
+		tip = "A port is a pin of this schematic's own symbol (File › Create symbol…), for the schematics " +
+		"that use it as a block",
+	)
+	segmented("dlg.port", r, {"No", "Input", "Output", "In/out"}, &dl.label_port)
 	res := buttons(&b, "OK", true, len(strings.trim_space(dl.name)) > 0)
 	if res < 0 do dialog_close()
 	if res > 0 {
 		name := net_label_name(strings.trim_space(dl.name))
+		port := Port_Kind(dl.label_port)
 		dialog_close()
 		if dl.idx >= 0 && dl.idx < len(d.sch.flags) {
 			doc_push_undo(d)
 			set_str(&d.sch.flags[dl.idx].name, name)
+			d.sch.flags[dl.idx].port = port
 		} else if dl.label_place_now {
 			doc_push_undo(d)
-			append(&d.sch.flags, Flag{name = strings.clone(name), pos = dl.label_at})
+			append(&d.sch.flags, Flag{name = strings.clone(name), pos = dl.label_at, port = port})
 		} else {
 			tool_set(d, .Place)
 			d.place_kind = .Label
 			d.place_rot = 0
+			d.place_port = port
 			set_str(&d.place_text, name)
 		}
 	}

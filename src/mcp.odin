@@ -161,6 +161,18 @@ MCP_TOOLS := [?]Mcp_Tool {
 		P_FILE, {fixed = "label"},
 		{name = "name", need = true, desc = "the net's name (out, vin …)"},
 		P_AT, P_TO,
+		{
+			name = "port", flag = "--port", one_of = {"in", "out", "inout"},
+			desc = "the label is a port: a pin of the schematic's own symbol (make_symbol)",
+		},
+	}},
+	{name = "make_symbol", cmd = "--make-symbol", reload = true, desc = "Makes the schematic a block for other " +
+			"schematics: a symbol with a pin for each of its ports (add_label with port), to place with add_part. " +
+			"Its .param numbers are the part's parameters (value: \"filter R=2k\").", params = {
+		P_FILE, {
+			name = "force", type = .Boolean, flag = "--force",
+			desc = "a new box in place of the symbol it has",
+		},
 	}},
 	{name = "add_directive", cmd = "--add", desc = "Adds a SPICE directive: an analysis (.tran 10u 3m, .ac dec 20 10 " +
 			"1meg, .dc V1 0 5 0.1, .op, .noise), .meas, .four 1k V(out) (harmonics and THD), .param, " +

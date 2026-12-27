@@ -54,6 +54,11 @@ Lib_Entry :: struct {
 	// a schematic's copy kept for the parts that name its library (Comp.lib): found for them
 	// alone (model_find), never by its name (model_lookup)
 	pinned: bool,
+	// a schematic used as a block (sheets.odin): the path its symbol gives ("" for another entry),
+	// text its .subckt line alone; and the side of each port on a symbol made for it ('l', 'r', 0:
+	// by its name)
+	schematic: string,
+	sides:     []u8,
 }
 
 // Where a library entry comes from.
@@ -496,6 +501,7 @@ entry_display_name :: proc(e: ^Lib_Entry) -> string {
 model_source :: proc(name: string, local: []Lib_Entry, user := "", lib := "") -> (from: string, differs: bool) {
 	e := model_find(name, lib, local) if len(lib) > 0 else model_lookup(name, local, user)
 	if e == nil do return "", false
+	if entry_is_sheet(e) do return tcat("the schematic ", e.schematic), false
 	switch e.origin {
 	case .Embedded:
 		l := copy_in_library(name, e.file, e.pinned, e.file)
@@ -526,6 +532,7 @@ DEFAULT_MODEL_CARDS := [?][2]string {
 // .lib directives name (relative paths from base_dir). Temporary.
 sch_models :: proc(s: ^Schematic, sim: ^Simulator_Def, base_dir: string) -> []Lib_Entry {
 	out := make([dynamic]Lib_Entry, context.temp_allocator)
+	sheet_entries(s, sim, base_dir, &out)
 	context.allocator = context.temp_allocator
 	lines := make([dynamic]string)
 	for t in s.texts {

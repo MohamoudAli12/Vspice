@@ -42,6 +42,11 @@ comp_model_text :: proc(s: ^Schematic, ci: int, sim: ^Simulator_Def, base_dir: s
 	local := sch_models(s, sim, base_dir)
 	b := strings.builder_make(context.temp_allocator)
 	e := comp_entry(c, local)
+	if entry_is_sheet(e) {
+		return "", "", tcat(
+			c.ref, " is the schematic ", base_name(e.schematic), ": right-click it › Open its schematic",
+		)
+	}
 	if k := device_kind_of_entry(e); k != nil {
 		// its code alone: it uses no other card
 		from, _ := model_source(name, local, lib = c.lib)

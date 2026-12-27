@@ -60,10 +60,22 @@ Flag :: struct {
 	pos:  P,
 	rot:  u8, // label text direction / ground orientation
 	sel:  bool,
+	port: Port_Kind, // a pin of the schematic's own symbol (sheets.odin)
 	// where it is drawn, to keep clear of the rest (flags_layout; not saved): the end of a lead
 	// from pos, and quarter turns from rot
 	stub: P,
 	turn: u8,
+}
+
+// A label that is a port: the schematic's connection to the ones that use it as a block.
+Port_Kind :: enum u8 {None, In, Out, Inout}
+PORT_NAMES := [Port_Kind]string{.None = "none", .In = "in", .Out = "out", .Inout = "inout"}
+
+flag_clone :: proc(f: Flag) -> Flag {
+	r := f
+	r.name = strings.clone(f.name)
+	r.stub, r.turn = {}, 0
+	return r
 }
 
 Text :: struct {
@@ -87,6 +99,9 @@ Schematic :: struct {
 	// the files its Lua blocks read and the modules they require (name: the path the code gives,
 	// "curve.csv", "util/interp.lua"; from: the folder it was copied from)
 	embedded_files: [dynamic]Embedded_Model,
+	// the schematics its parts are blocks of (name: the path their symbol gives; from: the file's
+	// name; text: the schematic's EDN map)
+	embedded_sheets: [dynamic]Embedded_Model,
 }
 
 Embedded_Model :: struct {
@@ -124,7 +139,7 @@ sch_free :: proc(s: ^Schematic) {
 	delete(s.comps); delete(s.wires); delete(s.flags); delete(s.texts)
 	delete(s.simulator); delete(s.waves)
 	embedded_free(s)
-	delete(s.embedded); delete(s.embedded_sym); delete(s.embedded_files)
+	delete(s.embedded); delete(s.embedded_sym); delete(s.embedded_files); delete(s.embedded_sheets)
 	s^ = {}
 }
 
@@ -816,6 +831,7 @@ sch_to_edn :: proc(s: ^Schematic) -> string {
 		if i > 0 do strings.write_string(&b, "\n         ")
 		fmt.sbprintf(&b, "{{:name %s :at [%d %d]", edn_quoted(f.name), f.pos.x, f.pos.y)
 		if f.rot != 0 do fmt.sbprintf(&b, " :rot %d", int(f.rot) * 90)
+		if f.port != .None do fmt.sbprintf(&b, " :port :%s", PORT_NAMES[f.port])
 		strings.write_string(&b, "}")
 	}
 	strings.write_string(&b, "]\n :texts [")
@@ -827,7 +843,7 @@ sch_to_edn :: proc(s: ^Schematic) -> string {
 	}
 	strings.write_string(&b, "]")
 	if len(s.waves) > 0 do fmt.sbprintf(&b, "\n :waves %s", s.waves)
-	if len(s.embedded) + len(s.embedded_sym) + len(s.embedded_files) > 0 {
+	if len(s.embedded) + len(s.embedded_sym) + len(s.embedded_files) + len(s.embedded_sheets) > 0 {
 		strings.write_string(
 			&b,
 			"\n ;; copies of the models and symbols this schematic uses, so that it simulates on any\n" +
@@ -854,6 +870,16 @@ sch_to_edn :: proc(s: ^Schematic) -> string {
 		if len(s.embedded_files) > 0 {
 			strings.write_string(&b, "\n            :files [")
 			copies(&b, s.embedded_files[:])
+			strings.write_string(&b, "]")
+		}
+		if len(s.embedded_sheets) > 0 {
+			strings.write_string(&b, "\n            ;; the schematics its blocks are (used where their files are not)")
+			strings.write_string(&b, "\n            :sheets [")
+			for e, i in s.embedded_sheets {
+				if i > 0 do strings.write_string(&b, "\n                     ")
+				fmt.sbprintf(&b, "{{:name %s :from %s\n                      ", edn_quoted(e.name), edn_quoted(e.from))
+				fmt.sbprintf(&b, ":schematic %s}", e.text)
+			}
 			strings.write_string(&b, "]")
 		}
 		strings.write_string(&b, "}")
@@ -920,7 +946,10 @@ sch_from_edn :: proc(text: string) -> (s: Schematic, err: string) {
 	}
 	if fv, ok := edn_get(v, "flags"); ok && edn_is_coll(fv) {
 		for m in fv.items {
-			append(&s.flags, Flag{name = strings.clone(edn_str(m, "name")), pos = edn_p(m, "at"), rot = edn_rot(m)})
+			port, _ := enum_from_name(PORT_NAMES, edn_str(m, "port"))
+			append(&s.flags, Flag{
+				name = strings.clone(edn_str(m, "name")), pos = edn_p(m, "at"), rot = edn_rot(m), port = port,
+			})
 		}
 	}
 	if tv, ok := edn_get(v, "texts"); ok && edn_is_coll(tv) {
@@ -936,7 +965,16 @@ sch_from_edn :: proc(text: string) -> (s: Schematic, err: string) {
 	s.embedded = make([dynamic]Embedded_Model)
 	s.embedded_sym = make([dynamic]string)
 	s.embedded_files = make([dynamic]Embedded_Model)
+	s.embedded_sheets = make([dynamic]Embedded_Model)
 	if ev, ok := edn_get(v, "embedded"); ok && ev.kind == .Map {
+		if hv, ok2 := edn_get(ev, "sheets"); ok2 && edn_is_coll(hv) {
+			for m in hv.items do if t, has := edn_get(m, "schematic"); has && t.kind == .Map {
+				append(&s.embedded_sheets, Embedded_Model{
+					name = strings.clone(edn_str(m, "name")), from = strings.clone(edn_str(m, "from")),
+					text = strings.clone(edn_to_string(t)),
+				})
+			}
+		}
 		if fv, ok2 := edn_get(ev, "files"); ok2 && edn_is_coll(fv) {
 			for m in fv.items do if m.kind == .Map {
 				append(&s.embedded_files, Embedded_Model{

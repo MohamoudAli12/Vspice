@@ -33,10 +33,12 @@ Op_Value :: struct {
 	plot:  int, // the one-point plot it is from (a .step run has several)
 }
 
-op_values_free :: proc(r: ^Run) {
-	for o in r.op_values {delete(o.expr); delete(o.net); delete(o.ref); delete(o.unit)}
-	delete(r.op_values)
-	r.op_values = nil
+op_values_free :: proc(r: ^Run) {op_values_delete(&r.op_values)}
+
+op_values_delete :: proc(list: ^[dynamic]Op_Value) {
+	for o in list {delete(o.expr); delete(o.net); delete(o.ref); delete(o.unit)}
+	delete(list^)
+	list^ = nil
 }
 
 // Whether a plot is an operating point with its values.
@@ -46,41 +48,57 @@ is_op_plot :: proc(p: ^Plot) -> bool {return p.npoints == 1 && plot_kind(p) == "
 // Reads the values of every net and part of sch from the run's operating points.
 op_values_build :: proc(r: ^Run, sch: ^Schematic, sim: ^Simulator_Def) {
 	op_values_free(r)
+	r.op_values = op_values_read(r, sch, sch, sim)
+}
+
+// The values of sch's nets and parts at the operating points of a run of circuit, which sch is, or is
+// a block of (within: "X1.").
+op_values_read :: proc(r: ^Run, sch, circuit: ^Schematic, sim: ^Simulator_Def, within := "") -> (
+	out: [dynamic]Op_Value,
+) {
 	if len(sch.comps) == 0 do return
 	ni: Net_Info
-	add :: proc(r: ^Run, k: int, sch: ^Schematic, sim: ^Simulator_Def, o: Op_Value) {
-		res := expr_eval(o.expr, &r.plots[k], sch, sim)
+	add :: proc(
+		out: ^[dynamic]Op_Value, r: ^Run, k: int, circuit: ^Schematic, sim: ^Simulator_Def, o: Op_Value,
+	) {
+		res := expr_eval(o.expr, &r.plots[k], circuit, sim)
 		defer {delete(res.re); delete(res.im); delete(res.unit); delete(res.err)}
 		if len(res.err) > 0 || len(res.re) == 0 do return // (not saved, or an open pin)
 		v := o
 		v.expr, v.net, v.ref = strings.clone(o.expr), strings.clone(o.net), strings.clone(o.ref)
 		v.value, v.unit, v.plot = res.re[0], strings.clone(res.unit), k
-		append(&r.op_values, v)
+		append(out, v)
 	}
 	for &p, k in r.plots {
 		if !is_op_plot(&p) do continue
 		if len(ni.names) == 0 do ni = nets_build(sch, S.net_prefix)
-		for n in ni.names do if n != "0" do add(r, k, sch, sim, {expr = fmt.tprintf("V(%s)", n), net = n})
+		for n in ni.names do if n != "0" {
+			add(&out, r, k, circuit, sim, {expr = fmt.tprintf("V(%s%s)", within, n), net = n})
+		}
 		for &c in sch.comps {
 			sym := symbol_find(c.sym)
 			if sym == nil || sym.kind != .Part || sym.probe == .None do continue
 			// a part with two pins: the current through it
 			n := 1 if len(sym.pins) == 2 else len(sym.pins)
-			for pin in 0 ..< n do add(r, k, sch, sim, {expr = comp_current_expr(&c, sym, pin), ref = c.ref, pin = pin})
+			for pin in 0 ..< n {
+				add(&out, r, k, circuit, sim, {expr = comp_current_expr(&c, sym, pin, within), ref = c.ref, pin = pin})
+			}
 		}
 	}
+	return
 }
 
-// The expression for the current of a part into one of its pins (of two pins: through the part).
-comp_current_expr :: proc(c: ^Comp, sym: ^Symbol, pin: int) -> string {
-	if len(sym.pins) <= 2 do return fmt.tprintf("I(%s)", c.ref)
+// The expression for the current of a part into one of its pins (of two pins, or pin -1: through the
+// part). within: the block it is in, "X1.".
+comp_current_expr :: proc(c: ^Comp, sym: ^Symbol, pin: int, within := "") -> string {
+	if sym == nil || len(sym.pins) <= 2 || pin < 0 do return fmt.tprintf("I(%s%s)", within, c.ref)
 	pd := sym.pins[pin]
-	return fmt.tprintf("I%s(%s)", pd.cur if len(pd.cur) > 0 else pd.name, c.ref)
+	return fmt.tprintf("I%s(%s%s)", pd.cur if len(pd.cur) > 0 else pd.name, within, c.ref)
 }
 
 // The voltage of a net at the operating point (a .step run: the last value's).
-op_voltage :: proc(r: ^Run, net: string) -> (v: ^Op_Value, ok: bool) {
-	#reverse for &o in r.op_values do if len(o.net) > 0 && strings.equal_fold(o.net, net) do return &o, true
+op_voltage :: proc(values: []Op_Value, net: string) -> (v: ^Op_Value, ok: bool) {
+	#reverse for &o in values do if len(o.net) > 0 && strings.equal_fold(o.net, net) do return &o, true
 	return nil, false
 }
 
@@ -107,16 +125,18 @@ op_value_rows :: proc(r: ^Run, k: int, out: ^[dynamic]Meas_Row) -> bool {
 // ---------------------------------------------------------------------------
 // On the schematic
 
-// Whether d's operating point is shown on its drawing: there is one, it is wanted (settings.edn,
+// The operating point shown on d's drawing (none: nil): there is one, it is wanted (settings.edn,
 // the View menu), and the circuit is still the one that was simulated (looked at again after an
-// edit: op_check).
-op_shown :: proc(d: ^Doc) -> bool {
-	if len(d.run.op_values) == 0 || !S.show_op_values || !pref_bool("op-values", true) do return false
-	if d.op_check && d.drag.kind == .None {
-		d.op_check = false
-		d.op_stale = !run_current(&d.run, &d.sch, d.path, d.id)
+// edit: op_check). as_block: of a block, what it has in the circuit it is shown in.
+op_shown :: proc(d: ^Doc, as_block := true) -> []Op_Value {
+	c := doc_circuit(d) if as_block else d
+	values := d.run.op_values[:] if c == d else d.block.op[:]
+	if len(values) == 0 || !S.show_op_values || !pref_bool("op-values", true) do return nil
+	if c.op_check && d.drag.kind == .None {
+		c.op_check = false
+		c.op_stale = !run_current(&c.run, &c.sch, c.path, c.id)
 	}
-	return !d.op_stale
+	return nil if c.op_stale else values
 }
 
 // A value written on the drawing: where, and for a current the way it flows (an arrow).
@@ -134,19 +154,22 @@ OP_CURRENT_MIN :: 1e-12
 
 // Writes the voltages at the net labels and on the wires of unnamed nets, and the currents beside
 // the parts (two pins) or at their pins, each where it covers the least of the drawing.
-draw_op_values :: proc(d: ^Doc, v: View, ni: ^Net_Info) {
+draw_op_values :: proc(d: ^Doc, values: []Op_Value, v: View, ni: ^Net_Info) {
 	s := &d.sch
 	sz := S.text_size * v.z * 0.9
 	if sz < 4 do return
-	last := d.run.op_values[len(d.run.op_values) - 1].plot
+	last := values[len(values) - 1].plot
 	taken := drawn_rects(s, v, true)
+	if in_circuit(d) do for &c in s.comps do if sym := symbol_find(c.sym); sym != nil {
+		if t := param_text(v, &c, sym, d.block.params); t.show do taken_add(&taken, t.r)
+	}
 	pins := all_pins(s)
 	labels := make([dynamic]Op_Label, context.temp_allocator)
 	spots := make([dynamic]Rect, context.temp_allocator)
 
 	// --- voltages
 	volts := make(map[string]string, 64, context.temp_allocator) // by net, lower case
-	for o in d.run.op_values do if o.plot == last && len(o.net) > 0 do volts[lower(o.net)] = fmt_eng(o.value, o.unit)
+	for o in values do if o.plot == last && len(o.net) > 0 do volts[lower(o.net)] = fmt_eng(o.value, o.unit)
 	flagged := make([]bool, len(ni.names), context.temp_allocator)
 	flags := make([dynamic]Flag, context.temp_allocator)
 	append(&flags, ..s.flags[:])
@@ -202,7 +225,7 @@ draw_op_values :: proc(d: ^Doc, v: View, ni: ^Net_Info) {
 	// --- currents
 	parts := make(map[string]int, 64, context.temp_allocator)
 	for c, i in s.comps do parts[c.ref] = i
-	for o in d.run.op_values {
+	for o in values {
 		if o.plot != last || len(o.ref) == 0 do continue
 		ci, found := parts[o.ref]
 		if !found do continue

@@ -577,10 +577,12 @@ x_line_subckt :: proc(line: string) -> string {
 // where it is defined (a .param, a subcircuit's PARAMS:) and where it is used, which is that
 // subcircuit (everywhere for one at the top level), and the X lines that set it. Elsewhere TIME,
 // TEMP … are the simulator's own; a node of that name stays, also in V(…). of_subckts: the names
-// that are its own for a subcircuit's parameters alone.
-reserved_params_renamed :: proc(text: string, names: []string, of_subckts: []string = nil) -> string {
+// that are its own for a subcircuit's parameters alone; of_locals: those to rename for its .param lines.
+reserved_params_renamed :: proc(
+	text: string, names: []string, of_subckts: []string = nil, of_locals: []string = nil,
+) -> string {
 	low := lower(text)
-	found := len(of_subckts) > 0
+	found := len(of_subckts) > 0 || len(of_locals) > 0
 	for r in names do if strings.contains(low, r) do found = true
 	if !found do return text
 	// (a .PARAM's names may be on its "+" lines: TI's LMR33620C, "+  freq=2100k")
@@ -602,7 +604,7 @@ reserved_params_renamed :: proc(text: string, names: []string, of_subckts: []str
 			}
 		case ".param", ".params":
 			for n in assigned_names(tl) {
-				if slice.contains(names, n) {
+				if slice.contains(names, n) || len(scope) > 0 && slice.contains(of_locals, n) {
 					defs[tcat(scope[len(scope) - 1] if len(scope) > 0 else "", "|", n)] = true
 				}
 			}
@@ -693,6 +695,93 @@ reserved_params_renamed :: proc(text: string, names: []string, of_subckts: []str
 	return strings.join(lines, "\n", context.temp_allocator) if changed else text
 }
 
+// The names that a subcircuit's own .param lines set and the top level's do too (lower case). Xyce may
+// read such a name in another .param of the subcircuit as the one of the top level.
+shadowing_params :: proc(text: string) -> []string {
+	top, inside := make([dynamic]string, context.temp_allocator), make([dynamic]string, context.temp_allocator)
+	depth := 0
+	for l in split_lines(cards_joined(text)) {
+		t := lower(strings.trim_space(l))
+		switch directive_cmd(t) {
+		case ".subckt": depth += 1
+		case ".ends": depth = max(0, depth - 1)
+		case ".param", ".params": append(&inside if depth > 0 else &top, ..assigned_names(t))
+		}
+	}
+	out := make([dynamic]string, context.temp_allocator)
+	for n in inside do if slice.contains(top[:], n) do add_unique(&out, n)
+	return out[:]
+}
+
+// ngspice reads the names in an X line's arguments in the subcircuit first: with a parameter R of AMP's
+// own, "X1 a b AMP G={R}" sets G to that one, not to the R outside. Such an argument is a parameter of
+// its own outside, on the line before ("R={R}" by itself it reads outside).
+x_args_outside :: proc(text: string) -> string {
+	own := make(map[string][dynamic]string, 8, context.temp_allocator) // each subcircuit's parameters
+	scope := make([dynamic]string, context.temp_allocator)
+	lines := split_lines(cards_joined(text))
+	for l in lines {
+		t := lower(strings.trim_space(l))
+		cmd := directive_cmd(t)
+		switch cmd {
+		case ".ends": if len(scope) > 0 do pop(&scope)
+		case ".subckt", ".param", ".params":
+			if f := strings.fields(t, context.temp_allocator); cmd == ".subckt" do append(&scope, f[min(1, len(f) - 1)])
+			if len(scope) == 0 do continue
+			names := own[scope[len(scope) - 1]]
+			if names == nil do names = make([dynamic]string, context.temp_allocator)
+			append(&names, ..assigned_names(t))
+			own[scope[len(scope) - 1]] = names
+		}
+	}
+	if len(own) == 0 do return text
+	Arg :: struct {
+		names: []string, // the subcircuit's
+		own:   string, // the argument
+		inside: bool,
+	}
+	low, count := lower(text), 0
+	out := make([dynamic]string, 0, len(lines), context.temp_allocator)
+	for l, i in lines {
+		t := strings.trim_space(l)
+		if i == 0 || len(t) == 0 || t[0] | 0x20 != 'x' {
+			append(&out, l)
+			continue
+		}
+		t = t[:inline_comment_at(t)]
+		set := assignments(t)
+		names := own[lower(x_line_subckt(t))]
+		b := strings.builder_make(context.temp_allocator)
+		if len(set) > 0 do strings.write_string(&b, t[:set[0][0]])
+		moved := false
+		for n, k in set {
+			end := set[k + 1][0] if k + 1 < len(set) else len(t)
+			eq := n[1] + strings.index_byte(t[n[1]:], '=') + 1
+			a := Arg{names = names[:], own = lower(t[n[0]:n[1]])}
+			idents_rewritten(t[eq:end], proc(w: string, data: rawptr) -> string {
+				a := (^Arg)(data)
+				n := lower(w)
+				if n != a.own && slice.contains(a.names, n) do a.inside = true
+				return w
+			}, &a, true)
+			if !a.inside {
+				strings.write_string(&b, t[n[0]:end])
+				continue
+			}
+			name := ""
+			for len(name) == 0 || strings.contains(low, name) {
+				count += 1
+				name = fmt.tprintf("arg%d_%s", count, a.own)
+			}
+			append(&out, tcat(".param ", name, "=", strings.trim_space(t[eq:end])))
+			fmt.sbprintf(&b, "%s{{%s}} ", t[n[0]:eq], name)
+			moved = true
+		}
+		append(&out, strings.trim_space(strings.to_string(b)) if moved else l)
+	}
+	return strings.join(out[:], "\n", context.temp_allocator) if count > 0 else text
+}
+
 // The names a line assigns (lower case).
 assigned_names :: proc(l: string) -> []string {
 	out := make([dynamic]string, context.temp_allocator)
@@ -729,10 +818,13 @@ assignments :: proc(l: string) -> [][2]int {
 // function 'x1.'"). Inside .subckt … .ends, as temp_n; TEMP the temperature stays. The nets of
 // the schematic keep their names.
 temp_node_renamed :: proc(text: string) -> string {
-	return nodes_rewritten(text, {"temp", "temper"}, proc(w: string, scopes: Subckt_Scopes) -> string {
-		return tcat(w, "_n") if len(scopes) > 0 else w
+	return nodes_rewritten(text, TEMP_NODES[:], proc(w: string, scopes: Subckt_Scopes) -> string {
+		return tcat(w, TEMP_NODE_END) if len(scopes) > 0 else w
 	})
 }
+
+TEMP_NODES := [?]string{"temp", "temper"}
+TEMP_NODE_END :: "_n"
 
 // A node named GND: ground, but the port of a subcircuit that has one of that name (its caller
 // may connect it elsewhere). ngspice takes both for ground, Xyce neither.

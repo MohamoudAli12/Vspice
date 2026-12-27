@@ -49,9 +49,9 @@ op_values_of_the_schematic :: proc(t: ^testing.T) {
 	r := op_run(&s)
 	C.op_values_build(&r, &s, ng)
 	defer C.op_values_free(&r)
-	out, ok := C.op_voltage(&r, "OUT")
+	out, ok := C.op_voltage(r.op_values[:], "OUT")
 	testing.expect(t, ok && out.value == 0.5 && out.expr == "V(out)", "V(out)")
-	_, none := C.op_voltage(&r, "0")
+	_, none := C.op_voltage(r.op_values[:], "0")
 	testing.expect(t, !none, "ground is not listed")
 	amps := 0
 	for o in r.op_values do if o.ref == "R1" || o.ref == "V1" {
@@ -143,6 +143,7 @@ op_run_opens_as_a_table :: proc(t: ^testing.T) {
 @(test)
 pin_current_names :: proc(t: ^testing.T) {
 	setup()
+	d: C.Doc // (not a block's schematic)
 	q := C.Comp{sym = "npn", ref = "Q1"}
 	res := C.Comp{sym = "res", ref = "R1"}
 	testing.expect_value(t, C.comp_current_expr(&q, C.symbol_find("npn"), 0), "Ic(Q1)")
@@ -152,7 +153,7 @@ pin_current_names :: proc(t: ^testing.T) {
 	for c in ([]^C.Comp{&q, &m}) {
 		sym := C.symbol_find(c.sym)
 		for name, k in ([]string{"Ic(Q1)", "Ib(Q1)", "Ie(Q1)"} if c == &q else []string{"Id(M1)", "Ig(M1)", "Is(M1)"}) {
-			testing.expect_value(t, C.probe_current_name(c, C.pf(C.comp_pin(c, sym, k)) + 5), name)
+			testing.expect_value(t, C.probe_current_name(&d, c, C.pf(C.comp_pin(c, sym, k)) + 5), name)
 		}
 	}
 	// the bar of a base or gate divides the part, however it is turned
@@ -171,7 +172,7 @@ pin_current_names :: proc(t: ^testing.T) {
 	}) {
 		for rot in u8(0) ..< 4 do for mirror in ([]bool{false, true}) {
 			c := C.Comp{sym = s.sym, ref = "X", pos = {160, -320}, rot = rot, mirror = mirror}
-			got := C.probe_current_name(&c, C.comp_xf(&c, s.at))
+			got := C.probe_current_name(&d, &c, C.comp_xf(&c, s.at))
 			testing.expectf(
 				t, got == s.name, "%s at %v, rot %d, mirror %v: %s, not %s", s.sym, s.at, rot, mirror, got, s.name,
 			)
@@ -185,7 +186,7 @@ pin_current_names :: proc(t: ^testing.T) {
 			)
 		}
 	}
-	testing.expect_value(t, C.probe_current_name(&res, {0, 90}), "I(R1)")
+	testing.expect_value(t, C.probe_current_name(&d, &res, {0, 90}), "I(R1)")
 	unknown := C.Comp{sym = "no such part", ref = "X1"}
-	testing.expect_value(t, C.probe_current_name(&unknown, {}), "I(X1)")
+	testing.expect_value(t, C.probe_current_name(&d, &unknown, {}), "I(X1)")
 }

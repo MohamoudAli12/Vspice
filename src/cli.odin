@@ -37,7 +37,11 @@ a copy instead of changing the file):
                                            empty: the one its name finds), or a template
                                            attribute; simulator=<id> for the schematic
   vspice --add <file> <symbol> [REF] [--value V] [--lib FILE] [--at x,y] [--rot N] [--mirror]
-  vspice --add <file> ground|label [NAME] (--at x,y | --to REF.PIN)
+  vspice --add <file> ground|label [NAME] (--at x,y | --to REF.PIN) [--port in|out|inout]
+                                           --port: the label is a pin of the schematic's symbol
+  vspice --make-symbol <file> [--force]     the schematic's symbol, a pin for each port, into your
+                                           symbols: a block to --add to other schematics
+                                           (--force: a new box in place of the one it has)
   vspice --add <file> directive|comment "<text>" [--at x,y]
   vspice --add <file> wire x1,y1 x2,y2
   vspice --remove <file> REF|wire:N|label:N|directive:N|comment:N …
@@ -69,7 +73,7 @@ exit codes: 0 ok, 1 problems found / run failed, 2 usage, 3 file error, 4 simula
 @(private = "file")
 VALUE_FLAGS :: [?]string{
 	"--at", "--rot", "--value", "--lib", "--net", "--to", "-o", "--sim", "--csv", "--trace", "--from", "--plot",
-	"--parts", "--inputs", "--outputs", "--params",
+	"--parts", "--inputs", "--outputs", "--params", "--port",
 }
 
 @(private = "file")
@@ -273,7 +277,9 @@ cli_get :: proc(path: string, args: []string) {
 	em_key("labels"); em_vec()
 	for f, i in s.flags {
 		em_map(); em_key("id"); em_str(fmt.tprintf("label:%d", i + 1)); em_key("name")
-		em_str("0 (ground)" if is_ground(f) else f.name); em_key("at"); em_p(f.pos); em_map_end()
+		em_str("0 (ground)" if is_ground(f) else f.name); em_key("at"); em_p(f.pos)
+		if f.port != .None {em_key("port"); em_str(PORT_NAMES[f.port])}
+		em_map_end()
 	}
 	em_vec_end()
 	nd, nc := 0, 0
@@ -392,6 +398,48 @@ free_spot :: proc(s: ^Schematic) -> P {
 	return snap_to({f32(mx + 4 * g), f32(my)}, int(g))
 }
 
+// The schematic's symbol into the user's symbols, as File › Create symbol… and Save.
+@(private = "file")
+cli_make_symbol :: proc(file: string, args: []string) {
+	path := abs_path(file)
+	if file_ext_lower(path) != "edn" do cli_fail(EXIT_USAGE, "usage", "--make-symbol takes a Vspice schematic (.edn)")
+	s := cli_load(path)
+	if len(sheet_ports(&s)) == 0 {
+		cli_fail(EXIT_PROBLEMS, "ports", tcat(
+			SHEET_NO_PORTS, " Add them: vspice --add ", file, " label NAME --to REF.PIN --port in|out|inout",
+		))
+	}
+	e, have, sym := sheet_symbol(&s, cli_sim(&s, args), path)
+	if have != nil {
+		missing, left := sheet_pins_differ(e.ports, have)
+		if len(missing) + len(left) > 0 && !has_flag(args, "--force") {
+			cli_fail(EXIT_PROBLEMS, "exists", fmt.tprintf(
+				"the schematic has the symbol %s, whose pins are not its ports (without a pin: %s; no port: %s). " +
+				"Correct: File › Create symbol… in the GUI, or --force to replace it by a new box", have.name,
+				strings.join(missing, ", ", context.temp_allocator) if len(missing) > 0 else "none",
+				strings.join(left, ", ", context.temp_allocator) if len(left) > 0 else "none",
+			))
+		}
+		if has_flag(args, "--force") {
+			name := strings.clone(have.name)
+			_, _, sym = sheet_symbol(&s, cli_sim(&s, args), path, fresh = name)
+		} else do sym = have^
+	}
+	if have == nil || has_flag(args, "--force") {
+		dir := user_symbols_dir()
+		os.make_directory_all(dir)
+		if err := symbol_file_put(path_join(dir, "my-symbols.edn"), my_symbols_head(), {sym.name}, {
+			symbol_to_edn(&sym),
+		}); len(err) > 0 {
+			cli_fail(EXIT_FILE, "write", err)
+		}
+	}
+	em_begin(); em_map(); em_key("symbol"); em_str(sym.name); em_key("value"); em_str(sym.value)
+	em_key("pins"); em_vec()
+	for p in sym.pins do em_str(p.name)
+	em_vec_end(); em_map_end(); em_print()
+}
+
 @(private = "file")
 cli_add :: proc(path: string, args: []string) {
 	s := cli_load(path)
@@ -411,8 +459,14 @@ cli_add :: proc(path: string, args: []string) {
 		append(&s.flags, Flag{name = strings.clone("0"), pos = at})
 		added = "ground"
 	case "label":
-		if len(pos) < 2 do cli_usage("--add <file> label NAME (--at x,y | --to REF.PIN)")
-		append(&s.flags, Flag{name = strings.clone(pos[1]), pos = at})
+		if len(pos) < 2 do cli_usage("--add <file> label NAME (--at x,y | --to REF.PIN) [--port in|out|inout]")
+		port := Port_Kind.None
+		if v, ok := flag_value(args, "--port"); ok {
+			known: bool
+			port, known = enum_from_name(PORT_NAMES, lower(v))
+			if !known do cli_usage(tcat("--port is in, out, inout or none, not ", v))
+		}
+		append(&s.flags, Flag{name = strings.clone(pos[1]), pos = at, port = port})
 		added = pos[1]
 	case "directive", "comment":
 		if len(pos) < 2 do cli_usage(tcat("--add <file> ", what, " \"<text>\""))
@@ -1081,6 +1135,7 @@ cli_main :: proc(args: []string) -> bool {
 	case "--set": load_config_once(); cli_set(need_file(args), args[2:])
 	case "--add": load_config_once(); cli_add(need_file(args), args[2:])
 	case "--remove": load_config_once(); cli_remove(need_file(args), args[2:])
+	case "--make-symbol": load_config_once(); cli_make_symbol(need_file(args), args[2:])
 	case "--connect": load_config_once(); cli_connect(need_file(args), args[2:])
 	case "--set-panes": load_config_once(); cli_set_panes(need_file(args), args[2:])
 	case "--do": load_config_once(); cli_do(need_file(args), args[2:])

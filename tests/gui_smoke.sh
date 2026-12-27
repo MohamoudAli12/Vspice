@@ -607,6 +607,35 @@ if ! grep -q ':symbol' "$work/rep/there.edn"; then
 	exit 1
 fi
 
+# A schematic's own symbol, saved from the symbol editor; then the block's schematic opened from
+# the one that uses it
+cp "$root/examples/lowpass_stage.edn" "$root/examples/lowpass_4th_order.edn" "$work/"
+run block-symbol "wait:1;file/create-symbol;wait:1;file/save;wait:0.5" "$work/lowpass_stage.edn"
+run block-open "wait:1;view/fit;wait:0.5;rclick:0.4,0.3;wait:0.3;click:0.44,0.64;wait:0.5" "$work/lowpass_4th_order.edn"
+shots="$shots block-symbol block-open"
+if ! grep -rq 'lowpass_stage.edn' "$work/cfg/data/symbols/my-symbols.edn"; then
+	echo "FAIL: the symbol of a schematic was not saved"
+	tail -20 "$work/log.txt"
+	exit 1
+fi
+if [ "$(grep -c "opened .*lowpass_stage.edn" "$work/cfg/state/vspice.log")" -lt 2 ]; then
+	echo "FAIL: Open its schematic did not open the block's schematic"
+	tail -20 "$work/log.txt"
+	exit 1
+fi
+
+# Its ports changed: saving it asks, and Update gives the symbol the new pin and takes the old one
+sed 's/"out"/"vo"/' "$work/lowpass_stage.edn" >"$work/stage.tmp"
+mv "$work/stage.tmp" "$work/lowpass_stage.edn"
+run block-ports "wait:1;file/save;wait:0.5;key:enter;wait:0.5" "$work/lowpass_stage.edn"
+shots="$shots block-ports"
+if ! grep -q ':name "vo"' "$work/cfg/data/symbols/my-symbols.edn" ||
+	grep -q ':name "out"' "$work/cfg/data/symbols/my-symbols.edn"; then
+	echo "FAIL: the symbol did not follow the schematic's ports"
+	tail -20 "$work/log.txt"
+	exit 1
+fi
+
 for f in $shots; do
 	if [ ! -s "$work/$f.png" ]; then
 		echo "FAIL: no screenshot $f.png"

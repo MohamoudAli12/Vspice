@@ -10,6 +10,13 @@ are tagged by year and month, with a letter for each release in the month
 ## Unreleased
 
 ### Added
+- Schematics as blocks: give net labels a *Port*, choose *File › Create symbol…*, and place the
+  schematic as a part in others, with its own parameters, on ngspice, Xyce and VACASK. Blocks can
+  hold blocks; also `vspice --make-symbol` and `--port`, and over MCP
+- *Open its schematic* on a block shows the values it has there and plots its nets and currents;
+  *Back* returns to the circuit
+- Saving a schematic whose ports changed offers to update its symbol
+- LTspice import: port markers
 - Syntax hints for source functions written without brackets (`PWL 0 0 1m 1`); PWL's pairs
   numbered as you type them (`T3 V3`) and its options `R=` and `TD=` described
 - Drop model files on the window to import them (db4c978)
@@ -127,6 +134,9 @@ are tagged by year and month, with a letter for each release in the month
   finish without a long pause
 
 ### Fixed
+- A net label such as `X1_in` or `R1_A` is no longer joined to a node Vspice adds by itself
+- ngspice: a subcircuit's parameter set from one of the schematic's (`zz={Rf}`) no longer takes
+  the subcircuit's own parameter of that name
 - *Choose model…* for a diode or transistor no longer lists chips with one inside, or the models
   a chip's file uses or leaves unused
 - Several chips whose files use the same names inside work in one schematic, from

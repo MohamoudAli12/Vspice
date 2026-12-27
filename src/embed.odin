@@ -23,12 +23,12 @@ import "core:strings"
 // that it simulates the same on every computer.
 
 embedded_free :: proc(s: ^Schematic) {
-	for e in s.embedded {delete(e.name); delete(e.from); delete(e.text)}
-	for e in s.embedded_files {delete(e.name); delete(e.from); delete(e.text)}
+	for list in ([]^[dynamic]Embedded_Model{&s.embedded, &s.embedded_files, &s.embedded_sheets}) {
+		for e in list {delete(e.name); delete(e.from); delete(e.text)}
+		clear(list)
+	}
 	for t in s.embedded_sym do delete(t)
-	clear(&s.embedded)
 	clear(&s.embedded_sym)
-	clear(&s.embedded_files)
 }
 
 // The copies src has, added to dst's.
@@ -42,6 +42,7 @@ embedded_copy :: proc(dst, src: ^Schematic, allocator := context.allocator) {
 	}
 	copies(&dst.embedded, src.embedded[:])
 	copies(&dst.embedded_files, src.embedded_files[:])
+	copies(&dst.embedded_sheets, src.embedded_sheets[:])
 	if dst.embedded_sym == nil do dst.embedded_sym = make([dynamic]string)
 	for t in src.embedded_sym do append(&dst.embedded_sym, strings.clone(t))
 }
@@ -60,10 +61,15 @@ embedded_add_missing :: proc(dst, src: ^Schematic, sim: ^Simulator_Def, base_dir
 			append(&add.embedded, e)
 		}
 	}
-	outer: for e in src.embedded_files {
-		for x in dst.embedded_files do if x.name == e.name do continue outer
-		append(&add.embedded_files, e)
+	add.embedded_sheets = make([dynamic]Embedded_Model, context.temp_allocator)
+	missing :: proc(add: ^[dynamic]Embedded_Model, src, dst: []Embedded_Model) {
+		outer: for e in src {
+			for x in dst do if x.name == e.name do continue outer
+			append(add, e)
+		}
 	}
+	missing(&add.embedded_files, src.embedded_files[:], dst.embedded_files[:])
+	missing(&add.embedded_sheets, src.embedded_sheets[:], dst.embedded_sheets[:])
 	for t in src.embedded_sym do if !slice.contains(dst.embedded_sym[:], t) do append(&add.embedded_sym, t)
 	embedded_copy(dst, &add)
 }
@@ -81,6 +87,7 @@ sch_embed :: proc(s: ^Schematic, base_dir: string) {
 	embedded_free(s)
 	if !S.embed_models do return
 	defer lua_embed_files(s, base_dir, old_files) // after the models: the Lua blocks among them
+	sheets_embed(s, base_dir, old.embedded_sheets[:])
 	includes := make([dynamic]Lib_Entry, context.temp_allocator)
 	defined_here := make(map[string]bool, 16, context.temp_allocator)
 	{
@@ -166,11 +173,18 @@ sch_embed :: proc(s: ^Schematic, base_dir: string) {
 		}
 	}
 	// symbols that are not built in (and the symbols they are :like)
-	add_sym :: proc(s: ^Schematic, sym: ^Symbol) {
+	add_sym :: proc(s: ^Schematic, sym: ^Symbol, base_dir: string) {
 		if sym == nil || symbol_is_builtin(sym) || len(sym.edn) == 0 do return
-		for t in s.embedded_sym do if t == sym.edn do return
-		if len(sym.like) > 0 do add_sym(s, symbol_find(sym.like)) // the base first
-		append(&s.embedded_sym, strings.clone(sym.edn))
+		text := sym.edn
+		if len(sym.schematic) > 0 {
+			text, _ = strings.replace_all(
+				text, edn_quoted(sym.schematic), edn_quoted(sheet_ref_saved(sym.schematic, base_dir)),
+				context.temp_allocator,
+			)
+		}
+		for t in s.embedded_sym do if t == text do return
+		if len(sym.like) > 0 do add_sym(s, symbol_find(sym.like), base_dir) // the base first
+		append(&s.embedded_sym, strings.clone(text))
 	}
 	for c in s.comps {
 		// the copy the file has, as for models (even when a symbol here has the name)
@@ -183,7 +197,7 @@ sch_embed :: proc(s: ^Schematic, base_dir: string) {
 			for x in s.embedded_sym do if x == t do dup = true
 			if !dup do append(&s.embedded_sym, strings.clone(t))
 		}
-		if !kept do add_sym(s, symbol_find(c.sym))
+		if !kept do add_sym(s, symbol_find(c.sym), base_dir)
 	}
 	// the symbols kept copies are :like (bases before the symbols built on them)
 	for i := 0; i < len(s.embedded_sym); i += 1 {

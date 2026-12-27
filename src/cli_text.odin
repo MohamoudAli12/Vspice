@@ -184,6 +184,7 @@ cli_embed :: proc(args: []string) {
 	if !write_edn(p, sch_to_edn(&sch)) do cli_fail(EXIT_FILE, "write", tcat("cannot write ", p))
 	for e in sch.embedded do fmt.printfln("model    %s (from %s)", e.name, e.from)
 	for e in sch.embedded_files do fmt.printfln("file     %s (from %s)", e.name, e.from)
+	for e in sch.embedded_sheets do fmt.printfln("block    %s (the schematic)", e.from)
 	for t in sch.embedded_sym {
 		v, _ := edn_parse(t, context.temp_allocator)
 		fmt.printfln("symbol   %s", edn_str(v, "name"))

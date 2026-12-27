@@ -449,7 +449,7 @@ wave_pane_splittable :: proc(w: ^Wave_View, pi: int) -> bool {
 // Delete pane pi of the shown waveforms, asked first when it has traces.
 wave_request_delete_pane :: proc(pi: int) {
 	@(static) pane: int
-	w := &doc().wave
+	w := &doc_circuit(doc()).wave
 	if pi < 0 || pi >= len(w.panes) do return
 	n := len(w.panes[pi].traces)
 	if n == 0 {
@@ -459,7 +459,7 @@ wave_request_delete_pane :: proc(pi: int) {
 	pane = pi
 	confirm(
 		"Delete the pane", fmt.tprintf("Delete pane %d and its %d trace%s?", pi + 1, n, "" if n == 1 else "s"),
-		"Delete", proc() {wave_delete_pane(&doc().wave, pane)},
+		"Delete", proc() {wave_delete_pane(&doc_circuit(doc()).wave, pane)},
 	)
 }
 
@@ -1808,7 +1808,7 @@ draw_legend :: proc(w: ^Wave_View, pi: int, r: Rect, fsz: f32, live: bool) {
 				w.sel = SEL_NONE if sel && !ui.double else Wave_Sel{pi, ti, 0}
 				w.active = pi
 				w.chosen = true
-				if ui.double do dialog_trace(doc(), pi, ti)
+				if ui.double do dialog_trace(doc_circuit(doc()), pi, ti)
 			}
 			if ui.pressed[2] do t.hidden = !t.hidden
 			if ui.pressed[1] {

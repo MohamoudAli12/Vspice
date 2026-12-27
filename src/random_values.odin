@@ -54,13 +54,13 @@ Random_Draw :: struct {
 // A copy of the schematic with the random functions in its part values and directives drawn.
 // The schematic itself when it has none; nl.random says whether a number was drawn.
 random_schematic :: proc(nl: ^Netlist, s: ^Schematic, rr: Random_Run) -> ^Schematic {
-	any_call := false
-	for c in s.comps do if has_random_call(c.value) do any_call = true
-	for t in s.texts do if t.directive && has_random_call(t.text) do any_call = true
-	if !any_call do return s
+	if !has_random(s) do return s
 	// (hashed: a generator's seed has room for 32 bytes, and a parameter's name may be longer)
-	state := rand.create(hash.fnv64a(transmute([]byte)tcat("Vspice is awesome ", rr.seed)))
-	d := Random_Draw{gen = rand.default_random_generator(&state), run = rr.run}
+	// a block draws its own numbers for each part that is it (its suffix), and its wc() calls go on
+	// counting
+	state := rand.create(hash.fnv64a(transmute([]byte)tcat("Vspice is awesome ", rr.seed, nl.sheet.suffix)))
+	d := Random_Draw{gen = rand.default_random_generator(&state), run = rr.run, wc = nl.wc}
+	defer nl.wc = d.wc
 	sr := sch_draft(s)
 	for &c in sr.comps do c.value = random_text(c.value, &d)
 	for &t in sr.texts do if t.directive do t.text = random_text(t.text, &d)
@@ -68,6 +68,13 @@ random_schematic :: proc(nl: ^Netlist, s: ^Schematic, rr: Random_Run) -> ^Schema
 	for c, i in sr.comps do if c.value != s.comps[i].value do nl.random = true
 	for t, i in sr.texts do if t.text != s.texts[i].text do nl.random = true
 	return sr
+}
+
+// Whether a schematic's part values or directives call a random function.
+has_random :: proc(s: ^Schematic) -> bool {
+	for c in s.comps do if has_random_call(c.value) do return true
+	for t in s.texts do if t.directive && has_random_call(t.text) do return true
+	return false
 }
 
 has_random_call :: proc(t: string) -> bool {

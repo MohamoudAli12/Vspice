@@ -402,10 +402,11 @@ viewer_theme_picked :: proc(name: string) {
 }
 
 // A trace probed in the schematic (new_pane: in a pane of its own): into the waveform viewer,
-// and into its window too when it has one.
+// and into its window too when it has one. Of a block: into its circuit's.
 doc_add_trace :: proc(d: ^Doc, expr: string, new_pane: bool) {
-	wave_add_trace(&d.wave, expr, new_pane)
-	if l := wave_link_of(d.id); l != nil do link_send(l.to, "pane" if new_pane else "trace", expr)
+	circuit := doc_circuit(d)
+	wave_add_trace(&circuit.wave, expr, new_pane)
+	if l := wave_link_of(circuit.id); l != nil do link_send(l.to, "pane" if new_pane else "trace", expr)
 }
 
 // Whether a viewer has written (idle_poller, while asleep): its message is seen within

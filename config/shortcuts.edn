@@ -25,6 +25,7 @@
  :file/reload         nil              ; the waveform viewer: its results read again (F5 there too)
  :file/import-model   nil              ; File › Import › SPICE model…
  :file/import-veriloga nil             ; File › Import Verilog-A device…
+ :file/create-symbol  nil              ; File › Create symbol…: the open schematic as a block for others
  :file/save           "Ctrl+S"
  :file/save-as        "Ctrl+Shift+S"
  :file/close          "Ctrl+W"
@@ -45,6 +46,7 @@
  :edit/rotate         "Ctrl+R"
  :edit/mirror         "Ctrl+E"
  :edit/properties     "Enter"          ; edit the selected part, label or text
+ :symbol/open-schematic nil            ; the selected block's schematic, with the values it has here
  :edit/cancel         "Esc"            ; stop placing / drawing, leave probe mode, deselect
 
  ;; ---- Place  [schematic]
@@ -64,6 +66,7 @@
  :view/next-layout    "Ctrl+Shift+B"   ; waveforms top / right / bottom / left
  :view/parts-sidebar  "Ctrl+Shift+P"   ; the parts on the left: open / folded
  :view/op-values      nil              ; the operating point on the schematic: shown / hidden
+ :view/parent-schematic nil            ; from a block's schematic back to the one it is in
  :view/netlist        "Ctrl+Shift+N"
  :view/log            "Ctrl+L"
  :view/theme          nil

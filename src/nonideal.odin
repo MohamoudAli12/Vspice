@@ -270,7 +270,9 @@ nonideal_wrap :: proc(
 		w.sensed = true
 		for pd, k in sym.pins {
 			if two && k > 0 do break
-			sn := fmt.tprintf("n_%s_s", lref) if two else fmt.tprintf("n_%s_%s_s", lref, lower(sanitize(pd.name)))
+			sn := own_node(
+				nl, fmt.tprintf("n_%s_s", lref) if two else fmt.tprintf("n_%s_%s_s", lref, lower(sanitize(pd.name))),
+			)
 			fmt.sbprintf(&b, "%s %s %s 0\n", sense_source(c.ref, pd.name), outer[k], sn)
 			outer[k] = sn
 		}
@@ -305,8 +307,8 @@ nonideal_wrap :: proc(
 		v := element_value(nl, c, p, kind, vacask)
 		k, _ := nonideal_pins(sym, p)
 		count[k] += 1
-		nx := fmt.tprintf("n_%s_%d", lref, count[k]) if two else
-			fmt.tprintf("n_%s_%s_%d", lref, lower(sanitize(sym.pins[k].name)), count[k])
+		nx := own_node(nl, fmt.tprintf("n_%s_%d", lref, count[k]) if two else
+			fmt.tprintf("n_%s_%s_%d", lref, lower(sanitize(sym.pins[k].name)), count[k]))
 		elem(&b, kind, c.ref, p.key, inner[k], nx, v, vacask, needs)
 		inner[k] = nx
 	}

@@ -19,6 +19,7 @@ package vspice
 import "core:fmt"
 import "core:math"
 import "core:math/cmplx"
+import "core:slice"
 import "core:strings"
 
 // Trace expressions: V(out), V(a,b), I(R1), Ic(Q1), raw vector names such as i(@r1[i]),
@@ -34,6 +35,11 @@ Expr_Ctx :: struct {
 	// set: the vectors the expression reads are listed here (their index in plot.vecs), and
 	// their values are neither read nor used (expr_vectors)
 	collect: ^[dynamic]int,
+	// the block that sch is while a name in it is looked up, V(x1.mid) (nil: the circuit)
+	at:     ^Sheet_Place,
+	// an expression of a value, {2*Rf}: its names are parameters, and it has no vectors (expr_number)
+	number: bool,
+	params: map[string]f64,
 }
 
 Expr_Val :: struct {
@@ -87,6 +93,21 @@ plot_load_for :: proc(plot: ^Plot, exprs: []string, sch: ^Schematic, sim: ^Simul
 	append(&idx, 0)
 	for e in exprs do expr_vectors(e, plot, sch, sim, &idx)
 	return plot_load(plot, idx[:])
+}
+
+// The number a value's expression is, "{2*Rf}", with the parameters it uses (lower case). False for
+// what only a simulator works out: a function, a voltage, a name that is not there.
+expr_number :: proc(text: string, params: map[string]f64) -> (x: f64, ok: bool) {
+	t := strings.trim_space(text)
+	if len(t) >= 2 && (t[0] == '{' && t[len(t) - 1] == '}' || t[0] == '\'' && t[len(t) - 1] == '\'') {
+		t = t[1:len(t) - 1]
+	}
+	none: Plot
+	ctx := Expr_Ctx{plot = &none, n = 1, number = true, params = params}
+	v := expr_parse(t, &ctx)
+	if len(ctx.err) > 0 || !v.real || len(v.v) != 1 do return 0, false
+	x = real(v.v[0])
+	return x, !math.is_nan(x) && !math.is_inf(x)
 }
 
 // Whether e is I(C1) of a part with non-ideal values: the current at its pins, not the vector
@@ -378,6 +399,9 @@ parse_primary :: proc(p: ^Parser) -> Expr_Val {
 		}
 		inner := p.src[p.pos + 1:end - 1]
 		lname := lower(name)
+		if p.ctx.number && !slice.contains(NUMBER_FUNCS[:], lname) {
+			return fail(p, fmt.tprintf("%s() is the simulator's", name))
+		}
 		// probes (VDB(out): db(V(out)) …)
 		fn, short := voltage_shorthand(lname)
 		if lname == "v" || short {
@@ -408,6 +432,7 @@ parse_primary :: proc(p: ^Parser) -> Expr_Val {
 		p.pos += 1
 		return call_func(p, lname, args[:])
 	}
+	if x, ok := p.ctx.params[lower(name)]; ok do return const_val(x)
 	switch lower(name) {
 	case "pi": return const_val(math.PI)
 	case "time", "frequency":
@@ -452,6 +477,10 @@ expr_calls :: proc(src, name: string) -> bool {
 	}
 	return false
 }
+
+// The functions of a value's expression that every simulator reads as Vspice does.
+@(private = "file")
+NUMBER_FUNCS := [?]string{"abs", "sqrt", "exp", "ln", "log10", "sin", "cos", "tan", "atan", "min", "max", "if"}
 
 @(private = "file")
 call_func :: proc(p: ^Parser, name: string, args: []Expr_Val) -> Expr_Val {
@@ -563,18 +592,69 @@ probe_name :: proc(tmpl, net, ref, cur, pin: string) -> string {
 }
 
 @(private = "file")
-probe_voltage :: proc(p: ^Parser, net: string) -> Expr_Val {
-	if net_label_name(net) == "0" do return const_val(0)
+probe_voltage :: proc(p: ^Parser, asked: string) -> Expr_Val {
+	if net_label_name(asked) == "0" do return const_val(0)
+	// a port of a block, V(x1.out): the net outside that it is
+	out := p.ctx^
+	defer p.ctx.sch, p.ctx.at = out.sch, out.at
+	net := probe_place(p, asked, true)
+	if net == "0" do return const_val(0)
 	cands := make([dynamic]string, context.temp_allocator)
+	if at := p.ctx.at; at != nil && len(at.path) > 0 {
+		if sheet_net_global(at^, net, p.ctx.sim) do append(&cands, tcat("v(", net, ")"), net)
+		if sim := p.ctx.sim; sim != nil {
+			// (as the netlist has it: temp_node_renamed)
+			net = result_net_name(net, sim)
+			if sim.dialect != .Vacask && slice.contains(TEMP_NODES[:], net) do net = tcat(net, TEMP_NODE_END)
+		}
+		net = tcat(strings.join(at.path, ".", context.temp_allocator), ".", net)
+	}
 	if p.ctx.sim != nil do append(&cands, probe_name(p.ctx.sim.voltage, net, "", "", ""))
 	append(&cands, tcat("v(", net, ")"), net)
+	// a net in a block, V(x1.mid): Xyce and VACASK name it x1:mid
+	if in_block, was := strings.replace_all(net, ".", ":", context.temp_allocator); was {
+		append(&cands, tcat("v(", in_block, ")"), in_block)
+	}
 	for c in cands do if v := find_vec(p, c); v != nil do return vec_val(p, v)
-	return fail(p, fmt.tprintf("no voltage for net \"%s\" in this run", net))
+	return fail(p, fmt.tprintf("no voltage for net \"%s\" in this run", asked))
+}
+
+// The name of a net or a part in the schematic it is in: V(x1.mid) is mid in the block X1, whose
+// schematic p.ctx has from here on (the caller puts it back). A net that is a block's port is the
+// one outside.
+@(private = "file")
+probe_place :: proc(p: ^Parser, name: string, net: bool) -> string {
+	if p.ctx.sch == nil || p.ctx.at == nil && !strings.contains_rune(name, '.') do return name
+	at, inner := sheet_place_in(p.ctx.at^ if p.ctx.at != nil else sheet_place_top(p.ctx.sch), name, p.ctx.sim)
+	if net do at, inner = sheet_place_net(at, inner)
+	p.ctx.at, p.ctx.sch = new_clone(at, context.temp_allocator), at.sch
+	return inner
+}
+
+// The names a current's vector has when its element is in a block, by the block's path: of
+// "i(@r1[i])" in x1, ngspice's "i(@r.x1.r1[i])"; of "ID(M1)", Xyce's "ID(X1:M1)", and of "V1#branch" its
+// "V:X1:1#branch"; of "r1:flow(br)", VACASK's "x1:r1:flow(br)".
+block_vector_names :: proc(path: []string, name: string) -> [3]string {
+	a := strings.index_any(name, "(:#") + 1
+	if a > 0 && name[a - 1] != '(' do a = 0 // ("i(@r1[i])" and "ID(M1)", not "r1:flow(br)")
+	if a < len(name) && name[a] == '@' do a += 1
+	b := a
+	for b < len(name) && strings.index_byte("[)#:", name[b]) < 0 do b += 1
+	if a == b do return {name, name, name}
+	el, kind := name[a:b], name[a:a + 1]
+	dots, colons := strings.join(path, ".", context.temp_allocator), strings.join(path, ":", context.temp_allocator)
+	return {
+		tcat(name[:a], kind, ".", dots, ".", el, name[b:]), tcat(name[:a], colons, ":", el, name[b:]),
+		tcat(name[:a], kind, ":", colons, ":", el[1:], name[b:]),
+	}
 }
 
 // I(R1) – a part's current; Ic(Q1), Id(M1) – the current into one pin (by :cur tag or pin name).
 @(private = "file")
-probe_current :: proc(p: ^Parser, tag, ref: string) -> Expr_Val {
+probe_current :: proc(p: ^Parser, tag, asked: string) -> Expr_Val {
+	out := p.ctx^
+	defer p.ctx.sch, p.ctx.at = out.sch, out.at
+	ref := probe_place(p, asked, false)
 	cands := make([dynamic]string, context.temp_allocator)
 	if p.ctx.sch != nil && p.ctx.sim != nil {
 		for &c in p.ctx.sch.comps {
@@ -590,6 +670,14 @@ probe_current :: proc(p: ^Parser, tag, ref: string) -> Expr_Val {
 	)
 	// VACASK: the sense source Vspice puts at the first node of an R, C, L or D written in a directive
 	append(&cands, tcat(sense_source(ref, "1"), ":flow(br)"))
+	if at := p.ctx.at; at != nil && len(at.path) > 0 {
+		inside := make([dynamic]string, context.temp_allocator)
+		for c in cands {
+			names := block_vector_names(at.path, c)
+			append(&inside, ..names[:])
+		}
+		cands = inside
+	}
 	found: ^Vec
 	found_name := ""
 	for c in cands {
@@ -615,10 +703,10 @@ probe_current :: proc(p: ^Parser, tag, ref: string) -> Expr_Val {
 		if len(tag) == 0 do if v, ok := passive_ac_current(p, ref); ok do return v
 		return fail(p, fmt.tprintf(
 			"no AC current I%s(%s) in this run. Correct: a 0 V source in series with it (VS a b 0), then I(VS)", tag,
-			ref,
+			asked,
 		))
 	}
-	return fail(p, fmt.tprintf("no current I%s(%s) in this run", tag, ref))
+	return fail(p, fmt.tprintf("no current I%s(%s) in this run", tag, asked))
 }
 
 // A part that is a P-channel MOSFET or JFET element (an M or J line with a PMOS, PJF or

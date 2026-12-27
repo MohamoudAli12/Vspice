@@ -166,6 +166,9 @@ Each item links to the place it is described.
 - **Parts of your own:** [Lua blocks](#lua-blocks-parts-written-as-code) whose behaviour is
   Lua code, [Verilog-A devices](docs/vspice_RG.md#56-verilog-a-devices) on VACASK, and
   symbols drawn in the symbol editor.
+- **Hierarchical schematics:** a schematic with ports gets a symbol and is a block of
+  [other schematics](docs/vspice_howto.md#use-a-schematic-inside-other-schematics), with its own
+  parameters.
 - **LTspice schematics:** opened and simulated directly
   ([how](docs/vspice_howto.md#open-an-ltspice-schematic)).
 - **Reports and scripts:** [PDF export](docs/vspice_RG.md#47-pdf-export) and a

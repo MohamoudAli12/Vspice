@@ -730,6 +730,7 @@ subckt_pin_map :: proc(e: ^Lib_Entry, sym: ^Symbol, c: ^Comp) -> (order: []int, 
 	order = make([]int, n, context.temp_allocator)
 	names := e.pins
 	explicit := comp_attr(c, "pinmap")
+	if entry_is_sheet(e) && len(explicit) == 0 do return sheet_pin_map(e, sym)
 	if len(explicit) > 0 {
 		names = strings.fields(explicit, context.temp_allocator)
 		if len(names) != n {
@@ -799,7 +800,7 @@ comp_subckt :: proc(c: ^Comp, sym: ^Symbol, local: []Lib_Entry) -> ^Lib_Entry {
 	if !entry_has_ports(e) do return nil
 	// a device (a Verilog-A module, a Lua block): always as one (the pins in its :spice
 	// line's order)
-	if entry_is_device(e) do return e
+	if entry_is_device(e) || entry_is_sheet(e) do return e
 	// a symbol whose own line already calls a subcircuit with as many pins keeps its line
 	t := strings.trim_space(sym.spice)
 	if len(t) > 0 && (t[0] == 'X' || t[0] == 'x') && len(template_pins(sym)) == len(e.ports) &&

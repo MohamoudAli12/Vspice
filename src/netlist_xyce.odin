@@ -81,7 +81,8 @@ xyce_fixups :: proc(text: string) -> string {
 		}
 		if i < len(lines) - 1 do strings.write_byte(&b, '\n')
 	}
-	out := reserved_params_renamed(xyce_self_params(strings.to_string(b)), XYCE_RESERVED, XYCE_RESERVED_SUBCKT)
+	out := xyce_self_params(strings.to_string(b))
+	out = reserved_params_renamed(out, XYCE_RESERVED, XYCE_RESERVED_SUBCKT, shadowing_params(out))
 	// the function of the translated tables, after the title line
 	if fx.tables {
 		nl := strings.index_byte(out, '\n')
@@ -628,17 +629,33 @@ xyce_analyses :: proc(nl: ^Netlist, b: ^strings.Builder, s: ^Schematic, sim: ^Si
 			return
 		}
 		fmt.sbprintf(b, ".print %s format=raw V(*) I(*)", analysis)
-		for &c in s.comps {
-			sym := symbol_find(c.sym)
-			if sym == nil || sym.kind != .Part || comp_subckt(&c, sym, nl.local) != nil do continue
-			if len(c.ref) == 0 || !strings.contains_rune("QqMmJj", rune(c.ref[0])) do continue
-			for pd in sym.pins {
-				if len(pd.cur) > 0 && len(pd.element) == 0 {
-					fmt.sbprintf(b, " I%s(%s)", strings.to_upper(pd.cur, context.temp_allocator), c.ref)
-				}
-			}
-		}
+		xyce_pin_currents(b, {sch = s, base_dir = nl.base_dir}, nl.local, sim, nl.sheets_ok)
 		strings.write_byte(b, '\n')
+	}
+}
+
+// The pin currents of the transistors of a schematic, " ID(M1)", and of its blocks, " ID(X1:M1)".
+@(private = "file")
+xyce_pin_currents :: proc(
+	b: ^strings.Builder, at: Sheet_Place, local: []Lib_Entry, sim: ^Simulator_Def, blocks: bool,
+) {
+	for &c, ci in at.sch.comps {
+		if block_symbol(&c) != nil {
+			if !blocks do continue
+			if in_, ok := sheet_place_comp(at, ci, sim); ok {
+				xyce_pin_currents(b, in_, sch_models(in_.sch, sim, in_.base_dir), sim, true)
+			}
+			continue
+		}
+		sym := symbol_find(c.sym)
+		if sym == nil || sym.kind != .Part || comp_subckt(&c, sym, local) != nil do continue
+		el := element_name(c.ref, sym, false)
+		if len(el) == 0 || !strings.contains_rune("QqMmJj", rune(el[0])) do continue
+		for pd in sym.pins do if len(pd.cur) > 0 && len(pd.element) == 0 {
+			fmt.sbprintf(b, " I%s(", strings.to_upper(pd.cur, context.temp_allocator))
+			for e in at.path do fmt.sbprintf(b, "%s:", e)
+			fmt.sbprintf(b, "%s)", el)
+		}
 	}
 }
 

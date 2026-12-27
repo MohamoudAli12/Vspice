@@ -11,6 +11,7 @@ details of a feature, follow the link to the [reference guide](vspice_RG.md).
 - [Sweep a parameter or the temperature](#sweep-a-parameter-or-the-temperature)
 - [Run a Monte Carlo or worst-case analysis](#run-a-monte-carlo-or-worst-case-analysis)
 - [Measure a loop's gain and margins](#measure-a-loops-gain-and-margins)
+- [Use a schematic inside other schematics](#use-a-schematic-inside-other-schematics)
 - [Make a Lua block](#make-a-lua-block)
 - [Give your own Lua blocks all of Lua](#give-your-own-lua-blocks-all-of-lua)
 - [Share a schematic so it simulates the same elsewhere](#share-a-schematic-so-it-simulates-the-same-elsewhere)
@@ -150,6 +151,28 @@ switching converter's.
    switching converter is ragged, raise `amp=` (to 50m–200m) or lower `dtmax=`.
 
 See [`.fra` and the FRA part](vspice_RG.md#26-fra-and-the-fra-part) and `examples/fra_loop.edn`.
+
+## Use a schematic inside other schematics
+
+Goal: draw a circuit once, and place it as a block wherever you need it.
+
+1. Draw the circuit and save it, for example as `filter.edn`.
+2. Place a net label (**N**) on each net to connect from outside, and set its *Port* to *Input*,
+   *Output* or *In/out*. For a label that is already there, double-click it.
+3. For values each block can set, write them as parameters: a resistor's value `{Rf}`, and a
+   directive `.param Rf=1k` with the default.
+4. Choose *File › Create symbol…*. The symbol editor shows a box with a pin for each port. Change
+   it if you like, then press *Save*.
+5. In another schematic, open the parts picker (**F2**), search for `filter` and place it.
+6. Double-click the block to set its parameters, here `Rf`.
+7. Run as usual. To look inside, right-click the block and choose *Open its schematic*. It shows
+   this block's values, and a click on a wire or part plots it. *Back* returns to the circuit.
+
+If you change the ports later, save the schematic and choose *Update* when Vspice asks: the symbol
+gets the new pins and loses the old ones.
+
+See [Schematics as blocks](vspice_RG.md#59-schematics-as-blocks) and
+`examples/lowpass_4th_order.edn`.
 
 ## Make a Lua block
 

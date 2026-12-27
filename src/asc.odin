@@ -93,6 +93,15 @@ asc_import :: proc(data: []u8) -> (s: Schematic, warnings: [dynamic]string, err:
 				append(&s.flags, Flag{name = strings.clone(net_label_name(f[3])), pos = {num(f[1]), num(f[2])}})
 			}
 			cur = -1
+		case "IOPIN":
+			// the label before it, on the same point, is a port
+			if len(f) >= 4 && len(s.flags) > 0 {
+				p := &s.flags[len(s.flags) - 1]
+				if p.pos == {num(f[1]), num(f[2])} {
+					p.port = .In if f[3] == "In" else .Out if f[3] == "Out" else .Inout
+				}
+			}
+			cur = -1
 		case "SYMBOL":
 			cur = -1
 			if len(f) < 5 do continue
@@ -164,7 +173,7 @@ asc_import :: proc(data: []u8) -> (s: Schematic, warnings: [dynamic]string, err:
 			body, _ = strings.replace_all(body, "\\n", "\n", context.temp_allocator)
 			if is_blank(body) do continue
 			append(&s.texts, Text{pos = {num(f[1]), num(f[2])}, text = strings.clone(body), directive = directive})
-		case "IOPIN", "WINDOW", "SHEET", "Version", "DATAFLAG", "LINE", "RECTANGLE", "CIRCLE", "ARC", "BUSTAP":
+		case "WINDOW", "SHEET", "Version", "DATAFLAG", "LINE", "RECTANGLE", "CIRCLE", "ARC", "BUSTAP":
 		}
 	}
 	for &c in s.comps {

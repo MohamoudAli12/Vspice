@@ -21,16 +21,21 @@ import "core:strings"
 
 // The SPICE netlist (ngspice, Xyce and other SPICE simulators).
 
-netlist_spice :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, title: string) -> string {
-	b := strings.builder_make(context.temp_allocator)
-	fmt.sbprintf(&b, "* %s\n", title)
-	strings.write_string(&b, generated_line("*", version = true))
-	check_pins(nl, s)
-	used_syms := make([dynamic]string, context.temp_allocator) // in the order the parts use them
-	lua_models := make([dynamic]string, context.temp_allocator) // the Lua blocks' (lua_spice_lines)
-	dl := directive_lines(s, sim, nl.temp)
-	has_ac := false
-	for l in dl do has_ac ||= directive_cmd(l) == ".ac"
+// What the schematic and its blocks add to the netlist, each once.
+@(private = "file")
+Spice_Build :: struct {
+	used_syms:  [dynamic]string, // in the order the parts use them
+	lua_models: [dynamic]string, // the Lua blocks' (lua_spice_lines)
+	cards:      strings.Builder, // the models and subcircuits used
+	emitted:    map[string]^Lib_Entry, // those written, and those the schematic itself has
+	defaults:   [dynamic]string,
+	globals:    [dynamic]string, // the blocks' .global lines
+	has_ac:     bool,
+}
+
+// The parts' lines.
+@(private = "file")
+spice_parts :: proc(nl: ^Netlist, sb: ^Spice_Build, b: ^strings.Builder, s: ^Schematic, sim: ^Simulator_Def) {
 	for &c, ci in s.comps {
 		sym := part_symbol(nl, &c)
 		if sym == nil do continue
@@ -38,58 +43,63 @@ netlist_spice :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, title: s
 		for k in 0 ..< len(sym.pins) do nodes[k] = nl.nets.names[nl.nets.pin_net[ci][k]]
 		e := comp_subckt(&c, sym, nl.local)
 		ni := nonideal_wrap(nl, &c, sym, nodes, e != nil, false)
-		strings.write_string(&b, ni.text)
+		strings.write_string(b, ni.text)
 		nodes = ni.nodes
 		if e != nil {
 			if k := device_kind_of_entry(e); k != nil {
 				if !k.runs_on(sim) do append(&nl.errors, device_sim_error(&c, e, sim))
-				else if entry_is_lua(e) do lua_spice_instance(nl, &b, &c, sym, e, nodes, &lua_models)
+				else if entry_is_lua(e) do lua_spice_instance(nl, b, &c, sym, e, nodes, &sb.lua_models)
 				continue
 			}
-			spice_subckt_instance(nl, &b, &c, sym, e, nodes)
+			spice_subckt_instance(nl, b, &c, sym, e, nodes)
 			continue
 		}
-		if len(ni.element) > 0 do strings.write_string(&b, ni.element)
+		if len(ni.element) > 0 do strings.write_string(b, ni.element)
 		else if calls_subckt(sym) {
 			// its own X line (an imported subcircuit's symbol: a MOSFET's <name>_TH, an
 			// op-amp): sense sources at the pins it uses, as a part whose value is a subcircuit
 			strings.write_string(
-				&b, fill_template(nl, sym.spice, &c, sym, sense_pins(&b, &c, sym, nodes, template_pins(sym)), false),
+				b, fill_template(nl, sym.spice, &c, sym, sense_pins(nl, b, &c, sym, nodes, template_pins(sym)), false),
 			)
 		} else {
 			// 0 V sources where SPICE gives no current of the element itself
 			sensed := 0
-			if !ni.sensed do sensed = ac_sensed_pins(&c, sym) if has_ac else 1 if sym.probe == .Sense else 0
+			if !ni.sensed do sensed = ac_sensed_pins(&c, sym) if sb.has_ac else 1 if sym.probe == .Sense else 0
 			pins := make([]int, sensed, context.temp_allocator)
 			for &p, k in pins do p = k
-			strings.write_string(&b, fill_template(nl, sym.spice, &c, sym, sense_pins(&b, &c, sym, nodes, pins), false))
+			strings.write_string(b, fill_template(
+				nl, sym.spice, &c, sym, sense_pins(nl, b, &c, sym, nodes, pins), false,
+			))
 		}
-		strings.write_string(&b, ni.suffix)
-		strings.write_byte(&b, '\n')
-		add_unique(&used_syms, sym.name)
+		strings.write_string(b, ni.suffix)
+		strings.write_byte(b, '\n')
+		add_unique(&sb.used_syms, sym.name)
 	}
-	for name in used_syms {
-		sym := symbol_find(name)
-		if len(sym.defs) > 0 {
-			strings.write_string(&b, sym.defs)
-			strings.write_byte(&b, '\n')
-		}
-	}
-	lua_spice_lines(&b, lua_models[:])
-	nl.has_lua = len(lua_models) > 0
-	defined := card_names(dl)
-	// in the directives or the files they include
-	for &e in nl.local do if e.origin != .Embedded do defined[e.name] = true
-	for name in used_syms {
+}
+
+// The models and subcircuits the parts and the directives (dl) use into sb.cards, but those the
+// netlist has already (defined: in the directives, or in the files they include).
+@(private = "file")
+spice_used_cards :: proc(nl: ^Netlist, sb: ^Spice_Build, s: ^Schematic, dl: []string, defined: ^map[string]bool) {
+	for name in sb.used_syms {
 		sym := symbol_find(name)
 		if len(sym.defs) > 0 do for k, v in card_names(split_lines(sym.defs)) do defined[k] = v
 	}
-	cards, defaults := needed_models(s, defined, nl.local)
-	emitted := make(map[string]^Lib_Entry, 16, context.temp_allocator)
+	cards, defaults := needed_models(s, defined^, nl.local)
+	// written already (a block uses it too): the same card, or two of one name
+	written :: proc(nl: ^Netlist, sb: ^Spice_Build, name: string, e: ^Lib_Entry) -> bool {
+		o := sb.emitted[name]
+		if o == nil do return false
+		if e != nil && o != e && strings.trim_space(o.text) != strings.trim_space(e.text) {
+			add_unique(&nl.errors, two_models_error(o, e))
+		}
+		return true
+	}
 	for e in cards {
 		if entry_is_device(e) do continue // (their parts' lines: device_sim_error, lua_spice_instance)
-		write_card(&b, device_lines_as_calls(e.text, nl.local, e.file))
-		emitted[e.name] = e
+		if written(nl, sb, e.name, e) do continue
+		write_card(&sb.cards, device_lines_as_calls(e.text, nl.local, e.file))
+		sb.emitted[e.name] = e
 	}
 	// what those cards and the directives use in turn (the subcircuits and models inside a
 	// vendor's op-amp model …), each from the schematic's copies or the libraries
@@ -101,19 +111,90 @@ netlist_spice :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, title: s
 		n := r.name
 		if defined[n] do continue
 		e := model_lookup(n, nl.local, r.user)
-		if o := emitted[n]; o != nil {
-			if e != nil && o != e && strings.trim_space(o.text) != strings.trim_space(e.text) {
-				append(&nl.errors, two_models_error(o, e))
-			}
-			continue
-		}
+		if written(nl, sb, n, e) do continue
 		// (directives and .include files are in defined: they are in the netlist already)
-		if e == nil || entry_is_device(e) do continue
-		write_card(&b, device_lines_as_calls(e.text, nl.local, e.file))
-		emitted[n] = e
+		if e == nil || entry_is_device(e) || entry_is_sheet(e) do continue
+		write_card(&sb.cards, device_lines_as_calls(e.text, nl.local, e.file))
+		sb.emitted[n] = e
 		card_uses(&queue, e.text, e.file)
 	}
 	for d in defaults {
+		n := card_names({d})
+		has := false
+		for k in n do if sb.emitted[k] != nil do has = true
+		if !has do add_unique(&sb.defaults, d)
+	}
+}
+
+// A block: its schematic as a subcircuit.
+@(private = "file")
+spice_sheet :: proc(nl: ^Netlist, sb: ^Spice_Build, b: ^strings.Builder, u: Sheet_Use, sim: ^Simulator_Def) {
+	s, ports, params, outer := sheet_enter(nl, u, sim)
+	defer sheet_leave(nl, outer)
+	dl := directive_lines(s, sim)
+	// Xyce does not take an .ic of a subcircuit's own node: a node inside, a 0 V source from it
+	inside := make([dynamic]string, context.temp_allocator)
+	if sim_is_xyce(sim) do for &p in ports do for l in dl {
+		if cmd := directive_cmd(l); cmd != ".ic" && cmd != ".nodeset" do continue
+		if !strings.contains(lower(l), tcat("v(", lower(p), ")")) do continue
+		node := tcat("port_", sanitize(p))
+		append(&inside, fmt.tprintf("V%s %s %s 0\n", node, node, p))
+		p = node
+		break
+	}
+	fmt.sbprintf(b, "* %s\n%s\n", base_name(u.sheet.path), sheet_header(nl, ports, params))
+	for l in inside do strings.write_string(b, l)
+	spice_parts(nl, sb, b, s, sim)
+	defined := card_names(dl)
+	for &e in nl.local do if e.origin == .Directive do defined[e.name] = true
+	for l in dl {
+		if directive_cmd(l) == ".global" {
+			add_unique(&sb.globals, l)
+			continue
+		}
+		// (a file's models, as the libraries': beside the block)
+		if _, inc := include_path(l, nl.base_dir); inc do continue
+		fmt.sbprintf(b, "%s\n", spice_fix_directive(device_line_as_call(l, nl.local, "", defined)))
+	}
+	strings.write_string(b, ".ends\n")
+	spice_used_cards(nl, sb, s, dl, &defined)
+}
+
+netlist_spice :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, title: string) -> string {
+	b := strings.builder_make(context.temp_allocator)
+	fmt.sbprintf(&b, "* %s\n", title)
+	strings.write_string(&b, generated_line("*", version = true))
+	check_pins(nl, s)
+	sb := Spice_Build {
+		used_syms  = make([dynamic]string, context.temp_allocator),
+		lua_models = make([dynamic]string, context.temp_allocator),
+		cards      = strings.builder_make(context.temp_allocator),
+		emitted    = make(map[string]^Lib_Entry, 16, context.temp_allocator),
+		defaults   = make([dynamic]string, context.temp_allocator),
+		globals    = make([dynamic]string, context.temp_allocator),
+	}
+	dl := directive_lines(s, sim, nl.temp)
+	for l in dl do sb.has_ac ||= directive_cmd(l) == ".ac"
+	spice_parts(nl, &sb, &b, s, sim)
+	defined := card_names(dl)
+	// in the directives or the files they include
+	for &e in nl.local do if e.origin != .Embedded do defined[e.name] = true
+	spice_used_cards(nl, &sb, s, dl, &defined)
+	// the blocks, and those in them
+	for &e in nl.local do if e.origin != .Embedded && !entry_is_sheet(&e) do sb.emitted[e.name] = &e
+	for i := 0; i < len(nl.sheet_uses); i += 1 do spice_sheet(nl, &sb, &b, nl.sheet_uses[i], sim)
+	for l in sb.globals do fmt.sbprintf(&b, "%s\n", l)
+	for name in sb.used_syms {
+		sym := symbol_find(name)
+		if len(sym.defs) > 0 {
+			strings.write_string(&b, sym.defs)
+			strings.write_byte(&b, '\n')
+		}
+	}
+	lua_spice_lines(&b, sb.lua_models[:])
+	nl.has_lua = len(sb.lua_models) > 0
+	strings.write_string(&b, strings.to_string(sb.cards))
+	for d in sb.defaults {
 		strings.write_string(&b, d)
 		strings.write_byte(&b, '\n')
 	}
@@ -357,17 +438,24 @@ calls_subckt :: proc(sym: ^Symbol) -> bool {
 // b: SPICE has no current at a subcircuit's pin, the probe reads its sense source's. The nodes
 // with the instance's side of each (the part's own when its probe is none).
 @(private = "file")
-sense_pins :: proc(b: ^strings.Builder, c: ^Comp, sym: ^Symbol, nodes: []string, used_pins: []int) -> []string {
+sense_pins :: proc(
+	nl: ^Netlist, b: ^strings.Builder, c: ^Comp, sym: ^Symbol, nodes: []string, used_pins: []int,
+) -> []string {
 	inner := make([]string, len(nodes), context.temp_allocator)
 	copy(inner, nodes)
 	if sym.probe == .None do return inner
 	used := make([]bool, len(nodes), context.temp_allocator)
 	for k in used_pins do if k >= 0 && k < len(used) do used[k] = true
 	for k in 0 ..< len(nodes) do if used[k] {
-		inner[k] = sense_node(c.ref, sym.pins[k].name)
+		inner[k] = sense_node(nl, c.ref, sym.pins[k].name)
 		fmt.sbprintf(b, "%s %s %s 0\n", sense_source(c.ref, sym.pins[k].name), nodes[k], inner[k])
 	}
 	return inner
+}
+
+// The name of a part's element that is a subcircuit: "Amp" is "XAmp".
+subckt_element_name :: proc(ref: string) -> string {
+	return ref if len(ref) > 0 && (ref[0] == 'X' || ref[0] == 'x') else tcat("X", ref)
 }
 
 // A part whose value is a subcircuit: "X<ref> <nodes in port order> <name> [params]", with
@@ -381,11 +469,10 @@ spice_subckt_instance :: proc(
 		append(&nl.errors, fmt.tprintf("%s: %s", c.ref, err))
 		return
 	}
-	inner := sense_pins(b, c, sym, nodes, order)
-	inst := c.ref if len(c.ref) > 0 && (c.ref[0] == 'X' || c.ref[0] == 'x') else tcat("X", c.ref)
-	strings.write_string(b, inst)
+	inner := sense_pins(nl, b, c, sym, nodes, order)
+	strings.write_string(b, subckt_element_name(c.ref))
 	for k in order do fmt.sbprintf(b, " %s", inner[k])
-	fmt.sbprintf(b, " %s\n", strings.trim_space(c.value))
+	fmt.sbprintf(b, " %s\n", sheet_use(nl, c, e) if entry_is_sheet(e) else strings.trim_space(c.value))
 }
 
 // LTspice accepts ".tran <stop>"; SPICE needs ".tran <step> <stop>".

@@ -98,6 +98,7 @@ Symbol :: struct {
 	source:   string, // file it came from
 	edn:      string, // the symbol's map as written (copied into schematics that use it)
 	like:     string, // :like
+	schematic: string, // the schematic (.edn) the part is a block of (:schematic, sheets.odin); "" for none
 }
 
 // How the part dialog edits a part's value (:editor).
@@ -192,6 +193,7 @@ symbols_reload :: proc() {
 	symbols_load()
 	for d in app.docs do register_embedded_symbols(&d.sch, d.path)
 	app_settings_changed()
+	app.changes += 1
 }
 
 MY_SYMBOLS_TEMPLATE :: `;; Your own symbols (EDN): a vector of symbol maps in the format of the built-in library
@@ -301,6 +303,7 @@ symbol_from_edn :: proc(m: Edn, src, ctx_in: string) -> (s: Symbol, ok: bool) {
 	s.editor = keyword(m, "editor", VALUE_EDITOR_NAMES, s.editor, ctx)
 	s.spice = str(m, "spice", "", s.spice, base)
 	s.defs = str(m, "defs", "", s.defs, base)
+	s.schematic = str(m, "schematic", "", s.schematic, base)
 	s.cur = str(m, "cur", "", s.cur, base)
 	s.probe = keyword(m, "probe", PROBE_NAMES, s.probe, ctx)
 	if pv, has := edn_get(m, "phase"); has && pv.kind == .Map {
@@ -497,6 +500,7 @@ symbol_to_edn :: proc(s: ^Symbol) -> string {
 	if len(s.key) > 0 do q(&b, "key", s.key)
 	q(&b, "value", s.value, true)
 	q(&b, "unit", s.unit)
+	q(&b, "schematic", s.schematic)
 	if s.editor != .Text do fmt.sbprintf(&b, " :editor :%s", VALUE_EDITOR_NAMES[s.editor])
 	switch s.kind {
 	case .Ground: strings.write_string(&b, " :kind :ground")
@@ -599,6 +603,12 @@ symbol_to_edn :: proc(s: ^Symbol) -> string {
 	}
 	strings.write_string(&b, "]}")
 	return strings.to_string(b)
+}
+
+// The comment lines a new my-symbols.edn starts with.
+my_symbols_head :: proc() -> string {
+	tmpl := MY_SYMBOLS_TEMPLATE
+	return tmpl[:strings.index(tmpl, "[]")]
 }
 
 // Adds or replaces symbols (by name) in a symbol file; its leading ";;" comment lines stay

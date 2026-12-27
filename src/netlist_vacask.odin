@@ -51,11 +51,27 @@ Vacask_Build :: struct {
 	param_lines: [dynamic]string, // the .param assignments ("ts=20u r=1k")
 	out:         Vacask_Out, // the translated subcircuits
 	va_files:    [dynamic][2]string, // the Verilog-A files the parts use: name, text (embedded)
+	sheets:      [dynamic]Vacask_Sheet_Part, // the parts that are blocks
 }
 
-netlist_vacask :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, title: string) -> string {
-	check_pins(nl, s)
-	vb: Vacask_Build
+// A part that is a block (sheets.odin): its name, its block's (Sheet_Use.name) and its nodes in
+// the order of the ports.
+@(private = "file")
+Vacask_Sheet_Part :: struct {
+	inst, sheet: string,
+	nodes:       []string,
+}
+
+// What the initial conditions of a block's inside take from it (vacask_sheet_ics).
+@(private = "file")
+Vacask_Sheet :: struct {
+	ports:          []string,
+	dev_ic, dir_ic: []string,
+	parts:          []Vacask_Sheet_Part,
+}
+
+@(private = "file")
+vacask_build_init :: proc(vb: ^Vacask_Build, nl: ^Netlist) {
 	vb.body = strings.builder_make(context.temp_allocator)
 	vb.loads = make([dynamic]string, context.temp_allocator)
 	vb.models = make([dynamic]string, context.temp_allocator)
@@ -74,20 +90,124 @@ netlist_vacask :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, title: 
 	vb.param_lines = make([dynamic]string, context.temp_allocator)
 	vb.va_files = make([dynamic][2]string, context.temp_allocator)
 	vb.globals = make([dynamic]string, context.temp_allocator)
-	for args in card_lines(s, sim, ".tran") do if tm, ok := tran_times(args); ok do nl.tran = tm
+	vb.sheets = make([dynamic]Vacask_Sheet_Part, context.temp_allocator)
 	vb.out = Vacask_Out{
 		defs = strings.builder_make(context.temp_allocator), va = strings.builder_make(context.temp_allocator),
 		loads = &vb.loads, models = &vb.models, dir_ic = &vb.dir_ic, dev_ic = &vb.dev_ic,
 		done = make(map[string]bool, 8, context.temp_allocator), local = nl.local,
+		written = make(map[string]^Lib_Entry, 8, context.temp_allocator),
 		funcs = make([dynamic]Spice_Func, context.temp_allocator),
 	}
-	for l in directive_lines(s, sim, nl.temp) do if f, ok := spice_func_parse(l); ok do append(&vb.out.funcs, f)
-	vacask_parts(nl, s, sim, &vb)
-	vacask_directives(nl, s, sim, &vb)
-	vacask_models(nl, s, &vb)
-	vacask_sine_cycles(nl, s, &vb)
-	vacask_top_ics(nl, &vb)
+}
+
+netlist_vacask :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, title: string) -> string {
+	check_pins(nl, s)
+	vb: Vacask_Build
+	vacask_build_init(&vb, nl)
+	for args in card_lines(s, sim, ".tran") do if tm, ok := tran_times(args); ok do nl.tran = tm
+	vacask_schematic(nl, s, sim, &vb, &vb.models)
+	// the blocks, and those in them
+	sheets := make(map[string]Vacask_Sheet, 8, context.temp_allocator)
+	for i := 0; i < len(nl.sheet_uses); i += 1 {
+		u := nl.sheet_uses[i]
+		sheets[u.name] = vacask_sheet(nl, sim, &vb, u)
+	}
+	vacask_sheet_ics(nl, &vb, sheets, vb.sheets[:], "", nil)
 	return vacask_text(&vb, sim, title)
+}
+
+// A schematic, the one netlisted or a block, into vb; the lines of its .model cards into cards.
+@(private = "file")
+vacask_schematic :: proc(
+	nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, vb: ^Vacask_Build, cards: ^[dynamic]string,
+) {
+	for l in directive_lines(s, sim) do if f, ok := spice_func_parse(l); ok do append(&vb.out.funcs, f)
+	vacask_parts(nl, s, sim, vb)
+	vacask_directives(nl, s, sim, vb)
+	vacask_models(nl, s, vb, cards)
+	vacask_sine_cycles(nl, s, vb)
+	vacask_top_ics(nl, vb)
+}
+
+// A block: its schematic as a subcircuit, with its .model cards and parameters in it; what it
+// needs outside (files, devices, translated subcircuits) into top's.
+@(private = "file")
+vacask_sheet :: proc(nl: ^Netlist, sim: ^Simulator_Def, top: ^Vacask_Build, u: Sheet_Use) -> Vacask_Sheet {
+	s, ports, params, outer := sheet_enter(nl, u, sim)
+	defer sheet_leave(nl, outer)
+	vb: Vacask_Build
+	vacask_build_init(&vb, nl)
+	vb.tran_stop, vb.out.sub = top.tran_stop, u.name
+	// the files, devices and translated subcircuits are the whole netlist's, each once
+	shared :: proc(to, from: ^Vacask_Build) {
+		to.loads, to.models, to.used, to.globals, to.va_files = from.loads, from.models, from.used, from.globals,
+			from.va_files
+		to.out.defs, to.out.va = from.out.defs, from.out.va
+		to.out.done, to.out.written = from.out.done, from.out.written
+		to.lua = from.lua
+	}
+	shared(&vb, top)
+	cards := make([dynamic]string, context.temp_allocator)
+	vacask_schematic(nl, s, sim, &vb, &cards)
+	b := &vb.out.defs
+	nodes := make([]string, len(ports), context.temp_allocator)
+	for p, i in ports do nodes[i] = vacask_net(p)
+	fmt.sbprintf(
+		b, "\n// %s\nsubckt %s (%s)\n", base_name(u.sheet.path), vacask_name(u.name),
+		strings.join(nodes, " ", context.temp_allocator),
+	)
+	for p in params do fmt.sbprintf(b, "  parameters %s=%s\n", lower(p[0]), vacask_param_value(p[1]))
+	for list in ([][]string{vb.params[:], cards[:]}) do for l in list do fmt.sbprintf(b, "  %s\n", l)
+	for l in split_lines(strings.to_string(vb.body)) do if len(l) > 0 do fmt.sbprintf(b, "  %s\n", l)
+	for list in ([][]string{vb.elem_lines[:], vb.verbatim[:]}) do for l in list do fmt.sbprintf(b, "  %s\n", l)
+	strings.write_string(b, "ends\n")
+	shared(top, &vb)
+	return {nodes, vb.dev_ic[:], vb.dir_ic[:], vb.sheets[:]}
+}
+
+// The initial conditions inside the blocks (parts, at path: "x1:x2:" inside, nodes: the outer
+// name of each node of a port there), for each part, in the analysis.
+@(private = "file")
+vacask_sheet_ics :: proc(
+	nl: ^Netlist, top: ^Vacask_Build, sheets: map[string]Vacask_Sheet, parts: []Vacask_Sheet_Part, path: string,
+	nodes: map[string]string,
+) {
+	for p in parts {
+		sh, ok := sheets[p.sheet]
+		if !ok do continue
+		inside := tcat(path, p.inst, ":")
+		outer := make(map[string]string, 8, context.temp_allocator)
+		for port, i in sh.ports do if i < len(p.nodes) do outer[port] = ic_node_name(p.nodes[i], path, nodes)
+		add :: proc(nl: ^Netlist, list: ^[dynamic]string, entries: []string, path: string, nodes: map[string]string) {
+			for e in entries {
+				// "node", "node", value
+				f := strings.split(e, ", ", context.temp_allocator)
+				v := f[len(f) - 1]
+				if _, num := number_alone(v); !num {
+					add_unique(&nl.warnings, fmt.tprintf(
+						"VACASK: an initial condition in the block %s is left out: its value (%s) is not a number",
+						strings.trim_suffix(path, ":"), v,
+					))
+					continue
+				}
+				for &n in f[:len(f) - 1] {
+					n = tcat("\"", ic_node_name(strings.trim(n, "\""), path, nodes), "\"")
+				}
+				add_unique(list, strings.join(f, ", ", context.temp_allocator))
+			}
+		}
+		add(nl, &top.dev_ic, sh.dev_ic, inside, outer)
+		add(nl, &top.dir_ic, sh.dir_ic, inside, outer)
+		vacask_sheet_ics(nl, top, sheets, sh.parts, inside, outer)
+	}
+}
+
+// A node of a block at path, as the whole netlist names it.
+@(private = "file")
+ic_node_name :: proc(n, path: string, nodes: map[string]string) -> string {
+	if n == "0" do return n
+	if o, port := nodes[n]; port do return o
+	return tcat(path, n)
 }
 
 // A net's name in a VACASK netlist: lower case; a name VACASK cannot read ("+v", "v-in") as
@@ -136,7 +256,7 @@ vacask_parts :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, vb: ^Vaca
 		// sense sources in series with the pins
 		ns := vacask_sensed(sym, sim)
 		for k in 0 ..< ns {
-			inner := sense_node(c.ref, sym.pins[k].name)
+			inner := sense_node(nl, c.ref, sym.pins[k].name)
 			fmt.sbprintf(&vb.body, "%s (%s %s) vsource dc=0\n", sense_source(c.ref, sym.pins[k].name), nodes[k], inner)
 			nodes[k] = inner
 		}
@@ -209,6 +329,15 @@ vacask_parts :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, vb: ^Vaca
 				vb.lua = true
 				add_unique(&vb.models, model_line)
 				fmt.sbprintf(&ln, " 0) %s %s", model, tail)
+			} else if entry_is_sheet(sub) {
+				v := vacask_inst_value(c.value, nl.local)
+				call := c
+				call.value = v
+				v = sheet_use(nl, &call, sub)
+				ns := make([]string, len(order), context.temp_allocator)
+				for k, i in order do ns[i] = nodes[k]
+				append(&vb.sheets, Vacask_Sheet_Part{element_name(c.ref, sym, true), value_name(v), ns})
+				fmt.sbprintf(&ln, ") %s", v)
 			} else {
 				// the subcircuit and its parameters (as reals, without PARAMS:)
 				fmt.sbprintf(&ln, ") %s", vacask_inst_value(c.value, nl.local))
@@ -450,7 +579,7 @@ vacask_directives :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, vb: 
 			))
 		}
 	}
-	if n_op + n_tran + n_ac + n_dc + n_noise == 0 && !nl.has_fra &&
+	if n_op + n_tran + n_ac + n_dc + n_noise == 0 && !nl.has_fra && len(nl.sheet.name) == 0 &&
 			!strings.contains(strings.join(vb.verbatim[:], "\n", context.temp_allocator), "analysis") {
 		append(&nl.errors, "no analysis: add a .tran, .ac, .dc or .op directive (Simulate › Edit simulation command)")
 	}
@@ -623,9 +752,9 @@ vacask_sine_cycles :: proc(nl: ^Netlist, s: ^Schematic, vb: ^Vacask_Build) {
 }
 
 // The models (from the directives, the libraries and the defaults) and subcircuits, and the
-// directives' SPICE element lines.
+// directives' SPICE element lines. into: where the .model cards' lines go.
 @(private = "file")
-vacask_models :: proc(nl: ^Netlist, s: ^Schematic, vb: ^Vacask_Build) {
+vacask_models :: proc(nl: ^Netlist, s: ^Schematic, vb: ^Vacask_Build, into: ^[dynamic]string) {
 	defined := make(map[string]bool, 16, context.temp_allocator)
 	for m in vb.model_cards {
 		ff := strings.fields(replace_parens(m), context.temp_allocator)
@@ -635,6 +764,7 @@ vacask_models :: proc(nl: ^Netlist, s: ^Schematic, vb: ^Vacask_Build) {
 	all_cards := make([dynamic]string, context.temp_allocator)
 	append(&all_cards, ..vb.model_cards[:])
 	for e in cards {
+		if entry_is_sheet(e) do continue // (vacask_sheet)
 		if e.subckt {
 			vacask_subckt(nl, &vb.out, e)
 			continue
@@ -660,7 +790,7 @@ vacask_models :: proc(nl: ^Netlist, s: ^Schematic, vb: ^Vacask_Build) {
 			continue
 		}
 		add_unique(&vb.loads, osdi)
-		add_unique(&vb.models, line)
+		add_unique(into, line)
 	}
 }
 
@@ -1492,6 +1622,7 @@ Vacask_Out :: struct {
 	loads:  ^[dynamic]string,
 	models: ^[dynamic]string, // toplevel model lines
 	done:   map[string]bool,
+	written: map[string]^Lib_Entry, // the subcircuits translated
 	local:  []Lib_Entry,
 	va:     strings.Builder, // the modules of the behavioural sources (VSPICE_BS_FILE)
 	// the initial conditions inside subcircuits, per instance (vacask_subckt_ics): .ic lines,
@@ -1549,8 +1680,16 @@ vacask_nested_subckts :: proc(nl: ^Netlist, o: ^Vacask_Out, e: ^Lib_Entry, neste
 
 // Writes the VACASK form of a SPICE subcircuit (and of the subcircuits it uses) to o.defs.
 vacask_subckt :: proc(nl: ^Netlist, o: ^Vacask_Out, e: ^Lib_Entry) {
-	if o.done[e.name] do return
+	if o.done[e.name] {
+		// a block's of the name of another block's or the schematic's
+		w := o.written[e.name]
+		if len(nl.sheet.name) > 0 && w != nil && strings.trim_space(w.text) != strings.trim_space(e.text) {
+			add_unique(&nl.errors, two_models_error(w, e))
+		}
+		return
+	}
 	o.done[e.name] = true
+	o.written[e.name] = e
 	outer, outer_file := o.sub, o.sub_file
 	o.sub, o.sub_file = e.name, e.file
 	defer o.sub, o.sub_file = outer, outer_file
@@ -1684,7 +1823,7 @@ vacask_directive_element :: proc(
 		f := strings.fields(t, context.temp_allocator)
 		if len(f) >= 3 && f[1][0] != '(' {
 			ref := lower(f[0])
-			inner := sense_node(ref, "1")
+			inner := sense_node(nl, ref, "1")
 			// the first node replaced in place (the rest of the line as written)
 			k := strings.index(t, f[0]) + len(f[0])
 			k += strings.index(t[k:], f[1])

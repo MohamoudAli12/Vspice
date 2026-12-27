@@ -24,7 +24,8 @@ Contents
    [ferrite bead](#53-ferrite-bead),
    [controlled sources and lines](#54-current-controlled-parts-transmission-line-coupling-4-pin-mosfets),
    [digital parts](#55-digital-parts), [Verilog-A devices](#56-verilog-a-devices),
-   [Lua blocks](#57-lua-blocks), [non-ideal values](#58-non-ideal-values)
+   [Lua blocks](#57-lua-blocks), [non-ideal values](#58-non-ideal-values),
+   [schematics as blocks](#59-schematics-as-blocks)
 6. [Models](#6-models):
    [importing](#61-importing-models), [PSpice and LTspice](#62-pspice-and-ltspice-compatibility),
    [LTspice instance parameters](#63-ltspice-instance-parameters),
@@ -826,6 +827,60 @@ line and over MCP they are the part's attributes: `T1.isat=0.5`.
 - Op-amps, digital parts, Verilog-A devices and Lua blocks have parameters in their value
   (§5.2, §5.5 to §5.7).
 
+### 5.9 Schematics as blocks
+
+A schematic can be a part of other schematics: a block, with a symbol of its own. Blocks can hold
+blocks, and they work on all three simulators.
+
+**Ports.** A net label whose *Port* is *Input*, *Output* or *In/out* is a pin of the symbol. Set it
+when you place the label (**N**), or double-click a label. The nets of a block's other labels stay
+inside it. Ground is the same net everywhere.
+
+**The symbol.** *File › Create symbol…* opens the symbol editor on a box with a pin for each port:
+inputs on the left, outputs on the right. Change the drawing as you like and save it; the block is
+then in the parts picker, under *Schematics*. For a key of its own, set `:file/create-symbol` in
+`shortcuts.edn`.
+
+When you save a schematic whose ports no longer match its symbol, Vspice asks whether to update the
+symbol. *Update* adds a pin for each new port, removes the pins of old ones, and leaves the rest of
+your drawing and the other pins where they are. A renamed port is an old one and a new one. After
+*Not now*, a run of a circuit with the block stops at a port without a pin, and warns of a pin
+without a port.
+
+**Parameters.** A `.param` that is a plain number in the block's schematic is a parameter of the
+block. Its default is used unless the part's value, or the part's dialog, sets another:
+`lowpass_stage Cf=41.6n`. A value may use the parameters of the schematic it is in: `rcb rf={r}`.
+
+**Directives.** A block keeps its `.model`, `.param`, `.func`, `.ic`, `.nodeset`, `.global`,
+`.include`, `.lib` and element lines. Its analyses, `.meas` lines, `.options` and `.temp` are for
+running it on its own, and other schematics leave them out.
+
+**Random values.** Each block with `mc()`, `gauss()` and the like (§2.4) draws its own numbers.
+
+**Inside a block.** Right-click it and choose *Open its schematic*. It opens as that block, say X1 of
+your circuit, which its tab and the bar above it name:
+
+- A value with a parameter shows what it is in this block: `{Rf} = 2 k`.
+- **Run** runs the circuit the block is in, and the waveforms are that circuit's. Click a wire or a
+  part to plot it: `V(X1.mid)`, `I(X1.R1)`. After an `.op`, the voltages and currents are on the
+  schematic.
+- *Back* returns to the circuit, and *By itself* shows the schematic with its own values and runs.
+- An edit changes the schematic's file, and so every block made from it.
+
+You can type these names too, also for blocks in blocks: `V(x1.x2.mid)`, `Ic(x1.Q1)`. For keys, set
+`:symbol/open-schematic` and `:view/parent-schematic` in `shortcuts.edn`.
+
+**Files.** The symbol names the schematic's file. A file of that name beside the schematic that uses
+it comes first, so a project's folder can be copied or moved whole. Changes to a block's schematic
+reach every schematic that uses it at the next run, unsaved ones too while it is open. Saving a
+schematic stores copies of its blocks in it (§6.5), used when their files are missing. Two blocks
+of one circuit cannot be files with the same name.
+
+On VACASK, an `.ic` in a block needs a plain number: one that uses a parameter is left out, with a
+warning.
+
+Example: `examples/lowpass_4th_order.edn`, two of `examples/lowpass_stage.edn`.
+
 ---
 
 ## 6 Models
@@ -1091,7 +1146,8 @@ With `:schematic :embed-models true` (the default), saving a schematic stores co
 
 - the models and subcircuits its parts and directives use, and what those use in turn;
 - its symbols that are not built in;
-- its Lua blocks, and the modules and data files they name (§5.7).
+- its Lua blocks, and the modules and data files they name (§5.7);
+- the schematics its blocks are (§5.9). These copies are used only when the files are missing.
 
 **The copy comes first.** The schematic's copies are used before your library, so it gives the
 same result on every computer, and an update to your library does not change an old design.
@@ -1204,7 +1260,9 @@ vspice --set <file> REF.FIELD=VALUE …       FIELD: value ref at=x,y rot=0..3 m
                                            the value's model, §6.1), or a symbol's attribute;
                                            simulator=<id> for the schematic
 vspice --add <file> <symbol> [REF] [--value V] [--lib FILE] [--at x,y] [--rot N] [--mirror]
-vspice --add <file> ground|label [NAME] (--at x,y | --to REF.PIN)
+vspice --add <file> ground|label [NAME] (--at x,y | --to REF.PIN) [--port in|out|inout]
+vspice --make-symbol <file> [--force]       the schematic's symbol, to use it as a block (§5.9);
+                                           --force: a new box in place of the one it has
 vspice --add <file> directive|comment "<text>" [--at x,y]
 vspice --add <file> wire x1,y1 x2,y2
 vspice --remove <file> REF|wire:N|label:N|directive:N|comment:N …

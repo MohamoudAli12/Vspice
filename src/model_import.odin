@@ -480,11 +480,15 @@ auto_symbol :: proc(e: ^Lib_Entry, name, file: string, box_only := false, value 
 	n := len(e.ports)
 	side := make([]u8, n, context.temp_allocator) // 'l' 'r' 't' 'b'
 	nl_, nr_, nt_, nb_ := 0, 0, 0, 0
-	// a Lua block says which are its inputs and outputs
-	known := lua_port_sides(e)
+	// a Lua block or a schematic says which are its inputs and outputs
+	known := e.sides if entry_is_sheet(e) else lua_port_sides(e)
 	if len(known) == n do copy(side, known)
+	said := false
 	for p, i in e.pins {
-		if len(known) == n do break
+		if side[i] != 0 {
+			said = true
+			continue
+		}
 		l := lower(p)
 		switch {
 		case strings.contains(l, "out") || l == "o" || l == "q" || l == "y": side[i] = 'r'
@@ -504,7 +508,7 @@ auto_symbol :: proc(e: ^Lib_Entry, name, file: string, box_only := false, value 
 	case 'b': nb_ += 1
 	}
 	// nothing recognised: half left, half right
-	if nr_ == 0 && nt_ + nb_ == 0 && n > 1 {
+	if !said && nr_ == 0 && nt_ + nb_ == 0 && n > 1 {
 		k := 0
 		for &x in side {
 			if k >= (n + 1) / 2 {x = 'r'; nl_ -= 1; nr_ += 1}

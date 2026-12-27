@@ -48,6 +48,14 @@ Netlist :: struct {
 	random:      bool, // values with mc(), gauss(), flat() or wc(): drawn for each run (random_values.odin)
 	tran:        Tran_Times, // VACASK: the times of the .tran, for the sources' defaults (vacask_source)
 	temp:        string, // the temperature (°C) of a temperature .step's run, "" for the schematic's
+	draw:        Random_Run, // what the random functions' numbers depend on
+	wc:          int, // the wc() calls drawn so far
+	startup:     bool, // LTspice's .tran … startup
+	// blocks: schematics used as parts (sheets.odin)
+	sch:         ^Schematic, // the schematic being written: the one netlisted, or a block
+	sheet:       Sheet_Use, // the block being written (its name "": the schematic itself)
+	sheet_uses:  [dynamic]Sheet_Use, // the blocks the parts are, in the order they are met
+	sheets_ok:   bool, // the blocks can be written (sheets_check)
 }
 
 // Builds the netlist of a schematic for a simulator.
@@ -59,10 +67,12 @@ netlist_build :: proc(
 	nl: Netlist
 	nl.base_dir = base_dir
 	nl.lua_files = lua_files_dir(s)
-	nl.temp = temp
-	nl.local = sch_models(s, sim, base_dir)
+	nl.temp, nl.draw, nl.sch = temp, draw, s
 	nl.errors = make([dynamic]string, context.temp_allocator)
 	nl.warnings = make([dynamic]string, context.temp_allocator)
+	nl.sheet_uses = make([dynamic]Sheet_Use, context.temp_allocator)
+	nl.sheets_ok = sheets_check(&nl, s, sim, base_dir)
+	nl.local = sch_models(s, sim, base_dir)
 	nl.nets = nets_build(s, S.net_prefix)
 	for w in nl.nets.warnings do append(&nl.warnings, w)
 	nl.plot_traces = plot_requests(s, sim)
@@ -76,14 +86,7 @@ netlist_build :: proc(
 	meas_check(&nl, s)
 	step_check(&nl, sim, card_lines(s, sim, ".step"), card_lines(s, sim, ".temp"))
 	analysis_check(&nl, s, sim)
-	// the parts that name their library: its model, under a name of its own where needed
-	sl := pinned_schematic(&nl, passive_values_read(&nl, s, sim))
-	// the FRA part a 0 V source; with a .fra the transient of one frequency
-	sf := fra_schematic(&nl, sl, sim, fra_point)
-	// LTspice's .tran … startup: the sources ramped up in a copy of the schematic
-	sw0 := startup_schematic(&nl, sf) if tran_startup(sf, sim) else sf
-	// mc(), gauss() …: their numbers drawn
-	sw := random_schematic(&nl, sw0, draw)
+	sw := netlist_values(&nl, s, sim, fra_point)
 	if sim.dialect == .Vacask {
 		nl.text = netlist_vacask(&nl, sw, sim, title)
 	} else {
@@ -94,7 +97,7 @@ netlist_build :: proc(
 		nl.text = gnd_nodes_resolved(pspice_aliases(inline_includes(nl.text, base_dir)))
 		if ng || sim_is_xyce(sim) do nl.text = sim_funcs_rewritten(nl.text, .Xyce if sim_is_xyce(sim) else .Ngspice)
 		if sim_is_xyce(sim) do nl.text = xyce_fixups(nl.text)
-		if ng do nl.text = reserved_params_renamed(nl.text, NGSPICE_RESERVED)
+		if ng do nl.text = x_args_outside(reserved_params_renamed(nl.text, NGSPICE_RESERVED))
 		nl.text = temp_node_renamed(ratings_dropped(nl.text))
 		cards := netlist_cards_deep(nl.text, base_dir)
 		if sim_is_ngspice(sim) {
@@ -136,6 +139,20 @@ netlist_build :: proc(
 	for n in nl.nets.names do if n == "0" do ground = true
 	if !ground && len(s.comps) > 0 do append(&nl.errors, "there is no ground (press G to place one)")
 	return nl
+}
+
+// The schematic with its values as the simulator gets them (a copy where one changes): the one
+// netlisted, or a block of it (sheet_enter).
+netlist_values :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, fra_point: int) -> ^Schematic {
+	// the parts that name their library: its model, under a name of its own where needed
+	sl := pinned_schematic(nl, passive_values_read(nl, s, sim))
+	// the FRA part a 0 V source; with a .fra the transient of one frequency
+	sf := fra_schematic(nl, sl, sim, fra_point)
+	// LTspice's .tran … startup: the sources ramped up in a copy of the schematic
+	if len(nl.sheet.name) == 0 do nl.startup = tran_startup(sf, sim)
+	sw := startup_schematic(nl, sf) if nl.startup else sf
+	// mc(), gauss() …: their numbers drawn
+	return random_schematic(nl, sw, nl.draw)
 }
 
 // The names ngspice reads as its own variables and functions in an expression, so that a parameter
@@ -782,7 +799,7 @@ check_models :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def) {
 	reported := make(map[string]bool, 8, context.temp_allocator)
 	for &c in s.comps {
 		sym := symbol_find(c.sym)
-		if sym == nil || sym.kind != .Part do continue
+		if sym == nil || sym.kind != .Part || len(sym.schematic) > 0 do continue // (a block: sheets_check)
 		// parts whose value is a model or subcircuit name
 		t := strings.trim_space(sym.spice)
 		uses_model := sym.editor == .Model || (len(t) > 0 && (t[0] == 'X' || t[0] == 'x'))
@@ -872,10 +889,23 @@ VACASK_KEYWORDS := [?]string{
 
 // (a node's name starts with a letter for VACASK: the node of X1 of an imported netlist, whose
 // ref is "1", is n1_<pin>)
-sense_node :: proc(ref, pin: string) -> string {
+sense_node :: proc(nl: ^Netlist, ref, pin: string) -> string {
 	l := sanitize(ref)
 	if len(l) > 0 && l[0] >= '0' && l[0] <= '9' do l = tcat("n", l)
-	return tcat(l, "_", sanitize(pin))
+	return own_node(nl, tcat(l, "_", sanitize(pin)))
+}
+
+// A node that Vspice adds: name, with "_" after it as long as a net of the schematic has that name (a
+// label "R1_A" is not the node between R1 and its sense source).
+own_node :: proc(nl: ^Netlist, name: string) -> string {
+	name := name
+	again: for {
+		for n in nl.nets.names do if strings.equal_fold(n, name) || strings.equal_fold(vacask_net(n), name) {
+			name = tcat(name, "_")
+			continue again
+		}
+		return name
+	}
 }
 
 // The symbol of a part the netlist has lines for; nil for others (a ground), and for a part with no
@@ -918,7 +948,6 @@ ngspice_name :: proc(name: string) -> string {
 }
 
 // The labels and part names the simulator cannot tell apart, or cannot read.
-@(private = "file")
 names_check :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def) {
 	SPLIT :: " \t(),;={}'\"" // what ends a name in SPICE
 	seen := make(map[string]string, 32, context.temp_allocator)
@@ -945,9 +974,22 @@ names_check :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def) {
 			))
 		}
 	}
-	if sim.dialect == .Vacask do return
+	blocks := make(map[string]string, 8, context.temp_allocator)
 	for &c in s.comps {
-		if sym := symbol_find(c.sym); sym == nil || sym.kind != .Part do continue
+		sym := symbol_find(c.sym)
+		if sym == nil || sym.kind != .Part do continue
+		// ("1" and "X1": both the subcircuit X1; parts of the same name are check_pins')
+		if sym.prefix == "X" || comp_subckt(&c, sym, nl.local) != nil {
+			el := lower(element_name(c.ref, sym, true) if sim.dialect == .Vacask else subckt_element_name(c.ref))
+			if other, twice := blocks[el]; twice && !strings.equal_fold(other, c.ref) {
+				append(&nl.errors, fmt.tprintf(
+					"the parts \"%s\" and \"%s\" are both \"%s\" in the netlist: rename one of them", other, c.ref,
+					upper(el),
+				))
+			}
+			blocks[el] = c.ref
+		}
+		if sim.dialect == .Vacask do continue
 		if k := strings.index_any(c.ref, SPLIT); k >= 0 {
 			append(&nl.errors, fmt.tprintf(
 				"the part \"%s\": \"%s\" cannot be in a part's name (it ends the name in a netlist). Correct: \"%s\"",

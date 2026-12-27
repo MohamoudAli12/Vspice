@@ -3601,6 +3601,99 @@ if command -v ngspice >/dev/null 2>&1; then
 	check_text "counter: the second stage halves it once more"  "measure p1 = 4" "$out"
 fi
 
+# Schematics as blocks of others: a symbol with a pin for each port, blocks in blocks, parameters,
+# initial conditions, the copies saved in the schematic above
+mkdir -p "$work/blk" "$work/alone"
+b="$work/blk"
+quiet() { "$@" >/dev/null 2>&1; }
+cat >"$b/rcb.edn" <<'EOS'
+{:vspice-schematic 1
+ :components [{:symbol "res" :ref "R1" :value "{rf}" :at [112 0] :rot 90}
+              {:symbol "cap" :ref "C1" :value "1u" :at [112 16]}]
+ :wires [[96 16 128 16]]
+ :flags [{:name "in" :at [16 16] :rot 2 :port :in} {:name "out" :at [128 16] :port :out} {:name "0" :at [128 80]}]
+ :texts [{:at [0 128] :text ".param rf=1k" :directive true} {:at [0 160] :text ".ic V(out)=2" :directive true}
+         {:at [0 192] :text ".tran 1m" :directive true}]}
+EOS
+check "block: no ports" "$bin" --make-symbol "$work/rc_lowpass.edn" "has no ports yet"
+check "block: its symbol" "$bin" --make-symbol "$b/rcb.edn" ':symbol "rcb" :value "rcb" :pins ["in" "out"]'
+quiet "$bin" --new "$b/pair.edn"
+quiet "$bin" --add "$b/pair.edn" rcb X1 --value "rcb rf={r}" --at 0,0
+quiet "$bin" --add "$b/pair.edn" rcb X2 --at 0,192
+quiet "$bin" --add "$b/pair.edn" label a --to X1.in --port in
+quiet "$bin" --add "$b/pair.edn" label a --to X2.in
+quiet "$bin" --add "$b/pair.edn" label p --to X1.out --port out
+quiet "$bin" --add "$b/pair.edn" label q --to X2.out --port out
+quiet "$bin" --add "$b/pair.edn" directive ".param r=3k"
+check "block: add_label with a port" "$bin" --get "$b/pair.edn" ':port "in"'
+check "block: a block of blocks" "$bin" --make-symbol "$b/pair.edn" ':pins ["a" "p" "q"]'
+quiet "$bin" --new "$b/top.edn"
+quiet "$bin" --add "$b/top.edn" pair X1 --value "pair r=2k" --at 0,0
+quiet "$bin" --add "$b/top.edn" ground --to X1.a
+quiet "$bin" --add "$b/top.edn" label p --to X1.p
+quiet "$bin" --add "$b/top.edn" label q --to X1.q
+quiet "$bin" --add "$b/top.edn" directive ".tran 1u 1m"
+quiet "$bin" --add "$b/top.edn" directive ".meas tran vp FIND V(p) AT=1m"
+quiet "$bin" --add "$b/top.edn" directive ".meas tran vq FIND V(q) AT=1m"
+check "block: parameters go down" "$bin" --netlist "$b/top.edn" "X1 x1_a x1_p x1_q pair r=2k"
+check "block: no problems" "$bin" --check "$b/top.edn" ':ok true'
+if grep -qF "$b" "$b/top.edn"; then fail "block: no path of this computer in the file"; else
+	pass "block: no path of this computer in the file"; fi
+cp "$b/top.edn" "$work/alone/top.edn"
+# names that are the same inside and outside: the parameters rf and k, a label like a node Vspice adds
+# (x1_in, r1_a), a net called temp
+cat >"$b/names.edn" <<'EOS'
+{:vspice-schematic 1
+ :components [{:symbol "res" :ref "R1" :value "{g}" :at [0 0]} {:symbol "res" :ref "R2" :value "{k}" :at [160 0]}
+              {:symbol "res" :ref "R3" :value "1k" :at [320 0]}]
+ :flags [{:name "in" :at [16 16] :port :in} {:name "0" :at [16 96]} {:name "in" :at [176 16]} {:name "temp" :at [176 96]}
+         {:name "temp" :at [336 16]} {:name "0" :at [336 96]}]
+ :texts [{:at [0 200] :text ".param g=1k rf=7k" :directive true} {:at [0 232] :text ".param q={g} k={q}" :directive true}]}
+EOS
+quiet "$bin" --make-symbol "$b/names.edn"
+cat >"$b/clash.edn" <<'EOS'
+{:vspice-schematic 1
+ :components [{:symbol "voltage" :ref "V1" :value "1" :at [-160 0]} {:symbol "res" :ref "R1" :value "1k" :at [160 0]}
+              {:symbol "res" :ref "R2" :value "1k" :at [320 0]}]
+ :flags [{:name "a" :at [-160 16]} {:name "0" :at [-160 96]} {:name "a" :at [176 16]} {:name "x1_in" :at [176 96]}
+         {:name "x1_in" :at [336 16]} {:name "0" :at [336 96]}]
+ :texts [{:at [0 300] :text ".param rf=3k q=50 k=60" :directive true} {:at [0 332] :text ".op" :directive true}]}
+EOS
+quiet "$bin" --add "$b/clash.edn" names X1 --value "names g={rf}" --at 0,400
+quiet "$bin" --add "$b/clash.edn" label a --to X1.in
+for sim in ngspice:ngspice xyce:Xyce vacask:vacask; do
+	command -v "${sim#*:}" >/dev/null 2>&1 || continue
+	s=${sim%%:*}
+	# 2 V down over 1 ms: 2·e^-0.5 with 2 kΩ, 2·e^-1 with 1 kΩ
+	check_range "$s block: a parameter set" vp 1.205 1.221 "$bin" --text --run "$b/top.edn" --sim "$s"
+	check_range "$s block: its own value" vq 0.73 0.741 "$bin" --text --run "$b/top.edn" --sim "$s"
+	check "$s block: a net inside" "$bin" --run "$b/top.edn" --sim "$s" --trace "V(x1.x1_out)" --trace "V(x1.x2.out)" \
+		':expr "V(x1.x2.out)" :plot'
+	check "$s block: a current inside" "$bin" --run "$b/top.edn" --sim "$s" --trace "I(x1.x2.R1)" \
+		':expr "I(x1.x2.R1)" :plot'
+	out=$("$bin" --run "$b/clash.edn" --sim "$s" --trace "V(x1_in)" --trace "I(x1.R1)" --trace "V(x1.temp)" 2>&1)
+	check_text "$s block: a label like a node of its own" \
+		':expr "V(x1_in)" :plot "Operating Point" :unit "V" :min 0.5 ' "$out"
+	check_text "$s block: a parameter of both" \
+		':expr "I(x1.R1)" :plot "Operating Point" :unit "A" :min 0.000333333' "$out"
+	check_text "$s block: a net temp, a parameter of its own" \
+		':expr "V(x1.temp)" :plot "Operating Point" :unit "V" :min 0.25 ' "$out"
+	check "$s block: the example" "$bin" --text --run "$work/lowpass_4th_order.edn" --sim "$s" "measure cutoff = 1 kHz"
+	# another computer: only the copies
+	out=$(VSPICE_CONFIG_DIR="$work/cfg-alone" "$bin" --text --run "$work/alone/top.edn" --sim "$s" 2>&1)
+	check_text "$s block: from the copies" "measure vq = 73" "$out"
+done
+quiet "$bin" --add "$b/clash.edn" names 1 --at 400,400
+quiet "$bin" --add "$b/clash.edn" label a --to 1.in
+check "block: 1 and X1 are one name" "$bin" --check "$b/clash.edn" 'both \"X1\" in the netlist'
+sed 's/{:name "q" \(.*\):port :out}/{:name "q" \1}/' "$b/pair.edn" >"$work/pair.edn"
+cp "$work/pair.edn" "$b/pair.edn"
+check "block: a pin whose port is gone" "$bin" --check "$b/top.edn" "q"
+quiet "$bin" --set "$b/top.edn" "X1.value=pair z=2k"
+check "block: an unknown parameter" "$bin" --check "$b/top.edn" "pair.edn has no parameter z"
+quiet "$bin" --add "$b/rcb.edn" pair X9 --at 400,400
+check "block: inside itself" "$bin" --check "$b/top.edn" "contains itself"
+
 if [ "$fails" -gt 0 ]; then
 	echo "$fails command-line test(s) failed"
 	exit 1

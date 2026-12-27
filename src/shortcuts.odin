@@ -65,6 +65,10 @@ ACTION_INFO := [?]Action_Info {
 	{"file/save", "Save", .Global, false},
 	{"file/save-as", "Save as…", .Global, false},
 	{"file/close", "Close the schematic", .Global, false},
+	{
+		"file/create-symbol", "Create the open schematic's symbol, a pin for each port: a block for other schematics",
+		.Global, false,
+	},
 	{"file/export-netlist", "Export the netlist…", .Global, false},
 	{"file/export-pdf", "Export a PDF: the schematic, its waveforms, the simulator …", .Global, false},
 	{"file/next-tab", "Next schematic", .Global, false},
@@ -99,6 +103,7 @@ ACTION_INFO := [?]Action_Info {
 	{"view/next-layout", "Move the waveforms (top, right, bottom, left)", .Global, false},
 	{"view/op-values", "Show / hide the operating point on the schematic", .Global, false},
 	{"view/netlist", "Show the netlist", .Global, false},
+	{"view/parent-schematic", "From a block's schematic back to the one it is in", .Global, false},
 	{"view/log", "Show the simulator log", .Global, false},
 	{"view/appearance", "Appearance (UI scale, text size)…", .Global, false},
 	{"view/theme", "Next theme", .Global, false},
@@ -144,6 +149,7 @@ ACTION_INFO := [?]Action_Info {
 		.Global, false,
 	},
 	{"symbol/new", "New symbol (the symbol editor)", .Global, false},
+	{"symbol/open-schematic", "Open the selected block's schematic, with the values it has here", .Schematic, false},
 	{
 		"model/datasheet", "A device's model from its datasheet's values and curves (the datasheet model editor)",
 		.Global, false,

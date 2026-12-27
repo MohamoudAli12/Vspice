@@ -168,6 +168,18 @@ draw_comp_texts :: proc(v: View, c: ^Comp, sym: ^Symbol, col_ref, col_val: Color
 	if val.show do draw_text(val.s, val.r.x, val.r.y, col_val, val.r.h)
 }
 
+// After the value of a part of a block, "{Rf}", what it is in the circuit the block is shown in.
+param_text :: proc(v: View, c: ^Comp, sym: ^Symbol, params: map[string]f64) -> (t: Comp_Text) {
+	_, val := comp_texts(v, c, sym)
+	if !val.show || !strings.contains_rune(val.s, '{') do return
+	x := param_value_shown(c.value, sym.unit, params)
+	if len(x) == 0 do return
+	if len(x) > 40 do x = tcat(x[:38], "…")
+	t.s, t.show = tcat(" = ", x), true
+	t.r = {val.r.x + val.r.w, val.r.y, text_w(t.s, val.r.h), val.r.h}
+	return
+}
+
 // The part name or value text under the mouse (field 1 name, 2 value).
 comp_text_at :: proc(d: ^Doc, v: View, m: [2]f32) -> (ci: int, field: u8) {
 	for i := len(d.sch.comps) - 1; i >= 0; i -= 1 {
@@ -304,10 +316,52 @@ draw_flag :: proc(v: View, flag: Flag, col: Color, lw: f32) {
 	if sz < 4 do return
 	r, tip := label_tag(v, f)
 	line(p.x, p.y, tip.x, tip.y, col, lw)
+	pad := sz * LABEL_PAD
+	if f.port != .None {
+		pts, at := port_shape(r, f, sz)
+		fill_poly(pts[:len(pts) - 1], alpha(th.s_bg, 220))
+		polyline(pts, max(1, lw * 0.7), col)
+		draw_text(f.name, at.x + pad, at.y + pad / 2, col, sz)
+		return
+	}
 	fill_round(r, alpha(th.s_bg, 220), 3)
 	stroke_round(r, col, 3, max(1, lw * 0.7))
-	pad := sz * LABEL_PAD
 	draw_text(f.name, r.x + pad, r.y + pad / 2, col, sz)
+}
+
+// Which ends of a port's tag are pointed: the one at its net (in), the other one (out).
+@(private = "file")
+port_points :: proc(p: Port_Kind) -> (near, far: bool) {return p == .In || p == .Inout, p == .Out || p == .Inout}
+
+// The length of a port tag's point.
+@(private = "file")
+port_point_len :: proc(sz: f32) -> f32 {return sz * (1 + LABEL_PAD) / 2}
+
+// The outline (closed) of a port's tag in its box r, and the corner its text starts from.
+@(private = "file")
+port_shape :: proc(r: Rect, f: Flag, sz: f32) -> (pts: [][2]f32, at: [2]f32) {
+	near, far := port_points(f.port)
+	q := port_point_len(sz)
+	// pointed at the low end (left, top) and at the high end (right, bottom)
+	a, b := near, far
+	if f.rot % 4 >= 2 do a, b = far, near
+	upright := f.rot % 2 == 1
+	// along the lead (u) and across it (v)
+	lo, hi := [2]f32{r.x, r.y}, [2]f32{r.x + r.w, r.y + r.h}
+	if upright do lo, hi = lo.yx, hi.yx
+	mid := (lo.y + hi.y) / 2
+	out := make([dynamic][2]f32, context.temp_allocator)
+	if a do append(&out, [2]f32{lo.x, mid})
+	append(&out, [2]f32{lo.x + (q if a else 0), lo.y}, [2]f32{hi.x - (q if b else 0), lo.y})
+	if b do append(&out, [2]f32{hi.x, mid})
+	append(&out, [2]f32{hi.x - (q if b else 0), hi.y}, [2]f32{lo.x + (q if a else 0), hi.y})
+	append(&out, out[0])
+	at = {lo.x + (q if a else 0), lo.y}
+	if upright {
+		for &p in out do p = p.yx
+		at = at.yx
+	}
+	return out[:], at
 }
 
 // The space around a label's text in its tag, of the text's size.
@@ -320,10 +374,13 @@ label_tag :: proc(v: View, f: Flag) -> (r: Rect, tip: [2]f32) {
 	sz := S.text_size * v.z
 	h := sz * (1 + LABEL_PAD)
 	w := text_w(f.name, sz) + 2 * sz * LABEL_PAD
+	near, far := port_points(f.port)
+	points := port_point_len(sz) * f32(int(near) + int(far))
+	if f.rot % 2 == 0 do w += points
 	switch f.rot % 4 {
 	case 2: return {p.x - w - h / 2, p.y - h / 2, w, h}, {p.x - h / 2, p.y}
-	case 1: return {p.x - w / 2, p.y + h / 2, w, h}, {p.x, p.y + h / 2}
-	case 3: return {p.x - w / 2, p.y - h * 1.5, w, h}, {p.x, p.y - h / 2}
+	case 1: return {p.x - w / 2, p.y + h / 2, w, h + points}, {p.x, p.y + h / 2}
+	case 3: return {p.x - w / 2, p.y - h * 1.5 - points, w, h + points}, {p.x, p.y - h / 2}
 	}
 	return {p.x + h / 2, p.y - h / 2, w, h}, {p.x + h / 2, p.y}
 }
@@ -337,6 +394,11 @@ flag_rect :: proc(v: View, flag: Flag) -> Rect {
 		a := to_scr(v, pf(xform_p(f.pos, f.rot, false, {-20, 3})))
 		b := to_scr(v, pf(xform_p(f.pos, f.rot, false, {20, 38})))
 		return {min(a.x, b.x), min(a.y, b.y), abs(b.x - a.x), abs(b.y - a.y)}
+	}
+	if f.port != .None {
+		r, _ := label_tag(v, f)
+		lo, hi := [2]f32{min(r.x, p.x), min(r.y, p.y)}, [2]f32{max(r.x + r.w, p.x), max(r.y + r.h, p.y)}
+		return {lo.x, lo.y, hi.x - lo.x, hi.y - lo.y}
 	}
 	sz := S.text_size * v.z
 	tw := text_w(f.name, sz)
@@ -510,9 +572,7 @@ sch_selection :: proc(s: ^Schematic) -> Schematic {
 	r.texts = make([dynamic]Text)
 	for c in s.comps do if c.sel do append(&r.comps, comp_clone(c))
 	for w in s.wires do if w.sel do append(&r.wires, w)
-	for f in s.flags {
-		if f.sel do append(&r.flags, Flag{name = strings.clone(f.name), pos = f.pos, rot = f.rot, sel = true})
-	}
+	for f in s.flags do if f.sel do append(&r.flags, flag_clone(f))
 	for t in s.texts {
 		if t.sel {
 			append(&r.texts, Text{pos = t.pos, text = strings.clone(t.text), directive = t.directive, sel = true})
@@ -530,7 +590,7 @@ sch_copy_full :: proc(s: ^Schematic) -> Schematic {
 	r.texts = make([dynamic]Text)
 	for c in s.comps do append(&r.comps, comp_clone(c))
 	for w in s.wires do append(&r.wires, w)
-	for f in s.flags do append(&r.flags, Flag{name = strings.clone(f.name), pos = f.pos, rot = f.rot, sel = f.sel})
+	for f in s.flags do append(&r.flags, flag_clone(f))
 	for t in s.texts {
 		append(&r.texts, Text{pos = t.pos, text = strings.clone(t.text), directive = t.directive, sel = t.sel})
 	}
@@ -799,11 +859,11 @@ draw_schematic :: proc(d: ^Doc, r: Rect) {
 	// an emptied text is gone: what is under the mouse, found before, may be another one now
 	if len(s.texts) != n_texts do hit = sch_hit(d, v, m) if hit.kind != .None else Hit{}
 	// op voltage of the net under the mouse (before the tools: they change the wires ni is of)
-	if over && d.drag.kind == .None && op_shown(d) {
+	if op := op_shown(d); over && d.drag.kind == .None && len(op) > 0 {
 		n := hover_net if hover_net >= 0 else net_at(d, v, ni, m)
 		if n >= 0 {
 			name := ni.names[n]
-			if o, ok := op_voltage(&d.run, name); ok {
+			if o, ok := op_voltage(op, name); ok {
 				tooltip(id_of(tcat("op.", name)), fmt.tprintf("%s = %s", o.expr, fmt_eng(o.value, o.unit, 5)))
 			} else if name == "0" do tooltip(id_of("op.0"), "ground (0 V)")
 		}
@@ -873,6 +933,9 @@ paint_schematic :: proc(d: ^Doc, v: View, ni: ^Net_Info, hit_in: Hit, hover_in: 
 		}
 		draw_symbol_gfx(v, sym, c.pos, c.rot, c.mirror, col, lw, comp_phase_on(&c))
 		draw_comp_texts(v, &c, sym, th.s_ref if !(c.sel && live) else col, th.s_value if !(c.sel && live) else col)
+		if live && in_circuit(d) {
+			if t := param_text(v, &c, sym, d.block.params); t.show do draw_text(t.s, t.r.x, t.r.y, th.s_op_value, t.r.h)
+		}
 		if hover_net >= 0 do for k in 0 ..< len(sym.pins) do if ni.pin_net[i][k] == hover_net {
 			pp := to_scr(v, pf(comp_pin(&c, sym, k)))
 			disc(pp, ww * 1.4, th.s_net_highlight)
@@ -914,7 +977,7 @@ paint_schematic :: proc(d: ^Doc, v: View, ni: ^Net_Info, hit_in: Hit, hover_in: 
 			stroke({p.x - pr, p.y - pr, 2 * pr, 2 * pr}, th.s_pin, max(1, lw * 0.7))
 		}
 	}
-	if op_shown(d) do draw_op_values(d, v, ni)
+	if op := op_shown(d, live); len(op) > 0 do draw_op_values(d, op, v, ni)
 }
 
 draw_overlays :: proc(d: ^Doc, v: View, r: Rect) {
@@ -955,8 +1018,8 @@ draw_overlays :: proc(d: ^Doc, v: View, r: Rect) {
 		fill_round(br, alpha(th.accent, 220), 4)
 		text_in(br, t, th.accent_fg, 1, fs(0.85))
 	}
-	if d.run.state == .Running {
-		t := fmt.tprintf("%s running …  %.1f s", d.run.sim_name, d.run.elapsed)
+	if run := &doc_circuit(d).run; run.state == .Running {
+		t := fmt.tprintf("%s running …  %.1f s", run.sim_name, run.elapsed)
 		w := text_w(t, fs(0.9)) + 20
 		br := Rect{r.x + 10, r.y + 10, w, fs(0.9) + 10}
 		fill_round(br, alpha(th.warn, 230), 4)
@@ -1122,13 +1185,15 @@ interact_select :: proc(d: ^Doc, v: View, r: Rect, hit: Hit, msnap: P, mp: [2]f3
 			its := [?]string{
 				"Edit…\tEnter", "Rotate\tCtrl+R", "Mirror\tCtrl+E", "Copy\tCtrl+C", "Delete\tDel", "-", "Probe current",
 				"Probe voltages at the pins", "-", "Edit symbol…", "Reset name and value positions", "-",
-				"Open datasheet", "",
+				"Open datasheet", "", "Open its schematic",
 			}
-			its[6] = tcat("Probe ", probe_current_name(&s.comps[hit.idx], ctx_at))
+			sym := symbol_find(s.comps[hit.idx].sym)
+			block := sym != nil && len(sym.schematic) > 0
+			its[6] = tcat("Probe ", probe_current_name(d, &s.comps[hit.idx], ctx_at))
 			its[13] = comp_model_item(s, hit.idx, doc_sim(d), dir_of(d.path)) // Show SPICE model / Lua code
-			items = slice.clone(its[:], context.temp_allocator)
+			items = slice.clone(its[:len(its) if block else len(its) - 1], context.temp_allocator)
 		case .Wire: items = {"Probe voltage", "Name this net…", "-", "Delete\tDel"}
-		case .Flag: items = {"Rename…", "Rotate\tCtrl+R", "Delete\tDel"}
+		case .Flag: items = {"Edit…", "Rotate\tCtrl+R", "Delete\tDel"}
 		case .Text: items = {"Edit\tEnter", "Edit in a dialog…", "Delete\tDel"}
 		case .None:
 			its := make([]string, len(CANVAS_MENU), context.temp_allocator)
@@ -1149,7 +1214,8 @@ ctx_at: [2]f32 // where the mouse was, in schematic units
 CANVAS_MENU := [?][2]string{
 	{"Place part…", "place/component"}, {"Wire", "place/wire"}, {"Ground", "place/ground"},
 	{"Net label…", "place/label"}, {"SPICE directive…", "place/directive-dialog"}, {"Comment…", "place/comment"},
-	{"-", ""}, {"New Lua block…", "lua/new"}, {"Import Lua block…", "file/import-lua"}, {"-", ""},
+	{"-", ""}, {"Create symbol…", "file/create-symbol"}, {"New Lua block…", "lua/new"},
+	{"Import Lua block…", "file/import-lua"}, {"-", ""},
 	{"Paste", "edit/paste"}, {"Select all", "edit/select-all"}, {"Fit to window", "view/fit"}, {"-", ""},
 	{"Edit simulation command…", "sim/edit-command"}, {"Run", "sim/run"},
 }
@@ -1173,7 +1239,7 @@ context_pick :: proc(d: ^Doc, idx: int) {
 		case 7:
 			ni := nets_build(&d.sch, S.net_prefix)
 			for n in ni.pin_net[h.idx] {
-				if ni.names[n] != "0" do doc_add_trace(d, fmt.tprintf("V(%s)", ni.names[n]), false)
+				if ni.names[n] != "0" do doc_add_trace(d, fmt.tprintf("V(%s)", doc_name(d, ni.names[n])), false)
 			}
 		case 9:
 			if sym := symbol_find(d.sch.comps[h.idx].sym); sym != nil && sym.kind == .Part do symed_open(sym, d, h.idx)
@@ -1182,13 +1248,14 @@ context_pick :: proc(d: ^Doc, idx: int) {
 			for &c in d.sch.comps do if c.sel {c.ref_off = {}; c.val_off = {}}
 		case 12: comp_open_datasheet(d, h.idx)
 		case 13: comp_show_model(d, h.idx)
+		case 14: sheet_open(d, h.idx)
 		}
 	case .Wire:
 		switch idx {
 		case 0:
 			ni := nets_build(&d.sch, S.net_prefix)
 			n := ni.wire_net[h.idx]
-			if ni.names[n] != "0" do doc_add_trace(d, fmt.tprintf("V(%s)", ni.names[n]), false)
+			if ni.names[n] != "0" do doc_add_trace(d, fmt.tprintf("V(%s)", doc_name(d, ni.names[n])), false)
 		case 1:
 			w := d.sch.wires[h.idx]
 			p := w.a
@@ -1404,11 +1471,11 @@ interact_place :: proc(d: ^Doc, v: View, msnap: P, mp: [2]f32, over: bool) {
 			if !S.continue_placing do tool_set(d, .Select)
 		}
 	case .Label:
-		f := Flag{name = d.place_text, pos = msnap, rot = d.place_rot}
+		f := Flag{name = d.place_text, pos = msnap, rot = d.place_rot, port = d.place_port}
 		draw_flag(v, flag_fitted(s, f), col, line_w(v, S.wire_width))
 		if ui.pressed[0] {
 			doc_push_undo(d)
-			append(&s.flags, Flag{name = strings.clone(d.place_text), pos = msnap, rot = d.place_rot})
+			append(&s.flags, flag_clone(f))
 			if !S.continue_placing do tool_set(d, .Select)
 		}
 	case .Text:
@@ -1469,7 +1536,10 @@ interact_paste :: proc(d: ^Doc, v: View, msnap: P, over: bool) {
 		}
 		for w in p.wires do append(&s.wires, Wire{a = w.a + delta, b = w.b + delta, sel = true})
 		for f in p.flags {
-			append(&s.flags, Flag{name = strings.clone(f.name), pos = f.pos + delta, rot = f.rot, sel = true})
+			n := flag_clone(f)
+			n.pos += delta
+			n.sel = true
+			append(&s.flags, n)
 		}
 		for t in p.texts {
 			append(
@@ -1547,10 +1617,8 @@ pin_bar :: proc(sym: ^Symbol, k: int) -> (end: [2]f32, ok: bool) {
 }
 
 // The current a probe at p measures, as its trace is named: Ic(Q1), Id(M1), I(R1).
-probe_current_name :: proc(c: ^Comp, p: [2]f32) -> string {
-	pin := probe_pin(c, p)
-	if pin < 0 do return fmt.tprintf("I(%s)", c.ref)
-	return comp_current_expr(c, symbol_find(c.sym), pin)
+probe_current_name :: proc(d: ^Doc, c: ^Comp, p: [2]f32) -> string {
+	return comp_current_expr(c, symbol_find(c.sym), probe_pin(c, p), doc_name(d, ""))
 }
 
 // Adds the current of part ci (pin k, -1 = the part) to the waveforms.
@@ -1563,14 +1631,15 @@ probe_comp :: proc(d: ^Doc, ci, pin: int, power, new_pane: bool) {
 	}
 	expr := ""
 	if pin >= 0 && len(sym.pins) > 2 {
-		expr = comp_current_expr(c, sym, pin)
+		expr = comp_current_expr(c, sym, pin, doc_name(d, ""))
 	} else {
-		expr = fmt.tprintf("I(%s)", c.ref)
+		ref := doc_name(d, c.ref)
+		expr = fmt.tprintf("I(%s)", ref)
 		if power && len(sym.pins) == 2 {
 			ni := nets_build(&d.sch, S.net_prefix)
-			a, b := ni.names[ni.pin_net[ci][0]], ni.names[ni.pin_net[ci][1]]
-			expr = fmt.tprintf("V(%s,%s)*I(%s)", a, b, c.ref)
-			if b == "0" do expr = fmt.tprintf("V(%s)*I(%s)", a, c.ref)
+			a, b := doc_name(d, ni.names[ni.pin_net[ci][0]]), doc_name(d, ni.names[ni.pin_net[ci][1]])
+			expr = fmt.tprintf("V(%s,%s)*I(%s)", a, b, ref)
+			if b == "0" do expr = fmt.tprintf("V(%s)*I(%s)", a, ref)
 		}
 	}
 	doc_add_trace(d, expr, new_pane)
@@ -1585,9 +1654,10 @@ interact_probe :: proc(d: ^Doc, v: View, ni: ^Net_Info, hit: Hit, hover_net: int
 		col := th.s_net_highlight if hover_net >= 0 else (th.s_hover if hit.kind == .Comp else th.muted)
 		rl.DrawLineEx({m.x + 4, m.y - 4}, {m.x + 16, m.y - 16}, 3, rlc(col))
 		rl.DrawCircleV({m.x + 3, m.y - 3}, 3, rlc(col))
-		if hover_net >= 0 do draw_text(tcat("V(", ni.names[hover_net], ")"), m.x + 18, m.y - 30, col, fs(0.9))
-		else if hit.kind == .Comp {
-			draw_text(probe_current_name(&d.sch.comps[hit.idx], to_sch(v, m)), m.x + 18, m.y - 30, col, fs(0.9))
+		if hover_net >= 0 {
+			draw_text(tcat("V(", doc_name(d, ni.names[hover_net]), ")"), m.x + 18, m.y - 30, col, fs(0.9))
+		} else if hit.kind == .Comp {
+			draw_text(probe_current_name(d, &d.sch.comps[hit.idx], to_sch(v, m)), m.x + 18, m.y - 30, col, fs(0.9))
 		}
 	}
 	if over && ui.pressed[0] {
@@ -1600,16 +1670,16 @@ interact_probe :: proc(d: ^Doc, v: View, ni: ^Net_Info, hit: Hit, hover_net: int
 		a := probe_press_pos
 		rl.DrawLineEx({a.x, a.y}, {m.x, m.y}, 2, rlc(th.s_net_highlight))
 		draw_text(
-			fmt.tprintf("V(%s,%s)", ni.names[d.probe_from], ni.names[hover_net]), m.x + 18, m.y - 50,
-			th.s_net_highlight, fs(0.9),
+			fmt.tprintf("V(%s,%s)", doc_name(d, ni.names[d.probe_from]), doc_name(d, ni.names[hover_net])),
+			m.x + 18, m.y - 50, th.s_net_highlight, fs(0.9),
 		)
 	}
 	if ui.released[0] && (d.probe_from >= 0 || probe_press_comp >= 0) {
 		new_pane := ui.ctrl
 		if d.probe_from >= 0 {
-			a := ni.names[d.probe_from]
+			a := doc_name(d, ni.names[d.probe_from])
 			if hover_net >= 0 && hover_net != d.probe_from {
-				b := ni.names[hover_net]
+				b := doc_name(d, ni.names[hover_net])
 				if b == "0" do doc_add_trace(d, fmt.tprintf("V(%s)", a), new_pane)
 				else if a == "0" do doc_add_trace(d, fmt.tprintf("-V(%s)", b), new_pane)
 				else do doc_add_trace(d, fmt.tprintf("V(%s,%s)", a, b), new_pane)
