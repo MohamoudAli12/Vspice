@@ -70,6 +70,31 @@ runs_by_value_and_label :: proc(t: ^testing.T) {
 	testing.expect(t, C.wave_run_shown(&w, "vgs=4"))
 }
 
+// Previous zoom on a logarithmic axis, to a range from before it was one: from the first point above 0.
+@(test)
+zoom_back_on_a_log_axis :: proc(t: ^testing.T) {
+	w: C.Wave_View
+	C.wave_init(&w)
+	defer C.wave_free(&w)
+	xs := []f64{0, 1e-11, 1e-6, 2e-5}
+	w.x = xs
+	defer w.x = nil // (not the view's to free)
+	back :: proc(w: ^C.Wave_View, x0, x1: f64, log: bool) -> [2]f64 {
+		append(&w.history, [6]f64{x0, x1, -1, 2, 0, 0})
+		w.log_x = log
+		C.wave_zoom_back(w)
+		return {w.x0, w.x1}
+	}
+	testing.expect_value(t, back(&w, 0, 2e-5, true), [2]f64{1e-11, 2e-5})
+	testing.expect(t, !w.auto_x && w.panes[0].y0 == -1 && w.panes[0].y1 == 2, "the rest of the zoom")
+	testing.expect_value(t, back(&w, -1e-6, 1e-6, true), [2]f64{1e-11, 1e-6})
+	testing.expect_value(t, back(&w, 1e-6, 1e-5, true), [2]f64{1e-6, 1e-5}) // above 0: as it was
+	testing.expect_value(t, back(&w, 0, 2e-5, false), [2]f64{0, 2e-5}) // a linear axis has a 0
+	testing.expect_value(t, back(&w, 0, 1e-12, true), [2]f64{1e-15, 1e-12}) // no point in it
+	back(&w, -2, -1, true)
+	testing.expect(t, w.auto_x, "nothing above 0: all of it")
+}
+
 // What is hidden goes with the traces: into the waveforms' own window and back, and into the file.
 @(test)
 hidden_runs_and_traces_round_trip :: proc(t: ^testing.T) {

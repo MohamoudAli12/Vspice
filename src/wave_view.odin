@@ -498,7 +498,9 @@ wave_zoom_back :: proc(w: ^Wave_View) {
 	}
 	h := pop(&w.history)
 	w.x0, w.x1 = h[0], h[1]
-	w.auto_x = false
+	// (a zoom from before the axis was made logarithmic; one with nothing above 0: all of it)
+	if w.log_x && w.x0 <= 0 do w.x0 = x_log_start(w, w.x1)
+	w.auto_x = w.log_x && w.x1 <= 0
 	if w.active >= 0 && w.active < len(w.panes) {
 		p := &w.panes[w.active]
 		p.y0, p.y1, p.r0, p.r1 = h[2], h[3], h[4], h[5]
@@ -1724,8 +1726,15 @@ X_Tick :: struct {
 	major: bool,
 }
 
-// The x range when it follows the data (log axes start at the first positive x: a
-// spectrum's DC bin is at 0 Hz).
+// Where a logarithmic x axis up to hi starts when 0 or less is asked for: at the lowest x above 0
+// (a spectrum's DC bin is at 0 Hz, a transient starts at 0 s).
+x_log_start :: proc(w: ^Wave_View, hi: f64) -> f64 {
+	lo := hi
+	for x in w.x do if x > 0 && x < lo do lo = x
+	return lo if lo < hi else hi / 1e3
+}
+
+// The x range when it follows the data.
 wave_auto_x :: proc(w: ^Wave_View) {
 	if !w.auto_x && w.x1 > w.x0 do return
 	if len(w.x) == 0 {
@@ -1734,10 +1743,7 @@ wave_auto_x :: proc(w: ^Wave_View) {
 	}
 	lo, hi := w.x[0], w.x[len(w.x) - 1]
 	if hi < lo do lo, hi = hi, lo
-	if w.log_x && lo <= 0 {
-		for x in w.x do if x > 0 {lo = x; break}
-		if lo <= 0 do lo = hi / 1e3
-	}
+	if w.log_x && lo <= 0 do lo = x_log_start(w, hi)
 	if hi <= lo do hi = lo + 1 if !w.log_x else lo * 10
 	w.x0, w.x1 = lo, hi
 }
