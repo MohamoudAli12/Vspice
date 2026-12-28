@@ -139,14 +139,16 @@ wave_tabs_new_run :: proc(d: ^Doc, shown := false) {
 	for &t, i in d.wave_tabs do if i != d.wave_tab do wave_new_run(&t.view, &d.run, &d.sch, sim, shown, false)
 }
 
-// The waveform setup of d, every tab, as saved with the schematic and sent to the waveform window.
-doc_waves_save :: proc(d: ^Doc) -> string {
-	if len(d.wave_tabs) < 2 do return wave_save_setup(&d.wave)
+// The waveform setup of d, every tab, as saved with the schematic; handover: as the schematic's
+// window and the waveforms' own send it to each other (wave_handover.odin).
+doc_waves_save :: proc(d: ^Doc, handover := false) -> string {
+	// (one tab left of several has its name still: "Plot 2")
+	if len(d.wave_tabs) < (1 if handover else 2) do return wave_save_setup(&d.wave, handover = handover)
 	b := strings.builder_make(context.temp_allocator)
 	strings.write_string(&b, "{:tabs [")
 	for &t, i in d.wave_tabs {
 		if i > 0 do strings.write_byte(&b, ' ')
-		strings.write_string(&b, wave_save_setup(&d.wave if i == d.wave_tab else &t.view, tab_name(d, i)))
+		strings.write_string(&b, wave_save_setup(&d.wave if i == d.wave_tab else &t.view, tab_name(d, i), handover))
 	}
 	fmt.sbprintf(&b, "] :tab %d}}", d.wave_tab)
 	return strings.to_string(b)
@@ -159,9 +161,9 @@ doc_waves_load :: proc(d: ^Doc, text: string) {
 	if tl, has := edn_get(v, "tabs"); len(err) == 0 && has && edn_is_coll(tl) {
 		for item in tl.items do if item.kind == .Map do append(&items, item)
 	}
-	if len(items) < 2 {
+	if len(items) == 0 {
 		wave_tabs_free(d)
-		wave_load_setup(&d.wave, text[items[0].start:items[0].end] if len(items) == 1 else text)
+		wave_load_setup(&d.wave, text)
 		return
 	}
 	shown := 0

@@ -85,6 +85,37 @@ if command -v ngspice >/dev/null 2>&1; then
 		grep "viewer\|waveform" "$work/cfg-own/state/vspice.log" | tail -8
 		exit 1
 	fi
+	# what the waveforms show is the same in their own window, and docked again: random actions on a
+	# .step run's (its runs hidden by clicks on their values, zooms …), what each window has compared
+	# (wave-state writes it into the log); a second time with :keep-traces false
+	cp "$root/examples/step.edn" "$work/"
+	RANDOM=${HANDOVER_SEED:-1228}
+	for n in ${HANDOVER_ROUNDS:-1 2}; do
+		mkdir -p "$work/cfg-hand$n"
+		[ $((n % 2)) = 0 ] && printf '{:waveform {:keep-traces false}}\n' >"$work/cfg-hand$n/settings.edn"
+		ops=("trace:V(in)" "pane:I(R1)" "pane:V(out)*2" "fft:V(out)" wave/add-pane wave/split-pane wave/log-x \
+			wave/log-y wave/cursor1 wave/cursor2 wave/new-tab wave/zoom-back wave/delete-trace \
+			"drag:0.2,0.2,0.5,0.35" "drag:0.4,0.25,0.7,0.3" "click:0.1364,0.1356")
+		here="click:0.1143,0.1356;click:0.1614,0.1356" there=""
+		for _ in 1 2 3 4 5 6 7; do
+			here="$here;${ops[RANDOM % ${#ops[@]}]}"
+			there="$there;in-waves:${ops[RANDOM % 13]}"
+		done
+		# (no screenshot: a window ends once it has taken one)
+		xvfb=()
+		command -v xvfb-run >/dev/null 2>&1 && xvfb=(xvfb-run -a -s "-screen 0 1600x1000x24")
+		VSPICE_CONFIG_DIR="$work/cfg-hand$n" VSPICE_ACTIONS="sim/run;wait:1;$here;wait:0.5;wave-state;wave/pop-out;\
+wait:2;in-waves:wave-state$there;wait:0.5;in-waves:wave-state;in-waves:wave/pop-out;wait:1.5;wave-state;file/quit" \
+			timeout 60 "${xvfb[@]}" "$bin" "$work/step.edn" >>"$work/log.txt" 2>&1
+		grep -o "wave state: .*" "$work/cfg-hand$n/state/vspice.log" >"$work/hand$n.txt"
+		if [ "$(wc -l <"$work/hand$n.txt")" -ne 4 ] ||
+			[ "$(sed -n 1p "$work/hand$n.txt")" != "$(sed -n 2p "$work/hand$n.txt")" ] ||
+			[ "$(sed -n 3p "$work/hand$n.txt")" != "$(sed -n 4p "$work/hand$n.txt")" ]; then
+			echo "FAIL: the waveforms differ docked and in their own window (here: $here; there: $there)"
+			cat "$work/hand$n.txt"
+			exit 1
+		fi
+	done
 	# the spectrum of V(out) in a pane of its own
 	run fft "sim/run;trace:V(out);fft:V(out)"
 	# right-click on the plot: the menu with "FFT of V(out)", and in the spectrum pane its settings

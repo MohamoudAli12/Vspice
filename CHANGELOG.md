@@ -140,6 +140,8 @@ are tagged by year and month, with a letter for each release in the month
   finish without a long pause
 
 ### Fixed
+- The waveforms look the same popped out and docked again: hidden `.step` runs and traces, zoom,
+  cursors, markers, colours and tabs are kept. Hidden runs and traces are saved with the schematic
 - Text copied from the model, code, netlist and log windows keeps its blank lines
 - Imported SPICE, Verilog-A and Lua files keep their author's own header: Vspice no longer writes that
   it generated them

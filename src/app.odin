@@ -2268,6 +2268,8 @@ test_action :: proc(a: string) {
 		if test_ev_frame == -2 do test_ev_frame = -1
 	case strings.has_prefix(a, "menu:"): // menu:View/Theme/Dark: picks a menu item as a click does
 		test_menu_pick(a[5:])
+	case a == "wave-state": // the waveforms as handed over to their other window, into the log
+		log.infof("wave state: %s", doc_waves_save(doc_circuit(doc()), handover = true))
 	case strings.has_prefix(a, "in-waves:"): // run inside the waveform window (its process)
 		for l in wave_links {
 			l.acting += 1

@@ -70,6 +70,39 @@ runs_by_value_and_label :: proc(t: ^testing.T) {
 	testing.expect(t, C.wave_run_shown(&w, "vgs=4"))
 }
 
+// What is hidden goes with the traces: into the waveforms' own window and back, and into the file.
+@(test)
+hidden_runs_and_traces_round_trip :: proc(t: ^testing.T) {
+	w, w2: C.Wave_View
+	C.wave_init(&w)
+	defer C.wave_free(&w)
+	C.wave_init(&w2)
+	defer C.wave_free(&w2)
+	C.wave_add_trace(&w, "V(out)", false)
+	C.wave_add_trace(&w, "V(in)", false)
+	C.wave_add_fft(&w, "V(a)")
+	w.panes[0].traces[0].hidden = true
+	w.panes[1].traces[0].hidden = true
+	w.panes[0].y0, w.panes[0].y1, w.panes[0].y_fixed, w.panes[0].auto_y = -1, 2, true, false
+	C.wave_run_toggle(&w, "R=1k")
+	C.wave_run_toggle(&w, `name="a b"`)
+	text := C.wave_save_setup(&w)
+	C.wave_run_toggle(&w2, "R=9k") // (what was hidden there before is not kept)
+	C.wave_load_setup(&w2, text)
+	testing.expect_value(t, C.wave_save_setup(&w2), text)
+	testing.expect(t, !C.wave_run_shown(&w2, "R=1k") && !C.wave_run_shown(&w2, `name="a b"`), "hidden runs lost")
+	testing.expect(t, C.wave_run_shown(&w2, "R=9k") && C.wave_run_shown(&w2, "R=2.2k"), "a run hidden by itself")
+	testing.expect(t, w2.panes[0].traces[0].hidden && !w2.panes[0].traces[1].hidden, "the hidden trace")
+	testing.expect(t, w2.panes[1].fft != nil && w2.panes[1].traces[0].hidden, "the spectrum's hidden trace")
+	// a run shown again in the other window is shown here
+	C.wave_run_toggle(&w2, "R=1k")
+	C.wave_load_setup(&w, C.wave_save_setup(&w2))
+	testing.expect(t, C.wave_run_shown(&w, "R=1k") && !C.wave_run_shown(&w, `name="a b"`), "shown again")
+	// a setup of before
+	C.wave_load_setup(&w2, `{:plot "tran" :panes [["V(out)" "I(R1)"]]}`)
+	testing.expect(t, len(w2.run_hidden) == 0 && !w2.panes[0].traces[0].hidden, "nothing hidden")
+}
+
 @(test)
 split_by_trace_keeps_markers_and_cursors :: proc(t: ^testing.T) {
 	w: C.Wave_View

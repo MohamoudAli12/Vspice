@@ -278,7 +278,7 @@ wave_free :: proc(w: ^Wave_View) {
 	axis_free(&w.axis)
 	delete(w.plot_kind)
 	delete(w.markers)
-	for s in w.run_hidden do delete(s)
+	wave_runs_show_all(w)
 	delete(w.run_hidden)
 }
 
@@ -1115,6 +1115,11 @@ trace_run_name :: proc(w: ^Wave_View, t: ^Trace, k: int) -> string {
 // Whether the runs of a .step's value are shown (the step key hides them).
 wave_run_shown :: proc(w: ^Wave_View, label: string) -> bool {
 	return len(label) == 0 || !slice.contains(w.run_hidden[:], label)
+}
+
+wave_runs_show_all :: proc(w: ^Wave_View) {
+	for s in w.run_hidden do delete(s)
+	clear(&w.run_hidden)
 }
 
 wave_run_toggle :: proc(w: ^Wave_View, label: string) {
@@ -2827,16 +2832,18 @@ wave_run_at_mouse :: proc(w: ^Wave_View, pi: int) -> (trace, run: int) {
 
 // ---------------------------------------------------------------------------
 // Saved with the schematic: {:plot "tran" :panes [["V(out)" "I(R1)"] ["V(in)"]]}. A spectrum
-// pane is a map: {:fft ["V(in)"] :t0 0 :t1 0 :window :hann :db true :log true}. One view (a
-// tab: with its :name); the tabs of a schematic: doc_waves_save (wave_tabs.odin).
+// pane is a map: {:fft ["V(in)"] :t0 0 :t1 0 :window :hann :db true :log true}. A hidden trace has
+// :hidden after it (["V(out)" :hidden "I(R1)"]), and :hidden-runs ["R=1k"] are the .step runs not
+// shown. One view (a tab: with its :name); the tabs of a schematic: doc_waves_save (wave_tabs.odin).
+// handover: for the waveforms' other window, with all the view shows (:view, wave_handover.odin).
 
-wave_save_setup :: proc(w: ^Wave_View, name := "") -> string {
+wave_save_setup :: proc(w: ^Wave_View, name := "", handover := false) -> string {
 	b := strings.builder_make(context.temp_allocator)
 	strings.write_string(&b, "{:plot ")
 	strings.write_string(&b, edn_quoted(w.plot_kind))
 	strings.write_string(&b, " :panes [")
 	for p, i in w.panes {
-		if len(p.traces) == 0 do continue
+		if len(p.traces) == 0 && !handover do continue
 		if i > 0 do strings.write_byte(&b, ' ')
 		// a pane with axis settings is a map ({:traces [...] :log-y true …}), else its traces
 		axis := p.log_y || p.y_step > 0 || p.y_fixed
@@ -2846,6 +2853,7 @@ wave_save_setup :: proc(w: ^Wave_View, name := "") -> string {
 		for t, k in p.traces {
 			if k > 0 do strings.write_byte(&b, ' ')
 			strings.write_string(&b, edn_quoted(t.expr))
+			if t.hidden do strings.write_string(&b, " :hidden")
 		}
 		strings.write_byte(&b, ']')
 		if axis {
@@ -2863,6 +2871,15 @@ wave_save_setup :: proc(w: ^Wave_View, name := "") -> string {
 	strings.write_string(&b, "]")
 	if w.x_scale != 0 do fmt.sbprintf(&b, " :x-scale :%s", "linear" if w.x_scale == 1 else "log")
 	if w.x_step > 0 do fmt.sbprintf(&b, " :x-step %.12g", w.x_step)
+	if len(w.run_hidden) > 0 {
+		strings.write_string(&b, " :hidden-runs [")
+		for s, i in w.run_hidden {
+			if i > 0 do strings.write_byte(&b, ' ')
+			strings.write_string(&b, edn_quoted(s))
+		}
+		strings.write_byte(&b, ']')
+	}
+	if handover do fmt.sbprintf(&b, " :view %s", wave_view_state(w))
 	if len(name) > 0 do fmt.sbprintf(&b, " :name %s", edn_quoted(name))
 	strings.write_string(&b, "}")
 	return strings.to_string(b)
@@ -2906,7 +2923,12 @@ wave_load_setup :: proc(w: ^Wave_View, text: string) {
 				f.ax.log_x = edn_bool(pane, "log", f.ax.log_x)
 				p.fft = f
 			} else if pane.kind != .Map && !edn_is_coll(pane) do continue
-			for t in list.items do if t.kind == .String do pane_add_trace(w, &p, t.s)
+			for t in list.items {
+				if t.kind == .String do pane_add_trace(w, &p, t.s)
+				else if t.kind == .Keyword && t.s == "hidden" && len(p.traces) > 0 {
+					p.traces[len(p.traces) - 1].hidden = true
+				}
+			}
 			append(&w.panes, p)
 		}
 	}
@@ -2916,8 +2938,13 @@ wave_load_setup :: proc(w: ^Wave_View, text: string) {
 	case "log": w.x_scale = 2
 	case: w.x_scale = 0
 	}
+	wave_runs_show_all(w)
+	if hl, has := edn_get(v, "hidden-runs"); has && edn_is_coll(hl) {
+		for r in hl.items do if r.kind == .String && wave_run_shown(w, r.s) do wave_run_toggle(w, r.s)
+	}
 	w.x_step = 0
 	if st, has := edn_get(v, "x-step"); has && edn_is_num(st) do w.x_step = edn_num(st)
+	if state, has := edn_get(v, "view"); has do wave_view_state_load(w, state)
 	w.dirty = true
 }
 
