@@ -108,12 +108,16 @@ comp_model_text :: proc(s: ^Schematic, ci: int, sim: ^Simulator_Def, base_dir: s
 	)
 }
 
+// The kind of device part ci is, nil for one of SPICE.
+@(private = "file")
+comp_device_kind :: proc(s: ^Schematic, ci: int, sim: ^Simulator_Def, base_dir: string) -> ^Device_File_Kind {
+	return device_kind_of_entry(comp_entry(&s.comps[ci], sch_models(s, sim, base_dir)))
+}
+
 // The right-click menu's item for part ci: Show SPICE model, or Show Lua code for a Lua block.
 comp_model_item :: proc(s: ^Schematic, ci: int, sim: ^Simulator_Def, base_dir: string) -> string {
-	if k := device_kind_of_entry(comp_entry(&s.comps[ci], sch_models(s, sim, base_dir))); k != nil {
-		return tcat("Show ", k.code)
-	}
-	return "Show SPICE model"
+	k := comp_device_kind(s, ci, sim, base_dir)
+	return tcat("Show ", k.code) if k != nil else "Show SPICE model"
 }
 
 // Shows it in a text window; a status message says why not.
@@ -124,5 +128,6 @@ comp_show_model :: proc(d: ^Doc, ci: int) {
 		return
 	}
 	log.infof("showing %s", title)
-	show_text(title, text)
+	k := comp_device_kind(&d.sch, ci, doc_sim(d), dir_of(d.path))
+	show_text(title, text, k.lang if k != nil else .Spice)
 }

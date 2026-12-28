@@ -240,25 +240,46 @@ draw_confirm :: proc() {
 	}
 }
 
-show_text :: proc(title, text: string) {
+// Shows a text in a window. lang: the code it is highlighted as; .None: a log. A netlist starts
+// with its warnings (the first warns lines) and errors (the errs lines after them).
+show_text :: proc(title, text: string, lang := Code_Lang.None, warns := 0, errs := 0) {
 	log.infof("shown: %s", title)
 	set_str(&app.dlg.title, title)
 	set_str(&app.dlg.text, text)
+	v := &text_view
+	delete(v.states)
+	delete(v.lines)
+	delete(v.text)
+	v.text = strings.clone(unix_lines(text))
+	v.lines = strings.split(v.text, "\n")
+	v.states = code_line_states(lang, v.lines)
+	v.lang, v.warns, v.errs = lang, warns, errs
 	dialog_open(.Text_View)
+}
+
+// The text the text window shows, cut into lines once: a frame draws those on the screen only.
+@(private = "file")
+text_view: struct {
+	text:        string,
+	lines:       []string, // of text
+	states:      []Hl_State, // what each line starts in (code_line_states)
+	lang:        Code_Lang,
+	warns, errs: int,
 }
 
 show_netlist :: proc(d: ^Doc) {
 	sim := doc_sim(d)
 	if sim == nil do return
 	nl := netlist_build(&d.sch, sim, len(d.path) > 0 ? base_name(d.path) : "untitled", dir_of(d.path))
-	t := nl.text
-	if len(nl.errors) > 0 {
-		t = tcat("* ERRORS:\n* ", strings.join(nl.errors[:], "\n* ", context.temp_allocator), "\n\n", t)
+	notes :: proc(head: string, list: []string) -> string {
+		if len(list) == 0 do return ""
+		return tcat("* ", head, ":\n* ", strings.join(list, "\n* ", context.temp_allocator), "\n\n")
 	}
-	if len(nl.warnings) > 0 {
-		t = tcat("* warnings:\n* ", strings.join(nl.warnings[:], "\n* ", context.temp_allocator), "\n\n", t)
-	}
-	show_text(tcat("Netlist for ", sim.name), t)
+	warns, errs := notes("warnings", nl.warnings[:]), notes("ERRORS", nl.errors[:])
+	show_text(
+		tcat("Netlist for ", sim.name), tcat(warns, errs, nl.text), .Vacask if sim.dialect == .Vacask else .Spice,
+		strings.count(warns, "\n"), strings.count(errs, "\n"),
+	)
 }
 
 show_log :: proc(d: ^Doc) {
@@ -1680,20 +1701,67 @@ draw_sim_pick :: proc(d: ^Doc) {
 // line to line). id: its scroll position's.
 @(private = "file")
 text_box :: proc(id: string, b: Rect, text: string, col: proc(l: string, st: ^int) -> Color) {
-	fill_round(b, th.input, 4)
-	lr := r_inset(b, 6)
-	sz := fs(0.95)
 	lines := split_lines(text)
-	sc := scroll_begin(id, lr)
-	selectable_begin(tcat(id, ".sel"), lr, sc, text)
+	lr, sz, sc := text_box_begin(id, b, text)
 	st := 0
 	for l, i in lines {
 		c := col(l, &st)
 		y := lr.y + f32(i) * (sz + 4) - sc
 		if y >= lr.y - sz && y <= lr.y + lr.h do draw_mono(l, lr.x, y, c, sz)
 	}
+	text_box_end(id, lr, sz, len(lines))
+}
+
+// The box and what scrolls and selects in it: where its lines go, sz + 4 apart from lr.y - sc.
+@(private = "file")
+text_box_begin :: proc(id: string, b: Rect, text: string) -> (lr: Rect, sz, sc: f32) {
+	fill_round(b, th.input, 4)
+	lr = r_inset(b, 6)
+	sc = scroll_begin(id, lr)
+	selectable_begin(tcat(id, ".sel"), lr, sc, text)
+	return lr, fs(0.95), sc
+}
+
+@(private = "file")
+text_box_end :: proc(id: string, lr: Rect, sz: f32, lines: int) {
 	selectable_end()
-	scroll_end(id, lr, f32(len(lines)) * (sz + 4) + 10)
+	scroll_end(id, lr, f32(lines) * (sz + 4) + 10)
+}
+
+// The text window's lines on the screen (text_view), highlighted.
+@(private = "file")
+draw_text_view_lines :: proc(b: Rect) {
+	v := &text_view
+	lr, sz, sc := text_box_begin("dlg.view", b, v.text)
+	colors := code_colors()
+	first := clamp(int(sc / (sz + 4)), 0, len(v.lines))
+	last := clamp(int((sc + lr.h) / (sz + 4)) + 1, first, len(v.lines))
+	for l, k in v.lines[first:last] {
+		i := first + k
+		y := lr.y + f32(i) * (sz + 4) - sc
+		shown := text_shown(l, lr.w, sz)
+		selectable_line(l, lr.x, y, sz, true)
+		if v.lang == .None || i < v.warns + v.errs {
+			ll := lower(shown)
+			c := th.fg
+			if i < v.warns do c = th.warn
+			else if i < v.warns + v.errs || strings.contains(ll, "error") do c = th.err
+			else if strings.contains(ll, "warning") do c = th.warn
+			else if strings.has_prefix(l, "*") do c = th.muted
+			draw_mono(shown, lr.x, y, c, sz)
+		} else {
+			x := lr.x
+			h := highlighter(v.lang, shown, v.states[i] if v.states != nil else {})
+			for s in hl_next(&h) {
+				t := shown[s.start:s.end]
+				draw_mono(t, x, y, colors[s.kind], sz)
+				x += mono_w(t, sz)
+				if x > lr.x + lr.w do break
+			}
+		}
+		selectable_line_end()
+	}
+	text_box_end("dlg.view", lr, sz, len(v.lines))
 }
 
 // The button that copies such a text.
@@ -1711,11 +1779,7 @@ draw_text_view :: proc() {
 	title(&b, dl.title)
 	bot := cut_bottom(&b, fs() + 16)
 	cut_bottom(&b, 8)
-	text_box("dlg.view", b, dl.text, proc(l: string, st: ^int) -> Color {
-		ll := lower(l)
-		return th.err if strings.contains(ll, "error") else th.warn if strings.contains(ll, "warning") else
-			th.muted if strings.has_prefix(l, "*") else th.fg
-	})
+	draw_text_view_lines(b)
 	copy_button(&bot, dl.text)
 	if buttons(&bot, "Close", false) != 0 {
 		ui.scroll[id_of("dlg.view")] = 0

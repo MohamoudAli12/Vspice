@@ -52,6 +52,7 @@ reg: struct {
 	sc:   f32,
 	full: string,
 	runs: [dynamic]Run,
+	line: bool, // a line drawn in pieces (selectable_line)
 }
 
 // Starts a selectable area r whose content is scrolled by sc. full: the whole text (copied by
@@ -62,16 +63,26 @@ selectable_begin :: proc(id_s: string, r: Rect, sc: f32 = 0, full := "") {
 	reg.r = r
 	reg.sc = sc
 	reg.full = full
+	reg.line = false
 	reg.runs = make([dynamic]Run, context.temp_allocator)
 }
 
+// What is drawn until selectable_line_end are the pieces of this one line: it is selected and
+// copied as a whole.
+selectable_line :: proc(s: string, x, y, size: f32, mono: bool) {
+	tsel_record(s, x, y, size, mono)
+	reg.line = true
+}
+
+selectable_line_end :: proc() {reg.line = false}
+
 // Called by draw_text / draw_mono.
 tsel_record :: proc(s: string, x, y, size: f32, mono: bool) {
-	if reg.on do append(&reg.runs, Run{s, x, y, size, mono})
+	if reg.on && !reg.line do append(&reg.runs, Run{s, x, y, size, mono})
 }
 
 @(private = "file")
-run_w :: proc(r: Run, s: string) -> f32 {return font_w(s, r.size, r.mono)}
+run_w :: proc(r: Run, s: string) -> f32 {return font_w(text_shown(s, reg.r.w, r.size), r.size, r.mono)}
 
 @(private = "file")
 pos_of :: proc(r: Run, off: int) -> Tsel_Pos {return {math.round(r.y + reg.sc), math.round(r.x), off}}

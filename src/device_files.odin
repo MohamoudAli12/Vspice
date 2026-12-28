@@ -32,6 +32,7 @@ Device_File_Kind :: struct {
 	exts:       []string, // the file extensions
 	noun:       string, // what one entry is called ("Verilog-A module")
 	code:       string, // what its text is called ("Verilog-A code": Show … in a part's menu)
+	lang:       Code_Lang, // what it is highlighted as
 	comment:    string, // the language's line comment ("//")
 	tab:        Parts_Tab, // where its parts are in the parts picker
 	sims:       string, // the simulators that run it (for messages)
@@ -48,15 +49,16 @@ Device_File_Kind :: struct {
 
 DEVICE_FILE_KINDS := [?]Device_File_Kind {
 	{
-		type = VA_TYPE, exts = VA_EXTS, noun = "Verilog-A module", code = "Verilog-A code", comment = "//",
-		tab = .Veriloga, sims = "VACASK", is_text = va_text, parse_into = va_parse_into,
+		type = VA_TYPE, exts = VA_EXTS, noun = "Verilog-A module", code = "Verilog-A code", lang = .Veriloga,
+		comment = "//", tab = .Veriloga, sims = "VACASK", is_text = va_text, parse_into = va_parse_into,
 		runs_on = proc(sim: ^Simulator_Def) -> bool {return sim.dialect == .Vacask},
 		builtin = proc() -> []runtime.Load_Directory_File {return VA_BUILTIN},
 	},
 	{
-		type = LUA_TYPE, exts = LUA_EXTS, noun = "Lua block", code = "Lua code", comment = "--", tab = .Lua,
-		sims = "ngspice and VACASK", is_text = lua_text, parse_into = lua_parse_into, runs_on = lua_runs_on,
-		changed = lua_file_changed, builtin = proc() -> []runtime.Load_Directory_File {return LUA_BUILTIN},
+		type = LUA_TYPE, exts = LUA_EXTS, noun = "Lua block", code = "Lua code", lang = .Lua, comment = "--",
+		tab = .Lua, sims = "ngspice and VACASK", is_text = lua_text, parse_into = lua_parse_into,
+		runs_on = lua_runs_on, changed = lua_file_changed,
+		builtin = proc() -> []runtime.Load_Directory_File {return LUA_BUILTIN},
 	},
 }
 

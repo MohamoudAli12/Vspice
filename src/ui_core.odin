@@ -258,6 +258,12 @@ mono_w :: proc(s: string, size: f32) -> f32 {
 // A text's width in the sans or the mono font.
 font_w :: proc(s: string, size: f32, mono: bool) -> f32 {return mono_w(s, size) if mono else text_w(s, size)}
 
+// The start of s that fills a width w at least, however narrow its characters: what is past it is
+// not on the screen, and measuring or drawing it takes time (a line of a million characters).
+text_shown :: proc(s: string, w, size: f32) -> string {
+	return text_start(s, 4 * (int(max(w, 0) / max(size * 0.2, 1)) + 1)) // (at most 4 bytes a character)
+}
+
 // Where in s (a byte, never inside a character) is nearest to x, from the text's left edge.
 text_at :: proc(s: string, x: f32, size: f32, mono := false) -> int {
 	if x <= 0 do return 0

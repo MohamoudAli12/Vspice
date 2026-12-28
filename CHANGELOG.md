@@ -10,6 +10,8 @@ are tagged by year and month, with a letter for each release in the month
 ## Unreleased
 
 ### Added
+- Syntax highlighting in *Show SPICE model*, *Show Lua code*, *Show Verilog-A code* and the netlist
+  window, in the theme's colours; long texts scroll smoothly there
 - A *Symbols* menu: make a symbol, from scratch or from the schematic, or a Lua block; edit the
   selected part's symbol; open a block's schematic; open the symbols folder
 - Schematics as blocks: give net labels a *Port*, choose *Symbols › Create symbol from schematic…*,
@@ -138,6 +140,7 @@ are tagged by year and month, with a letter for each release in the month
   finish without a long pause
 
 ### Fixed
+- Text copied from the model, code, netlist and log windows keeps its blank lines
 - Imported SPICE, Verilog-A and Lua files keep their author's own header: Vspice no longer writes that
   it generated them
 - A net label such as `X1_in` or `R1_A` is no longer joined to a node Vspice adds by itself
