@@ -345,8 +345,8 @@ sheet_pin_map :: proc(e: ^Lib_Entry, sym: ^Symbol) -> (order: []int, err: string
 	missing, _ := sheet_pins_differ(e.ports, sym)
 	if len(missing) == 0 do return order, ""
 	return nil, fmt.tprintf(
-		"its symbol %s has no pin for the port%s %s of %s. Correct: open %s and choose File › Create symbol…, " +
-		"which adds them",
+		"its symbol %s has no pin for the port%s %s of %s. Correct: open %s and choose " +
+		"Symbols › Create symbol from schematic…, which adds them",
 		sym.name, "" if len(missing) == 1 else "s", strings.join(missing, ", ", context.temp_allocator),
 		base_name(e.schematic), base_name(e.schematic),
 	)
@@ -381,8 +381,8 @@ sheets_walk :: proc(
 		sh, err := sheet_find(s, ref, base_dir)
 		if len(err) > 0 {
 			error(nl, where_, c.ref, tcat(
-				err, ". Correct: put the file beside this schematic, or make its symbol again (open it, File › " +
-				"Create symbol…)",
+				err, ". Correct: put the file beside this schematic, or make its symbol again (open it, " +
+				"Symbols › Create symbol from schematic…)",
 			))
 			good = false
 			continue
@@ -421,7 +421,8 @@ sheets_walk :: proc(
 		if _, left := sheet_pins_differ(sheet_entry(sh.sch, sim, ref).ports, sym); len(left) > 0 {
 			add_unique(&nl.warnings, fmt.tprintf(
 				"%s%s: the pin%s %s of its symbol %s no port of %s: nothing is connected there. Correct: open %s " +
-				"and choose File › Create symbol…, which takes %s off", where_, c.ref, "" if len(left) == 1 else "s",
+				"and choose Symbols › Create symbol from schematic…, which takes %s off", where_, c.ref,
+				"" if len(left) == 1 else "s",
 				strings.join(left, ", ", context.temp_allocator), "is" if len(left) == 1 else "are", base_name(sh.path),
 				base_name(sh.path), "it" if len(left) == 1 else "them",
 			))

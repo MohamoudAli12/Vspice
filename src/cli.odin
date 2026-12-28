@@ -398,7 +398,7 @@ free_spot :: proc(s: ^Schematic) -> P {
 	return snap_to({f32(mx + 4 * g), f32(my)}, int(g))
 }
 
-// The schematic's symbol into the user's symbols, as File › Create symbol… and Save.
+// The schematic's symbol into the user's symbols, as Symbols › Create symbol from schematic… and Save.
 @(private = "file")
 cli_make_symbol :: proc(file: string, args: []string) {
 	path := abs_path(file)
@@ -415,7 +415,8 @@ cli_make_symbol :: proc(file: string, args: []string) {
 		if len(missing) + len(left) > 0 && !has_flag(args, "--force") {
 			cli_fail(EXIT_PROBLEMS, "exists", fmt.tprintf(
 				"the schematic has the symbol %s, whose pins are not its ports (without a pin: %s; no port: %s). " +
-				"Correct: File › Create symbol… in the GUI, or --force to replace it by a new box", have.name,
+				"Correct: Symbols › Create symbol from schematic… in the GUI, or --force to replace it by a new box",
+				have.name,
 				strings.join(missing, ", ", context.temp_allocator) if len(missing) > 0 else "none",
 				strings.join(left, ", ", context.temp_allocator) if len(left) > 0 else "none",
 			))
@@ -1206,7 +1207,7 @@ cli_datasheet_model :: proc(args: []string) {
 }
 
 // --lua-template <name> [--inputs "inp a:bool"] [--outputs "out"] [--params "gain=2"]: a new
-// Lua block's code from the boilerplate (as File › New Lua block makes it), printed: written
+// Lua block's code from the boilerplate (as Symbols › New Lua block… makes it), printed: written
 // to <name>.lua and imported (--import-model), it is a part.
 cli_lua_template :: proc(args: []string) {
 	USAGE :: `usage: vspice --lua-template <name> [--inputs "inp a:bool n:int"] [--outputs "out"] ` +

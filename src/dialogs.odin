@@ -1500,8 +1500,8 @@ draw_label_dialog :: proc(d: ^Doc) {
 	r = row(&b)
 	label_col(
 		&r, "Port", 70,
-		tip = "A port is a pin of this schematic's own symbol (File › Create symbol…), for the schematics " +
-		"that use it as a block",
+		tip = "A port is a pin of this schematic's own symbol (Symbols › Create symbol from schematic…), for " +
+		"the schematics that use it as a block",
 	)
 	segmented("dlg.port", r, {"No", "Input", "Output", "In/out"}, &dl.label_port)
 	res := buttons(&b, "OK", true, len(strings.trim_space(dl.name)) > 0)

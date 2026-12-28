@@ -1214,12 +1214,27 @@ ctx_at: [2]f32 // where the mouse was, in schematic units
 CANVAS_MENU := [?][2]string{
 	{"Place part…", "place/component"}, {"Wire", "place/wire"}, {"Ground", "place/ground"},
 	{"Net label…", "place/label"}, {"SPICE directive…", "place/directive-dialog"}, {"Comment…", "place/comment"},
-	{"-", ""}, {"Create symbol…", "file/create-symbol"}, {"New Lua block…", "lua/new"},
-	{"Import Lua block…", "file/import-lua"}, {"-", ""},
+	{"-", ""}, {"Create symbol from schematic…", "file/create-symbol"},
+	{"New Lua block…", "lua/new"}, {"Import Lua block…", "file/import-lua"}, {"-", ""},
 	{"Paste", "edit/paste"}, {"Select all", "edit/select-all"}, {"Fit to window", "view/fit"}, {"-", ""},
 	{"Edit simulation command…", "sim/edit-command"}, {"Run", "sim/run"},
 }
 move_base: Schematic
+
+// The one part selected (its index), -1 when none or more than one is.
+sch_selected_part :: proc(s: ^Schematic) -> int {
+	ci := -1
+	for c, i in s.comps do if c.sel {
+		if ci >= 0 do return -1
+		ci = i
+	}
+	return ci
+}
+
+// Part ci's symbol in the symbol editor.
+comp_edit_symbol :: proc(d: ^Doc, ci: int) {
+	if sym := symbol_find(d.sch.comps[ci].sym); sym != nil && sym.kind == .Part do symed_open(sym, d, ci)
+}
 
 hit_any_selected :: proc(s: ^Schematic) -> bool {return sel_count(s) > 0}
 
@@ -1241,8 +1256,7 @@ context_pick :: proc(d: ^Doc, idx: int) {
 			for n in ni.pin_net[h.idx] {
 				if ni.names[n] != "0" do doc_add_trace(d, fmt.tprintf("V(%s)", doc_name(d, ni.names[n])), false)
 			}
-		case 9:
-			if sym := symbol_find(d.sch.comps[h.idx].sym); sym != nil && sym.kind == .Part do symed_open(sym, d, h.idx)
+		case 9: comp_edit_symbol(d, h.idx)
 		case 10:
 			doc_push_undo(d)
 			for &c in d.sch.comps do if c.sel {c.ref_off = {}; c.val_off = {}}

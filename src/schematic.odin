@@ -218,7 +218,7 @@ comp_pin :: proc(c: ^Comp, s: ^Symbol, i: int) -> P {return xform_p(c.pos, c.rot
 unknown_symbol_error :: proc(c: ^Comp) -> string {
 	return fmt.tprintf(
 		"%s: unknown symbol \"%s\": Vspice has no symbol of that name, so the circuit cannot run with it. Correct: " +
-		"replace the part with one of Vspice's (Parts…), or make the symbol (Place › New symbol…)",
+		"replace the part with one of Vspice's (Parts…), or make the symbol (Symbols › New symbol…)",
 		c.ref, c.sym,
 	)
 }

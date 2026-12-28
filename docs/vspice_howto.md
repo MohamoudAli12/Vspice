@@ -161,8 +161,8 @@ Goal: draw a circuit once, and place it as a block wherever you need it.
    *Output* or *In/out*. For a label that is already there, double-click it.
 3. For values each block can set, write them as parameters: a resistor's value `{Rf}`, and a
    directive `.param Rf=1k` with the default.
-4. Choose *File › Create symbol…*. The symbol editor shows a box with a pin for each port. Change
-   it if you like, then press *Save*.
+4. Choose *Symbols › Create symbol from schematic…*. The symbol editor shows a box with a
+   pin for each port. Change it if you like, then press *Save*.
 5. In another schematic, open the parts picker (**F2**), search for `filter` and place it.
 6. Double-click the block to set its parameters, here `Rf`.
 7. Run as usual. To look inside, right-click the block and choose *Open its schematic*. It shows
@@ -179,7 +179,7 @@ See [Schematics as blocks](vspice_RG.md#59-schematics-as-blocks) and
 Goal: a part whose behaviour you write in Lua, as QSPICE's C++ blocks. Lua blocks run on ngspice
 (44 or later) and VACASK, on Linux, macOS and Windows.
 
-1. Choose *Place › New Lua block…*. The symbol editor opens on a box with an input `inp` on the
+1. Choose *Symbols › New Lua block…*. The symbol editor opens on a box with an input `inp` on the
    left and an output `out` on the right.
 2. Give the block its name in the *Name* field. Add pins with the Pin tool (**P**): pins left of
    the box's middle become inputs, pins right of it outputs. To choose otherwise, select a pin

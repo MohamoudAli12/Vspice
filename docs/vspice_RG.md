@@ -836,10 +836,10 @@ blocks, and they work on all three simulators.
 when you place the label (**N**), or double-click a label. The nets of a block's other labels stay
 inside it. Ground is the same net everywhere.
 
-**The symbol.** *File › Create symbol…* opens the symbol editor on a box with a pin for each port:
-inputs on the left, outputs on the right. Change the drawing as you like and save it; the block is
-then in the parts picker, under *Schematics*. For a key of its own, set `:file/create-symbol` in
-`shortcuts.edn`.
+**The symbol.** *Symbols › Create symbol from schematic…* opens the symbol editor on a box
+with a pin for each port: inputs on the left, outputs on the right. Change the drawing as you like
+and save it; the block is then in the parts picker, under *Schematics*. For a key of its own, set
+`:file/create-symbol` in `shortcuts.edn`.
 
 When you save a schematic whose ports no longer match its symbol, Vspice asks whether to update the
 symbol. *Update* adds a pin for each new port, removes the pins of old ones, and leaves the rest of

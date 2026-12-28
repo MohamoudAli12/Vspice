@@ -39,6 +39,8 @@ setup :: proc() {
 	C.lib_files = {}
 	C.config_errors = {}
 	C.watched = {}
+	C.actions = {}
+	C.shortcut_errors = {}
 	C.raw_notes = {}
 	C.S = {}
 	C.settings_load()
@@ -657,6 +659,31 @@ menus_do_something :: proc(t: ^testing.T) {
 			}
 		}
 	}
+}
+
+// The Symbols menu: what is about the selected part is greyed out ("~") unless one part is
+// selected, and opening its schematic unless it is a block.
+@(test)
+symbols_menu_selection :: proc(t: ^testing.T) {
+	setup()
+	C.shortcuts_load()
+	C.app.docs = {}
+	d := C.doc_new()
+	enabled :: proc(action: string) -> bool {
+		for e in C.menu_entries("Symbols") do if e.action == action do return !strings.has_prefix(e.item, "~")
+		return false
+	}
+	append(&d.sch.comps, C.Comp{sym = strings.clone("res"), ref = strings.clone("R1")})
+	append(&d.sch.comps, C.Comp{sym = strings.clone("res"), ref = strings.clone("R2")})
+	testing.expect(t, enabled("symbol/new") && enabled("file/create-symbol") && enabled("lua/new"), "making symbols")
+	testing.expect(t, !enabled("symbol/edit"), "no part selected")
+	d.sch.comps[1].sel = true
+	testing.expect_value(t, C.sch_selected_part(&d.sch), 1)
+	testing.expect(t, enabled("symbol/edit"), "one part selected")
+	testing.expect(t, !enabled("symbol/open-schematic"), "a resistor is no block")
+	testing.expect(t, !enabled("view/parent-schematic"), "in no block")
+	d.sch.comps[0].sel = true
+	testing.expect(t, !enabled("symbol/edit"), "two parts selected")
 }
 
 // The :defs of the symbols a schematic uses go into the netlist in the order the parts use

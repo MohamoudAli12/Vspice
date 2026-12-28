@@ -687,14 +687,7 @@ run_action :: proc(name: string) {
 	case "edit/properties":
 		sch_edit_selected(d)
 	case "edit/datasheet", "edit/spice-model":
-		ci := -1
-		for c, i in d.sch.comps do if c.sel {
-			if ci >= 0 {
-				ci = -2 // more than one
-				break
-			}
-			ci = i
-		}
+		ci := sch_selected_part(&d.sch)
 		ds := name == "edit/datasheet"
 		if ci < 0 do status(tcat("select one part to ", "open its datasheet" if ds else "see its SPICE model"), true)
 		else if ds do comp_open_datasheet(d, ci)
@@ -719,20 +712,17 @@ run_action :: proc(name: string) {
 	case "file/create-symbol":
 		sheet_symbol_edit(d)
 	case "symbol/open-schematic":
-		ci := -1
-		for c, i in d.sch.comps do if c.sel do ci = i
-		if ci < 0 do status("select a part to open its schematic", true)
+		ci := sch_selected_part(&d.sch)
+		if ci < 0 do status("select one block to open its schematic", true)
 		else do sheet_open(d, ci)
 	case "view/parent-schematic":
 		sheet_open_parent(d)
 	case "model/datasheet":
 		dsed_new()
 	case "symbol/edit":
-		// the selected part's symbol
-		for c, i in d.sch.comps do if c.sel {
-			if sym := symbol_find(c.sym); sym != nil && sym.kind == .Part do symed_open(sym, d, i)
-			break
-		}
+		ci := sch_selected_part(&d.sch)
+		if ci < 0 do status("select one part to edit its symbol", true)
+		else do comp_edit_symbol(d, ci)
 	case "place/flip-corner":
 		d.wire_flip = !d.wire_flip
 	case "view/fit":
@@ -997,7 +987,7 @@ Menu_Entry :: struct {
 	sub:    proc(i: int), // a submenu (its items from menu_submenu): what picking its item i does
 }
 
-MENUS := [?]string{"File", "Edit", "Place", "View", "Simulate", "Waveforms", "Help"}
+MENUS := [?]string{"File", "Edit", "Place", "Symbols", "View", "Simulate", "Waveforms", "Help"}
 OPEN_RESULTS :: "Open results (.raw, .csv)…" // File › (the schematics' window and the viewer's)
 VIEWER_MENUS := [?]string{"File", "View", "Waveforms", "Help"}
 
@@ -1016,6 +1006,11 @@ menu_entries :: proc(name: string) -> []Menu_Entry {
 		append(items, Menu_Entry{item = text, pick = pick, arg = arg})
 	}
 	sep :: proc(items: ^[dynamic]Menu_Entry) {append(items, Menu_Entry{item = "-"})}
+	// a file or a folder
+	open :: proc(path: string) {
+		e := open_folder(path) if dir_exists(path) else open_text_file(path)
+		if len(e) > 0 do message("Open", e)
+	}
 	// the end of both windows' View menus: the theme, and the scale and text sizes in one dialog
 	view_look :: proc(items: ^[dynamic]Menu_Entry) {
 		append(
@@ -1057,7 +1052,6 @@ menu_entries :: proc(name: string) -> []Menu_Entry {
 		}})
 		act(&items, "Update models from the library", "file/update-models")
 		act(&items, "Model from datasheet…", "model/datasheet")
-		act(&items, "Create symbol…", "file/create-symbol")
 		sep(&items)
 		// (the waveforms' CSV: Waveforms › Export CSV…)
 		act(&items, "Export PDF…", "file/export-pdf"); act(&items, "Export netlist…", "file/export-netlist")
@@ -1082,8 +1076,21 @@ menu_entries :: proc(name: string) -> []Menu_Entry {
 		act(&items, "Ground", "place/ground"); act(&items, "Net label…", "place/label")
 		sep(&items)
 		act(&items, "SPICE directive…", "place/directive-dialog"); act(&items, "Comment…", "place/comment")
+	case "Symbols":
+		// making symbols, then the selected part's, then their files (importing models: File › Import)
+		ci := sch_selected_part(&d.sch)
+		act(&items, "New symbol…", "symbol/new")
+		act(&items, "Create symbol from schematic…", "file/create-symbol")
+		act(&items, "New Lua block…", "lua/new")
 		sep(&items)
-		act(&items, "New Lua block…", "lua/new"); act(&items, "New symbol…", "symbol/new")
+		act(&items, "Edit the selected part's symbol…", "symbol/edit", enabled = ci >= 0)
+		act(
+			&items, "Open the selected block's schematic", "symbol/open-schematic",
+			enabled = ci >= 0 && block_symbol(&d.sch.comps[ci]) != nil,
+		)
+		act(&items, "Back from the block", "view/parent-schematic", enabled = in_circuit(d))
+		sep(&items)
+		other(&items, "Symbols folder", open, user_symbols_dir())
 	case "View":
 		act(&items, "Fit to window", "view/fit"); act(&items, "Zoom in", "view/zoom-in")
 		act(&items, "Zoom out", "view/zoom-out")
@@ -1098,7 +1105,6 @@ menu_entries :: proc(name: string) -> []Menu_Entry {
 		if S.show_op_values do act(&items, "Operating point", "view/op-values", checked = pref_bool("op-values", true))
 		act(&items, "Full screen", "view/full-screen") // (the waveforms in their own window: the Waveforms menu)
 		sep(&items)
-		act(&items, "Back from the block", "view/parent-schematic", enabled = in_circuit(d))
 		act(&items, "Netlist", "view/netlist"); act(&items, "Simulator log", "view/log")
 		sep(&items)
 		view_look(&items)
@@ -1147,16 +1153,11 @@ menu_entries :: proc(name: string) -> []Menu_Entry {
 		act(&items, "Export CSV…", "wave/export-csv")
 	case "Help":
 		// the same layout as zapped's and loomer's Help menus
-		open :: proc(path: string) {
-			e := open_folder(path) if dir_exists(path) else open_text_file(path)
-			if len(e) > 0 do message("Open", e)
-		}
 		act(&items, "Keyboard shortcuts…", "help/shortcuts")
 		sep(&items)
 		act(&items, "Settings (settings.edn)", "help/settings")
 		other(&items, "Themes (themes.edn)", open, themes_file)
 		other(&items, "Shortcuts (shortcuts.edn)", open, shortcuts_file)
-		other(&items, "Symbols folder", open, user_symbols_dir())
 		act(&items, "Config folder", "help/config-folder")
 		act(&items, "Check for new settings…", "help/config-update")
 		sep(&items)

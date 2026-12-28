@@ -10,9 +10,11 @@ are tagged by year and month, with a letter for each release in the month
 ## Unreleased
 
 ### Added
-- Schematics as blocks: give net labels a *Port*, choose *File › Create symbol…*, and place the
-  schematic as a part in others, with its own parameters, on ngspice, Xyce and VACASK. Blocks can
-  hold blocks; also `vspice --make-symbol` and `--port`, and over MCP
+- A *Symbols* menu: make a symbol, from scratch or from the schematic, or a Lua block; edit the
+  selected part's symbol; open a block's schematic; open the symbols folder
+- Schematics as blocks: give net labels a *Port*, choose *Symbols › Create symbol from schematic…*,
+  and place the schematic as a part in others, with its own parameters, on ngspice, Xyce and
+  VACASK. Blocks can hold blocks; also `vspice --make-symbol` and `--port`, and over MCP
 - *Open its schematic* on a block shows the values it has there and plots its nets and currents;
   *Back* returns to the circuit
 - Saving a schematic whose ports changed offers to update its symbol

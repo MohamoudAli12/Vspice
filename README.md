@@ -123,7 +123,7 @@ value.
 - **It is a part of the circuit.** Inputs are node voltages and outputs drive their nets. The
   block can limit the time step so it never steps over an event.
 - **It runs inside the simulator**, with no second program.
-- **The symbol and the code stay in step.** *Place › New Lua block…* opens the symbol editor;
+- **The symbol and the code stay in step.** *Symbols › New Lua block…* opens the symbol editor;
   adding, renaming or deleting a pin updates the code.
 - **It is checked on save**, and an error names its line.
 - **It is safe to receive.** Blocks run in a sandbox: no programs, files read only from the
