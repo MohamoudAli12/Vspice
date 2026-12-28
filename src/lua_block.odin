@@ -1108,7 +1108,7 @@ import_lua_module :: proc(src, text: string) -> (res: Import_Result, ok: bool) {
 	res.symbols = make([dynamic]string, context.temp_allocator)
 	res.models = make([dynamic]string, context.temp_allocator)
 	dst := import_dest(src)
-	if _, why := models_copy(src, dst, text, "--"); len(why) > 0 {
+	if why := models_copy(src, dst, text); len(why) > 0 {
 		res.message = why
 		return res, false
 	}

@@ -136,6 +136,8 @@ are tagged by year and month, with a letter for each release in the month
   finish without a long pause
 
 ### Fixed
+- Imported SPICE, Verilog-A and Lua files keep their author's own header: Vspice no longer writes that
+  it generated them
 - A net label such as `X1_in` or `R1_A` is no longer joined to a node Vspice adds by itself
 - ngspice: a subcircuit's parameter set from one of the schematic's (`zz={Rf}`) no longer takes
   the subcircuit's own parameter of that name

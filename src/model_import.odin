@@ -207,7 +207,7 @@ import_model_file :: proc(src: string, repair := false, batch: ^Import_Batch = n
 		res.message = tcat(base_name(src), why)
 		return res, false
 	}
-	text = cr_only_lines(text)
+	text = without_import_line(cr_only_lines(text))
 	if lua_module_file(src, text) do return import_lua_module(src, text)
 	if k := device_kind_of_text(text); k != nil do return import_device_text(src, text, k, batch)
 	if repair {
@@ -224,9 +224,6 @@ import_model_file :: proc(src: string, repair := false, batch: ^Import_Batch = n
 		res.message = tcat(base_name(src), " has no .model or .subckt")
 		return res, false
 	}
-	// a file Vspice copied before keeps its first line
-	head, _, _ := strings.partition(text, "\n")
-	if !strings.contains(head, VSPICE_REPO) do text = tcat(generated_line("*", from = base_name(src)), text)
 	os.make_directory_all(user_models_dir())
 	dst := import_dest(src)
 	if !write_text(dst, text) {
@@ -361,17 +358,12 @@ device_file_check :: proc(
 	return full, list[:], ""
 }
 
-// A file's text copied into the models folder as dst, with Vspice's generated line on top
-// (comment: how the file's language starts one): the text written, or why not. A file
-// already there (a Lua block saved in the editor) stays as the user wrote it.
-models_copy :: proc(src, dst, text, comment: string) -> (written, err: string) {
-	if abs_path(dst) == abs_path(src) do return text, ""
-	written = text
-	head, _, _ := strings.partition(text, "\n")
-	if !strings.contains(head, VSPICE_REPO) do written = tcat(generated_line(comment, from = base_name(src)), text)
+// A file's text copied into the models folder as dst, as its author wrote it: "", or why not.
+// A file already there (a Lua block saved in the editor) stays as it is.
+models_copy :: proc(src, dst, text: string) -> string {
+	if abs_path(dst) == abs_path(src) do return ""
 	os.make_directory_all(user_models_dir())
-	if !write_text(dst, written) do return written, tcat("cannot write ", dst)
-	return written, ""
+	return "" if write_text(dst, text) else tcat("cannot write ", dst)
 }
 
 // A device's file imported (a Verilog-A file, a Lua block): copied into models/ (a Verilog-A
@@ -383,14 +375,13 @@ import_device_text :: proc(
 ) -> (res: Import_Result, ok: bool) {
 	res.symbols = make([dynamic]string, context.temp_allocator)
 	res.models = make([dynamic]string, context.temp_allocator)
-	comment := kind.comment
 	full, entries, why := device_file_check(src, text, kind)
 	if len(why) > 0 {
 		res.message = why
 		return res, false
 	}
 	dst := import_dest(src)
-	if full, why = models_copy(src, dst, full, comment); len(why) > 0 {
+	if why = models_copy(src, dst, full); len(why) > 0 {
 		res.message = why
 		return res, false
 	}

@@ -52,7 +52,7 @@ comp_model_text :: proc(s: ^Schematic, ci: int, sim: ^Simulator_Def, base_dir: s
 		from, _ := model_source(name, local, lib = c.lib)
 		if e.origin == .Library do from = e.file
 		return tcat(c.ref, ": the ", k.code, " of ", e.shown), tcat(
-			k.comment, " ", e.shown, ", from ", from, "\n", strings.trim_space(e.text), "\n",
+			k.comment, " ", e.shown, ", from ", from, "\n", strings.trim_space(without_import_line(e.text)), "\n",
 		), ""
 	}
 	if e != nil {
