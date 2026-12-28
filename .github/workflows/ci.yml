@@ -7,9 +7,9 @@
 #   a pushed release tag (year-month, e.g. 2026-11 or 2026-11a): additionally
 #   publishes the binaries as a GitHub release, with the version's section of
 #   CHANGELOG.md as its notes; the tag is the version.
-#   every night, when master has commits not released yet: the same as a
-#   pre-release, nightly-<date>-<commit>, with the changelog's Unreleased
-#   section; the newest NIGHTLIES of them are kept.
+#   every night, or Run workflow with nightly ticked, when master has commits
+#   not released yet: the same as a pre-release, nightly-<date>-<commit>, with
+#   the changelog's Unreleased section; the newest NIGHTLIES of them are kept.
 name: CI
 
 on:
@@ -18,6 +18,11 @@ on:
     tags: ["[0-9][0-9][0-9][0-9]-[0-9][0-9]*"]
   pull_request:
   workflow_dispatch:
+    inputs:
+      nightly:
+        description: Publish a nightly (from master, if it has new commits)
+        type: boolean
+        default: false
   schedule: # on the default branch only
     - cron: "0 6 * * *" # UTC: 5 pm in Melbourne, 4 pm in winter
 
@@ -25,8 +30,10 @@ permissions:
   contents: read
 
 concurrency:
-  # (the event: a push does not cancel the nightly, nor the nightly a push's run)
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  # (a push does not cancel the nightly, nor the nightly a push's run)
+  group: >-
+    ${{ github.workflow }}-${{ github.ref }}-${{
+    (github.event_name == 'schedule' || inputs.nightly) && 'nightly' || github.event_name }}
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 env:
@@ -50,10 +57,15 @@ jobs:
       - id: plan
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          WANTED: ${{ github.event_name == 'schedule' || inputs.nightly }}
         run: |
           run=true
           nightly=
-          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+          if [ "$WANTED" = true ]; then
+            if [ "$GITHUB_REF" != refs/heads/master ]; then
+              echo "::error::Nightlies are made from master, not $GITHUB_REF_NAME"
+              exit 1
+            fi
             tagged=$(gh api --paginate "repos/$GITHUB_REPOSITORY/git/matching-refs/tags" --jq '.[].object.sha')
             if grep -qx "$GITHUB_SHA" <<< "$tagged"; then
               run=false
