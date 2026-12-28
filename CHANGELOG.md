@@ -19,6 +19,8 @@ are tagged by year and month, with a letter for each release in the month
 - LTspice import: port markers
 - Syntax hints for source functions written without brackets (`PWL 0 0 1m 1`); PWL's pairs
   numbered as you type them (`T3 V3`) and its options `R=` and `TD=` described
+- Nightly builds of the newest changes, as pre-releases named `nightly-…` on the releases page;
+  releases there show their part of this changelog
 - Drop model files on the window to import them (db4c978)
 - Panes as cards, with a parts sidebar (69454ae)
 - Waveform tabs; delete a pane; mark and read `.step` runs (257f699)

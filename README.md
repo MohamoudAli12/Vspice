@@ -19,7 +19,8 @@ I think you will enjoy using Vspice.
 ## Install
 
 Prebuilt binaries for Linux (x86_64, arm64), macOS (universal) and Windows are on the releases
-page. To build from source you need only the [Odin](https://odin-lang.org) compiler (raylib
+page. Its pre-releases named `nightly-…` are automatic builds of the newest changes, which may
+be unstable. To build from source you need only the [Odin](https://odin-lang.org) compiler (raylib
 comes with it and is linked statically):
 
 ```sh

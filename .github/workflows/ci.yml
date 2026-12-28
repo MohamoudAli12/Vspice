@@ -5,7 +5,11 @@
 #   every platform) and a GUI smoke test on Linux; the packaged binaries are
 #   kept as workflow artifacts.
 #   a pushed release tag (year-month, e.g. 2026-11 or 2026-11a): additionally
-#   publishes the binaries as a GitHub release; the tag is the version.
+#   publishes the binaries as a GitHub release, with the version's section of
+#   CHANGELOG.md as its notes; the tag is the version.
+#   every night, when master has commits not released yet: the same as a
+#   pre-release, nightly-<date>-<commit>, with the changelog's Unreleased
+#   section; the newest NIGHTLIES of them are kept.
 name: CI
 
 on:
@@ -14,15 +18,19 @@ on:
     tags: ["[0-9][0-9][0-9][0-9]-[0-9][0-9]*"]
   pull_request:
   workflow_dispatch:
+  schedule: # on the default branch only
+    - cron: "0 6 * * *" # UTC: 5 pm in Melbourne, 4 pm in winter
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # (the event: a push does not cancel the nightly, nor the nightly a push's run)
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 env:
+  NIGHTLIES: "10" # how many are kept
   ODIN_RELEASE: dev-2026-09
   # ngspice for the Linux and BSD tests, built from source (tools/build_ngspice.sh): Ubuntu's
   # (42) loads no OSDI 0.4 or later, as the Lua blocks' plugin is, and the BSDs' vary
@@ -30,8 +38,37 @@ env:
   NGSPICE_SHA256: 894e649651f1838a14095e5a5439e7d3aa63e87ede14d283173fda4fcdef675f
 
 jobs:
+  # What this run makes: a nightly's version, and whether there is anything to do (no nightly
+  # of a commit that has a tag: it is released already, or was last night's)
+  plan:
+    name: Plan
+    runs-on: ubuntu-24.04
+    outputs:
+      run: ${{ steps.plan.outputs.run }}
+      nightly: ${{ steps.plan.outputs.nightly }}
+    steps:
+      - id: plan
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          run=true
+          nightly=
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            tagged=$(gh api --paginate "repos/$GITHUB_REPOSITORY/git/matching-refs/tags" --jq '.[].object.sha')
+            if grep -qx "$GITHUB_SHA" <<< "$tagged"; then
+              run=false
+              echo "::notice::No new commits: no nightly"
+            else
+              nightly="nightly-$(date -u +%Y-%m-%d)-${GITHUB_SHA::7}"
+            fi
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          echo "nightly=$nightly" >> "$GITHUB_OUTPUT"
+
   build:
     name: ${{ matrix.name }}
+    needs: plan
+    if: needs.plan.outputs.run == 'true'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -69,6 +106,8 @@ jobs:
         uses: ilammy/msvc-dev-cmd@v1
 
       - name: Version and file names
+        env:
+          NIGHTLY: ${{ needs.plan.outputs.nightly }}
         run: |
           tools/ci_names.sh "${{ matrix.name }}"
           odin version
@@ -174,6 +213,8 @@ jobs:
   # Linux, command-line tests and package.
   bsd:
     name: ${{ matrix.name }}
+    needs: plan
+    if: needs.plan.outputs.run == 'true'
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -212,6 +253,8 @@ jobs:
       - uses: actions/checkout@v5
 
       - name: Version and file names
+        env:
+          NIGHTLY: ${{ needs.plan.outputs.nightly }}
         shell: bash
         run: tools/ci_names.sh "${{ matrix.name }}"
 
@@ -271,12 +314,14 @@ jobs:
 
   release:
     name: GitHub release
-    needs: [build, bsd]
-    if: startsWith(github.ref, 'refs/tags/')
+    needs: [plan, build, bsd]
+    if: startsWith(github.ref, 'refs/tags/') || needs.plan.outputs.nightly != ''
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v5
+
       - uses: actions/download-artifact@v4
         with:
           pattern: vspice-*
@@ -289,9 +334,40 @@ jobs:
           sha256sum * > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
+      # The notes: the version's section of the changelog (a nightly's: Unreleased), from its
+      # heading to the next one.
       - name: Publish release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NIGHTLY: ${{ needs.plan.outputs.nightly }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/* \
-            --repo "$GITHUB_REPOSITORY" --title "vspice $GITHUB_REF_NAME" --generate-notes
+          if [ -n "$NIGHTLY" ]; then
+            tag=$NIGHTLY section=Unreleased
+            kind=(--prerelease --target "$GITHUB_SHA")
+          else
+            tag=$GITHUB_REF_NAME section=$tag
+            kind=(--verify-tag)
+          fi
+          awk -v v="$section" '
+            /^## / { if (on) exit; on = ($2 == v); next }
+            on && !/^---$/' CHANGELOG.md > notes.md
+          if grep -q '[^[:space:]]' notes.md; then
+            notes=(--notes-file notes.md)
+          else
+            echo "::warning::CHANGELOG.md has no section for $section; using GitHub's notes"
+            notes=(--generate-notes)
+          fi
+          gh release create "$tag" dist/* \
+            --repo "$GITHUB_REPOSITORY" --title "vspice $tag" "${kind[@]}" "${notes[@]}"
+
+      # their names sort by date
+      - name: Delete old nightlies
+        if: needs.plan.outputs.nightly != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName --jq '.[].tagName' |
+            grep '^nightly-' | sort -r | tail -n "+$((NIGHTLIES + 1))" |
+            while read -r tag; do
+              gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
+            done
