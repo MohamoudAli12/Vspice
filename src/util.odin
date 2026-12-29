@@ -173,8 +173,9 @@ fmt_eng :: proc(v: f64, unit := "", digits := 4, allocator := context.temp_alloc
 	}
 	num: string
 	// (past the largest and smallest prefix: with an exponent)
-	// (a percent below 1: its significant digits, 0.0123 %)
-	if am = abs(m); am >= 1e6 || am < 1e-3 || (unit == "%" && am < 1) do num = fmt.tprintf("%.*g", digits, m)
+	// (below 1 of a percent or of the smallest prefix: its significant digits, 0.0123 %, 0.1602 aC)
+	am = abs(m)
+	if am >= 1e6 || am < 1e-3 || ((unit == "%" || e == -6) && am < 1) do num = fmt.tprintf("%.*g", digits, m)
 	else do num = fmt.tprintf("%.*f", dec, m)
 	if strings.contains(num, ".") && !strings.contains(num, "e") {
 		num = strings.trim_right(num, "0")

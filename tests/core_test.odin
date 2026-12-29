@@ -68,6 +68,11 @@ numbers :: proc(t: ^testing.T) {
 	testing.expect_value(t, C.fmt_eng(4.7e-6, "H"), "4.7 µH")
 	testing.expect_value(t, C.fmt_eng(-1500, "dB"), "-1500 dB") // no prefix on dB
 	testing.expect_value(t, C.fmt_eng(0.5, "V"), "500 mV")
+	// below the smallest prefix: as many digits as elsewhere
+	testing.expect_value(t, C.fmt_eng(1.6021766e-19, "C"), "0.1602 aC")
+	testing.expect_value(t, C.fmt_eng(-1.23456e-21, "V"), "-0.001235 aV")
+	testing.expect_value(t, C.fmt_eng(0.99999e-18, "V"), "1 aV")
+	testing.expect_value(t, C.fmt_eng(1.23456e-18, "V"), "1.235 aV")
 }
 
 @(test)

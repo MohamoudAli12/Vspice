@@ -140,6 +140,7 @@ are tagged by year and month, with a letter for each release in the month
   finish without a long pause
 
 ### Fixed
+- Very small values, such as a charge of 0.1602 aC, are shown with all their digits
 - Powers, `log`, `exp` and `sqrt` in expressions give the same values on ngspice, Xyce and VACASK, of
   negative numbers and in `.func` bodies too, and no longer stop the operating point at 0 V
 - `{…}` inside a B source's expression (`V(a)*{x+1}`) is calculated first, as a bracket is
