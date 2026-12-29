@@ -47,6 +47,20 @@ edn_numbers_and_discards :: proc(t: ^testing.T) {
 		_, e := C.edn_parse_all(bad, context.temp_allocator)
 		testing.expectf(t, len(e) > 0, "%s: read without an error", bad)
 	}
+	// a character of two \u's, and halves of one that are alone
+	for c in ([][2]string{{`"\ud83d\ude00"`, "😀"}, {`"\u00b5\ud83dx"`, "µ\ufffdx"}, {`"\ud83d\u0041"`, "\ufffdA"}}) {
+		s, serr := C.edn_parse(c[0], context.temp_allocator)
+		testing.expect_value(t, serr, "")
+		testing.expect_value(t, s.s, c[1])
+	}
+	bad_hex, herr := C.edn_parse(`["\u12" "\uzzzz!" "a"]`, context.temp_allocator)
+	testing.expect(t, len(herr) == 0 && len(bad_hex.items) == 3 && bad_hex.items[1].s == "\\uzzzz!", herr)
+	testing.expect_value(t, C.utf8_text("1 µ \xb5 \xe9"), "1 µ µ é") // some of each
+	// a schematic in Latin-1: its texts kept, as UTF-8
+	sch, lerr := C.sch_from_edn("{:vspice-schematic 1 :texts [{:at [0 0] :text \"10 \xb5F caf\xe9\"}]}")
+	defer C.sch_free(&sch)
+	testing.expect_value(t, lerr, "")
+	testing.expect(t, len(sch.texts) == 1 && sch.texts[0].text == "10 µF café")
 	// a hostile file is an error, no stack overflow
 	_, e := C.edn_parse(strings.repeat("#_", 200000, context.temp_allocator), context.temp_allocator)
 	testing.expect(t, len(e) > 0)

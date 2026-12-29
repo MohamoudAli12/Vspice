@@ -202,6 +202,21 @@ edn_read_seq :: proc(p: ^Edn_Parser, close: u8, kind: Edn_Kind, start: int) -> (
 // The deepest nesting read: a damaged or hostile file is an error, not a stack overflow.
 EDN_MAX_DEPTH :: 200
 
+// The four hexadecimal digits of a "\u…" at p, passed; ok false, and none passed, when they are not.
+@(private = "file")
+edn_hex4 :: proc(p: ^Edn_Parser) -> (v: u64, ok: bool) {
+	if p.pos + 4 > len(p.src) do return
+	for c in transmute([]u8)p.src[p.pos:p.pos + 4] {
+		switch c {
+		case '0' ..= '9': v = v * 16 + u64(c - '0')
+		case 'a' ..= 'f', 'A' ..= 'F': v = v * 16 + u64(c | 0x20 - 'a') + 10
+		case: return 0, false
+		}
+	}
+	p.pos += 4
+	return v, true
+}
+
 edn_read :: proc(p: ^Edn_Parser) -> (Edn, bool) {
 	if p.depth >= EDN_MAX_DEPTH do return edn_fail(p, "nested too deeply")
 	p.depth += 1
@@ -268,11 +283,20 @@ edn_read :: proc(p: ^Edn_Parser) -> (Edn, bool) {
 				case '"': strings.write_byte(&b, '"')
 				case '\\': strings.write_byte(&b, '\\')
 				case 'u':
-					if p.pos + 4 <= len(p.src) {
-						cp, ok := strconv.parse_u64_of_base(p.src[p.pos:p.pos + 4], 16)
-						if ok do strings.write_rune(&b, rune(cp))
-						p.pos += 4
+					cp, hex := edn_hex4(p)
+					if !hex {
+						strings.write_string(&b, "\\u") // no such escape: as it is
+						break
 					}
+					// a character past U+FFFF is two of them, as Java and JSON write it: "\ud83d\ude00"
+					if cp >= 0xD800 && cp < 0xDC00 && strings.has_prefix(p.src[p.pos:], "\\u") {
+						at := p.pos
+						p.pos += 2
+						if low, ok := edn_hex4(p); ok && low >= 0xDC00 && low < 0xE000 {
+							cp = 0x10000 + (cp - 0xD800) << 10 + (low - 0xDC00)
+						} else do p.pos = at
+					}
+					strings.write_rune(&b, rune(cp))
 				case: strings.write_byte(&b, e)
 				}
 				continue

@@ -904,7 +904,7 @@ edn_rot :: proc(m: Edn) -> u8 {
 }
 
 sch_from_edn :: proc(text: string) -> (s: Schematic, err: string) {
-	v, perr := edn_parse(text, context.temp_allocator)
+	v, perr := edn_parse(utf8_text(text), context.temp_allocator)
 	if len(perr) > 0 do return {}, perr
 	if v.kind != .Map || !edn_has(v, "vspice-schematic") {
 		return {}, "not a Vspice schematic (no :vspice-schematic key)"

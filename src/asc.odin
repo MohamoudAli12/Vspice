@@ -54,12 +54,19 @@ decode_text :: proc(data: []u8) -> string {
 		k := utf16.decode_to_utf8(buf, u)
 		return string(buf[:k])
 	}
-	if t := strings.trim_prefix(string(data), "\ufeff"); utf8.valid_string(t) do return t
-	// latin-1 (µ, °) → UTF-8
+	return utf8_text(string(data))
+}
+
+// A file's text in UTF-8: the bytes that are not are taken for Latin-1 (µ, °, é), as older editors
+// write it, also in a file that is UTF-8 otherwise.
+utf8_text :: proc(text: string) -> string {
+	if t := strings.trim_prefix(text, "\ufeff"); utf8.valid_string(t) do return t
 	b := strings.builder_make(context.temp_allocator)
-	for c in data {
-		if c < 0x80 do strings.write_byte(&b, c)
-		else do strings.write_rune(&b, rune(c))
+	for i := 0; i < len(text); {
+		r, n := utf8.decode_rune_in_string(text[i:])
+		if r == utf8.RUNE_ERROR && n == 1 do r = rune(text[i])
+		strings.write_rune(&b, r)
+		i += n
 	}
 	return strings.to_string(b)
 }

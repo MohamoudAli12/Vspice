@@ -557,7 +557,7 @@ num4 :: proc(v: Edn) -> (out: [4]f64) {
 
 // The sheet in an EDN text; errors as lines.
 sheet_from_edn :: proc(text: string) -> (s: Datasheet, err: string) {
-	m, perr := edn_parse(text, context.temp_allocator)
+	m, perr := edn_parse(utf8_text(text), context.temp_allocator)
 	if len(perr) > 0 do return {}, perr
 	if m.kind != .Map do return {}, "not a Vspice datasheet file (no :vspice-datasheet)"
 	switch {
