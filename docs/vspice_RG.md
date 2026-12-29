@@ -1265,6 +1265,8 @@ vspice --make-symbol <file> [--force]       the schematic's symbol, to use it as
                                            --force: a new box in place of the one it has
 vspice --add <file> directive|comment "<text>" [--at x,y]
 vspice --add <file> wire x1,y1 x2,y2
+vspice --add <file> --at x,y -- comment "--text"
+                                           after --, everything is text, not options
 vspice --remove <file> REF|wire:N|label:N|directive:N|comment:N …
 vspice --connect <file> REF.PIN REF.PIN … [--net NAME]
 vspice --set-panes <file> "EXPR, EXPR" "EXPR" … [--plot tran|ac|dc|noise|fra]

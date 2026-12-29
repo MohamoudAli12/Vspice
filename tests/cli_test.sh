@@ -3574,6 +3574,16 @@ check_text "imported symbols: nothing of it lost" 'MINE' "$(cat "$sym")"
 printf '{:vspice-schematic 1}\n' >"$work/dashes.edn"
 "$bin" --add "$work/dashes.edn" comment "-- output stage --" >/dev/null 2>&1
 check_text "add: a comment that starts with dashes" '-- output stage --' "$(cat "$work/dashes.edn")"
+# … one that is a flag's word: after "--"; without it an error, not another text in its place
+check "add: a text like an option" "$bin" --add "$work/dashes.edn" --at 64,64 -- comment "--value" \
+	':added "--value" :at [64 64]'
+check "add: an option it does not have" "$bin" --add "$work/dashes.edn" comment --value --at 64,64 \
+	'comment has no option --value'
+check "add: a value like an option" "$bin" --add "$work/dashes.edn" res R7 --value --mirror ':value "--mirror"'
+out=$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"add_comment","arguments":'\
+'{"file":"'"$work/dashes.edn"'","text":"--json","at":"96,96"}}}' | "$bin" --mcp 2>/dev/null)
+check_text "mcp: a text like an option" '"isError": false' "$out"
+check_text "mcp: a text like an option, saved" ':text "--json"' "$(cat "$work/dashes.edn")"
 
 # A PDF of more directives than a page has room for: on several pages, all of them
 {

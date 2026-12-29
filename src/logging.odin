@@ -101,6 +101,10 @@ log_parse_args :: proc(args: []string) -> (rest: []string, level: log.Level, fil
 	out := make([dynamic]string, 0, len(args), runtime.heap_allocator())
 	for i := 0; i < len(args); i += 1 {
 		a := args[i]
+		if a == "--" { // the rest is no options
+			append(&out, ..args[i:])
+			break
+		}
 		value :: proc(args: []string, i: ^int, a, name: string) -> (string, bool) {
 			if strings.has_prefix(a, tcat(name, "=")) do return a[len(name) + 1:], true
 			if a == name && i^ + 1 < len(args) {

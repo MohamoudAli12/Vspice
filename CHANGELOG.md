@@ -140,6 +140,7 @@ are tagged by year and month, with a letter for each release in the month
   finish without a long pause
 
 ### Fixed
+- `vspice --add` stops at an option it does not have; a text that starts with `--` goes after `--`
 - *Previous zoom* on a logarithmic x axis, back to a range that started at 0, shows the waveform
   again
 - The waveforms look the same popped out and docked again: hidden `.step` runs and traces, zoom,

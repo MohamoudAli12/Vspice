@@ -20,6 +20,7 @@ import "core:encoding/json"
 import "core:fmt"
 @(require) import "core:log" // not used on Windows
 import "core:os"
+import "core:slice"
 import "core:strings"
 import "core:time"
 
@@ -630,10 +631,17 @@ mcp_job_done :: proc(code: int, crashed: bool) {
 	mcp_tool_result(mcp.job_id, text, crashed || (code != 0 && len(out) == 0))
 }
 
-// The command-line arguments of a call.
+// The command-line arguments of a call. A text that starts with "-" (a comment, a net's name) goes
+// after "--", with the other values that have no flag, so that it is not taken for one.
 @(private = "file")
 mcp_args :: proc(t: ^Mcp_Tool, a: json.Object) -> (args: []string, err: string) {
 	out := make([dynamic]string, context.temp_allocator)
+	words := make([dynamic]int, context.temp_allocator) // where the values without a flag are
+	word :: proc(out: ^[dynamic]string, words: ^[dynamic]int, flag, s: string) {
+		if len(flag) > 0 do append(out, flag)
+		else do append(words, len(out))
+		append(out, s)
+	}
 	append(&out, t.cmd)
 	for k in a {
 		known := false
@@ -642,7 +650,7 @@ mcp_args :: proc(t: ^Mcp_Tool, a: json.Object) -> (args: []string, err: string) 
 	}
 	for p in t.params {
 		if len(p.fixed) > 0 {
-			append(&out, p.fixed)
+			word(&out, &words, "", p.fixed)
 			continue
 		}
 		v, has := a[p.name]
@@ -661,8 +669,7 @@ mcp_args :: proc(t: ^Mcp_Tool, a: json.Object) -> (args: []string, err: string) 
 					return nil, tcat(p.name, " is one of ", strings.join(p.one_of, ", ", context.temp_allocator))
 				}
 			}
-			if len(p.flag) > 0 do append(&out, p.flag)
-			append(&out, s)
+			word(&out, &words, p.flag, s)
 		case .Integer:
 			n: i64
 			#partial switch x in v {
@@ -672,8 +679,7 @@ mcp_args :: proc(t: ^Mcp_Tool, a: json.Object) -> (args: []string, err: string) 
 				n = i64(x)
 			case: return nil, tcat(p.name, " is a whole number")
 			}
-			if len(p.flag) > 0 do append(&out, p.flag)
-			append(&out, fmt.tprintf("%d", n))
+			word(&out, &words, p.flag, fmt.tprintf("%d", n))
 		case .Boolean:
 			b, ok := v.(json.Boolean)
 			if !ok do return nil, tcat(p.name, " is true or false")
@@ -685,13 +691,20 @@ mcp_args :: proc(t: ^Mcp_Tool, a: json.Object) -> (args: []string, err: string) 
 			for x in xs {
 				s, sok := x.(json.String)
 				if !sok do return nil, tcat(p.name, " is a list of strings")
-				if len(p.flag) > 0 do append(&out, p.flag)
-				append(&out, s)
+				word(&out, &words, p.flag, s)
 			}
 		}
 	}
 	append(&out, "--json")
-	return out[:], ""
+	// the first is the file, which stays first
+	dashed := false
+	for w, k in words do if k > 0 && strings.has_prefix(out[w], "-") do dashed = true
+	if !dashed do return out[:], ""
+	ordered := make([dynamic]string, context.temp_allocator)
+	for a, i in out do if i == words[0] || !slice.contains(words[:], i) do append(&ordered, a)
+	append(&ordered, "--")
+	for w in words[1:] do append(&ordered, out[w])
+	return ordered[:], ""
 }
 
 // lua_block: the code written to <name>.lua in the server's folder, and imported from there

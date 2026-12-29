@@ -66,6 +66,7 @@ a copy instead of changing the file):
                                            text: the symbols whose name, description or
                                            category has it; kind: the models of a kind
 pins: REF.NAME or REF.N (1 = the first pin); coordinates in schematic units (grid 16)
+--: what follows is text, not options: --add <file> --at 0,64 -- comment "--value"
 exit codes: 0 ok, 1 problems found / run failed, 2 usage, 3 file error, 4 simulator missing
 `
 
@@ -76,55 +77,91 @@ VALUE_FLAGS :: [?]string{
 	"--parts", "--inputs", "--outputs", "--params", "--port",
 }
 
+value_flag :: proc(a: string) -> bool {
+	for f in VALUE_FLAGS do if a == f do return true
+	return false
+}
+
+// A command's argument: a flag, with its value when it takes one, or a word (a file, a text …).
+@(private = "file")
+Cli_Arg :: struct {
+	text, value: string,
+	is_flag:     bool,
+	no_value:    bool, // a value flag at the end
+}
+
+// The arguments as they were meant: a flag's value is never a flag itself, and after "--" there are
+// only words. A flag is one word: a comment's text such as "-- output stage --" is none.
+@(private = "file")
+cli_args :: proc(args: []string) -> []Cli_Arg {
+	out := make([dynamic]Cli_Arg, 0, len(args), context.temp_allocator)
+	for i := 0; i < len(args); i += 1 {
+		a := args[i]
+		if a == "--" {
+			for w in args[i + 1:] do append(&out, Cli_Arg{text = w})
+			break
+		}
+		x := Cli_Arg{text = a}
+		if value_flag(a) {
+			x.is_flag = true
+			i += 1
+			if i < len(args) do x.value = args[i]
+			else do x.no_value = true
+		}
+		if strings.has_prefix(a, "--") && len(a) > 2 && is_ident_start(a[2]) && !strings.contains_any(a, " \t\n") {
+			x.is_flag = true
+		}
+		append(&out, x)
+	}
+	return out[:]
+}
+
 @(private = "file")
 flag_value :: proc(args: []string, name: string) -> (string, bool) {
-	for a, i in args do if a == name {
-		if i + 1 >= len(args) do cli_usage(tcat(name, " needs a value"))
-		return args[i + 1], true
-	}
-	return "", false
+	vs := flag_values(args, name)
+	if len(vs) == 0 do return "", false
+	return vs[0], true
 }
 
 // Every value of a flag that may repeat.
 @(private = "file")
 flag_values :: proc(args: []string, name: string) -> []string {
 	out := make([dynamic]string, context.temp_allocator)
-	for a, i in args do if a == name {
-		if i + 1 >= len(args) do cli_usage(tcat(name, " needs a value"))
-		append(&out, args[i + 1])
+	for a in cli_args(args) do if a.is_flag && a.text == name {
+		if a.no_value do cli_usage(tcat(name, " needs a value"))
+		append(&out, a.value)
 	}
 	return out[:]
 }
 
 @(private = "file")
 has_flag :: proc(args: []string, name: string) -> bool {
-	for a in args do if a == name do return true
+	for a in cli_args(args) do if a.is_flag && a.text == name do return true
 	return false
 }
 
-// The arguments that are not flags or flag values. A flag is one word: a comment's text such as
-// "-- output stage --" is none.
+// The arguments that are not flags or flag values.
 @(private = "file")
 positional :: proc(args: []string) -> []string {
 	out := make([dynamic]string, context.temp_allocator)
-	skip := false
-	for a in args {
-		if skip {skip = false; continue}
-		is_vf := false
-		for f in VALUE_FLAGS do if a == f do is_vf = true
-		if is_vf {skip = true; continue}
-		if strings.has_prefix(a, "--") && len(a) > 2 && is_ident_start(a[2]) && !strings.contains_any(a, " \t\n") {
-			continue
-		}
-		append(&out, a)
-	}
+	for a in cli_args(args) do if !a.is_flag do append(&out, a.text)
 	return out[:]
+}
+
+// Stops at a flag that what does not have: taken for none, a text that looks like one ("--value")
+// would be lost, and the next argument saved in its place.
+@(private = "file")
+flags_only :: proc(args: []string, what: string, flags: []string) {
+	for a in cli_args(args) do if a.is_flag && a.text != "-o" && !slice.contains(flags, a.text) {
+		cli_usage(tcat(what, " has no option ", a.text, " (a text that starts with -- goes after a -- of its own: ",
+			"--add file.edn --at 0,64 -- comment \"", a.text, "\")"))
+	}
 }
 
 // The simulator of a command: --sim, else the schematic's, else the default.
 cli_sim :: proc(sch: ^Schematic, args: []string) -> ^Simulator_Def {
 	id := sch.simulator if len(sch.simulator) > 0 else S.simulator
-	for a, i in args do if a == "--sim" && i + 1 < len(args) do id = args[i + 1]
+	for a in cli_args(args) do if a.is_flag && a.text == "--sim" && !a.no_value do id = a.value
 	sim := simulator_def(id)
 	if sim == nil {
 		cli_fail(EXIT_USAGE, "usage", fmt.tprintf("unknown simulator \"%s\" (vspice --list simulators)", id))
@@ -447,6 +484,12 @@ cli_add :: proc(path: string, args: []string) {
 	pos := positional(args)
 	if len(pos) == 0 do cli_usage("--add needs what to add: a symbol name, ground, label, directive, comment or wire")
 	what := pos[0]
+	switch lower(what) {
+	case "ground", "gnd", "directive", "comment": flags_only(args, what, {"--at", "--to"})
+	case "label": flags_only(args, what, {"--at", "--to", "--port"})
+	case "wire": flags_only(args, what, {})
+	case: flags_only(args, "a part", {"--value", "--lib", "--at", "--to", "--rot", "--mirror"})
+	}
 	at := free_spot(&s)
 	if v, ok := flag_value(args, "--at"); ok do at = parse_xy(v)
 	if v, ok := flag_value(args, "--to"); ok {

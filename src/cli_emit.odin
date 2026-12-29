@@ -45,7 +45,17 @@ em: struct {
 // Takes --edn / --json / --text out of the arguments.
 out_fmt_parse :: proc(args: []string) -> []string {
 	out := make([dynamic]string, context.temp_allocator)
-	for a in args {
+	for i := 0; i < len(args); i += 1 {
+		a := args[i]
+		if a == "--" { // the rest is no options
+			append(&out, ..args[i:])
+			break
+		}
+		if value_flag(a) && i + 1 < len(args) { // nor is a flag's value
+			append(&out, a, args[i + 1])
+			i += 1
+			continue
+		}
 		switch a {
 		case "--edn": out_fmt, out_fmt_given = .Edn, true
 		case "--json": out_fmt, out_fmt_given = .Json, true
