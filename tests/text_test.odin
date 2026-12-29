@@ -96,6 +96,22 @@ repair_same_names :: proc(t: ^testing.T) {
 	testing.expect(t, strings.count(dev, "DEV=") == 2, dev)
 }
 
+// A model card left open: a ")" is added once; an open "{" or "'" is listed to check, and stays.
+@(test)
+repair_open_cards :: proc(t: ^testing.T) {
+	setup()
+	for open in ([]string{".model D1 D(IS=1e-14 N={x*(2+1)\n", ".model D1 D(IS=1e-14 N='x*(2+1)\n"}) {
+		kept, rep := C.model_repair(open)
+		testing.expect_value(t, kept, open)
+		testing.expect(t, len(rep.fixes) == 0 && len(rep.checks) == 1)
+		if len(rep.checks) == 1 do testing.expect_value(t, rep.checks[0].kind, C.Repair_Kind.Unclosed_Expression)
+	}
+	once, _ := C.model_repair(".model D1 D(IS=1e-14 N={2+1}\n")
+	testing.expect_value(t, once, ".model D1 D(IS=1e-14 N={2+1} )\n")
+	twice, _ := C.model_repair(once)
+	testing.expect_value(t, twice, once)
+}
+
 // A file's building blocks renamed: a model made from one (AKO:) names it by its new name.
 @(test)
 blocks_ako :: proc(t: ^testing.T) {

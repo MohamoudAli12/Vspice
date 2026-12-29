@@ -61,6 +61,7 @@ Repair_Kind :: enum u8 {
 	Type_Vs_Description,
 	Differing_Duplicate,
 	Undefined_Model,
+	Unclosed_Expression,
 	Capacitance_Unit,
 	Implausible_N,
 	Implausible_Vj,
@@ -140,6 +141,7 @@ repair_kind_text :: proc(k: Repair_Kind) -> string {
 	case .Type_Vs_Description: return "NPN/PNP cards whose description says the other type"
 	case .Differing_Duplicate: return "names defined more than once with different values (Vspice uses the first)"
 	case .Undefined_Model: return "models or subcircuits used but defined nowhere"
+	case .Unclosed_Expression: return "model cards with an unclosed \"{\" or \"'\" (where it ends is not known)"
 	case .Double_Exponent:
 		return "numbers with two exponents (\"TC1=1.42E-3e-3\": the first kept, as ngspice reads it; Xyce and VACASK " +
 			"stop)"
@@ -945,7 +947,10 @@ card_close_paren :: proc(card: [dynamic]Rline, name: string, rep: ^Repair_Report
 			}
 		}
 	}
-	if opened && closed_at < 0 {
+	if closed_at < 0 && (in_brace > 0 || in_quote) {
+		// a ")" added would be in the expression, which stays open
+		add_item(rep, .Unclosed_Expression, card[0].n, name, "")
+	} else if opened && closed_at < 0 {
 		add_item(rep, .Unclosed_Paren, card[0].n, name, "")
 		card[len(card) - 1].text = tcat(card[len(card) - 1].text, " )")
 	}
