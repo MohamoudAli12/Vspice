@@ -408,10 +408,22 @@ polyline :: proc(pts: [][2]f32, t: f32, c: Color) {
 	else do rl.DrawSplineLinear(raw_data(pts), i32(len(pts)), t, rlc(c))
 }
 
-// A filled circle.
+// A filled circle. As a strip of triangles, which raylib's thick lines are too: a line and the
+// round ends of it are then drawn together (its own circles are quads, a draw call apart).
 disc :: proc(p: [2]f32, r: f32, c: Color) {
-	if pdf_out != nil do pdf_circle(p, r, c)
-	else do rl.DrawCircleSector(p, r, 0, 360, circle_segments(r), rlc(c))
+	if pdf_out != nil {
+		pdf_circle(p, r, c)
+		return
+	}
+	n := int(circle_segments(r))
+	pts: [36]rl.Vector2 // (circle_segments' most)
+	for i in 0 ..< n {
+		// from side to side: the points 0, 1, n-1, 2, n-2 … round the circle
+		k := (i + 1) / 2 if i % 2 == 1 else n - i / 2
+		a := f32(k) * math.TAU / f32(n)
+		pts[i] = {p.x + r * math.cos(a), p.y + r * math.sin(a)}
+	}
+	rl.DrawTriangleStrip(raw_data(&pts), i32(n), rlc(c))
 }
 
 // A circle's outline t wide, centred on the radius r.

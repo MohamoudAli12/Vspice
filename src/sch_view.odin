@@ -910,7 +910,10 @@ paint_schematic :: proc(d: ^Doc, v: View, ni: ^Net_Info, hit_in: Hit, hover_in: 
 		disc(a, width / 2, col)
 		disc(b, width / 2, col)
 	}
-	// --- parts
+	// --- parts: their symbols, then their texts. Shapes and texts are of different textures, and each
+	// change from one to the other is a draw call of its own: thousands of them on a large schematic.
+	Part_Shown :: struct {ci: int, sym: ^Symbol, col: Color}
+	shown := make([dynamic]Part_Shown, 0, len(s.comps), context.temp_allocator)
 	for &c, i in s.comps {
 		sym := symbol_find(c.sym)
 		// its box, and that where its texts were dragged to
@@ -932,13 +935,19 @@ paint_schematic :: proc(d: ^Doc, v: View, ni: ^Net_Info, hit_in: Hit, hover_in: 
 			col = th.s_hover
 		}
 		draw_symbol_gfx(v, sym, c.pos, c.rot, c.mirror, col, lw, comp_phase_on(&c))
-		draw_comp_texts(v, &c, sym, th.s_ref if !(c.sel && live) else col, th.s_value if !(c.sel && live) else col)
-		if live && in_circuit(d) {
-			if t := param_text(v, &c, sym, d.block.params); t.show do draw_text(t.s, t.r.x, t.r.y, th.s_op_value, t.r.h)
-		}
+		append(&shown, Part_Shown{i, sym, col})
 		if hover_net >= 0 do for k in 0 ..< len(sym.pins) do if ni.pin_net[i][k] == hover_net {
 			pp := to_scr(v, pf(comp_pin(&c, sym, k)))
 			disc(pp, ww * 1.4, th.s_net_highlight)
+		}
+	}
+	for p in shown {
+		c := &s.comps[p.ci]
+		marked := c.sel && live
+		draw_comp_texts(v, c, p.sym, p.col if marked else th.s_ref, p.col if marked else th.s_value)
+		if live && in_circuit(d) {
+			t := param_text(v, c, p.sym, d.block.params)
+			if t.show do draw_text(t.s, t.r.x, t.r.y, th.s_op_value, t.r.h)
 		}
 	}
 	// --- flags
