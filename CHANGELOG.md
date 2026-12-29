@@ -140,6 +140,9 @@ are tagged by year and month, with a letter for each release in the month
   finish without a long pause
 
 ### Fixed
+- `log10()` in traces and measurements is the logarithm to the base 10
+- Tables pasted or opened with tabs between the cells may have decimal commas
+- A crash when a second trace was added while the first was still loading
 - `.step` runs on ngspice no longer slow each other down when several run at a time
 - `µ`, `é` and other such characters in schematics and datasheets saved by older editors are kept
 - `vspice --add` stops at an option it does not have; a text that starts with `--` goes after `--`

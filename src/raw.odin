@@ -369,7 +369,10 @@ load_end :: proc(ld: ^Raw_Load, read: bool) {
 		}
 	}
 	ld.p.partial = false
-	if read && ld.p.load_err == RAW_LOADING do set_str(&ld.p.load_err, "")
+	// others of the plot, asked for since, may still wait for their reading: they are "loading …" yet
+	waiting := false
+	for v in ld.p.vecs do if v.loading do waiting = true
+	if read && !waiting && ld.p.load_err == RAW_LOADING do set_str(&ld.p.load_err, "")
 	delete(ld.cols); delete(ld.re); delete(ld.im)
 	ld^ = {}
 }

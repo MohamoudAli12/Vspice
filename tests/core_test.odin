@@ -215,6 +215,9 @@ raw_and_expressions :: proc(t: ^testing.T) {
 	r := C.expr_eval("V(out)*2+1", p, nil, ng)
 	testing.expect_value(t, r.err, "")
 	testing.expect(t, near(r.re[2], 7, 1e-12))
+	// log10 is the logarithm to the base 10, of 1000 and of each point
+	rl := C.expr_eval("log10(1000) + 0*V(out)", p, nil, ng)
+	testing.expect(t, len(rl.err) == 0 && near(rl.re[0], 3, 1e-12), "log10(1000)")
 	r2 := C.expr_eval("V(out)*I(V1)", p, nil, ng)
 	testing.expect_value(t, r2.err, "")
 	testing.expect_value(t, r2.unit, "W")
@@ -1714,6 +1717,15 @@ results_table_test :: proc(t: ^testing.T) {
 	n, nerr := C.results_table_parse("# a comment\n0;1\n1;\n2;3\n", "n.csv")
 	testing.expect_value(t, nerr, "")
 	testing.expect(t, n.vecs[0].name == "x" && n.vecs[1].name == "col2" && math.is_nan(n.vecs[1].re[1]))
+
+	// decimal commas, with tabs or semicolons between the cells; a name keeps its comma
+	for text in ([?]string{"time\tV(a,b)\n0,0\t1,5\n0,5\t-2,25\n", "time;V(a,b)\n0,0;1,5\n0,5;-2,25\n"}) {
+		c, cerr := C.results_table_parse(text, "comma.txt")
+		testing.expect_value(t, cerr, "")
+		testing.expect_value(t, c.vecs[1].name, "V(a,b)")
+		testing.expect(t, near(c.vecs[0].re[1], 0.5, 1e-12) && near(c.vecs[1].re[0], 1.5, 1e-12))
+		testing.expect(t, near(c.vecs[1].re[1], -2.25, 1e-12))
+	}
 
 	_, e1 := C.results_table_parse("time,V(out)\n0,abc\n", "bad.csv")
 	testing.expect(t, strings.contains(e1, "line 2") && strings.contains(e1, "abc"))

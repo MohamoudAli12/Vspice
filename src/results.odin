@@ -197,8 +197,8 @@ Table_Row :: struct {
 }
 
 // The rows of a table of numbers (a CSV file, points pasted from WebPlotDigitizer …): cells
-// separated by tabs, semicolons, commas or spaces, the first of these its first row has; with
-// semicolons a comma is a decimal point (1,5;2,3). Quotes and LTspice's "(re,im)" stay whole.
+// separated by tabs, semicolons, commas or spaces, the first of these its first row has; with tabs
+// or semicolons a comma is a decimal point (1,5;2,3). Quotes and LTspice's "(re,im)" stay whole.
 // Blank lines and comments (# or ;) are left out. In the temp allocator.
 table_rows :: proc(text: string) -> []Table_Row {
 	rows := make([dynamic]Table_Row, context.temp_allocator)
@@ -208,10 +208,19 @@ table_rows :: proc(text: string) -> []Table_Row {
 		if len(t) == 0 || t[0] == '#' || t[0] == ';' do continue
 		if sep == 0 do sep = table_separator(t)
 		cells := table_cells(t, sep)
-		if sep == ';' do for &c in cells do c, _ = strings.replace_all(c, ",", ".", context.temp_allocator)
+		if sep == ';' || sep == '\t' do for &c in cells do c = decimal_comma_read(c)
 		append(&rows, Table_Row{cells = cells, line = i + 1})
 	}
 	return rows[:]
+}
+
+// A cell with its decimal comma as a point: "1,5" as "1.5". Others as they are: a name ("V(a,b)"),
+// LTspice's "(re,im)", a number with a point already.
+@(private = "file")
+decimal_comma_read :: proc(cell: string) -> string {
+	if strings.count(cell, ",") != 1 || strings.contains_any(cell, "(.") do return cell
+	s, _ := strings.replace_all(cell, ",", ".", context.temp_allocator)
+	return s
 }
 
 // The cell separator of a table, from its first row.

@@ -253,6 +253,21 @@ raw_background_read :: proc(t: ^testing.T) {
 	testing.expect_value(t, p.load_err, "")
 	r = C.expr_eval("V(out)", p, nil, ng)
 	testing.expect_value(t, r.err, "")
+	// the plot's others asked for while some are read (a second trace): "loading …" until theirs is done
+	plots = read_fresh(t, raw_binary())
+	p = &plots[0]
+	testing.expect(t, !C.plot_load_for(p, []string{"V(out)"}, nil, ng))
+	C.raw_poll() // starts it
+	testing.expect(t, !C.plot_load_for(p, []string{"I(V1)"}, nil, ng))
+	for p.vecs[1].pending do C.raw_poll()
+	if p.vecs[2].pending && p.vecs[2].re == nil {
+		r = C.expr_eval("I(V1)", p, nil, ng)
+		testing.expect_value(t, r.err, C.RAW_LOADING)
+	}
+	testing.expect(t, raw_wait(), "the second reading did not end")
+	testing.expect_value(t, p.load_err, "")
+	plots = read_fresh(t, raw_binary())
+	p = &plots[0]
 	// a run freed while its vectors wait: no longer waited for
 	testing.expect(t, !C.plot_load_for(p, []string{"I(V1)"}, nil, ng))
 	C.raw_drop(plots[:])

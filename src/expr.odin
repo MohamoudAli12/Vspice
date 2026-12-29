@@ -537,7 +537,7 @@ call_func :: proc(p: ^Parser, name: string, args: []Expr_Val) -> Expr_Val {
 		case "sqrt": r = cmplx.sqrt(x)
 		case "exp": r = cmplx.exp(x)
 		case "ln", "log": r = cmplx.ln(x)
-		case "log10": r = cmplx.log10(x)
+		case "log10": r = cmplx.ln(x) / math.LN10 // core:math/cmplx's log10 multiplies by LN10
 		case "db": r = complex(20 * math.log10(max(cmplx.abs(x), 1e-300)), 0)
 		case "ph", "phase": r = complex(math.to_degrees(cmplx.phase(x)), 0)
 		case "re", "real": r = complex(real(x), 0)
