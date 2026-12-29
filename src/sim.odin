@@ -212,6 +212,22 @@ sim_version :: proc(sim: ^Simulator_Def) -> string {
 	return known[prog]
 }
 
+// The environment a run's simulators are started in: Vspice's own (nil), and when several run at a
+// time, OpenMP's threads sleeping while they wait unless the user says otherwise. ngspice starts one
+// per core, and by default they wait spinning: the runs of a .step then starve each other. (One run
+// alone is faster with them spinning.)
+@(private = "file")
+sim_env :: proc(r: ^Run) -> []string {
+	if r.jobs < 2 || len(r.steps) < 2 do return nil
+	env, err := os.environ(context.temp_allocator)
+	if err != nil do return nil // Vspice's own
+	for e in env do if strings.has_prefix(e, "OMP_WAIT_POLICY=") do return env
+	out := make([]string, len(env) + 1, context.temp_allocator)
+	copy(out, env)
+	out[len(env)] = "OMP_WAIT_POLICY=passive"
+	return out
+}
+
 // Writes the netlist(s) and starts the simulator. The result is filled into r.
 run_start :: proc(r: ^Run, sch: ^Schematic, doc_path: string, doc_id: int, sim: ^Simulator_Def) {
 	if _, ok := run_setup(r, sch, doc_path, doc_id, sim, true); !ok do return
@@ -506,7 +522,9 @@ run_launch :: proc(r: ^Run, k: int) {
 	out, oerr := create_for_child(st.out_path)
 	if oerr == nil do st.out_file = out
 	log.infof("run: %s", strings.join(st.cmd[:], " ", context.temp_allocator))
-	p, err := os.process_start({command = st.cmd[:], working_dir = r.dir, stdout = st.out_file, stderr = st.out_file})
+	p, err := os.process_start(
+		{command = st.cmd[:], working_dir = r.dir, env = sim_env(r), stdout = st.out_file, stderr = st.out_file},
+	)
 	if err != nil {
 		run_kill_all(r)
 		r.state = .Failed

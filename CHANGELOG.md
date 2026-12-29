@@ -140,6 +140,7 @@ are tagged by year and month, with a letter for each release in the month
   finish without a long pause
 
 ### Fixed
+- `.step` runs on ngspice no longer slow each other down when several run at a time
 - `µ`, `é` and other such characters in schematics and datasheets saved by older editors are kept
 - `vspice --add` stops at an option it does not have; a text that starts with `--` goes after `--`
 - *Previous zoom* on a logarithmic x axis, back to a range that started at 0, shows the waveform
