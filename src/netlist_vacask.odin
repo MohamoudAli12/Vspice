@@ -104,7 +104,7 @@ netlist_vacask :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, title: 
 	check_pins(nl, s)
 	vb: Vacask_Build
 	vacask_build_init(&vb, nl)
-	for args in card_lines(s, sim, ".tran") do if tm, ok := tran_times(args); ok do nl.tran = tm
+	nl.tran, _ = sch_tran_times(s, sim)
 	vacask_schematic(nl, s, sim, &vb, &vb.models)
 	// the blocks, and those in them
 	sheets := make(map[string]Vacask_Sheet, 8, context.temp_allocator)
@@ -1090,7 +1090,7 @@ vacask_value :: proc(v: string) -> string {
 // "100KHz": VACASK reads "100k" but stops at "5v", SPICE ignores the letters after the scale
 // factor). Names with digits ("r2", "v_1") are left as they are.
 vacask_numbers :: proc(e_in: string) -> string {
-	e := neg_powers_grouped(expr_funcs_rewritten(e_in, .Vacask))
+	e := neg_powers_grouped(expr_funcs_rewritten(powers_for(e_in, .Vacask), .Vacask))
 	b := strings.builder_make(context.temp_allocator)
 	i := 0
 	for i < len(e) {
@@ -1224,6 +1224,41 @@ pwl_words :: proc(list: string) -> []string {
 	return out[:]
 }
 
+// A source's value in its words (source_tokens), "DC=5" as "dc" "5", and "PULSE 0 0 0 100n 100n
+// 500n 1u" without brackets (SPICE reads it, Diodes' AL8803) as "pulse(0 0 0 …)".
+source_words :: proc(v: string) -> [dynamic]string {
+	toks := source_tokens(v)
+	out := make([dynamic]string, context.temp_allocator)
+	for k := 0; k < len(toks); k += 1 {
+		w := lower(toks[k])
+		// "DC=11.452V", "DC = 5" (TI's LM5069): DC and its value
+		if (strings.has_prefix(w, "dc=") || strings.has_prefix(w, "ac=")) && len(w) > 3 {
+			append(&out, w[:2], toks[k][3:])
+			continue
+		}
+		if (w == "dc" || w == "ac" || w == "dc=" || w == "ac=") && k + 1 < len(toks) && toks[k + 1] == "=" {
+			append(&out, w[:2])
+			k += 1
+			continue
+		}
+		if w == "dc=" || w == "ac=" {
+			append(&out, w[:2])
+			continue
+		}
+		if w == "pulse" || w == "sin" || w == "sine" || w == "exp" || w == "pwl" {
+			j := k + 1
+			for j < len(toks) && (is_number_token(toks[j]) || strings.has_prefix(toks[j], "{")) do j += 1
+			if j > k + 1 {
+				append(&out, tcat(w, "(", strings.join(toks[k + 1:j], " ", context.temp_allocator), ")"))
+				k = j - 1
+				continue
+			}
+		}
+		append(&out, toks[k])
+	}
+	return out
+}
+
 // SPICE source value → VACASK vsource/isource parameters. The times a PULSE, SIN or EXP leaves out
 // (or gives as 0, where SPICE takes its default) are the .tran's step and stop time (tm): VACASK's
 // own defaults are others (a pulse with fall=0 never falls), or none (tau1).
@@ -1235,40 +1270,7 @@ vacask_source :: proc(v: string, tm: Tran_Times = {}) -> (string, string) {
 		v, ok := number_alone(x)
 		return ok && v == 0
 	}
-	toks := source_tokens(v)
-	// "PULSE 0 0 0 100n 100n 500n 1u" without brackets (SPICE reads it, Diodes' AL8803): the
-	// numbers after it as its arguments
-	{
-		out := make([dynamic]string, context.temp_allocator)
-		for k := 0; k < len(toks); k += 1 {
-			w := lower(toks[k])
-			// "DC=11.452V", "DC = 5" (TI's LM5069): DC and its value
-			if (strings.has_prefix(w, "dc=") || strings.has_prefix(w, "ac=")) && len(w) > 3 {
-				append(&out, w[:2], toks[k][3:])
-				continue
-			}
-			if (w == "dc" || w == "ac" || w == "dc=" || w == "ac=") && k + 1 < len(toks) && toks[k + 1] == "=" {
-				append(&out, w[:2])
-				k += 1
-				continue
-			}
-			if w == "dc=" || w == "ac=" {
-				append(&out, w[:2])
-				continue
-			}
-			if w == "pulse" || w == "sin" || w == "sine" || w == "exp" || w == "pwl" {
-				j := k + 1
-				for j < len(toks) && (is_number_token(toks[j]) || strings.has_prefix(toks[j], "{")) do j += 1
-				if j > k + 1 {
-					append(&out, tcat(w, "(", strings.join(toks[k + 1:j], " ", context.temp_allocator), ")"))
-					k = j - 1
-					continue
-				}
-			}
-			append(&out, toks[k])
-		}
-		toks = out
-	}
+	toks := source_words(v)
 	// what is between the brackets (all after "(" when the ")" is not typed yet)
 	inner :: proc(t: string) -> string {
 		o := strings.index_byte(t, '(')
@@ -2201,6 +2203,20 @@ VSPICE_BS_FUNCS :: `  analog function real vspice_ramp; input u, e; real u, e;
   analog function real vspice_sqrt; input x; real x;
     vspice_sqrt = x > 0.0 ? sqrt(x) : 0.0; // a finite derivative at 0, where the operating point starts; Xyce's 0 below
   endfunction
+  analog function real vspice_exp; input x; real x;
+    // ngspice's: no overflow, of exp(1/V(a)) at 0, where the operating point starts
+    vspice_exp = x > 227.9559242 ? 1e99 : exp(x);
+  endfunction
+  analog function real vspice_ln; input x; real x;
+    vspice_ln = ln(max(abs(x), 1e-100)); // finite at 0, where the operating point starts; Xyce's ln|x| below
+  endfunction
+  analog function real vspice_log10; input x; real x;
+    vspice_log10 = log(max(abs(x), 1e-100));
+  endfunction
+  analog function real vspice_pow; input x, y; real x, y;
+    // x**y, finite at 0 too; below, 0 for a fraction (ngspice's and Xyce's)
+    vspice_pow = (x < -1e-100 && floor(y) == y) ? pow(x, y) : pow(max(x, 1e-100), y);
+  endfunction
   analog function real vspice_u; input x; real x;
     vspice_u = x > 0.0 ? 1.0 : (x < 0.0 ? 0.0 : 0.5); // ngspice's u(), 0.5 at 0
   endfunction
@@ -2212,7 +2228,8 @@ VSPICE_BS_FUNCS :: `  analog function real vspice_ramp; input u, e; real u, e;
   endfunction
   analog function real vspice_fmod; input x, y; real x, y; real q;
     begin
-      q = x / y; // C's: x less the whole y's in it, with x's sign
+      // C's: x less the whole y's in it, with x's sign (y is 0 where the operating point starts)
+      q = x / (y == 0.0 ? 1.0 : y);
       vspice_fmod = x - y * (q < 0.0 ? -floor(-q) : floor(q));
     end
   endfunction
@@ -2650,14 +2667,16 @@ bs_port :: proc(m: ^Bs_Module, node: string) -> string {
 // unknown function).
 @(private = "file")
 bs_expr :: proc(m: ^Bs_Module, e: string) -> (string, string) {
-	t := neg_powers_grouped(pspice_pwr(lower(strings.trim_space(e)))) // "{PWR(V(N1),1.035)}" (TI's TPS40195)
-	if strings.has_prefix(t, "{") && strings.has_suffix(t, "}") do t = t[1:len(t) - 1]
+	t := lower(strings.trim_space(e))
+	if strings.has_prefix(t, "{") && group_end(t, 0) == len(t) do t = strings.trim_suffix(t[1:], "}")
+	t = neg_powers_grouped(powers_for(pspice_pwr(t), .Vacask_Source)) // "PWR(V(N1),1.035)" (TI's TPS40195)
 	b := strings.builder_make(context.temp_allocator)
 	i := 0
 	for i < len(t) {
 		ch := t[i]
 		switch {
-		case ch == '{' || ch == '}':
+		case ch == '{' || ch == '}': // braces inside the expression group it: "V(a)*{x+1}"
+			strings.write_byte(&b, '(' if ch == '{' else ')')
 			i += 1
 		case ch == '^':
 			strings.write_string(&b, "**")
@@ -2708,15 +2727,16 @@ bs_expr :: proc(m: ^Bs_Module, e: string) -> (string, string) {
 			}
 			name := ""
 			switch word {
-			case "abs", "exp", "ln", "pow", "sin", "cos", "tan", "asin", "acos", "atan", "atan2",
+			case "abs", "pow", "vspice_pow", "sin", "cos", "tan", "asin", "acos", "atan", "atan2",
 			     "sinh", "cosh", "tanh", "asinh", "acosh", "atanh", "min", "max", "floor", "ddt":
 				name = word
-			case "sqrt", "ceil", "int", "nint", "round", "pwrs", "u", "buf", "inv", "fmod": name = tcat("vspice_", word)
+			case "sqrt", "exp", "ceil", "int", "nint", "round", "pwrs", "u", "buf", "inv", "fmod":
+				name = tcat("vspice_", word)
 			case "sdt", "idt": name = "idt" // LTspice's idt(x, ic) and Xyce's sdt(x) are VA's idt
 			case "absdelay", "delay": name = "absdelay" // LTspice's delay(x, td) is absdelay's
 			case "ternary_fcn": name = "vspice_if"
-			case "log": name = "ln" // SPICE's log is the natural one
-			case "log10": name = "log"
+			case "ln", "log": name = "vspice_ln" // SPICE's log is the natural one
+			case "log10": name = "vspice_log10"
 			case "if": name = "vspice_if"
 			case "limit": name = "vspice_limit"
 			case "sgn", "sign": name = "vspice_sgn"

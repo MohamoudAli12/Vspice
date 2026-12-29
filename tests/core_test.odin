@@ -1645,6 +1645,30 @@ spice_expressions_test :: proc(t: ^testing.T) {
 	testing.expect_value(t, C.neg_powers_grouped("1e-3**2"), "1e-3**2")
 	testing.expect_value(t, C.neg_powers_grouped("0-2**2"), "0-2**2")
 	testing.expect_value(t, C.neg_powers_grouped("-(a+b)**2**-c"), "-((a+b)**2**-c)")
+	// powers: ngspice's parameters take |x|, its B sources stop at 0 for a fraction; 2^3^2 is (2^3)^2
+	ng :: proc(l: string) -> string {return C.sim_funcs_rewritten(C.tcat("t\n", l), .Ngspice)[2:]}
+	testing.expect_value(t, ng(".param y={x^3+x^2}"), ".param y={pow(x,3)+x^2}")
+	testing.expect_value(t, ng(".param y={x^3^2}"), ".param y={pow(x,3)^2}")
+	testing.expect_value(t, ng(".func f(x) {-V(x)**(1/2)}")[:16], ".func f(x) {-((V")
+	testing.expect_value(t, ng("B1 a 0 V=(V(b,c)+1)^0.5"), "B1 a 0 V=pow(max((V(b,c)+1),1e-100),0.5)")
+	testing.expect_value(t, ng("B1 a 0 V=V(b)*{x+1}"), "B1 a 0 V=V(b)*(x+1)")
+	testing.expect_value(t, ng("B1 a 0 V={V(b)*{x+1}}"), "B1 a 0 V={V(b)*(x+1)}")
+	testing.expect_value(t, ng("B1 a 0 V=pwl(V(b),{x1},{y1},2,3)"), "B1 a 0 V=pwl(V(b),{x1},{y1},2,3)")
+	for kept in ([]string{
+		"R1 a^3 b 1k", ".include a^3.lib", "E1 a 0 LAPLACE {V(b)} {1/(1+s^3)}", ".control\nlet y=v(a)^3\n.endc",
+		"* x^3", ".param y={x^}",
+	}) {
+		testing.expect_value(t, ng(kept), kept)
+	}
+	testing.expect_value(t, C.sim_funcs_rewritten("t\n.param y={x^3^2}", .Xyce), "t\n.param y={(x**3)**2}")
+	testing.expect_value(t, C.sim_funcs_rewritten("t\n.func f(x) {log(x)}", .Xyce), "t\n.func f(x) {ln(x)}")
+	testing.expect_value(t, C.powers_for("x^3^2", .Vacask), "(x**3)**2")
+	testing.expect_value(t, C.powers_for("V(a)^0.5+V(a)^2", .Vacask_Source), "vspice_pow(V(a),0.5)+V(a)**2")
+	// a pulse without a width: the .tran's stop time
+	testing.expect_value(
+		t, C.pulse_widths_given("t\nV1 a 0 PULSE(0 1 0\n+ 1n 1n) AC 1", "3m"), "t\nV1 a 0 PULSE(0 1 0 1n 1n 3m) AC 1",
+	)
+	testing.expect_value(t, C.pulse_widths_given("t\nV1 a 0 PULSE(0 1 0 1n)", "3m"), "t\nV1 a 0 PULSE(0 1 0 1n)")
 	// atan2 and fmod from atan and floor for ngspice, which has neither
 	at := C.expr_funcs_rewritten("atan2(1,-2)", .Ngspice)
 	testing.expect(t, !strings.contains(at, "atan2") && strings.contains(at, "atan("), at)

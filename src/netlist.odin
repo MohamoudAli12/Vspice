@@ -98,6 +98,7 @@ netlist_build :: proc(
 		if ng || sim_is_xyce(sim) do nl.text = sim_funcs_rewritten(nl.text, .Xyce if sim_is_xyce(sim) else .Ngspice)
 		if sim_is_xyce(sim) do nl.text = xyce_fixups(nl.text)
 		if ng do nl.text = x_args_outside(reserved_params_renamed(nl.text, NGSPICE_RESERVED))
+		if tm, ok := sch_tran_times(s, sim); ng && ok do nl.text = pulse_widths_given(nl.text, tm.stop)
 		nl.text = temp_node_renamed(ratings_dropped(nl.text))
 		cards := netlist_cards_deep(nl.text, base_dir)
 		if sim_is_ngspice(sim) {

@@ -531,6 +531,46 @@ tran_times :: proc(args: string) -> (tm: Tran_Times, ok: bool) {
 	return tm, true
 }
 
+// Those of the schematic's .tran, the last when it has several.
+sch_tran_times :: proc(s: ^Schematic, sim: ^Simulator_Def) -> (tm: Tran_Times, ok: bool) {
+	for args in card_lines(s, sim, ".tran") do if x, is := tran_times(args); is do tm, ok = x, true
+	return
+}
+
+// "V1 a 0 PULSE(0 1 2u 1u 1u)" with the pulse's width, which a source does not have to give: the
+// .tran's stop time (ngspice's manual, Xyce, VACASK). ngspice takes 0 when the fall time is the last
+// value given, and goes straight back to the first level.
+pulse_widths_given :: proc(text: string, stop: string) -> string {
+	lines := split_lines(text)
+	out := make([dynamic]string, 0, len(lines), context.temp_allocator)
+	for k := 0; k < len(lines); {
+		n := k
+		t := strings.trim_left_space(lines[n])
+		k += 1
+		if n > 0 && len(t) > 0 && (t[0] | 0x20 == 'v' || t[0] | 0x20 == 'i') {
+			m := card_end(lines, n, proc(l: string) -> string {return strings.trim_space(l)})
+			card := card_joined(lines[n:m])
+			value := after_words(card, 3)
+			changed := false
+			words := source_words(value) if strings.contains(lower(value), "pulse") else nil
+			for &w in words do if strings.has_prefix(lower(w), "pulse(") && strings.has_suffix(w, ")") {
+				a := value_words(w[len("pulse("):len(w) - 1])
+				if len(a) != 5 do continue
+				w = tcat("PULSE(", strings.join(a, " ", context.temp_allocator), " ", stop, ")")
+				changed = true
+			}
+			if changed {
+				source := strings.join(words[:], " ", context.temp_allocator)
+				append(&out, tcat(strings.trim_suffix(card, value), source))
+				k = m
+				continue
+			}
+		}
+		append(&out, lines[n])
+	}
+	return strings.join(out[:], "\n", context.temp_allocator)
+}
+
 // The step of a .tran that gives none: a thousandth of its stop time (a number or {expression});
 // "" for another stop time.
 @(private = "file")

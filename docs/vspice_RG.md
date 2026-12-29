@@ -1184,7 +1184,7 @@ and B sources:
 
 | Function | Meaning |
 |---|---|
-| `x^y`, `x**y` | x to the y |
+| `x^y`, `x**y`, `pow(x, y)` | x to the y; `2^3^2` is `(2^3)^2`; 0 for a negative x and a fraction y |
 | `-x^2` | −(x²) |
 | `log(x)` | ln x |
 | `pwr(x,y)` | \|x\|^y |

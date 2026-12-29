@@ -1978,7 +1978,7 @@ EOF
 aud_v=$("$bin" --netlist "$work/aud.cir" --sim vacask 2>&1)
 check_text "vacask: -x**2 as -(x**2)"    "parameters k=-(2.0**2.0)" "$aud_v"
 check_text "vacask: atan2 from atan"     "a2=((-2.0) > 0.0 ? atan(" "$aud_v"
-check_text "vacask: .func applied"       "V(n0,n1) <+ (2.0*(V(n2)))+ln(V(n3)+2.0)+V(n4)**2.0;" "$aud_v"
+check_text "vacask: .func applied"       "V(n0,n1) <+ (2.0*(V(n2)))+vspice_ln(V(n3)+2.0)+V(n4)**2.0;" "$aud_v"
 check_text "vacask: SFFM as its formula" \
 	"V(n0,n1) <+ (0.0)+(1.0)*sin(2.0*3.14159265359*(10000.0)*\$abstime\
 +(5.0)*sin(2.0*3.14159265359*(1000.0)*\$abstime));" \
