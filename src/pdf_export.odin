@@ -242,7 +242,7 @@ page_waveforms :: proc(e: ^Export) {
 	}
 	draw_text(caption, r.x, r.y, th.w_text, 9)
 	cut_top(&r, 14)
-	if !run_current(&d.run, &d.sch, d.path, d.id) {
+	if !run_current(&d.run, &d.sch, doc_source(d)) {
 		draw_text(
 			"The schematic was changed after this simulation: the waveforms are of the circuit as it was then.", r.x,
 			r.y, th.err, 9,
@@ -395,7 +395,7 @@ section_simulation :: proc(e: ^Export) {
 				),
 			})
 		}
-		if !run_current(r, &d.sch, d.path, d.id) {
+		if !run_current(r, &d.sch, doc_source(d)) {
 			append(&kv, [2]string{
 				"Results", "of the circuit before its last changes (run it again for the circuit as it is)",
 			})
@@ -474,7 +474,7 @@ section_netlist :: proc(e: ^Export) {
 		return
 	}
 	_, stem := run_dir_for(d.path, d.id, sim.dialect)
-	nl := run_netlist(&d.sch, d.path, stem, sim)
+	nl := run_netlist(&d.sch, doc_source(d), stem, sim)
 	para(e, tcat("For ", sim.name, ":"), th.muted)
 	for x in nl.errors do para(e, tcat("error: ", x), th.err)
 	para(e, nl.text, {}, true, 7.5)

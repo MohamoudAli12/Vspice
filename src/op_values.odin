@@ -61,7 +61,7 @@ op_values_read :: proc(r: ^Run, sch, circuit: ^Schematic, sim: ^Simulator_Def, w
 	add :: proc(
 		out: ^[dynamic]Op_Value, r: ^Run, k: int, circuit: ^Schematic, sim: ^Simulator_Def, o: Op_Value,
 	) {
-		res := expr_eval(o.expr, &r.plots[k], circuit, sim)
+		res := expr_eval(o.expr, &r.plots[k], circuit, sim, r.base)
 		defer {delete(res.re); delete(res.im); delete(res.unit); delete(res.err)}
 		if len(res.err) > 0 || len(res.re) == 0 do return // (not saved, or an open pin)
 		v := o
@@ -134,7 +134,7 @@ op_shown :: proc(d: ^Doc, as_block := true) -> []Op_Value {
 	if len(values) == 0 || !S.show_op_values || !pref_bool("op-values", true) do return nil
 	if c.op_check && d.drag.kind == .None {
 		c.op_check = false
-		c.op_stale = !run_current(&c.run, &c.sch, c.path, c.id)
+		c.op_stale = !run_current(&c.run, &c.sch, doc_source(c))
 	}
 	return nil if c.op_stale else values
 }

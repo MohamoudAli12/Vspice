@@ -624,7 +624,7 @@ xyce_analyses :: proc(nl: ^Netlist, b: ^strings.Builder, s: ^Schematic, sim: ^Si
 			return
 		}
 		fmt.sbprintf(b, ".print %s format=raw V(*) I(*)", analysis)
-		xyce_pin_currents(b, {sch = s, base_dir = nl.base_dir}, nl.local, sim, nl.sheets_ok)
+		xyce_pin_currents(b, {sch = s, base = nl.base}, nl.local, sim, nl.sheets_ok)
 		strings.write_byte(b, '\n')
 	}
 }
@@ -638,7 +638,7 @@ xyce_pin_currents :: proc(
 		if block_symbol(&c) != nil {
 			if !blocks do continue
 			if in_, ok := sheet_place_comp(at, ci, sim); ok {
-				xyce_pin_currents(b, in_, sch_models(in_.sch, sim, in_.base_dir), sim, true)
+				xyce_pin_currents(b, in_, sch_models(in_.sch, sim, in_.base), sim, true)
 			}
 			continue
 		}

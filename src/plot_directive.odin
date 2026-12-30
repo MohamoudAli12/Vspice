@@ -456,9 +456,9 @@ expr_validate :: proc(nl: ^Netlist, s: ^Schematic, label, e, example: string) {
 
 // Why the expression cannot be evaluated over the plot (a name the plot does not have …), or "".
 // The values are not read: a raw file can be bigger than the memory.
-plot_expr_error :: proc(expr: string, plot: ^Plot, sch: ^Schematic, sim: ^Simulator_Def) -> string {
+plot_expr_error :: proc(expr: string, plot: ^Plot, sch: ^Schematic, sim: ^Simulator_Def, base: Sch_Base) -> string {
 	idx := make([dynamic]int, context.temp_allocator)
-	return expr_vectors(expr, plot, sch, sim, &idx)
+	return expr_vectors(expr, plot, sch, sim, base, &idx)
 }
 
 // The run's first plot that has what the expression needs: one with curves before a one-point
@@ -466,7 +466,7 @@ plot_expr_error :: proc(expr: string, plot: ^Plot, sch: ^Schematic, sim: ^Simula
 plot_with_expr :: proc(r: ^Run, expr: string, sch: ^Schematic, sim: ^Simulator_Def) -> int {
 	for listed in ([2]bool{true, false}) {
 		for &p, i in r.plots {
-			if plot_listed(&p) == listed && len(plot_expr_error(expr, &p, sch, sim)) == 0 do return i
+			if plot_listed(&p) == listed && len(plot_expr_error(expr, &p, sch, sim, r.base)) == 0 do return i
 		}
 	}
 	return -1
@@ -495,12 +495,12 @@ plot_pick :: proc(r: ^Run, sch: ^Schematic, sim: ^Simulator_Def, idx: int) -> in
 	for i in order {
 		if !plot_listed(&r.plots[i]) do continue
 		all := true
-		for e in r.plot_traces do if len(plot_expr_error(e, &r.plots[i], sch, sim)) > 0 do all = false
+		for e in r.plot_traces do if len(plot_expr_error(e, &r.plots[i], sch, sim, r.base)) > 0 do all = false
 		if all do return i
 	}
 	chosen := max(idx, 0)
 	for e in r.plot_traces {
-		msg := plot_expr_error(e, &r.plots[chosen], sch, sim)
+		msg := plot_expr_error(e, &r.plots[chosen], sch, sim, r.base)
 		if len(msg) == 0 do continue
 		// a trace another analysis of this run has (noise vectors, say) is not a mistake: the viewer shows it there
 		if plot_with_expr(r, e, sch, sim) < 0 {

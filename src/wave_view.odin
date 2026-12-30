@@ -602,7 +602,8 @@ wave_next_plot :: proc(w: ^Wave_View, r: ^Run, sch: ^Schematic, sim: ^Simulator_
 // lines), and they appear when their analysis is shown (Tab).
 @(private = "file")
 wave_plot_trace_ok :: proc(w: ^Wave_View, r: ^Run, sch: ^Schematic, sim: ^Simulator_Def, e: string) -> bool {
-	return w.plot_idx >= 0 && w.plot_idx < len(r.plots) && len(plot_expr_error(e, &r.plots[w.plot_idx], sch, sim)) == 0
+	if w.plot_idx < 0 || w.plot_idx >= len(r.plots) do return false
+	return len(plot_expr_error(e, &r.plots[w.plot_idx], sch, sim, r.base)) == 0
 }
 
 @(private = "file")
@@ -698,8 +699,8 @@ wave_eval :: proc(w: ^Wave_View, d: ^Doc) {
 	exprs := make([dynamic]string, context.temp_allocator)
 	for &p in w.panes do for t in p.traces do append(&exprs, t.expr)
 	others := step_family(r, w.plot_idx) if S.w_step_runs == .Together else nil
-	plot_load_for(plot, exprs[:], &d.sch, sim)
-	for k in others do plot_load_for(&r.plots[k], exprs[:], &d.sch, sim)
+	plot_load_for(plot, exprs[:], &d.sch, sim, r.base)
+	for k in others do plot_load_for(&r.plots[k], exprs[:], &d.sch, sim, r.base)
 	sc := plot.vecs[0]
 	xs := plot_scale(plot)
 	n_old := len(w.x)
@@ -734,11 +735,12 @@ wave_eval :: proc(w: ^Wave_View, d: ^Doc) {
 		if p.fft != nil do fft_eval(w, &p, plot, d, sim)
 	}
 	for &p in w.panes do if p.fft == nil do for &t in p.traces {
-		if tail && len(t.y) == n_old && t.ph == nil && len(t.err) == 0 && tail_eval(&t, plot, n_old, &d.sch, sim) {
+		if tail && len(t.y) == n_old && t.ph == nil && len(t.err) == 0 &&
+				tail_eval(&t, plot, n_old, &d.sch, sim, r.base) {
 			continue
 		}
 		trace_free_data(&t)
-		res := expr_eval(t.expr, plot, &d.sch, sim)
+		res := expr_eval(t.expr, plot, &d.sch, sim, r.base)
 		if len(res.err) > 0 {
 			t.err = strings.clone(trace_error_text(r, w.plot_idx, t.expr, res.err, &d.sch, sim))
 			delete(res.err)
@@ -749,7 +751,7 @@ wave_eval :: proc(w: ^Wave_View, d: ^Doc) {
 		t.y_cap = len(t.y)
 		if len(others) > 0 do t.label, t.plot = strings.clone(plot_step_label(plot)), w.plot_idx
 		for k in others {
-			rk := expr_eval(t.expr, &r.plots[k], &d.sch, sim)
+			rk := expr_eval(t.expr, &r.plots[k], &d.sch, sim, r.base)
 			if len(rk.err) > 0 {
 				delete(rk.err); delete(rk.unit); delete(rk.re); delete(rk.im)
 				continue
@@ -778,14 +780,14 @@ TAIL_OVERLAP :: 4
 // only, from 2·TAIL_OVERLAP before them. False, nothing changed, when it cannot be: int() (its
 // value at a point is a sum over every point before it), or a vector it reads that does not have
 // all the plot's points.
-tail_eval :: proc(t: ^Trace, plot: ^Plot, n_old: int, sch: ^Schematic, sim: ^Simulator_Def) -> bool {
+tail_eval :: proc(t: ^Trace, plot: ^Plot, n_old: int, sch: ^Schematic, sim: ^Simulator_Def, base: Sch_Base) -> bool {
 	if expr_calls(t.expr, "int") do return false
 	n := len(plot_scale(plot))
 	from := n_old - 2 * TAIL_OVERLAP
 	if from < 0 do return false
 	used := make([dynamic]int, context.temp_allocator)
 	append(&used, 0)
-	if len(expr_vectors(t.expr, plot, sch, sim, &used)) > 0 do return false
+	if len(expr_vectors(t.expr, plot, sch, sim, base, &used)) > 0 do return false
 	for k in used do if len(plot.vecs[k].re) < n do return false
 	// the plot from point `from` on: its vectors' values from there (those it reads have them),
 	// none of them to be read from the file (pending: the file is still being written)
@@ -798,7 +800,7 @@ tail_eval :: proc(t: ^Trace, plot: ^Plot, n_old: int, sch: ^Schematic, sim: ^Sim
 		part.vecs[k].pending = false
 	}
 	part.npoints, part.partial, part.avail, part.live = n - from, false, 0, nil
-	res := expr_eval(t.expr, &part, sch, sim)
+	res := expr_eval(t.expr, &part, sch, sim, base)
 	defer {
 		delete(res.re); delete(res.im); delete(res.unit); delete(res.err)
 	}
@@ -889,7 +891,7 @@ fft_eval :: proc(w: ^Wave_View, p: ^Pane, plot: ^Plot, d: ^Doc, sim: ^Simulator_
 			tr.err = strings.clone("FFT needs a transient analysis")
 			continue
 		}
-		res := expr_eval(tr.expr, plot, &d.sch, sim)
+		res := expr_eval(tr.expr, plot, &d.sch, sim, d.run.base)
 		if len(res.err) > 0 {
 			tr.err = res.err
 			delete(res.unit)

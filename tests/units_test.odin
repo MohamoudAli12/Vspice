@@ -118,7 +118,7 @@ expr_units :: proc(t: ^testing.T) {
 		{"ln(V(out))", ""},
 	}
 	for c in cases {
-		res := C.expr_eval(c.e, &p, nil, ng)
+		res := C.expr_eval(c.e, &p, nil, ng, {})
 		testing.expectf(t, len(res.err) == 0, "%q: %s", c.e, res.err)
 		testing.expectf(t, res.unit == c.unit, "%q: unit %q, want %q", c.e, res.unit, c.unit)
 	}

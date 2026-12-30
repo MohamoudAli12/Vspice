@@ -270,7 +270,7 @@ text_view: struct {
 show_netlist :: proc(d: ^Doc) {
 	sim := doc_sim(d)
 	if sim == nil do return
-	nl := netlist_build(&d.sch, sim, len(d.path) > 0 ? base_name(d.path) : "untitled", dir_of(d.path))
+	nl := netlist_build(&d.sch, sim, len(d.path) > 0 ? base_name(d.path) : "untitled", editor_base(d.path))
 	notes :: proc(head: string, list: []string) -> string {
 		if len(list) == 0 do return ""
 		return tcat("* ", head, ":\n* ", strings.join(list, "\n* ", context.temp_allocator), "\n\n")
@@ -1126,7 +1126,7 @@ file_dialog_take :: proc(d: ^Doc, kind: Dialog_Kind, path: string) {
 		case .Export_Netlist:
 			sim := doc_sim(d)
 			if sim != nil {
-				nl := netlist_build(&d.sch, sim, stem_name(p), dir_of(d.path))
+				nl := netlist_build(&d.sch, sim, stem_name(p), editor_base(d.path))
 				if len(nl.errors) > 0 {
 					message("Netlist problems", strings.join(nl.errors[:], "\n", context.temp_allocator))
 				} else do file_written("Export the netlist", p, write_text(p, nl.text), "netlist written to ")
@@ -1200,7 +1200,7 @@ draw_part_edit :: proc(d: ^Doc) {
 	c := &d.sch.comps[dl.idx]
 	sym := symbol_find(c.sym)
 	is_src := sym != nil && sym.editor == .Source
-	local := sch_models(&d.sch, doc_sim(d), dir_of(d.path))
+	local := sch_models(&d.sch, doc_sim(d), editor_base(d.path))
 	// the value names a subcircuit: how its ports meet the symbol's pins
 	sub: ^Lib_Entry
 	if sym != nil && !is_src {

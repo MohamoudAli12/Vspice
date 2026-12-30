@@ -49,8 +49,8 @@ embedded_copy :: proc(dst, src: ^Schematic, allocator := context.allocator) {
 
 // The copies of src (a pasted part of another schematic) that dst needs: of the models and files
 // neither dst nor the library here has. (Symbols: registered when the text was read.)
-embedded_add_missing :: proc(dst, src: ^Schematic, sim: ^Simulator_Def, base_dir: string) {
-	local := sch_models(dst, sim, base_dir)
+embedded_add_missing :: proc(dst, src: ^Schematic, sim: ^Simulator_Def, base: Sch_Base) {
+	local := sch_models(dst, sim, base)
 	add: Schematic
 	add.embedded = make([dynamic]Embedded_Model, context.temp_allocator)
 	add.embedded_sym = make([dynamic]string, context.temp_allocator)

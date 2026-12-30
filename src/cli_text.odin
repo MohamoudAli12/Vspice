@@ -168,7 +168,7 @@ cli_embed :: proc(args: []string) {
 	}
 	p := abs_path(args[1])
 	sch := cli_load(p)
-	differing := embedded_differing(&sch, sch_models(&sch, cli_sim(&sch, args), dir_of(p)), dir_of(p))
+	differing := embedded_differing(&sch, sch_models(&sch, cli_sim(&sch, args), {dir = dir_of(p)}), dir_of(p))
 	if update {
 		for n in differing {
 			for u in embedded_use_library(&sch, n.name, dir_of(p), n.lib) {
@@ -240,7 +240,7 @@ cli_spice_model :: proc(args: []string) {
 	sch := cli_load(p)
 	ci := find_comp(&sch, args[2])
 	if ci < 0 do cli_fail(EXIT_PROBLEMS, "not-found", tcat("no part ", args[2]))
-	_, text, msg := comp_model_text(&sch, ci, cli_sim(&sch, args), dir_of(p))
+	_, text, msg := comp_model_text(&sch, ci, cli_sim(&sch, args), {dir = dir_of(p)})
 	if len(msg) > 0 do cli_fail(EXIT_PROBLEMS, "no-model", msg)
 	fmt.print(text)
 }

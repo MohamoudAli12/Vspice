@@ -344,7 +344,7 @@ cli_check :: proc(path: string, args: []string) {
 	s, warn, err := load_schematic_file(path)
 	if len(err) > 0 do cli_fail(EXIT_FILE, "parse", err)
 	sim := cli_sim(&s, args)
-	nl := netlist_build(&s, sim, "check", dir_of(abs_path(path)))
+	nl := netlist_build(&s, sim, "check", {dir = dir_of(abs_path(path))})
 	errors := make([dynamic]string, context.temp_allocator)
 	warnings := make([dynamic]string, context.temp_allocator)
 	for e in nl.errors do append(&errors, e)
@@ -630,11 +630,11 @@ cli_export_pdf :: proc(path, out: string, args: []string) {
 	wave_init(&d.wave)
 	doc_waves_load(d, d.sch.waves)
 	if has_flag(args, "--last-results") {
-		run_load(&d.run, &d.sch, path, 0, sim)
+		run_load(&d.run, &d.sch, {path = path}, sim)
 		if d.run.state == .Failed do cli_fail(EXIT_PROBLEMS, "run", d.run.message)
 		run_results(d)
 	} else if !has_flag(args, "--no-run") {
-		run_start(&d.run, &d.sch, path, 0, sim)
+		run_start(&d.run, &d.sch, {path = path}, sim)
 		run_wait(&d.run)
 		if d.run.state == .Done do run_results(d)
 	}
@@ -809,7 +809,7 @@ cli_do :: proc(path: string, args: []string) {
 		if len(pos) < 2 do cli_usage("--do <file> file/export-netlist <out.cir>")
 		s := cli_load(path)
 		sim := cli_sim(&s, args)
-		nl := netlist_build(&s, sim, tcat("Vspice: ", base_name(path)), dir_of(abs_path(path)))
+		nl := netlist_build(&s, sim, tcat("Vspice: ", base_name(path)), {dir = dir_of(abs_path(path))})
 		if len(nl.errors) > 0 do cli_fail(EXIT_PROBLEMS, "netlist", "the netlist has errors", nl.errors[:])
 		if !write_text(pos[1], nl.text) do cli_fail(EXIT_FILE, "write", tcat("cannot write ", pos[1]))
 		em_begin(); em_map(); em_key("file"); em_str(pos[1]); em_key("warnings"); em_strs(nl.warnings[:]); em_map_end()
@@ -948,7 +948,7 @@ cli_netlist_or_run :: proc(path: string, netlist_only: bool, args: []string, loa
 	sim := cli_sim(&s, args)
 	if netlist_only {
 		// the netlist even when it has errors (they go to stderr, exit 1)
-		nl := netlist_build(&s, sim, tcat("Vspice: ", base_name(path)), dir_of(abs_path(path)))
+		nl := netlist_build(&s, sim, tcat("Vspice: ", base_name(path)), {dir = dir_of(abs_path(path))})
 		fmt.print(nl.text)
 		for x in nl.warnings do fmt.eprintln("warning:", x)
 		if len(nl.errors) > 0 do cli_fail(EXIT_PROBLEMS, "netlist", "the netlist has errors", nl.errors[:])
@@ -956,9 +956,9 @@ cli_netlist_or_run :: proc(path: string, netlist_only: bool, args: []string, loa
 	}
 	r: Run
 	if load {
-		run_load(&r, &s, path, 0, sim)
+		run_load(&r, &s, {path = path}, sim)
 	} else {
-		run_start(&r, &s, path, 0, sim)
+		run_start(&r, &s, {path = path}, sim)
 		run_wait(&r)
 	}
 	if r.state == .Failed {
@@ -1110,11 +1110,11 @@ cli_trace_stat :: proc(r: ^Run, s: ^Schematic, sim: ^Simulator_Def, expr: string
 	idx := 0
 	for &p, i in r.plots do if plot_kind(&p) != "op" && p.npoints > 1 {idx = i; break}
 	// a trace that only another analysis has (a noise vector, say) is read from that one
-	if len(plot_expr_error(expr, &r.plots[idx], s, sim)) > 0 {
+	if len(plot_expr_error(expr, &r.plots[idx], s, sim, r.base)) > 0 {
 		if k := plot_with_expr(r, expr, s, sim); k >= 0 do idx = k
 	}
 	st.plot = r.plots[idx].name
-	res := expr_eval(expr, &r.plots[idx], s, sim)
+	res := expr_eval(expr, &r.plots[idx], s, sim, r.base)
 	defer {
 		delete(res.re)
 		delete(res.im)

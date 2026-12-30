@@ -143,6 +143,8 @@ are tagged by year and month, with a letter for each release in the month
   finish without a long pause
 
 ### Fixed
+- `vspice --run --trace` of a net in a block whose file changed after the schematic was saved: it is
+  found from any folder, not only from the schematic's own
 - Repairing a model with an unclosed `{` or `'` lists it to check, instead of adding a `)` each time
 - Very small values, such as a charge of 0.1602 aC, are shown with all their digits
 - Powers, `log`, `exp` and `sqrt` in expressions give the same values on ngspice, Xyce and VACASK, of

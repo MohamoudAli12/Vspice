@@ -3680,6 +3680,11 @@ check "block: no problems" "$bin" --check "$b/top.edn" ':ok true'
 if grep -qF "$b" "$b/top.edn"; then fail "block: no path of this computer in the file"; else
 	pass "block: no path of this computer in the file"; fi
 cp "$b/top.edn" "$work/alone/top.edn"
+# a block changed after the schematic above was saved, on another computer: its results are asked of
+# the file, as its netlist is, not of the older copy
+mkdir -p "$work/changed"
+cp "$b/rcb.edn" "$b/pair.edn" "$b/top.edn" "$work/changed/"
+sed -i.bak 's/:flags \[/:flags [{:name "newer" :at [96 16]} /' "$work/changed/rcb.edn"
 # names that are the same inside and outside: the parameters rf and k, a label like a node Vspice adds
 # (x1_in, r1_a), a net called temp
 cat >"$b/names.edn" <<'EOS'
@@ -3722,6 +3727,9 @@ for sim in ngspice:ngspice xyce:Xyce vacask:vacask; do
 	# another computer: only the copies
 	out=$(VSPICE_CONFIG_DIR="$work/cfg-alone" "$bin" --text --run "$work/alone/top.edn" --sim "$s" 2>&1)
 	check_text "$s block: from the copies" "measure vq = 73" "$out"
+	out=$(cd / && VSPICE_CONFIG_DIR="$work/cfg-alone" "$bin" --run "$work/changed/top.edn" --sim "$s" \
+		--trace "V(x1.x2.newer)" 2>&1)
+	check_text "$s block: changed since, a net inside" ':expr "V(x1.x2.newer)" :plot' "$out"
 done
 quiet "$bin" --add "$b/clash.edn" names 1 --at 400,400
 quiet "$bin" --add "$b/clash.edn" label a --to 1.in

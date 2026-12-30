@@ -74,6 +74,7 @@ Run :: struct {
 	stem:       string, // the run's files are named after (run_dir_for)
 	sch:        ^Schematic, // a .step run: the circuit it was started with, and its file
 	doc_path:   string,
+	base:       Sch_Base, // the circuit's: its blocks are found for its results as for its netlist
 	dc_outers:  []Dc_Outer, // of each .dc, its second source
 	steps:      [dynamic]Run_Step, // one per simulator process
 	jobs:       int, // how many steps run at a time
@@ -89,6 +90,20 @@ Run :: struct {
 	// written (run_watch)
 	watched:    bool,
 }
+
+// A circuit to run: its file ("": not saved, and id tells it from the others), and how the schematics
+// open in the editor are found (Sch_Base.open).
+Run_Source :: struct {
+	path: string,
+	id:   int,
+	open: proc(path: string) -> ^Schematic,
+}
+
+run_base :: proc(src: Run_Source) -> Sch_Base {
+	return {dir_of(abs_path(src.path)) if len(src.path) > 0 else "", src.open}
+}
+
+doc_source :: proc(d: ^Doc) -> Run_Source {return {d.path, d.id, schematic_open_in_tab}}
 
 run_free :: proc(r: ^Run) {
 	raw_drop(r.plots[:])
@@ -117,7 +132,7 @@ run_free :: proc(r: ^Run) {
 	delete(r.errs)
 	delete(r.noise_currents)
 	dc_outers_free(r.dc_outers)
-	delete(r.stem); delete(r.doc_path)
+	delete(r.stem); delete(r.doc_path); delete(r.base.dir)
 	if r.sch != nil {
 		sch_free(r.sch)
 		free(r.sch)
@@ -148,13 +163,13 @@ run_dir_for :: proc(doc_path: string, doc_id: int, dialect: Dialect) -> (dir, st
 // The netlist of the schematic as its run builds it (stem: run_dir_for's); label: a .fra
 // point's, after the title.
 run_netlist :: proc(
-	sch: ^Schematic, doc_path, stem: string, sim: ^Simulator_Def, label := "", fra_point := 0, draw := Random_Run{},
-	temp := "",
+	sch: ^Schematic, src: Run_Source, stem: string, sim: ^Simulator_Def, label := "", fra_point := 0,
+	draw := Random_Run{}, temp := "",
 ) -> Netlist {
-	title := tcat("Vspice: ", base_name(doc_path if len(doc_path) > 0 else stem))
+	title := tcat("Vspice: ", base_name(src.path if len(src.path) > 0 else stem))
 	if len(label) > 0 do title = tcat(title, " ", label)
 	return netlist_build(
-		sch, sim, title, dir_of(abs_path(doc_path)) if len(doc_path) > 0 else "", fra_point, draw, temp,
+		sch, sim, title, run_base(src), fra_point, draw, temp,
 	)
 }
 
@@ -168,12 +183,12 @@ run_wait :: proc(r: ^Run) {
 
 // Whether a finished run's results are of the schematic as it is now: false when the circuit
 // was changed after it. A Monte Carlo's netlist differs at each build: taken as current.
-run_current :: proc(r: ^Run, sch: ^Schematic, doc_path: string, doc_id: int) -> bool {
+run_current :: proc(r: ^Run, sch: ^Schematic, src: Run_Source) -> bool {
 	if r.state != .Done || r.random do return true
 	sim := simulator_def(r.sim_id)
 	if sim == nil do return true
-	_, stem := run_dir_for(doc_path, doc_id, sim.dialect)
-	return same_generated(run_netlist(sch, doc_path, stem, sim).text, r.net_text)
+	_, stem := run_dir_for(src.path, src.id, sim.dialect)
+	return same_generated(run_netlist(sch, src, stem, sim).text, r.net_text)
 }
 
 // The simulator's version as it says it ("ngspice-47", "XyceNF Release 7.10.0", "vacask
@@ -229,8 +244,8 @@ sim_env :: proc(r: ^Run) -> []string {
 }
 
 // Writes the netlist(s) and starts the simulator. The result is filled into r.
-run_start :: proc(r: ^Run, sch: ^Schematic, doc_path: string, doc_id: int, sim: ^Simulator_Def) {
-	if _, ok := run_setup(r, sch, doc_path, doc_id, sim, true); !ok do return
+run_start :: proc(r: ^Run, sch: ^Schematic, src: Run_Source, sim: ^Simulator_Def) {
+	if _, ok := run_setup(r, sch, src, sim, true); !ok do return
 	// several at a time, unless the simulator writes its raw files by analysis name into the
 	// run folder (VACASK: tran1.raw …), where two runs would overwrite each other's
 	r.jobs = 1 if r.raw_files == .Per_Analysis else clamp(os.get_processor_core_count(), 1, 16)
@@ -243,8 +258,8 @@ run_start :: proc(r: ^Run, sch: ^Schematic, doc_path: string, doc_id: int, sim: 
 // it (a long simulation): r as that run would be when it finished. Its steps are the netlist's
 // now (a .step's values, a .fra's frequencies). stale: the warning (also in r.warnings) when that
 // run's netlist was not the one the schematic gives now (the circuit or the simulator changed since).
-run_load :: proc(r: ^Run, sch: ^Schematic, doc_path: string, doc_id: int, sim: ^Simulator_Def) -> (stale: string) {
-	changed, ok := run_setup(r, sch, doc_path, doc_id, sim, false)
+run_load :: proc(r: ^Run, sch: ^Schematic, src: Run_Source, sim: ^Simulator_Def) -> (stale: string) {
+	changed, ok := run_setup(r, sch, src, sim, false)
 	if !ok do return
 	// the run's time: its first raw file's (a simulator writing a raw file per analysis: the folder's)
 	files := make([dynamic]string, context.temp_allocator)
@@ -286,8 +301,8 @@ run_load :: proc(r: ^Run, sch: ^Schematic, doc_path: string, doc_id: int, sim: ^
 // A run going in another process (the schematic of a waveform window): r follows its files as
 // they are written (run_live), as the schematic's own window does; its end comes from that
 // process (run_load then). False when its netlist has errors.
-run_watch :: proc(r: ^Run, sch: ^Schematic, doc_path: string, doc_id: int, sim: ^Simulator_Def) -> bool {
-	if _, ok := run_setup(r, sch, doc_path, doc_id, sim, false); !ok do return false
+run_watch :: proc(r: ^Run, sch: ^Schematic, src: Run_Source, sim: ^Simulator_Def) -> bool {
+	if _, ok := run_setup(r, sch, src, sim, false); !ok do return false
 	r.state = .Running
 	r.watched = true
 	r.started = time.tick_now()
@@ -299,18 +314,20 @@ run_watch :: proc(r: ^Run, sch: ^Schematic, doc_path: string, doc_id: int, sim: 
 // wrote). ok false when the netlist has errors (r.state .Failed); stale: a file differs.
 @(private = "file")
 run_setup :: proc(
-	r: ^Run, sch: ^Schematic, doc_path: string, doc_id: int, sim: ^Simulator_Def, write: bool,
+	r: ^Run, sch: ^Schematic, src: Run_Source, sim: ^Simulator_Def, write: bool,
 ) -> (stale, ok: bool) {
 	run_free(r)
 	r.sim_id = strings.clone(sim.id)
 	r.sim_name = strings.clone(sim.name)
 	r.dialect, r.raw_files = sim.dialect, sim.raw
-	dir, stem := run_dir_for(doc_path, doc_id, sim.dialect)
+	dir, stem := run_dir_for(src.path, src.id, sim.dialect)
 	r.dir, r.stem = strings.clone(dir), strings.clone(stem)
+	r.base = run_base(src)
+	r.base.dir = strings.clone(r.base.dir)
 	if write do os.make_directory_all(dir)
 	ext := "sim" if sim.dialect == .Vacask else "net"
 
-	nl := run_netlist(sch, doc_path, stem, sim)
+	nl := run_netlist(sch, src, stem, sim)
 	r.net_text = strings.clone(nl.text)
 	r.random = nl.random
 	r.noise_currents = slice.clone(noise_inputs_current(sch, sim))
@@ -357,7 +374,7 @@ run_setup :: proc(
 	if write && len(nl.steps) > 0 {
 		// the circuit as it is now: it may be edited while the steps run
 		r.sch = new_clone(sch_copy_full(sch))
-		r.doc_path = strings.clone(doc_path)
+		r.doc_path = strings.clone(src.path)
 	}
 	for k in 0 ..< n {
 		text := nl.text
@@ -368,12 +385,12 @@ run_setup :: proc(
 			label = nl.steps[k].label
 			// written when the step starts (run_launch): a run of many steps does not hold up the window
 			if write do value = step_value_clone(nl.steps[k])
-			else do text = run_step_netlist(r, nl.steps[k], k, sch, doc_path, sim)
+			else do text = run_step_netlist(r, nl.steps[k], k, sch, src, sim)
 			step_stem = tcat(stem, ".", set, itoa(k + 1))
 		} else if nl.fra.on {
 			label = fra_label(nl.fra.freqs[k])
 			if k > 0 {
-				nk := run_netlist(sch, doc_path, stem, sim, label, fra_point = k)
+				nk := run_netlist(sch, src, stem, sim, label, fra_point = k)
 				text = nk.text
 			}
 			step_stem = tcat(stem, ".", set, itoa(k + 1))
@@ -412,12 +429,12 @@ run_setup :: proc(
 // functions: each run its own numbers, from its value; a temperature step: at its temperature.
 @(private = "file")
 run_step_netlist :: proc(
-	r: ^Run, st: Step_Value, k: int, sch: ^Schematic, doc_path: string, sim: ^Simulator_Def,
+	r: ^Run, st: Step_Value, k: int, sch: ^Schematic, src: Run_Source, sim: ^Simulator_Def,
 ) -> string {
 	text := r.net_text
 	if r.random || len(st.temp) > 0 {
 		draw := step_draw(st, k) if r.random else Random_Run{}
-		text = run_netlist(sch, doc_path, r.stem, sim, draw = draw, temp = st.temp).text
+		text = run_netlist(sch, src, r.stem, sim, draw = draw, temp = st.temp).text
 	}
 	if len(st.temp) > 0 do return text
 	return step_netlist(text, st.assign, r.dialect == .Vacask)
@@ -508,7 +525,8 @@ run_launch :: proc(r: ^Run, k: int) {
 	os.remove(st.log_path)
 	if v, is := st.value.?; is {
 		sim := simulator_def(r.sim_id)
-		if sim == nil || !write_text(st.netlist, run_step_netlist(r, v, k, r.sch, r.doc_path, sim)) {
+		src := Run_Source{path = r.doc_path, open = r.base.open}
+		if sim == nil || !write_text(st.netlist, run_step_netlist(r, v, k, r.sch, src, sim)) {
 			run_kill_all(r)
 			r.state = .Failed
 			set_str(

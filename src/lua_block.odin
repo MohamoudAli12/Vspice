@@ -539,7 +539,7 @@ lua_use :: proc(e: ^Lib_Entry, value: string, vacask: bool, nl: ^Netlist) -> (mo
 		)
 	}
 	entry_load(e)
-	ch := lua_check(e.text, lua_file_name(e), nl.base_dir, nl.lua_files)
+	ch := lua_check(e.text, lua_file_name(e), nl.base.dir, nl.lua_files)
 	if len(ch.err) > 0 do return "", "", "", ch.err
 	file, ferr := lua_script_file(e)
 	if len(ferr) > 0 do return "", "", "", ferr
@@ -549,7 +549,7 @@ lua_use :: proc(e: ^Lib_Entry, value: string, vacask: bool, nl: ^Netlist) -> (mo
 		&b, "file=\"%s\" inputs=%s", file,
 		vacask_num(f64(len(ch.inputs)), real = true) if vacask else itoa(len(ch.inputs)),
 	)
-	if len(nl.base_dir) > 0 do fmt.sbprintf(&b, " dir=\"%s\"", hex_text(abs_path(nl.base_dir)))
+	if len(nl.base.dir) > 0 do fmt.sbprintf(&b, " dir=\"%s\"", hex_text(abs_path(nl.base.dir)))
 	fmt.sbprintf(&b, " lib=\"%s\"", hex_text(abs_path(user_models_dir())))
 	if len(nl.lua_files) > 0 do fmt.sbprintf(&b, " emb=\"%s\"", hex_text(nl.lua_files))
 	f := strings.fields(value, context.temp_allocator)

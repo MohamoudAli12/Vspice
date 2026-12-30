@@ -80,12 +80,12 @@ raw_values_read_when_needed :: proc(t: ^testing.T) {
 	for v in p.vecs do testing.expect(t, v.pending && v.re == nil, "a vector's values were read with the headers")
 	// the vectors of the traces, and the sweep, in one pass; the others stay unread
 	ng := C.simulator_def("ngspice")
-	testing.expect(t, C.plot_load_for(p, []string{"V(out)*2"}, nil, ng))
+	testing.expect(t, C.plot_load_for(p, []string{"V(out)*2"}, nil, ng, {}))
 	testing.expect(t, !p.vecs[0].pending && !p.vecs[1].pending, "the sweep and v(out) are not read")
 	testing.expect(t, p.vecs[2].pending && p.vecs[3].pending, "vectors no trace uses were read")
 	testing.expect_value(t, p.vecs[1].re[3], 30)
 	// an expression reads what it needs itself
-	r := C.expr_eval("V(out)*I(V1)", p, nil, ng)
+	r := C.expr_eval("V(out)*I(V1)", p, nil, ng, {})
 	testing.expect_value(t, r.err, "")
 	testing.expect_value(t, r.re[2], -40)
 	testing.expect(t, !p.vecs[2].pending && p.vecs[3].pending, "i(v1) is not read, or v(in) is")
@@ -94,7 +94,7 @@ raw_values_read_when_needed :: proc(t: ^testing.T) {
 	testing.expect(t, C.plot_load_all(op))
 	testing.expect_value(t, op.vecs[0].re[0], 7)
 	// a .plot check needs the names only
-	testing.expect_value(t, C.plot_expr_error("V(in)", p, nil, ng), "")
+	testing.expect_value(t, C.plot_expr_error("V(in)", p, nil, ng, {}), "")
 	testing.expect(t, p.vecs[3].pending, "checking a .plot read the values")
 	testing.expect_value(t, len(C.raw_notes_take()), 0)
 }
@@ -108,7 +108,7 @@ raw_memory_check :: proc(t: ^testing.T) {
 	os.set_env("VSPICE_FREE_MEMORY", "40")
 	plots := read_fresh(t, raw_binary())
 	p := &plots[0]
-	testing.expect(t, !C.plot_load_for(p, []string{"V(out)"}, nil, ng), "64 bytes were read with 40 free")
+	testing.expect(t, !C.plot_load_for(p, []string{"V(out)"}, nil, ng, {}), "64 bytes were read with 40 free")
 	testing.expect(t, p.vecs[1].re == nil, "values were read with too little memory")
 	notes := C.raw_notes_take()
 	testing.expect_value(t, len(notes), 1)
@@ -122,14 +122,14 @@ raw_memory_check :: proc(t: ^testing.T) {
 		)
 	}
 	// the trace says why, and the refusal is not repeated
-	r := C.expr_eval("V(out)", p, nil, ng)
+	r := C.expr_eval("V(out)", p, nil, ng, {})
 	testing.expect(t, strings.has_prefix(r.err, "Not loaded:"), r.err)
 	testing.expect_value(t, len(C.raw_notes_take()), 0)
 	// more than half of the free memory: read, with a warning
 	os.set_env("VSPICE_FREE_MEMORY", "100")
 	plots = read_fresh(t, raw_binary())
 	p = &plots[0]
-	testing.expect(t, C.plot_load_for(p, []string{"V(out)"}, nil, ng))
+	testing.expect(t, C.plot_load_for(p, []string{"V(out)"}, nil, ng, {}))
 	testing.expect_value(t, p.vecs[1].re[2], 20)
 	notes = C.raw_notes_take()
 	testing.expect_value(t, len(notes), 1)
@@ -241,27 +241,27 @@ raw_background_read :: proc(t: ^testing.T) {
 	ng := C.simulator_def("ngspice")
 	plots := read_fresh(t, raw_binary())
 	p := &plots[0]
-	testing.expect(t, !C.plot_load_for(p, []string{"V(out)"}, nil, ng), "read straight away")
+	testing.expect(t, !C.plot_load_for(p, []string{"V(out)"}, nil, ng, {}), "read straight away")
 	testing.expect(t, p.vecs[1].loading && p.vecs[1].re == nil && C.raw_busy(), "not queued")
-	r := C.expr_eval("V(out)", p, nil, ng)
+	r := C.expr_eval("V(out)", p, nil, ng, {})
 	testing.expect_value(t, r.err, C.RAW_LOADING)
 	// asked again while it waits: not queued twice
-	testing.expect(t, !C.plot_load_for(p, []string{"V(out)"}, nil, ng))
+	testing.expect(t, !C.plot_load_for(p, []string{"V(out)"}, nil, ng, {}))
 	testing.expect(t, raw_wait(), "the reading did not end")
 	testing.expect(t, !p.vecs[1].pending && !p.vecs[1].loading && p.vecs[2].pending, "v(out) not read, or i(v1) read")
 	testing.expect_value(t, p.vecs[1].re[3], 30)
 	testing.expect_value(t, p.load_err, "")
-	r = C.expr_eval("V(out)", p, nil, ng)
+	r = C.expr_eval("V(out)", p, nil, ng, {})
 	testing.expect_value(t, r.err, "")
 	// the plot's others asked for while some are read (a second trace): "loading …" until theirs is done
 	plots = read_fresh(t, raw_binary())
 	p = &plots[0]
-	testing.expect(t, !C.plot_load_for(p, []string{"V(out)"}, nil, ng))
+	testing.expect(t, !C.plot_load_for(p, []string{"V(out)"}, nil, ng, {}))
 	C.raw_poll() // starts it
-	testing.expect(t, !C.plot_load_for(p, []string{"I(V1)"}, nil, ng))
+	testing.expect(t, !C.plot_load_for(p, []string{"I(V1)"}, nil, ng, {}))
 	for p.vecs[1].pending do C.raw_poll()
 	if p.vecs[2].pending && p.vecs[2].re == nil {
-		r = C.expr_eval("I(V1)", p, nil, ng)
+		r = C.expr_eval("I(V1)", p, nil, ng, {})
 		testing.expect_value(t, r.err, C.RAW_LOADING)
 	}
 	testing.expect(t, raw_wait(), "the second reading did not end")
@@ -269,11 +269,11 @@ raw_background_read :: proc(t: ^testing.T) {
 	plots = read_fresh(t, raw_binary())
 	p = &plots[0]
 	// a run freed while its vectors wait: no longer waited for
-	testing.expect(t, !C.plot_load_for(p, []string{"I(V1)"}, nil, ng))
+	testing.expect(t, !C.plot_load_for(p, []string{"I(V1)"}, nil, ng, {}))
 	C.raw_drop(plots[:])
 	testing.expect(t, !C.raw_busy(), "a freed plot's vectors still wait")
 	// stopped: not read, and not asked for again
-	testing.expect(t, !C.plot_load_for(p, []string{"V(in)"}, nil, ng))
+	testing.expect(t, !C.plot_load_for(p, []string{"V(in)"}, nil, ng, {}))
 	C.raw_poll() // starts it
 	C.raw_stop()
 	raw_wait()
@@ -283,7 +283,7 @@ raw_background_read :: proc(t: ^testing.T) {
 	// stopped while it waits in the queue: not read
 	plots = read_fresh(t, raw_binary())
 	p = &plots[0]
-	testing.expect(t, !C.plot_load_for(p, []string{"I(V1)"}, nil, ng))
+	testing.expect(t, !C.plot_load_for(p, []string{"I(V1)"}, nil, ng, {}))
 	C.raw_stop()
 	testing.expect(
 		t, !C.raw_busy() && p.vecs[2].refused && p.vecs[2].re == nil, "a queued vector was read after the stop",
@@ -326,11 +326,11 @@ raw_growing_file :: proc(t: ^testing.T) {
 	C.plot_live_start(p)
 	ng := C.simulator_def("ngspice")
 	// asked for: read with the next growth, not from the file now
-	testing.expect(t, !C.plot_load_for(p, []string{"V(out)"}, nil, ng))
-	testing.expect_value(t, C.expr_eval("V(out)", p, nil, ng).err, C.RAW_LOADING)
+	testing.expect(t, !C.plot_load_for(p, []string{"V(out)"}, nil, ng, {}))
+	testing.expect_value(t, C.expr_eval("V(out)", p, nil, ng, {}).err, C.RAW_LOADING)
 	testing.expect(t, C.plot_grow(p, 1 << 20))
 	testing.expect_value(t, C.plot_points(p), 2)
-	testing.expect_value(t, C.expr_eval("V(out)", p, nil, ng).re[1], 10)
+	testing.expect_value(t, C.expr_eval("V(out)", p, nil, ng, {}).re[1], 10)
 	testing.expect(t, p.vecs[2].re == nil, "i(v1) was read")
 	// two more rows: one a time with a budget of one row
 	write(t, strings.concatenate({writing, full[len(header):]}, context.temp_allocator))
@@ -357,13 +357,13 @@ raw_growing_file :: proc(t: ^testing.T) {
 	q := &stopped[0]
 	defer C.plot_free(q)
 	C.plot_live_start(q)
-	C.plot_load_for(q, []string{"V(out)"}, nil, ng)
+	C.plot_load_for(q, []string{"V(out)"}, nil, ng, {})
 	C.plot_live_end(q)
 	testing.expect(
 		t, q.live == nil && q.npoints == 2 && !q.vecs[1].pending && q.vecs[1].re[1] == 10,
 		"the values read are not kept",
 	)
-	r := C.expr_eval("I(V1)", q, nil, ng)
+	r := C.expr_eval("I(V1)", q, nil, ng, {})
 	testing.expect_value(t, r.err, "")
 	if len(r.re) == 2 do testing.expect_value(t, r.re[1], -1)
 	testing.expect_value(t, len(C.raw_notes_take()), 0)
@@ -391,7 +391,7 @@ transformer_out_of_phase :: proc(t: ^testing.T) {
 	p := &plots[0]
 	defer C.plot_free(p)
 	for e in ([?]struct {x: string, want: f64}{{"IP1(T1)", 2}, {"IP2(T1)", -2}, {"IS1(T1)", 1}, {"IS2(T1)", -1}}) {
-		r := C.expr_eval(e.x, p, &s, ng)
+		r := C.expr_eval(e.x, p, &s, ng, {})
 		testing.expectf(
 			t, r.err == "" && len(r.re) == 1 && r.re[0] == e.want, "%s: %v %s, want %v", e.x, r.re, r.err, e.want,
 		)
@@ -433,7 +433,7 @@ transformer_pin_currents :: proc(t: ^testing.T) {
 		for e in ([?]struct {x: string, want: f64}{
 			{"I(T1)", 2}, {"IP1(T1)", 2}, {"IP2(T1)", -2}, {"IS1(T1)", -1}, {"IS2(T1)", 1},
 		}) {
-			r := C.expr_eval(e.x, p, &s, sim)
+			r := C.expr_eval(e.x, p, &s, sim, {})
 			testing.expectf(
 				t, r.err == "" && len(r.re) == 1 && r.re[0] == e.want, "%s %s: %v %s, want %v", c.sim, e.x, r.re, r.err,
 				e.want,

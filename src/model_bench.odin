@@ -53,7 +53,7 @@ bench_run :: proc(sim: ^Simulator_Def, dir, lib: string, lines: []string, exprs:
 	defer sch_free(&s)
 	run: Run
 	defer run_free(&run)
-	run_start(&run, &s, path_join(dir, "bench.edn"), 0, sim)
+	run_start(&run, &s, {path = path_join(dir, "bench.edn")}, sim)
 	run_wait(&run)
 	out: Bench_Out
 	if run.state == .Failed {
@@ -78,7 +78,7 @@ bench_run :: proc(sim: ^Simulator_Def, dir, lib: string, lines: []string, exprs:
 	out.ys = make([][]f64, len(exprs), context.temp_allocator)
 	out.ims = make([][]f64, len(exprs), context.temp_allocator)
 	for e, i in exprs {
-		res := expr_eval(e, p, &s, sim)
+		res := expr_eval(e, p, &s, sim, run.base)
 		defer {delete(res.re); delete(res.im); delete(res.unit); delete(res.err)}
 		if len(res.err) > 0 {
 			out.err = tcat(e, ": ", res.err)

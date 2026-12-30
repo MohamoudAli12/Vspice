@@ -286,7 +286,7 @@ symed_open :: proc(src: ^Symbol, d: ^Doc = nil, ci := -1, entry: ^Lib_Entry = ni
 	if d != nil && ci >= 0 && ci < len(d.sch.comps) {
 		symed_opened_from(d, ci)
 		comp = &d.sch.comps[ci]
-		e = comp_entry(comp, sch_models(&d.sch, doc_sim(d), dir_of(d.path)))
+		e = comp_entry(comp, sch_models(&d.sch, doc_sim(d), editor_base(d.path)))
 	}
 	// a subcircuit, or a Lua block (its ports are its inputs, then its outputs)
 	with_ports :: proc(e: ^Lib_Entry) -> bool {return e != nil && (e.subckt || entry_is_lua(e))}

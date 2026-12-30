@@ -668,7 +668,7 @@ viewer_message :: proc(name, payload: string) {
 		if name == "running" {
 			// its results drawn as the simulator writes them, as in the schematic's window
 			sim := doc_sim(d)
-			if sim != nil && run_watch(&d.run, &d.sch, d.path, viewer.id, sim) {
+			if sim != nil && run_watch(&d.run, &d.sch, {d.path, viewer.id, schematic_open_in_tab}, sim) {
 				status(tcat("running ", sim.name, " …"))
 				// (popped out while it runs: its results so far are shown already)
 				d.run.live_shown = edn_bool(v, "live")
@@ -704,7 +704,7 @@ viewer_load_run :: proc(d: ^Doc) {
 	sim := doc_sim(d)
 	if sim == nil do return
 	live := d.run.live_shown // drawn while it ran: the traces and zoom stay
-	stale := run_load(&d.run, &d.sch, d.path, viewer.id, sim)
+	stale := run_load(&d.run, &d.sch, {d.path, viewer.id, schematic_open_in_tab}, sim)
 	d.run.live_shown = live
 	if d.run.state != .Done {
 		status(one_line(d.run.message), true)

@@ -497,8 +497,10 @@ meas_interval :: proc(x: []f64, at: f64) -> (i: int, on: f64, ok: bool) {
 
 // The point where a measurement's WHEN expression crosses its value (the crossing m.n of
 // m.edge, after TD, between FROM and TO); or why there is none.
-meas_when_at :: proc(m: ^Meas, p: ^Plot, sch: ^Schematic, sim: ^Simulator_Def) -> (at: f64, err: string) {
-	x, y, unit, _, e := meas_eval(m.cond, p, sch, sim)
+meas_when_at :: proc(
+	m: ^Meas, p: ^Plot, sch: ^Schematic, sim: ^Simulator_Def, base: Sch_Base,
+) -> (at: f64, err: string) {
+	x, y, unit, _, e := meas_eval(m.cond, p, sch, sim, base)
 	if len(e) > 0 do return 0, e
 	wx, wy := meas_window(x, y, m)
 	if len(wx) < 2 do return 0, "no points between FROM and TO"
@@ -585,12 +587,12 @@ meas_window :: proc(x, y: []f64, m: ^Meas) -> (wx, wy: []f64) {
 // An expression over a plot as real numbers (meas_values), with the plot's scale (time,
 // frequency, sweep) and both units; or why it cannot be.
 meas_eval :: proc(
-	expr: string, p: ^Plot, sch: ^Schematic, sim: ^Simulator_Def,
+	expr: string, p: ^Plot, sch: ^Schematic, sim: ^Simulator_Def, base: Sch_Base,
 ) -> (x, y: []f64, unit, xunit, err: string) {
 	if len(p.vecs) == 0 || p.npoints < 2 do return nil, nil, "", "", "the analysis has too few points"
 	x = plot_scale(p)
 	xunit = p.vecs[0].unit
-	res := expr_eval(expr, p, sch, sim)
+	res := expr_eval(expr, p, sch, sim, base)
 	defer {
 		delete(res.re)
 		delete(res.im)
@@ -621,11 +623,11 @@ FOUR_NO_SIGNAL :: 1e-9
 // The harmonics of a .four output over the last periods of a transient plot (Meas.nperiods
 // of them), and the line saying its THD; or why they cannot be had.
 four_on_plot :: proc(
-	m: ^Meas, p: ^Plot, sch: ^Schematic, sim: ^Simulator_Def,
+	m: ^Meas, p: ^Plot, sch: ^Schematic, sim: ^Simulator_Def, base: Sch_Base,
 ) -> (h: []Harmonic, line, err, unit: string) {
 	x, y: []f64
 	xunit: string
-	x, y, unit, xunit, err = meas_eval(m.expr, p, sch, sim)
+	x, y, unit, xunit, err = meas_eval(m.expr, p, sch, sim, base)
 	if len(err) > 0 do return
 	t0, t1 := x[0], x[len(x) - 1]
 	span := t1 - t0
@@ -663,15 +665,15 @@ four_on_plot :: proc(
 // The result of one measurement over one plot: its line, or the reason it cannot be made.
 // value and unit: the result as a number (the statistics of a Monte Carlo run).
 meas_on_plot :: proc(
-	m: ^Meas, p: ^Plot, sch: ^Schematic, sim: ^Simulator_Def,
+	m: ^Meas, p: ^Plot, sch: ^Schematic, sim: ^Simulator_Def, base: Sch_Base,
 ) -> (line, err: string, value: f64, unit: string) {
 	if m.op == "FOUR" {
-		h, l, e, _ := four_on_plot(m, p, sch, sim)
+		h, l, e, _ := four_on_plot(m, p, sch, sim, base)
 		return l, e, harmonic_thd(h) * 100, "%"
 	}
 	x, y: []f64
 	xunit: string
-	x, y, unit, xunit, err = meas_eval(m.expr, p, sch, sim)
+	x, y, unit, xunit, err = meas_eval(m.expr, p, sch, sim, base)
 	if len(err) > 0 do return "", err, 0, ""
 	wx, wy := meas_window(x, y, m)
 	switch m.op {
@@ -714,14 +716,14 @@ meas_on_plot :: proc(
 		if !ok do return "", "fewer than 2 cycles to measure", 0, ""
 		return fmt.tprintf("%s = %s (%d cycles)", m.name, fmt_eng(f, "Hz"), cycles), "", f, "Hz"
 	case "WHEN":
-		at, e := meas_when_at(m, p, sch, sim)
+		at, e := meas_when_at(m, p, sch, sim, base)
 		if len(e) > 0 do return "", e, 0, ""
 		return fmt.tprintf("%s = %s", m.name, fmt_eng(at, xunit)), "", at, xunit
 	case "FIND", "DERIV":
 		at := m.at
 		if len(m.cond) > 0 {
 			e: string
-			if at, e = meas_when_at(m, p, sch, sim); len(e) > 0 do return "", e, 0, ""
+			if at, e = meas_when_at(m, p, sch, sim, base); len(e) > 0 do return "", e, 0, ""
 		}
 		v, ok := meas_at(x, y, at)
 		if m.op == "DERIV" do v, ok = meas_slope(x, y, at)
@@ -729,7 +731,7 @@ meas_on_plot :: proc(
 		if m.op == "DERIV" do unit = unit_div(unit, xunit)
 		return fmt.tprintf("%s = %s at %s", m.name, fmt_eng(v, unit), fmt_eng(at, xunit)), "", v, unit
 	case "TRIG":
-		tres := expr_eval(m.targ, p, sch, sim)
+		tres := expr_eval(m.targ, p, sch, sim, base)
 		defer {
 			delete(tres.re)
 			delete(tres.im)
@@ -772,7 +774,7 @@ meas_load :: proc(r: ^Run, sch: ^Schematic, sim: ^Simulator_Def) -> bool {
 			if len(it.err) > 0 || plot_kind(&p) != it.m.analysis do continue
 			append(&exprs, ..meas_exprs(&it.m))
 		}
-		if len(exprs) > 0 && !plot_load_for(&p, exprs[:], sch, sim) do all = false
+		if len(exprs) > 0 && !plot_load_for(&p, exprs[:], sch, sim, r.base) do all = false
 	}
 	return all
 }
@@ -780,13 +782,13 @@ meas_load :: proc(r: ^Run, sch: ^Schematic, sim: ^Simulator_Def) -> bool {
 // A PARAM measurement: its expression of the results measured before it on the same plot (vars,
 // a vector of one point each).
 meas_param :: proc(
-	m: ^Meas, vars: []Vec, sch: ^Schematic, sim: ^Simulator_Def,
+	m: ^Meas, vars: []Vec, sch: ^Schematic, sim: ^Simulator_Def, base: Sch_Base,
 ) -> (line, err: string, value: f64, unit: string) {
 	pp := Plot{name = "Measurements", npoints = 1, vecs = make([dynamic]Vec, context.temp_allocator)}
 	zero := make([]f64, 1, context.temp_allocator)
 	append(&pp.vecs, Vec{name = "index", re = zero})
 	append(&pp.vecs, ..vars)
-	res := expr_eval(m.expr, &pp, sch, sim)
+	res := expr_eval(m.expr, &pp, sch, sim, base)
 	defer {
 		delete(res.re)
 		delete(res.im)
@@ -822,10 +824,10 @@ meas_run :: proc(r: ^Run, sch: ^Schematic, sim: ^Simulator_Def) {
 			vars := known[pi] // (a copy: the map is changed below)
 			switch m.op {
 			case "FOUR":
-				h, res, msg, unit = four_on_plot(m, &p, sch, sim)
+				h, res, msg, unit = four_on_plot(m, &p, sch, sim, r.base)
 				value = harmonic_thd(h) * 100
-			case "PARAM": res, msg, value, unit = meas_param(m, vars[:], sch, sim)
-			case: res, msg, value, unit = meas_on_plot(m, &p, sch, sim)
+			case "PARAM": res, msg, value, unit = meas_param(m, vars[:], sch, sim, r.base)
+			case: res, msg, value, unit = meas_on_plot(m, &p, sch, sim, r.base)
 			}
 			if len(msg) > 0 {
 				append(&r.warnings, strings.clone(fmt.tprintf("%s: %s", it.label, msg)))

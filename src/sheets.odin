@@ -33,7 +33,7 @@ Sheet :: struct {
 	path:     string, // its file; for the copy saved in the schematic that uses it, the name in it
 	copy:     bool, // that copy: the file is not here
 	sch:      ^Schematic,
-	base_dir: string, // the folder its relative paths are from
+	base:     Sch_Base, // for the paths in it
 }
 
 // A block to write into the netlist (Netlist.sheet_uses).
@@ -44,6 +44,23 @@ Sheet_Use :: struct {
 }
 
 // ---- finding and reading
+
+// Where the schematics and files that a schematic names are looked for: said by who asks for a netlist
+// or a result, so that neither depends on what else the program has open.
+Sch_Base :: struct {
+	dir:  string, // the folder its relative paths are from
+	// the schematic of a file as it is in the editor, changes not saved in it too; nil: not open
+	// (no proc: files alone, as from the command line)
+	open: proc(path: string) -> ^Schematic,
+}
+
+// That of a schematic in the editor, in the file path: a block open in a tab is as it is there.
+editor_base :: proc(path: string) -> Sch_Base {return {dir_of(path), schematic_open_in_tab}}
+
+schematic_open_in_tab :: proc(path: string) -> ^Schematic {
+	for d in app.docs do if d.path == path do return &d.sch
+	return nil
+}
 
 @(private = "file")
 Sheet_Cached :: struct {
@@ -114,15 +131,13 @@ sheet_ref_saved :: proc(ref, base_dir: string) -> string {
 @(private = "file")
 sheet_copy_is :: proc(e: Embedded_Model, ref: string) -> bool {return base_name(e.name) == base_name(ref)}
 
-// The schematic a symbol's :schematic path names, for a part in s (in base_dir): open in a tab,
-// as it is there; else its file; else the copy saved in s.
-sheet_find :: proc(s: ^Schematic, ref, base_dir: string) -> (sh: Sheet, err: string) {
-	if p := sheet_file(ref, base_dir); len(p) > 0 {
-		sh = {path = p, base_dir = dir_of(p)}
-		for d in app.docs do if d.path == p {
-			sh.sch = &d.sch
-			return sh, ""
-		}
+// The schematic a symbol's :schematic path names, for a part in s (its paths from base): open in
+// the editor, as it is there; else its file; else the copy saved in s.
+sheet_find :: proc(s: ^Schematic, ref: string, base: Sch_Base) -> (sh: Sheet, err: string) {
+	if p := sheet_file(ref, base.dir); len(p) > 0 {
+		sh = {path = p, base = {dir_of(p), base.open}}
+		if base.open != nil do sh.sch = base.open(p)
+		if sh.sch != nil do return sh, ""
 		size, mtime := file_size_time(p)
 		sh.sch, err = sheet_read(p, size, mtime, proc(data: rawptr) -> (string, bool) {
 			return read_text((^string)(data)^, context.temp_allocator)
@@ -131,7 +146,7 @@ sheet_find :: proc(s: ^Schematic, ref, base_dir: string) -> (sh: Sheet, err: str
 		return
 	}
 	for &e in s.embedded_sheets do if sheet_copy_is(e, ref) {
-		sh = {path = e.from, copy = true, base_dir = base_dir}
+		sh = {path = e.from, copy = true, base = base}
 		key := fmt.tprintf("copy %016x", hash.fnv64a(transmute([]u8)e.text))
 		sh.sch, err = sheet_read(key, i64(len(e.text)), 0, proc(data: rawptr) -> (string, bool) {
 			return (^string)(data)^, true
@@ -307,12 +322,12 @@ sheet_entry :: proc(s: ^Schematic, sim: ^Simulator_Def, ref: string) -> Lib_Entr
 }
 
 // The entries of the schematics that s's parts are blocks of (sch_models).
-sheet_entries :: proc(s: ^Schematic, sim: ^Simulator_Def, base_dir: string, out: ^[dynamic]Lib_Entry) {
+sheet_entries :: proc(s: ^Schematic, sim: ^Simulator_Def, base: Sch_Base, out: ^[dynamic]Lib_Entry) {
 	outer: for &c in s.comps {
 		sym := block_symbol(&c)
 		if sym == nil do continue
 		for e in out do if e.schematic == sym.schematic do continue outer
-		if sh, err := sheet_find(s, sym.schematic, base_dir); len(err) == 0 {
+		if sh, err := sheet_find(s, sym.schematic, base); len(err) == 0 {
 			append(out, sheet_entry(sh.sch, sim, strings.clone(sym.schematic, context.temp_allocator)))
 		}
 	}
@@ -357,15 +372,15 @@ sheet_pin_map :: proc(e: ^Lib_Entry, sym: ^Symbol) -> (order: []int, err: string
 // Reads the schematics below s before its netlist is built: the symbols saved in them made known,
 // and what stops a run said (a file that is not there, a schematic in itself, two of one name).
 // False: the blocks cannot be written.
-sheets_check :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, base_dir: string) -> bool {
+sheets_check :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, base: Sch_Base) -> bool {
 	names := make(map[string]string, 8, context.temp_allocator)
 	done := make(map[string]bool, 8, context.temp_allocator)
-	return sheets_walk(nl, s, sim, base_dir, nil, &names, &done)
+	return sheets_walk(nl, s, sim, base, nil, &names, &done)
 }
 
 @(private = "file")
 sheets_walk :: proc(
-	nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, base_dir: string, within: []string, names: ^map[string]string,
+	nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, base: Sch_Base, within: []string, names: ^map[string]string,
 	done: ^map[string]bool,
 ) -> bool {
 	good := true
@@ -378,7 +393,7 @@ sheets_walk :: proc(
 		error :: proc(nl: ^Netlist, where_, ref, text: string) {
 			add_unique(&nl.errors, tcat(where_, ref, ": ", text))
 		}
-		sh, err := sheet_find(s, ref, base_dir)
+		sh, err := sheet_find(s, ref, base)
 		if len(err) > 0 {
 			error(nl, where_, c.ref, tcat(
 				err, ". Correct: put the file beside this schematic, or make its symbol again (open it, " +
@@ -445,7 +460,7 @@ sheets_walk :: proc(
 		inside := make([]string, len(within) + 1, context.temp_allocator)
 		copy(inside, within)
 		inside[len(within)] = sh.path
-		if !sheets_walk(nl, sh.sch, sim, sh.base_dir, inside, names, done) do good = false
+		if !sheets_walk(nl, sh.sch, sim, sh.base, inside, names, done) do good = false
 		done[sh.path] = true
 	}
 	return good
@@ -459,7 +474,7 @@ sheet_random :: proc(sh: Sheet) -> bool {
 	for &c in sh.sch.comps {
 		sym := block_symbol(&c)
 		if sym == nil do continue
-		if sub, err := sheet_find(sh.sch, sym.schematic, sh.base_dir); len(err) == 0 && sheet_random(sub) do return true
+		if sub, err := sheet_find(sh.sch, sym.schematic, sh.base); len(err) == 0 && sheet_random(sub) do return true
 	}
 	return false
 }
@@ -471,7 +486,7 @@ sheet_use :: proc(nl: ^Netlist, c: ^Comp, e: ^Lib_Entry) -> string {
 	sp := strings.index_any(v, " \t")
 	args := v[sp:] if sp >= 0 else ""
 	if !nl.sheets_ok do return tcat(e.name, args)
-	sh, err := sheet_find(nl.sch, e.schematic, nl.base_dir)
+	sh, err := sheet_find(nl.sch, e.schematic, nl.base)
 	if len(err) > 0 do return tcat(e.name, args) // (said by sheets_check)
 	u := Sheet_Use{sheet = sh, name = e.name}
 	if sheet_random(sh) {
@@ -489,7 +504,8 @@ Sheet_Outer :: struct {
 	sheet:               Sheet_Use,
 	sch:                 ^Schematic,
 	nets:                Net_Info,
-	base_dir, lua_files: string,
+	base:                Sch_Base,
+	lua_files:           string,
 	local:               []Lib_Entry,
 	errors, warnings:    int,
 }
@@ -499,17 +515,17 @@ Sheet_Outer :: struct {
 sheet_enter :: proc(nl: ^Netlist, u: Sheet_Use, sim: ^Simulator_Def) -> (
 	s: ^Schematic, ports: []string, params: [][2]string, outer: Sheet_Outer,
 ) {
-	outer = {nl.sheet, nl.sch, nl.nets, nl.base_dir, nl.lua_files, nl.local, len(nl.errors), len(nl.warnings)}
+	outer = {nl.sheet, nl.sch, nl.nets, nl.base, nl.lua_files, nl.local, len(nl.errors), len(nl.warnings)}
 	src := u.sheet.sch
 	d := sch_draft(src)
 	warnings: [dynamic]string
 	ps: [dynamic][2]string
 	d.texts, ps, warnings = sheet_directives(src, sim)
 	append(&nl.warnings, ..warnings[:])
-	nl.sheet, nl.sch, nl.base_dir = u, src, u.sheet.base_dir
+	nl.sheet, nl.sch, nl.base = u, src, u.sheet.base
 	nl.lua_files = lua_files_dir(src)
-	nl.local = sch_models(d, sim, nl.base_dir)
-	nl.nets = nets_build(src, S.net_prefix)
+	nl.local = sch_models(d, sim, nl.base)
+	nl.nets = nets_build(src, nl.options.net_prefix)
 	append(&nl.warnings, ..nl.nets.warnings[:])
 	names_check(nl, d, sim)
 	check_pins(nl, d)
@@ -537,7 +553,7 @@ sheet_leave :: proc(nl: ^Netlist, outer: Sheet_Outer) {
 	named(&nl.errors, outer.errors, from)
 	named(&nl.warnings, outer.warnings, from)
 	nl.sheet, nl.sch, nl.nets, nl.local = outer.sheet, outer.sch, outer.nets, outer.local
-	nl.base_dir, nl.lua_files = outer.base_dir, outer.lua_files
+	nl.base, nl.lua_files = outer.base, outer.lua_files
 }
 
 // A block's .subckt line.
@@ -683,7 +699,7 @@ sheet_symbol_edit :: proc(d: ^Doc) {
 // A schematic as it is in a circuit: the circuit itself (up nil), or one of its blocks.
 Sheet_Place :: struct {
 	sch:      ^Schematic,
-	base_dir: string,
+	base:     Sch_Base,
 	file:     string, // a block's: its schematic's file ("": the copy in the one outside)
 	refs:     string, // the block as parts name it, "X1.X2" ("": the circuit)
 	path:     []string, // the same as the netlist's elements (X1, XA2)
@@ -691,24 +707,20 @@ Sheet_Place :: struct {
 	comp:     int, // the part it is there
 }
 
-sheet_place_top :: proc(s: ^Schematic) -> Sheet_Place {
-	p := Sheet_Place{sch = s}
-	for d in app.docs do if &d.sch == s do p.base_dir = dir_of(d.path)
-	return p
-}
+doc_place :: proc(d: ^Doc) -> Sheet_Place {return {sch = &d.sch, base = editor_base(d.path)}}
 
 // The block that part ci of a place is.
 sheet_place_comp :: proc(at: Sheet_Place, ci: int, sim: ^Simulator_Def) -> (in_: Sheet_Place, ok: bool) {
 	c := &at.sch.comps[ci]
 	sym := block_symbol(c)
 	if sym == nil do return
-	sh, err := sheet_find(at.sch, sym.schematic, at.base_dir)
+	sh, err := sheet_find(at.sch, sym.schematic, at.base)
 	if len(err) > 0 do return
 	path := make([]string, len(at.path) + 1, context.temp_allocator)
 	copy(path, at.path)
 	path[len(at.path)] = sheet_element(c, sym, sim)
 	return {
-		sch = sh.sch, base_dir = sh.base_dir, file = "" if sh.copy else sh.path,
+		sch = sh.sch, base = sh.base, file = "" if sh.copy else sh.path,
 		refs = tcat(at.refs, "." if len(at.refs) > 0 else "", c.ref), path = path,
 		up = new_clone(at, context.temp_allocator), comp = ci,
 	}, true
@@ -919,7 +931,7 @@ doc_block_refresh :: proc(d: ^Doc) {
 	if d.block.circuit == 0 || d.block.seen == app.changes do return
 	top := doc_circuit(d)
 	at := Sheet_Place{}
-	if top != d do at, _ = sheet_place_in(sheet_place_top(&top.sch), tcat(d.block.refs, ".x"), doc_sim(top))
+	if top != d do at, _ = sheet_place_in(doc_place(top), tcat(d.block.refs, ".x"), doc_sim(top))
 	if top == d || at.file != d.path || !strings.equal_fold(at.refs, d.block.refs) {
 		status(tcat(d.block.refs, " is not a block of its circuit any more: its schematic is shown by itself"))
 		doc_block_leave(d)
@@ -964,7 +976,7 @@ sheet_open :: proc(d: ^Doc, ci: int) {
 	}
 	p := sheet_file(sym.schematic, dir_of(d.path))
 	if len(p) == 0 {
-		_, err := sheet_find(&d.sch, sym.schematic, dir_of(d.path))
+		_, err := sheet_find(&d.sch, sym.schematic, editor_base(d.path))
 		status(tcat(
 			c.ref, ": ", base_name(sym.schematic), " is not here",
 			"; the copy saved in this schematic is simulated" if len(err) == 0 else "",
@@ -972,7 +984,7 @@ sheet_open :: proc(d: ^Doc, ci: int) {
 		return
 	}
 	top := doc_circuit(d)
-	at, _ := sheet_place_in(sheet_place_top(&top.sch), tcat(doc_name(d, c.ref), ".x"), doc_sim(top))
+	at, _ := sheet_place_in(doc_place(top), tcat(doc_name(d, c.ref), ".x"), doc_sim(top))
 	probing := d.tool == .Probe
 	if at.file == p do sheet_show(top, at)
 	else do open_file(p)
@@ -986,7 +998,7 @@ sheet_open_parent :: proc(d: ^Doc) {
 		return
 	}
 	top := doc_circuit(d)
-	at, _ := sheet_place_in(sheet_place_top(&top.sch), tcat(d.block.refs, ".x"), doc_sim(top))
+	at, _ := sheet_place_in(doc_place(top), tcat(d.block.refs, ".x"), doc_sim(top))
 	sheet_show(top, at.up^ if at.up != nil else at)
 }
 

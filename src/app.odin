@@ -318,7 +318,7 @@ open_file :: proc(path: string) -> bool {
 	// was simulated with), but said, so that the part's editor can switch one
 	differ_note := ""
 	if differing := embedded_differing(
-		&d.sch, sch_models(&d.sch, doc_sim(d), dir_of(p)), dir_of(p),
+		&d.sch, sch_models(&d.sch, doc_sim(d), editor_base(p)), dir_of(p),
 	); len(differing) > 0 {
 		differ_note = fmt.tprintf(
 			"%d saved model(s) or file(s) differ from your library (%s): File › Update models from the library, or a " +
@@ -478,7 +478,7 @@ sim_run :: proc(d: ^Doc, how := Sim_Start.Run) {
 	if d.run.state == .Running do run_stop(&d.run)
 	set_str(&d.sch.waves, doc_waves_save(d))
 	if how != .Run {
-		stale := run_load(&d.run, &d.sch, d.path, d.id, sim)
+		stale := run_load(&d.run, &d.sch, doc_source(d), sim)
 		if d.run.state == .Failed {
 			if how == .Load do message(tcat(sim.name, ": no results to load"), d.run.message)
 			else do run_free(&d.run)
@@ -489,7 +489,7 @@ sim_run :: proc(d: ^Doc, how := Sim_Start.Run) {
 		if len(stale) > 0 do message("Results of an earlier circuit", stale)
 		return
 	}
-	run_start(&d.run, &d.sch, d.path, d.id, sim)
+	run_start(&d.run, &d.sch, doc_source(d), sim)
 	wave_link_run(d)
 	if d.run.state == .Failed {
 		message(tcat(sim.name, ": cannot run"), d.run.message)
@@ -628,7 +628,7 @@ run_action :: proc(name: string) {
 		// as vspice --embed --update: the library's versions of the copies that differ
 		// (Undo goes back; saving keeps them)
 		base := dir_of(d.path) if len(d.path) > 0 else ""
-		differing := embedded_differing(&d.sch, sch_models(&d.sch, doc_sim(d), base), base)
+		differing := embedded_differing(&d.sch, sch_models(&d.sch, doc_sim(d), editor_base(d.path)), base)
 		if len(differing) == 0 {
 			status("the models saved in the schematic are the same as your library's")
 			break
@@ -2103,7 +2103,7 @@ import_model_finish :: proc(d: ^Doc, path: string, repair: bool) {
 		c := &d.sch.comps[ci]
 		sym := symbol_find(c.sym)
 		if sym != nil {
-			fits := models_for_symbol(sym, sch_models(&d.sch, doc_sim(d), dir_of(d.path)))
+			fits := models_for_symbol(sym, sch_models(&d.sch, doc_sim(d), editor_base(d.path)))
 			for n in names do for f in fits do if strings.equal_fold(n, f) {
 				doc_push_undo(d)
 				set_str(&c.value, f)

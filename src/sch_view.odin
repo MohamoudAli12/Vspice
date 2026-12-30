@@ -1249,7 +1249,7 @@ context_entries :: proc(d: ^Doc, hit: Hit, at: [2]f32) -> []Menu_Entry {
 			keys = "edit/datasheet",
 		)
 		menu_other( // Show SPICE model / Lua code
-			&items, comp_model_item(&d.sch, hit.idx, doc_sim(d), dir_of(d.path)),
+			&items, comp_model_item(&d.sch, hit.idx, doc_sim(d), editor_base(d.path)),
 			proc(_: string) {comp_show_model(doc(), ctx_hit.idx)}, keys = "edit/spice-model",
 		)
 		if block_symbol(c) != nil {
@@ -1564,7 +1564,7 @@ interact_paste :: proc(d: ^Doc, v: View, msnap: P, over: bool) {
 				&s.texts, Text{pos = t.pos + delta, text = strings.clone(t.text), directive = t.directive, sel = true},
 			)
 		}
-		embedded_add_missing(s, p, doc_sim(d), dir_of(d.path))
+		embedded_add_missing(s, p, doc_sim(d), editor_base(d.path))
 		if S.cut_through do for _, i in p.comps do cut_wires_at_part(s, first + i, under, p, i)
 		wires_cleanup(s)
 		tool_set(d, .Select)

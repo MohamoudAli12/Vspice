@@ -529,10 +529,10 @@ DEFAULT_MODEL_CARDS := [?][2]string {
 }
 
 // The .model and .subckt cards of a schematic's directives and of the files its .include /
-// .lib directives name (relative paths from base_dir). Temporary.
-sch_models :: proc(s: ^Schematic, sim: ^Simulator_Def, base_dir: string) -> []Lib_Entry {
+// .lib directives name (relative paths from base). Temporary.
+sch_models :: proc(s: ^Schematic, sim: ^Simulator_Def, base: Sch_Base) -> []Lib_Entry {
 	out := make([dynamic]Lib_Entry, context.temp_allocator)
-	sheet_entries(s, sim, base_dir, &out)
+	sheet_entries(s, sim, base, &out)
 	context.allocator = context.temp_allocator
 	lines := make([dynamic]string)
 	for t in s.texts {
@@ -546,7 +546,7 @@ sch_models :: proc(s: ^Schematic, sim: ^Simulator_Def, base_dir: string) -> []Li
 		parse_lib_into(&out, body, .Directive)
 		append(&lines, ..split_lines(body))
 	}
-	for f in included_files(lines[:], base_dir) do parse_lib_into(&out, f.text, .Library, f.path)
+	for f in included_files(lines[:], base.dir) do parse_lib_into(&out, f.text, .Library, f.path)
 	embedded_entries(s, &out)
 	return out[:]
 }

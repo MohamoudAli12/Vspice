@@ -79,7 +79,7 @@ NGSPICE_FIXES := [?]Netlist_Fix {
 }
 
 fixes_run :: proc(nl: ^Netlist, sim: ^Simulator_Def, fixes: []Netlist_Fix, cards: []string) {
-	x := Fix_In{base_dir = nl.base_dir, engine = sim.engine, cards = cards}
+	x := Fix_In{base_dir = nl.base.dir, engine = sim.engine, cards = cards}
 	if tm, ok := sch_tran_times(nl.sch, sim); ok do x.stop = tm.stop
 	for f in fixes do if sim.engine in f.on do nl.text = f.run(nl.text) if f.run != nil else f.with(nl.text, &x)
 }

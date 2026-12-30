@@ -501,7 +501,7 @@ ratings_load :: proc(r: ^Run, sch: ^Schematic, sim: ^Simulator_Def) -> bool {
 	all := true
 	for &pl in r.plots {
 		k := plot_kind(&pl)
-		if (k == "tran" || k == "dc" || k == "op") && !plot_load_for(&pl, exprs, sch, sim) do all = false
+		if (k == "tran" || k == "dc" || k == "op") && !plot_load_for(&pl, exprs, sch, sim, r.base) do all = false
 	}
 	return all
 }
@@ -518,7 +518,7 @@ ratings_check :: proc(r: ^Run, sch: ^Schematic, sim: ^Simulator_Def) {
 		for &pl in r.plots {
 			k := plot_kind(&pl)
 			if k != "tran" && k != "dc" && k != "op" do continue
-			res := expr_eval(ck.expr, &pl, sch, sim)
+			res := expr_eval(ck.expr, &pl, sch, sim, r.base)
 			defer {delete(res.re); delete(res.im); delete(res.unit); delete(res.err)}
 			if len(res.err) > 0 do continue
 			for y, i in res.re do if abs(y) > worst {

@@ -227,14 +227,14 @@ comparisons :: proc(t: ^testing.T) {
 	}
 	// V(out) is 0, 1, 2 over time 0, 1, 2
 	r := two_plots()
-	res := C.expr_eval("V(out) > 0.5", &r.plots[1], nil, ng)
+	res := C.expr_eval("V(out) > 0.5", &r.plots[1], nil, ng, {})
 	testing.expect_value(t, res.err, "")
 	if len(res.re) == 3 {
 		testing.expect_value(t, res.re[0], 0.0)
 		testing.expect_value(t, res.re[1], 1.0)
 		testing.expect_value(t, res.re[2], 1.0)
 	}
-	res2 := C.expr_eval("(V(out) == 1) + (V(out) <= 1) * 10", &r.plots[1], nil, ng)
+	res2 := C.expr_eval("(V(out) == 1) + (V(out) <= 1) * 10", &r.plots[1], nil, ng, {})
 	testing.expect_value(t, res2.err, "")
 	if len(res2.re) == 3 {
 		testing.expect_value(t, res2.re[0], 10.0)
@@ -242,21 +242,21 @@ comparisons :: proc(t: ^testing.T) {
 		testing.expect_value(t, res2.re[2], 0.0)
 	}
 	// if(c, a, b): a where c is nonzero, otherwise b. V(out) is 0, 1, 2.
-	res3 := C.expr_eval("if(V(out) > 0.5, 10, -1)", &r.plots[1], nil, ng)
+	res3 := C.expr_eval("if(V(out) > 0.5, 10, -1)", &r.plots[1], nil, ng, {})
 	testing.expect_value(t, res3.err, "")
 	if len(res3.re) == 3 {
 		testing.expect_value(t, res3.re[0], -1.0)
 		testing.expect_value(t, res3.re[1], 10.0)
 		testing.expect_value(t, res3.re[2], 10.0)
 	}
-	res4 := C.expr_eval("if(V(out), V(out) * 10, 0 - 1)", &r.plots[1], nil, ng)
+	res4 := C.expr_eval("if(V(out), V(out) * 10, 0 - 1)", &r.plots[1], nil, ng, {})
 	testing.expect_value(t, res4.err, "")
 	if len(res4.re) == 3 {
 		testing.expect_value(t, res4.re[0], -1.0)
 		testing.expect_value(t, res4.re[1], 10.0)
 		testing.expect_value(t, res4.re[2], 20.0)
 	}
-	res5 := C.expr_eval("if(V(out) > 0.5, 1)", &r.plots[1], nil, ng)
+	res5 := C.expr_eval("if(V(out) > 0.5, 1)", &r.plots[1], nil, ng, {})
 	testing.expect(t, len(res5.err) > 0, "if() with two arguments should fail")
 }
 

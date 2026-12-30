@@ -153,7 +153,7 @@ mt_load :: proc() {
 		for &r, i in cat do by_key[mt_row_id(r.key, r.lib)] = i
 		seen := make(map[string]bool, 256, context.temp_allocator)
 		d := doc()
-		local := sch_models(&d.sch, doc_sim(d), dir_of(d.path)) if d != nil else nil
+		local := sch_models(&d.sch, doc_sim(d), editor_base(d.path)) if d != nil else nil
 		for list in ([?][]Lib_Entry{local, model_lib[:]}) {
 			for &e in list {
 				id := mt_row_id(e.name, entry_lib(&e))

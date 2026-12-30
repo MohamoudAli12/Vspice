@@ -30,6 +30,7 @@ Expr_Ctx :: struct {
 	plot:  ^Plot,
 	sch:   ^Schematic,
 	sim:   ^Simulator_Def,
+	base:  Sch_Base, // the schematic's: where its blocks are found
 	n:     int,
 	err:   string,
 	// set: the vectors the expression reads are listed here (their index in plot.vecs), and
@@ -55,12 +56,12 @@ Eval_Result :: struct {
 }
 
 // Evaluates an expression over a plot. The result is allocated with context.allocator.
-expr_eval :: proc(src: string, plot: ^Plot, sch: ^Schematic, sim: ^Simulator_Def) -> Eval_Result {
+expr_eval :: proc(src: string, plot: ^Plot, sch: ^Schematic, sim: ^Simulator_Def, base: Sch_Base) -> Eval_Result {
 	// the sweep (d(), int(), the AC currents use it)
 	if plot.npoints > 0 && (len(plot_scale(plot)) == 0 || len(plot_scale(plot)) < plot_points(plot)) {
 		return {err = strings.clone(plot.load_err if len(plot.load_err) > 0 else "the analysis has no sweep values")}
 	}
-	ctx := Expr_Ctx{plot = plot, sch = sch, sim = sim, n = plot_points(plot)}
+	ctx := Expr_Ctx{plot = plot, sch = sch, sim = sim, base = base, n = plot_points(plot)}
 	v := expr_parse(src, &ctx)
 	if len(ctx.err) > 0 do return {err = strings.clone(ctx.err)}
 	res := Eval_Result{unit = strings.clone(v.unit)}
@@ -79,8 +80,10 @@ expr_eval :: proc(src: string, plot: ^Plot, sch: ^Schematic, sim: ^Simulator_Def
 
 // The vectors an expression reads (their index in plot.vecs, added to out), without reading
 // their values; the error that evaluating it would give for a name the plot does not have.
-expr_vectors :: proc(src: string, plot: ^Plot, sch: ^Schematic, sim: ^Simulator_Def, out: ^[dynamic]int) -> string {
-	ctx := Expr_Ctx{plot = plot, sch = sch, sim = sim, n = 1, collect = out}
+expr_vectors :: proc(
+	src: string, plot: ^Plot, sch: ^Schematic, sim: ^Simulator_Def, base: Sch_Base, out: ^[dynamic]int,
+) -> string {
+	ctx := Expr_Ctx{plot = plot, sch = sch, sim = sim, base = base, n = 1, collect = out}
 	expr_parse(src, &ctx)
 	return strings.clone(ctx.err, context.temp_allocator)
 }
@@ -88,10 +91,10 @@ expr_vectors :: proc(src: string, plot: ^Plot, sch: ^Schematic, sim: ^Simulator_
 // Reads, in one pass over the raw file, the values of every vector these expressions read and
 // of the plot's sweep (instead of one pass each when they are evaluated). False when some of
 // them could not be read (plot.load_err says why).
-plot_load_for :: proc(plot: ^Plot, exprs: []string, sch: ^Schematic, sim: ^Simulator_Def) -> bool {
+plot_load_for :: proc(plot: ^Plot, exprs: []string, sch: ^Schematic, sim: ^Simulator_Def, base: Sch_Base) -> bool {
 	idx := make([dynamic]int, context.temp_allocator)
 	append(&idx, 0)
-	for e in exprs do expr_vectors(e, plot, sch, sim, &idx)
+	for e in exprs do expr_vectors(e, plot, sch, sim, base, &idx)
 	return plot_load(plot, idx[:])
 }
 
@@ -625,7 +628,8 @@ probe_voltage :: proc(p: ^Parser, asked: string) -> Expr_Val {
 @(private = "file")
 probe_place :: proc(p: ^Parser, name: string, net: bool) -> string {
 	if p.ctx.sch == nil || p.ctx.at == nil && !strings.contains_rune(name, '.') do return name
-	at, inner := sheet_place_in(p.ctx.at^ if p.ctx.at != nil else sheet_place_top(p.ctx.sch), name, p.ctx.sim)
+	top := Sheet_Place{sch = p.ctx.sch, base = p.ctx.base}
+	at, inner := sheet_place_in(p.ctx.at^ if p.ctx.at != nil else top, name, p.ctx.sim)
 	if net do at, inner = sheet_place_net(at, inner)
 	p.ctx.at, p.ctx.sch = new_clone(at, context.temp_allocator), at.sch
 	return inner
@@ -720,7 +724,7 @@ p_channel_part :: proc(s: ^Schematic, sim: ^Simulator_Def, ref: string) -> bool 
 		name := value_name(c.value)
 		card := tcat(".model ", name, " ", name) // the default card
 		// (no folder for a relative .include: its models are looked up in the libraries)
-		if e := comp_entry(&c, sch_models(s, sim, "")); e != nil {
+		if e := comp_entry(&c, sch_models(s, sim, {})); e != nil {
 			if e.subckt do return false
 			card = e.text
 		}

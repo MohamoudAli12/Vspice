@@ -113,7 +113,7 @@ netlist_vacask :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, title: 
 		sheets[u.name] = vacask_sheet(nl, sim, &vb, u)
 	}
 	vacask_sheet_ics(nl, &vb, sheets, vb.sheets[:], "", nil)
-	return vacask_text(&vb, sim, title)
+	return vacask_text(nl, &vb, sim, title)
 }
 
 // A schematic, the one netlisted or a block, into vb; the lines of its .model cards into cards.
@@ -514,7 +514,7 @@ vacask_directives :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, vb: 
 		// .subckt blocks and .include files are read into nl.local and translated when used
 		depth = subckt_depth(depth, t)
 		if depth > 0 || directive_cmd(t) == ".ends" do continue
-		if _, inc := include_path(t, nl.base_dir); inc do continue
+		if _, inc := include_path(t, nl.base.dir); inc do continue
 		if t[0] == '+' do continue
 		if t[0] != '.' {
 			// SPICE element lines ("V1 in 0 PULSE(…)", "R5 a b 1k") are translated like the
@@ -778,7 +778,7 @@ vacask_models :: proc(nl: ^Netlist, s: ^Schematic, vb: ^Vacask_Build, into: ^[dy
 		ff := strings.fields(replace_parens(m), context.temp_allocator)
 		if len(ff) > 1 do defined[lower(ff[1])] = true
 	}
-	cards, defaults := needed_models(s, defined, nl.local)
+	cards, defaults := needed_models(s, defined, nl.local, nl.options.default_models)
 	all_cards := make([dynamic]string, context.temp_allocator)
 	append(&all_cards, ..vb.model_cards[:])
 	for e in cards {
@@ -814,7 +814,7 @@ vacask_models :: proc(nl: ^Netlist, s: ^Schematic, vb: ^Vacask_Build, into: ^[dy
 
 // The netlist: loads, parameters, models, subcircuits, the parts, then the control block.
 @(private = "file")
-vacask_text :: proc(vb: ^Vacask_Build, sim: ^Simulator_Def, title: string) -> string {
+vacask_text :: proc(nl: ^Netlist, vb: ^Vacask_Build, sim: ^Simulator_Def, title: string) -> string {
 	b := strings.builder_make(context.temp_allocator)
 	fmt.sbprintf(&b, "%s\n%s\n", title, generated_line("//", version = true))
 	for l in vb.loads do fmt.sbprintf(&b, "load %s\n", vacask_quoted(l))
@@ -831,7 +831,7 @@ vacask_text :: proc(vb: ^Vacask_Build, sim: ^Simulator_Def, title: string) -> st
 	strings.write_string(&b, strings.to_string(vb.body))
 	for l in vb.elem_lines do fmt.sbprintf(&b, "%s\n", l)
 	for l in sim.lines do fmt.sbprintf(&b, "%s\n", l)
-	for l in S.extra_lines do fmt.sbprintf(&b, "%s\n", l)
+	for l in nl.options.extra_lines do fmt.sbprintf(&b, "%s\n", l)
 	ctrl_opts := make([dynamic]string, context.temp_allocator)
 	ctrl_extra := make([dynamic]string, context.temp_allocator)
 	for v in vb.verbatim {

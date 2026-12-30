@@ -85,7 +85,7 @@ spice_used_cards :: proc(nl: ^Netlist, sb: ^Spice_Build, s: ^Schematic, dl: []st
 		sym := symbol_find(name)
 		if len(sym.defs) > 0 do for k, v in card_names(split_lines(sym.defs)) do defined[k] = v
 	}
-	cards, defaults := needed_models(s, defined^, nl.local)
+	cards, defaults := needed_models(s, defined^, nl.local, nl.options.default_models)
 	// written already (a block uses it too): the same card, or two of one name
 	written :: proc(nl: ^Netlist, sb: ^Spice_Build, name: string, e: ^Lib_Entry) -> bool {
 		o := sb.emitted[name]
@@ -153,7 +153,7 @@ spice_sheet :: proc(nl: ^Netlist, sb: ^Spice_Build, b: ^strings.Builder, u: Shee
 			continue
 		}
 		// (a file's models, as the libraries': beside the block)
-		if _, inc := include_path(l, nl.base_dir); inc do continue
+		if _, inc := include_path(l, nl.base.dir); inc do continue
 		fmt.sbprintf(b, "%s\n", spice_fix_directive(device_line_as_call(l, nl.local, "", defined)))
 	}
 	strings.write_string(b, ".ends\n")
@@ -217,9 +217,9 @@ netlist_spice :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, title: s
 		}
 		fmt.sbprintf(&b, "%s\n", line)
 	}
-	for l in S.extra_lines do fmt.sbprintf(&b, "%s\n", l)
+	for l in nl.options.extra_lines do fmt.sbprintf(&b, "%s\n", l)
 	have_analysis := false
-	included := included_files(dl, nl.base_dir)
+	included := included_files(dl, nl.base.dir)
 	for l in dl {
 		if ng_save && directive_cmd(l) == ".save" {
 			fmt.sbprintf(&b, "%s\n", ngspice_save_line(nl, s, sim, l, elements))
@@ -228,7 +228,7 @@ netlist_spice :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, title: s
 		low := lower(strings.trim_space(l))
 		if low == ".end" do continue
 		if is_analysis_cmd(directive_cmd(l)) do have_analysis = true
-		if p, inc := include_path(l, nl.base_dir); inc && !file_exists(p) {
+		if p, inc := include_path(l, nl.base.dir); inc && !file_exists(p) {
 			has := false
 			for e in s.embedded do if e.from == base_name(p) do has = true
 			if has {

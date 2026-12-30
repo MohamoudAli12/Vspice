@@ -121,7 +121,7 @@ trace_tail_eval :: proc(t: ^testing.T) {
 	defer delete(plot.vecs)
 	for expr in ([?]string{"V(a)*2+1", "d(V(a))", "d(d(V(a)))", "max(V(a), 0)"}) {
 		whole := whole_plot(tm, va)
-		full := C.expr_eval(expr, &whole, nil, nil)
+		full := C.expr_eval(expr, &whole, nil, nil, {})
 		testing.expect_value(t, full.err, "")
 		tr := C.Trace{expr = expr}
 		n := 0
@@ -131,12 +131,12 @@ trace_tail_eval :: proc(t: ^testing.T) {
 			plot.avail, plot.npoints = n, n
 			if tr.y == nil {
 				so_far := whole_plot(tm[:n], va[:n])
-				first := C.expr_eval(expr, &so_far, nil, nil)
+				first := C.expr_eval(expr, &so_far, nil, nil, {})
 				tr.y, tr.y_cap = first.re, len(first.re)
 				delete(first.unit)
 				continue
 			}
-			testing.expectf(t, C.tail_eval(&tr, &plot, len(tr.y), nil, nil), "%s: added at %d", expr, n)
+			testing.expectf(t, C.tail_eval(&tr, &plot, len(tr.y), nil, nil, {}), "%s: added at %d", expr, n)
 		}
 		testing.expect_value(t, len(tr.y), N)
 		worst := 0.0
@@ -147,7 +147,7 @@ trace_tail_eval :: proc(t: ^testing.T) {
 	plot.vecs[0].re, plot.vecs[1].re = tm, va
 	plot.avail, plot.npoints = N, N
 	tr := C.Trace{expr = "int(V(a))", y = make([]f64, 100)}
-	testing.expect(t, !C.tail_eval(&tr, &plot, 100, nil, nil) && len(tr.y) == 100, "int() is evaluated in full")
+	testing.expect(t, !C.tail_eval(&tr, &plot, 100, nil, nil, {}) && len(tr.y) == 100, "int() is evaluated in full")
 	delete(tr.y)
 }
 

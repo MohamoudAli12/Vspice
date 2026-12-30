@@ -217,17 +217,17 @@ raw_and_expressions :: proc(t: ^testing.T) {
 	testing.expect_value(t, p.npoints, 3)
 	testing.expect_value(t, C.plot_kind(p), "tran")
 	ng := C.simulator_def("ngspice")
-	r := C.expr_eval("V(out)*2+1", p, nil, ng)
+	r := C.expr_eval("V(out)*2+1", p, nil, ng, {})
 	testing.expect_value(t, r.err, "")
 	testing.expect(t, near(r.re[2], 7, 1e-12))
 	// log10 is the logarithm to the base 10, of 1000 and of each point
-	rl := C.expr_eval("log10(1000) + 0*V(out)", p, nil, ng)
+	rl := C.expr_eval("log10(1000) + 0*V(out)", p, nil, ng, {})
 	testing.expect(t, len(rl.err) == 0 && near(rl.re[0], 3, 1e-12), "log10(1000)")
-	r2 := C.expr_eval("V(out)*I(V1)", p, nil, ng)
+	r2 := C.expr_eval("V(out)*I(V1)", p, nil, ng, {})
 	testing.expect_value(t, r2.err, "")
 	testing.expect_value(t, r2.unit, "W")
 	testing.expect(t, near(r2.re[1], -0.004, 1e-12))
-	r3 := C.expr_eval("V(nope)", p, nil, ng)
+	r3 := C.expr_eval("V(nope)", p, nil, ng, {})
 	testing.expect(t, len(r3.err) > 0)
 	_ = math.PI
 }
@@ -518,7 +518,7 @@ library_blocks_stay_in_their_file :: proc(t: ^testing.T) {
 		name = strings.clone("tpsx"), from = strings.clone("TPSX.lib"),
 		text = strings.clone(".SUBCKT TPSX A Y\nX1 A A Y AND2\n.ENDS"),
 	})
-	local := C.sch_models(&s, nil, "")
+	local := C.sch_models(&s, nil, {})
 	g := C.model_lookup("and2", local)
 	testing.expect(t, g != nil && g.origin == .Builtin, "a copy of the block is not the gate")
 	c := C.model_lookup("and2", local, tpsx.file)
@@ -784,7 +784,7 @@ embedded_vs_library :: proc(t: ^testing.T) {
 		name = strings.clone("dsame"), from = strings.clone("mine.lib"), text = strings.clone(".MODEL DSAME D(IS=3n)"),
 	})
 	defer C.embedded_free(&s)
-	differing := C.embedded_differing(&s, C.sch_models(&s, nil, ""), "")
+	differing := C.embedded_differing(&s, C.sch_models(&s, nil, {}), "")
 	testing.expectf(
 		t,
 		len(differing) == 3 && differing[0].name == "tsw" && differing[1].name == "dx" && differing[2].name == "dother",
@@ -1786,7 +1786,7 @@ results_table_test :: proc(t: ^testing.T) {
 		"\"frequency\",\"V(N001)/I(FB1)\",\"ph(V(N001)/I(FB1))\"\n1000,20,90\n2000,26,90\n", "z.csv",
 	)
 	testing.expect_value(t, ez, "")
-	rz := C.expr_eval("V(N001)/I(FB1)", &pz, nil, nil)
+	rz := C.expr_eval("V(N001)/I(FB1)", &pz, nil, nil, {})
 	testing.expect_value(t, rz.err, "")
 	// 20 dB at 90°: 10j
 	testing.expect(t, len(rz.re) == 2 && len(rz.im) == 2 && abs(rz.re[0]) < 1e-9 && near(rz.im[0], 10, 1e-9))

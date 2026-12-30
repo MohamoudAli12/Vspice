@@ -25,9 +25,9 @@ import "core:strings"
 // subcircuits it uses after it, in a text window. A device's part (a Lua block, a Verilog-A
 // module: device_files.odin) shows its code: Show Lua code.
 
-// The text shown for part ci of s (a schematic in base_dir, simulated with sim), or why
+// The text shown for part ci of s (a schematic its paths from base, simulated with sim), or why
 // there is none (msg).
-comp_model_text :: proc(s: ^Schematic, ci: int, sim: ^Simulator_Def, base_dir: string) -> (title, text, msg: string) {
+comp_model_text :: proc(s: ^Schematic, ci: int, sim: ^Simulator_Def, base: Sch_Base) -> (title, text, msg: string) {
 	c := &s.comps[ci]
 	sym := symbol_find(c.sym)
 	if sym == nil || sym.kind != .Part do return "", "", tcat(c.ref, " is not a part with a SPICE model")
@@ -39,7 +39,7 @@ comp_model_text :: proc(s: ^Schematic, ci: int, sim: ^Simulator_Def, base_dir: s
 	}
 	name := lower(f[0])
 	title = tcat(c.ref, ": the SPICE model ", f[0])
-	local := sch_models(s, sim, base_dir)
+	local := sch_models(s, sim, base)
 	b := strings.builder_make(context.temp_allocator)
 	e := comp_entry(c, local)
 	if entry_is_sheet(e) {
@@ -110,24 +110,24 @@ comp_model_text :: proc(s: ^Schematic, ci: int, sim: ^Simulator_Def, base_dir: s
 
 // The kind of device part ci is, nil for one of SPICE.
 @(private = "file")
-comp_device_kind :: proc(s: ^Schematic, ci: int, sim: ^Simulator_Def, base_dir: string) -> ^Device_File_Kind {
-	return device_kind_of_entry(comp_entry(&s.comps[ci], sch_models(s, sim, base_dir)))
+comp_device_kind :: proc(s: ^Schematic, ci: int, sim: ^Simulator_Def, base: Sch_Base) -> ^Device_File_Kind {
+	return device_kind_of_entry(comp_entry(&s.comps[ci], sch_models(s, sim, base)))
 }
 
 // The right-click menu's item for part ci: Show SPICE model, or Show Lua code for a Lua block.
-comp_model_item :: proc(s: ^Schematic, ci: int, sim: ^Simulator_Def, base_dir: string) -> string {
-	k := comp_device_kind(s, ci, sim, base_dir)
+comp_model_item :: proc(s: ^Schematic, ci: int, sim: ^Simulator_Def, base: Sch_Base) -> string {
+	k := comp_device_kind(s, ci, sim, base)
 	return tcat("Show ", k.code) if k != nil else "Show SPICE model"
 }
 
 // Shows it in a text window; a status message says why not.
 comp_show_model :: proc(d: ^Doc, ci: int) {
-	title, text, msg := comp_model_text(&d.sch, ci, doc_sim(d), dir_of(d.path))
+	title, text, msg := comp_model_text(&d.sch, ci, doc_sim(d), editor_base(d.path))
 	if len(msg) > 0 {
 		status(msg, true)
 		return
 	}
 	log.infof("showing %s", title)
-	k := comp_device_kind(&d.sch, ci, doc_sim(d), dir_of(d.path))
+	k := comp_device_kind(&d.sch, ci, doc_sim(d), editor_base(d.path))
 	show_text(title, text, k.lang if k != nil else .Spice)
 }

@@ -173,12 +173,12 @@ measurements :: proc(t: ^testing.T) {
 	for c in cases {
 		m, err := C.meas_parse(c.src)
 		testing.expect_value(t, err, "")
-		line, e2, _, _ := C.meas_on_plot(&m, &p, nil, ng)
+		line, e2, _, _ := C.meas_on_plot(&m, &p, nil, ng, {})
 		testing.expectf(t, len(e2) == 0 && line == c.want, "%s: got %q (%s), want %q", c.src, line, e2, c.want)
 	}
 	// a point outside the waveform
 	m, _ := C.meas_parse("tran x FIND V(out) AT=9")
-	_, e3, _, _ := C.meas_on_plot(&m, &p, nil, ng)
+	_, e3, _, _ := C.meas_on_plot(&m, &p, nil, ng, {})
 	testing.expect(t, strings.contains(e3, "outside"), e3)
 }
 
@@ -278,14 +278,14 @@ fourier :: proc(t: ^testing.T) {
 	append(&p.vecs, C.Vec{name = "time", unit = "s", re = x[:]})
 	append(&p.vecs, C.Vec{name = "v(out)", unit = "V", re = y[:]})
 	m := C.Meas{name = "V(out)", analysis = "tran", op = "FOUR", expr = "V(out)", freq = 1e3, nharm = 3, nperiods = 2}
-	_, line, e3, _ := C.four_on_plot(&m, &p, nil, ng)
+	_, line, e3, _ := C.four_on_plot(&m, &p, nil, ng, {})
 	testing.expectf(t, len(e3) == 0 && strings.contains(line, "THD 11.18 %"), "%q (%s)", line, e3)
 	m.nperiods = 4
-	_, _, e4, _ := C.four_on_plot(&m, &p, nil, ng)
+	_, _, e4, _ := C.four_on_plot(&m, &p, nil, ng, {})
 	testing.expectf(t, strings.contains(e4, "shorter than 4 ms"), "%q", e4)
 	// a constant has no THD
 	m.nperiods, m.expr = 2, "V(out)*0+5"
-	_, _, e5, _ := C.four_on_plot(&m, &p, nil, ng)
+	_, _, e5, _ := C.four_on_plot(&m, &p, nil, ng, {})
 	testing.expectf(t, strings.contains(e5, "no signal at 1 kHz"), "%q", e5)
 
 	// a run: in the Measurements table a row for the THD, the DC value and each harmonic; the
@@ -472,7 +472,7 @@ micro_in_a_trace :: proc(t: ^testing.T) {
 	p := C.Plot{name = "Transient Analysis", npoints = 1}
 	append(&p.vecs, C.Vec{name = "time", unit = "s", re = f64s(0)})
 	s: C.Schematic
-	res := C.expr_eval("2µ*3", &p, &s, C.simulator_def("ngspice"))
+	res := C.expr_eval("2µ*3", &p, &s, C.simulator_def("ngspice"), {})
 	testing.expectf(t, len(res.err) == 0 && len(res.re) > 0 && abs(res.re[0] - 6e-6) < 1e-15, "%v", res)
 }
 
@@ -555,18 +555,18 @@ expr_edges :: proc(t: ^testing.T) {
 	y := f64s(0, 1, 2.25, 16, 25)
 	p := C.Plot{name = "Transient Analysis", npoints = 5}
 	append(&p.vecs, C.Vec{name = "time", unit = "s", re = x}, C.Vec{name = "v(a)", unit = "V", re = y})
-	r := C.expr_eval("-V(a)/0", &p, nil, nil)
+	r := C.expr_eval("-V(a)/0", &p, nil, nil, {})
 	testing.expect(t, math.is_nan(r.re[0]) && math.is_inf(r.re[1], -1), "0/0 and -1/0")
-	r = C.expr_eval("d(V(a))", &p, nil, nil)
+	r = C.expr_eval("d(V(a))", &p, nil, nil, {})
 	for i in 1 ..< 4 do testing.expectf(t, abs(r.re[i] - 2 * x[i]) < 1e-12, "d() at %v: %v", x[i], r.re[i])
 	deep := C.tcat(
 		strings.repeat("(", 100_000, context.temp_allocator), "1", strings.repeat(")", 100_000, context.temp_allocator),
 	)
-	r = C.expr_eval(deep, &p, nil, nil)
+	r = C.expr_eval(deep, &p, nil, nil, {})
 	testing.expect(t, strings.contains(r.err, "nested more than"), "deep brackets")
 	r = C.expr_eval(
 		C.tcat(strings.repeat("(", 100, context.temp_allocator), "1", strings.repeat(")", 100, context.temp_allocator)),
-		&p, nil, nil,
+		&p, nil, nil, {},
 	)
 	testing.expect_value(t, r.err, "")
 }

@@ -16,6 +16,9 @@
 
 package vspice_tests
 
+import "core:fmt"
+import "core:os"
+import "core:strings"
 import "core:testing"
 import C "../src"
 
@@ -110,4 +113,45 @@ block_pins_differ :: proc(t: ^testing.T) {
 		testing.expect_value(t, missing[0], "en")
 		testing.expect_value(t, left[0], "old")
 	}
+}
+
+// A netlist depends on what it is given: a block open in the editor is as it is there only for who asks
+// the editor (Sch_Base.open), and the settings can be others than the user's (Netlist_Options).
+@(test)
+netlist_of_what_it_is_given :: proc(t: ^testing.T) {
+	setup()
+	ng := C.simulator_def("ngspice")
+	block, _ := C.sch_from_edn(`{:vspice-schematic 1 :flags [{:name "in" :at [16 16] :port :in} {:name "0" :at [16 96]}]
+		:components [{:symbol "res" :ref "R1" :value "1k" :at [0 0]}]}`)
+	dir, _ := os.make_directory_temp("", "vspice-base-*", context.temp_allocator)
+	defer os.remove_all(dir)
+	path := C.path_join(dir, "given.edn")
+	testing.expect(t, C.write_text(path, C.sch_to_edn(&block)))
+	_, _, made := C.sheet_symbol(&block, ng, path)
+	m, _ := C.edn_parse(C.symbol_to_edn(&made), context.temp_allocator)
+	sym, sok := C.symbol_from_edn(m, "test", "test")
+	testing.expect(t, sok)
+	C.symbol_add(sym)
+	s, err := C.sch_from_edn(fmt.tprintf(`{{:vspice-schematic 1 :flags [{{:name "0" :at [0 0]}}]
+		:components [{{:symbol "%s" :ref "X1" :value "given" :at [0 0]}}]}}`, sym.name))
+	testing.expect_value(t, err, "")
+
+	// the same schematic in a tab, changed there and not saved
+	docs, cur := C.app.docs, C.app.cur
+	defer C.app.docs, C.app.cur = docs, cur
+	C.app.docs = {}
+	d := C.doc_new()
+	append(&C.app.docs, d)
+	d.path, d.sch = path, C.sch_copy_full(&block)
+	C.set_str(&d.sch.comps[0].value, "2k")
+	files := C.netlist_build(&s, ng, "x", {dir = dir})
+	testing.expectf(t, strings.contains(files.text, " 1k"), "from the file: %s %v", files.text, files.errors)
+	editor := C.netlist_build(&s, ng, "x", C.editor_base(C.path_join(dir, "top.edn")))
+	testing.expectf(t, strings.contains(editor.text, " 2k"), "from the tab: %s", editor.text)
+
+	o := C.netlist_options()
+	o.extra_lines = {"* one more line"}
+	more := C.netlist_build(&s, ng, "x", {dir = dir}, options = o)
+	testing.expect(t, strings.contains(more.text, "\n* one more line\n"))
+	testing.expect(t, !strings.contains(files.text, "one more line"))
 }

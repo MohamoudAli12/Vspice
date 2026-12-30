@@ -30,7 +30,8 @@ Netlist :: struct {
 	errors:   [dynamic]string,
 	warnings: [dynamic]string,
 	nets:     Net_Info,
-	base_dir: string, // folder of the schematic (relative .include paths)
+	base:     Sch_Base, // for its paths: relative .include files, blocks
+	options:  Netlist_Options,
 	lua_files: string, // the schematic's copies of its Lua blocks' files, written out ("": none)
 	has_lua:  bool, // a SPICE netlist with Lua blocks (ngspice needs LUA_NGSPICE_MIN for them)
 	local:    []Lib_Entry, // models and subcircuits the schematic defines itself
@@ -58,22 +59,36 @@ Netlist :: struct {
 	sheets_ok:   bool, // the blocks can be written (sheets_check)
 }
 
-// Builds the netlist of a schematic for a simulator.
+// The settings that change what a netlist has (the text and its warnings).
+Netlist_Options :: struct {
+	net_prefix:     string, // of the nets without a label
+	grid:           int, // a part off it is warned of
+	default_models: bool, // a plain card for the symbols' own models (DEFAULT_MODEL_CARDS)
+	extra_lines:    []string, // added to every netlist
+}
+
+// The user's (settings.edn).
+netlist_options :: proc() -> Netlist_Options {return {S.net_prefix, S.grid, S.default_models, S.extra_lines[:]}}
+
+// Builds the netlist of a schematic for a simulator, with the user's settings unless others are given
+// (options).
 // With a .fra, the netlist of its fra_point-th frequency; draw: what the random functions'
 // numbers depend on (a .step run's value).
 netlist_build :: proc(
-	s: ^Schematic, sim: ^Simulator_Def, title: string, base_dir := "", fra_point := 0, draw := Random_Run{}, temp := "",
+	s: ^Schematic, sim: ^Simulator_Def, title: string, base := Sch_Base{}, fra_point := 0, draw := Random_Run{},
+	temp := "", options: Maybe(Netlist_Options) = nil,
 ) -> Netlist {
 	nl: Netlist
-	nl.base_dir = base_dir
+	nl.base = base
+	nl.options = options.? or_else netlist_options()
 	nl.lua_files = lua_files_dir(s)
 	nl.temp, nl.draw, nl.sch = temp, draw, s
 	nl.errors = make([dynamic]string, context.temp_allocator)
 	nl.warnings = make([dynamic]string, context.temp_allocator)
 	nl.sheet_uses = make([dynamic]Sheet_Use, context.temp_allocator)
-	nl.sheets_ok = sheets_check(&nl, s, sim, base_dir)
-	nl.local = sch_models(s, sim, base_dir)
-	nl.nets = nets_build(s, S.net_prefix)
+	nl.sheets_ok = sheets_check(&nl, s, sim, base)
+	nl.local = sch_models(s, sim, base)
+	nl.nets = nets_build(s, nl.options.net_prefix)
 	for w in nl.nets.warnings do append(&nl.warnings, w)
 	nl.plot_traces = plot_requests(s, sim)
 	plot_validate(&nl, s)
@@ -92,7 +107,7 @@ netlist_build :: proc(
 	} else {
 		nl.text = netlist_spice(&nl, sw, sim, title)
 		fixes_run(&nl, sim, SPICE_FIXES[:], nil)
-		cards := netlist_cards_deep(nl.text, base_dir)
+		cards := netlist_cards_deep(nl.text, base.dir)
 		fixes_run(&nl, sim, NGSPICE_FIXES[:], cards)
 		if sim.engine == .Ngspice do ngspice_modes(&nl, cards)
 		lt_check_netlist(&nl, cards, sim)
@@ -506,7 +521,7 @@ check_pins :: proc(nl: ^Netlist, s: ^Schematic) {
 		sym := symbol_find(c.sym)
 		if sym == nil || sym.kind != .Part do continue
 		// a pin off the grid: a wire, which snaps to the grid, cannot end on it
-		if g := i32(S.grid); g > 1 && len(sym.pins) > 0 {
+		if g := i32(nl.options.grid); g > 1 && len(sym.pins) > 0 {
 			p := comp_pin(&c, sym, 0)
 			if p.x % g != 0 || p.y % g != 0 {
 				append(&nl.warnings, fmt.tprintf(
@@ -527,7 +542,7 @@ check_pins :: proc(nl: ^Netlist, s: ^Schematic) {
 
 // Library cards for the models and subcircuits the parts use (first word of the value).
 needed_models :: proc(
-	s: ^Schematic, defined: map[string]bool, local: []Lib_Entry,
+	s: ^Schematic, defined: map[string]bool, local: []Lib_Entry, default_models: bool,
 ) -> (cards: []^Lib_Entry, defaults: []string) {
 	out := make([dynamic]^Lib_Entry, context.temp_allocator)
 	defs := make([dynamic]string, context.temp_allocator)
@@ -544,7 +559,7 @@ needed_models :: proc(
 			append(&out, e)
 			continue
 		}
-		if S.default_models && (sym.editor == .Model) {
+		if default_models && sym.editor == .Model {
 			for d in DEFAULT_MODEL_CARDS do if d[0] == name do append(&defs, d[1])
 		}
 	}
@@ -731,7 +746,7 @@ check_models :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def) {
 		body, ok := directive_for(t.text, sim)
 		if !ok do continue
 		for l in split_lines(body) {
-			p, inc := include_path(l, nl.base_dir)
+			p, inc := include_path(l, nl.base.dir)
 			if !inc || file_exists(p) do continue
 			has_copies := false
 			for e in s.embedded do if e.from == base_name(p) do has_copies = true
@@ -744,7 +759,7 @@ check_models :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def) {
 			}
 			note := "" if is_abs(
 				strings.trim(strings.fields(strings.trim_space(l), context.temp_allocator)[1], "\"'"),
-			) || len(nl.base_dir) > 0 else " (save the schematic first: relative paths are read from its folder)"
+			) || len(nl.base.dir) > 0 else " (save the schematic first: relative paths are read from its folder)"
 			append(&nl.errors, fmt.tprintf("%s: file not found: %s%s", strings.trim_space(l), p, note))
 		}
 	}
@@ -794,7 +809,7 @@ check_models :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def) {
 				card_names(split_lines(sym.vacask.defs), vacask = true)[name] {
 			continue
 		}
-		if S.default_models && sym.editor == .Model {
+		if nl.options.default_models && sym.editor == .Model {
 			builtin := false
 			for d in DEFAULT_MODEL_CARDS do if d[0] == name do builtin = true
 			if builtin do continue
