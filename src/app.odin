@@ -886,24 +886,6 @@ tool_set :: proc(d: ^Doc, t: Tool) {
 	if t != .Select do sch_select_all(d, false)
 }
 
-// Items of the menus' submenus.
-menu_submenu :: proc(label: string) -> []string {
-	items := make([dynamic]string, context.temp_allocator)
-	switch label {
-	case "Open recent":
-		names := recent_labels()
-		for n in names do append(&items, n)
-		if len(names) == 0 do append(&items, "~No recent files")
-		else do append(&items, "-", "Clear the list")
-	case "Theme":
-		for t in themes do append(&items, tcat("✓ " if t.name == th.name else "   ", t.name))
-	case "Import":
-		labels := IMPORT_LABELS
-		for l in labels do append(&items, l)
-	}
-	return items[:]
-}
-
 // The recent files as File › Open recent lists them: the name, and its folder's name when
 // another has the same name.
 recent_labels :: proc() -> []string {
@@ -917,16 +899,6 @@ recent_labels :: proc() -> []string {
 		}
 	}
 	return out
-}
-
-// File › Import ▸
-IMPORT_LABELS :: [?]string{
-	"SPICE model…", "Multiple SPICE models…", "Verilog-A device (.va)…", "Lua block (.lua)…", "-",
-	"LTspice schematic (.asc)…", "SPICE netlist (.cir .net …)…", "-", "Parts of model files…",
-}
-IMPORT_ACTIONS :: [?]string{
-	"file/import-model", "file/import-models", "file/import-veriloga", "file/import-lua", "", "file/import-asc",
-	"file/import-netlist", "", "file/model-parts",
 }
 
 pick_theme :: proc(name: string) {
@@ -978,15 +950,6 @@ handle_keys :: proc() {
 // ---------------------------------------------------------------------------
 // Window
 
-// One item of a menu-bar menu: the text the menu draws and what picking it does.
-Menu_Entry :: struct {
-	item:   string, // as the menu draws it: "-" a line, "~" disabled, "✓ " checked, then "\t" and the keys
-	action: string, // the action it runs (run_action), or else
-	pick:   proc(arg: string), // what it does, with arg
-	arg:    string,
-	sub:    proc(i: int), // a submenu (its items from menu_submenu): what picking its item i does
-}
-
 MENUS := [?]string{"File", "Edit", "Place", "Symbols", "View", "Simulate", "Waveforms", "Help"}
 OPEN_RESULTS :: "Open results (.raw, .csv)…" // File › (the schematics' window and the viewer's)
 VIEWER_MENUS := [?]string{"File", "View", "Waveforms", "Help"}
@@ -997,15 +960,6 @@ menu_names :: proc() -> []string {return VIEWER_MENUS[:] if viewer.on else MENUS
 menu_entries :: proc(name: string) -> []Menu_Entry {
 	d := doc()
 	items := make([dynamic]Menu_Entry, context.temp_allocator)
-	// an action, with its keys; checked: a tick before it; enabled false: greyed out
-	act :: proc(items: ^[dynamic]Menu_Entry, label, action: string, checked := false, enabled := true) {
-		t := action_item(tcat("✓ ", label) if checked else label, action)
-		append(items, Menu_Entry{item = t if enabled else tcat("~", t), action = action})
-	}
-	other :: proc(items: ^[dynamic]Menu_Entry, text: string, pick: proc(arg: string), arg := "") {
-		append(items, Menu_Entry{item = text, pick = pick, arg = arg})
-	}
-	sep :: proc(items: ^[dynamic]Menu_Entry) {append(items, Menu_Entry{item = "-"})}
 	// a file or a folder
 	open :: proc(path: string) {
 		e := open_folder(path) if dir_exists(path) else open_text_file(path)
@@ -1013,195 +967,184 @@ menu_entries :: proc(name: string) -> []Menu_Entry {
 	}
 	// the end of both windows' View menus: the theme, and the scale and text sizes in one dialog
 	view_look :: proc(items: ^[dynamic]Menu_Entry) {
-		append(
-			items, Menu_Entry{item = "Theme\t▸", sub = proc(i: int) {if i < len(themes) do pick_theme(themes[i].name)}},
-		)
-		act(items, "Appearance (scale, text size)…", "view/appearance")
+		names := make([dynamic]Menu_Entry, context.temp_allocator)
+		for x in themes do menu_other(&names, tcat("✓ " if x.name == th.name else "   ", x.name), pick_theme, x.name)
+		menu_sub(items, "Theme", names[:])
+		menu_act(items, "Appearance (scale, text size)…", "view/appearance")
 	}
 	if viewer.on do switch name {
 	case "File":
-		act(&items, OPEN_RESULTS, "file/open-results"); act(&items, "Reload", "file/reload", enabled = len(d.path) > 0)
-		sep(&items)
-		act(&items, "Close", "file/close"); act(&items, "Quit", "file/quit")
+		menu_act(&items, OPEN_RESULTS, "file/open-results")
+		menu_act(&items, "Reload", "file/reload", enabled = len(d.path) > 0)
+		menu_line(&items)
+		menu_act(&items, "Close", "file/close"); menu_act(&items, "Quit", "file/quit")
 		return items[:]
 	case "View":
-		act(&items, "Full screen", "view/full-screen")
-		sep(&items)
+		menu_act(&items, "Full screen", "view/full-screen")
+		menu_line(&items)
 		view_look(&items)
 		return items[:]
 	}
 	switch name {
 	case "File":
-		act(&items, "New", "file/new"); act(&items, "Open…", "file/open")
-		act(&items, OPEN_RESULTS, "file/open-results")
-		append(&items, Menu_Entry{item = "Open recent\t▸", sub = proc(i: int) {
-			recent := pref_list("recent")
-			switch {
-			case i < len(recent): open_file(recent[i])
-			case i == len(recent) + 1:
+		menu_act(&items, "New", "file/new"); menu_act(&items, "Open…", "file/open")
+		menu_act(&items, OPEN_RESULTS, "file/open-results")
+		recent := make([dynamic]Menu_Entry, context.temp_allocator)
+		paths := pref_list("recent")
+		for label, i in recent_labels() do menu_other(&recent, label, proc(path: string) {open_file(path)}, paths[i])
+		if len(paths) == 0 do menu_other(&recent, "No recent files", nil, enabled = false)
+		else {
+			menu_line(&recent)
+			menu_other(&recent, "Clear the list", proc(_: string) {
 				pref_put_list("recent", {})
 				prefs_save()
 				status("recent files cleared")
-			}
-		}})
-		act(&items, "Save", "file/save"); act(&items, "Save as…", "file/save-as")
-		sep(&items)
-		append(&items, Menu_Entry{item = "Import\t▸", sub = proc(i: int) {
-			actions := IMPORT_ACTIONS
-			if i < len(actions) && len(actions[i]) > 0 do run_action(actions[i])
-		}})
-		act(&items, "Update models from the library", "file/update-models")
-		act(&items, "Model from datasheet…", "model/datasheet")
-		sep(&items)
+			})
+		}
+		menu_sub(&items, "Open recent", recent[:])
+		menu_act(&items, "Save", "file/save"); menu_act(&items, "Save as…", "file/save-as")
+		menu_line(&items)
+		imports := make([dynamic]Menu_Entry, context.temp_allocator)
+		menu_act(&imports, "SPICE model…", "file/import-model")
+		menu_act(&imports, "Multiple SPICE models…", "file/import-models")
+		menu_act(&imports, "Verilog-A device (.va)…", "file/import-veriloga")
+		menu_act(&imports, "Lua block (.lua)…", "file/import-lua")
+		menu_line(&imports)
+		menu_act(&imports, "LTspice schematic (.asc)…", "file/import-asc")
+		menu_act(&imports, "SPICE netlist (.cir .net …)…", "file/import-netlist")
+		menu_line(&imports)
+		menu_act(&imports, "Parts of model files…", "file/model-parts")
+		menu_sub(&items, "Import", imports[:])
+		menu_act(&items, "Update models from the library", "file/update-models")
+		menu_act(&items, "Model from datasheet…", "model/datasheet")
+		menu_line(&items)
 		// (the waveforms' CSV: Waveforms › Export CSV…)
-		act(&items, "Export PDF…", "file/export-pdf"); act(&items, "Export netlist…", "file/export-netlist")
-		sep(&items)
-		act(&items, "Close", "file/close"); act(&items, "Quit", "file/quit")
+		menu_act(&items, "Export PDF…", "file/export-pdf"); menu_act(&items, "Export netlist…", "file/export-netlist")
+		menu_line(&items)
+		menu_act(&items, "Close", "file/close"); menu_act(&items, "Quit", "file/quit")
 	case "Edit":
-		act(&items, "Undo", "edit/undo", enabled = len(d.undo) > 0)
-		act(&items, "Redo", "edit/redo", enabled = len(d.redo) > 0)
-		sep(&items)
-		act(&items, "Cut", "edit/cut"); act(&items, "Copy", "edit/copy"); act(&items, "Paste", "edit/paste")
-		act(&items, "Duplicate", "edit/duplicate"); act(&items, "Delete", "edit/delete")
-		sep(&items)
-		act(&items, "Select all", "edit/select-all")
-		sep(&items)
-		act(&items, "Rotate", "edit/rotate"); act(&items, "Mirror", "edit/mirror")
-		sep(&items)
-		act(&items, "Properties…", "edit/properties"); act(&items, "Datasheet", "edit/datasheet")
-		act(&items, "SPICE model", "edit/spice-model")
+		menu_act(&items, "Undo", "edit/undo", enabled = len(d.undo) > 0)
+		menu_act(&items, "Redo", "edit/redo", enabled = len(d.redo) > 0)
+		menu_line(&items)
+		menu_act(&items, "Cut", "edit/cut"); menu_act(&items, "Copy", "edit/copy")
+		menu_act(&items, "Paste", "edit/paste")
+		menu_act(&items, "Duplicate", "edit/duplicate"); menu_act(&items, "Delete", "edit/delete")
+		menu_line(&items)
+		menu_act(&items, "Select all", "edit/select-all")
+		menu_line(&items)
+		menu_act(&items, "Rotate", "edit/rotate"); menu_act(&items, "Mirror", "edit/mirror")
+		menu_line(&items)
+		menu_act(&items, "Properties…", "edit/properties"); menu_act(&items, "Datasheet", "edit/datasheet")
+		menu_act(&items, "SPICE model", "edit/spice-model")
 	case "Place":
 		// what goes on the schematic (importing models and files: File › Import)
-		act(&items, "Part…", "place/component"); act(&items, "Wire", "place/wire")
-		act(&items, "Ground", "place/ground"); act(&items, "Net label…", "place/label")
-		sep(&items)
-		act(&items, "SPICE directive…", "place/directive-dialog"); act(&items, "Comment…", "place/comment")
+		menu_act(&items, "Part…", "place/component"); menu_act(&items, "Wire", "place/wire")
+		menu_act(&items, "Ground", "place/ground"); menu_act(&items, "Net label…", "place/label")
+		menu_line(&items)
+		menu_act(&items, "SPICE directive…", "place/directive-dialog"); menu_act(&items, "Comment…", "place/comment")
 	case "Symbols":
 		// making symbols, then the selected part's, then their files (importing models: File › Import)
 		ci := sch_selected_part(&d.sch)
-		act(&items, "New symbol…", "symbol/new")
-		act(&items, "Create symbol from schematic…", "file/create-symbol")
-		act(&items, "New Lua block…", "lua/new")
-		sep(&items)
-		act(&items, "Edit the selected part's symbol…", "symbol/edit", enabled = ci >= 0)
-		act(
+		menu_act(&items, "New symbol…", "symbol/new")
+		menu_act(&items, "Create symbol from schematic…", "file/create-symbol")
+		menu_act(&items, "New Lua block…", "lua/new")
+		menu_line(&items)
+		menu_act(&items, "Edit the selected part's symbol…", "symbol/edit", enabled = ci >= 0)
+		menu_act(
 			&items, "Open the selected block's schematic", "symbol/open-schematic",
 			enabled = ci >= 0 && block_symbol(&d.sch.comps[ci]) != nil,
 		)
-		act(&items, "Back from the block", "view/parent-schematic", enabled = in_circuit(d))
-		sep(&items)
-		other(&items, "Symbols folder", open, user_symbols_dir())
+		menu_act(&items, "Back from the block", "view/parent-schematic", enabled = in_circuit(d))
+		menu_line(&items)
+		menu_other(&items, "Symbols folder", open, user_symbols_dir())
 	case "View":
-		act(&items, "Fit to window", "view/fit"); act(&items, "Zoom in", "view/zoom-in")
-		act(&items, "Zoom out", "view/zoom-out")
-		sep(&items)
-		act(&items, "Waveforms", "view/toggle-waves", checked = app.show_waves)
-		act(&items, "Move the waveforms", "view/next-layout")
+		menu_act(&items, "Fit to window", "view/fit"); menu_act(&items, "Zoom in", "view/zoom-in")
+		menu_act(&items, "Zoom out", "view/zoom-out")
+		menu_line(&items)
+		menu_act(&items, "Waveforms", "view/toggle-waves", checked = app.show_waves)
+		menu_act(&items, "Move the waveforms", "view/next-layout")
 		// (on in settings.edn)
 		if S.parts_sidebar {
-			act(&items, "Parts sidebar", "view/parts-sidebar", checked = pref_bool("parts-sidebar", true))
+			menu_act(&items, "Parts sidebar", "view/parts-sidebar", checked = pref_bool("parts-sidebar", true))
 		}
 		// (on in settings.edn)
-		if S.show_op_values do act(&items, "Operating point", "view/op-values", checked = pref_bool("op-values", true))
-		act(&items, "Full screen", "view/full-screen") // (the waveforms in their own window: the Waveforms menu)
-		sep(&items)
-		act(&items, "Netlist", "view/netlist"); act(&items, "Simulator log", "view/log")
-		sep(&items)
+		if S.show_op_values {
+			menu_act(&items, "Operating point", "view/op-values", checked = pref_bool("op-values", true))
+		}
+		menu_act(&items, "Full screen", "view/full-screen") // (the waveforms in their own window: the Waveforms menu)
+		menu_line(&items)
+		menu_act(&items, "Netlist", "view/netlist"); menu_act(&items, "Simulator log", "view/log")
+		menu_line(&items)
 		view_look(&items)
 	case "Simulate":
-		act(&items, "Run", "sim/run")
-		act(&items, "Stop", "sim/stop", enabled = doc_circuit(d).run.state == .Running || raw_busy())
-		act(&items, "Load last results", "sim/load-results")
-		act(&items, "Edit simulation command…", "sim/edit-command")
-		sep(&items)
-		act(&items, "Probe", "sim/probe", checked = doc().tool == .Probe)
-		sep(&items)
+		menu_act(&items, "Run", "sim/run")
+		menu_act(&items, "Stop", "sim/stop", enabled = doc_circuit(d).run.state == .Running || raw_busy())
+		menu_act(&items, "Load last results", "sim/load-results")
+		menu_act(&items, "Edit simulation command…", "sim/edit-command")
+		menu_line(&items)
+		menu_act(&items, "Probe", "sim/probe", checked = doc().tool == .Probe)
+		menu_line(&items)
 		cur := doc_sim(d)
 		for sim in S.simulators {
-			other(&items, tcat(
+			menu_other(&items, tcat(
 				"✓ " if cur != nil && cur.id == sim.id else "   ", "Simulator: ", sim.name,
 			), proc(id: string) {
 				set_str(&doc_circuit(doc()).sim_override, id)
 				status(tcat("simulator: ", simulator_def(id).name))
 			}, sim.id)
 		}
-		act(&items, "Simulators and their programs…", "sim/simulator")
+		menu_act(&items, "Simulators and their programs…", "sim/simulator")
 	case "Waveforms":
 		// traces, tabs, panes, the axes, cursors, then the window and the export
 		c := doc_circuit(d)
 		wp := wave_menu_pane(&c.wave)
-		other(&items, "Add trace…", proc(_: string) {dialog_trace(doc_circuit(doc()), -1, -1)})
-		act(&items, "Remove all traces", "wave/clear")
-		act(&items, "Next analysis", "wave/next-plot")
-		sep(&items)
-		act(&items, "New waveform tab", "wave/new-tab"); act(&items, "Close waveform tab", "wave/close-tab")
-		act(&items, "Add plot pane", "wave/add-pane"); act(&items, "Delete plot pane", "wave/delete-pane")
-		act(&items, "Split by trace", "wave/split-pane", enabled = wave_pane_splittable(&c.wave, wp))
-		sep(&items)
+		menu_other(&items, "Add trace…", proc(_: string) {dialog_trace(doc_circuit(doc()), -1, -1)})
+		menu_act(&items, "Remove all traces", "wave/clear")
+		menu_act(&items, "Next analysis", "wave/next-plot")
+		menu_line(&items)
+		menu_act(&items, "New waveform tab", "wave/new-tab"); menu_act(&items, "Close waveform tab", "wave/close-tab")
+		menu_act(&items, "Add plot pane", "wave/add-pane"); menu_act(&items, "Delete plot pane", "wave/delete-pane")
+		menu_act(&items, "Split by trace", "wave/split-pane", enabled = wave_pane_splittable(&c.wave, wp))
+		menu_line(&items)
 		// (view/fit fits whatever the mouse is over, here the menu)
-		other(&items, action_item("Fit", "view/fit"), proc(_: string) {wave_fit(&doc_circuit(doc()).wave)})
-		act(&items, "Previous zoom", "wave/zoom-back")
-		act(&items, "Logarithmic x axis", "wave/log-x", checked = c.wave.log_x)
-		act(&items, "Logarithmic y axis", "wave/log-y", checked = wp < len(c.wave.panes) && c.wave.panes[wp].log_y)
-		act(&items, "Axes…", "wave/axes")
-		sep(&items)
-		act(&items, "Cursor 1", "wave/cursor1"); act(&items, "Cursor 2", "wave/cursor2")
-		act(&items, "Marker at the mouse", "wave/marker")
-		sep(&items)
-		if viewer.linked do act(&items, "Back into the schematic's window", "wave/pop-out")
-		else if !viewer.on do act(&items, "In their own window", "wave/pop-out", checked = waves_popped_out(c))
-		act(&items, "Export CSV…", "wave/export-csv")
+		menu_other(&items, "Fit", proc(_: string) {wave_fit(&doc_circuit(doc()).wave)}, keys = "view/fit")
+		menu_act(&items, "Previous zoom", "wave/zoom-back")
+		menu_act(&items, "Logarithmic x axis", "wave/log-x", checked = c.wave.log_x)
+		menu_act(&items, "Logarithmic y axis", "wave/log-y", checked = wp < len(c.wave.panes) && c.wave.panes[wp].log_y)
+		menu_act(&items, "Axes…", "wave/axes")
+		menu_line(&items)
+		menu_act(&items, "Cursor 1", "wave/cursor1"); menu_act(&items, "Cursor 2", "wave/cursor2")
+		menu_act(&items, "Marker at the mouse", "wave/marker")
+		menu_line(&items)
+		if viewer.linked do menu_act(&items, "Back into the schematic's window", "wave/pop-out")
+		else if !viewer.on do menu_act(&items, "In their own window", "wave/pop-out", checked = waves_popped_out(c))
+		menu_act(&items, "Export CSV…", "wave/export-csv")
 	case "Help":
 		// the same layout as zapped's and loomer's Help menus
-		act(&items, "Keyboard shortcuts…", "help/shortcuts")
-		sep(&items)
-		act(&items, "Settings (settings.edn)", "help/settings")
-		other(&items, "Themes (themes.edn)", open, themes_file)
-		other(&items, "Shortcuts (shortcuts.edn)", open, shortcuts_file)
-		act(&items, "Config folder", "help/config-folder")
-		act(&items, "Check for new settings…", "help/config-update")
-		sep(&items)
-		act(&items, "Diagnostics…", "help/diagnostics"); act(&items, "About Vspice", "help/about")
+		menu_act(&items, "Keyboard shortcuts…", "help/shortcuts")
+		menu_line(&items)
+		menu_act(&items, "Settings (settings.edn)", "help/settings")
+		menu_other(&items, "Themes (themes.edn)", open, themes_file)
+		menu_other(&items, "Shortcuts (shortcuts.edn)", open, shortcuts_file)
+		menu_act(&items, "Config folder", "help/config-folder")
+		menu_act(&items, "Check for new settings…", "help/config-update")
+		menu_line(&items)
+		menu_act(&items, "Diagnostics…", "help/diagnostics"); menu_act(&items, "About Vspice", "help/about")
 	}
 	return items[:]
-}
-
-// The items of a menu as the menu widget draws them.
-menu_items :: proc(name: string) -> []string {
-	entries := menu_entries(name)
-	items := make([]string, len(entries), context.temp_allocator)
-	for e, i in entries do items[i] = e.item
-	return items
-}
-
-// Does what item idx of a menu does (the submenu item picked, ui.sub_result, for a submenu).
-menu_pick :: proc(name: string, idx: int) {
-	entries := menu_entries(name)
-	if idx < 0 || idx >= len(entries) do return
-	e := entries[idx]
-	switch {
-	case e.sub != nil:
-		if ui.sub_result >= 0 do e.sub(ui.sub_result)
-		ui.sub_result = -1
-	case e.pick != nil: e.pick(e.arg)
-	case len(e.action) > 0: run_action(e.action)
-	}
 }
 
 // For the test hook: picks the item of a menu by its label (without its marks and keys), and
 // for a submenu the item of the submenu.
 test_menu_pick :: proc(path: string) {
 	parts := strings.split(path, "/", context.temp_allocator)
-	if len(parts) < 2 do return
-	for it, i in menu_items(parts[0]) {
-		label, _ := menu_split(it)
-		if strings.trim_left(label, "✓ ~") != parts[1] do continue
-		if len(parts) > 2 {
-			for x, j in menu_submenu(parts[1]) do if strings.trim_left(x, "✓ ") == parts[2] do ui.sub_result = j
-			if ui.sub_result < 0 do break
+	if len(parts) >= 2 {
+		e, ok := menu_find(menu_entries(parts[0]), parts[1])
+		if ok && len(parts) > 2 do e, ok = menu_find(e.sub, parts[2])
+		if ok {
+			menu_do(e)
+			return
 		}
-		menu_pick(parts[0], i)
-		return
 	}
 	log.warnf("test: no menu item %s", path)
 }
@@ -1220,15 +1163,15 @@ draw_menubar :: proc(r: Rect) {
 			// sliding between menus while one is open
 			if ui.popup_id != 0 && len(app.menu_open) > 0 && app.menu_open != m && r_contains(mr, ui.mouse) {
 				app.menu_open = m
-				open_menu(id, mr.x, mr.y + mr.h + 2, menu_items(m))
+				menu_open(id, mr.x, mr.y + mr.h + 2, menu_entries(m))
 			}
 		}
 		if hover(mr) && ui.pressed[0] {
 			app.menu_open = m
-			open_menu(id, mr.x, mr.y + mr.h + 2, menu_items(m))
+			menu_open(id, mr.x, mr.y + mr.h + 2, menu_entries(m))
 		}
 		text_in(mr, m, th.fg, 1)
-		if idx := menu_result(id); idx >= 0 do menu_pick(m, idx)
+		menu_run(id)
 		x += w
 	}
 	// theme picker in the top-right corner, as in loomer
@@ -1870,7 +1813,6 @@ gui_main :: proc(files: []string) {
 		if !viewer.on do rl.ClearWindowState({.WINDOW_HIDDEN})
 	}
 	ui_scale = S.scale if S.scale > 0 else default_ui_scale()
-	ui.submenu_fn = menu_submenu
 	fonts_init()
 	app.show_waves = pref_bool("show-waves", true)
 	// a copy: the prefs and settings strings are freed when they change

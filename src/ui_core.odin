@@ -600,10 +600,9 @@ UI_State :: struct {
 	fields:       [dynamic]u64, // the text fields drawn this frame, in order (Tab goes along them)
 	fields_prev:  [dynamic]u64, // the last frame's
 	field_menu:   u64, // the field whose right-click menu (cut, copy, paste) is open
-	// submenus: an item whose shortcut is "▸" opens the items submenu_fn gives for its label
-	submenu_fn:   proc(label: string) -> []string,
+	field_lines:  bool, // it takes several lines
+	menu:         Open_Menu, // the items of the menu opened last (menu.odin)
 	sub_open:     int, // the parent item whose submenu is open; -1 = none
-	sub_items:    [dynamic]string,
 	sub_rect:     Rect,
 	sub_result:   int, // the submenu item picked (menu_result gives the parent item)
 	sb_drag:      u64, // the scroll area whose scrollbar thumb is being dragged
@@ -1122,10 +1121,17 @@ field_take :: proc(id: u64, h: bool, text: string, select_all: bool) -> (start: 
 			sel_norm()
 			_, _, sel = sel_range()
 		}
-		open_menu(
-			"field.menu", ui.mouse.x, ui.mouse.y,
-			{"Cut\tCtrl+X" if sel else "~Cut\tCtrl+X", "Copy\tCtrl+C", "Paste\tCtrl+V", "-", "Select all\tCtrl+A"},
-		)
+		// (a field's keys are its own, not the actions')
+		menu_open("field.menu", ui.mouse.x, ui.mouse.y, {
+			{item = "Cut\tCtrl+X" if sel else "~Cut\tCtrl+X", pick = proc(_: string) {edit_copy(true)}},
+			{item = "Copy\tCtrl+C", pick = proc(_: string) {edit_copy(false)}},
+			{item = "Paste\tCtrl+V", pick = proc(_: string) {edit_paste(ui.field_lines)}},
+			{item = "-"},
+			{
+				item = "Select all\tCtrl+A",
+				pick = proc(_: string) {ui.edit_anchor, ui.edit_cur = 0, len(ui.edit_buf)},
+			},
+		})
 	}
 	if ui.focus_next == id do return true
 	if h && (ui.pressed[0] || ui.pressed[1]) && ui.focus != id {
@@ -1153,16 +1159,9 @@ field_start :: proc(id: u64, init: string, select_all: bool) {
 @(private = "file")
 field_menu_pick :: proc(id: u64, multiline: bool) {
 	if ui.field_menu != id do return
-	pick := menu_result("field.menu")
-	if pick < 0 do return
-	ui.field_menu = 0
 	sel_norm()
-	switch pick {
-	case 0: edit_copy(true)
-	case 1: edit_copy(false)
-	case 2: edit_paste(multiline)
-	case 4: ui.edit_anchor, ui.edit_cur = 0, len(ui.edit_buf)
-	}
+	ui.field_lines = multiline
+	if menu_run("field.menu") do ui.field_menu = 0
 }
 
 // Tab: the focus to the next field (Shift+Tab: the one before), in the order the fields were
@@ -1647,13 +1646,11 @@ draw_popup :: proc() {
 		if disabled do label = label[1:]
 		// only the visible part of the list: items scrolled out of it are clipped, not clickable
 		hv := r_contains(ir, ui.mouse) && r_contains(r, ui.mouse) && !disabled && !in_sub && !on_bar
-		is_sub := short == "▸" && ui.submenu_fn != nil
+		sub := menu_sub_of(i)
+		is_sub := sub != nil
 		if is_sub && hv && ui.sub_open != i {
 			// open the submenu beside the item (on the left when there is no room on the right)
-			for x in ui.sub_items do delete(x)
-			clear(&ui.sub_items)
-			for x in ui.submenu_fn(label) do append(&ui.sub_items, strings.clone(x))
-			w, h := menu_size(ui.sub_items[:])
+			w, h := menu_size(menu_texts(sub))
 			sx := r.x + r.w - 2
 			if sx + w > screen_w() do sx = max(0, r.x - w + 2)
 			sy := min(ir.y - 3, screen_h() - h)
@@ -1690,7 +1687,8 @@ draw_popup :: proc() {
 		stroke_round(sr, th.border, 6)
 		push_clip(sr)
 		sy := sr.y + 3
-		for it, j in ui.sub_items {
+		for e, j in menu_sub_of(ui.sub_open) {
+			it := e.item
 			if it == "-" {
 				line(sr.x + 8, sy + 4, sr.x + sr.w - 8, sy + 4, th.border)
 				sy += 8

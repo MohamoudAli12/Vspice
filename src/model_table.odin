@@ -315,6 +315,27 @@ mt_headings :: proc() {
 	}
 }
 
+@(private = "file")
+mt_selected :: proc() -> ^Catalog_Row {
+	row: ^Catalog_Row
+	for &r in mt.rows do if mt_row_id(r.key, r.lib) == mt.sel do row = &r
+	return row
+}
+
+// The selected model is no part: hidden.
+@(private = "file")
+mt_hide_selected :: proc(_: string) {
+	row := mt_selected()
+	if row == nil do return
+	if e := parts_hide(row.lib, row.key); len(e) > 0 {
+		status(e, true)
+		return
+	}
+	note := tcat(row.name, " is hidden: Hidden models… brings it back")
+	library_reload()
+	status(note)
+}
+
 draw_model_table :: proc(d: ^Doc) {
 	dl := &app.dlg
 	if dl.first_frame {
@@ -388,8 +409,7 @@ draw_model_table :: proc(d: ^Doc) {
 	bot := cut_bottom(&b, fs() + 16)
 	cut_bottom(&b, 8)
 	// the editor of the selected model
-	sel_row: ^Catalog_Row
-	for &r in mt.rows do if mt_row_id(r.key, r.lib) == mt.sel do sel_row = &r
+	sel_row := mt_selected()
 	ed := cut_bottom(&b, 3 * (fs() + 12) + 20)
 	cut_bottom(&b, 8)
 
@@ -488,9 +508,14 @@ draw_model_table :: proc(d: ^Doc) {
 			} else if ui.pressed[1] {
 				mt.sel = strings.clone(mt_row_id(r.key, r.lib), mt_alloc())
 				off := "" if len(r.lib) > 0 && device_kind_of_file(r.lib) == nil else "~"
-				open_menu("mt.menu", ui.mouse.x, ui.mouse.y, {
-					tcat(off, "Not a part"), tcat(off, "Parts of ", r.lib if len(off) == 0 else "its file", "…"), "-",
-					"Show hidden models…",
+				menu_open("mt.menu", ui.mouse.x, ui.mouse.y, {
+					{item = tcat(off, "Not a part"), pick = mt_hide_selected},
+					{
+						item = tcat(off, "Parts of ", r.lib if len(off) == 0 else "its file", "…"), arg = r.lib,
+						pick = proc(lib: string) {parts_pick_open(lib, .Model_Table)},
+					},
+					{item = "-"},
+					{item = "Show hidden models…", pick = proc(_: string) {parts_review_open(.Model_Table)}},
 				})
 			}
 		}
@@ -526,25 +551,7 @@ draw_model_table :: proc(d: ^Doc) {
 		)
 	}
 
-	switch menu_result("mt.menu") {
-	case 0: if sel_row != nil {
-		if e := parts_hide(sel_row.lib, sel_row.key); len(e) > 0 {
-			status(e, true)
-		} else {
-			note := tcat(sel_row.name, " is hidden: Hidden models… brings it back")
-			library_reload()
-			status(note)
-			return
-		}
-	}
-	case 1: if sel_row != nil {
-		parts_pick_open(sel_row.lib, .Model_Table)
-		return
-	}
-	case 3:
-		parts_review_open(.Model_Table)
-		return
-	}
+	if menu_run("mt.menu") do return // (the rows may be others now)
 
 	ed_enter := mt_editor(ed, sel_row)
 

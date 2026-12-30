@@ -1188,46 +1188,15 @@ interact_select :: proc(d: ^Doc, v: View, r: Rect, hit: Hit, msnap: P, mp: [2]f3
 			sch_select_all(d, false)
 			hit_set_sel(s, hit, true)
 		}
-		items: []string
-		switch hit.kind {
-		case .Comp:
-			its := [?]string{
-				"Edit…\tEnter", "Rotate\tCtrl+R", "Mirror\tCtrl+E", "Copy\tCtrl+C", "Delete\tDel", "-", "Probe current",
-				"Probe voltages at the pins", "-", "Edit symbol…", "Reset name and value positions", "-",
-				"Open datasheet", "", "Open its schematic",
-			}
-			sym := symbol_find(s.comps[hit.idx].sym)
-			block := sym != nil && len(sym.schematic) > 0
-			its[6] = tcat("Probe ", probe_current_name(d, &s.comps[hit.idx], ctx_at))
-			its[13] = comp_model_item(s, hit.idx, doc_sim(d), dir_of(d.path)) // Show SPICE model / Lua code
-			items = slice.clone(its[:len(its) if block else len(its) - 1], context.temp_allocator)
-		case .Wire: items = {"Probe voltage", "Name this net…", "-", "Delete\tDel"}
-		case .Flag: items = {"Edit…", "Rotate\tCtrl+R", "Delete\tDel"}
-		case .Text: items = {"Edit\tEnter", "Edit in a dialog…", "Delete\tDel"}
-		case .None:
-			its := make([]string, len(CANVAS_MENU), context.temp_allocator)
-			for e, i in CANVAS_MENU do its[i] = action_item(e[0], e[1]) if len(e[1]) > 0 else e[0]
-			items = its
-		}
-		open_menu("sch.ctx", m.x, m.y, items)
+		menu_open("sch.ctx", m.x, m.y, context_entries(d, hit, mp))
 	}
-	if idx := menu_result("sch.ctx"); idx >= 0 do context_pick(d, idx)
+	menu_run("sch.ctx", hit_valid(&d.sch, ctx_hit))
 }
 
 ctx_hit: Hit
 ctx_point: P // on the grid
 ctx_at: [2]f32 // where the mouse was, in schematic units
 
-// The right-click menu on the empty canvas: label and action ("-": a line between)
-@(private = "file")
-CANVAS_MENU := [?][2]string{
-	{"Place part…", "place/component"}, {"Wire", "place/wire"}, {"Ground", "place/ground"},
-	{"Net label…", "place/label"}, {"SPICE directive…", "place/directive-dialog"}, {"Comment…", "place/comment"},
-	{"-", ""}, {"Create symbol from schematic…", "file/create-symbol"},
-	{"New Lua block…", "lua/new"}, {"Import Lua block…", "file/import-lua"}, {"-", ""},
-	{"Paste", "edit/paste"}, {"Select all", "edit/select-all"}, {"Fit to window", "view/fit"}, {"-", ""},
-	{"Edit simulation command…", "sim/edit-command"}, {"Run", "sim/run"},
-}
 move_base: Schematic
 
 // The one part selected (its index), -1 when none or more than one is.
@@ -1247,66 +1216,92 @@ comp_edit_symbol :: proc(d: ^Doc, ci: int) {
 
 hit_any_selected :: proc(s: ^Schematic) -> bool {return sel_count(s) > 0}
 
-@(private = "file")
-context_pick :: proc(d: ^Doc, idx: int) {
-	h := ctx_hit
-	if !hit_valid(&d.sch, h) do return
-	switch h.kind {
+// The right-click menu on what was hit (ctx_hit when an item is picked), the mouse at `at`.
+context_entries :: proc(d: ^Doc, hit: Hit, at: [2]f32) -> []Menu_Entry {
+	items := make([dynamic]Menu_Entry, context.temp_allocator)
+	switch hit.kind {
 	case .Comp:
-		switch idx {
-		case 0: dialog_part(d, h.idx)
-		case 1: sch_rotate(d)
-		case 2: sch_mirror(d)
-		case 3: sch_copy(d)
-		case 4: sch_delete_selection(d)
-		case 6: probe_comp(d, h.idx, probe_pin(&d.sch.comps[h.idx], ctx_at), false, false)
-		case 7:
-			ni := nets_build(&d.sch, S.net_prefix)
-			for n in ni.pin_net[h.idx] {
-				if ni.names[n] != "0" do doc_add_trace(d, fmt.tprintf("V(%s)", doc_name(d, ni.names[n])), false)
-			}
-		case 9: comp_edit_symbol(d, h.idx)
-		case 10:
+		c := &d.sch.comps[hit.idx]
+		menu_other(&items, "Edit…", proc(_: string) {dialog_part(doc(), ctx_hit.idx)}, keys = "edit/properties")
+		menu_act(&items, "Rotate", "edit/rotate"); menu_act(&items, "Mirror", "edit/mirror")
+		menu_act(&items, "Copy", "edit/copy"); menu_act(&items, "Delete", "edit/delete")
+		menu_line(&items)
+		menu_other(&items, tcat("Probe ", probe_current_name(d, c, at)), proc(_: string) {
+			d := doc()
+			probe_comp(d, ctx_hit.idx, probe_pin(&d.sch.comps[ctx_hit.idx], ctx_at), false, false)
+		})
+		menu_other(&items, "Probe voltages at the pins", proc(_: string) {
+			ni := nets_build(&doc().sch, S.net_prefix)
+			for n in ni.pin_net[ctx_hit.idx] do probe_net(doc(), ni.names[n])
+		})
+		menu_line(&items)
+		menu_other(
+			&items, "Edit symbol…", proc(_: string) {comp_edit_symbol(doc(), ctx_hit.idx)}, keys = "symbol/edit",
+		)
+		menu_other(&items, "Reset name and value positions", proc(_: string) {
+			d := doc()
 			doc_push_undo(d)
 			for &c in d.sch.comps do if c.sel {c.ref_off = {}; c.val_off = {}}
-		case 12: comp_open_datasheet(d, h.idx)
-		case 13: comp_show_model(d, h.idx)
-		case 14: sheet_open(d, h.idx)
+		})
+		menu_line(&items)
+		menu_other(
+			&items, "Open datasheet", proc(_: string) {comp_open_datasheet(doc(), ctx_hit.idx)},
+			keys = "edit/datasheet",
+		)
+		menu_other( // Show SPICE model / Lua code
+			&items, comp_model_item(&d.sch, hit.idx, doc_sim(d), dir_of(d.path)),
+			proc(_: string) {comp_show_model(doc(), ctx_hit.idx)}, keys = "edit/spice-model",
+		)
+		if block_symbol(c) != nil {
+			menu_other(
+				&items, "Open its schematic", proc(_: string) {sheet_open(doc(), ctx_hit.idx)},
+				keys = "symbol/open-schematic",
+			)
 		}
 	case .Wire:
-		switch idx {
-		case 0:
-			ni := nets_build(&d.sch, S.net_prefix)
-			n := ni.wire_net[h.idx]
-			if ni.names[n] != "0" do doc_add_trace(d, fmt.tprintf("V(%s)", doc_name(d, ni.names[n])), false)
-		case 1:
-			w := d.sch.wires[h.idx]
-			p := w.a
-			// a grid point on the wire near the click
-			if on_segment(ctx_point, w.a, w.b) do p = ctx_point
+		menu_other(&items, "Probe voltage", proc(_: string) {
+			ni := nets_build(&doc().sch, S.net_prefix)
+			probe_net(doc(), ni.names[ni.wire_net[ctx_hit.idx]])
+		})
+		menu_other(&items, "Name this net…", proc(_: string) {
+			w := doc().sch.wires[ctx_hit.idx]
 			dialog_open(.Label_Name)
-			app.dlg.label_at = p
+			// a grid point on the wire near the click
+			app.dlg.label_at = ctx_point if on_segment(ctx_point, w.a, w.b) else w.a
 			app.dlg.label_place_now = true
-		case 3: sch_delete_selection(d)
-		}
+		})
+		menu_line(&items)
+		menu_act(&items, "Delete", "edit/delete")
 	case .Flag:
-		switch idx {
-		case 0: dialog_label(d, h.idx)
-		case 1: sch_rotate(d)
-		case 2: sch_delete_selection(d)
-		}
+		menu_other(&items, "Edit…", proc(_: string) {dialog_label(doc(), ctx_hit.idx)}, keys = "edit/properties")
+		menu_act(&items, "Rotate", "edit/rotate"); menu_act(&items, "Delete", "edit/delete")
 	case .Text:
-		switch idx {
-		case 0: inline_text(d, h.idx)
-		case 1: dialog_text(d, h.idx, d.sch.texts[h.idx].directive)
-		case 2: sch_delete_selection(d)
-		}
+		menu_other(&items, "Edit", proc(_: string) {inline_text(doc(), ctx_hit.idx)}, keys = "edit/properties")
+		menu_other(&items, "Edit in a dialog…", proc(_: string) {
+			dialog_text(doc(), ctx_hit.idx, doc().sch.texts[ctx_hit.idx].directive)
+		})
+		menu_act(&items, "Delete", "edit/delete")
 	case .None:
-		if idx < len(CANVAS_MENU) && len(CANVAS_MENU[idx][1]) > 0 {
-			if CANVAS_MENU[idx][1] == "view/fit" do d.fitted = false
-			else do run_action(CANVAS_MENU[idx][1])
-		}
+		menu_act(&items, "Place part…", "place/component"); menu_act(&items, "Wire", "place/wire")
+		menu_act(&items, "Ground", "place/ground"); menu_act(&items, "Net label…", "place/label")
+		menu_act(&items, "SPICE directive…", "place/directive-dialog"); menu_act(&items, "Comment…", "place/comment")
+		menu_line(&items)
+		menu_act(&items, "Create symbol from schematic…", "file/create-symbol")
+		menu_act(&items, "New Lua block…", "lua/new"); menu_act(&items, "Import Lua block…", "file/import-lua")
+		menu_line(&items)
+		menu_act(&items, "Paste", "edit/paste"); menu_act(&items, "Select all", "edit/select-all")
+		// (view/fit fits whatever the mouse is over)
+		menu_other(&items, "Fit to window", proc(_: string) {doc().fitted = false}, keys = "view/fit")
+		menu_line(&items)
+		menu_act(&items, "Edit simulation command…", "sim/edit-command"); menu_act(&items, "Run", "sim/run")
 	}
+	return items[:]
+}
+
+// Adds the trace of a net's voltage (ground has none).
+@(private = "file")
+probe_net :: proc(d: ^Doc, net: string) {
+	if net != "0" do doc_add_trace(d, fmt.tprintf("V(%s)", doc_name(d, net)), false)
 }
 
 // Something that is not being moved touches p: a pin, a label, or the middle of a wire.

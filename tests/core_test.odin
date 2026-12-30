@@ -652,11 +652,12 @@ menus_do_something :: proc(t: ^testing.T) {
 	C.app.cur = 0
 	known := make(map[string]bool, context.temp_allocator)
 	for a in C.actions do known[a.name] = true // ACTION_INFO's and a place/<symbol> for each symbol
-	for m in C.MENUS {
-		entries := C.menu_entries(m)
+	check :: proc(t: ^testing.T, m: string, entries: []C.Menu_Entry, known: map[string]bool) {
 		testing.expectf(t, len(entries) > 0, "menu %s is empty", m)
 		for e in entries {
 			n := int(len(e.action) > 0) + int(e.pick != nil) + int(e.sub != nil)
+			if e.sub != nil do check(t, e.item, e.sub, known)
+			if strings.has_prefix(e.item, "~") && n == 0 do continue // (a heading, or an empty list's)
 			if e.item == "-" {
 				testing.expectf(t, n == 0, "%s: a line that does something", m)
 				continue
@@ -667,6 +668,24 @@ menus_do_something :: proc(t: ^testing.T) {
 			}
 		}
 	}
+	for m in C.MENUS do check(t, m, C.menu_entries(m), known)
+	// the schematic's right-click menus
+	s := &C.doc().sch
+	append(&s.comps, C.Comp{sym = strings.clone("res"), ref = strings.clone("R1")})
+	append(&s.wires, C.Wire{b = {32, 0}})
+	append(&s.flags, C.Flag{name = strings.clone("out")})
+	append(&s.texts, C.Text{text = strings.clone(".op"), directive = true})
+	for k in C.Hit_Kind {
+		check(t, fmt.tprintf("right-click on %v", k), C.context_entries(C.doc(), {kind = k}, {}), known)
+	}
+	// they show the keys the actions have, also when shortcuts.edn gives others
+	a := C.action_find("edit/rotate")
+	clear(&a.keys)
+	c, ok := C.parse_chord("Alt+Q")
+	testing.expect(t, ok, "a key")
+	append(&a.keys, c)
+	e, found := C.menu_find(C.context_entries(C.doc(), {kind = .Comp}, {}), "Rotate")
+	testing.expect(t, found && strings.has_suffix(e.item, "\tAlt+Q"), e.item)
 }
 
 // The Symbols menu: what is about the selected part is greyed out ("~") unless one part is

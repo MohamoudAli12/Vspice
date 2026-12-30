@@ -1825,14 +1825,7 @@ draw_legend :: proc(w: ^Wave_View, pi: int, r: Rect, fsz: f32, live: bool) {
 			if ui.pressed[1] {
 				w.sel = {pi, ti, 0}
 				legend_menu_sel = {pi, ti, 0}
-				fft_item := "FFT" if wave_can_fft(w, pi) else "~FFT"
-				open_menu(
-					"wave.leg", ui.mouse.x, ui.mouse.y,
-					{
-						"Edit expression…", "Hide / show", "Move to a new pane", "Cursor 1 on this trace",
-						"Cursor 2 on this trace", "-", action_item("Remove", "wave/delete-trace"), "-", fft_item,
-					},
-				)
+				menu_open("wave.leg", ui.mouse.x, ui.mouse.y, legend_entries(w, pi))
 			}
 		}
 		x += tw + 6
@@ -2429,6 +2422,156 @@ draw_wave_header :: proc(d: ^Doc, r: Rect, bar := true) {
 	}
 }
 
+// The waveforms the menus' picks work on: the shown schematic's (or the viewer's).
+@(private = "file")
+menu_wave :: proc() -> ^Wave_View {return &doc_circuit(doc()).wave}
+
+// The right-click menu of a trace in the legend (legend_menu_sel).
+@(private = "file")
+legend_entries :: proc(w: ^Wave_View, pane: int) -> []Menu_Entry {
+	trace :: proc() -> ^Trace {
+		s := legend_menu_sel
+		return &menu_wave().panes[s.pane].traces[s.trace]
+	}
+	remove :: proc(_: string) {
+		menu_wave().sel = legend_menu_sel
+		wave_delete_selected(menu_wave())
+	}
+	items := make([dynamic]Menu_Entry, context.temp_allocator)
+	menu_other(&items, "Edit expression…", proc(_: string) {
+		dialog_trace(doc_circuit(doc()), legend_menu_sel.pane, legend_menu_sel.trace)
+	})
+	menu_other(&items, "Hide / show", proc(_: string) {trace().hidden = !trace().hidden})
+	menu_other(&items, "Move to a new pane", proc(_: string) {
+		e := strings.clone(trace().expr, context.temp_allocator)
+		remove("")
+		wave_add_pane(menu_wave())
+		wave_add_trace(menu_wave(), e, false)
+	})
+	menu_other(&items, "Cursor 1 on this trace", proc(_: string) {cursor_on_trace(menu_wave(), 0, legend_menu_sel)})
+	menu_other(&items, "Cursor 2 on this trace", proc(_: string) {cursor_on_trace(menu_wave(), 1, legend_menu_sel)})
+	menu_line(&items)
+	menu_other(&items, "Remove", remove, keys = "wave/delete-trace")
+	menu_line(&items)
+	menu_other(&items, "FFT", proc(_: string) {
+		if w := menu_wave(); wave_can_fft(w, legend_menu_sel.pane) do wave_add_fft(w, trace().expr)
+	}, enabled = wave_can_fft(w, pane))
+	return items[:]
+}
+
+// Cursor k on a trace: where it is, or a third (cursor 2: two thirds) along the pane when it was off
+// or in another pane.
+@(private = "file")
+cursor_on_trace :: proc(w: ^Wave_View, k: int, s: Wave_Sel) {
+	c := &w.cursors[k]
+	if !c.on || c.pane != s.pane {
+		wave_axis_swap(w, s.pane)
+		a, b := xv(w, w.x0), xv(w, w.x1)
+		c.x = xi(w, a + (b - a) * (0.33 if k == 0 else 0.66))
+		wave_axis_swap(w, s.pane)
+	}
+	c.on, c.pane, c.trace, c.run = true, s.pane, s.trace, 0
+}
+
+// Places a marker (0) or a cursor (1, 2) where a double-click or right-click was (wave_ctx_pick).
+@(private = "file")
+place_at_click :: proc(what: int) {
+	wave_place(menu_wave(), what, wave_ctx_pane, wave_ctx_trace, wave_ctx_run, wave_ctx_x)
+}
+
+// The menu of a double-click on a plot (:double-click :menu).
+@(private = "file")
+double_click_entries :: proc(w: ^Wave_View, pane, trace, run: int) -> []Menu_Entry {
+	name := ""
+	if trace >= 0 do name = tcat("  (", trace_run_name(w, &w.panes[pane].traces[trace], run), ")")
+	items := make([dynamic]Menu_Entry, context.temp_allocator)
+	menu_other(&items, tcat("Marker here", name), proc(_: string) {place_at_click(0)}, keys = "wave/marker")
+	menu_other(&items, "Cursor 1 here", proc(_: string) {place_at_click(1)}, keys = "wave/cursor1")
+	menu_other(&items, "Cursor 2 here", proc(_: string) {place_at_click(2)}, keys = "wave/cursor2")
+	menu_line(&items)
+	menu_other(&items, "Fit", proc(_: string) {wave_fit(menu_wave())}, keys = "view/fit")
+	return items[:]
+}
+
+// The right-click menu of a plot. trace: the one a pick works on (wave_ctx_pick).
+@(private = "file")
+plot_entries :: proc(w: ^Wave_View, pane, trace: int) -> []Menu_Entry {
+	// on the run right-clicked (off again when it is on)
+	toggle_cursor :: proc(k: int) {
+		if c := &menu_wave().cursors[k]; c.on do c.on = false
+		else do place_at_click(k + 1)
+	}
+	// "✓ " or as wide a space, before the spectrum's settings
+	tick :: proc(on: bool, s: string) -> string {return tcat("✓ " if on else "    ", s)}
+	// the pane's spectrum, to change a setting of it (nil: the pane has none any more)
+	spectrum :: proc() -> ^Fft_Pane {
+		w := menu_wave()
+		if !pane_is_fft(w, wave_ctx_pane) do return nil
+		p := &w.panes[wave_ctx_pane]
+		p.auto_y = true
+		w.dirty = true
+		return p.fft
+	}
+	items := make([dynamic]Menu_Entry, context.temp_allocator)
+	menu_other(&items, "Fit", proc(_: string) {wave_fit(menu_wave())}, keys = "view/fit")
+	menu_act(&items, "Previous zoom", "wave/zoom-back")
+	menu_other(&items, "Marker here", proc(_: string) {place_at_click(0)}, keys = "wave/marker")
+	menu_other(&items, "Cursor 1", proc(_: string) {toggle_cursor(0)}, keys = "wave/cursor1")
+	menu_other(&items, "Cursor 2", proc(_: string) {toggle_cursor(1)}, keys = "wave/cursor2")
+	menu_line(&items)
+	menu_other(&items, "Add trace…", proc(_: string) {dialog_trace(doc_circuit(doc()), -1, -1)})
+	menu_act(&items, "Add pane", "wave/add-pane")
+	menu_other(&items, "Remove markers", proc(_: string) {clear(&menu_wave().markers)})
+	menu_line(&items)
+	menu_act(&items, "Remove all traces", "wave/clear"); menu_act(&items, "Export CSV…", "wave/export-csv")
+	menu_line(&items)
+	if f := w.panes[pane].fft; f != nil {
+		menu_other(&items, "FFT window", nil, enabled = false)
+		for name, i in FFT_WINDOW_NAMES do menu_other(&items, tick(f.window == i, name), proc(name: string) {
+			if f := spectrum(); f != nil do for n, k in FFT_WINDOW_NAMES do if n == name do f.window = k
+		}, name)
+		menu_line(&items)
+		menu_other(&items, tick(w.log_x, "Logarithmic frequency axis"), proc(_: string) {
+			if f := spectrum(); f != nil do f.ax.log_x, f.ax.auto_x = !f.ax.log_x, true
+		})
+		menu_other(&items, tick(f.db, "Amplitude in dB"), proc(_: string) {
+			if f := spectrum(); f != nil do f.db = !f.db
+		})
+		// the time window shown in the time-domain panes now
+		menu_other(&items, "FFT of the time range shown now", proc(_: string) {
+			w, f := menu_wave(), spectrum()
+			if f == nil do return
+			f.t0, f.t1 = 0, 0
+			if !w.auto_x do f.t0, f.t1 = w.x0, w.x1
+		})
+	} else {
+		menu_other(&items, "FFT", proc(_: string) {
+			w := menu_wave()
+			if ts := w.panes[wave_ctx_pane].traces; wave_ctx_trace >= 0 && wave_ctx_trace < len(ts) {
+				wave_add_fft(w, ts[wave_ctx_trace].expr)
+			}
+		}, enabled = wave_can_fft(w, pane) && trace >= 0)
+	}
+	menu_line(&items)
+	menu_other(
+		&items, "Logarithmic x axis", proc(_: string) {wave_toggle_log_x(menu_wave(), wave_ctx_pane)},
+		keys = "wave/log-x", checked = w.log_x,
+	)
+	menu_other(
+		&items, "Logarithmic y axis", proc(_: string) {wave_toggle_log_y(menu_wave(), wave_ctx_pane)},
+		keys = "wave/log-y", checked = w.panes[pane].log_y,
+	)
+	menu_other(
+		&items, "Axes…", proc(_: string) {wave_axes_dialog(doc_circuit(doc()), wave_ctx_pane)}, keys = "wave/axes",
+	)
+	menu_line(&items)
+	menu_other(
+		&items, "Delete pane", proc(_: string) {wave_request_delete_pane(wave_ctx_pane)}, keys = "wave/delete-pane",
+	)
+	menu_act(&items, "New waveform tab", "wave/new-tab")
+	return items[:]
+}
+
 @(private = "file")
 wave_interact :: proc(d: ^Doc, w: ^Wave_View) {
 	m := ui.mouse
@@ -2436,92 +2579,10 @@ wave_interact :: proc(d: ^Doc, w: ^Wave_View) {
 	// the mouse on the cursor box: the plots under it take no clicks or wheel
 	if wave_box_grab do pi = -1
 	wave_box_grab = false
-	if idx := menu_result("wave.leg"); idx >= 0 {
-		s := legend_menu_sel
-		if s.pane < len(w.panes) && s.trace < len(w.panes[s.pane].traces) {
-			t := &w.panes[s.pane].traces[s.trace]
-			switch idx {
-			case 0: dialog_trace(d, s.pane, s.trace)
-			case 1: t.hidden = !t.hidden
-			case 2:
-				e := strings.clone(t.expr, context.temp_allocator)
-				w.sel = s
-				wave_delete_selected(w)
-				wave_add_pane(w)
-				wave_add_trace(w, e, false)
-			case 3, 4:
-				k := idx - 3
-				c := &w.cursors[k]
-				if !c.on || c.pane != s.pane {
-					wave_axis_swap(w, s.pane)
-					a, b := xv(w, w.x0), xv(w, w.x1)
-					c.x = xi(w, a + (b - a) * (0.33 if k == 0 else 0.66))
-					wave_axis_swap(w, s.pane)
-				}
-				c.on = true
-				c.pane = s.pane
-				c.trace = s.trace
-				c.run = 0
-			case 6:
-				w.sel = s
-				wave_delete_selected(w)
-			case 8:
-				if wave_can_fft(w, s.pane) do wave_add_fft(w, t.expr)
-			}
-		}
-	}
-	if idx := menu_result("wave.dbl"); idx >= 0 {
-		switch idx {
-		case 0, 1, 2: wave_place(w, idx, wave_ctx_pane, wave_ctx_trace, wave_ctx_run, wave_ctx_x)
-		case 4: wave_fit(w)
-		}
-	}
-	if idx := menu_result("wave.ctx"); idx >= 0 && idx > wave_ctx_axes && wave_ctx_pane >= 0 &&
-			wave_ctx_pane < len(w.panes) {
-		pn := wave_ctx_pane
-		switch idx - wave_ctx_axes {
-		case 1: wave_toggle_log_x(w, pn)
-		case 2: wave_toggle_log_y(w, pn)
-		case 3: wave_axes_dialog(d, pn)
-		case 5: wave_request_delete_pane(pn)
-		case 6: run_action("wave/new-tab")
-		}
-	} else if idx >= 0 {
-		switch idx {
-		case 0: wave_fit(w)
-		case 1: wave_zoom_back(w)
-		case 2: wave_place(w, 0, wave_ctx_pane, wave_ctx_trace, wave_ctx_run, wave_ctx_x)
-		case 3, 4: // on the run right-clicked (off again when it is on)
-			if w.cursors[idx - 3].on do w.cursors[idx - 3].on = false
-			else do wave_place(w, idx - 2, wave_ctx_pane, wave_ctx_trace, wave_ctx_run, wave_ctx_x)
-		case 6: dialog_trace(d, -1, -1)
-		case 7: run_action("wave/add-pane")
-		case 8: if len(w.markers) > 0 do clear(&w.markers)
-		case 10: wave_clear(w)
-		case 11: dialog_open(.Export_CSV)
-		case 13: // FFT of the trace under the mouse
-			pn := wave_ctx_pane
-			if wave_can_fft(w, pn) && wave_ctx_trace >= 0 && wave_ctx_trace < len(w.panes[pn].traces) {
-				wave_add_fft(w, w.panes[pn].traces[wave_ctx_trace].expr)
-			}
-		case 14 ..= 22: // spectrum pane settings (see the menu below)
-			if !pane_is_fft(w, wave_ctx_pane) do break
-			p := &w.panes[wave_ctx_pane]
-			f := p.fft
-			switch idx {
-			case 14 ..< 14 + len(FFT_WINDOWS): f.window = idx - 14
-			case 20:
-				f.ax.log_x = !f.ax.log_x
-				f.ax.auto_x = true
-			case 21: f.db = !f.db
-			case 22: // the time window shown in the time-domain panes now
-				f.t0, f.t1 = 0, 0
-				if !w.auto_x do f.t0, f.t1 = w.x0, w.x1
-			}
-			p.auto_y = true
-			w.dirty = true
-		}
-	}
+	leg := legend_menu_sel
+	menu_run("wave.leg", leg.pane < len(w.panes) && leg.trace < len(w.panes[leg.pane].traces))
+	menu_run("wave.dbl")
+	menu_run("wave.ctx", wave_ctx_pane < len(w.panes))
 	// a menu pick above may have taken panes away (Remove of a pane's last trace, Clear): the
 	// pane found under the mouse before it may be gone
 	if pi >= len(w.panes) do pi = -1
@@ -2555,16 +2616,7 @@ wave_interact :: proc(d: ^Doc, w: ^Wave_View) {
 					)
 				case "fit": wave_fit(w)
 				case:
-					name := ""
-					if tr >= 0 do name = tcat("  (", trace_run_name(w, &w.panes[pi].traces[tr], run), ")")
-					open_menu(
-						"wave.dbl", m.x, m.y,
-						{
-							action_item(tcat("Marker here", name), "wave/marker"),
-							action_item("Cursor 1 here", "wave/cursor1"), action_item("Cursor 2 here", "wave/cursor2"),
-							"-", action_item("Fit", "view/fit"),
-						},
-					)
+					menu_open("wave.dbl", m.x, m.y, double_click_entries(w, pi, tr, run))
 				}
 			} else if near_cursor >= 0 {
 				w.drag = .Cursor1 if near_cursor == 0 else .Cursor2
@@ -2588,37 +2640,7 @@ wave_interact :: proc(d: ^Doc, w: ^Wave_View) {
 			w.active = pi
 			w.chosen = true
 			tr, _ := wave_ctx_pick(w, pi, m.y)
-			items := make([dynamic]string, context.temp_allocator)
-			// (the keys: the actions', as shortcuts.edn has them)
-			append(
-				&items, action_item("Fit", "view/fit"), action_item("Previous zoom", "wave/zoom-back"),
-				action_item("Marker here", "wave/marker"), action_item("Cursor 1", "wave/cursor1"),
-				action_item("Cursor 2", "wave/cursor2"), "-", "Add trace…", action_item("Add pane", "wave/add-pane"),
-				"Remove markers", "-", action_item("Remove all traces", "wave/clear"),
-				action_item("Export CSV…", "wave/export-csv"), "-",
-			)
-			if f := w.panes[pi].fft; f != nil {
-				ck :: proc(on: bool, s: string) -> string {return tcat("✓ " if on else "    ", s)}
-				// 13: title, 14 … 18: windows, 19: separator, 20 … 22: see the menu results above
-				append(&items, "~FFT window")
-				for name, i in FFT_WINDOW_NAMES do append(&items, ck(f.window == i, name))
-				append(
-					&items, "-", ck(w.log_x, "Logarithmic frequency axis"), ck(f.db, "Amplitude in dB"),
-					"FFT of the time range shown now",
-				)
-			} else if wave_can_fft(w, pi) && tr >= 0 {
-				append(&items, "FFT")
-			} else {
-				append(&items, "~FFT")
-			}
-			// the axes: last, after a variable number of FFT items
-			wave_ctx_axes = len(items)
-			append(
-				&items, "-", tcat("✓ " if w.log_x else "", "Logarithmic x axis"),
-				tcat("✓ " if w.panes[pi].log_y else "", "Logarithmic y axis"), "Axes…", "-",
-				action_item("Delete pane", "wave/delete-pane"), action_item("New waveform tab", "wave/new-tab"),
-			)
-			open_menu("wave.ctx", m.x, m.y, items[:])
+			menu_open("wave.ctx", m.x, m.y, plot_entries(w, pi, tr))
 		}
 		// wheel: zoom x about the mouse (Ctrl: y, Shift: pan)
 		if ui.wheel != 0 {
@@ -2763,7 +2785,6 @@ wave_interact :: proc(d: ^Doc, w: ^Wave_View) {
 }
 
 wave_ctx_pane: int
-wave_ctx_axes := 1 << 20 // the right-click menu's index before its axis items
 wave_ctx_x: f64
 wave_ctx_trace := -1
 wave_ctx_run: int

@@ -97,6 +97,7 @@ are tagged by year and month, with a letter for each release in the month
   window by itself; once docked, they stay docked until Vspice is restarted
 
 ### Changed
+- The right-click menus show the keys set in shortcuts.edn, not always the default ones
 - Schematics, datasheet sheets, symbols and the other EDN files Vspice saves are laid out for
   reading, in lines of at most 120 characters: a map's values in one column after its keys;
   parts, flags, wires and a curve's points as tables with aligned columns. Comments and blank
