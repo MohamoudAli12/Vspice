@@ -582,7 +582,7 @@ draw_model_table :: proc(d: ^Doc) {
 			if sym != nil && d != nil do place_model(d, sym, sel_row.name, sel_row.lib)
 			if cur_popout != nil do focus_main_window() // picked in the parts window: placed on the schematic
 		} else {
-			set_str(&dl.value, sel_row.name)
+			set_str(&dl.part.value, sel_row.name)
 			dlg_set_lib(sel_row.name, sel_row.lib)
 			mt_close()
 		}

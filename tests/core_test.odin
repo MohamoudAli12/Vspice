@@ -1282,15 +1282,15 @@ part_params_test :: proc(t: ^testing.T) {
 	testing.expect(t, ps[11].name == "Rin" && ps[11].def == "500Meg")
 	C.part_params_load(e, "uopamp2 Avol=1Meg GBW=10Meg Slew=500k")
 	dl := &C.app.dlg
-	testing.expect_value(t, dl.sp_vals[2], "500k") // Slew: the part's
-	testing.expect_value(t, dl.sp_vals[3], "25m") // ilimit: the default
-	C.set_str(&dl.sp_vals[3], "50m")
-	C.set_str(&dl.sp_vals[11], "0.5G") // the default, written otherwise: not added
+	testing.expect_value(t, dl.part.sp_vals[2], "500k") // Slew: the part's
+	testing.expect_value(t, dl.part.sp_vals[3], "25m") // ilimit: the default
+	C.set_str(&dl.part.sp_vals[3], "50m")
+	C.set_str(&dl.part.sp_vals[11], "0.5G") // the default, written otherwise: not added
 	testing.expect_value(
 		t, C.part_params_value("uopamp2 Avol=1Meg GBW=10Meg Slew=500k"),
 		"uopamp2 Avol=1Meg GBW=10Meg Slew=500k ilimit=50m",
 	)
-	C.set_str(&dl.sp_vals[3], "")
+	C.set_str(&dl.part.sp_vals[3], "")
 	testing.expect_value(
 		t, C.part_params_value("uopamp2 Avol=1Meg GBW=10Meg Slew=500k"), "uopamp2 Avol=1Meg GBW=10Meg Slew=500k",
 	)

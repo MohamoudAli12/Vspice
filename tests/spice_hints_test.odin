@@ -138,7 +138,7 @@ source_editor_round_trip :: proc(t: ^testing.T) {
 	}
 	for c in cases {
 		C.source_parse(c.value)
-		kind := C.SRC_KINDS[C.app.dlg.src_kind]
+		kind := C.SRC_KINDS[C.app.dlg.part.src.kind]
 		built := C.source_build()
 		testing.expectf(
 			t, kind == c.kind && built == c.built, "%q: %s %q, expected %s %q", c.value, kind, built, c.kind, c.built,

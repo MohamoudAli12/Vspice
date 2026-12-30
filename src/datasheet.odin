@@ -132,22 +132,22 @@ datasheet_store :: proc(ds, base_dir: string) -> string {
 // starts in the folder of the datasheet now (current), and goes back with the file picked.
 datasheet_browse :: proc(back: Dialog_Kind, current, base_dir: string) {
 	dl := &app.dlg
-	dl.sheet_back = back
-	set_str(&dl.sheet_start, dir_name(current) if len(current) > 0 else base_dir)
+	dl.sheet_pick.back = back
+	set_str(&dl.sheet_pick.start, dir_name(current) if len(current) > 0 else base_dir)
 	dialog_open(.Pick_Datasheet)
-	if len(current) > 0 && dir_name(current) == dl.dir do set_str(&dl.name, base_name(current))
+	if len(current) > 0 && dir_name(current) == dl.files.dir do set_str(&dl.files.name, base_name(current))
 }
 
 // Back from the picker: the file picked ("" for none) into the field of the dialog it came from.
 datasheet_back :: proc(path: string) {
 	dl := &app.dlg
-	#partial switch dl.sheet_back {
+	#partial switch dl.sheet_pick.back {
 	case .Model_Table:
 		if len(path) > 0 do model_table_set_sheet(path)
 	case .Part_Edit:
-		if len(path) > 0 do set_str(&dl.datasheet, datasheet_store(path, dir_of(doc().path)))
+		if len(path) > 0 do set_str(&dl.part.datasheet, datasheet_store(path, dir_of(doc().path)))
 	}
-	dl.kind = dl.sheet_back
+	dl.kind = dl.sheet_pick.back
 	dl.first_frame = false
 	ui.focus = 0
 }

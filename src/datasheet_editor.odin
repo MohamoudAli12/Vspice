@@ -1100,7 +1100,6 @@ draw_curve_panel :: proc(r: Rect) {
 		"dsed.pic", cut_left(&pr, text_w("Load picture…") + 30), "Load picture…",
 		tip = "A screenshot of the datasheet's graph (PNG, JPG, BMP); it is saved in the sheet",
 	) {
-		app.dlg.name = strings.clone("")
 		dialog_open(.Datasheet_Picture)
 	}
 	if len(c.image.file) > 0 {

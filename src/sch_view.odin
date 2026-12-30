@@ -1267,8 +1267,8 @@ context_entries :: proc(d: ^Doc, hit: Hit, at: [2]f32) -> []Menu_Entry {
 			w := doc().sch.wires[ctx_hit.idx]
 			dialog_open(.Label_Name)
 			// a grid point on the wire near the click
-			app.dlg.label_at = ctx_point if on_segment(ctx_point, w.a, w.b) else w.a
-			app.dlg.label_place_now = true
+			app.dlg.label.at = ctx_point if on_segment(ctx_point, w.a, w.b) else w.a
+			app.dlg.label.place_now = true
 		})
 		menu_line(&items)
 		menu_act(&items, "Delete", "edit/delete")

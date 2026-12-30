@@ -2574,6 +2574,202 @@ plot_entries :: proc(w: ^Wave_View, pane, trace: int) -> []Menu_Entry {
 	return items[:]
 }
 
+// The mouse pressed in pane pi, on cursor near_cursor's line (-1: on none): a drag begins, a trace is
+// picked, or a menu opens.
+@(private = "file")
+wave_press :: proc(w: ^Wave_View, pi, near_cursor: int) {
+	m := ui.mouse
+	if ui.pressed[0] {
+		w.active = pi
+		w.chosen = true
+		if ui.double {
+			// the trace nearest the mouse gets the marker / cursor
+			tr, run := wave_ctx_pick(w, pi, m.y)
+			switch S.w_double_click {
+			case "marker": wave_place(w, 0, pi, tr, run, wave_mouse_x)
+			case "cursor":
+				wave_place(
+					w, 1 if w.cursors[0].on && !w.cursors[1].on else 2 if w.cursors[0].on else 1, pi, tr, run,
+					wave_mouse_x,
+				)
+			case "fit": wave_fit(w)
+			case:
+				menu_open("wave.dbl", m.x, m.y, double_click_entries(w, pi, tr, run))
+			}
+		} else if near_cursor >= 0 {
+			w.drag = .Cursor1 if near_cursor == 0 else .Cursor2
+		} else {
+			w.drag = .Zoom
+			w.drag_start = m
+			w.drag_pane = pi
+			// click on a trace selects it (its run)
+			if bt, run := wave_trace_near(w, pi, m.y, 8 * ui_scale); bt >= 0 do w.sel = {pi, bt, run}
+		}
+	}
+	if ui.pressed[2] || (ui.pressed[0] && key_down(.SPACE)) {
+		w.drag = .Pan
+		w.drag_start = m
+		w.drag_pane = pi
+		w.drag_x0, w.drag_x1 = w.x0, w.x1
+		w.drag_y0, w.drag_y1 = w.panes[pi].y0, w.panes[pi].y1
+		wave_push_history(w)
+	}
+	if ui.pressed[1] {
+		w.active = pi
+		w.chosen = true
+		tr, _ := wave_ctx_pick(w, pi, m.y)
+		menu_open("wave.ctx", m.x, m.y, plot_entries(w, pi, tr))
+	}
+}
+
+// The wheel over pane pi: zoom x about the mouse (Ctrl: y, Shift: pan).
+@(private = "file")
+wave_wheel :: proc(w: ^Wave_View, pi: int) {
+	f := math.pow(S.w_zoom_speed, -f64(ui.wheel))
+	p := &w.panes[pi]
+	if ui.ctrl {
+		pane_zoom_y(p, scr_to_y(p.rect, ui.mouse.y, p.y0, p.y1, p.log_y), f)
+	} else if ui.shift {
+		a, b := xv(w, w.x0), xv(w, w.x1)
+		sh := (b - a) * 0.1 * f64(ui.wheel)
+		w.x0, w.x1 = xi(w, a - sh), xi(w, b - sh)
+		w.auto_x = false
+	} else {
+		mx := xv(w, wave_mouse_x)
+		a, b := xv(w, w.x0), xv(w, w.x1)
+		w.x0 = xi(w, mx - (mx - a) * f)
+		w.x1 = xi(w, mx + (b - mx) * f)
+		w.auto_x = false
+		for &q in w.panes do q.auto_y = true
+	}
+}
+
+// A box dragged over a pane: it is zoomed to when the button is let go.
+@(private = "file")
+wave_drag_zoom :: proc(w: ^Wave_View) {
+	m := ui.mouse
+	pane := w.drag_pane
+	if pane < 0 || pane >= len(w.panes) {w.drag = .None; return}
+	wave_axis_swap(w, pane)
+	defer wave_axis_swap(w, pane)
+	plot := w.panes[pane].rect
+	a := w.drag_start
+	mm := [2]f32{clampf32(m.x, plot.x, plot.x + plot.w), clampf32(m.y, plot.y, plot.y + plot.h)}
+	dx, dy := abs(mm.x - a.x), abs(mm.y - a.y)
+	// a mostly horizontal drag zooms only x
+	only_x := dy < 12 * ui_scale || dy < dx * 0.15
+	zr := Rect{min(a.x, mm.x), plot.y if only_x else min(a.y, mm.y), dx, plot.h if only_x else dy}
+	if dx > 4 {
+		fill(zr, th.w_zoom_box)
+		stroke(zr, alpha(th.w_text, 120), 1)
+	}
+	if !ui.down[0] {
+		w.drag = .None
+		if dx > 6 {
+			wave_push_history(w)
+			nx0 := scr_to_x(w, plot, zr.x)
+			nx1 := scr_to_x(w, plot, zr.x + zr.w)
+			w.x0, w.x1 = nx0, nx1
+			w.auto_x = false
+			p := &w.panes[pane]
+			if !only_x {
+				pane_set_y(
+					p, scr_to_y(plot, zr.y + zr.h, p.y0, p.y1, p.log_y), scr_to_y(plot, zr.y, p.y0, p.y1, p.log_y),
+				)
+			} else {
+				for &q in w.panes do q.auto_y = true
+			}
+		} else if dx <= 3 && dy <= 3 {
+			if w.sel.pane != pane do w.sel = SEL_NONE
+		}
+	}
+}
+
+@(private = "file")
+wave_drag_pan :: proc(w: ^Wave_View) {
+	pane := w.drag_pane
+	if pane >= len(w.panes) {w.drag = .None; return}
+	wave_axis_swap(w, pane)
+	defer wave_axis_swap(w, pane)
+	plot := w.panes[pane].rect
+	dd := ui.mouse - w.drag_start
+	a, b := xv(w, w.drag_x0), xv(w, w.drag_x1)
+	sh := -f64(dd.x / plot.w) * (b - a)
+	w.x0, w.x1 = xi(w, a + sh), xi(w, b + sh)
+	w.auto_x = false
+	p := &w.panes[pane]
+	if p.log_y {
+		k := math.pow(10, f64(dd.y / plot.h) * (yv(w.drag_y1, true) - yv(w.drag_y0, true)))
+		p.y0, p.y1 = w.drag_y0 * k, w.drag_y1 * k
+		p.auto_y = false
+	} else {
+		ys := f64(dd.y / plot.h) * (w.drag_y1 - w.drag_y0)
+		pane_set_y(p, w.drag_y0 + ys, w.drag_y1 + ys)
+	}
+	ui.cursor = .RESIZE_ALL
+	if !ui.down[0] && !ui.down[2] do w.drag = .None
+}
+
+@(private = "file")
+wave_drag_cursor :: proc(w: ^Wave_View) {
+	m := ui.mouse
+	k := 0 if w.drag == .Cursor1 else 1
+	c := &w.cursors[k]
+	wave_axis_swap(w, c.pane)
+	defer wave_axis_swap(w, c.pane)
+	if c.pane < len(w.panes) {
+		plot := w.panes[c.pane].rect
+		c.x = scr_to_x(w, plot, clampf32(m.x, plot.x, plot.x + plot.w))
+		// snap to a data point
+		if S.w_snap && len(w.x) > 0 {
+			best, bi := math.INF_F64, -1
+			for x, i in w.x do if abs(x - c.x) < best {best = abs(x - c.x); bi = i}
+			if bi >= 0 && abs(x_to_scr(w, plot, w.x[bi]) - m.x) < 4 do c.x = w.x[bi]
+		}
+	}
+	ui.cursor = .RESIZE_EW
+	if !ui.down[0] do w.drag = .None
+}
+
+// The values under the mouse in pane pi, as a tooltip with a line through the pane.
+@(private = "file")
+wave_hover_readout :: proc(w: ^Wave_View, pi: int) {
+	m := ui.mouse
+	wave_axis_swap(w, pi)
+	defer wave_axis_swap(w, pi)
+	p := &w.panes[pi]
+	plot := p.rect
+	axes := pane_axes(w, p)
+	line(m.x, plot.y, m.x, plot.y + plot.h, alpha(th.w_hover, 120), 1)
+	sb := strings.builder_make(context.temp_allocator)
+	fmt.sbprintf(&sb, "%s", fmt_eng(wave_mouse_x, w.x_unit, 5))
+	// only the run under the mouse (none: no trace's value)
+	if w.hover.pane == pi && w.hover.trace >= 0 && w.hover.trace < len(p.traces) {
+		t := &p.traces[w.hover.trace]
+		run := w.hover.run
+		y := trace_run_at(w, t, run, wave_mouse_x)
+		hy0, hy1, hlg := trace_y_range(p, axes, t^)
+		sy := y_to_scr(plot, y, hy0, hy1, hlg)
+		if sy >= plot.y && sy <= plot.y + plot.h {
+			rl.DrawCircleV({m.x, sy}, 3.5 * ui_scale, rlc(trace_run_color(p, t, run)))
+		}
+		fmt.sbprintf(&sb, "\n%s = %s", trace_run_name(w, t, run), fmt_eng(y, t.unit, 5))
+		if rx, _, ph, _ := trace_run(w, t, run); ph != nil && ac_bode() {
+			fmt.sbprintf(&sb, ", %.2f°", interp(rx, ph, wave_mouse_x))
+		}
+	}
+	// the y value under the mouse
+	my := scr_to_y(plot, m.y, p.y0, p.y1, p.log_y)
+	fmt.sbprintf(&sb, "\n(mouse y %s", fmt_eng(my, "" if axes.mixed else axes.left, 4))
+	if axes.dual do fmt.sbprintf(&sb, ", %s", fmt_eng(scr_to_y(plot, m.y, p.r0, p.r1), axes.right, 4))
+	fmt.sbprintf(&sb, ")")
+	ui.tip = strings.to_string(sb)
+	if ui.tip_id != id_of("wave.hover") {
+		ui.tip_id = id_of("wave.hover")
+		ui.tip_since = ui.time - S.tooltip_delay
+	}
+}
+
 @(private = "file")
 wave_interact :: proc(d: ^Doc, w: ^Wave_View) {
 	m := ui.mouse
@@ -2602,187 +2798,21 @@ wave_interact :: proc(d: ^Doc, w: ^Wave_View) {
 	}
 	if w.drag == .None && near_cursor >= 0 && pi >= 0 do ui.cursor = .RESIZE_EW
 	if pi >= 0 && w.drag == .None && mouse_free() {
-		plot := w.panes[pi].rect
-		if ui.pressed[0] {
-			w.active = pi
-			w.chosen = true
-			if ui.double {
-				// the trace nearest the mouse gets the marker / cursor
-				tr, run := wave_ctx_pick(w, pi, m.y)
-				switch S.w_double_click {
-				case "marker": wave_place(w, 0, pi, tr, run, wave_mouse_x)
-				case "cursor":
-					wave_place(
-						w, 1 if w.cursors[0].on && !w.cursors[1].on else 2 if w.cursors[0].on else 1, pi, tr, run,
-						wave_mouse_x,
-					)
-				case "fit": wave_fit(w)
-				case:
-					menu_open("wave.dbl", m.x, m.y, double_click_entries(w, pi, tr, run))
-				}
-			} else if near_cursor >= 0 {
-				w.drag = .Cursor1 if near_cursor == 0 else .Cursor2
-			} else {
-				w.drag = .Zoom
-				w.drag_start = m
-				w.drag_pane = pi
-				// click on a trace selects it (its run)
-				if bt, run := wave_trace_near(w, pi, m.y, 8 * ui_scale); bt >= 0 do w.sel = {pi, bt, run}
-			}
-		}
-		if ui.pressed[2] || (ui.pressed[0] && key_down(.SPACE)) {
-			w.drag = .Pan
-			w.drag_start = m
-			w.drag_pane = pi
-			w.drag_x0, w.drag_x1 = w.x0, w.x1
-			w.drag_y0, w.drag_y1 = w.panes[pi].y0, w.panes[pi].y1
-			wave_push_history(w)
-		}
-		if ui.pressed[1] {
-			w.active = pi
-			w.chosen = true
-			tr, _ := wave_ctx_pick(w, pi, m.y)
-			menu_open("wave.ctx", m.x, m.y, plot_entries(w, pi, tr))
-		}
-		// wheel: zoom x about the mouse (Ctrl: y, Shift: pan)
-		if ui.wheel != 0 {
-			f := math.pow(S.w_zoom_speed, -f64(ui.wheel))
-			p := &w.panes[pi]
-			if ui.ctrl {
-				pane_zoom_y(p, scr_to_y(plot, m.y, p.y0, p.y1, p.log_y), f)
-			} else if ui.shift {
-				a, b := xv(w, w.x0), xv(w, w.x1)
-				sh := (b - a) * 0.1 * f64(ui.wheel)
-				w.x0, w.x1 = xi(w, a - sh), xi(w, b - sh)
-				w.auto_x = false
-			} else {
-				mx := xv(w, wave_mouse_x)
-				a, b := xv(w, w.x0), xv(w, w.x1)
-				w.x0 = xi(w, mx - (mx - a) * f)
-				w.x1 = xi(w, mx + (b - mx) * f)
-				w.auto_x = false
-				for &q in w.panes do q.auto_y = true
-			}
-		}
+		wave_press(w, pi, near_cursor)
+		if ui.wheel != 0 do wave_wheel(w, pi)
 	}
 	wave_axis_swap(w, pi)
 	switch w.drag {
-	case .Zoom:
-		pane := w.drag_pane
-		if pane < 0 || pane >= len(w.panes) {w.drag = .None; break}
-		wave_axis_swap(w, pane)
-		defer wave_axis_swap(w, pane)
-		plot := w.panes[pane].rect
-		a := w.drag_start
-		mm := [2]f32{clampf32(m.x, plot.x, plot.x + plot.w), clampf32(m.y, plot.y, plot.y + plot.h)}
-		dx, dy := abs(mm.x - a.x), abs(mm.y - a.y)
-		// a mostly horizontal drag zooms only x
-		only_x := dy < 12 * ui_scale || dy < dx * 0.15
-		zr := Rect{min(a.x, mm.x), plot.y if only_x else min(a.y, mm.y), dx, plot.h if only_x else dy}
-		if dx > 4 {
-			fill(zr, th.w_zoom_box)
-			stroke(zr, alpha(th.w_text, 120), 1)
-		}
-		if !ui.down[0] {
-			w.drag = .None
-			if dx > 6 {
-				wave_push_history(w)
-				nx0 := scr_to_x(w, plot, zr.x)
-				nx1 := scr_to_x(w, plot, zr.x + zr.w)
-				w.x0, w.x1 = nx0, nx1
-				w.auto_x = false
-				p := &w.panes[pane]
-				if !only_x {
-					pane_set_y(
-						p, scr_to_y(plot, zr.y + zr.h, p.y0, p.y1, p.log_y), scr_to_y(plot, zr.y, p.y0, p.y1, p.log_y),
-					)
-				} else {
-					for &q in w.panes do q.auto_y = true
-				}
-			} else if dx <= 3 && dy <= 3 {
-				if w.sel.pane != pane do w.sel = SEL_NONE
-			}
-		}
-	case .Pan:
-		pane := w.drag_pane
-		if pane >= len(w.panes) {w.drag = .None; break}
-		wave_axis_swap(w, pane)
-		defer wave_axis_swap(w, pane)
-		plot := w.panes[pane].rect
-		dd := m - w.drag_start
-		a, b := xv(w, w.drag_x0), xv(w, w.drag_x1)
-		sh := -f64(dd.x / plot.w) * (b - a)
-		w.x0, w.x1 = xi(w, a + sh), xi(w, b + sh)
-		w.auto_x = false
-		p := &w.panes[pane]
-		if p.log_y {
-			k := math.pow(10, f64(dd.y / plot.h) * (yv(w.drag_y1, true) - yv(w.drag_y0, true)))
-			p.y0, p.y1 = w.drag_y0 * k, w.drag_y1 * k
-			p.auto_y = false
-		} else {
-			ys := f64(dd.y / plot.h) * (w.drag_y1 - w.drag_y0)
-			pane_set_y(p, w.drag_y0 + ys, w.drag_y1 + ys)
-		}
-		ui.cursor = .RESIZE_ALL
-		if !ui.down[0] && !ui.down[2] do w.drag = .None
-	case .Cursor1, .Cursor2:
-		k := 0 if w.drag == .Cursor1 else 1
-		c := &w.cursors[k]
-		wave_axis_swap(w, c.pane)
-		defer wave_axis_swap(w, c.pane)
-		if c.pane < len(w.panes) {
-			plot := w.panes[c.pane].rect
-			c.x = scr_to_x(w, plot, clampf32(m.x, plot.x, plot.x + plot.w))
-			// snap to a data point
-			if S.w_snap && len(w.x) > 0 {
-				best, bi := math.INF_F64, -1
-				for x, i in w.x do if abs(x - c.x) < best {best = abs(x - c.x); bi = i}
-				if bi >= 0 && abs(x_to_scr(w, plot, w.x[bi]) - m.x) < 4 do c.x = w.x[bi]
-			}
-		}
-		ui.cursor = .RESIZE_EW
-		if !ui.down[0] do w.drag = .None
+	case .Zoom: wave_drag_zoom(w)
+	case .Pan: wave_drag_pan(w)
+	case .Cursor1, .Cursor2: wave_drag_cursor(w)
 	case .None:
 	}
 	// the run under the mouse (drawn thick in the next frame), and the hover readout
 	w.hover = SEL_NONE
 	if pi >= 0 && w.drag == .None && mouse_free() && near_cursor < 0 {
 		if ht, hr := wave_trace_near(w, pi, m.y, 12 * ui_scale); ht >= 0 do w.hover = {pi, ht, hr}
-	}
-	if pi >= 0 && w.drag == .None && S.w_hover_readout && mouse_free() && near_cursor < 0 {
-		wave_axis_swap(w, pi)
-		defer wave_axis_swap(w, pi)
-		p := &w.panes[pi]
-		plot := p.rect
-		axes := pane_axes(w, p)
-		line(m.x, plot.y, m.x, plot.y + plot.h, alpha(th.w_hover, 120), 1)
-		sb := strings.builder_make(context.temp_allocator)
-		fmt.sbprintf(&sb, "%s", fmt_eng(wave_mouse_x, w.x_unit, 5))
-		// only the run under the mouse (none: no trace's value)
-		if w.hover.pane == pi && w.hover.trace >= 0 && w.hover.trace < len(p.traces) {
-			t := &p.traces[w.hover.trace]
-			run := w.hover.run
-			y := trace_run_at(w, t, run, wave_mouse_x)
-			hy0, hy1, hlg := trace_y_range(p, axes, t^)
-			sy := y_to_scr(plot, y, hy0, hy1, hlg)
-			if sy >= plot.y && sy <= plot.y + plot.h {
-				rl.DrawCircleV({m.x, sy}, 3.5 * ui_scale, rlc(trace_run_color(p, t, run)))
-			}
-			fmt.sbprintf(&sb, "\n%s = %s", trace_run_name(w, t, run), fmt_eng(y, t.unit, 5))
-			if rx, _, ph, _ := trace_run(w, t, run); ph != nil && ac_bode() {
-				fmt.sbprintf(&sb, ", %.2f°", interp(rx, ph, wave_mouse_x))
-			}
-		}
-		// the y value under the mouse
-		my := scr_to_y(plot, m.y, p.y0, p.y1, p.log_y)
-		fmt.sbprintf(&sb, "\n(mouse y %s", fmt_eng(my, "" if axes.mixed else axes.left, 4))
-		if axes.dual do fmt.sbprintf(&sb, ", %s", fmt_eng(scr_to_y(plot, m.y, p.r0, p.r1), axes.right, 4))
-		fmt.sbprintf(&sb, ")")
-		ui.tip = strings.to_string(sb)
-		if ui.tip_id != id_of("wave.hover") {
-			ui.tip_id = id_of("wave.hover")
-			ui.tip_since = ui.time - S.tooltip_delay
-		}
+		if S.w_hover_readout do wave_hover_readout(w, pi)
 	}
 }
 
@@ -3032,19 +3062,19 @@ wave_axes_dialog :: proc(d: ^Doc, pn: int) {
 	w := &d.wave
 	if pn < 0 || pn >= len(w.panes) do return
 	dl := &app.dlg
-	dl.pane = pn
-	for &f in dl.f do set_str(&f, "")
+	dl.axes.pane = pn
+	for &f in dl.axes.f do set_str(&f, "")
 	num :: proc(v: f64) -> string {return fmt.tprintf("%.6g", v)}
 	wave_axis_swap(w, pn)
-	if !w.auto_x {set_str(&dl.f[0], num(w.x0)); set_str(&dl.f[1], num(w.x1))}
-	if w.x_step > 0 do set_str(&dl.f[2], num(w.x_step))
-	dl.ax_logx = w.log_x
+	if !w.auto_x {set_str(&dl.axes.f[0], num(w.x0)); set_str(&dl.axes.f[1], num(w.x1))}
+	if w.x_step > 0 do set_str(&dl.axes.f[2], num(w.x_step))
+	dl.axes.logx = w.log_x
 	wave_axis_swap(w, pn)
 	p := &w.panes[pn]
-	if !p.auto_y {set_str(&dl.f[3], num(p.y0)); set_str(&dl.f[4], num(p.y1))}
-	if p.y_step > 0 do set_str(&dl.f[5], num(p.y_step))
-	dl.ax_logy = p.log_y
-	dl.ax_logx0 = dl.ax_logx
+	if !p.auto_y {set_str(&dl.axes.f[3], num(p.y0)); set_str(&dl.axes.f[4], num(p.y1))}
+	if p.y_step > 0 do set_str(&dl.axes.f[5], num(p.y_step))
+	dl.axes.logy = p.log_y
+	dl.axes.logx0 = dl.axes.logx
 	set_str(&dl.text, "")
 	dialog_open(.Axes)
 }
@@ -3053,7 +3083,7 @@ wave_axes_dialog :: proc(d: ^Doc, pn: int) {
 wave_axes_apply :: proc(d: ^Doc) -> string {
 	w := &d.wave
 	dl := &app.dlg
-	pn := dl.pane
+	pn := dl.axes.pane
 	if pn < 0 || pn >= len(w.panes) do return ""
 	Val :: struct {v: f64, set: bool}
 	get :: proc(s: string, what: string, err: ^string) -> Val {
@@ -3064,21 +3094,22 @@ wave_axes_apply :: proc(d: ^Doc) -> string {
 		return {v, ok}
 	}
 	err := ""
-	x0, x1, xs := get(dl.f[0], "x from", &err), get(dl.f[1], "x to", &err), get(dl.f[2], "x tick spacing", &err)
-	y0, y1, ys := get(dl.f[3], "y from", &err), get(dl.f[4], "y to", &err), get(dl.f[5], "y tick spacing", &err)
+	ax := &dl.axes
+	x0, x1, xs := get(ax.f[0], "x from", &err), get(ax.f[1], "x to", &err), get(ax.f[2], "x tick spacing", &err)
+	y0, y1, ys := get(ax.f[3], "y from", &err), get(ax.f[4], "y to", &err), get(ax.f[5], "y tick spacing", &err)
 	if len(err) > 0 do return err
 	if x0.set != x1.set || y0.set != y1.set do return "give both ends of a range, or leave both empty (automatic)"
 	if x0.set && x1.v <= x0.v do return "x: \"to\" must be above \"from\""
 	if y0.set && y1.v <= y0.v do return "y: \"to\" must be above \"from\""
-	if dl.ax_logx && x0.set && x0.v <= 0 do return "a logarithmic x axis starts above 0"
-	if dl.ax_logy && y0.set && y0.v <= 0 do return "a logarithmic y axis starts above 0"
+	if dl.axes.logx && x0.set && x0.v <= 0 do return "a logarithmic x axis starts above 0"
+	if dl.axes.logy && y0.set && y0.v <= 0 do return "a logarithmic y axis starts above 0"
 	if (xs.set && xs.v <= 0) || (ys.set && ys.v <= 0) do return "a tick spacing is above 0 (or empty: automatic)"
 	wave_push_history(w)
 	wave_axis_swap(w, pn)
-	if dl.ax_logx != dl.ax_logx0 {
-		if pane_is_fft(w, pn) do w.log_x = dl.ax_logx
+	if dl.axes.logx != dl.axes.logx0 {
+		if pane_is_fft(w, pn) do w.log_x = dl.axes.logx
 		else {
-			w.x_scale = 2 if dl.ax_logx else 1
+			w.x_scale = 2 if dl.axes.logx else 1
 			w.dirty = true
 		}
 	}
@@ -3089,7 +3120,7 @@ wave_axes_apply :: proc(d: ^Doc) -> string {
 	} else do w.auto_x = true
 	wave_axis_swap(w, pn)
 	p := &w.panes[pn]
-	p.log_y = dl.ax_logy
+	p.log_y = dl.axes.logy
 	p.y_step = ys.v if ys.set else 0
 	if y0.set {
 		p.auto_y = true // the right axis and the phase fitted afresh, then the left axis as given
