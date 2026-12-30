@@ -91,45 +91,10 @@ netlist_build :: proc(
 		nl.text = netlist_vacask(&nl, sw, sim, title)
 	} else {
 		nl.text = netlist_spice(&nl, sw, sim, title)
-		// the .include'd files into the netlist, for the fixes below; PSpice's aliases as
-		// subcircuits
-		ng := sim_is_ngspice(sim)
-		nl.text = gnd_nodes_resolved(pspice_aliases(inline_includes(nl.text, base_dir)))
-		if ng || sim_is_xyce(sim) do nl.text = sim_funcs_rewritten(nl.text, .Xyce if sim_is_xyce(sim) else .Ngspice)
-		if sim_is_xyce(sim) do nl.text = xyce_fixups(nl.text)
-		if ng do nl.text = x_args_outside(reserved_params_renamed(nl.text, NGSPICE_RESERVED))
-		if tm, ok := sch_tran_times(s, sim); ng && ok do nl.text = pulse_widths_given(nl.text, tm.stop)
-		nl.text = temp_node_renamed(ratings_dropped(nl.text))
+		fixes_run(&nl, sim, SPICE_FIXES[:], nil)
 		cards := netlist_cards_deep(nl.text, base_dir)
-		if sim_is_ngspice(sim) {
-			nl.text = dollar_nodes_renamed(nl.text)
-			nl.text = pi_param_added(nl.text)
-			nl.text = rcl_tc_split(nl.text)
-			nl.text = odd_subckt_names_renamed(nl.text)
-			nl.text = normally_closed_swapped(switch_defaults_added(nl.text))
-			nl.text = if_loops_delayed(nl.text)
-			nl.text = if_optran_added(nl.text, cards)
-			nl.text = param_tables_as_pwl(nl.text)
-			nl.text = func_spaces_closed(nl.text)
-			nl.text = braced_area_named(nl.text)
-			nl.text = bsim3_as_level49(nl.text)
-			nl.text = ic_node_spaces_removed(nl.text)
-			// its compatibility modes for the whole netlist ("a": "ps" or "lt" alone only covers
-			// .include'd files, and Vspice writes the models into the netlist): "psa" for PSpice
-			// models, "lta" for LTspice's, "ltpsa" for both
-			ps := pspice_feature(nl.text)
-			if len(ps) == 0 do ps = pspice_func_feature(cards)
-			lt := ltspice_feature(cards)
-			if len(ps) > 0 || len(lt) > 0 {
-				nl.ngbehavior = tcat("lt" if len(lt) > 0 else "", "ps" if len(ps) > 0 else "", "a")
-				why := ""
-				if len(ps) > 0 do why = tcat("PSpice models (", ps, ")")
-				if len(lt) > 0 do why = tcat(why, " and " if len(why) > 0 else "", "LTspice models (", lt, ")")
-				nl_ := strings.index_byte(nl.text, '\n')
-				note := fmt.tprintf("* %s: Vspice runs ngspice -D ngbehavior=%s\n", why, nl.ngbehavior)
-				nl.text = tcat(nl.text[:nl_ + 1], note, nl.text[nl_ + 1:]) if nl_ >= 0 else tcat(note, nl.text)
-			}
-		}
+		fixes_run(&nl, sim, NGSPICE_FIXES[:], cards)
+		if sim.engine == .Ngspice do ngspice_modes(&nl, cards)
 		lt_check_netlist(&nl, cards, sim)
 	}
 	nl.text = micro_to_u(nl.text)
@@ -382,13 +347,12 @@ analysis_check :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def) {
 		}
 	}
 	// the analyses only ngspice has: said here, not as the simulator's "no analysis"
-	if sim_is_ngspice(sim) do return
-	name := "VACASK" if sim.dialect == .Vacask else "Xyce" if sim_is_xyce(sim) else ""
-	if len(name) == 0 do return
+	if sim.engine == .Ngspice || sim.engine == .Other do return
+	name := ENGINES[sim.engine].name
 	for a in NGSPICE_ONLY_ANALYSES {
 		for args in card_lines(s, sim, a.card) {
 			// Xyce's own .sens: .sens objfunc={V(out)} param=R1:R
-			if a.card == ".sens" && name == "Xyce" && strings.contains(lower(args), "objfunc") do continue
+			if a.card == ".sens" && sim.engine == .Xyce && strings.contains(lower(args), "objfunc") do continue
 			append(&nl.errors, fmt.tprintf(
 				"%s \"%s\": %s has no %s. Correct: run it on ngspice, or %s", a.card, strings.trim_space(args), name,
 				a.what, a.instead,
@@ -929,8 +893,7 @@ sensed_pins :: proc(sym: ^Symbol) -> int {
 
 // A net's name (lower case) as the simulator writes it in its results.
 result_net_name :: proc(net: string, sim: ^Simulator_Def) -> string {
-	if sim.dialect == .Vacask do return vacask_net(net)
-	return ngspice_name(net) if sim_is_ngspice(sim) else lower(net)
+	return ENGINES[sim.engine].net(net)
 }
 
 // A name as ngspice has it: lower case, "µ" (U+00B5) as "u" and every other byte outside ASCII as
@@ -969,7 +932,7 @@ names_check :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def) {
 				n, n[k:k + 1], vacask_name(n),
 			))
 		}
-		if sim_is_ngspice(sim) && w == "temper" {
+		if sim.engine == .Ngspice && w == "temper" {
 			append(&nl.errors, fmt.tprintf(
 				"the label \"%s\" is ngspice's own name for the temperature: rename it, e.g. \"%s_n\"", n, n,
 			))

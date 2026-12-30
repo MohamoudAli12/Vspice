@@ -824,8 +824,7 @@ current_vector_names :: proc(sim: ^Simulator_Def, c: ^Comp, sym: ^Symbol, tag: s
 	// the element's name in the netlist ("ILoadstep" for a current source named "Loadstep");
 	// VACASK's part currents are its sense sources', named after the part
 	vk := sim.dialect == .Vacask
-	el := element_name(c.ref, sym, vk)
-	if !vk && sim_is_ngspice(sim) do el = ngspice_name(el)
+	el := ENGINES[sim.engine].element(c.ref, sym)
 	ref := sanitize(c.ref) if vk else el
 	lref := lower(ref)
 	// pins that name an element (a transformer's windings): that element's current; the part

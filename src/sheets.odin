@@ -717,9 +717,7 @@ sheet_place_comp :: proc(at: Sheet_Place, ci: int, sim: ^Simulator_Def) -> (in_:
 // The name of a block's element in the results.
 @(private = "file")
 sheet_element :: proc(c: ^Comp, sym: ^Symbol, sim: ^Simulator_Def) -> string {
-	if sim != nil && sim.dialect == .Vacask do return element_name(c.ref, sym, true)
-	el := subckt_element_name(c.ref)
-	return ngspice_name(el) if sim != nil && sim_is_ngspice(sim) else el
+	return ENGINES[sim.engine if sim != nil else .Other].instance(c.ref, sym)
 }
 
 // name from the block it starts with on: "x1.x2.mid" is mid in the block X2 of X1 (a part's name,

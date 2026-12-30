@@ -3626,6 +3626,21 @@ if command -v ngspice >/dev/null 2>&1; then
 	check_text "counter: the second stage halves it once more"  "measure p1 = 4" "$out"
 fi
 
+# a simulator of the user's: its engine said, or one that does not go with its language
+mkdir -p "$work/cfg-engine"
+cat >"$work/cfg-engine/settings.edn" <<'EOS'
+{:simulators {:mine {:command ["run.sh"] :engine :xyce} :mixed {:command ["run.sh"] :dialect :vacask :engine :xyce}}}
+EOS
+out=$(VSPICE_CONFIG_DIR="$work/cfg-engine" "$bin" --netlist "$work/rc_lowpass.edn" --sim mine 2>&1)
+check_text "engine: a wrapper script's" ".print tran format=raw" "$out"
+check_text "engine: not with that language" ":engine :xyce does not go with :dialect :vacask; :vacask is used" "$out"
+echo '{:simulators {:vacask {:dialect :spice}}}' >"$work/cfg-engine/settings.edn"
+out=$(VSPICE_CONFIG_DIR="$work/cfg-engine" "$bin" --netlist "$work/rc_lowpass.edn" --sim vacask 2>&1)
+case "$out" in
+*"does not go with"*) fail "engine: none of the user's, no warning" ;;
+*) pass "engine: none of the user's, no warning" ;;
+esac
+
 # Schematics as blocks of others: a symbol with a pin for each port, blocks in blocks, parameters,
 # initial conditions, the copies saved in the schematic above
 mkdir -p "$work/blk" "$work/alone"

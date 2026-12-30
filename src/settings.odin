@@ -62,6 +62,7 @@ Output_Place :: enum u8 {Beside_Schematic, State_Folder, Folder}
 Simulator_Def :: struct {
 	id:             string, // "ngspice"
 	name:           string,
+	engine:         Engine, // which one it is, for the fixes and names of each (engine.odin)
 	dialect:        Dialect,
 	raw:            Raw_Files,
 	sense_currents: bool,
@@ -179,18 +180,15 @@ defaults_tree, user_tree: Edn
 
 // Looks a value up by path in the user's settings, then in the defaults.
 cfg :: proc(path: ..string) -> Edn {
-	lookup :: proc(t: Edn, path: []string) -> (Edn, bool) {
-		cur := t
-		for k in path {
-			v, ok := edn_get(cur, k)
-			if !ok do return {}, false
-			cur = v
-		}
-		return cur, true
-	}
-	if v, ok := lookup(user_tree, path); ok do return v
-	v, _ := lookup(defaults_tree, path)
-	return v
+	if v, ok := tree_value(user_tree, path); ok do return v
+	return defaults_value(..path)
+}
+
+@(private = "file")
+tree_value :: proc(t: Edn, path: []string) -> (cur: Edn, ok: bool) {
+	cur = t
+	for k in path do cur = edn_get(cur, k) or_return
+	return cur, true
 }
 
 cfg_f :: proc(path: ..string) -> f64 {
@@ -328,13 +326,8 @@ toolbar_apply :: proc(s: ^Settings) {
 
 @(private = "file")
 defaults_value :: proc(path: ..string) -> Edn {
-	cur := defaults_tree
-	for k in path {
-		v, ok := edn_get(cur, k)
-		if !ok do return {}
-		cur = v
-	}
-	return cur
+	v, ok := tree_value(defaults_tree, path)
+	return v if ok else {}
 }
 
 // Reports keys of the user's file that the defaults do not have.
@@ -539,6 +532,18 @@ settings_apply :: proc() {
 			if len(sd.command) == 0 {
 				config_error(fmt.tprintf("settings.edn: simulator :%s has no :command", id))
 				continue
+			}
+			guess := engine_guess(id, sd.command, sd.dialect)
+			sd.engine = cfg_enum(ENGINE_KEYS, guess, "simulators", id, "engine")
+			// VACASK's language and its engine go together: the names in the results are its own
+			if (sd.engine == .Vacask) != (sd.dialect == .Vacask) {
+				// (an engine of the defaults' only: the user changed the :dialect, and that says it)
+				_, said := tree_value(user_tree, {"simulators", id, "engine"})
+				if said do config_error(fmt.tprintf(
+					"settings.edn: :simulators :%s :engine :%s does not go with :dialect :%s; :%s is used", id,
+					ENGINE_KEYS[sd.engine], DIALECT_NAMES[sd.dialect], ENGINE_KEYS[guess],
+				))
+				sd.engine = guess
 			}
 			append(&S.simulators, sd)
 		}

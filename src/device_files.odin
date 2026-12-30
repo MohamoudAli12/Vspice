@@ -51,7 +51,7 @@ DEVICE_FILE_KINDS := [?]Device_File_Kind {
 	{
 		type = VA_TYPE, exts = VA_EXTS, noun = "Verilog-A module", code = "Verilog-A code", lang = .Veriloga,
 		comment = "//", tab = .Veriloga, sims = "VACASK", is_text = va_text, parse_into = va_parse_into,
-		runs_on = proc(sim: ^Simulator_Def) -> bool {return sim.dialect == .Vacask},
+		runs_on = proc(sim: ^Simulator_Def) -> bool {return ENGINES[sim.engine].veriloga},
 		builtin = proc() -> []runtime.Load_Directory_File {return VA_BUILTIN},
 	},
 	{

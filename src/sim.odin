@@ -324,7 +324,7 @@ run_setup :: proc(
 	for w in nl.warnings do append(&r.warnings, strings.clone(w))
 	for e in nl.plot_traces do append(&r.plot_traces, strings.clone(e))
 	for e in nl.meas_lines do append(&r.meas_lines, strings.clone(e))
-	if nl.has_lua && sim_is_ngspice(sim) {
+	if nl.has_lua && sim.engine == .Ngspice {
 		if old := lua_ngspice_too_old(sim_version(sim)); len(old) > 0 do append(&nl.errors, old)
 	}
 	if len(nl.errors) > 0 {
@@ -471,7 +471,7 @@ run_command :: proc(sim: ^Simulator_Def, nl: ^Netlist) -> []string {
 		}
 	}
 	// PSpice models: ngspice's compatibility mode (unless the command sets one itself)
-	if len(nl.ngbehavior) > 0 && sim_is_ngspice(sim) && len(cmd) > 0 &&
+	if len(nl.ngbehavior) > 0 && sim.engine == .Ngspice && len(cmd) > 0 &&
 			!strings.contains(strings.join(sim.command, " ", context.temp_allocator), "ngbehavior") {
 		inject_at(&cmd, 1, "-D", tcat("ngbehavior=", nl.ngbehavior))
 	}

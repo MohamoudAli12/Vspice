@@ -14,6 +14,8 @@ are tagged by year and month, with a letter for each release in the month
   window, in the theme's colours; long texts scroll smoothly there
 - A *Symbols* menu: make a symbol, from scratch or from the schematic, or a Lua block; edit the
   selected part's symbol; open a block's schematic; open the symbols folder
+- `:engine` of a simulator in settings.edn (`:ngspice`, `:xyce`, `:vacask` or `:other`): says whose
+  netlist fixes and result names it gets, for a wrapper script whose name does not tell
 - Schematics as blocks: give net labels a *Port*, choose *Symbols › Create symbol from schematic…*,
   and place the schematic as a part in others, with its own parameters, on ngspice, Xyce and
   VACASK. Blocks can hold blocks; also `vspice --make-symbol` and `--port`, and over MCP

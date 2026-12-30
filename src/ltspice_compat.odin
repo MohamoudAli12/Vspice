@@ -309,9 +309,9 @@ lt_used_cards :: proc(cards: []string) -> []string {
 // Before a SPICE run: what this simulator cannot run (errors), or runs wrongly (warnings).
 // ngspice's modes are chosen in netlist_build.
 lt_check_netlist :: proc(nl: ^Netlist, cards: []string, sim: ^Simulator_Def) {
-	ng, xy := sim_is_ngspice(sim), sim_is_xyce(sim)
+	ng, xy := sim.engine == .Ngspice, sim.engine == .Xyce
 	if !ng && !xy do return
-	name := "ngspice" if ng else "Xyce"
+	name := ENGINES[sim.engine].name
 	used := lt_used_cards(cards)
 	for u in lt_funcs_used(used, defined_funcs(cards)) {
 		if (ng && u.fn.no_ng) || (xy && !u.fn.xyce) do append(&nl.errors, lt_func_message(u, name))

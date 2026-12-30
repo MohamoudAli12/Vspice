@@ -25,11 +25,6 @@ import "core:strings"
 // ngspice-style .options are translated for it, and the PSpice forms of vendor macromodels
 // that Xyce reads differently (E/G TABLE sources, a resistor's "TC a b").
 
-sim_is_xyce :: proc(sim: ^Simulator_Def) -> bool {
-	if lower(sim.id) == "xyce" do return true
-	return len(sim.command) > 0 && strings.contains(lower(base_name(sim.command[0])), "xyce")
-}
-
 xyce_fixups :: proc(text: string) -> string {
 	fx: Xyce_Fix
 	// .model and .options cards as one line each (their "+" continuation lines joined)

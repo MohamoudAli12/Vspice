@@ -134,7 +134,7 @@ spice_sheet :: proc(nl: ^Netlist, sb: ^Spice_Build, b: ^strings.Builder, u: Shee
 	dl := directive_lines(s, sim)
 	// Xyce does not take an .ic of a subcircuit's own node: a node inside, a 0 V source from it
 	inside := make([dynamic]string, context.temp_allocator)
-	if sim_is_xyce(sim) do for &p in ports do for l in dl {
+	if sim.engine == .Xyce do for &p in ports do for l in dl {
 		if cmd := directive_cmd(l); cmd != ".ic" && cmd != ".nodeset" do continue
 		if !strings.contains(lower(l), tcat("v(", lower(p), ")")) do continue
 		node := tcat("port_", sanitize(p))
@@ -200,7 +200,7 @@ netlist_spice :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, title: s
 	}
 	// ngspice with a .save list: without savecurrents (which saves every device's current, the
 	// list or not), and the list's currents as ngspice names them (ngspice_save_line)
-	ng_save := sim_is_ngspice(sim) && save_list(dl).given && !save_list(dl).all
+	ng_save := sim.engine == .Ngspice && save_list(dl).given && !save_list(dl).all
 	// (the parts', and the element lines of the directives)
 	elements := spice_elements(
 		tcat(strings.to_string(b), "\n", strings.join(dl, "\n", context.temp_allocator)),
@@ -249,7 +249,7 @@ netlist_spice :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, title: s
 		}
 		fmt.sbprintf(&b, "%s\n", spice_fix_directive(device_line_as_call(l, nl.local, "", defined)))
 	}
-	if sim_is_xyce(sim) do xyce_analyses(nl, &b, s, sim, dl)
+	if sim.engine == .Xyce do xyce_analyses(nl, &b, s, sim, dl)
 	if !have_analysis && !nl.has_fra {
 		append(&nl.errors, "no analysis: add a .tran, .ac, .dc or .op directive (Simulate › Edit simulation command)")
 	}
@@ -580,11 +580,6 @@ spice_tran_step :: proc(stop: string) -> string {
 		return tcat("{(", stop[1:len(stop) - 1], ")/1000}")
 	}
 	return ""
-}
-
-sim_is_ngspice :: proc(sim: ^Simulator_Def) -> bool {
-	if lower(sim.id) == "ngspice" do return true
-	return len(sim.command) > 0 && strings.contains(lower(base_name(sim.command[0])), "ngspice")
 }
 
 // What in a netlist only ngspice's PSpice compatibility mode reads (vendor models are mostly

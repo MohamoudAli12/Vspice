@@ -138,6 +138,9 @@
 
  ;; Simulators. {netlist} {raw} {log} {dir} in :command are replaced by paths; the command runs
  ;; in {dir} (the run folder). The command may be a full path, e.g. "/opt/vacask/bin/vacask".
+ ;;   :engine    :ngspice, :xyce or :vacask: whose fixes its netlists get and how it names its results;
+ ;;              :other for plain SPICE without fixes. Left out in a simulator of your own: told by
+ ;;              its key here or its program's name (a wrapper script of another name needs it)
  ;;   :dialect   :spice (ngspice, Xyce, …) or :vacask (VACASK's own netlist language; Vspice
  ;;              translates parts, models, sources and .tran/.ac/.dc/.op/.param for it)
  ;;   :raw       :single (one raw file, {raw}) or :per-analysis (every *.raw file in {dir})
@@ -147,6 +150,7 @@
  ;;              current tag of the symbol or pin (see symbols/standard.edn), {pin} the pin name.
  :simulators
  {:ngspice {:name           "ngspice"
+            :engine         :ngspice
             :dialect        :spice
             :raw            :single
             :command        ["ngspice" "-b" "-r" "{raw}" "-o" "{log}" "{netlist}"]
@@ -156,6 +160,7 @@
             :pin-current    "i(@{ref}[i{cur}])"
             :source-current "i({ref})"}
   :xyce    {:name           "Xyce"
+            :engine         :xyce
             :dialect        :spice
             :raw            :single
             :command        ["Xyce" "-r" "{raw}" "-l" "{log}" "{netlist}"]
@@ -167,6 +172,7 @@
   ;; VACASK (https://codeberg.org/arpadbuermen/VACASK). Device currents are measured with
   ;; 0 V sense sources that Vspice adds in series with the pins (:sense-currents).
   :vacask  {:name           "VACASK"
+            :engine         :vacask
             :dialect        :vacask
             :raw            :per-analysis
             :command        ["vacask" "-qp" "{netlist}"]

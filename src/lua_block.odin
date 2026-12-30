@@ -64,7 +64,7 @@ lua_text :: proc(text: string) -> bool {
 	return false
 }
 
-lua_runs_on :: proc(sim: ^Simulator_Def) -> bool {return sim.dialect == .Vacask || sim_is_ngspice(sim)}
+lua_runs_on :: proc(sim: ^Simulator_Def) -> bool {return ENGINES[sim.engine].lua}
 
 // ---- the plugin
 

@@ -358,11 +358,28 @@ vacask_parts :: proc(nl: ^Netlist, s: ^Schematic, sim: ^Simulator_Def, vb: ^Vaca
 		strings.write_byte(&vb.body, '\n')
 		for l in sym.vacask.loads do add_unique(&vb.loads, l)
 		for m in sym.vacask.models do add_unique(&vb.models, m)
-		if strings.contains(line, " vsource ") do add_unique(&vb.models, "model vsource vsource")
-		if strings.contains(line, " isource ") do add_unique(&vb.models, "model isource isource")
-		if strings.contains(line, " vcvs ") do add_unique(&vb.models, "model vcvs vcvs")
-		if strings.contains(line, " vccs ") do add_unique(&vb.models, "model vccs vccs")
+		// VACASK's own sources, which a symbol's :models need not have
+		devices := vacask_devices(line)
+		for m in ([?]string{"vsource", "isource", "vcvs", "vccs"}) do if devices[m] {
+			add_unique(&vb.models, fmt.tprintf("model %s %s", m, m))
+		}
 	}
+}
+
+// The model of a device's line: "vspice_c" of "c1 (a b) vspice_c c=1n" ("": no such line).
+@(private = "file")
+vacask_device :: proc(line: string) -> string {
+	open := strings.index_byte(line, '(')
+	if open < 0 do return ""
+	f := strings.fields(line[group_end(line, open):], context.temp_allocator)
+	return f[0] if len(f) > 0 else ""
+}
+
+@(private = "file")
+vacask_devices :: proc(lines: string) -> map[string]bool {
+	out := make(map[string]bool, 4, context.temp_allocator)
+	for l in split_lines(lines) do out[vacask_device(l)] = true
+	return out
 }
 
 // The value of a part whose formula VACASK's own device of that kind (the letter of its name)
@@ -424,9 +441,10 @@ vacask_device_ic :: proc(nl: ^Netlist, c: ^Comp, all: string, vb: ^Vacask_Build)
 			for w in strings.fields(dev_line, context.temp_allocator) {
 				if strings.has_prefix(lower(w), "ic=") {
 					v, ok := parse_eng(w[3:])
-					if strings.contains(dev_line, " vspice_c ") && ok && len(pa) > 0 {
+					device := vacask_device(dev_line)
+					if device == "vspice_c" && ok && len(pa) > 0 {
 						append(&vb.dev_ic, vacask_ic_entry(pa, pb, vacask_num(v)))
-					} else if strings.contains(dev_line, " vspice_l ") && ok {
+					} else if device == "vspice_l" && ok {
 						if v != 0 {
 							append(&vb.dev_ic, fmt.tprintf(
 								"\"%s:flow(br)\", %s", strings.fields(dev_line, context.temp_allocator)[0],

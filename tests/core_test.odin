@@ -2215,3 +2215,23 @@ fft_no_folding :: proc(t: ^testing.T) {
 	}
 	testing.expectf(t, abs(sp.amp[100] - 1) < 0.01, "the 100 Hz tone: %v", sp.amp[100])
 }
+
+// Which engine a simulator of settings.edn is: said there (:engine), else told by its netlist
+// language, its key and its program.
+@(test)
+engine_of_a_simulator :: proc(t: ^testing.T) {
+	setup()
+	for x in ([?]struct{id: string, e: C.Engine}{{"ngspice", .Ngspice}, {"xyce", .Xyce}, {"vacask", .Vacask}}) {
+		testing.expect_value(t, C.simulator_def(x.id).engine, x.e)
+	}
+	guess :: proc(id, program: string, d := C.Dialect.Spice) -> C.Engine {return C.engine_guess(id, {program}, d)}
+	testing.expect_value(t, guess("mine", "/opt/bin/ngspice_con"), C.Engine.Ngspice)
+	testing.expect_value(t, guess("mine", "Xyce"), C.Engine.Xyce)
+	testing.expect_value(t, guess("ngspice", "/opt/Xyce/run-spice.sh"), C.Engine.Ngspice)
+	testing.expect_value(t, guess("mine", "run.sh", .Vacask), C.Engine.Vacask)
+	testing.expect_value(t, guess("mine", "run.sh"), C.Engine.Other)
+	testing.expect_value(t, C.engine_guess("mine", nil, .Spice), C.Engine.Other)
+	// their names in the results
+	testing.expect_value(t, C.ENGINES[.Ngspice].net("Ωm"), "__m")
+	testing.expect_value(t, C.ENGINES[.Xyce].net("OUT"), "out")
+}
