@@ -42,6 +42,8 @@ setup :: proc() {
 	C.actions = {}
 	C.shortcut_errors = {}
 	C.raw_notes = {}
+	C.themes = {}
+	C.th = {}
 	C.S = {}
 	C.settings_load()
 	C.symbols_load()
@@ -646,6 +648,7 @@ library_models_picked :: proc(t: ^testing.T) {
 @(test)
 menus_do_something :: proc(t: ^testing.T) {
 	setup()
+	C.themes_load() // (View › Theme lists them)
 	C.shortcuts_load()
 	C.app.docs = {}
 	append(&C.app.docs, C.doc_new())

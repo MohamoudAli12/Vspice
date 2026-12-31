@@ -127,6 +127,7 @@ netlist_of_what_it_is_given :: proc(t: ^testing.T) {
 	defer os.remove_all(dir)
 	path := C.path_join(dir, "given.edn")
 	testing.expect(t, C.write_text(path, C.sch_to_edn(&block)))
+	path = C.abs_path(path) // as a tab has it (macOS: the temporary folder is behind a symbolic link)
 	_, _, made := C.sheet_symbol(&block, ng, path)
 	m, _ := C.edn_parse(C.symbol_to_edn(&made), context.temp_allocator)
 	sym, sok := C.symbol_from_edn(m, "test", "test")

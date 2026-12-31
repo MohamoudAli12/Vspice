@@ -219,7 +219,6 @@ highlight_speed :: proc(t: ^testing.T) {
 @(test)
 highlight_colors :: proc(t: ^testing.T) {
 	setup()
-	C.themes = {}
 	C.themes_load()
 	old := C.th
 	defer C.th = old
