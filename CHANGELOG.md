@@ -143,6 +143,8 @@ are tagged by year and month, with a letter for each release in the month
   finish without a long pause
 
 ### Fixed
+- A schematic saved with *Save as* in a folder reached through a symbolic link, then opened again, is
+  shown in the tab it has; it got a second tab
 - `vspice --run --trace` of a net in a block whose file changed after the schematic was saved: it is
   found from any folder, not only from the schematic's own
 - Repairing a model with an unclosed `{` or `'` lists it to check, instead of adding a `)` each time

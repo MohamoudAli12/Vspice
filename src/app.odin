@@ -362,17 +362,19 @@ save_doc :: proc(d: ^Doc, path: string) -> bool {
 		message("Cannot save", tcat("Could not write ", path))
 		return false
 	}
-	if d.path != path {
+	// as open_file and sheet_file have it, symbolic links followed (only a file that exists has one)
+	full := abs_path(path)
+	if d.path != full {
 		doc_unwatch(d)
-		set_str(&d.path, path)
+		set_str(&d.path, full)
 	}
 	doc_watch(d) // as Vspice wrote it
 	set_str(&d.file_waves, d.sch.waves)
 	d.dirty = false
-	recent_add(path)
-	pref_put("last-dir", dir_name(path))
-	log.infof("saved %s", path)
-	status(tcat("saved ", path))
+	recent_add(full)
+	pref_put("last-dir", dir_name(full))
+	log.infof("saved %s", full)
+	status(tcat("saved ", full))
 	if S.run_on_save do sim_run(doc_circuit(d))
 	return true
 }
