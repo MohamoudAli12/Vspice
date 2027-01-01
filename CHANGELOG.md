@@ -7,7 +7,10 @@ are tagged by year and month, with a number for each release in the month
 
 ---
 
-## Unreleased
+## 2027-01.v01 - 01 Jan 2027
+
+Schematics can be placed as blocks in others. This release adds about 1,900 models of real parts,
+an MCP server for AI clients, `.four` and more forms of `.meas`, and 21 themes.
 
 ### Added
 - Syntax highlighting in *Show SPICE model*, *Show Lua code*, *Show Verilog-A code* and the netlist
@@ -99,8 +102,8 @@ are tagged by year and month, with a number for each release in the month
   window by itself; once docked, they stay docked until Vspice is restarted
 
 ### Changed
-- *Waveforms* menu: *New waveform* and *Close waveform*, shorter names for the waveform tabs' items;
-  the waveforms go to their own window with *Pop out* above the plots or Ctrl+Shift+W
+- The waveforms go to their own window with *Pop out* above the plots or Ctrl+Shift+W, no longer from
+  the *Waveforms* menu
 - The right-click menus show the keys set in shortcuts.edn, not always the default ones
 - Schematics, datasheet sheets, symbols and the other EDN files Vspice saves are laid out for
   reading, in lines of at most 120 characters: a map's values in one column after its keys;
