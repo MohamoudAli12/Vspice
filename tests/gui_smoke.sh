@@ -116,6 +116,24 @@ wait:2;in-waves:wave-state$there;wait:0.5;in-waves:wave-state;in-waves:wave/pop-
 			exit 1
 		fi
 	done
+	# a results file opened in the waveform window: docked (there, or from the schematic's window), the
+	# window closes, and the file's waveforms are shown in the schematic's window; popped out again, there
+	for from in in-waves:wave/pop-out wave/pop-out; do
+		cfg="$work/cfg-file-${from%%[:/]*}"
+		xvfb=()
+		command -v xvfb-run >/dev/null 2>&1 && xvfb=(xvfb-run -a -s "-screen 0 1600x1000x24")
+		VSPICE_CONFIG_DIR="$cfg" VSPICE_ACTIONS="sim/run;wait:1;trace:V(out);wave/pop-out;wait:2;\
+in-waves:results:$work/rc_lowpass/rc_lowpass.raw;in-waves:trace:V(in);wait:1;$from;wait:2;wave-state;\
+wave/pop-out;wait:2;in-waves:wave-state;wait:1;file/quit" \
+			timeout 60 "${xvfb[@]}" "$bin" "$work/rc_lowpass.edn" >>"$work/log.txt" 2>&1
+		if ! grep -q "1 results file(s) docked" "$cfg/state/vspice.log" ||
+			! grep -q "waveform viewer (pid .*) ended" "$cfg/state/vspice.log" ||
+			[ "$(grep "wave state: " "$cfg/state/vspice.log" | grep -cF '["V(in)"]')" -ne 2 ]; then
+			echo "FAIL: a results file in the waveform window is lost when the waveforms are docked ($from)"
+			tail -12 "$cfg/state/vspice.log"
+			exit 1
+		fi
+	done
 	# the spectrum of V(out) in a pane of its own
 	run fft "sim/run;trace:V(out);fft:V(out)"
 	# right-click on the plot: the menu with "FFT of V(out)", and in the spectrum pane its settings

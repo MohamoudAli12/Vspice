@@ -46,13 +46,15 @@ _ :: libc // Windows calls none of it (src/crt.odin)
 //     trace, pane, fft   an expression probed in the schematic
 //     action   a test hook's action, run inside the viewer
 //     theme    the theme picked in the schematic's window or another viewer's
-//     close    the window is no longer wanted (docked, the tab closed, Vspice quits); a viewer
+//     dock     docked from the schematic's window: the viewer answers with its own dock
+//     close    the window is no longer wanted (the tab closed, Vspice quits); a viewer
 //              whose stdin ends without it (the schematic's process died) stays open
 //   viewer → schematic
 //     setup    the viewer's waveforms (doc_waves_save): their traces and panes are kept in the
 //              schematic's file, and all of it is shown when they are docked
 //     theme    the theme picked in the viewer's window
-//     dock     the window was closed: the waveforms go back into the schematic's window
+//     dock     the window was closed: the waveforms go back into the schematic's window, with the
+//              results files opened here ({:files …}, wave_files_state)
 //     acted    a test hook's action has been run (the schematic's screenshot waits for it)
 
 // Messages read from a pipe, as they come.
@@ -338,12 +340,15 @@ wave_link_open :: proc(d: ^Doc) -> bool {
 	g := window_geometry(main_window())
 	// (a run stopped or failed part-way: what it had written is there to load too)
 	m := link_doc_map(d, d.run.state == .Done || (d.run.state == .Failed && len(d.run.plots) > 0))
-	link_send(l.to, "open", fmt.tprintf("%s :beside [%d %d %d %d]}}", m[:len(m) - 1], g[0], g[1], g[2], g[3]))
+	link_send(l.to, "open", fmt.tprintf(
+		"%s%s :beside [%d %d %d %d]}}", m[:len(m) - 1], wave_files_state(d.files[:], doc_waves(d)), g[0], g[1], g[2],
+		g[3],
+	))
 	if d.run.state != .Done do wave_link_run(d) // it goes, was stopped or failed: said there too
 	return true
 }
 
-// Ends d's viewer (the tab closed, Vspice quits, the waveforms docked from the menu).
+// Ends d's viewer (the tab closed, Vspice quits).
 wave_link_close :: proc(l: ^Wave_Link) {
 	l.closing = true
 	link_send(l.to, "close", "")
@@ -406,6 +411,7 @@ viewer_theme_picked :: proc(name: string) {
 // and into its window too when it has one. Of a block: into its circuit's.
 doc_add_trace :: proc(d: ^Doc, expr: string, new_pane: bool) {
 	circuit := doc_circuit(d)
+	circuit.file = 0 // (a results file was shown)
 	wave_add_trace(&circuit.wave, expr, new_pane)
 	if l := wave_link_of(circuit.id); l != nil do link_send(l.to, "pane" if new_pane else "trace", expr)
 }
@@ -447,7 +453,10 @@ wave_links_poll :: proc() {
 				theme_set(payload)
 				wave_links_theme(payload, l)
 			case "dock":
-				if di >= 0 do app.docs[di].waves_docked = true
+				if di >= 0 {
+					app.docs[di].waves_docked = true
+					wave_files_dock(app.docs[di], payload)
+				}
 				// the waveforms back in this window now, not once its process has ended
 				l.closing = true
 				l.shown = false
@@ -484,7 +493,7 @@ wave_links_poll :: proc() {
 			app.docs[di].waves_docked = true
 			message("Waveform window", fmt.tprintf(
 				"The waveform window of %s stopped (%s). The schematic is not affected, and the traces are kept: " +
-				"Waveforms › In their own window opens it again; View › Waveforms shows them in this window.",
+				"View › Waveforms shows them in this window; Pop out above the plots opens the window again.",
 				doc_title(app.docs[di]), why,
 			))
 		} else {
@@ -498,6 +507,7 @@ wave_links_poll :: proc() {
 // A run of d has something to show: its waveforms are shown (:show-waves), in their own window
 // with :waves-window :own-window, unless they were docked by hand.
 waves_show_run :: proc(d: ^Doc) {
+	d.file = 0 // (not a results file's)
 	if viewer.on || S.show_waves == .Never do return
 	app.show_waves = true
 	if S.waves_window != .Own_Window || d.waves_docked || len(d.run.plots) == 0 || waves_popped_out(d) do return
@@ -509,7 +519,7 @@ waves_show_run :: proc(d: ^Doc) {
 // The waveforms of d: into a window of their own (a viewer process), or back into the main window.
 toggle_popout :: proc(d: ^Doc) {
 	if l := wave_link_of(d.id); l != nil {
-		wave_link_close(l)
+		link_send(l.to, "dock", "") // (its answer puts them back: wave_links_poll)
 		app.show_waves = true
 		d.waves_docked = true
 		return
@@ -621,9 +631,11 @@ viewer_stdin_written :: proc() -> bool {
 @(private = "file")
 viewer_doc :: proc() -> ^Doc {return app.docs[0] if len(app.docs) > 0 else nil}
 
-// A tab of the viewer with a results file in it, no schematic to probe: its signals are picked
-// from a list.
-viewer_results_doc :: proc(d: ^Doc) -> bool {return viewer.on && !(viewer.linked && d == viewer_doc())}
+// A results file, no schematic to probe (a tab of the viewer, or docked with a schematic's
+// waveforms): its signals are picked from a list.
+viewer_results_doc :: proc(d: ^Doc) -> bool {
+	return d.results_of != 0 || viewer.on && !(viewer.linked && d == viewer_doc())
+}
 
 @(private = "file")
 viewer_message :: proc(name, payload: string) {
@@ -661,6 +673,11 @@ viewer_message :: proc(name, payload: string) {
 			if edn_bool(v, "results") do viewer_load_run(d)
 			doc_waves_load(d, edn_str(v, "waves"))
 			set_str(&viewer.sent_setup, doc_waves_save(d, handover = true))
+			shown := wave_files_load(d, v, proc(_: ^Doc, path: string) -> ^Doc {
+				return doc() if viewer_open_file(path) else nil
+			})
+			app.cur = 0
+			for x, i in app.docs do if x == shown do app.cur = i
 			viewer.opened = true
 			return
 		}
@@ -694,6 +711,7 @@ viewer_message :: proc(name, payload: string) {
 		}
 		test_action(payload)
 		link_send(viewer_out(), "acted", "")
+	case "dock": viewer_dock()
 	case "close": app.quit = true
 	}
 }
@@ -719,12 +737,13 @@ viewer_load_run :: proc(d: ^Doc) {
 	if len(stale) > 0 do status("these results are of a circuit that has been changed since", true)
 }
 
-// The viewer of a schematic closed: its traces sent, the waveforms back into its window.
+// The viewer of a schematic closed: its traces sent, the waveforms back into its window, and the
+// results files opened here with them.
 viewer_dock :: proc() {
 	if d := viewer_doc(); d != nil && viewer.opened {
 		link_send(viewer_out(), "setup", doc_waves_save(d, handover = true))
 	}
-	link_send(viewer_out(), "dock", "")
+	link_send(viewer_out(), "dock", tcat("{", wave_files_state(app.docs[min(1, len(app.docs)):], doc()), "}"))
 	log.info("waveform window docked")
 	request_quit()
 	// gone from the screen now, as the schematic's window takes the waveforms back (not once
@@ -746,14 +765,12 @@ viewer_open_file :: proc(path: string) -> bool {
 				!(viewer.linked && cd == viewer_doc()) {
 			d = cd
 		} else do d = doc_new()
-		set_str(&d.path, p)
 	}
-	err := results_read(&d.run, p)
+	err := results_doc_read(d, p)
 	if len(err) > 0 {
 		message("Cannot open", err)
 		return false
 	}
-	run_results(d) // nothing plotted: the signals are picked from the header's list
 	pref_put("last-dir", dir_name(p))
 	log.infof("opened %s: %s", p, d.run.message)
 	status(tcat(d.run.message, " (", p, ")"))

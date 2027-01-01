@@ -77,6 +77,9 @@ Doc :: struct {
 	wave:        Wave_View, // the waveforms of the shown tab (wave_tabs.odin)
 	wave_tabs:   [dynamic]Wave_Tab, // the waveform tabs (none: one); the shown one's view is in wave
 	wave_tab:    int,
+	files:       [dynamic]^Doc, // results files shown with its waveforms (wave_files.odin)
+	file:        int, // the one shown, from 1 (0: its own waveforms)
+	results_of:  int, // a results file in a schematic's files: the schematic's id
 	waves_docked: bool, // docked by hand: a run does not open their own window again (:waves-window)
 	// changed outside Vspice (doc_watch.odin)
 	quit_unsaved: bool, // quitting: "Don't save" was answered for it
@@ -148,7 +151,8 @@ doc_title :: proc(d: ^Doc) -> string {
 	return tcat(n, " •" if d.dirty else "")
 }
 
-doc_new :: proc() -> ^Doc {
+// A Doc in no tab yet.
+doc_make :: proc() -> ^Doc {
 	d := new(Doc)
 	app.next_id += 1
 	d.id = app.next_id
@@ -159,6 +163,11 @@ doc_new :: proc() -> ^Doc {
 	d.zoom = S.initial_zoom
 	d.probe_from = -1
 	wave_init(&d.wave)
+	return d
+}
+
+doc_new :: proc() -> ^Doc {
+	d := doc_make()
 	append(&app.docs, d)
 	app.cur = len(app.docs) - 1
 	editor_tabs_hide()
@@ -180,6 +189,7 @@ doc_free :: proc(d: ^Doc) {
 	delete(d.drag.base); delete(d.sim_override); delete(d.pdf_path); delete(d.file_waves)
 	wave_free(&d.wave)
 	wave_tabs_free(d)
+	wave_files_free(d)
 	free(d)
 }
 
@@ -540,6 +550,7 @@ raw_results_poll :: proc() {
 	if !raw_poll() do return
 	for d in app.docs {
 		d.wave.dirty = true
+		for f in d.files do f.wave.dirty = true
 		if d.run.results_waiting && !raw_busy() {
 			d.run.results_waiting = false
 			run_checks(d)
@@ -590,6 +601,7 @@ run_action :: proc(name: string) {
 	// the run and the waveforms: the circuit's, when a block of it is shown
 	c := doc_circuit(d)
 	if strings.has_prefix(name, "wave/") || strings.has_prefix(name, "sim/") && name != "sim/probe" do d = c
+	if strings.has_prefix(name, "wave/") && name != "wave/pop-out" do d = doc_waves(c) // (or a results file's)
 	switch name {
 	case "view/toggle-waves", "view/netlist", "view/log": d = c
 	}
@@ -728,13 +740,13 @@ run_action :: proc(name: string) {
 	case "place/flip-corner":
 		d.wire_flip = !d.wire_flip
 	case "view/fit":
-		if app.hover_ctx == .Waves && app.show_waves do wave_fit(&c.wave)
+		if app.hover_ctx == .Waves && app.show_waves do wave_fit(&doc_waves(c).wave)
 		else do d.fitted = false
 	case "view/zoom-in":
-		if app.hover_ctx == .Waves do wave_zoom(&c.wave, 1 / S.w_zoom_speed)
+		if app.hover_ctx == .Waves do wave_zoom(&doc_waves(c).wave, 1 / S.w_zoom_speed)
 		else do sch_zoom(d, S.zoom_speed)
 	case "view/zoom-out":
-		if app.hover_ctx == .Waves do wave_zoom(&c.wave, S.w_zoom_speed)
+		if app.hover_ctx == .Waves do wave_zoom(&doc_waves(c).wave, S.w_zoom_speed)
 		else do sch_zoom(d, 1 / S.zoom_speed)
 	case "view/toggle-waves":
 		if waves_popped_out(d) do toggle_popout(d)
@@ -818,13 +830,13 @@ run_action :: proc(name: string) {
 		wave_split_pane(&d.wave, wave_menu_pane(&d.wave))
 	case "wave/new-tab":
 		// the waveforms not open: opened, with their one tab; open: a second tab
-		if waves_card_shown(d) || waves_popped_out(d) || viewer.on do wave_tab_new(d)
+		if waves_card_shown(c) || waves_popped_out(c) || viewer.on do wave_tab_new(d)
 		else {
 			app.show_waves = true
 			wave_tabs_ensure(d)
 		}
 	case "wave/close-tab":
-		wave_request_close_tab(d.wave_tab)
+		wave_request_close_tab(d, d.wave_tab)
 	case "wave/clear":
 		wave_clear(&d.wave)
 	case "wave/export-csv":
@@ -918,7 +930,7 @@ app_on_settings_changed :: proc() {
 	ui_scale = S.scale if S.scale > 0 else default_ui_scale()
 	fonts_init()
 	rl.SetTargetFPS(i32(S.fps))
-	for d in app.docs do wave_mark_dirty(&d.wave)
+	waves_mark_all_dirty()
 	if len(config_errors) > 0 || len(shortcut_errors) > 0 {
 		all := make([dynamic]string, context.temp_allocator)
 		append(&all, ..config_errors[:])
@@ -1073,7 +1085,7 @@ menu_entries :: proc(name: string) -> []Menu_Entry {
 		if S.show_op_values {
 			menu_act(&items, "Operating point", "view/op-values", checked = pref_bool("op-values", true))
 		}
-		menu_act(&items, "Full screen", "view/full-screen") // (the waveforms in their own window: the Waveforms menu)
+		menu_act(&items, "Full screen", "view/full-screen")
 		menu_line(&items)
 		menu_act(&items, "Netlist", "view/netlist"); menu_act(&items, "Simulator log", "view/log")
 		menu_line(&items)
@@ -1098,18 +1110,18 @@ menu_entries :: proc(name: string) -> []Menu_Entry {
 		menu_act(&items, "Simulators and their programs…", "sim/simulator")
 	case "Waveforms":
 		// traces, tabs, panes, the axes, cursors, then the window and the export
-		c := doc_circuit(d)
+		c := doc_waves(d)
 		wp := wave_menu_pane(&c.wave)
-		menu_other(&items, "Add trace…", proc(_: string) {dialog_trace(doc_circuit(doc()), -1, -1)})
+		menu_other(&items, "Add trace…", proc(_: string) {dialog_trace(doc_waves(doc()), -1, -1)})
 		menu_act(&items, "Remove all traces", "wave/clear")
 		menu_act(&items, "Next analysis", "wave/next-plot")
 		menu_line(&items)
-		menu_act(&items, "New waveform tab", "wave/new-tab"); menu_act(&items, "Close waveform tab", "wave/close-tab")
+		menu_act(&items, "New waveform", "wave/new-tab"); menu_act(&items, "Close waveform", "wave/close-tab")
 		menu_act(&items, "Add plot pane", "wave/add-pane"); menu_act(&items, "Delete plot pane", "wave/delete-pane")
 		menu_act(&items, "Split by trace", "wave/split-pane", enabled = wave_pane_splittable(&c.wave, wp))
 		menu_line(&items)
 		// (view/fit fits whatever the mouse is over, here the menu)
-		menu_other(&items, "Fit", proc(_: string) {wave_fit(&doc_circuit(doc()).wave)}, keys = "view/fit")
+		menu_other(&items, "Fit", proc(_: string) {wave_fit(&doc_waves(doc()).wave)}, keys = "view/fit")
 		menu_act(&items, "Previous zoom", "wave/zoom-back")
 		menu_act(&items, "Logarithmic x axis", "wave/log-x", checked = c.wave.log_x)
 		menu_act(&items, "Logarithmic y axis", "wave/log-y", checked = wp < len(c.wave.panes) && c.wave.panes[wp].log_y)
@@ -1119,7 +1131,6 @@ menu_entries :: proc(name: string) -> []Menu_Entry {
 		menu_act(&items, "Marker at the mouse", "wave/marker")
 		menu_line(&items)
 		if viewer.linked do menu_act(&items, "Back into the schematic's window", "wave/pop-out")
-		else if !viewer.on do menu_act(&items, "In their own window", "wave/pop-out", checked = waves_popped_out(c))
 		menu_act(&items, "Export CSV…", "wave/export-csv")
 	case "Help":
 		// the same layout as zapped's and loomer's Help menus
@@ -1617,7 +1628,7 @@ draw_main :: proc(rect: Rect) {
 	wave_head: Rect
 	if has_waves {
 		card_panel(wave_card)
-		wave_head = card_header(&wr, .Wave, th.accent, "Waveforms", waves_subtitle(c))
+		wave_head = card_header(&wr, .Wave, th.accent, "Waveforms", waves_subtitle(doc_waves(c)))
 		wr = {wr.x + 1, wr.y, wr.w - 2, wr.h - 1}
 		// the analysis choice and the buttons: a row in the header
 		rh := min(wave_head.h, S.w_font_size * ui_scale + 12)
@@ -1658,7 +1669,7 @@ draw_main :: proc(rect: Rect) {
 	// (a tab's × may have just closed it: its waveforms are not drawn)
 	if doc_index(id) < 0 do return
 	if has_waves {
-		draw_waves(c, wr, wave_head)
+		draw_waves(doc_waves(c), wr, wave_head)
 		card_corners(wave_card)
 		// the button that hides them, over the divider: its arrow points the way they fold
 		glyph: Icon
@@ -1688,11 +1699,11 @@ schematic_subtitle :: proc(d: ^Doc) -> string {
 
 // The waveforms' card in the main window: shown (View › Waveforms), unless settings.edn shows it
 // only after a run and there is nothing to show yet, or they are in their own window. (Tabs
-// made before a run, Waveforms › New waveform tab: shown, to probe into after it.)
+// made before a run, Waveforms › New waveform: shown, to probe into after it.)
 waves_card_shown :: proc(d: ^Doc) -> bool {
 	if !app.show_waves || S.show_waves == .Never || waves_window_up(d) do return false
 	if S.show_waves == .After_Run && len(d.run.plots) == 0 && len(d.wave.panes) <= 1 &&
-			wave_trace_count(&d.wave) == 0 && len(d.wave_tabs) == 0 {
+			wave_trace_count(&d.wave) == 0 && len(d.wave_tabs) == 0 && len(d.files) == 0 {
 		return false
 	}
 	return true
@@ -2210,10 +2221,13 @@ test_action :: proc(a: string) {
 		secs, _ := strconv.parse_f64(a[5:])
 		append(&test_events, Test_Event{kind = .Wait, pos = {f32(secs), 0}})
 		if test_ev_frame == -2 do test_ev_frame = -1
+	case strings.has_prefix(a, "results:"): // File › Open results of a file
+		if viewer.on do viewer_open_file(a[8:])
+		else do viewer_open_files({a[8:]})
 	case strings.has_prefix(a, "menu:"): // menu:View/Theme/Dark: picks a menu item as a click does
 		test_menu_pick(a[5:])
 	case a == "wave-state": // the waveforms as handed over to their other window, into the log
-		log.infof("wave state: %s", doc_waves_save(doc_circuit(doc()), handover = true))
+		log.infof("wave state: %s", doc_waves_save(doc_waves(doc()), handover = true))
 	case strings.has_prefix(a, "in-waves:"): // run inside the waveform window (its process)
 		for l in wave_links {
 			l.acting += 1

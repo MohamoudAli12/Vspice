@@ -99,6 +99,8 @@ are tagged by year and month, with a letter for each release in the month
   window by itself; once docked, they stay docked until Vspice is restarted
 
 ### Changed
+- *Waveforms* menu: *New waveform* and *Close waveform*, shorter names for the waveform tabs' items;
+  the waveforms go to their own window with *Pop out* above the plots or Ctrl+Shift+W
 - The right-click menus show the keys set in shortcuts.edn, not always the default ones
 - Schematics, datasheet sheets, symbols and the other EDN files Vspice saves are laid out for
   reading, in lines of at most 120 characters: a map's values in one column after its keys;
@@ -143,6 +145,8 @@ are tagged by year and month, with a letter for each release in the month
   finish without a long pause
 
 ### Fixed
+- Results files opened in the waveform window are no longer lost when it is docked: each is a tab
+  beside the schematic's waveforms, and goes along when they are popped out again
 - A schematic saved with *Save as* in a folder reached through a symbolic link, then opened again, is
   shown in the tab it has; it got a second tab
 - `vspice --run --trace` of a net in a block whose file changed after the schematic was saved: it is

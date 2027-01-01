@@ -150,7 +150,8 @@ Question :: struct {
 @(private = "file")
 dialog_doc :: proc(k: Dialog_Kind) -> ^Doc {
 	#partial switch k {
-	case .Sim_Command, .Simulator_Pick, .Trace_Edit, .Axes, .Export_CSV, .Export_Netlist: return doc_circuit(doc())
+	case .Sim_Command, .Simulator_Pick, .Export_Netlist: return doc_circuit(doc())
+	case .Trace_Edit, .Axes, .Export_CSV: return doc_waves(doc())
 	}
 	return doc()
 }
@@ -2317,7 +2318,7 @@ appearance_open :: proc() {
 appearance_preview :: proc() {
 	ui_scale = ap.scale if ap.scale > 0 else default_ui_scale()
 	S.font_size, S.text_size, S.w_font_size = ap.font, ap.text, ap.wfont
-	for d in app.docs do wave_mark_dirty(&d.wave)
+	waves_mark_all_dirty()
 }
 
 @(private = "file")
@@ -2325,7 +2326,7 @@ appearance_restore :: proc() {
 	S.scale = ap.orig_scale
 	ui_scale = ap.orig_ui
 	S.font_size, S.text_size, S.w_font_size = ap.orig_font, ap.orig_text, ap.orig_wfont
-	for d in app.docs do wave_mark_dirty(&d.wave)
+	waves_mark_all_dirty()
 }
 
 // "−  14 px  +" with the value kept between lo and hi; true when it changed.

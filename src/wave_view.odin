@@ -449,7 +449,7 @@ wave_pane_splittable :: proc(w: ^Wave_View, pi: int) -> bool {
 // Delete pane pi of the shown waveforms, asked first when it has traces.
 wave_request_delete_pane :: proc(pi: int) {
 	@(static) pane: int
-	w := &doc_circuit(doc()).wave
+	w := &doc_waves(doc()).wave
 	if pi < 0 || pi >= len(w.panes) do return
 	n := len(w.panes[pi].traces)
 	if n == 0 {
@@ -459,7 +459,7 @@ wave_request_delete_pane :: proc(pi: int) {
 	pane = pi
 	confirm(
 		"Delete the pane", fmt.tprintf("Delete pane %d and its %d trace%s?", pi + 1, n, "" if n == 1 else "s"),
-		"Delete", proc() {wave_delete_pane(&doc_circuit(doc()).wave, pane)},
+		"Delete", proc() {wave_delete_pane(&doc_waves(doc()).wave, pane)},
 	)
 }
 
@@ -1361,7 +1361,6 @@ ticks_lin :: proc(lo, hi: f64, n: int) -> []f64 {
 // head: where the analysis choice and the buttons go, in a card's header (the main window);
 // none: a row of their own at the top of r.
 draw_waves :: proc(d: ^Doc, r: Rect, head := Rect{}) {
-	w := &d.wave
 	fsz := S.w_font_size * ui_scale
 	hdr, body := head, r
 	if head.w <= 0 {
@@ -1373,7 +1372,9 @@ draw_waves :: proc(d: ^Doc, r: Rect, head := Rect{}) {
 	push_clip(r)
 	defer pop_clip()
 	// the tabs first: the tab picked is the one evaluated and drawn
-	body = draw_wave_tabs(d, body)
+	d := d
+	body, d = draw_wave_tabs(d, body)
+	w := &d.wave
 	// (a run that goes: its results so far, run_live)
 	if w.dirty && (d.run.state != .Running || d.run.live_shown) do wave_eval(w, d)
 	if head.w > 0 {
@@ -1821,7 +1822,7 @@ draw_legend :: proc(w: ^Wave_View, pi: int, r: Rect, fsz: f32, live: bool) {
 				w.sel = SEL_NONE if sel && !ui.double else Wave_Sel{pi, ti, 0}
 				w.active = pi
 				w.chosen = true
-				if ui.double do dialog_trace(doc_circuit(doc()), pi, ti)
+				if ui.double do dialog_trace(doc_waves(doc()), pi, ti)
 			}
 			if ui.pressed[2] do t.hidden = !t.hidden
 			if ui.pressed[1] {
@@ -2426,7 +2427,7 @@ draw_wave_header :: proc(d: ^Doc, r: Rect, bar := true) {
 
 // The waveforms the menus' picks work on: the shown schematic's (or the viewer's).
 @(private = "file")
-menu_wave :: proc() -> ^Wave_View {return &doc_circuit(doc()).wave}
+menu_wave :: proc() -> ^Wave_View {return &doc_waves(doc()).wave}
 
 // The right-click menu of a trace in the legend (legend_menu_sel).
 @(private = "file")
@@ -2441,7 +2442,7 @@ legend_entries :: proc(w: ^Wave_View, pane: int) -> []Menu_Entry {
 	}
 	items := make([dynamic]Menu_Entry, context.temp_allocator)
 	menu_other(&items, "Edit expression…", proc(_: string) {
-		dialog_trace(doc_circuit(doc()), legend_menu_sel.pane, legend_menu_sel.trace)
+		dialog_trace(doc_waves(doc()), legend_menu_sel.pane, legend_menu_sel.trace)
 	})
 	menu_other(&items, "Hide / show", proc(_: string) {trace().hidden = !trace().hidden})
 	menu_other(&items, "Move to a new pane", proc(_: string) {
@@ -2521,7 +2522,7 @@ plot_entries :: proc(w: ^Wave_View, pane, trace: int) -> []Menu_Entry {
 	menu_other(&items, "Cursor 1", proc(_: string) {toggle_cursor(0)}, keys = "wave/cursor1")
 	menu_other(&items, "Cursor 2", proc(_: string) {toggle_cursor(1)}, keys = "wave/cursor2")
 	menu_line(&items)
-	menu_other(&items, "Add trace…", proc(_: string) {dialog_trace(doc_circuit(doc()), -1, -1)})
+	menu_other(&items, "Add trace…", proc(_: string) {dialog_trace(doc_waves(doc()), -1, -1)})
 	menu_act(&items, "Add pane", "wave/add-pane")
 	menu_other(&items, "Remove markers", proc(_: string) {clear(&menu_wave().markers)})
 	menu_line(&items)
@@ -2564,13 +2565,13 @@ plot_entries :: proc(w: ^Wave_View, pane, trace: int) -> []Menu_Entry {
 		keys = "wave/log-y", checked = w.panes[pane].log_y,
 	)
 	menu_other(
-		&items, "Axes…", proc(_: string) {wave_axes_dialog(doc_circuit(doc()), wave_ctx_pane)}, keys = "wave/axes",
+		&items, "Axes…", proc(_: string) {wave_axes_dialog(doc_waves(doc()), wave_ctx_pane)}, keys = "wave/axes",
 	)
 	menu_line(&items)
 	menu_other(
 		&items, "Delete pane", proc(_: string) {wave_request_delete_pane(wave_ctx_pane)}, keys = "wave/delete-pane",
 	)
-	menu_act(&items, "New waveform tab", "wave/new-tab")
+	menu_act(&items, "New waveform", "wave/new-tab")
 	return items[:]
 }
 

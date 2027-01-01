@@ -101,10 +101,15 @@ wave_tab_new :: proc(d: ^Doc) {
 	status(tcat(name, ": probe the schematic to plot into it"))
 }
 
-// Tab i closed. The last one, as the last schematic: an empty Plot 1 in its place.
+// Tab i closed. The last one, as the last schematic: an empty Plot 1 in its place (of a docked
+// results file: the file closed).
 wave_tab_close :: proc(d: ^Doc, i: int) {
 	if i < 0 || i >= wave_tab_count(d) do return
 	if wave_tab_count(d) == 1 {
+		if d.results_of != 0 {
+			wave_file_close(d)
+			return
+		}
 		wave_tabs_free(d)
 		wave_clear(&d.wave)
 		return
@@ -115,20 +120,19 @@ wave_tab_close :: proc(d: ^Doc, i: int) {
 	if d.wave_tab > i do d.wave_tab -= 1
 }
 
-// Close tab i of the current schematic, asked first when it has traces.
-wave_request_close_tab :: proc(i: int) {
-	@(static) tab: int
-	d := doc_circuit(doc())
+// Close tab i of d, asked first when it has traces.
+wave_request_close_tab :: proc(d: ^Doc, i: int) {
+	@(static) id, tab: int
 	if i < 0 || i >= wave_tab_count(d) do return
 	n := wave_trace_count(&d.wave if i == d.wave_tab else &d.wave_tabs[i].view)
 	if n == 0 {
 		wave_tab_close(d, i)
 		return
 	}
-	tab = i
+	id, tab = d.id, i
 	confirm(
-		"Close the waveform tab", fmt.tprintf("Close %s and its %d trace%s?", tab_name(d, i), n, "" if n == 1 else "s"),
-		"Close", proc() {wave_tab_close(doc_circuit(doc()), tab)},
+		"Close waveform", fmt.tprintf("Close %s and its %d trace%s?", tab_name(d, i), n, "" if n == 1 else "s"),
+		"Close", proc() {if d := waves_doc_by_id(id); d != nil do wave_tab_close(d, tab)},
 	)
 }
 
@@ -184,30 +188,39 @@ doc_waves_load :: proc(d: ^Doc, text: string) {
 	}
 }
 
-// The tabs strip, at the top of r (as the schematic's: one tab too): returns what is left.
-draw_wave_tabs :: proc(d: ^Doc, r: Rect) -> Rect {
-	body := r
+// The tabs strip, at the top of r (as the schematic's: one tab too), the results files' after the
+// schematic's own: returns what is left, and whose waveforms are shown now (a tab picked, closed).
+draw_wave_tabs :: proc(d: ^Doc, r: Rect) -> (body: Rect, shown: ^Doc) {
+	body = r
 	sr := cut_top(&body, fs() + 9 * ui_scale)
 	fill(sr, mix(th.w_bg, th.bar, 0.6))
 	line(sr.x, sr.y + sr.h - 1, sr.x + sr.w, sr.y + sr.h - 1, th.border)
 	x := sr.x + CARD_GAP * ui_scale
-	n := wave_tab_count(d)
-	for i in 0 ..< n {
-		hit := tab_item(
-			fmt.tprintf("wtab.%d.%d", d.id, i), sr, &x, tab_name(d, i), i == d.wave_tab,
-			"Probes and + Trace plot into the shown tab", th.w_bg,
-		)
-		if hit == .Close {
-			wave_request_close_tab(i)
-			break
+	c := wave_files_owner(d)
+	strip: for k in 0 ..= len(c.files) {
+		t := c if k == 0 else c.files[k - 1]
+		for i in 0 ..< wave_tab_count(t) {
+			name := tab_name(t, i)
+			if k > 0 do name = base_name(t.path) if wave_tab_count(t) == 1 else tcat(base_name(t.path), " · ", name)
+			hit := tab_item(
+				fmt.tprintf("wtab.%d.%d", t.id, i), sr, &x, name, t == d && i == t.wave_tab,
+				"Probes and + Trace plot into the shown tab" if k == 0 else t.path, th.w_bg,
+			)
+			if hit == .Close {
+				wave_request_close_tab(t, i)
+				break strip
+			}
+			if hit == .Open {
+				c.file = k
+				wave_tab_show(t, i)
+			}
 		}
-		if hit == .Open do wave_tab_show(d, i)
 	}
 	if tool_button(
 		"wtab.new", {x + 2, sr.y + 3, sr.h - 3, sr.h - 3}, "+", true, false,
-		with_keys("New waveform tab", "wave/new-tab"),
+		with_keys("New waveform", "wave/new-tab"),
 	) {
 		run_action("wave/new-tab")
 	}
-	return body
+	return body, doc_waves(c)
 }

@@ -484,18 +484,19 @@ Each frequency's transient stays in the `fra/` folder, not in the viewer.
 
 ### 4.5 The waveform window
 
-**Tabs.** *Waveforms › New waveform tab* (**Ctrl+T**, or the + after the tabs) adds a tab. Each
+**Tabs.** *Waveforms › New waveform* (**Ctrl+T**, or the + after the tabs) adds a tab. Each
 tab shows the same run with its own panes, traces, zoom, cursors and analysis. Probes and
 *+ Trace* plot into the tab that is shown. A tab's × or a middle click closes it.
 
 **Panes.** *+ Pane* (**Ctrl+P**) adds a pane; the × at a pane's top right deletes it. Tabs and
 panes are saved with the schematic.
 
-**Own window.** *Waveforms › In their own window* (**Ctrl+Shift+W**, or *Pop out* above the
-plots) moves the waveforms into a window of their own. Probing and runs update it, and closing
-it (or *Dock*) puts the waveforms back. `:waveform :pop-out-full-screen true` opens it full
-screen. `:ui :waves-window :own-window` opens the window by itself when a run has something to
-show; once you dock it, that schematic's waveforms stay docked until Vspice is restarted.
+**Own window.** *Pop out* above the plots (**Ctrl+Shift+W**) moves the waveforms into a window
+of their own. Probing and runs update it, and closing it (or *Dock*) puts the waveforms back.
+Results files you opened in that window come along, each as a tab beside the schematic's waveforms.
+`:waveform :pop-out-full-screen true` opens it full screen. `:ui :waves-window :own-window` opens
+the window by itself when a run has something to show; once you dock it, that schematic's
+waveforms stay docked until Vspice is restarted.
 
 ### 4.6 Results files
 
