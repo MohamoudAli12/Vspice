@@ -24,7 +24,7 @@ import "core:strings"
 import "core:thread"
 import "core:time"
 
-// Set by make with a leading "v" (-define:VSPICE_VERSION=v2026-11): -define reads values made of
+// Set by make with a leading "v" (-define:VSPICE_VERSION=v2027-01.v01): -define reads values made of
 // digits and dashes as numbers, the "v" keeps it a string. It is stripped here.
 @(private = "file")
 VSPICE_VERSION_RAW :: #config(VSPICE_VERSION, "vdev")

@@ -2,8 +2,8 @@
 
 All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/). Releases
-are tagged by year and month, with a letter for each release in the month
-(`2026-12a`, `2026-12b` …). Vspice was called spicy until 2026-12c.
+are tagged by year and month, with a number for each release in the month
+(`2027-01.v01`, `2027-01.v02` …; until 2026-12c a letter). Vspice was called spicy until 2026-12c.
 
 ---
 

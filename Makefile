@@ -36,7 +36,7 @@ PREFIX   ?= $(HOME)/.local
 BINDIR   ?= $(PREFIX)/bin
 
 # Version baked into the binary: dev-<short git hash>, or "dev" outside a git
-# checkout. Release builds pass the tag instead: make VERSION=2026-11
+# checkout. Release builds pass the tag instead: make VERSION=2027-01.v01
 VERSION  ?= dev-$(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
 VERSION  := $(patsubst dev-unknown,dev,$(VERSION))
 

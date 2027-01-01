@@ -4,7 +4,7 @@
 #   all platforms), unit tests, build, command-line tests (with ngspice on
 #   every platform) and a GUI smoke test on Linux; the packaged binaries are
 #   kept as workflow artifacts.
-#   a pushed release tag (year-month, e.g. 2026-11 or 2026-11a): additionally
+#   a pushed release tag (year-month.vNN, e.g. 2027-01.v01): additionally
 #   publishes the binaries as a GitHub release, with the version's section of
 #   CHANGELOG.md as its notes; the tag is the version.
 #   every night, or Run workflow with nightly ticked, when master has commits
